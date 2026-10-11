@@ -1,0 +1,33 @@
+{
+  "executed_http_requests": 156,
+  "upstream_public_tests_passed": 8,
+  "usable_cases": 136,
+  "real_app_cases": 96,
+  "functional_regression_cases": 40,
+  "labels": {
+    "NORMAL": 110,
+    "BOLA": 26
+  },
+  "real_app_labels": {
+    "NORMAL": 74,
+    "BOLA": 22
+  },
+  "actual_server_errors": 8,
+  "whole_route_excluded_cases": 20,
+  "independent_applications": 2,
+  "independent_positive_causes": "wger two CVE families + Memos one observed visibility-override cause; endpoint/query/subject variations are not independent vulnerabilities",
+  "readiness_decisions": {
+    "VAmPI": "accept functional regression only",
+    "wger": "accept verified paths only; mealitem diagnostic excluded",
+    "BACScan": "accept Memos tested subset only; do not count paper 20 as reproduced",
+    "BolaZ": "exclude from v1 rather than retain an indefinite required candidate; runtime not run"
+  },
+  "not_run": [
+    "Akto full scanner",
+    "AP-EYE full scanner",
+    "BolaZ full runtime",
+    "remaining BACScan apps/paper cases",
+    "explicit recipient-specific sharing"
+  ],
+  "scoring_boundary": "NORMAL includes allowed reads and safe denial; record those separately for normal-type false-positive rates. A server error is not a correct normal verdict. No detector performance was measured."
+}

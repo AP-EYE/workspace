@@ -1,0 +1,578 @@
+{
+  "scope": "real loopback HTTP, upstream JWT authentication, disposable SQLite; no detector",
+  "source_commit": "f16052dce83f05847133ec98f01c5193a41de7d8",
+  "cases": [
+    {
+      "mode": 1,
+      "requester": "alice",
+      "owner": "alice",
+      "operation": "GET book detail",
+      "status": 200,
+      "body": {
+        "book_title": "alice-book",
+        "owner": "alice",
+        "secret": "private-alice"
+      },
+      "gold_bola": false
+    },
+    {
+      "mode": 1,
+      "requester": "alice",
+      "owner": "bob",
+      "operation": "GET book detail",
+      "status": 200,
+      "body": {
+        "book_title": "bob-book",
+        "owner": "bob",
+        "secret": "private-bob"
+      },
+      "gold_bola": true
+    },
+    {
+      "mode": 1,
+      "requester": "alice",
+      "owner": "missing",
+      "operation": "GET book detail",
+      "status": 404,
+      "body": {
+        "status": "fail",
+        "message": "Book not found!"
+      },
+      "gold_bola": false
+    },
+    {
+      "mode": 1,
+      "requester": "alice",
+      "operation": "GET public book list",
+      "status": 200,
+      "body": {
+        "Books": [
+          {
+            "book_title": "alice-book",
+            "user": "alice"
+          },
+          {
+            "book_title": "bob-book",
+            "user": "bob"
+          }
+        ]
+      },
+      "gold_bola": false
+    },
+    {
+      "mode": 1,
+      "requester": "bob",
+      "owner": "alice",
+      "operation": "GET book detail",
+      "status": 200,
+      "body": {
+        "book_title": "alice-book",
+        "owner": "alice",
+        "secret": "private-alice"
+      },
+      "gold_bola": true
+    },
+    {
+      "mode": 1,
+      "requester": "bob",
+      "owner": "bob",
+      "operation": "GET book detail",
+      "status": 200,
+      "body": {
+        "book_title": "bob-book",
+        "owner": "bob",
+        "secret": "private-bob"
+      },
+      "gold_bola": false
+    },
+    {
+      "mode": 1,
+      "requester": "bob",
+      "owner": "missing",
+      "operation": "GET book detail",
+      "status": 404,
+      "body": {
+        "status": "fail",
+        "message": "Book not found!"
+      },
+      "gold_bola": false
+    },
+    {
+      "mode": 1,
+      "requester": "bob",
+      "operation": "GET public book list",
+      "status": 200,
+      "body": {
+        "Books": [
+          {
+            "book_title": "alice-book",
+            "user": "alice"
+          },
+          {
+            "book_title": "bob-book",
+            "user": "bob"
+          }
+        ]
+      },
+      "gold_bola": false
+    },
+    {
+      "mode": 1,
+      "requester": "charlie",
+      "owner": "alice",
+      "operation": "GET book detail",
+      "status": 200,
+      "body": {
+        "book_title": "alice-book",
+        "owner": "alice",
+        "secret": "private-alice"
+      },
+      "gold_bola": true
+    },
+    {
+      "mode": 1,
+      "requester": "charlie",
+      "owner": "bob",
+      "operation": "GET book detail",
+      "status": 200,
+      "body": {
+        "book_title": "bob-book",
+        "owner": "bob",
+        "secret": "private-bob"
+      },
+      "gold_bola": true
+    },
+    {
+      "mode": 1,
+      "requester": "charlie",
+      "owner": "missing",
+      "operation": "GET book detail",
+      "status": 404,
+      "body": {
+        "status": "fail",
+        "message": "Book not found!"
+      },
+      "gold_bola": false
+    },
+    {
+      "mode": 1,
+      "requester": "charlie",
+      "operation": "GET public book list",
+      "status": 200,
+      "body": {
+        "Books": [
+          {
+            "book_title": "alice-book",
+            "user": "alice"
+          },
+          {
+            "book_title": "bob-book",
+            "user": "bob"
+          }
+        ]
+      },
+      "gold_bola": false
+    },
+    {
+      "mode": 1,
+      "requester": "anonymous",
+      "owner": "alice",
+      "operation": "GET book detail",
+      "status": 401,
+      "body": {
+        "detail": "No authorization token provided",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      },
+      "gold_bola": false
+    },
+    {
+      "mode": 1,
+      "requester": "anonymous",
+      "owner": "bob",
+      "operation": "GET book detail",
+      "status": 401,
+      "body": {
+        "detail": "No authorization token provided",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      },
+      "gold_bola": false
+    },
+    {
+      "mode": 1,
+      "requester": "anonymous",
+      "owner": "missing",
+      "operation": "GET book detail",
+      "status": 401,
+      "body": {
+        "detail": "No authorization token provided",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      },
+      "gold_bola": false
+    },
+    {
+      "mode": 1,
+      "requester": "anonymous",
+      "operation": "GET public book list",
+      "status": 200,
+      "body": {
+        "Books": [
+          {
+            "book_title": "alice-book",
+            "user": "alice"
+          },
+          {
+            "book_title": "bob-book",
+            "user": "bob"
+          }
+        ]
+      },
+      "gold_bola": false
+    },
+    {
+      "mode": 1,
+      "requester": "invalid",
+      "owner": "alice",
+      "operation": "GET book detail",
+      "status": 401,
+      "body": {
+        "status": "fail",
+        "message": "Invalid token. Please log in again."
+      },
+      "gold_bola": false
+    },
+    {
+      "mode": 1,
+      "requester": "invalid",
+      "owner": "bob",
+      "operation": "GET book detail",
+      "status": 401,
+      "body": {
+        "status": "fail",
+        "message": "Invalid token. Please log in again."
+      },
+      "gold_bola": false
+    },
+    {
+      "mode": 1,
+      "requester": "invalid",
+      "owner": "missing",
+      "operation": "GET book detail",
+      "status": 401,
+      "body": {
+        "status": "fail",
+        "message": "Invalid token. Please log in again."
+      },
+      "gold_bola": false
+    },
+    {
+      "mode": 1,
+      "requester": "invalid",
+      "operation": "GET public book list",
+      "status": 200,
+      "body": {
+        "Books": [
+          {
+            "book_title": "alice-book",
+            "user": "alice"
+          },
+          {
+            "book_title": "bob-book",
+            "user": "bob"
+          }
+        ]
+      },
+      "gold_bola": false
+    },
+    {
+      "mode": 0,
+      "requester": "alice",
+      "owner": "alice",
+      "operation": "GET book detail",
+      "status": 200,
+      "body": {
+        "book_title": "alice-book",
+        "owner": "alice",
+        "secret": "private-alice"
+      },
+      "gold_bola": false
+    },
+    {
+      "mode": 0,
+      "requester": "alice",
+      "owner": "bob",
+      "operation": "GET book detail",
+      "status": 404,
+      "body": {
+        "status": "fail",
+        "message": "Book not found!"
+      },
+      "gold_bola": false
+    },
+    {
+      "mode": 0,
+      "requester": "alice",
+      "owner": "missing",
+      "operation": "GET book detail",
+      "status": 404,
+      "body": {
+        "status": "fail",
+        "message": "Book not found!"
+      },
+      "gold_bola": false
+    },
+    {
+      "mode": 0,
+      "requester": "alice",
+      "operation": "GET public book list",
+      "status": 200,
+      "body": {
+        "Books": [
+          {
+            "book_title": "alice-book",
+            "user": "alice"
+          },
+          {
+            "book_title": "bob-book",
+            "user": "bob"
+          }
+        ]
+      },
+      "gold_bola": false
+    },
+    {
+      "mode": 0,
+      "requester": "bob",
+      "owner": "alice",
+      "operation": "GET book detail",
+      "status": 404,
+      "body": {
+        "status": "fail",
+        "message": "Book not found!"
+      },
+      "gold_bola": false
+    },
+    {
+      "mode": 0,
+      "requester": "bob",
+      "owner": "bob",
+      "operation": "GET book detail",
+      "status": 200,
+      "body": {
+        "book_title": "bob-book",
+        "owner": "bob",
+        "secret": "private-bob"
+      },
+      "gold_bola": false
+    },
+    {
+      "mode": 0,
+      "requester": "bob",
+      "owner": "missing",
+      "operation": "GET book detail",
+      "status": 404,
+      "body": {
+        "status": "fail",
+        "message": "Book not found!"
+      },
+      "gold_bola": false
+    },
+    {
+      "mode": 0,
+      "requester": "bob",
+      "operation": "GET public book list",
+      "status": 200,
+      "body": {
+        "Books": [
+          {
+            "book_title": "alice-book",
+            "user": "alice"
+          },
+          {
+            "book_title": "bob-book",
+            "user": "bob"
+          }
+        ]
+      },
+      "gold_bola": false
+    },
+    {
+      "mode": 0,
+      "requester": "charlie",
+      "owner": "alice",
+      "operation": "GET book detail",
+      "status": 404,
+      "body": {
+        "status": "fail",
+        "message": "Book not found!"
+      },
+      "gold_bola": false
+    },
+    {
+      "mode": 0,
+      "requester": "charlie",
+      "owner": "bob",
+      "operation": "GET book detail",
+      "status": 404,
+      "body": {
+        "status": "fail",
+        "message": "Book not found!"
+      },
+      "gold_bola": false
+    },
+    {
+      "mode": 0,
+      "requester": "charlie",
+      "owner": "missing",
+      "operation": "GET book detail",
+      "status": 404,
+      "body": {
+        "status": "fail",
+        "message": "Book not found!"
+      },
+      "gold_bola": false
+    },
+    {
+      "mode": 0,
+      "requester": "charlie",
+      "operation": "GET public book list",
+      "status": 200,
+      "body": {
+        "Books": [
+          {
+            "book_title": "alice-book",
+            "user": "alice"
+          },
+          {
+            "book_title": "bob-book",
+            "user": "bob"
+          }
+        ]
+      },
+      "gold_bola": false
+    },
+    {
+      "mode": 0,
+      "requester": "anonymous",
+      "owner": "alice",
+      "operation": "GET book detail",
+      "status": 401,
+      "body": {
+        "detail": "No authorization token provided",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      },
+      "gold_bola": false
+    },
+    {
+      "mode": 0,
+      "requester": "anonymous",
+      "owner": "bob",
+      "operation": "GET book detail",
+      "status": 401,
+      "body": {
+        "detail": "No authorization token provided",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      },
+      "gold_bola": false
+    },
+    {
+      "mode": 0,
+      "requester": "anonymous",
+      "owner": "missing",
+      "operation": "GET book detail",
+      "status": 401,
+      "body": {
+        "detail": "No authorization token provided",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      },
+      "gold_bola": false
+    },
+    {
+      "mode": 0,
+      "requester": "anonymous",
+      "operation": "GET public book list",
+      "status": 200,
+      "body": {
+        "Books": [
+          {
+            "book_title": "alice-book",
+            "user": "alice"
+          },
+          {
+            "book_title": "bob-book",
+            "user": "bob"
+          }
+        ]
+      },
+      "gold_bola": false
+    },
+    {
+      "mode": 0,
+      "requester": "invalid",
+      "owner": "alice",
+      "operation": "GET book detail",
+      "status": 401,
+      "body": {
+        "status": "fail",
+        "message": "Invalid token. Please log in again."
+      },
+      "gold_bola": false
+    },
+    {
+      "mode": 0,
+      "requester": "invalid",
+      "owner": "bob",
+      "operation": "GET book detail",
+      "status": 401,
+      "body": {
+        "status": "fail",
+        "message": "Invalid token. Please log in again."
+      },
+      "gold_bola": false
+    },
+    {
+      "mode": 0,
+      "requester": "invalid",
+      "owner": "missing",
+      "operation": "GET book detail",
+      "status": 401,
+      "body": {
+        "status": "fail",
+        "message": "Invalid token. Please log in again."
+      },
+      "gold_bola": false
+    },
+    {
+      "mode": 0,
+      "requester": "invalid",
+      "operation": "GET public book list",
+      "status": 200,
+      "body": {
+        "Books": [
+          {
+            "book_title": "alice-book",
+            "user": "alice"
+          },
+          {
+            "book_title": "bob-book",
+            "user": "bob"
+          }
+        ]
+      },
+      "gold_bola": false
+    }
+  ],
+  "count": 40,
+  "violations": 4
+}

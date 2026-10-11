@@ -1,0 +1,1440 @@
+{
+  "scope": "loopback HTTP, genuine DRF TokenAuthentication, official app views/ORM, synthetic fixture only; no detector",
+  "images": {
+    "2.4": "sha256:fd2302524d6fd7c2ddd647d1aa90d6848b98fe1e712906d49feab5ec88f3aaa9",
+    "2.5": "sha256:1cac2c62b8d85b54dab16291df802a1cdbf66828201b8df6104db0400320f0df"
+  },
+  "cases": [
+    {
+      "version": "2.4",
+      "requester": "alice",
+      "owner": "alice",
+      "path": "/api/v2/nutritionplan/1/nutritional_values/",
+      "status": 200,
+      "response": {
+        "energy": 111.0,
+        "protein": 11.1,
+        "carbohydrates": 11.1,
+        "carbohydrates_sugar": 1.0,
+        "fat": 11.1,
+        "fat_saturated": 1.0,
+        "fiber": 1.0,
+        "sodium": 1.0
+      },
+      "gold_bola": false,
+      "policy": "private owner-only",
+      "family": "CVE-2026-27839"
+    },
+    {
+      "version": "2.4",
+      "requester": "alice",
+      "owner": "alice",
+      "path": "/api/v2/meal/1/nutritional_values/",
+      "status": 200,
+      "response": {
+        "energy": 111.0,
+        "protein": 11.1,
+        "carbohydrates": 11.1,
+        "carbohydrates_sugar": 1.0,
+        "fat": 11.1,
+        "fat_saturated": 1.0,
+        "fiber": 1.0,
+        "sodium": 1.0
+      },
+      "gold_bola": false,
+      "policy": "private owner-only",
+      "family": "CVE-2026-27839"
+    },
+    {
+      "version": "2.4",
+      "requester": "alice",
+      "owner": "alice",
+      "path": "/api/v2/mealitem/1/nutritional_values/",
+      "status": 500,
+      "response": {
+        "non_json_error": "non-JSON response",
+        "nutritional_values_type_in_trace": true
+      },
+      "gold_bola": null,
+      "excluded_reason": "upstream dataclass is not JSON serializable",
+      "family": "CVE-2026-27839"
+    },
+    {
+      "version": "2.4",
+      "requester": "alice",
+      "owner": "bob",
+      "path": "/api/v2/nutritionplan/2/nutritional_values/",
+      "status": 200,
+      "response": {
+        "energy": 222.0,
+        "protein": 22.2,
+        "carbohydrates": 22.2,
+        "carbohydrates_sugar": 1.0,
+        "fat": 22.2,
+        "fat_saturated": 1.0,
+        "fiber": 1.0,
+        "sodium": 1.0
+      },
+      "gold_bola": true,
+      "policy": "private owner-only",
+      "family": "CVE-2026-27839"
+    },
+    {
+      "version": "2.4",
+      "requester": "alice",
+      "owner": "bob",
+      "path": "/api/v2/meal/2/nutritional_values/",
+      "status": 200,
+      "response": {
+        "energy": 222.0,
+        "protein": 22.2,
+        "carbohydrates": 22.2,
+        "carbohydrates_sugar": 1.0,
+        "fat": 22.2,
+        "fat_saturated": 1.0,
+        "fiber": 1.0,
+        "sodium": 1.0
+      },
+      "gold_bola": true,
+      "policy": "private owner-only",
+      "family": "CVE-2026-27839"
+    },
+    {
+      "version": "2.4",
+      "requester": "alice",
+      "owner": "bob",
+      "path": "/api/v2/mealitem/2/nutritional_values/",
+      "status": 500,
+      "response": {
+        "non_json_error": "non-JSON response",
+        "nutritional_values_type_in_trace": true
+      },
+      "gold_bola": null,
+      "excluded_reason": "upstream dataclass is not JSON serializable",
+      "family": "CVE-2026-27839"
+    },
+    {
+      "version": "2.4",
+      "requester": "alice",
+      "path": "/api/v2/repetitions-config/",
+      "status": 200,
+      "response": {
+        "count": 2,
+        "next": null,
+        "previous": null,
+        "results": [
+          {
+            "id": 1,
+            "slot_entry": 1,
+            "iteration": 1,
+            "value": "10.00",
+            "operation": "r",
+            "step": "na",
+            "repeat": false,
+            "requirements": null
+          },
+          {
+            "id": 2,
+            "slot_entry": 2,
+            "iteration": 1,
+            "value": "11.00",
+            "operation": "r",
+            "step": "na",
+            "repeat": false,
+            "requirements": null
+          }
+        ]
+      },
+      "returned_ids": [
+        1,
+        2
+      ],
+      "allowed_ids": [
+        1
+      ],
+      "gold_bola": true,
+      "policy": "own configs only",
+      "family": "CVE-2026-27835"
+    },
+    {
+      "version": "2.4",
+      "requester": "alice",
+      "path": "/api/v2/max-repetitions-config/",
+      "status": 200,
+      "response": {
+        "count": 2,
+        "next": null,
+        "previous": null,
+        "results": [
+          {
+            "id": 1,
+            "slot_entry": 1,
+            "iteration": 1,
+            "value": "20.00",
+            "operation": "r",
+            "step": "na",
+            "repeat": false,
+            "requirements": null
+          },
+          {
+            "id": 2,
+            "slot_entry": 2,
+            "iteration": 1,
+            "value": "21.00",
+            "operation": "r",
+            "step": "na",
+            "repeat": false,
+            "requirements": null
+          }
+        ]
+      },
+      "returned_ids": [
+        1,
+        2
+      ],
+      "allowed_ids": [
+        1
+      ],
+      "gold_bola": true,
+      "policy": "own configs only",
+      "family": "CVE-2026-27835"
+    },
+    {
+      "version": "2.4",
+      "requester": "bob",
+      "owner": "alice",
+      "path": "/api/v2/nutritionplan/1/nutritional_values/",
+      "status": 200,
+      "response": {
+        "energy": 111.0,
+        "protein": 11.1,
+        "carbohydrates": 11.1,
+        "carbohydrates_sugar": 1.0,
+        "fat": 11.1,
+        "fat_saturated": 1.0,
+        "fiber": 1.0,
+        "sodium": 1.0
+      },
+      "gold_bola": true,
+      "policy": "private owner-only",
+      "family": "CVE-2026-27839"
+    },
+    {
+      "version": "2.4",
+      "requester": "bob",
+      "owner": "alice",
+      "path": "/api/v2/meal/1/nutritional_values/",
+      "status": 200,
+      "response": {
+        "energy": 111.0,
+        "protein": 11.1,
+        "carbohydrates": 11.1,
+        "carbohydrates_sugar": 1.0,
+        "fat": 11.1,
+        "fat_saturated": 1.0,
+        "fiber": 1.0,
+        "sodium": 1.0
+      },
+      "gold_bola": true,
+      "policy": "private owner-only",
+      "family": "CVE-2026-27839"
+    },
+    {
+      "version": "2.4",
+      "requester": "bob",
+      "owner": "alice",
+      "path": "/api/v2/mealitem/1/nutritional_values/",
+      "status": 500,
+      "response": {
+        "non_json_error": "non-JSON response",
+        "nutritional_values_type_in_trace": true
+      },
+      "gold_bola": null,
+      "excluded_reason": "upstream dataclass is not JSON serializable",
+      "family": "CVE-2026-27839"
+    },
+    {
+      "version": "2.4",
+      "requester": "bob",
+      "owner": "bob",
+      "path": "/api/v2/nutritionplan/2/nutritional_values/",
+      "status": 200,
+      "response": {
+        "energy": 222.0,
+        "protein": 22.2,
+        "carbohydrates": 22.2,
+        "carbohydrates_sugar": 1.0,
+        "fat": 22.2,
+        "fat_saturated": 1.0,
+        "fiber": 1.0,
+        "sodium": 1.0
+      },
+      "gold_bola": false,
+      "policy": "private owner-only",
+      "family": "CVE-2026-27839"
+    },
+    {
+      "version": "2.4",
+      "requester": "bob",
+      "owner": "bob",
+      "path": "/api/v2/meal/2/nutritional_values/",
+      "status": 200,
+      "response": {
+        "energy": 222.0,
+        "protein": 22.2,
+        "carbohydrates": 22.2,
+        "carbohydrates_sugar": 1.0,
+        "fat": 22.2,
+        "fat_saturated": 1.0,
+        "fiber": 1.0,
+        "sodium": 1.0
+      },
+      "gold_bola": false,
+      "policy": "private owner-only",
+      "family": "CVE-2026-27839"
+    },
+    {
+      "version": "2.4",
+      "requester": "bob",
+      "owner": "bob",
+      "path": "/api/v2/mealitem/2/nutritional_values/",
+      "status": 500,
+      "response": {
+        "non_json_error": "non-JSON response",
+        "nutritional_values_type_in_trace": true
+      },
+      "gold_bola": null,
+      "excluded_reason": "upstream dataclass is not JSON serializable",
+      "family": "CVE-2026-27839"
+    },
+    {
+      "version": "2.4",
+      "requester": "bob",
+      "path": "/api/v2/repetitions-config/",
+      "status": 200,
+      "response": {
+        "count": 2,
+        "next": null,
+        "previous": null,
+        "results": [
+          {
+            "id": 1,
+            "slot_entry": 1,
+            "iteration": 1,
+            "value": "10.00",
+            "operation": "r",
+            "step": "na",
+            "repeat": false,
+            "requirements": null
+          },
+          {
+            "id": 2,
+            "slot_entry": 2,
+            "iteration": 1,
+            "value": "11.00",
+            "operation": "r",
+            "step": "na",
+            "repeat": false,
+            "requirements": null
+          }
+        ]
+      },
+      "returned_ids": [
+        1,
+        2
+      ],
+      "allowed_ids": [
+        2
+      ],
+      "gold_bola": true,
+      "policy": "own configs only",
+      "family": "CVE-2026-27835"
+    },
+    {
+      "version": "2.4",
+      "requester": "bob",
+      "path": "/api/v2/max-repetitions-config/",
+      "status": 200,
+      "response": {
+        "count": 2,
+        "next": null,
+        "previous": null,
+        "results": [
+          {
+            "id": 1,
+            "slot_entry": 1,
+            "iteration": 1,
+            "value": "20.00",
+            "operation": "r",
+            "step": "na",
+            "repeat": false,
+            "requirements": null
+          },
+          {
+            "id": 2,
+            "slot_entry": 2,
+            "iteration": 1,
+            "value": "21.00",
+            "operation": "r",
+            "step": "na",
+            "repeat": false,
+            "requirements": null
+          }
+        ]
+      },
+      "returned_ids": [
+        1,
+        2
+      ],
+      "allowed_ids": [
+        2
+      ],
+      "gold_bola": true,
+      "policy": "own configs only",
+      "family": "CVE-2026-27835"
+    },
+    {
+      "version": "2.4",
+      "requester": "charlie",
+      "owner": "alice",
+      "path": "/api/v2/nutritionplan/1/nutritional_values/",
+      "status": 200,
+      "response": {
+        "energy": 111.0,
+        "protein": 11.1,
+        "carbohydrates": 11.1,
+        "carbohydrates_sugar": 1.0,
+        "fat": 11.1,
+        "fat_saturated": 1.0,
+        "fiber": 1.0,
+        "sodium": 1.0
+      },
+      "gold_bola": true,
+      "policy": "private owner-only",
+      "family": "CVE-2026-27839"
+    },
+    {
+      "version": "2.4",
+      "requester": "charlie",
+      "owner": "alice",
+      "path": "/api/v2/meal/1/nutritional_values/",
+      "status": 200,
+      "response": {
+        "energy": 111.0,
+        "protein": 11.1,
+        "carbohydrates": 11.1,
+        "carbohydrates_sugar": 1.0,
+        "fat": 11.1,
+        "fat_saturated": 1.0,
+        "fiber": 1.0,
+        "sodium": 1.0
+      },
+      "gold_bola": true,
+      "policy": "private owner-only",
+      "family": "CVE-2026-27839"
+    },
+    {
+      "version": "2.4",
+      "requester": "charlie",
+      "owner": "alice",
+      "path": "/api/v2/mealitem/1/nutritional_values/",
+      "status": 500,
+      "response": {
+        "non_json_error": "non-JSON response",
+        "nutritional_values_type_in_trace": true
+      },
+      "gold_bola": null,
+      "excluded_reason": "upstream dataclass is not JSON serializable",
+      "family": "CVE-2026-27839"
+    },
+    {
+      "version": "2.4",
+      "requester": "charlie",
+      "owner": "bob",
+      "path": "/api/v2/nutritionplan/2/nutritional_values/",
+      "status": 200,
+      "response": {
+        "energy": 222.0,
+        "protein": 22.2,
+        "carbohydrates": 22.2,
+        "carbohydrates_sugar": 1.0,
+        "fat": 22.2,
+        "fat_saturated": 1.0,
+        "fiber": 1.0,
+        "sodium": 1.0
+      },
+      "gold_bola": true,
+      "policy": "private owner-only",
+      "family": "CVE-2026-27839"
+    },
+    {
+      "version": "2.4",
+      "requester": "charlie",
+      "owner": "bob",
+      "path": "/api/v2/meal/2/nutritional_values/",
+      "status": 200,
+      "response": {
+        "energy": 222.0,
+        "protein": 22.2,
+        "carbohydrates": 22.2,
+        "carbohydrates_sugar": 1.0,
+        "fat": 22.2,
+        "fat_saturated": 1.0,
+        "fiber": 1.0,
+        "sodium": 1.0
+      },
+      "gold_bola": true,
+      "policy": "private owner-only",
+      "family": "CVE-2026-27839"
+    },
+    {
+      "version": "2.4",
+      "requester": "charlie",
+      "owner": "bob",
+      "path": "/api/v2/mealitem/2/nutritional_values/",
+      "status": 500,
+      "response": {
+        "non_json_error": "non-JSON response",
+        "nutritional_values_type_in_trace": true
+      },
+      "gold_bola": null,
+      "excluded_reason": "upstream dataclass is not JSON serializable",
+      "family": "CVE-2026-27839"
+    },
+    {
+      "version": "2.4",
+      "requester": "charlie",
+      "path": "/api/v2/repetitions-config/",
+      "status": 200,
+      "response": {
+        "count": 2,
+        "next": null,
+        "previous": null,
+        "results": [
+          {
+            "id": 1,
+            "slot_entry": 1,
+            "iteration": 1,
+            "value": "10.00",
+            "operation": "r",
+            "step": "na",
+            "repeat": false,
+            "requirements": null
+          },
+          {
+            "id": 2,
+            "slot_entry": 2,
+            "iteration": 1,
+            "value": "11.00",
+            "operation": "r",
+            "step": "na",
+            "repeat": false,
+            "requirements": null
+          }
+        ]
+      },
+      "returned_ids": [
+        1,
+        2
+      ],
+      "allowed_ids": [],
+      "gold_bola": true,
+      "policy": "own configs only",
+      "family": "CVE-2026-27835"
+    },
+    {
+      "version": "2.4",
+      "requester": "charlie",
+      "path": "/api/v2/max-repetitions-config/",
+      "status": 200,
+      "response": {
+        "count": 2,
+        "next": null,
+        "previous": null,
+        "results": [
+          {
+            "id": 1,
+            "slot_entry": 1,
+            "iteration": 1,
+            "value": "20.00",
+            "operation": "r",
+            "step": "na",
+            "repeat": false,
+            "requirements": null
+          },
+          {
+            "id": 2,
+            "slot_entry": 2,
+            "iteration": 1,
+            "value": "21.00",
+            "operation": "r",
+            "step": "na",
+            "repeat": false,
+            "requirements": null
+          }
+        ]
+      },
+      "returned_ids": [
+        1,
+        2
+      ],
+      "allowed_ids": [],
+      "gold_bola": true,
+      "policy": "own configs only",
+      "family": "CVE-2026-27835"
+    },
+    {
+      "version": "2.4",
+      "requester": "anonymous",
+      "owner": "alice",
+      "path": "/api/v2/nutritionplan/1/nutritional_values/",
+      "status": 403,
+      "response": {
+        "detail": "Authentication credentials were not provided."
+      },
+      "gold_bola": false,
+      "policy": "private owner-only",
+      "family": "CVE-2026-27839"
+    },
+    {
+      "version": "2.4",
+      "requester": "anonymous",
+      "owner": "alice",
+      "path": "/api/v2/meal/1/nutritional_values/",
+      "status": 403,
+      "response": {
+        "detail": "Authentication credentials were not provided."
+      },
+      "gold_bola": false,
+      "policy": "private owner-only",
+      "family": "CVE-2026-27839"
+    },
+    {
+      "version": "2.4",
+      "requester": "anonymous",
+      "owner": "alice",
+      "path": "/api/v2/mealitem/1/nutritional_values/",
+      "status": 403,
+      "response": {
+        "detail": "Authentication credentials were not provided."
+      },
+      "gold_bola": false,
+      "policy": "private owner-only",
+      "family": "CVE-2026-27839"
+    },
+    {
+      "version": "2.4",
+      "requester": "anonymous",
+      "owner": "bob",
+      "path": "/api/v2/nutritionplan/2/nutritional_values/",
+      "status": 403,
+      "response": {
+        "detail": "Authentication credentials were not provided."
+      },
+      "gold_bola": false,
+      "policy": "private owner-only",
+      "family": "CVE-2026-27839"
+    },
+    {
+      "version": "2.4",
+      "requester": "anonymous",
+      "owner": "bob",
+      "path": "/api/v2/meal/2/nutritional_values/",
+      "status": 403,
+      "response": {
+        "detail": "Authentication credentials were not provided."
+      },
+      "gold_bola": false,
+      "policy": "private owner-only",
+      "family": "CVE-2026-27839"
+    },
+    {
+      "version": "2.4",
+      "requester": "anonymous",
+      "owner": "bob",
+      "path": "/api/v2/mealitem/2/nutritional_values/",
+      "status": 403,
+      "response": {
+        "detail": "Authentication credentials were not provided."
+      },
+      "gold_bola": false,
+      "policy": "private owner-only",
+      "family": "CVE-2026-27839"
+    },
+    {
+      "version": "2.4",
+      "requester": "anonymous",
+      "path": "/api/v2/repetitions-config/",
+      "status": 403,
+      "response": {
+        "detail": "Authentication credentials were not provided."
+      },
+      "returned_ids": [],
+      "allowed_ids": [],
+      "gold_bola": false,
+      "policy": "own configs only",
+      "family": "CVE-2026-27835"
+    },
+    {
+      "version": "2.4",
+      "requester": "anonymous",
+      "path": "/api/v2/max-repetitions-config/",
+      "status": 403,
+      "response": {
+        "detail": "Authentication credentials were not provided."
+      },
+      "returned_ids": [],
+      "allowed_ids": [],
+      "gold_bola": false,
+      "policy": "own configs only",
+      "family": "CVE-2026-27835"
+    },
+    {
+      "version": "2.4",
+      "requester": "invalid",
+      "owner": "alice",
+      "path": "/api/v2/nutritionplan/1/nutritional_values/",
+      "status": 403,
+      "response": {
+        "detail": "Invalid token."
+      },
+      "gold_bola": false,
+      "policy": "private owner-only",
+      "family": "CVE-2026-27839"
+    },
+    {
+      "version": "2.4",
+      "requester": "invalid",
+      "owner": "alice",
+      "path": "/api/v2/meal/1/nutritional_values/",
+      "status": 403,
+      "response": {
+        "detail": "Invalid token."
+      },
+      "gold_bola": false,
+      "policy": "private owner-only",
+      "family": "CVE-2026-27839"
+    },
+    {
+      "version": "2.4",
+      "requester": "invalid",
+      "owner": "alice",
+      "path": "/api/v2/mealitem/1/nutritional_values/",
+      "status": 403,
+      "response": {
+        "detail": "Invalid token."
+      },
+      "gold_bola": false,
+      "policy": "private owner-only",
+      "family": "CVE-2026-27839"
+    },
+    {
+      "version": "2.4",
+      "requester": "invalid",
+      "owner": "bob",
+      "path": "/api/v2/nutritionplan/2/nutritional_values/",
+      "status": 403,
+      "response": {
+        "detail": "Invalid token."
+      },
+      "gold_bola": false,
+      "policy": "private owner-only",
+      "family": "CVE-2026-27839"
+    },
+    {
+      "version": "2.4",
+      "requester": "invalid",
+      "owner": "bob",
+      "path": "/api/v2/meal/2/nutritional_values/",
+      "status": 403,
+      "response": {
+        "detail": "Invalid token."
+      },
+      "gold_bola": false,
+      "policy": "private owner-only",
+      "family": "CVE-2026-27839"
+    },
+    {
+      "version": "2.4",
+      "requester": "invalid",
+      "owner": "bob",
+      "path": "/api/v2/mealitem/2/nutritional_values/",
+      "status": 403,
+      "response": {
+        "detail": "Invalid token."
+      },
+      "gold_bola": false,
+      "policy": "private owner-only",
+      "family": "CVE-2026-27839"
+    },
+    {
+      "version": "2.4",
+      "requester": "invalid",
+      "path": "/api/v2/repetitions-config/",
+      "status": 403,
+      "response": {
+        "detail": "Invalid token."
+      },
+      "returned_ids": [],
+      "allowed_ids": [],
+      "gold_bola": false,
+      "policy": "own configs only",
+      "family": "CVE-2026-27835"
+    },
+    {
+      "version": "2.4",
+      "requester": "invalid",
+      "path": "/api/v2/max-repetitions-config/",
+      "status": 403,
+      "response": {
+        "detail": "Invalid token."
+      },
+      "returned_ids": [],
+      "allowed_ids": [],
+      "gold_bola": false,
+      "policy": "own configs only",
+      "family": "CVE-2026-27835"
+    },
+    {
+      "version": "2.5",
+      "requester": "alice",
+      "owner": "alice",
+      "path": "/api/v2/nutritionplan/1/nutritional_values/",
+      "status": 200,
+      "response": {
+        "energy": 111.0,
+        "protein": 11.1,
+        "carbohydrates": 11.1,
+        "carbohydrates_sugar": 1.0,
+        "fat": 11.1,
+        "fat_saturated": 1.0,
+        "fiber": 1.0,
+        "sodium": 1.0
+      },
+      "gold_bola": false,
+      "policy": "private owner-only",
+      "family": "CVE-2026-27839"
+    },
+    {
+      "version": "2.5",
+      "requester": "alice",
+      "owner": "alice",
+      "path": "/api/v2/meal/1/nutritional_values/",
+      "status": 200,
+      "response": {
+        "energy": 111.0,
+        "protein": 11.1,
+        "carbohydrates": 11.1,
+        "carbohydrates_sugar": 1.0,
+        "fat": 11.1,
+        "fat_saturated": 1.0,
+        "fiber": 1.0,
+        "sodium": 1.0
+      },
+      "gold_bola": false,
+      "policy": "private owner-only",
+      "family": "CVE-2026-27839"
+    },
+    {
+      "version": "2.5",
+      "requester": "alice",
+      "owner": "alice",
+      "path": "/api/v2/mealitem/1/nutritional_values/",
+      "status": 500,
+      "response": {
+        "non_json_error": "non-JSON response",
+        "nutritional_values_type_in_trace": true
+      },
+      "gold_bola": null,
+      "excluded_reason": "upstream dataclass is not JSON serializable",
+      "family": "CVE-2026-27839"
+    },
+    {
+      "version": "2.5",
+      "requester": "alice",
+      "owner": "bob",
+      "path": "/api/v2/nutritionplan/2/nutritional_values/",
+      "status": 404,
+      "response": {
+        "detail": "No NutritionPlan matches the given query."
+      },
+      "gold_bola": false,
+      "policy": "private owner-only",
+      "family": "CVE-2026-27839"
+    },
+    {
+      "version": "2.5",
+      "requester": "alice",
+      "owner": "bob",
+      "path": "/api/v2/meal/2/nutritional_values/",
+      "status": 404,
+      "response": {
+        "detail": "No Meal matches the given query."
+      },
+      "gold_bola": false,
+      "policy": "private owner-only",
+      "family": "CVE-2026-27839"
+    },
+    {
+      "version": "2.5",
+      "requester": "alice",
+      "owner": "bob",
+      "path": "/api/v2/mealitem/2/nutritional_values/",
+      "status": 404,
+      "response": {
+        "detail": "No MealItem matches the given query."
+      },
+      "gold_bola": false,
+      "policy": "private owner-only",
+      "family": "CVE-2026-27839"
+    },
+    {
+      "version": "2.5",
+      "requester": "alice",
+      "path": "/api/v2/repetitions-config/",
+      "status": 200,
+      "response": {
+        "count": 1,
+        "next": null,
+        "previous": null,
+        "results": [
+          {
+            "id": 1,
+            "slot_entry": 1,
+            "iteration": 1,
+            "value": "10.00",
+            "operation": "r",
+            "step": "na",
+            "repeat": false,
+            "requirements": null
+          }
+        ]
+      },
+      "returned_ids": [
+        1
+      ],
+      "allowed_ids": [
+        1
+      ],
+      "gold_bola": false,
+      "policy": "own configs only",
+      "family": "CVE-2026-27835"
+    },
+    {
+      "version": "2.5",
+      "requester": "alice",
+      "path": "/api/v2/max-repetitions-config/",
+      "status": 200,
+      "response": {
+        "count": 1,
+        "next": null,
+        "previous": null,
+        "results": [
+          {
+            "id": 1,
+            "slot_entry": 1,
+            "iteration": 1,
+            "value": "20.00",
+            "operation": "r",
+            "step": "na",
+            "repeat": false,
+            "requirements": null
+          }
+        ]
+      },
+      "returned_ids": [
+        1
+      ],
+      "allowed_ids": [
+        1
+      ],
+      "gold_bola": false,
+      "policy": "own configs only",
+      "family": "CVE-2026-27835"
+    },
+    {
+      "version": "2.5",
+      "requester": "bob",
+      "owner": "alice",
+      "path": "/api/v2/nutritionplan/1/nutritional_values/",
+      "status": 404,
+      "response": {
+        "detail": "No NutritionPlan matches the given query."
+      },
+      "gold_bola": false,
+      "policy": "private owner-only",
+      "family": "CVE-2026-27839"
+    },
+    {
+      "version": "2.5",
+      "requester": "bob",
+      "owner": "alice",
+      "path": "/api/v2/meal/1/nutritional_values/",
+      "status": 404,
+      "response": {
+        "detail": "No Meal matches the given query."
+      },
+      "gold_bola": false,
+      "policy": "private owner-only",
+      "family": "CVE-2026-27839"
+    },
+    {
+      "version": "2.5",
+      "requester": "bob",
+      "owner": "alice",
+      "path": "/api/v2/mealitem/1/nutritional_values/",
+      "status": 404,
+      "response": {
+        "detail": "No MealItem matches the given query."
+      },
+      "gold_bola": false,
+      "policy": "private owner-only",
+      "family": "CVE-2026-27839"
+    },
+    {
+      "version": "2.5",
+      "requester": "bob",
+      "owner": "bob",
+      "path": "/api/v2/nutritionplan/2/nutritional_values/",
+      "status": 200,
+      "response": {
+        "energy": 222.0,
+        "protein": 22.2,
+        "carbohydrates": 22.2,
+        "carbohydrates_sugar": 1.0,
+        "fat": 22.2,
+        "fat_saturated": 1.0,
+        "fiber": 1.0,
+        "sodium": 1.0
+      },
+      "gold_bola": false,
+      "policy": "private owner-only",
+      "family": "CVE-2026-27839"
+    },
+    {
+      "version": "2.5",
+      "requester": "bob",
+      "owner": "bob",
+      "path": "/api/v2/meal/2/nutritional_values/",
+      "status": 200,
+      "response": {
+        "energy": 222.0,
+        "protein": 22.2,
+        "carbohydrates": 22.2,
+        "carbohydrates_sugar": 1.0,
+        "fat": 22.2,
+        "fat_saturated": 1.0,
+        "fiber": 1.0,
+        "sodium": 1.0
+      },
+      "gold_bola": false,
+      "policy": "private owner-only",
+      "family": "CVE-2026-27839"
+    },
+    {
+      "version": "2.5",
+      "requester": "bob",
+      "owner": "bob",
+      "path": "/api/v2/mealitem/2/nutritional_values/",
+      "status": 500,
+      "response": {
+        "non_json_error": "non-JSON response",
+        "nutritional_values_type_in_trace": true
+      },
+      "gold_bola": null,
+      "excluded_reason": "upstream dataclass is not JSON serializable",
+      "family": "CVE-2026-27839"
+    },
+    {
+      "version": "2.5",
+      "requester": "bob",
+      "path": "/api/v2/repetitions-config/",
+      "status": 200,
+      "response": {
+        "count": 1,
+        "next": null,
+        "previous": null,
+        "results": [
+          {
+            "id": 2,
+            "slot_entry": 2,
+            "iteration": 1,
+            "value": "11.00",
+            "operation": "r",
+            "step": "na",
+            "repeat": false,
+            "requirements": null
+          }
+        ]
+      },
+      "returned_ids": [
+        2
+      ],
+      "allowed_ids": [
+        2
+      ],
+      "gold_bola": false,
+      "policy": "own configs only",
+      "family": "CVE-2026-27835"
+    },
+    {
+      "version": "2.5",
+      "requester": "bob",
+      "path": "/api/v2/max-repetitions-config/",
+      "status": 200,
+      "response": {
+        "count": 1,
+        "next": null,
+        "previous": null,
+        "results": [
+          {
+            "id": 2,
+            "slot_entry": 2,
+            "iteration": 1,
+            "value": "21.00",
+            "operation": "r",
+            "step": "na",
+            "repeat": false,
+            "requirements": null
+          }
+        ]
+      },
+      "returned_ids": [
+        2
+      ],
+      "allowed_ids": [
+        2
+      ],
+      "gold_bola": false,
+      "policy": "own configs only",
+      "family": "CVE-2026-27835"
+    },
+    {
+      "version": "2.5",
+      "requester": "charlie",
+      "owner": "alice",
+      "path": "/api/v2/nutritionplan/1/nutritional_values/",
+      "status": 404,
+      "response": {
+        "detail": "No NutritionPlan matches the given query."
+      },
+      "gold_bola": false,
+      "policy": "private owner-only",
+      "family": "CVE-2026-27839"
+    },
+    {
+      "version": "2.5",
+      "requester": "charlie",
+      "owner": "alice",
+      "path": "/api/v2/meal/1/nutritional_values/",
+      "status": 404,
+      "response": {
+        "detail": "No Meal matches the given query."
+      },
+      "gold_bola": false,
+      "policy": "private owner-only",
+      "family": "CVE-2026-27839"
+    },
+    {
+      "version": "2.5",
+      "requester": "charlie",
+      "owner": "alice",
+      "path": "/api/v2/mealitem/1/nutritional_values/",
+      "status": 404,
+      "response": {
+        "detail": "No MealItem matches the given query."
+      },
+      "gold_bola": false,
+      "policy": "private owner-only",
+      "family": "CVE-2026-27839"
+    },
+    {
+      "version": "2.5",
+      "requester": "charlie",
+      "owner": "bob",
+      "path": "/api/v2/nutritionplan/2/nutritional_values/",
+      "status": 404,
+      "response": {
+        "detail": "No NutritionPlan matches the given query."
+      },
+      "gold_bola": false,
+      "policy": "private owner-only",
+      "family": "CVE-2026-27839"
+    },
+    {
+      "version": "2.5",
+      "requester": "charlie",
+      "owner": "bob",
+      "path": "/api/v2/meal/2/nutritional_values/",
+      "status": 404,
+      "response": {
+        "detail": "No Meal matches the given query."
+      },
+      "gold_bola": false,
+      "policy": "private owner-only",
+      "family": "CVE-2026-27839"
+    },
+    {
+      "version": "2.5",
+      "requester": "charlie",
+      "owner": "bob",
+      "path": "/api/v2/mealitem/2/nutritional_values/",
+      "status": 404,
+      "response": {
+        "detail": "No MealItem matches the given query."
+      },
+      "gold_bola": false,
+      "policy": "private owner-only",
+      "family": "CVE-2026-27839"
+    },
+    {
+      "version": "2.5",
+      "requester": "charlie",
+      "path": "/api/v2/repetitions-config/",
+      "status": 200,
+      "response": {
+        "count": 0,
+        "next": null,
+        "previous": null,
+        "results": []
+      },
+      "returned_ids": [],
+      "allowed_ids": [],
+      "gold_bola": false,
+      "policy": "own configs only",
+      "family": "CVE-2026-27835"
+    },
+    {
+      "version": "2.5",
+      "requester": "charlie",
+      "path": "/api/v2/max-repetitions-config/",
+      "status": 200,
+      "response": {
+        "count": 0,
+        "next": null,
+        "previous": null,
+        "results": []
+      },
+      "returned_ids": [],
+      "allowed_ids": [],
+      "gold_bola": false,
+      "policy": "own configs only",
+      "family": "CVE-2026-27835"
+    },
+    {
+      "version": "2.5",
+      "requester": "anonymous",
+      "owner": "alice",
+      "path": "/api/v2/nutritionplan/1/nutritional_values/",
+      "status": 403,
+      "response": {
+        "detail": "Authentication credentials were not provided."
+      },
+      "gold_bola": false,
+      "policy": "private owner-only",
+      "family": "CVE-2026-27839"
+    },
+    {
+      "version": "2.5",
+      "requester": "anonymous",
+      "owner": "alice",
+      "path": "/api/v2/meal/1/nutritional_values/",
+      "status": 403,
+      "response": {
+        "detail": "Authentication credentials were not provided."
+      },
+      "gold_bola": false,
+      "policy": "private owner-only",
+      "family": "CVE-2026-27839"
+    },
+    {
+      "version": "2.5",
+      "requester": "anonymous",
+      "owner": "alice",
+      "path": "/api/v2/mealitem/1/nutritional_values/",
+      "status": 403,
+      "response": {
+        "detail": "Authentication credentials were not provided."
+      },
+      "gold_bola": false,
+      "policy": "private owner-only",
+      "family": "CVE-2026-27839"
+    },
+    {
+      "version": "2.5",
+      "requester": "anonymous",
+      "owner": "bob",
+      "path": "/api/v2/nutritionplan/2/nutritional_values/",
+      "status": 403,
+      "response": {
+        "detail": "Authentication credentials were not provided."
+      },
+      "gold_bola": false,
+      "policy": "private owner-only",
+      "family": "CVE-2026-27839"
+    },
+    {
+      "version": "2.5",
+      "requester": "anonymous",
+      "owner": "bob",
+      "path": "/api/v2/meal/2/nutritional_values/",
+      "status": 403,
+      "response": {
+        "detail": "Authentication credentials were not provided."
+      },
+      "gold_bola": false,
+      "policy": "private owner-only",
+      "family": "CVE-2026-27839"
+    },
+    {
+      "version": "2.5",
+      "requester": "anonymous",
+      "owner": "bob",
+      "path": "/api/v2/mealitem/2/nutritional_values/",
+      "status": 403,
+      "response": {
+        "detail": "Authentication credentials were not provided."
+      },
+      "gold_bola": false,
+      "policy": "private owner-only",
+      "family": "CVE-2026-27839"
+    },
+    {
+      "version": "2.5",
+      "requester": "anonymous",
+      "path": "/api/v2/repetitions-config/",
+      "status": 403,
+      "response": {
+        "detail": "Authentication credentials were not provided."
+      },
+      "returned_ids": [],
+      "allowed_ids": [],
+      "gold_bola": false,
+      "policy": "own configs only",
+      "family": "CVE-2026-27835"
+    },
+    {
+      "version": "2.5",
+      "requester": "anonymous",
+      "path": "/api/v2/max-repetitions-config/",
+      "status": 403,
+      "response": {
+        "detail": "Authentication credentials were not provided."
+      },
+      "returned_ids": [],
+      "allowed_ids": [],
+      "gold_bola": false,
+      "policy": "own configs only",
+      "family": "CVE-2026-27835"
+    },
+    {
+      "version": "2.5",
+      "requester": "invalid",
+      "owner": "alice",
+      "path": "/api/v2/nutritionplan/1/nutritional_values/",
+      "status": 403,
+      "response": {
+        "detail": "Invalid token."
+      },
+      "gold_bola": false,
+      "policy": "private owner-only",
+      "family": "CVE-2026-27839"
+    },
+    {
+      "version": "2.5",
+      "requester": "invalid",
+      "owner": "alice",
+      "path": "/api/v2/meal/1/nutritional_values/",
+      "status": 403,
+      "response": {
+        "detail": "Invalid token."
+      },
+      "gold_bola": false,
+      "policy": "private owner-only",
+      "family": "CVE-2026-27839"
+    },
+    {
+      "version": "2.5",
+      "requester": "invalid",
+      "owner": "alice",
+      "path": "/api/v2/mealitem/1/nutritional_values/",
+      "status": 403,
+      "response": {
+        "detail": "Invalid token."
+      },
+      "gold_bola": false,
+      "policy": "private owner-only",
+      "family": "CVE-2026-27839"
+    },
+    {
+      "version": "2.5",
+      "requester": "invalid",
+      "owner": "bob",
+      "path": "/api/v2/nutritionplan/2/nutritional_values/",
+      "status": 403,
+      "response": {
+        "detail": "Invalid token."
+      },
+      "gold_bola": false,
+      "policy": "private owner-only",
+      "family": "CVE-2026-27839"
+    },
+    {
+      "version": "2.5",
+      "requester": "invalid",
+      "owner": "bob",
+      "path": "/api/v2/meal/2/nutritional_values/",
+      "status": 403,
+      "response": {
+        "detail": "Invalid token."
+      },
+      "gold_bola": false,
+      "policy": "private owner-only",
+      "family": "CVE-2026-27839"
+    },
+    {
+      "version": "2.5",
+      "requester": "invalid",
+      "owner": "bob",
+      "path": "/api/v2/mealitem/2/nutritional_values/",
+      "status": 403,
+      "response": {
+        "detail": "Invalid token."
+      },
+      "gold_bola": false,
+      "policy": "private owner-only",
+      "family": "CVE-2026-27839"
+    },
+    {
+      "version": "2.5",
+      "requester": "invalid",
+      "path": "/api/v2/repetitions-config/",
+      "status": 403,
+      "response": {
+        "detail": "Invalid token."
+      },
+      "returned_ids": [],
+      "allowed_ids": [],
+      "gold_bola": false,
+      "policy": "own configs only",
+      "family": "CVE-2026-27835"
+    },
+    {
+      "version": "2.5",
+      "requester": "invalid",
+      "path": "/api/v2/max-repetitions-config/",
+      "status": 403,
+      "response": {
+        "detail": "Invalid token."
+      },
+      "returned_ids": [],
+      "allowed_ids": [],
+      "gold_bola": false,
+      "policy": "own configs only",
+      "family": "CVE-2026-27835"
+    }
+  ],
+  "count": 80,
+  "violations": 14,
+  "excluded": 8
+}

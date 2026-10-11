@@ -1,0 +1,230 @@
+{
+  "observations": [
+    {
+      "repository": "Memos",
+      "commit": "c0cb01b5279fcdca7810ba932aa57d9f55a9e946",
+      "path": "server/memo.go",
+      "sha256": "5e01e5a2a87f88677eaf28a7d8a19db41ecb6bcec93e7b8cafaab84903e75a14",
+      "confirmed_strings": [
+        "memo.Visibility == api.Private",
+        "memo.CreatorID != userID",
+        "memoFind.VisibilityList = visibilityList"
+      ],
+      "observation": "detail enforces private ownership; requested visibility replaces initial list authorization projection; HTTP reproduction independently saved",
+      "level": "source inspection only; not runtime"
+    },
+    {
+      "repository": "BolaZ",
+      "commit": "f89fe0d86f10b3d353efad26822bd3a04bebe8c7",
+      "path": "README.md",
+      "sha256": "2050ddade56cb74cdb13ee3b6d0ba2468daf7ad1bee89ca8442c657689760122",
+      "confirmed_strings": [
+        "Python3.9,JDK11",
+        "primary and foreign key",
+        "CodeQL"
+      ],
+      "observation": "analyzer needs source/database configuration; README does not supply a frozen 8-case deployment/normal-label benchmark",
+      "level": "source inspection only; not runtime"
+    },
+    {
+      "repository": "BACScan",
+      "commit": "456cb5195b77d9e52c57c6f1d17abfc7dc13ff74",
+      "path": "README.md",
+      "sha256": "ffc9c05717d18783f4085880f9ee28f8568c2c9deb3ac5a6b671a2dda0319536",
+      "confirmed_strings": [
+        "simplified version",
+        "manually backfill"
+      ],
+      "observation": "released crawler differs from paper; do not claim paper-wide reproduction",
+      "level": "source inspection only; not runtime"
+    },
+    {
+      "repository": "MusicWebsite",
+      "commit": "1b6b95b5b08549aa8e10f1bd530c64c68dcdbc48",
+      "path": "music-server/src/main/java/com/yin/music/controller/CollectController.java",
+      "sha256": "5f1a820bf19408072a9a678fc4b8e4dd77a939f228cd77c16160d18fe6276371",
+      "confirmed_strings": [
+        "SessionUser.requireUserId(session)",
+        "!currentUserId.equals(userId)",
+        "/collection/detail"
+      ],
+      "observation": "current checkout rejects nonowner collection detail; cannot use latest branch as the papers vulnerable snapshot",
+      "level": "source inspection only; not runtime"
+    },
+    {
+      "repository": "Mall",
+      "commit": "dcaa93b3150352e5044708d7211b5bed0af4509f",
+      "path": "mall-portal/src/main/java/com/macro/mall/portal/service/impl/OmsPortalOrderServiceImpl.java",
+      "sha256": "3763ac3e9e57af6cd02e1b8442df7604d1f44ccb5a2f78bc669e2eca4ffc8dbb",
+      "confirmed_strings": [
+        "public OmsOrderDetail detail(Long orderId)",
+        "orderMapper.selectByPrimaryKey(orderId)",
+        "不能删除他人订单"
+      ],
+      "observation": "detail looks up order ID; other operations enforce membership. Candidate only; full auth/DB/HTTP reproduction not done",
+      "level": "source inspection only; not runtime"
+    },
+    {
+      "repository": "BookStore",
+      "commit": "5d80ada5b78c2b40fe12dd6258e12aa5a44c1979",
+      "path": "bookstore_server/src/main/java/com/huang/store/controller/CartController.java",
+      "sha256": "cc00f7c27028aea5ddf9ca2a4fb603db0b6b7302f8cedb4b760ffec72a2d3fca",
+      "confirmed_strings": [
+        "/getCartList",
+        "@RequestParam(\"account\")String account",
+        "cartService.getCartsByPage(account, page, pageSize)"
+      ],
+      "observation": "caller-provided account reaches cart lookup; requires full deployment and policy evidence before labeling",
+      "level": "source inspection only; not runtime"
+    },
+    {
+      "repository": "OnlineExam",
+      "commit": "71280c3cff61c7800e9e8db3bdc1cae68d61b1f1",
+      "path": "springboot/src/main/java/com/exam/controller/ScoreController.java",
+      "sha256": "311d7be67b8507c19e795c155d53a62df0265f97310d171635a9eca4b5926fd8",
+      "confirmed_strings": [
+        "/score/{studentId}",
+        "scoreService.findById(studentId)"
+      ],
+      "observation": "lookup is tied to request studentId; no authenticated principal in this handler; whole auth boundary not runtime-verified",
+      "level": "source inspection only; not runtime"
+    },
+    {
+      "repository": "IceCMS",
+      "commit": "afd7a9f0d04a714e7c7e735e566c27f54b5d5201",
+      "path": "IceCMS-ment/src/main/java/com/ttice/icewkment/controller/frontend/WebUserController.java",
+      "sha256": "f4f37bdfdfe74fe152fa45c3a05525c71144c4f66cc7658b13e75c2f4238f56a",
+      "confirmed_strings": [
+        "/getUserInfobyid/{id}",
+        "userMapper.selectById(id)"
+      ],
+      "observation": "user lookup exists; per-field public/private policy and frontend/backend auth need independent verification",
+      "level": "source inspection only; not runtime"
+    }
+  ],
+  "inventories": {
+    "BolaZ": {
+      "commit": "f89fe0d86f10b3d353efad26822bd3a04bebe8c7",
+      "tracked_files": [
+        "README.md",
+        "bolaray/api_config.json",
+        "bolaray/bolaray-api-test.py",
+        "codeql/backend/bola-api-return-expr-no-parameter-1.ql",
+        "codeql/backend/bola-api-return-method-0-parameter-1.ql",
+        "codeql/backend/bola-api-return-parameter-1.ql",
+        "codeql/backend/bola-para-api-dao-1.ql",
+        "codeql/backend/bola-service-return-expr-no-parameter-1.ql",
+        "codeql/front/bola-api-api-1.ql",
+        "codeql/front/bola-api-html-1.ql",
+        "codeql/front/bola-api-router1.ql",
+        "codeql/front/bola-html-api-1.ql",
+        "codeql/front/bola-html-router-1.ql",
+        "codeql/front/bola-router-api-1.ql",
+        "codeql/front/bola-router-api-query-1.ql",
+        "msg_create.py",
+        "parse_app.py",
+        "parse_backend.py",
+        "parse_backend_consumer.py",
+        "parse_backend_producer.py",
+        "parse_backend_producer_no_para_method.py",
+        "parse_backend_result.py",
+        "parse_front.py",
+        "parse_front_relation.py",
+        "parse_java_mapper_ast.py",
+        "parse_mapper_xml.py",
+        "parse_script_api.py",
+        "parse_script_component.py",
+        "parse_script_js_api_to_java_api.py",
+        "parse_script_router.py",
+        "parse_script_router_component.py",
+        "parsedata_pass_data_component.py",
+        "parsedata_template_param_event.py",
+        "parsedata_template_param_from_router.py",
+        "parsedata_template_router.py",
+        "sqlparse/sql.jar",
+        "union_sql.py"
+      ],
+      "decision": "full pool excluded from frozen v1; deploy pins + independently labeled normal/attack cases not established by the audited artifact"
+    },
+    "BACScan": {
+      "commit": "456cb5195b77d9e52c57c6f1d17abfc7dc13ff74",
+      "tracked_files": [
+        ".gitignore",
+        ".python-version",
+        "BACScan_start.py",
+        "README.md",
+        "add_node.py",
+        "auth/memos/admin_nav.json",
+        "auth/memos/user_det.json",
+        "auth/memos/user_nav.json",
+        "build_dependence.py",
+        "config/__init__.py",
+        "config/config.py",
+        "config/crawl_config.py",
+        "crawler/__init__.py",
+        "crawler/browser/__init__.py",
+        "crawler/browser/browser.py",
+        "crawler/browser/js/__init__.py",
+        "crawler/browser/js/js_crawlergo.py",
+        "crawler/browser/page.py",
+        "crawler/conf.py",
+        "crawler/crawl/__init__.py",
+        "crawler/crawl/crawl.py",
+        "crawler/crawl/modules/__init__.py",
+        "crawler/crawl/modules/console.py",
+        "crawler/crawl/modules/event.py",
+        "crawler/crawl/modules/form.py",
+        "crawler/crawl/modules/link.py",
+        "crawler/crawl/modules/route.py",
+        "crawler/filters/__init__.py",
+        "crawler/filters/filter.py",
+        "crawler/filters/libfilters/__init__.py",
+        "crawler/filters/libfilters/dom.py",
+        "crawler/filters/libfilters/filter.py",
+        "crawler/filters/libfilters/simple.py",
+        "crawler/filters/libfilters/smart.py",
+        "crawler/models/__init__.py",
+        "crawler/models/nav_graph.py",
+        "crawler/models/request.py",
+        "crawler/models/url.py",
+        "crawler/task.py",
+        "crawler/utils.py",
+        "crawler_run.py",
+        "package-lock.json",
+        "package.json",
+        "pyproject.toml",
+        "target.json",
+        "uv.lock",
+        "vuln_detection/core/failure.py",
+        "vuln_detection/core/http_client.py",
+        "vuln_detection/core/param_variants.py",
+        "vuln_detection/core/replay.py",
+        "vuln_detection/core/response_store.py",
+        "vuln_detection/input/XPath_cluster/memos.json",
+        "vuln_detection/input/controllable_id/memos_params.json",
+        "vuln_detection/input/data_dependence/memos.json",
+        "vuln_detection/input/merged_navigraph/memos.json",
+        "vuln_detection/input/nav_graphs/memos/admin_navigraph.json",
+        "vuln_detection/input/nav_graphs/memos/user_navigraph.json",
+        "vuln_detection/input/nav_graphs/memos/visitor_navigraph.json",
+        "vuln_detection/similarity/dom_similarity.py",
+        "vuln_detection/similarity/json_similarity.py",
+        "vuln_detection/utils/data_dependence_util.py",
+        "vuln_detection/utils/data_dependence_util_bak.py",
+        "vuln_detection/utils/dom_converter_util.py",
+        "vuln_detection/utils/es_util.py",
+        "vuln_detection/utils/graph_util.py",
+        "vuln_detection/utils/pipeline_context.py",
+        "vuln_detection/vuln_scan.py",
+        "vuln_scan.py"
+      ],
+      "decision": "full pool excluded from frozen v1; deploy pins + independently labeled normal/attack cases not established by the audited artifact"
+    }
+  },
+  "decision": {
+    "VAmPI": "accept functional regression only",
+    "wger": "accept verified paths only; mealitem diagnostic excluded",
+    "BACScan": "accept Memos tested subset only; do not count paper 20 as reproduced",
+    "BolaZ": "exclude from v1 rather than retain an indefinite required candidate; runtime not run"
+  }
+}
