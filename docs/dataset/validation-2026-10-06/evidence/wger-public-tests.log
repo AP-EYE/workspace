@@ -1,0 +1,269 @@
+level=INFO ts=2026-10-06 06:57:49,325 module=apps path=/home/wger/.local/lib/python3.12/site-packages/axes/apps.py line=53 message=AXES: BEGIN version 8.3.1, blocking by ip_address
+Found 8 test(s).
+Creating test database for alias 'default' ('file:memorydb_default?mode=memory&cache=shared')...
+Operations to perform:
+  Synchronize unmigrated apps: allauth, corsheaders, crispy_bootstrap5, crispy_forms, django_bootstrap_breadcrumbs, django_filters, django_prometheus, django_recaptcha, drf_spectacular, drf_spectacular_sidecar, fontawesomefree, headless, humanize, messages, postgres, rest_framework, rest_framework_simplejwt, simple_history, sitemaps, software, staticfiles, storages, utils
+  Apply all migrations: account, actstream, allauth_idp_oidc, auth, authtoken, axes, config, contenttypes, core, easy_thumbnails, exercises, gallery, gym, mailer, manager, measurements, mfa, nutrition, sessions, sites, socialaccount, token_blacklist, trophies, weight
+Synchronizing apps without migrations:
+  Creating tables...
+    Running deferred SQL...
+Running migrations:
+  Applying contenttypes.0001_initial... OK
+  Applying auth.0001_initial... OK
+  Applying account.0001_initial... OK
+  Applying account.0002_email_max_length... OK
+  Applying account.0003_alter_emailaddress_create_unique_verified_email... OK
+  Applying account.0004_alter_emailaddress_drop_unique_email... OK
+  Applying account.0005_emailaddress_idx_upper_email... OK
+  Applying account.0006_emailaddress_lower... OK
+  Applying account.0007_emailaddress_idx_email... OK
+  Applying account.0008_emailaddress_unique_primary_email_fixup... OK
+  Applying account.0009_emailaddress_unique_primary_email... OK
+  Applying actstream.0001_initial... OK
+  Applying actstream.0002_remove_action_data... OK
+  Applying actstream.0003_add_follow_flag... OK
+  Applying allauth_idp_oidc.0001_initial... OK
+  Applying allauth_idp_oidc.0002_client_default_scopes... OK
+  Applying allauth_idp_oidc.0003_client_allow_uri_wildcards... OK
+  Applying contenttypes.0002_remove_content_type_name... OK
+  Applying auth.0002_alter_permission_name_max_length... OK
+  Applying auth.0003_alter_user_email_max_length... OK
+  Applying auth.0004_alter_user_username_opts... OK
+  Applying auth.0005_alter_user_last_login_null... OK
+  Applying auth.0006_require_contenttypes_0002... OK
+  Applying auth.0007_alter_validators_add_error_messages... OK
+  Applying auth.0008_alter_user_username_max_length... OK
+  Applying auth.0009_alter_user_last_name_max_length... OK
+  Applying auth.0010_alter_group_name_max_length... OK
+  Applying auth.0011_update_proxy_permissions... OK
+  Applying auth.0012_alter_user_first_name_max_length... OK
+  Applying authtoken.0001_initial... OK
+  Applying authtoken.0002_auto_20160226_1747... OK
+  Applying authtoken.0003_tokenproxy... OK
+  Applying authtoken.0004_alter_tokenproxy_options... OK
+  Applying axes.0001_initial... OK
+  Applying axes.0002_auto_20151217_2044... OK
+  Applying axes.0003_auto_20160322_0929... OK
+  Applying axes.0004_auto_20181024_1538... OK
+  Applying axes.0005_remove_accessattempt_trusted... OK
+  Applying axes.0006_remove_accesslog_trusted... OK
+  Applying axes.0007_alter_accessattempt_unique_together... OK
+  Applying axes.0008_accessfailurelog... OK
+  Applying axes.0009_add_session_hash... OK
+  Applying axes.0010_accessattemptexpiration... OK
+  Applying gym.0001_initial... OK
+  Applying core.0001_initial... OK
+  Applying config.0001_initial... OK
+  Applying config.0002_auto_20190618_1617... OK
+  Applying config.0003_delete_languageconfig... OK
+  Applying sessions.0001_initial... OK
+  Applying weight.0001_initial... OK
+  Applying weight.0002_auto_20150604_2139... OK
+  Applying weight.0003_auto_20160416_1030... OK
+  Applying weight.0004_multiple_weight_entries_per_day... OK
+  Applying weight.0005_add_uuid... OK
+  Applying nutrition.0001_initial... OK
+  Applying nutrition.0002_auto_20170101_1538... OK
+  Applying nutrition.0003_auto_20170118_2308... OK
+  Applying nutrition.0004_auto_20200819_2310... OK
+  Applying nutrition.0005_logitem... OK
+  Applying nutrition.0006_auto_20201201_0653... OK
+  Applying nutrition.0007_auto_20201214_0013... OK
+  Applying nutrition.0008_auto_20210102_1446... OK
+  Applying nutrition.0009_meal_name... OK
+  Applying nutrition.0010_logitem_meal... OK
+  Applying nutrition.0011_alter_logitem_datetime... OK
+  Applying nutrition.0012_alter_ingredient_license_author... OK
+  Applying gym.0002_auto_20151003_1944... OK
+  Applying gym.0003_auto_20151003_2008... OK
+  Applying gym.0004_auto_20151003_2357... OK
+  Applying gym.0005_auto_20151023_1522... OK
+  Applying gym.0006_auto_20160214_1013... OK
+  Applying gym.0007_auto_20170123_0920... OK
+  Applying gym.0008_auto_20190618_1617... OK
+  Applying exercises.0001_initial... OK
+  Applying manager.0001_initial... OK
+  Applying manager.0002_auto_20150202_2040... OK
+  Applying manager.0004_auto_20150609_1603... OK
+  Applying core.0002_auto_20141225_1512... OK
+  Applying core.0003_auto_20150217_1554... OK
+  Applying core.0004_auto_20150217_1914... OK
+  Applying core.0005_auto_20151025_2236... OK
+  Applying core.0006_auto_20151025_2237... OK
+  Applying core.0007_repetitionunit... OK
+  Applying core.0008_weightunit... OK
+  Applying core.0009_auto_20160303_2340... OK
+  Applying core.0010_auto_20170403_0144... OK
+  Applying core.0011_auto_20201201_0653... OK
+  Applying core.0012_auto_20210210_1228... OK
+  Applying core.0013_auto_20210726_1729... OK
+  Applying nutrition.0013_ingredient_image... OK
+  Applying nutrition.0014_license_information... OK
+  Applying nutrition.0015_alter_ingredient_creation_date_and_more... OK
+  Applying nutrition.0016_alter_logitem_options_and_more... OK
+  Applying nutrition.0017_remove_nutritionplan_language_alter_logitem_meal... OK
+  Applying nutrition.0018_nutritionplan_goal_carbs_nutritionplan_goal_energy_and_more... OK
+  Applying nutrition.0019_alter_image_license_author_and_more... OK
+  Applying nutrition.0020_full_text_search... OK
+  Applying nutrition.0021_add_fibers_field... OK
+  Applying nutrition.0022_add_remote_id_increase_author_field_length... OK
+  Applying nutrition.0023_fiber_spelling... OK
+  Applying nutrition.0024_remove_ingredient_status... OK
+  Applying nutrition.0025_add_last_image_check... OK
+  Applying nutrition.0026_add_start_and_end_fields... OK
+  Applying nutrition.0027_prefill_end_date... OK
+  Applying nutrition.0028_ingredient_dietary_properties... OK
+  Applying nutrition.0029_ingredient_nutriscore... OK
+  Applying manager.0005_auto_20160303_2008... OK
+  Applying manager.0006_auto_20160303_2138... OK
+  Applying manager.0007_auto_20160311_2258... OK
+  Applying manager.0008_auto_20190618_1617... OK
+  Applying manager.0009_auto_20201202_1559... OK
+  Applying manager.0010_auto_20210102_1446... OK
+  Applying manager.0011_remove_set_exercises... OK
+  Applying manager.0012_auto_20210430_1449... OK
+  Applying manager.0013_set_comment... OK
+  Applying manager.0014_auto_20210717_1858... OK
+  Applying manager.0015_auto_20211028_1113... OK
+  Applying exercises.0002_auto_20150307_1841... OK
+  Applying exercises.0003_auto_20160921_2000... OK
+  Applying exercises.0004_auto_20170404_0114... OK
+  Applying exercises.0005_auto_20190618_1617... OK
+  Applying exercises.0006_auto_20201203_0203... OK
+  Applying exercises.0007_auto_20201203_1042... OK
+  Applying exercises.0008_exercisebase... OK
+  Applying exercises.0009_auto_20201211_0139... OK
+  Applying exercises.0010_auto_20201211_0205... OK
+  Applying exercises.0011_auto_20201214_0033... OK
+  Applying exercises.0012_auto_20210327_1219... OK
+  Applying exercises.0013_auto_20210503_1232... OK
+  Applying exercises.0014_exerciseimage_style... OK
+  Applying exercises.0015_exercise_videos... OK
+  Applying exercises.0016_exercisealias... OK
+  Applying exercises.0017_muscle_name_en... OK
+  Applying core.0013_userprofile_email_verified... OK
+  Applying core.0014_merge_20210818_1735... OK
+  Applying exercises.0018_delete_pending_exercises... OK
+  Applying exercises.0019_exercise_crowdsourcing_changes... OK
+  Applying manager.0016_move_to_exercise_base... OK
+  Applying manager.0017_alter_workoutlog_exercise_base... OK
+  Applying exercises.0020_historicalexerciseimage_historicalexercisevideo... OK
+  Applying exercises.0021_deletionlog... OK
+  Applying exercises.0022_alter_exercise_license_author_and_more... OK
+  Applying exercises.0023_make_uuid_unique... OK
+  Applying exercises.0024_license_information... OK
+  Applying exercises.0025_rename_update_date_exercise_last_update_and_more... OK
+  Applying exercises.0026_deletionlog_replaced_by... OK
+  Applying exercises.0027_alter_deletionlog_replaced_by_and_more... OK
+  Applying exercises.0028_add_uuid_alias_and_comments... OK
+  Applying exercises.0029_full_text_search... OK
+  Applying exercises.0030_increase_author_field_length... OK
+  Applying exercises.0032_rename_exercise... OK
+  Applying core.0015_alter_language_short_name... OK
+  Applying core.0016_alter_language_short_name... OK
+  Applying manager.0018_flexible_routines... OK
+  Applying manager.0019_flexible_routines_migration... OK
+  Applying manager.0021_flexible_routines_cleanup... OK
+  Applying core.0017_language_full_name_en... OK
+  Applying core.0018_rounding... OK
+  Applying core.0019_delete_daysofweek... OK
+  Applying core.0020_add_trophies_enabled_to_userprofile... OK
+  Applying core.0021_add_unit_type_to_repetitionunit... OK
+  Applying nutrition.0030_add_indices... OK
+  Applying nutrition.0031_start_weight_unit_merge... OK
+  Applying nutrition.0032_continue_weight_unit_merge... OK
+  Applying nutrition.0033_finalize_weight_unit_merge... OK
+  Applying nutrition.0034_ingredient_trigram_gin_index... OK
+  Applying nutrition.0035_add_uuids... OK
+  Applying nutrition.0036_alter_image_license_author_and_more... OK
+  Applying nutrition.0037_powersync_synced_ingredient_tables... OK
+  Applying measurements.0001_initial... OK
+  Applying measurements.0002_auto_20210722_1042... OK
+  Applying measurements.0003_alter_measurement_unique_together_and_more... OK
+  Applying measurements.0004_add_uuids... OK
+  Applying measurements.0005_alter_measurement_date... OK
+  Applying trophies.0001_initial... OK
+  Applying trophies.0002_load_initial_trophies... OK
+  Applying manager.0022_alter_rir_type... OK
+  Applying manager.0023_change_validators... OK
+  Applying manager.0024_log_and_session_uuid... OK
+  Applying manager.0025_change_pk_to_uuid... OK
+  Applying trophies.0003_migrate_context_data_uuids... OK
+  Applying manager.0026_change_pk_to_uuid_swap... OK
+  Applying core.0022_move_email_verified_to_emailaddress... OK
+  Applying core.0023_create_publication... OK
+  Applying manager.0027_cleanup_fields... OK
+  Applying manager.0028_backfill_session_day... OK
+  Applying gallery.0001_initial... OK
+  Applying exercises.0033_uniqueness_constraint_translations... OK
+  Applying exercises.0034_add_exercise_image_dimensions... OK
+  Applying exercises.0035_add_is_ai_generated... OK
+  Applying exercises.0036_add_markdown_description_field... OK
+  Applying exercises.0037_replace_variation_with_uuid_field... OK
+  Applying exercises.0038_sync_model_changes... OK
+  Applying exercises.0039_translation_alias_trigram_gin_index... OK
+  Applying exercises.0040_alter_exercise_license_author_and_more... OK
+  Applying core.0024_backfill_emailaddress... OK
+  Applying core.0025_remove_unused_fields_in_userprofile... OK
+  Applying core.0026_alter_userprofile_birthdate_alter_userprofile_height... OK
+  Applying core.0027_powersync_publication... OK
+  Applying core.0028_longlivedsession... OK
+  Applying core.0029_userprofile_timezone... OK
+  Applying easy_thumbnails.0001_initial... OK
+  Applying easy_thumbnails.0002_thumbnaildimensions... OK
+  Applying mailer.0001_initial... OK
+  Applying mailer.0002_auto_20190618_1617... OK
+  Applying mailer.0003_auto_20201201_0653... OK
+  Applying manager.0029_alter_workoutsession_options_and_more... OK
+  Applying measurements.0006_health_sync... OK
+  Applying measurements.0007_migrate_weight... OK
+  Applying measurements.0008_dynamic_type... OK
+  Applying mfa.0001_initial... OK
+  Applying mfa.0002_authenticator_timestamps... OK
+  Applying mfa.0003_authenticator_type_uniq... OK
+  Applying sites.0001_initial... OK
+  Applying sites.0002_alter_domain_unique... OK
+  Applying socialaccount.0001_initial... OK
+  Applying socialaccount.0002_token_max_lengths... OK
+  Applying socialaccount.0003_extra_data_default_dict... OK
+  Applying socialaccount.0004_app_provider_id_settings... OK
+  Applying socialaccount.0005_socialtoken_nullable_app... OK
+  Applying socialaccount.0006_alter_socialaccount_extra_data... OK
+  Applying token_blacklist.0001_initial... OK
+  Applying token_blacklist.0002_outstandingtoken_jti_hex... OK
+  Applying token_blacklist.0003_auto_20171017_2007... OK
+  Applying token_blacklist.0004_auto_20171017_2013... OK
+  Applying token_blacklist.0005_remove_outstandingtoken_jti... OK
+  Applying token_blacklist.0006_auto_20171017_2113... OK
+  Applying token_blacklist.0007_auto_20171017_2214... OK
+  Applying token_blacklist.0008_migrate_to_bigautofield... OK
+  Applying token_blacklist.0010_fix_migrate_to_bigautofield... OK
+  Applying token_blacklist.0011_linearizes_history... OK
+  Applying token_blacklist.0012_alter_outstandingtoken_user... OK
+  Applying token_blacklist.0013_alter_blacklistedtoken_options_and_more... OK
+  Applying weight.0006_delete_weightentry... OK
+System check identified some issues:
+
+WARNINGS:
+?: (axes.W001) You are using the django-axes cache handler for login attempt tracking. Your cache configuration is however invalid and will not work correctly with django-axes. This can leave security holes in your login systems as attempts are not tracked correctly. Reconfigure settings.AXES_CACHE and settings.CACHES per django-axes configuration documentation.
+
+System check identified 1 issue (0 silenced).
+test_managers (wger.manager.tests.test_templates.RoutineTemplatesTestCase.test_managers)
+Test the db managers on the model ... ok
+test_post_public_template_api (wger.manager.tests.test_templates.RoutineTemplatesTestCase.test_post_public_template_api) ... level=WARNING ts=2026-10-06 06:58:42,628 module=log path=/home/wger/.local/lib/python3.12/site-packages/django/utils/log.py line=249 message=Method Not Allowed: /api/v2/public-templates/
+ok
+test_post_template_api (wger.manager.tests.test_templates.RoutineTemplatesTestCase.test_post_template_api) ... level=WARNING ts=2026-10-06 06:58:42,639 module=log path=/home/wger/.local/lib/python3.12/site-packages/django/utils/log.py line=249 message=Method Not Allowed: /api/v2/templates/
+ok
+test_private_template_api (wger.manager.tests.test_templates.RoutineTemplatesTestCase.test_private_template_api) ... ok
+test_private_template_detail_api (wger.manager.tests.test_templates.RoutineTemplatesTestCase.test_private_template_detail_api)
+The user's own templates can be retrieved ... ok
+test_public_template_api (wger.manager.tests.test_templates.RoutineTemplatesTestCase.test_public_template_api) ... ok
+test_public_template_detail_api (wger.manager.tests.test_templates.RoutineTemplatesTestCase.test_public_template_detail_api)
+A public template listed by the API can also be retrieved by a non-owner ... ok
+test_routine_api (wger.manager.tests.test_templates.RoutineTemplatesTestCase.test_routine_api) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 0.779s
+
+OK
+Destroying test database for alias 'default' ('file:memorydb_default?mode=memory&cache=shared')...
