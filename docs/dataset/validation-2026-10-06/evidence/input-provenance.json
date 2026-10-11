@@ -1,0 +1,45 @@
+{
+  "workspace_snapshot": "4a1ec38e23759bc29a64a554367a4c6a3e407139",
+  "source_pins": {
+    "VAmPI": {
+      "commit": "f16052dce83f05847133ec98f01c5193a41de7d8",
+      "remote": "https://github.com/erev0s/VAmPI.git"
+    },
+    "Memos": {
+      "commit": "c0cb01b5279fcdca7810ba932aa57d9f55a9e946",
+      "remote": "https://github.com/usememos/memos.git"
+    },
+    "BACScan": {
+      "commit": "456cb5195b77d9e52c57c6f1d17abfc7dc13ff74",
+      "remote": "https://github.com/LFYSec/BACScan.git"
+    },
+    "BolaZ": {
+      "commit": "f89fe0d86f10b3d353efad26822bd3a04bebe8c7",
+      "remote": "https://github.com/wuanbin/bolaz.git"
+    },
+    "MusicWebsite": {
+      "commit": "1b6b95b5b08549aa8e10f1bd530c64c68dcdbc48",
+      "remote": "https://github.com/Yin-Hongwei/music-website.git"
+    },
+    "Mall": {
+      "commit": "dcaa93b3150352e5044708d7211b5bed0af4509f",
+      "remote": "https://github.com/macrozheng/mall.git"
+    },
+    "IceCMS": {
+      "commit": "afd7a9f0d04a714e7c7e735e566c27f54b5d5201",
+      "remote": "https://github.com/Thecosy/IceCMS.git"
+    },
+    "BookStore": {
+      "commit": "5d80ada5b78c2b40fe12dd6258e12aa5a44c1979",
+      "remote": "https://github.com/StuHaiBin/bookStore-Springboot-Vue.git"
+    },
+    "OnlineExam": {
+      "commit": "71280c3cff61c7800e9e8db3bdc1cae68d61b1f1",
+      "remote": "https://github.com/YXJ2018/SpringBoot-Vue-OnlineExam.git"
+    }
+  },
+  "fixture_builder_hashes": {
+    "docs/research/evaluation-datasets-2026-10-06/appendices/authz/real-app/scripts/wger_nutrition_probe.py": "6d2c949bc6b153d04f062dc394812015aed4f10e14c2538a9b78395aec7b488d",
+    "docs/research/evaluation-datasets-2026-10-06/appendices/authz/real-app/scripts/wger_list_probe.py": "05ef6cffef59ab3c0d0c584a55ae40ee62a123805b2fc29ed43b5ab2da657bd0"
+  }
+}
