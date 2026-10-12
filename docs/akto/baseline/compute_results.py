@@ -6,9 +6,11 @@ docs/akto/baseline 대조표 자동 집계 스크립트.
 사용법:
     python3 compute_results.py <answer-key.csv>
 
-answer-key.csv는 answer-key-template.csv와 같은 컬럼을 가져야 한다.
-팀원(양유상/곽민경)이 번호,앱,버전/모드,행위자,객체/엔드포인트,조회방식,Akto판정
-칸을 10/13 실행값으로 채운 뒤 이 스크립트를 돌린다.
+answer-key.csv는 build_answer_key.py가 생성한 파일(번호,앱,버전/모드,행위자,
+객체/엔드포인트,조회방식,정답,Akto판정,결과,근거,비고 컬럼)이다. 정답은 이미
+docs/dataset/validation-2026-10-06/cases.jsonl의 gold_label로 채워져 있다.
+팀원(양유상/곽민경)이 10/13 Akto 실행 결과를 case_id별로 Akto판정 칸에
+채운 뒤 이 스크립트를 돌린다.
 
 이 스크립트는:
   1. '정답' 칸이 비어있거나 TBD면 label-rules.csv의 규칙에 맞춰 자동으로 채운다.
