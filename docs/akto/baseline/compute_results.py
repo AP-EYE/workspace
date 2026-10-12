@@ -123,7 +123,7 @@ def main():
     recall = tp / (tp + fn) if (tp + fn) else None
 
     out_path = in_path.rsplit('.', 1)[0] + '.filled.csv'
-    with open(out_path, 'w', newline='', encoding='utf-8') as f:
+    with open(out_path, 'w', newline='', encoding='utf-8-sig') as f:
         w = csv.DictWriter(f, fieldnames=rows[0].keys())
         w.writeheader()
         w.writerows(rows)

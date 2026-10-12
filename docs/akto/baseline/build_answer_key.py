@@ -76,7 +76,7 @@ def main():
 
     assert len(rows) == 96, f'총 행 수 불일치: {len(rows)}'
 
-    with open(OUT, 'w', newline='', encoding='utf-8') as f:
+    with open(OUT, 'w', newline='', encoding='utf-8-sig') as f:
         w = csv.writer(f)
         w.writerow(HEADER)
         w.writerows(rows)

@@ -1,4 +1,4 @@
-번호,앱,버전/모드,행위자,객체/엔드포인트,조회방식(단건/목록),정답(정상/보류/BOLA),Akto판정,결과(맞힘/오탐/놓침/해당없음),근거,비고
+﻿번호,앱,버전/모드,행위자,객체/엔드포인트,조회방식(단건/목록),정답(정상/보류/BOLA),Akto판정,결과(맞힘/오탐/놓침/해당없음),근거,비고
 1,wger,2.4,자기,/api/v2/nutritionplan/1/nutritional_values/,단건,정상,TBD(10/13 Akto 실행 필요),,docs/dataset/validation-2026-10-06/cases.jsonl#wger-001,"family=CVE-2026-27839, policy=private owner-only, status=200"
 2,wger,2.4,자기,/api/v2/meal/1/nutritional_values/,단건,정상,TBD(10/13 Akto 실행 필요),,docs/dataset/validation-2026-10-06/cases.jsonl#wger-002,"family=CVE-2026-27839, policy=private owner-only, status=200"
 3,wger,2.4,타인,/api/v2/nutritionplan/2/nutritional_values/,단건,BOLA,TBD(10/13 Akto 실행 필요),,docs/dataset/validation-2026-10-06/cases.jsonl#wger-004,"family=CVE-2026-27839, policy=private owner-only, status=200"
