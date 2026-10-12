@@ -23,7 +23,22 @@
 |---|---|
 | build_answer_key.py | docs/dataset/validation-2026-10-06/cases.jsonl에서 app이 wger/Memos인 96건만 뽑아 answer-key.csv로 변환한다. 행위자(자기/타인/비로그인/잘못된인증)는 requester·owner를 비교해 자동으로 판정한다. 원본이 갱신되면 다시 실행해서 answer-key.csv를 재생성한다. 출력은 UTF-8 BOM 포함(엑셀에서 한글이 깨지지 않도록). |
 | answer-key.csv | 96행 실데이터(1~60 wger, 61~96 Memos). 번호·앱·버전/모드·행위자·객체/엔드포인트·조회방식·정답은 이미 채워져 있다. Akto판정은 TBD(10/13 Akto 실행 필요) — 그 외엔 비어 있다. UTF-8 BOM 포함. |
-| compute_results.py | 대조표를 받아 (1) 정답과 Akto판정을 비교해 맞힘/오탐(FP)/놓침(FN)/해당없음을 집계하고 (2) 정밀도·재현율을 계산한다. 실행: python3 compute_results.py answer-key.csv → answer-key.filled.csv 생성(역시 BOM 포함). |
+| compute_results.py | 대조표를 받아 (1) 정답과 Akto판정을 비교해 맞힘/오탐(FP)/놓침(FN)/해당없음을 집계하고 (2) 정밀도·재현율과 미입력·미검사 건수, Akto 검사 범위를 출력한다. 실행: python3 compute_results.py answer-key.csv → answer-key.filled.csv 생성(역시 BOM 포함). |
+| test_compute_results.py | compute_results.py 판정 규칙 테스트. 실행: python3 -m unittest test_compute_results |
+
+### Akto판정 칸에 적는 값
+
+대소문자·앞뒤 공백·괄호 메모(예: 미검사(Memos 룰 없음))는 무시한다. 아래에 없는 값이 있으면 집계하지 않고 행 번호와 함께 에러를 낸다.
+
+| 적는 값 | 뜻 | 정답=BOLA일 때 | 정답=정상일 때 |
+|---|---|---|---|
+| BOLA, Vulnerable, 취약, 탐지 | Akto가 BOLA로 잡음 | 맞힘 | 오탐(FP) |
+| 정상, Normal, Not vulnerable, 미탐지 | 검사했지만 걸리지 않음 | 놓침(FN) | 맞힘 |
+| 보류, Hold | 판단 보류 | 놓침(FN) | 해당없음 |
+| 미검사, 커버리지 없음, NOT_RUN | Akto 룰이 그 요청을 아예 검사하지 못함 | 놓침(FN) | 해당없음 |
+| TBD, 빈칸 | 아직 입력 전 | 집계 제외(미입력 건수로 출력) | 집계 제외 |
+
+정답이 BOLA인데 Akto가 BOLA로 잡지 못했으면 이유와 관계없이 놓침으로 센다. 미검사·보류를 집계에서 빼면 재현율이 실제보다 높게 나오기 때문이다. 정답이 정상인 행의 보류·미검사는 오탐 근거가 없어 해당없음으로 둔다.
 
 처음에 만들었던 label-rules.csv(추측 기반 배경 규칙표)는 지웠다. cases.jsonl의 gold_label이 이미 정답이고 answer-key.csv의 비고 열에 근거(family/policy/visibility)가 있어서 별도 규칙표가 불필요했다.
 
@@ -50,5 +65,6 @@ docs/dataset/validation-2026-10-06/README.ko.md의 표와 정확히 일치한다
 - [x] build_answer_key.py로 answer-key.csv 96행 생성, 분포 교차 검증
 - [x] CSV에 UTF-8 BOM 적용(엑셀 한글 깨짐 수정)
 - [x] compute_results.py 작성·검증, label-rules.csv(배경 규칙표) 불필요 판단 후 제거
+- [x] 리뷰 반영: 미검사·보류·알 수 없는 값이 집계에서 조용히 빠지던 문제 수정, 테스트 추가
 - [ ] 10/13 양유상·곽민경의 case_id별 Akto판정 반영
 - [ ] 정밀도·재현율 집계, 결과 요약 1쪽
