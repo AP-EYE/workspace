@@ -22,7 +22,7 @@
 | 파일 | 내용 |
 |---|---|
 | build_answer_key.py | docs/dataset/validation-2026-10-06/cases.jsonl에서 app이 wger/Memos인 96건만 뽑아 answer-key.csv로 변환한다. 행위자(자기/타인/비로그인/잘못된인증)는 requester·owner를 비교해 자동으로 판정한다. 원본이 갱신되면 다시 실행해서 answer-key.csv를 재생성한다. 출력은 UTF-8 BOM 포함(엑셀에서 한글이 깨지지 않도록). |
-| answer-key.csv | 96행 실데이터(1~60 wger, 61~96 Memos). 정답과 Akto판정(1.78.5_local)이 모두 채워져 있다. wger는 PR #25 결과, Memos는 runs/20261015-memos36 결과다. 근거 열에 사례별 evidence 경로가 있다. UTF-8 BOM 포함. |
+| answer-key.csv | 96행 실데이터(1~60 wger, 61~96 Memos). 정답, Akto판정(1.78.5_local), 결과(맞힘/오탐/놓침/해당없음), 판정 이유가 모두 채워져 있다. wger는 PR #25 결과, Memos는 runs/20261015-memos36 결과다. 판정 이유는 템플릿 3종(REPLACE_AUTH_TOKEN·ADD_USER_ID·FUZZ_USER_ID)이 각각 실행됐는지, 실행됐으면 누구 인증으로 보내 어떤 응답이 왔는지, 제외됐으면 어떤 선택 조건에 걸렸는지를 사례별 evidence에서 옮겨 적은 것이다. 근거 열에 evidence 경로가 있다. UTF-8 BOM 포함. |
 | compute_results.py | 대조표를 받아 (1) 정답과 Akto판정을 비교해 맞힘/오탐(FP)/놓침(FN)/해당없음을 집계하고 (2) 정밀도·재현율과 미입력·미검사 건수, Akto 검사 범위를 출력한다. 실행: python3 compute_results.py answer-key.csv → answer-key.filled.csv 생성(역시 BOM 포함). |
 | test_compute_results.py | compute_results.py 판정 규칙 테스트. 실행: python3 -m unittest test_compute_results |
 | summary.md | 96건 결과 요약 1쪽(#16 중간발표용) |
