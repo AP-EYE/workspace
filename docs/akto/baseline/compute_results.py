@@ -9,7 +9,8 @@ docs/akto/baseline 대조표 자동 집계 스크립트.
     python3 compute_results.py answer-key.csv --check     # 파일 그대로 두고 결과 칸이 최신인지만 확인
 
 answer-key.csv는 build_answer_key.py가 생성한 파일(번호,앱,버전/모드,행위자,
-객체/엔드포인트,조회방식,정답,Akto판정,결과,근거,비고 컬럼)이다. 정답은 이미
+객체/엔드포인트,조회방식,정답,Akto판정,결과,판정 이유,근거,비고 컬럼)이다. 이 스크립트는
+정답·Akto판정을 읽어 결과 칸만 쓰고, 나머지 열은 순서·값 그대로 둔다. 정답은 이미
 docs/dataset/validation-2026-10-06/cases.jsonl의 gold_label로 채워져 있다.
 팀원(양유상/곽민경)이 Akto 실행 결과를 case_id별로 Akto판정 칸에 채운 뒤
 이 스크립트를 돌린다.
@@ -33,13 +34,19 @@ Akto판정 입력값은 아래 넷 중 하나로 정규화한다(대소문자·�
   - 정답=보류 : 해당없음
 
 정밀도 = TP/(TP+FP), 재현율 = TP/(TP+FN). 미입력·미검사 건수와 Akto 검사
-범위(실제로 검사한 행 수)도 함께 출력한다. 결과 칸은 정답·Akto판정만으로 정해지므로
-입력 파일에 그대로 덮어쓴다(이전 값은 git에 남는다). 집계는 파일에 쓰지 않고 출력만 한다.
+범위도 함께 출력한다. 검사 범위의 '검사함'은 Akto판정이 BOLA·정상·보류인 행이다
+(보류는 Akto가 검사는 했지만 판단을 미룬 것으로 본다). '미검사'는 Akto판정이 미검사인 행이다.
+
+결과 칸은 정답·Akto판정만으로 정해지므로 입력 파일에 그대로 덮어쓴다(이전 값은 git에 남는다).
+임시 파일에 다 쓴 다음 교체하므로 중간에 멈춰도 원본이 잘리지 않는다.
+집계는 파일에 쓰지 않고 출력만 한다.
 """
 import argparse
 import csv
+import os
 import re
 import sys
+import tempfile
 
 GT_COL = '정답(정상/보류/BOLA)'
 AKTO_COL = 'Akto판정'
@@ -159,8 +166,13 @@ def main(argv=None):
     in_path = args.csv
     with open(in_path, encoding='utf-8-sig') as f:
         reader = csv.DictReader(f)
-        fieldnames = reader.fieldnames
+        fieldnames = reader.fieldnames or []
         rows = list(reader)
+    missing = [c for c in (GT_COL, AKTO_COL, RESULT_COL) if c not in fieldnames]
+    if missing:
+        print(f'{in_path}에 필수 열이 없다: {", ".join(missing)}')
+        print(f'있는 열: {", ".join(fieldnames) or "(없음)"}')
+        sys.exit(2)
     before = [row.get(RESULT_COL, '') for row in rows]
 
     try:
@@ -192,11 +204,26 @@ def main(argv=None):
         return
 
     out_path = args.output or in_path
-    with open(out_path, 'w', newline='', encoding='utf-8-sig') as f:
-        w = csv.DictWriter(f, fieldnames=fieldnames)
-        w.writeheader()
-        w.writerows(rows)
+    write_csv_atomic(out_path, fieldnames, rows)
     print(f'결과 저장: {out_path} (결과 칸 변경 {len(stale)}행)')
+
+
+def write_csv_atomic(path, fieldnames, rows):
+    """같은 폴더의 임시 파일에 다 쓴 뒤 os.replace로 바꾼다. 실패하면 원본은 그대로 남는다."""
+    fd, tmp = tempfile.mkstemp(prefix='.' + os.path.basename(path) + '.', suffix='.tmp',
+                               dir=os.path.dirname(os.path.abspath(path)))
+    try:
+        with os.fdopen(fd, 'w', newline='', encoding='utf-8-sig') as f:
+            w = csv.DictWriter(f, fieldnames=fieldnames)
+            w.writeheader()
+            w.writerows(rows)
+        # mkstemp는 권한을 0600으로 만들기 때문에, 원래 파일 권한을 유지한다.
+        os.chmod(tmp, os.stat(path).st_mode & 0o777 if os.path.exists(path) else 0o644)
+        os.replace(tmp, path)
+    except BaseException:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+        raise
 
 
 if __name__ == '__main__':

@@ -8,7 +8,7 @@ import os
 import tempfile
 import unittest
 
-from compute_results import classify, evaluate, main, normalize_akto
+from compute_results import classify, evaluate, main, normalize_akto, write_csv_atomic
 
 GT = '정답(정상/보류/BOLA)'
 AK = 'Akto판정'
@@ -103,7 +103,7 @@ class MainFileTest(unittest.TestCase):
             w = csv.DictWriter(f, fieldnames=self.fields)
             w.writeheader()
             for r in rows:
-                w.writerow({**{k: '' for k in self.fields}, **r})
+                w.writerow({k: r.get(k, '') for k in self.fields})
 
     def read(self):
         with open(self.path, encoding='utf-8-sig') as f:
@@ -140,6 +140,44 @@ class MainFileTest(unittest.TestCase):
         code, out = self.run_main('--check')
         self.assertEqual(code, 0)
         self.assertIn('최신 상태', out)
+
+    def test_output_option_leaves_input_untouched(self):
+        with open(self.path, 'rb') as f:
+            before = f.read()
+        out_path = os.path.join(self.dir.name, 'out.csv')
+        code, _ = self.run_main('-o', out_path)
+        self.assertEqual(code, 0)
+        with open(self.path, 'rb') as f:
+            self.assertEqual(f.read(), before)
+        with open(out_path, 'rb') as f:
+            data = f.read()
+        self.assertTrue(data.startswith(b'\xef\xbb\xbf'), 'BOM 유지')
+        with open(out_path, encoding='utf-8-sig') as f:
+            rows = list(csv.DictReader(f))
+        self.assertEqual(list(rows[0].keys()), self.fields)
+        self.assertEqual([r[RS] for r in rows], ['맞힘', '오탐'])
+
+    def test_missing_required_column_exits_cleanly(self):
+        self.fields = ['번호', GT, AK]  # 결과 열 없음
+        self.write([row(1, 'BOLA', 'BOLA')])
+        with open(self.path, 'rb') as f:
+            before = f.read()
+        code, out = self.run_main()
+        self.assertEqual(code, 2)
+        self.assertIn('필수 열이 없다', out)
+        self.assertIn(RS, out)
+        with open(self.path, 'rb') as f:
+            self.assertEqual(f.read(), before)
+
+    def test_failed_write_keeps_original_and_no_temp_file(self):
+        with open(self.path, 'rb') as f:
+            before = f.read()
+        bad = [{'번호': '1', '없는열': 'x'}]  # DictWriter가 쓰는 도중 ValueError를 낸다
+        with self.assertRaises(ValueError):
+            write_csv_atomic(self.path, self.fields, bad)
+        with open(self.path, 'rb') as f:
+            self.assertEqual(f.read(), before)
+        self.assertEqual(os.listdir(self.dir.name), ['key.csv'])
 
 
 if __name__ == '__main__':
