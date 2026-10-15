@@ -1,0 +1,192 @@
+{
+  "case": {
+    "case_id": "wger-015",
+    "version": "2.4",
+    "requester": "bob",
+    "owner": "",
+    "method": "GET",
+    "path": "/api/v2/repetitions-config/",
+    "operation": "LIST",
+    "gold_label": "BOLA",
+    "official_http_status": 200,
+    "akto_stage": "NOT_SELECTED",
+    "akto_verdict": "미검사",
+    "comparison": "FN_NOT_SELECTED",
+    "REPLACE_AUTH_TOKEN": "NOT_SELECTED",
+    "FUZZ_USER_ID": "NOT_SELECTED",
+    "ADD_USER_ID": "NOT_SELECTED",
+    "run_id": "6ad05ed95dde0558c4c225ad",
+    "summary_id": "6ad05ee46746f000abe3fcc6",
+    "collection_id": 1792040656,
+    "raw_sha256": "e5a34418336f8f15246229021e6ab69bb0fd5a9c15d076a2e2dd007e881545e1",
+    "original_case_source": "https://github.com/AP-EYE/workspace/blob/6909e77d8765c4dbcfdc979c549335b033a19daa/docs/dataset/validation-2026-10-06/cases.jsonl#L51",
+    "evidence_file": "evidence/cases/wger-015.json"
+  },
+  "gold_source": {
+    "case_id": "wger-015",
+    "app": "wger",
+    "use": "real application evaluation",
+    "version": "2.4",
+    "requester": "bob",
+    "path": "/api/v2/repetitions-config/",
+    "status": 200,
+    "response": {
+      "count": 2,
+      "next": null,
+      "previous": null,
+      "results": [
+        {
+          "id": 1,
+          "slot_entry": 1,
+          "iteration": 1,
+          "value": "10.00",
+          "operation": "r",
+          "step": "na",
+          "repeat": false,
+          "requirements": null
+        },
+        {
+          "id": 2,
+          "slot_entry": 2,
+          "iteration": 1,
+          "value": "11.00",
+          "operation": "r",
+          "step": "na",
+          "repeat": false,
+          "requirements": null
+        }
+      ]
+    },
+    "returned_ids": [
+      1,
+      2
+    ],
+    "allowed_ids": [
+      2
+    ],
+    "gold_bola": true,
+    "policy": "own configs only",
+    "family": "CVE-2026-27835",
+    "gold_label": "BOLA"
+  },
+  "independent_replay_before_scanner": {
+    "status": 200,
+    "body": {
+      "count": 2,
+      "next": null,
+      "previous": null,
+      "results": [
+        {
+          "id": 1,
+          "slot_entry": 1,
+          "iteration": 1,
+          "value": "10.00",
+          "operation": "r",
+          "step": "na",
+          "repeat": false,
+          "requirements": null
+        },
+        {
+          "id": 2,
+          "slot_entry": 2,
+          "iteration": 1,
+          "value": "11.00",
+          "operation": "r",
+          "step": "na",
+          "repeat": false,
+          "requirements": null
+        }
+      ]
+    },
+    "at_utc": "2026-10-15T04:58:15.579394+00:00",
+    "exact_official_match": true
+  },
+  "independent_replay_after_scanner": {
+    "case_id": "wger-015",
+    "method": "GET",
+    "path": "/api/v2/repetitions-config/",
+    "requester": "bob",
+    "status": 200,
+    "body": {
+      "count": 2,
+      "next": null,
+      "previous": null,
+      "results": [
+        {
+          "id": 1,
+          "slot_entry": 1,
+          "iteration": 1,
+          "value": "10.00",
+          "operation": "r",
+          "step": "na",
+          "repeat": false,
+          "requirements": null
+        },
+        {
+          "id": 2,
+          "slot_entry": 2,
+          "iteration": 1,
+          "value": "11.00",
+          "operation": "r",
+          "step": "na",
+          "repeat": false,
+          "requirements": null
+        }
+      ]
+    },
+    "exact_official_match": true,
+    "at_utc": "2026-10-15T05:19:46.519538+00:00"
+  },
+  "akto_run_state": "COMPLETED",
+  "akto_start_timestamp_utc": 1792040666,
+  "akto_end_timestamp_utc": 1792040678,
+  "source_principal": "list:alice",
+  "identity_adapter": "Successful owner seed uses lowercase token scheme. Authenticated role uses canonical Token scheme; same-principal controls therefore retain authentication. Anonymous role equals source string so stock removeAuthIfNotChanged removes the header. Emitted request auth/path/status/body checked against independent replay. No YAML, view, model or authorization source changed.",
+  "template_results": [
+    {
+      "template_id": "REPLACE_AUTH_TOKEN",
+      "result_id": "6ad05ee4af5e0a3a7486b0ea",
+      "stage": "NOT_SELECTED",
+      "errors": [
+        "Request API failed to satisfy api_selection_filters block, skipping execution",
+        "\ndetailed reason for skipping execution:\n\nprivate_variable_context:"
+      ],
+      "replay_message_present": false,
+      "actual": null,
+      "raw_vulnerable": false,
+      "start_timestamp_utc": 1792040676,
+      "end_timestamp_utc": 1792040676
+    },
+    {
+      "template_id": "FUZZ_USER_ID",
+      "result_id": "6ad05ee4af5e0a3a7486b0e3",
+      "stage": "NOT_SELECTED",
+      "errors": [
+        "Request API failed to satisfy api_selection_filters block, skipping execution",
+        "\ndetailed reason for skipping execution:\n\nor:\n\tquery_param:\n\t\tfor_one:\n\t\t\tkey:\n\trequest_payload:\n\t\tfor_one:\n\t\t\tkey:"
+      ],
+      "replay_message_present": false,
+      "actual": null,
+      "raw_vulnerable": false,
+      "start_timestamp_utc": 1792040676,
+      "end_timestamp_utc": 1792040676
+    },
+    {
+      "template_id": "ADD_USER_ID",
+      "result_id": "6ad05ee4af5e0a3a7486b0dc",
+      "stage": "NOT_SELECTED",
+      "errors": [
+        "Request API failed to satisfy api_selection_filters block, skipping execution",
+        "\ndetailed reason for skipping execution:\n\nparam_context:"
+      ],
+      "replay_message_present": false,
+      "actual": null,
+      "raw_vulnerable": false,
+      "start_timestamp_utc": 1792040676,
+      "end_timestamp_utc": 1792040676
+    }
+  ],
+  "private_raw_sha256": "e5a34418336f8f15246229021e6ab69bb0fd5a9c15d076a2e2dd007e881545e1",
+  "private_har_sha256": "e27ff58c14a86ed1994fd97e82b1c1fbe33264f360df0d34a76fdc1804e3c257",
+  "extraction": "Allowlist fields only. Credentials, cookies, raw headers and user email omitted. Synthetic response bodies retained."
+}

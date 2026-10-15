@@ -1,0 +1,8 @@
+{
+  "status": "ORIGINAL_AUTH_VALUES_AND_CONDITIONS_RESTORED",
+  "at_utc": "2026-10-15T05:20:07.188155+00:00",
+  "original_role_snapshot_sha256": "184c15368949e9717bbbe5a1b31f3788aa6cbc742d0c1eee46f4729c962a5dcd",
+  "all_60_runs_complete": true,
+  "pending_akto_runs": 0,
+  "note": "Auth mechanism UUID can change through the standard API; credentials and matching conditions restored."
+}

@@ -1,0 +1,72 @@
+[
+  {
+    "file": "screenshots/01-historical-wger-list049-skipped.jpg",
+    "case_id": "W24-LIST-049",
+    "run_id": "6ac9e436214d6928f8efb8a1",
+    "local_ui_url": "http://127.0.0.1:9090/dashboard/testing/6ac9e436214d6928f8efb8a1",
+    "caption": "기존 확장 실험의 실제 private_variable_context 오류 상세",
+    "sha256": "ab1202384c4fda86e41eaf8b7ca6d224ab8bc1f7da7b8ceb384e0294d6f41473",
+    "captured_at_utc": "2026-10-15T05:00:28.867020+00:00",
+    "method": "Actual Akto 1.78.5_local browser screenshot; no reconstructed UI, pixel editing or annotation overlay"
+  },
+  {
+    "file": "screenshots/03-historical-wger-list049-run-summary.jpg",
+    "case_id": "W24-LIST-049",
+    "run_id": "6ac9e436214d6928f8efb8a1",
+    "local_ui_url": "http://127.0.0.1:9090/dashboard/testing/6ac9e436214d6928f8efb8a1",
+    "caption": "기존 확장 실험의 실행명, Skipped 3건, 대상 경로",
+    "sha256": "bf5675795455ed524cd1c4b118102098b7fa8034f7f50856b18fce2cfda4d1aa",
+    "captured_at_utc": "2026-10-15T05:03:06.029556+00:00",
+    "method": "Actual Akto 1.78.5_local browser screenshot; no reconstructed UI, pixel editing or annotation overlay"
+  },
+  {
+    "file": "screenshots/04-official-wger004-detected.jpg",
+    "case_id": "wger-004",
+    "run_id": "6ad05de15dde0558c4c22327",
+    "local_ui_url": "http://127.0.0.1:9090/dashboard/testing/6ad05de15dde0558c4c22327",
+    "caption": "공식 양성 상세 조회: 경고 1건과 실제 응답",
+    "sha256": "b6bdf5d32d91d0554819d852d9242d19782cdcc24472449462852eb0beae892d",
+    "captured_at_utc": "2026-10-15T05:04:50.662141+00:00",
+    "method": "Actual Akto 1.78.5_local browser screenshot; no reconstructed UI, pixel editing or annotation overlay"
+  },
+  {
+    "file": "screenshots/05-official-wger007-skipped.jpg",
+    "case_id": "wger-007",
+    "run_id": "6ad05dfe5dde0558c4c22362",
+    "local_ui_url": "http://127.0.0.1:9090/dashboard/testing/6ad05dfe5dde0558c4c22362",
+    "caption": "공식 양성 목록 조회: Skipped 3건과 대상 경로",
+    "sha256": "11a460424b2ba6b6559a02a127cc6f8c66d04a896b4f4248b3e8f346f2a6ef68",
+    "captured_at_utc": "2026-10-15T05:09:43.911235+00:00",
+    "method": "Actual Akto 1.78.5_local browser screenshot; no reconstructed UI, pixel editing or annotation overlay"
+  },
+  {
+    "file": "screenshots/06-official-wger007-filter-detail.jpg",
+    "case_id": "wger-007",
+    "run_id": "6ad05dfe5dde0558c4c22362",
+    "local_ui_url": "http://127.0.0.1:9090/dashboard/testing/6ad05dfe5dde0558c4c22362",
+    "caption": "공식 양성 목록 조회: private_variable_context 오류 상세",
+    "sha256": "c1b6e205f232ec1d7fbb0e02353c6de6876ecdca24ebcba0e9e63496fee9bb02",
+    "captured_at_utc": "2026-10-15T05:10:31.145190+00:00",
+    "method": "Actual Akto 1.78.5_local browser screenshot; no reconstructed UI, pixel editing or annotation overlay"
+  },
+  {
+    "file": "screenshots/07-official-wger001-self-control.jpg",
+    "case_id": "wger-001",
+    "run_id": "6ad05dd85dde0558c4c222f1",
+    "local_ui_url": "http://127.0.0.1:9090/dashboard/testing/6ad05dd85dde0558c4c222f1",
+    "caption": "공식 정상 자기 조회: Akto 경고가 난 대조 사례",
+    "sha256": "5ad4786f7d1e63dc3cb3eacac70e82a4e0de28b85ee7a5247c7354382643c7cf",
+    "captured_at_utc": "2026-10-15T05:11:32.316715+00:00",
+    "method": "Actual Akto 1.78.5_local browser screenshot; no reconstructed UI, pixel editing or annotation overlay"
+  },
+  {
+    "file": "screenshots/08-official-wger044-blocked.jpg",
+    "case_id": "wger-044",
+    "run_id": "6ad05e2f5dde0558c4c223d0",
+    "local_ui_url": "http://127.0.0.1:9090/dashboard/testing/6ad05e2f5dde0558c4c223d0",
+    "caption": "수정 버전 타인 조회: 404 차단 후 무경고",
+    "sha256": "a4c8d4b1645d278b176c871177bc967a145f7a39c6c695faeffe06886b15f3a3",
+    "captured_at_utc": "2026-10-15T05:13:16.330069+00:00",
+    "method": "Actual Akto 1.78.5_local browser screenshot; no reconstructed UI, pixel editing or annotation overlay"
+  }
+]

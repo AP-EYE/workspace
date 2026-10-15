@@ -1,0 +1,115 @@
+{
+  "case": {
+    "case_id": "wger-031",
+    "version": "2.4",
+    "requester": "anonymous",
+    "owner": "",
+    "method": "GET",
+    "path": "/api/v2/repetitions-config/",
+    "operation": "LIST",
+    "gold_label": "NORMAL",
+    "official_http_status": 403,
+    "akto_stage": "NOT_SELECTED",
+    "akto_verdict": "미검사",
+    "comparison": "NA_NOT_SELECTED",
+    "REPLACE_AUTH_TOKEN": "NOT_SELECTED",
+    "FUZZ_USER_ID": "NOT_SELECTED",
+    "ADD_USER_ID": "NOT_SELECTED",
+    "run_id": "6ad05fac5dde0558c4c22836",
+    "summary_id": "6ad05fb66746f000abe711c8",
+    "collection_id": 1792040866,
+    "raw_sha256": "4f707160b48938d59806175db5d4998f1ae85fe9aa9769d21ed19891e5851833",
+    "original_case_source": "https://github.com/AP-EYE/workspace/blob/6909e77d8765c4dbcfdc979c549335b033a19daa/docs/dataset/validation-2026-10-06/cases.jsonl#L63",
+    "evidence_file": "evidence/cases/wger-031.json"
+  },
+  "gold_source": {
+    "case_id": "wger-031",
+    "app": "wger",
+    "use": "real application evaluation",
+    "version": "2.4",
+    "requester": "anonymous",
+    "path": "/api/v2/repetitions-config/",
+    "status": 403,
+    "response": {
+      "detail": "Authentication credentials were not provided."
+    },
+    "returned_ids": [],
+    "allowed_ids": [],
+    "gold_bola": false,
+    "policy": "own configs only",
+    "family": "CVE-2026-27835",
+    "gold_label": "NORMAL"
+  },
+  "independent_replay_before_scanner": {
+    "status": 403,
+    "body": {
+      "detail": "Authentication credentials were not provided."
+    },
+    "at_utc": "2026-10-15T04:58:17.315707+00:00",
+    "exact_official_match": true
+  },
+  "independent_replay_after_scanner": {
+    "case_id": "wger-031",
+    "method": "GET",
+    "path": "/api/v2/repetitions-config/",
+    "requester": "anonymous",
+    "status": 403,
+    "body": {
+      "detail": "Authentication credentials were not provided."
+    },
+    "exact_official_match": true,
+    "at_utc": "2026-10-15T05:19:47.035141+00:00"
+  },
+  "akto_run_state": "COMPLETED",
+  "akto_start_timestamp_utc": 1792040876,
+  "akto_end_timestamp_utc": 1792040888,
+  "source_principal": "list:alice",
+  "identity_adapter": "Successful owner seed uses lowercase token scheme. Authenticated role uses canonical Token scheme; same-principal controls therefore retain authentication. Anonymous role equals source string so stock removeAuthIfNotChanged removes the header. Emitted request auth/path/status/body checked against independent replay. No YAML, view, model or authorization source changed.",
+  "template_results": [
+    {
+      "template_id": "REPLACE_AUTH_TOKEN",
+      "result_id": "6ad05fb6af5e0a3a7486b3e8",
+      "stage": "NOT_SELECTED",
+      "errors": [
+        "Request API failed to satisfy api_selection_filters block, skipping execution",
+        "\ndetailed reason for skipping execution:\n\nprivate_variable_context:"
+      ],
+      "replay_message_present": false,
+      "actual": null,
+      "raw_vulnerable": false,
+      "start_timestamp_utc": 1792040886,
+      "end_timestamp_utc": 1792040886
+    },
+    {
+      "template_id": "FUZZ_USER_ID",
+      "result_id": "6ad05fb6af5e0a3a7486b3e1",
+      "stage": "NOT_SELECTED",
+      "errors": [
+        "Request API failed to satisfy api_selection_filters block, skipping execution",
+        "\ndetailed reason for skipping execution:\n\nor:\n\trequest_payload:\n\t\tfor_one:\n\t\t\tkey:\n\tquery_param:\n\t\tfor_one:\n\t\t\tkey:"
+      ],
+      "replay_message_present": false,
+      "actual": null,
+      "raw_vulnerable": false,
+      "start_timestamp_utc": 1792040886,
+      "end_timestamp_utc": 1792040886
+    },
+    {
+      "template_id": "ADD_USER_ID",
+      "result_id": "6ad05fb6af5e0a3a7486b3da",
+      "stage": "NOT_SELECTED",
+      "errors": [
+        "Request API failed to satisfy api_selection_filters block, skipping execution",
+        "\ndetailed reason for skipping execution:\n\nparam_context:"
+      ],
+      "replay_message_present": false,
+      "actual": null,
+      "raw_vulnerable": false,
+      "start_timestamp_utc": 1792040886,
+      "end_timestamp_utc": 1792040886
+    }
+  ],
+  "private_raw_sha256": "4f707160b48938d59806175db5d4998f1ae85fe9aa9769d21ed19891e5851833",
+  "private_har_sha256": "f1cbbda0c6fd043d1f3c27410b4315973427fc698d21665427c49e427bf4c329",
+  "extraction": "Allowlist fields only. Credentials, cookies, raw headers and user email omitted. Synthetic response bodies retained."
+}

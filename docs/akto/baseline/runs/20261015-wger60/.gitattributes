@@ -1,0 +1,3 @@
+# Preserve frozen evidence bytes, including original CRLF and end-of-file blank lines.
+# Continue checking actual trailing spaces and spaces before tabs.
+* -text whitespace=blank-at-eol,space-before-tab,cr-at-eol,-blank-at-eof

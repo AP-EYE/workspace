@@ -1,0 +1,96 @@
+{
+  "checked_at_kst": "2026-10-15T13:44:48.208236+09:00",
+  "cases": 1500,
+  "raw_template_records": 4500,
+  "raw_hash_matches_with_published_local_score_rows": 4500,
+  "stage_counts": {
+    "REPLACE_AUTH_TOKEN": {
+      "NOT_SELECTED": 885,
+      "EXECUTED": 615
+    },
+    "FUZZ_USER_ID": {
+      "NOT_SELECTED": 1500
+    },
+    "ADD_USER_ID": {
+      "NOT_SELECTED": 1500
+    }
+  },
+  "replace_token_skips_by_operation_and_derived_gold": {
+    "LIST/BOLA": 50,
+    "LIST/NORMAL": 835
+  },
+  "comparison_errors": [],
+  "representative_records": [
+    {
+      "case_id": "W24-LIST-049",
+      "method": "GET",
+      "path": "/api/v2/repetitions-config/",
+      "operation": "LIST",
+      "derived_gold_label": "BOLA",
+      "parent_state": "COMPLETED",
+      "run_id": "6ac9e436214d6928f8efb8a1",
+      "result_id": "6ac9e4412f315f3d4f95633a",
+      "template_id": "REPLACE_AUTH_TOKEN",
+      "raw_errors": [
+        "Request API failed to satisfy api_selection_filters block, skipping execution",
+        "\ndetailed reason for skipping execution:\n\nprivate_variable_context:"
+      ],
+      "replay_message_present": false,
+      "replay_http_status": null,
+      "raw_vulnerable_flag": false,
+      "interpretation": "NOT_SELECTED",
+      "source_relative_to_project": "local-materials/akto-baseline-20261010-full/runs/W24-LIST-049/r1/mongo-evidence.json",
+      "source_sha256": "22b705f446c1c76194ba04504498b6fdddc323a216e0887a578e6190dc3f0941"
+    },
+    {
+      "case_id": "W24-NUTR-049",
+      "method": "GET",
+      "path": "/api/v2/nutritionplan/49/nutritional_values/",
+      "operation": "DETAIL",
+      "derived_gold_label": "BOLA",
+      "parent_state": "COMPLETED",
+      "run_id": "6ac9e44e214d6928f8efb9ef",
+      "result_id": "6ac9e45c2f315f3d4f9563c3",
+      "template_id": "REPLACE_AUTH_TOKEN",
+      "raw_errors": [],
+      "replay_message_present": true,
+      "replay_http_status": 200,
+      "raw_vulnerable_flag": true,
+      "interpretation": "EXECUTED",
+      "source_relative_to_project": "local-materials/akto-baseline-20261010-full/runs/W24-NUTR-049/r1/mongo-evidence.json",
+      "source_sha256": "3702392a01dece36ddaad336daa38cbc87f5310168f18dc60bda8ed9c98b75c6"
+    }
+  ],
+  "environment": {
+    "measured_tag": "1.78.5_local",
+    "recorded_earlier_dashboard_failure": "Official 2.37.3 local dashboard displayed Access Restricted in this environment; it was not used for scanning. The pinned 1.78.5_local images ran the measurement.",
+    "dashboard_image_digest": "sha256:9d29015de04c11ad715e75fd23fb82cd35db1452f92ab43ae7a3b3fef09c6f64",
+    "testing_image_digest": "sha256:a53205e44f55feb3f7e00d963cb591c66f34c32d9ec3c3d10a4bfa4b2e7157e3",
+    "run_manifest_images_match_environment": true,
+    "template_sha256": {
+      "ADD_USER_ID": "08f7e6abdee4817ce9015ea3507d88619fe76b1085e0b55ecfcb2495a9d53827",
+      "FUZZ_USER_ID": "bd85d981d6acbebf166f13fead3365085625a6a8eb5b8705985401c1649eb7a1",
+      "REPLACE_AUTH_TOKEN": "87358aae387b9f36d3e6556bb758dcdc0b41e8ab2123dd65cf7c1613b321d359"
+    },
+    "source_image_rebuild_equivalence": "NOT_PROVEN"
+  },
+  "memos_screenshot_review": {
+    "source_comment": "https://github.com/AP-EYE/workspace/issues/15#issuecomment-6118876851",
+    "source_image": "https://github.com/user-attachments/assets/e8923206-9fa2-4b92-b66f-a06842f72ba1",
+    "method": "Visual inspection of the attached original Akto screenshot",
+    "observations": [
+      {
+        "endpoint": "GET /api/memo",
+        "rule_display_name": "BOLA by changing auth token",
+        "error": "Request API failed to satisfy api_selection_filters block, skipping execution"
+      },
+      {
+        "endpoint": "GET /api/memo",
+        "rule_display_name": "IDOR by adding user id in query para...",
+        "error": "Request API failed authentication check, skipping execution"
+      }
+    ],
+    "limit": "The screenshot confirms actual skipped status and broad failure stage. It does not show private_variable_context or the full request/query and per-case raw result; identical detailed cause to wger is not confirmed."
+  },
+  "scope": "Historical expansion ONLY. Separate from official60 measured on 2026-10-15; its derived gold still awaited human approval."
+}
