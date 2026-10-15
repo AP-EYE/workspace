@@ -4,7 +4,9 @@
 docs/akto/baseline 대조표 자동 집계 스크립트.
 
 사용법:
-    python3 compute_results.py <answer-key.csv>
+    python3 compute_results.py answer-key.csv           # 결과 칸을 채워 같은 파일에 덮어쓰기 + 집계 출력
+    python3 compute_results.py answer-key.csv -o out.csv  # 다른 파일에 저장
+    python3 compute_results.py answer-key.csv --check     # 파일 그대로 두고 결과 칸이 최신인지만 확인
 
 answer-key.csv는 build_answer_key.py가 생성한 파일(번호,앱,버전/모드,행위자,
 객체/엔드포인트,조회방식,정답,Akto판정,결과,근거,비고 컬럼)이다. 정답은 이미
@@ -31,9 +33,10 @@ Akto판정 입력값은 아래 넷 중 하나로 정규화한다(대소문자·�
   - 정답=보류 : 해당없음
 
 정밀도 = TP/(TP+FP), 재현율 = TP/(TP+FN). 미입력·미검사 건수와 Akto 검사
-범위(실제로 검사한 행 수)도 함께 출력한다. 결과가 채워진 CSV는
-<입력파일명>.filled.csv로 저장한다.
+범위(실제로 검사한 행 수)도 함께 출력한다. 결과 칸은 정답·Akto판정만으로 정해지므로
+입력 파일에 그대로 덮어쓴다(이전 값은 git에 남는다). 집계는 파일에 쓰지 않고 출력만 한다.
 """
+import argparse
 import csv
 import re
 import sys
@@ -119,6 +122,7 @@ def evaluate(rows):
 
         result = classify(gt, akto)
         if result is None:
+            row[RESULT_COL] = ''  # 결과를 그 자리에 덮어쓰므로, 미입력 행에 남은 옛 결과를 지운다
             stats['미입력'] += 1
             continue
 
@@ -140,14 +144,24 @@ def evaluate(rows):
     return stats
 
 
-def main():
-    if len(sys.argv) != 2:
-        print('사용법: python3 compute_results.py <answer-key.csv>')
-        sys.exit(1)
+def parse_args(argv):
+    p = argparse.ArgumentParser(description='정답 vs Akto판정 대조표의 결과 칸을 채우고 집계를 출력한다.')
+    p.add_argument('csv', help='대조표 CSV (예: answer-key.csv)')
+    g = p.add_mutually_exclusive_group()
+    g.add_argument('-o', '--output', help='결과를 다른 파일에 저장 (기본: 입력 파일에 덮어쓰기)')
+    g.add_argument('--check', action='store_true',
+                   help='파일은 건드리지 않고, 결과 칸이 정답·Akto판정과 맞는지만 확인 (다르면 종료 코드 1)')
+    return p.parse_args(argv)
 
-    in_path = sys.argv[1]
+
+def main(argv=None):
+    args = parse_args(sys.argv[1:] if argv is None else argv)
+    in_path = args.csv
     with open(in_path, encoding='utf-8-sig') as f:
-        rows = list(csv.DictReader(f))
+        reader = csv.DictReader(f)
+        fieldnames = reader.fieldnames
+        rows = list(reader)
+    before = [row.get(RESULT_COL, '') for row in rows]
 
     try:
         s = evaluate(rows)
@@ -156,11 +170,8 @@ def main():
         print(e)
         sys.exit(2)
 
-    out_path = in_path.rsplit('.', 1)[0] + '.filled.csv'
-    with open(out_path, 'w', newline='', encoding='utf-8-sig') as f:
-        w = csv.DictWriter(f, fieldnames=rows[0].keys())
-        w.writeheader()
-        w.writerows(rows)
+    stale = [(row.get('번호', '?'), old, row[RESULT_COL])
+             for row, old in zip(rows, before) if (old or '') != row[RESULT_COL]]
 
     total = len(rows)
     print(f'총 행: {total}')
@@ -170,7 +181,22 @@ def main():
           f'놓침(FN)={s["놓침"]}, 해당없음={s["해당없음"]}')
     print(f'정밀도(Precision) = TP/(TP+FP) = {s["precision"]}')
     print(f'재현율(Recall) = TP/(TP+FN) = {s["recall"]}')
-    print(f'결과 저장: {out_path}')
+
+    if args.check:
+        if stale:
+            print(f'결과 칸이 최신이 아님: {len(stale)}행 (예: ' +
+                  ', '.join(f'{n}번 {o or "빈칸"}→{c or "빈칸"}' for n, o, c in stale[:5]) + ')')
+            print(f'고치려면: python3 compute_results.py {in_path}')
+            sys.exit(1)
+        print('결과 칸 최신 상태 확인')
+        return
+
+    out_path = args.output or in_path
+    with open(out_path, 'w', newline='', encoding='utf-8-sig') as f:
+        w = csv.DictWriter(f, fieldnames=fieldnames)
+        w.writeheader()
+        w.writerows(rows)
+    print(f'결과 저장: {out_path} (결과 칸 변경 {len(stale)}행)')
 
 
 if __name__ == '__main__':
