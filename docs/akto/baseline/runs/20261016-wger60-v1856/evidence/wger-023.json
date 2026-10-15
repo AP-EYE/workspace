@@ -1,0 +1,46 @@
+{
+  "case_id": "wger-023",
+  "instance": "1.85.6_local",
+  "version": "2.4",
+  "requester": "charlie",
+  "owner": null,
+  "path": "/api/v2/repetitions-config/",
+  "gold_label": "BOLA",
+  "verdict_strict": "미검사",
+  "verdict_1785_pr25": "미검사",
+  "run_id": "6ad0d164172a6a6e2014b72b",
+  "summary_id": "6ad0d164172a6a6e2014b72c",
+  "raw_private_sha256": "3cd34ecf35e01cd3e255b2fdeadf6a93d7229a2d82e62efa25d3cdcbc7e1d068",
+  "checks": [
+    {
+      "template": "REPLACE_AUTH_TOKEN",
+      "result_id": "6ad0d18643d352615469207a",
+      "stage": "NOT_SELECTED",
+      "reason": [
+        "Request API failed to satisfy api_selection_filters block, skipping execution",
+        "\ndetailed reason for skipping execution:\n\nprivate_variable_context:"
+      ],
+      "message_absent": true
+    },
+    {
+      "template": "FUZZ_USER_ID",
+      "result_id": "6ad0d18643d3526154692072",
+      "stage": "NOT_SELECTED",
+      "reason": [
+        "Request API failed to satisfy api_selection_filters block, skipping execution",
+        "\ndetailed reason for skipping execution:\n\nor:\n\tquery_param:\n\t\tfor_one:\n\t\t\tkey:\n\trequest_payload:\n\t\tfor_one:\n\t\t\tkey:"
+      ],
+      "message_absent": true
+    },
+    {
+      "template": "ADD_USER_ID",
+      "result_id": "6ad0d18643d3526154692069",
+      "stage": "NOT_SELECTED",
+      "reason": [
+        "Request API failed to satisfy api_selection_filters block, skipping execution",
+        "\ndetailed reason for skipping execution:\n\nparam_context:"
+      ],
+      "message_absent": true
+    }
+  ]
+}

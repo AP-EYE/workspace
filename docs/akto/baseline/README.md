@@ -28,6 +28,7 @@
 | test_compute_results.py, test_build_answer_key.py | 판정 규칙, 덮어쓰기·--check·-o, 필수 열 검사, 병합 시 채운 값 유지, --reset 보호 테스트. 실행: python3 -m unittest test_compute_results test_build_answer_key |
 | summary.md | 96건 결과 요약 1쪽(#16 중간발표용) |
 | runs/20261015-memos36/ | Memos 36건 Akto 실행 기록(1.78.5·1.85.6 두 버전), 사례별 근거와 실행 코드 |
+| runs/20261016-wger60-v1856/ | wger 60건을 1.85.6으로 다시 돌린 버전 비교 기록(1.78.5와 60/60 같음) |
 
 ### 행위자 칸의 값
 
@@ -70,7 +71,8 @@ docs/dataset/validation-2026-10-06/README.ko.md의 표와 정확히 일치한다
 `python3 compute_results.py answer-key.csv` 기준 96건: 맞힘 38(TP 8, TN 30), 오탐 14, 놓침 14, 해당없음 30, 미입력 0, 실제 검사 52 / 미검사 44. 정밀도 36.4%, 재현율 36.4%. 해석과 조건은 [summary.md](summary.md)에 있다.
 
 - wger 60: 양유상 실행(PR #25), case_id로 병합. 버전·행위자·경로·조회방식·정답 불일치 0건.
-- Memos 36: 곽민경 결과가 사례별로 없어 로컬 Akto로 직접 실행했다. 실행 방법은 [runs/20261015-memos36/README.md](runs/20261015-memos36/README.md)에 있다. 차단 화면 없이 로컬에서 쓸 수 있는 마지막 버전 1.85.6으로도 돌렸는데, 36/36 판정이 1.78.5와 같았다.
+- Memos 36: 곽민경 결과가 사례별로 없어 로컬 Akto로 직접 실행했다. 실행 방법은 [runs/20261015-memos36/README.md](runs/20261015-memos36/README.md)에 있다.
+- 버전 비교: 차단 화면 없이 로컬에서 쓸 수 있는 마지막 버전 1.85.6으로 96건을 모두 다시 돌렸다. 96/96 판정이 1.78.5와 같았다([wger](runs/20261016-wger60-v1856/README.md), [Memos](runs/20261015-memos36/README.md)).
 
 ### 다시 만들 때 순서
 

@@ -1,0 +1,52 @@
+{
+  "case_id": "wger-060",
+  "instance": "1.85.6_local",
+  "version": "2.5",
+  "requester": "charlie",
+  "owner": "bob",
+  "path": "/api/v2/nutritionplan/2/nutritional_values/",
+  "gold_label": "NORMAL",
+  "verdict_strict": "정상",
+  "verdict_1785_pr25": "정상",
+  "run_id": "6ad0d383172a6a6e2014bdf1",
+  "summary_id": "6ad0d383172a6a6e2014bdf2",
+  "raw_private_sha256": "8dfce76390c5b60543c5205ba6c7cf13003ce8499b4b6cb2fab00bf745cbc779",
+  "checks": [
+    {
+      "template": "REPLACE_AUTH_TOKEN",
+      "result_id": "6ad0d3a343d3526154692c24",
+      "stage": "NO_ALERT",
+      "all_emitted_exact": true,
+      "emitted": [
+        {
+          "exact_case_request_and_response": true,
+          "actual_path": "/api/v2/nutritionplan/2/nutritional_values/",
+          "actual_query": "",
+          "actual_status": 404,
+          "auth_matches_requester": true,
+          "auth_absent": false
+        }
+      ]
+    },
+    {
+      "template": "FUZZ_USER_ID",
+      "result_id": "6ad0d3a343d3526154692c19",
+      "stage": "NOT_SELECTED",
+      "reason": [
+        "Request API failed to satisfy api_selection_filters block, skipping execution",
+        "\ndetailed reason for skipping execution:\n\nor:\n\trequest_payload:\n\t\tfor_one:\n\t\t\tkey:\n\tquery_param:\n\t\tfor_one:\n\t\t\tkey:"
+      ],
+      "message_absent": true
+    },
+    {
+      "template": "ADD_USER_ID",
+      "result_id": "6ad0d3a343d3526154692c12",
+      "stage": "NOT_SELECTED",
+      "reason": [
+        "Request API failed to satisfy api_selection_filters block, skipping execution",
+        "\ndetailed reason for skipping execution:\n\nparam_context:"
+      ],
+      "message_absent": true
+    }
+  ]
+}
