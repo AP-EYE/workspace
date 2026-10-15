@@ -1,0 +1,12 @@
+>> python run_memos_for_akto.py
+
+=== 완료 ===
+재현된 BOLA(남의 메모 노출) 건수: 8
+Akto Run test 의 target 주소 : http://host.docker.internal:18753
+
+Akto Attacker 토큰(User Config)에 넣을 bob 쿠키:
+  Key : Cookie
+  Val : memos_session=<REDACTED>
+
+memos 는 계속 켜져 있음. 정리하려면: docker stop apeye-memos-akto
+증거 JSON: C:\Users\kkatu\Desktop\전공파일(3-2)\CCIT\memos-akto\evidence\memos-akto.json
