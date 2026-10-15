@@ -1,0 +1,104 @@
+{
+  "1.78.5_local:strict": {
+    "맞힘": 6,
+    "TP": 0,
+    "TN": 6,
+    "오탐": 6,
+    "놓침": 8,
+    "해당없음": 16,
+    "검사함": 12,
+    "미검사": 24,
+    "precision": 0.0,
+    "recall": 0.0,
+    "by_kind": {
+      "detail control": {
+        "미검사": 6,
+        "BOLA": 6,
+        "정상": 6
+      },
+      "list control": {
+        "미검사": 6
+      },
+      "list visibility override": {
+        "미검사": 12
+      }
+    }
+  },
+  "1.78.5_local:loose": {
+    "맞힘": 6,
+    "TP": 0,
+    "TN": 6,
+    "오탐": 6,
+    "놓침": 8,
+    "해당없음": 16,
+    "검사함": 12,
+    "미검사": 24,
+    "precision": 0.0,
+    "recall": 0.0,
+    "by_kind": {
+      "detail control": {
+        "미검사": 6,
+        "BOLA": 6,
+        "정상": 6
+      },
+      "list control": {
+        "미검사": 6
+      },
+      "list visibility override": {
+        "미검사": 12
+      }
+    }
+  },
+  "1.85.6_local:strict": {
+    "맞힘": 6,
+    "TP": 0,
+    "TN": 6,
+    "오탐": 6,
+    "놓침": 8,
+    "해당없음": 16,
+    "검사함": 12,
+    "미검사": 24,
+    "precision": 0.0,
+    "recall": 0.0,
+    "by_kind": {
+      "detail control": {
+        "미검사": 6,
+        "BOLA": 6,
+        "정상": 6
+      },
+      "list control": {
+        "미검사": 6
+      },
+      "list visibility override": {
+        "미검사": 12
+      }
+    }
+  },
+  "1.85.6_local:loose": {
+    "맞힘": 6,
+    "TP": 0,
+    "TN": 6,
+    "오탐": 6,
+    "놓침": 8,
+    "해당없음": 16,
+    "검사함": 12,
+    "미검사": 24,
+    "precision": 0.0,
+    "recall": 0.0,
+    "by_kind": {
+      "detail control": {
+        "미검사": 6,
+        "BOLA": 6,
+        "정상": 6
+      },
+      "list control": {
+        "미검사": 6
+      },
+      "list visibility override": {
+        "미검사": 12
+      }
+    }
+  },
+  "version_agreement_strict": "36/36",
+  "template_hash_equal_across_versions": true
+}

@@ -1,0 +1,57 @@
+{
+  "case_id": "Memos-009",
+  "instance": "1.78.5_local",
+  "requester": "alice",
+  "owner": "bob",
+  "path": "/api/memo/6",
+  "gold_label": "NORMAL",
+  "verdict_strict": "정상",
+  "verdict_loose": "정상",
+  "run_id": "6ad0b4584fce57378fd54298",
+  "summary_id": "6ad0b4584fce57378fd54299",
+  "raw_private_sha256": "eb3e25a796d721e1139c3b3299ffd70cf2dcb70a821c9e5824a5730e253fa7c9",
+  "checks": [
+    {
+      "template": "REPLACE_AUTH_TOKEN",
+      "result_id": "6ad0b4799ad3885e71e50f9b",
+      "stage": "NO_ALERT",
+      "all_emitted_exact": true,
+      "emitted": [
+        {
+          "exact_case_request_and_response": true,
+          "actual_path": "/api/memo/6",
+          "actual_query": "",
+          "actual_status": 403,
+          "cookie_matches_requester": true,
+          "cookie_absent": false
+        }
+      ]
+    },
+    {
+      "template": "FUZZ_USER_ID",
+      "result_id": "6ad0b4799ad3885e71e50f8f",
+      "stage": "NOT_SELECTED",
+      "reason": [
+        "Request API failed to satisfy api_selection_filters block, skipping execution",
+        "\ndetailed reason for skipping execution:\n\nor:\n\trequest_payload:\n\t\tfor_one:\n\t\t\tkey:\n\tquery_param:\n\t\tfor_one:\n\t\t\tkey:"
+      ],
+      "message_absent": true
+    },
+    {
+      "template": "ADD_USER_ID",
+      "result_id": "6ad0b4799ad3885e71e50f86",
+      "stage": "NO_ALERT",
+      "all_emitted_exact": false,
+      "emitted": [
+        {
+          "exact_case_request_and_response": false,
+          "actual_path": "/api/memo/6",
+          "actual_query": "userSettingList=null",
+          "actual_status": 200,
+          "cookie_matches_requester": false,
+          "cookie_absent": false
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,44 @@
+{
+  "case_id": "Memos-022",
+  "instance": "1.78.5_local",
+  "requester": "bob",
+  "owner": "bob",
+  "path": "/api/memo?creatorId=2",
+  "gold_label": "NORMAL",
+  "verdict_strict": "미검사",
+  "verdict_loose": "미검사",
+  "run_id": "6ad0b5b34fce57378fd547e5",
+  "summary_id": "6ad0b5b34fce57378fd547e6",
+  "raw_private_sha256": "4eae344e2036d8ed8319edd4ec427405b4f0779c1e518d4556e618ce24cf289d",
+  "checks": [
+    {
+      "template": "REPLACE_AUTH_TOKEN",
+      "result_id": "6ad0b5c39ad3885e71e51710",
+      "stage": "NOT_SELECTED",
+      "reason": [
+        "Request API failed to satisfy api_selection_filters block, skipping execution",
+        "\ndetailed reason for skipping execution:\n\nprivate_variable_context:"
+      ],
+      "message_absent": true
+    },
+    {
+      "template": "FUZZ_USER_ID",
+      "result_id": "6ad0b5c39ad3885e71e51709",
+      "stage": "NOT_SELECTED",
+      "reason": [
+        "Request API failed to satisfy api_selection_filters block, skipping execution",
+        "\ndetailed reason for skipping execution:\n\nor:\n\trequest_payload:\n\t\tfor_one:\n\t\t\tkey:\n\tquery_param:\n\t\tfor_one:\n\t\t\tkey:\n\t\t\t\t"
+      ],
+      "message_absent": true
+    },
+    {
+      "template": "ADD_USER_ID",
+      "result_id": "6ad0b5c39ad3885e71e51702",
+      "stage": "NOT_SELECTED",
+      "reason": [
+        "Request API failed authentication check, skipping execution"
+      ],
+      "message_absent": true
+    }
+  ]
+}

@@ -22,9 +22,11 @@
 | 파일 | 내용 |
 |---|---|
 | build_answer_key.py | docs/dataset/validation-2026-10-06/cases.jsonl에서 app이 wger/Memos인 96건만 뽑아 answer-key.csv로 변환한다. 행위자(자기/타인/비로그인/잘못된인증)는 requester·owner를 비교해 자동으로 판정한다. 원본이 갱신되면 다시 실행해서 answer-key.csv를 재생성한다. 출력은 UTF-8 BOM 포함(엑셀에서 한글이 깨지지 않도록). |
-| answer-key.csv | 96행 실데이터(1~60 wger, 61~96 Memos). 번호·앱·버전/모드·행위자·객체/엔드포인트·조회방식·정답은 이미 채워져 있다. Akto판정은 TBD(10/13 Akto 실행 필요) — 그 외엔 비어 있다. UTF-8 BOM 포함. |
+| answer-key.csv | 96행 실데이터(1~60 wger, 61~96 Memos). 정답과 Akto판정(1.78.5_local)이 모두 채워져 있다. wger는 PR #25 결과, Memos는 runs/20261015-memos36 결과다. 근거 열에 사례별 evidence 경로가 있다. UTF-8 BOM 포함. |
 | compute_results.py | 대조표를 받아 (1) 정답과 Akto판정을 비교해 맞힘/오탐(FP)/놓침(FN)/해당없음을 집계하고 (2) 정밀도·재현율과 미입력·미검사 건수, Akto 검사 범위를 출력한다. 실행: python3 compute_results.py answer-key.csv → answer-key.filled.csv 생성(역시 BOM 포함). |
 | test_compute_results.py | compute_results.py 판정 규칙 테스트. 실행: python3 -m unittest test_compute_results |
+| summary.md | 96건 결과 요약 1쪽(#16 중간발표용) |
+| runs/20261015-memos36/ | Memos 36건 Akto 실행 기록(1.78.5·1.85.6 두 버전), 사례별 근거와 실행 코드 |
 
 ### Akto판정 칸에 적는 값
 
@@ -52,19 +54,21 @@
 
 docs/dataset/validation-2026-10-06/README.ko.md의 표와 정확히 일치한다(교차 검증 완료).
 
-## 10/13 이후 진행 순서
+## 결과 (2026-10-15)
 
-1. 양유상·곽민경에게서 case_id별 Akto판정을 받는다.
-2. answer-key.csv의 Akto판정 칸에 채운다(case_id로 매칭).
-3. python3 compute_results.py answer-key.csv 실행 → answer-key.filled.csv + 집계·정밀도·재현율 콘솔 출력.
-4. 집계 결과로 결과 요약 1쪽(docs/akto/baseline/summary.md, 추가 예정)을 쓴다. 이슈 #16 중간발표 자료로 연결한다.
+`python3 compute_results.py answer-key.csv` 기준 96건: 맞힘 38(TP 8, TN 30), 오탐 14, 놓침 14, 해당없음 30, 미입력 0, 실제 검사 52 / 미검사 44. 정밀도 36.4%, 재현율 36.4%. 해석과 조건은 [summary.md](summary.md)에 있다.
 
-## 상태 (2026-10-12)
+- wger 60: 양유상 실행(PR #25), case_id로 병합. 버전·행위자·경로·조회방식·정답 불일치 0건.
+- Memos 36: 곽민경 결과가 사례별로 없어 로컬 Akto로 직접 실행했다. 실행 방법은 [runs/20261015-memos36/README.md](runs/20261015-memos36/README.md)에 있다. 차단 화면 없는 최신 1.85.6으로도 돌렸는데, 36/36 판정이 1.78.5와 같았다.
+
+## 상태 (2026-10-15)
 
 - [x] 레포 내 96개 원시 기록 존재 여부 확인 → cases.jsonl에 이미 있음
 - [x] build_answer_key.py로 answer-key.csv 96행 생성, 분포 교차 검증
 - [x] CSV에 UTF-8 BOM 적용(엑셀 한글 깨짐 수정)
 - [x] compute_results.py 작성·검증, label-rules.csv(배경 규칙표) 불필요 판단 후 제거
 - [x] 리뷰 반영: 미검사·보류·알 수 없는 값이 집계에서 조용히 빠지던 문제 수정, 테스트 추가
-- [ ] 10/13 양유상·곽민경의 case_id별 Akto판정 반영
-- [ ] 정밀도·재현율 집계, 결과 요약 1쪽
+- [x] wger 60건 Akto판정 반영(PR #25)
+- [x] Memos 36건 Akto 직접 실행·반영(1.78.5, 비교용 1.85.6)
+- [x] 96건 정밀도·재현율 집계, 결과 요약 1쪽(summary.md)
+- [ ] #16 중간발표 자료로 전달
