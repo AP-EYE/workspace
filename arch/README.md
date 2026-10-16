@@ -10,5 +10,5 @@
 - `아키텍처.drawio/.png`, `아키텍처-다크.drawio`, `범위.drawio`: 전체 구조와 범위 그림
 - `게이트웨이 브리핑.html`: 게이트웨이 브리핑 화면
 - [`archify/`](archify/): archify로 만든 전체 아키텍처(`AP-EYE_Architecture.html`)
-- 킥오프 데모 아키텍처: [`../note/양유상/데모코드/docs/architecture.md`](../note/양유상/데모코드/docs/architecture.md)
+- 킥오프 데모 아키텍처: [`../notes/양유상/데모코드/docs/architecture.md`](../notes/양유상/데모코드/docs/architecture.md)
 - 다이어그램은 `images/`나 `archify/`에 두고 여기 목록에 한 줄 설명을 단다.

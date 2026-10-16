@@ -4,5 +4,5 @@
 
 노션 페이지 본문은 레포에 이미 있는 아래 보고서와 같은 내용이라 복사하지 않았다.
 
-- 본문: [RESEARCH-REPORT.md](../../note/양유상/조사/api-incidents-authorization-review-2026-10-01/RESEARCH-REPORT.md)
+- 본문: [RESEARCH-REPORT.md](../../notes/양유상/조사/api-incidents-authorization-review-2026-10-01/RESEARCH-REPORT.md)
 - 같은 폴더의 근거 문서: INCIDENTS.md(사고 원장), LITERATURE-HISTORY.md(연대기), RECENT-RESEARCH-GAPS.md(최근 연구·공백), KICKOFF-REVIEW.md, VERIFICATION.md
