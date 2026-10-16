@@ -1,0 +1,49 @@
+{
+  "status": "COMPLETE_AND_VERIFIED",
+  "at_utc": "2026-10-15T05:19:51.586033+00:00",
+  "cases": 60,
+  "gold": {
+    "NORMAL": 46,
+    "BOLA": 14
+  },
+  "case_stages": {
+    "ALERT": 16,
+    "NOT_SELECTED": 20,
+    "NO_ALERT": 24
+  },
+  "comparison": {
+    "FP": 8,
+    "TP": 8,
+    "FN_NOT_SELECTED": 6,
+    "TN": 24,
+    "NA_NOT_SELECTED": 14
+  },
+  "template_stages": {
+    "REPLACE_AUTH_TOKEN": {
+      "ALERT": 16,
+      "NOT_SELECTED": 20,
+      "NO_ALERT": 24
+    },
+    "FUZZ_USER_ID": {
+      "NOT_SELECTED": 60
+    },
+    "ADD_USER_ID": {
+      "NOT_SELECTED": 60
+    }
+  },
+  "pr22_scorer_head": "16dbf33def95ea73bfa07d16fd98d1957e18f927",
+  "pr22_exact_scorer_stats": {
+    "맞힘": 32,
+    "오탐": 8,
+    "놓침": 6,
+    "해당없음": 14,
+    "TP": 8,
+    "TN": 24,
+    "미입력": 0,
+    "미검사": 20,
+    "검사함": 40,
+    "precision": 0.5,
+    "recall": 0.5714285714285714
+  },
+  "interpretation": "Request-level 60-case adapter protocol; same-principal controls are included. Precision is not an unqualified product-quality estimate. Normal cases skipped by Akto remain NA, never TN. Positive skips are end-to-end FN, not execution-stage FN."
+}

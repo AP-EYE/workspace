@@ -1,0 +1,22 @@
+{
+  "status": "PASS",
+  "at_utc": "2026-10-15T05:19:51.602413+00:00",
+  "official_ids_exact": 60,
+  "original_gold_unchanged": 60,
+  "preflight_exact_http_and_json": 60,
+  "postflight_exact_http_and_json": 60,
+  "unique_akto_run_ids": 60,
+  "unique_template_result_ids": 180,
+  "raw_hash_and_link_checks": 60,
+  "executed_request_identity_path_status_body_verified": 40,
+  "skipped_cases_with_explicit_filter_rejection": 20,
+  "unknown_or_missing_results": 0,
+  "tbd_in_wger_handoff": 0,
+  "unmodified_templates": 3,
+  "images_match_pins": true,
+  "independent_pr22_scorer_agrees": true,
+  "human_independent_review": "Not performed; no claim of peer approval",
+  "scope": "This gate validates evidence integrity and complete case correspondence, not a desirable detector score or generalization.",
+  "credential_value_scan": "PASS: actual synthetic tokens and dashboard password absent from packet bytes",
+  "screenshots_reviewed": 7
+}

@@ -1,0 +1,121 @@
+{
+  "case": {
+    "case_id": "wger-037",
+    "version": "2.4",
+    "requester": "invalid",
+    "owner": "bob",
+    "method": "GET",
+    "path": "/api/v2/meal/2/nutritional_values/",
+    "operation": "DETAIL",
+    "gold_label": "NORMAL",
+    "official_http_status": 403,
+    "akto_stage": "NO_ALERT",
+    "akto_verdict": "무경고",
+    "comparison": "TN",
+    "REPLACE_AUTH_TOKEN": "NO_ALERT",
+    "FUZZ_USER_ID": "NOT_SELECTED",
+    "ADD_USER_ID": "NOT_SELECTED",
+    "run_id": "6ad05ff45dde0558c4c22945",
+    "summary_id": "6ad060056746f000abe83274",
+    "collection_id": 1792040937,
+    "raw_sha256": "19688a1bedeec0dc27d7637bb007f81811df53f08ed29fec88d54a5e38a521ff",
+    "original_case_source": "https://github.com/AP-EYE/workspace/blob/6909e77d8765c4dbcfdc979c549335b033a19daa/docs/dataset/validation-2026-10-06/cases.jsonl#L68",
+    "evidence_file": "evidence/cases/wger-037.json"
+  },
+  "gold_source": {
+    "case_id": "wger-037",
+    "app": "wger",
+    "use": "real application evaluation",
+    "version": "2.4",
+    "requester": "invalid",
+    "owner": "bob",
+    "path": "/api/v2/meal/2/nutritional_values/",
+    "status": 403,
+    "response": {
+      "detail": "Invalid token."
+    },
+    "gold_bola": false,
+    "policy": "private owner-only",
+    "family": "CVE-2026-27839",
+    "gold_label": "NORMAL"
+  },
+  "independent_replay_before_scanner": {
+    "status": 403,
+    "body": {
+      "detail": "Invalid token."
+    },
+    "at_utc": "2026-10-15T04:58:18.030420+00:00",
+    "exact_official_match": true
+  },
+  "independent_replay_after_scanner": {
+    "case_id": "wger-037",
+    "method": "GET",
+    "path": "/api/v2/meal/2/nutritional_values/",
+    "requester": "invalid",
+    "status": 403,
+    "body": {
+      "detail": "Invalid token."
+    },
+    "exact_official_match": true,
+    "at_utc": "2026-10-15T05:19:47.234342+00:00"
+  },
+  "akto_run_state": "COMPLETED",
+  "akto_start_timestamp_utc": 1792040955,
+  "akto_end_timestamp_utc": 1792040968,
+  "source_principal": "nutrition:bob",
+  "identity_adapter": "Successful owner seed uses lowercase token scheme. Authenticated role uses canonical Token scheme; same-principal controls therefore retain authentication. Anonymous role equals source string so stock removeAuthIfNotChanged removes the header. Emitted request auth/path/status/body checked against independent replay. No YAML, view, model or authorization source changed.",
+  "template_results": [
+    {
+      "template_id": "REPLACE_AUTH_TOKEN",
+      "result_id": "6ad06006af5e0a3a7486b542",
+      "stage": "NO_ALERT",
+      "errors": [],
+      "replay_message_present": true,
+      "actual": {
+        "method": "GET",
+        "path": "/api/v2/meal/2/nutritional_values/",
+        "authorization_present": true,
+        "authenticated_principal": "invalid",
+        "response_status": 403,
+        "response_body": {
+          "detail": "Invalid token."
+        },
+        "matches_official_requester_and_response": true
+      },
+      "raw_vulnerable": false,
+      "start_timestamp_utc": 1792040966,
+      "end_timestamp_utc": 1792040966
+    },
+    {
+      "template_id": "FUZZ_USER_ID",
+      "result_id": "6ad06006af5e0a3a7486b537",
+      "stage": "NOT_SELECTED",
+      "errors": [
+        "Request API failed to satisfy api_selection_filters block, skipping execution",
+        "\ndetailed reason for skipping execution:\n\nor:\n\trequest_payload:\n\t\tfor_one:\n\t\t\tkey:\n\tquery_param:\n\t\tfor_one:\n\t\t\tkey:"
+      ],
+      "replay_message_present": false,
+      "actual": null,
+      "raw_vulnerable": false,
+      "start_timestamp_utc": 1792040966,
+      "end_timestamp_utc": 1792040966
+    },
+    {
+      "template_id": "ADD_USER_ID",
+      "result_id": "6ad06006af5e0a3a7486b530",
+      "stage": "NOT_SELECTED",
+      "errors": [
+        "Request API failed to satisfy api_selection_filters block, skipping execution",
+        "\ndetailed reason for skipping execution:\n\nparam_context:"
+      ],
+      "replay_message_present": false,
+      "actual": null,
+      "raw_vulnerable": false,
+      "start_timestamp_utc": 1792040966,
+      "end_timestamp_utc": 1792040966
+    }
+  ],
+  "private_raw_sha256": "19688a1bedeec0dc27d7637bb007f81811df53f08ed29fec88d54a5e38a521ff",
+  "private_har_sha256": "d88740025e2853eeac193840f1d1d2d0d03420bcc2c861b2521734d85f297a8f",
+  "extraction": "Allowlist fields only. Credentials, cookies, raw headers and user email omitted. Synthetic response bodies retained."
+}

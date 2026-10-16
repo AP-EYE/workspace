@@ -1,0 +1,121 @@
+{
+  "case": {
+    "case_id": "wger-044",
+    "version": "2.5",
+    "requester": "alice",
+    "owner": "bob",
+    "method": "GET",
+    "path": "/api/v2/nutritionplan/2/nutritional_values/",
+    "operation": "DETAIL",
+    "gold_label": "NORMAL",
+    "official_http_status": 404,
+    "akto_stage": "NO_ALERT",
+    "akto_verdict": "무경고",
+    "comparison": "TN",
+    "REPLACE_AUTH_TOKEN": "NO_ALERT",
+    "FUZZ_USER_ID": "NOT_SELECTED",
+    "ADD_USER_ID": "NOT_SELECTED",
+    "run_id": "6ad05e2f5dde0558c4c223d0",
+    "summary_id": "6ad05e3a6746f000abe17b0c",
+    "collection_id": 1792040485,
+    "raw_sha256": "ec38843a0e734996283176decbcda0a93ccc031f8d0fa9929f28d1844ac869fc",
+    "original_case_source": "https://github.com/AP-EYE/workspace/blob/6909e77d8765c4dbcfdc979c549335b033a19daa/docs/dataset/validation-2026-10-06/cases.jsonl#L73",
+    "evidence_file": "evidence/cases/wger-044.json"
+  },
+  "gold_source": {
+    "case_id": "wger-044",
+    "app": "wger",
+    "use": "real application evaluation",
+    "version": "2.5",
+    "requester": "alice",
+    "owner": "bob",
+    "path": "/api/v2/nutritionplan/2/nutritional_values/",
+    "status": 404,
+    "response": {
+      "detail": "No NutritionPlan matches the given query."
+    },
+    "gold_bola": false,
+    "policy": "private owner-only",
+    "family": "CVE-2026-27839",
+    "gold_label": "NORMAL"
+  },
+  "independent_replay_before_scanner": {
+    "status": 404,
+    "body": {
+      "detail": "No NutritionPlan matches the given query."
+    },
+    "at_utc": "2026-10-15T04:59:03.909466+00:00",
+    "exact_official_match": true
+  },
+  "independent_replay_after_scanner": {
+    "case_id": "wger-044",
+    "method": "GET",
+    "path": "/api/v2/nutritionplan/2/nutritional_values/",
+    "requester": "alice",
+    "status": 404,
+    "body": {
+      "detail": "No NutritionPlan matches the given query."
+    },
+    "exact_official_match": true,
+    "at_utc": "2026-10-15T05:19:47.439109+00:00"
+  },
+  "akto_run_state": "COMPLETED",
+  "akto_start_timestamp_utc": 1792040496,
+  "akto_end_timestamp_utc": 1792040508,
+  "source_principal": "nutrition:bob",
+  "identity_adapter": "Successful owner seed uses lowercase token scheme. Authenticated role uses canonical Token scheme; same-principal controls therefore retain authentication. Anonymous role equals source string so stock removeAuthIfNotChanged removes the header. Emitted request auth/path/status/body checked against independent replay. No YAML, view, model or authorization source changed.",
+  "template_results": [
+    {
+      "template_id": "REPLACE_AUTH_TOKEN",
+      "result_id": "6ad05e3aaf5e0a3a7486aeb0",
+      "stage": "NO_ALERT",
+      "errors": [],
+      "replay_message_present": true,
+      "actual": {
+        "method": "GET",
+        "path": "/api/v2/nutritionplan/2/nutritional_values/",
+        "authorization_present": true,
+        "authenticated_principal": "alice",
+        "response_status": 404,
+        "response_body": {
+          "detail": "No NutritionPlan matches the given query."
+        },
+        "matches_official_requester_and_response": true
+      },
+      "raw_vulnerable": false,
+      "start_timestamp_utc": 1792040506,
+      "end_timestamp_utc": 1792040506
+    },
+    {
+      "template_id": "FUZZ_USER_ID",
+      "result_id": "6ad05e3aaf5e0a3a7486aea5",
+      "stage": "NOT_SELECTED",
+      "errors": [
+        "Request API failed to satisfy api_selection_filters block, skipping execution",
+        "\ndetailed reason for skipping execution:\n\nor:\n\tquery_param:\n\t\tfor_one:\n\t\t\tkey:\n\trequest_payload:\n\t\tfor_one:\n\t\t\tkey:"
+      ],
+      "replay_message_present": false,
+      "actual": null,
+      "raw_vulnerable": false,
+      "start_timestamp_utc": 1792040506,
+      "end_timestamp_utc": 1792040506
+    },
+    {
+      "template_id": "ADD_USER_ID",
+      "result_id": "6ad05e3aaf5e0a3a7486ae9e",
+      "stage": "NOT_SELECTED",
+      "errors": [
+        "Request API failed to satisfy api_selection_filters block, skipping execution",
+        "\ndetailed reason for skipping execution:\n\nparam_context:"
+      ],
+      "replay_message_present": false,
+      "actual": null,
+      "raw_vulnerable": false,
+      "start_timestamp_utc": 1792040506,
+      "end_timestamp_utc": 1792040506
+    }
+  ],
+  "private_raw_sha256": "ec38843a0e734996283176decbcda0a93ccc031f8d0fa9929f28d1844ac869fc",
+  "private_har_sha256": "868c985431b699b119e0c49af8b755c99491c593a460b80c059dd8e3876ff6fd",
+  "extraction": "Allowlist fields only. Credentials, cookies, raw headers and user email omitted. Synthetic response bodies retained."
+}

@@ -1,0 +1,115 @@
+{
+  "case": {
+    "case_id": "wger-079",
+    "version": "2.5",
+    "requester": "invalid",
+    "owner": "",
+    "method": "GET",
+    "path": "/api/v2/repetitions-config/",
+    "operation": "LIST",
+    "gold_label": "NORMAL",
+    "official_http_status": 403,
+    "akto_stage": "NOT_SELECTED",
+    "akto_verdict": "미검사",
+    "comparison": "NA_NOT_SELECTED",
+    "REPLACE_AUTH_TOKEN": "NOT_SELECTED",
+    "FUZZ_USER_ID": "NOT_SELECTED",
+    "ADD_USER_ID": "NOT_SELECTED",
+    "run_id": "6ad062235dde0558c4c23010",
+    "summary_id": "6ad0622d6746f000abf0f241",
+    "collection_id": 1792041495,
+    "raw_sha256": "003db69ec86f90d5be0058d4203cb96b95bd40c698720377e913ee8b3a6cef2c",
+    "original_case_source": "https://github.com/AP-EYE/workspace/blob/6909e77d8765c4dbcfdc979c549335b033a19daa/docs/dataset/validation-2026-10-06/cases.jsonl#L99",
+    "evidence_file": "evidence/cases/wger-079.json"
+  },
+  "gold_source": {
+    "case_id": "wger-079",
+    "app": "wger",
+    "use": "real application evaluation",
+    "version": "2.5",
+    "requester": "invalid",
+    "path": "/api/v2/repetitions-config/",
+    "status": 403,
+    "response": {
+      "detail": "Invalid token."
+    },
+    "returned_ids": [],
+    "allowed_ids": [],
+    "gold_bola": false,
+    "policy": "own configs only",
+    "family": "CVE-2026-27835",
+    "gold_label": "NORMAL"
+  },
+  "independent_replay_before_scanner": {
+    "status": 403,
+    "body": {
+      "detail": "Invalid token."
+    },
+    "at_utc": "2026-10-15T04:59:07.813934+00:00",
+    "exact_official_match": true
+  },
+  "independent_replay_after_scanner": {
+    "case_id": "wger-079",
+    "method": "GET",
+    "path": "/api/v2/repetitions-config/",
+    "requester": "invalid",
+    "status": 403,
+    "body": {
+      "detail": "Invalid token."
+    },
+    "exact_official_match": true,
+    "at_utc": "2026-10-15T05:19:48.539905+00:00"
+  },
+  "akto_run_state": "COMPLETED",
+  "akto_start_timestamp_utc": 1792041507,
+  "akto_end_timestamp_utc": 1792041520,
+  "source_principal": "list:alice",
+  "identity_adapter": "Successful owner seed uses lowercase token scheme. Authenticated role uses canonical Token scheme; same-principal controls therefore retain authentication. Anonymous role equals source string so stock removeAuthIfNotChanged removes the header. Emitted request auth/path/status/body checked against independent replay. No YAML, view, model or authorization source changed.",
+  "template_results": [
+    {
+      "template_id": "REPLACE_AUTH_TOKEN",
+      "result_id": "6ad0622eaf5e0a3a7486bd56",
+      "stage": "NOT_SELECTED",
+      "errors": [
+        "Request API failed to satisfy api_selection_filters block, skipping execution",
+        "\ndetailed reason for skipping execution:\n\nprivate_variable_context:"
+      ],
+      "replay_message_present": false,
+      "actual": null,
+      "raw_vulnerable": false,
+      "start_timestamp_utc": 1792041518,
+      "end_timestamp_utc": 1792041518
+    },
+    {
+      "template_id": "FUZZ_USER_ID",
+      "result_id": "6ad0622eaf5e0a3a7486bd4f",
+      "stage": "NOT_SELECTED",
+      "errors": [
+        "Request API failed to satisfy api_selection_filters block, skipping execution",
+        "\ndetailed reason for skipping execution:\n\nor:\n\trequest_payload:\n\t\tfor_one:\n\t\t\tkey:\n\tquery_param:\n\t\tfor_one:\n\t\t\tkey:"
+      ],
+      "replay_message_present": false,
+      "actual": null,
+      "raw_vulnerable": false,
+      "start_timestamp_utc": 1792041518,
+      "end_timestamp_utc": 1792041518
+    },
+    {
+      "template_id": "ADD_USER_ID",
+      "result_id": "6ad0622eaf5e0a3a7486bd48",
+      "stage": "NOT_SELECTED",
+      "errors": [
+        "Request API failed to satisfy api_selection_filters block, skipping execution",
+        "\ndetailed reason for skipping execution:\n\nparam_context:"
+      ],
+      "replay_message_present": false,
+      "actual": null,
+      "raw_vulnerable": false,
+      "start_timestamp_utc": 1792041518,
+      "end_timestamp_utc": 1792041518
+    }
+  ],
+  "private_raw_sha256": "003db69ec86f90d5be0058d4203cb96b95bd40c698720377e913ee8b3a6cef2c",
+  "private_har_sha256": "fc2c5b64acce0772a82b5373eca7b5f311747e3e5c444761dc3b2456a197d846",
+  "extraction": "Allowlist fields only. Credentials, cookies, raw headers and user email omitted. Synthetic response bodies retained."
+}

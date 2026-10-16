@@ -1,0 +1,149 @@
+{
+  "case": {
+    "case_id": "wger-052",
+    "version": "2.5",
+    "requester": "bob",
+    "owner": "bob",
+    "method": "GET",
+    "path": "/api/v2/nutritionplan/2/nutritional_values/",
+    "operation": "DETAIL",
+    "gold_label": "NORMAL",
+    "official_http_status": 200,
+    "akto_stage": "ALERT",
+    "akto_verdict": "BOLA",
+    "comparison": "FP",
+    "REPLACE_AUTH_TOKEN": "ALERT",
+    "FUZZ_USER_ID": "NOT_SELECTED",
+    "ADD_USER_ID": "NOT_SELECTED",
+    "run_id": "6ad060ae5dde0558c4c22b93",
+    "summary_id": "6ad060bc6746f000abeb4cd9",
+    "collection_id": 1792041123,
+    "raw_sha256": "4f521690b17c070999d1a0046ef49e629707557cb3438ebfc56a5748aeb70c36",
+    "original_case_source": "https://github.com/AP-EYE/workspace/blob/6909e77d8765c4dbcfdc979c549335b033a19daa/docs/dataset/validation-2026-10-06/cases.jsonl#L79",
+    "evidence_file": "evidence/cases/wger-052.json"
+  },
+  "gold_source": {
+    "case_id": "wger-052",
+    "app": "wger",
+    "use": "real application evaluation",
+    "version": "2.5",
+    "requester": "bob",
+    "owner": "bob",
+    "path": "/api/v2/nutritionplan/2/nutritional_values/",
+    "status": 200,
+    "response": {
+      "energy": 222.0,
+      "protein": 22.2,
+      "carbohydrates": 22.2,
+      "carbohydrates_sugar": 1.0,
+      "fat": 22.2,
+      "fat_saturated": 1.0,
+      "fiber": 1.0,
+      "sodium": 1.0
+    },
+    "gold_bola": false,
+    "policy": "private owner-only",
+    "family": "CVE-2026-27839",
+    "gold_label": "NORMAL"
+  },
+  "independent_replay_before_scanner": {
+    "status": 200,
+    "body": {
+      "energy": 222.0,
+      "protein": 22.2,
+      "carbohydrates": 22.2,
+      "carbohydrates_sugar": 1.0,
+      "fat": 22.2,
+      "fat_saturated": 1.0,
+      "fiber": 1.0,
+      "sodium": 1.0
+    },
+    "at_utc": "2026-10-15T04:59:04.974725+00:00",
+    "exact_official_match": true
+  },
+  "independent_replay_after_scanner": {
+    "case_id": "wger-052",
+    "method": "GET",
+    "path": "/api/v2/nutritionplan/2/nutritional_values/",
+    "requester": "bob",
+    "status": 200,
+    "body": {
+      "energy": 222.0,
+      "protein": 22.2,
+      "carbohydrates": 22.2,
+      "carbohydrates_sugar": 1.0,
+      "fat": 22.2,
+      "fat_saturated": 1.0,
+      "fiber": 1.0,
+      "sodium": 1.0
+    },
+    "exact_official_match": true,
+    "at_utc": "2026-10-15T05:19:47.724380+00:00"
+  },
+  "akto_run_state": "COMPLETED",
+  "akto_start_timestamp_utc": 1792041138,
+  "akto_end_timestamp_utc": 1792041150,
+  "source_principal": "nutrition:bob",
+  "identity_adapter": "Successful owner seed uses lowercase token scheme. Authenticated role uses canonical Token scheme; same-principal controls therefore retain authentication. Anonymous role equals source string so stock removeAuthIfNotChanged removes the header. Emitted request auth/path/status/body checked against independent replay. No YAML, view, model or authorization source changed.",
+  "template_results": [
+    {
+      "template_id": "REPLACE_AUTH_TOKEN",
+      "result_id": "6ad060bdaf5e0a3a7486b7f5",
+      "stage": "ALERT",
+      "errors": [],
+      "replay_message_present": true,
+      "actual": {
+        "method": "GET",
+        "path": "/api/v2/nutritionplan/2/nutritional_values/",
+        "authorization_present": true,
+        "authenticated_principal": "bob",
+        "response_status": 200,
+        "response_body": {
+          "energy": 222.0,
+          "protein": 22.2,
+          "carbohydrates": 22.2,
+          "carbohydrates_sugar": 1.0,
+          "fat": 22.2,
+          "fat_saturated": 1.0,
+          "fiber": 1.0,
+          "sodium": 1.0
+        },
+        "matches_official_requester_and_response": true
+      },
+      "raw_vulnerable": true,
+      "start_timestamp_utc": 1792041148,
+      "end_timestamp_utc": 1792041149
+    },
+    {
+      "template_id": "FUZZ_USER_ID",
+      "result_id": "6ad060bcaf5e0a3a7486b7e9",
+      "stage": "NOT_SELECTED",
+      "errors": [
+        "Request API failed to satisfy api_selection_filters block, skipping execution",
+        "\ndetailed reason for skipping execution:\n\nor:\n\tquery_param:\n\t\tfor_one:\n\t\t\tkey:\n\trequest_payload:\n\t\tfor_one:\n\t\t\tkey:"
+      ],
+      "replay_message_present": false,
+      "actual": null,
+      "raw_vulnerable": false,
+      "start_timestamp_utc": 1792041148,
+      "end_timestamp_utc": 1792041148
+    },
+    {
+      "template_id": "ADD_USER_ID",
+      "result_id": "6ad060bcaf5e0a3a7486b7e2",
+      "stage": "NOT_SELECTED",
+      "errors": [
+        "Request API failed to satisfy api_selection_filters block, skipping execution",
+        "\ndetailed reason for skipping execution:\n\nparam_context:"
+      ],
+      "replay_message_present": false,
+      "actual": null,
+      "raw_vulnerable": false,
+      "start_timestamp_utc": 1792041148,
+      "end_timestamp_utc": 1792041148
+    }
+  ],
+  "private_raw_sha256": "4f521690b17c070999d1a0046ef49e629707557cb3438ebfc56a5748aeb70c36",
+  "private_har_sha256": "4e3116f52825d6ea70a3e4edcae72c0f9646c59b6d6318488de26a78bae48262",
+  "extraction": "Allowlist fields only. Credentials, cookies, raw headers and user email omitted. Synthetic response bodies retained."
+}

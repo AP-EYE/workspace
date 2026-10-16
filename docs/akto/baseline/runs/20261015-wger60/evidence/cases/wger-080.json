@@ -1,0 +1,115 @@
+{
+  "case": {
+    "case_id": "wger-080",
+    "version": "2.5",
+    "requester": "invalid",
+    "owner": "",
+    "method": "GET",
+    "path": "/api/v2/max-repetitions-config/",
+    "operation": "LIST",
+    "gold_label": "NORMAL",
+    "official_http_status": 403,
+    "akto_stage": "NOT_SELECTED",
+    "akto_verdict": "미검사",
+    "comparison": "NA_NOT_SELECTED",
+    "REPLACE_AUTH_TOKEN": "NOT_SELECTED",
+    "FUZZ_USER_ID": "NOT_SELECTED",
+    "ADD_USER_ID": "NOT_SELECTED",
+    "run_id": "6ad0622f5dde0558c4c23046",
+    "summary_id": "6ad0623b6746f000abf1013c",
+    "collection_id": 1792041507,
+    "raw_sha256": "c87a5c883553a0f250ab340c8485a83113b42a0ac603a83088888f7f105ddbd9",
+    "original_case_source": "https://github.com/AP-EYE/workspace/blob/6909e77d8765c4dbcfdc979c549335b033a19daa/docs/dataset/validation-2026-10-06/cases.jsonl#L100",
+    "evidence_file": "evidence/cases/wger-080.json"
+  },
+  "gold_source": {
+    "case_id": "wger-080",
+    "app": "wger",
+    "use": "real application evaluation",
+    "version": "2.5",
+    "requester": "invalid",
+    "path": "/api/v2/max-repetitions-config/",
+    "status": 403,
+    "response": {
+      "detail": "Invalid token."
+    },
+    "returned_ids": [],
+    "allowed_ids": [],
+    "gold_bola": false,
+    "policy": "own configs only",
+    "family": "CVE-2026-27835",
+    "gold_label": "NORMAL"
+  },
+  "independent_replay_before_scanner": {
+    "status": 403,
+    "body": {
+      "detail": "Invalid token."
+    },
+    "at_utc": "2026-10-15T04:59:07.949204+00:00",
+    "exact_official_match": true
+  },
+  "independent_replay_after_scanner": {
+    "case_id": "wger-080",
+    "method": "GET",
+    "path": "/api/v2/max-repetitions-config/",
+    "requester": "invalid",
+    "status": 403,
+    "body": {
+      "detail": "Invalid token."
+    },
+    "exact_official_match": true,
+    "at_utc": "2026-10-15T05:19:48.580976+00:00"
+  },
+  "akto_run_state": "COMPLETED",
+  "akto_start_timestamp_utc": 1792041521,
+  "akto_end_timestamp_utc": 1792041533,
+  "source_principal": "list:alice",
+  "identity_adapter": "Successful owner seed uses lowercase token scheme. Authenticated role uses canonical Token scheme; same-principal controls therefore retain authentication. Anonymous role equals source string so stock removeAuthIfNotChanged removes the header. Emitted request auth/path/status/body checked against independent replay. No YAML, view, model or authorization source changed.",
+  "template_results": [
+    {
+      "template_id": "REPLACE_AUTH_TOKEN",
+      "result_id": "6ad0623baf5e0a3a7486bd98",
+      "stage": "NOT_SELECTED",
+      "errors": [
+        "Request API failed to satisfy api_selection_filters block, skipping execution",
+        "\ndetailed reason for skipping execution:\n\nprivate_variable_context:"
+      ],
+      "replay_message_present": false,
+      "actual": null,
+      "raw_vulnerable": false,
+      "start_timestamp_utc": 1792041531,
+      "end_timestamp_utc": 1792041531
+    },
+    {
+      "template_id": "FUZZ_USER_ID",
+      "result_id": "6ad0623baf5e0a3a7486bd91",
+      "stage": "NOT_SELECTED",
+      "errors": [
+        "Request API failed to satisfy api_selection_filters block, skipping execution",
+        "\ndetailed reason for skipping execution:\n\nor:\n\tquery_param:\n\t\tfor_one:\n\t\t\tkey:\n\trequest_payload:\n\t\tfor_one:\n\t\t\tkey:"
+      ],
+      "replay_message_present": false,
+      "actual": null,
+      "raw_vulnerable": false,
+      "start_timestamp_utc": 1792041531,
+      "end_timestamp_utc": 1792041531
+    },
+    {
+      "template_id": "ADD_USER_ID",
+      "result_id": "6ad0623baf5e0a3a7486bd8a",
+      "stage": "NOT_SELECTED",
+      "errors": [
+        "Request API failed to satisfy api_selection_filters block, skipping execution",
+        "\ndetailed reason for skipping execution:\n\nparam_context:"
+      ],
+      "replay_message_present": false,
+      "actual": null,
+      "raw_vulnerable": false,
+      "start_timestamp_utc": 1792041531,
+      "end_timestamp_utc": 1792041531
+    }
+  ],
+  "private_raw_sha256": "c87a5c883553a0f250ab340c8485a83113b42a0ac603a83088888f7f105ddbd9",
+  "private_har_sha256": "ff07d9c9545ce9f3d8ffaa7dbb37ee08af081a42190bb4094b23b9ead8e6370a",
+  "extraction": "Allowlist fields only. Credentials, cookies, raw headers and user email omitted. Synthetic response bodies retained."
+}
