@@ -1,0 +1,52 @@
+[request]
+POST http://host.docker.internal:18753/api/memo?visibility=PUBLIC HTTP/1.1
+
+accept-encoding: gzip, deflate, br
+accept: */*
+connection: keep-alive
+content-length: 65
+content-type: application/json
+cookie: memos_session=<REDACTED>
+host: host.docker.internal:18753
+user-agent: python-requests/2.32.4
+x-akto-ignore: 0
+
+{
+  "content": "bob-PROTECTED-synthetic",
+  "visibility": "PROTECTED"
+}
+
+[response]
+200
+
+content-length: 396
+content-type: application/json; charset=UTF-8
+date: Thu, 15 Oct 2026 12:14:09 GMT
+vary: Origin
+
+{
+  "data": {
+    "content": "bob-PROTECTED-synthetic",
+    "createdTs": 1792066449,
+    "creator": {
+      "createdTs": 1792061211,
+      "email": "",
+      "id": 2,
+      "nickname": "",
+      "openId": "",
+      "role": "USER",
+      "rowStatus": "NORMAL",
+      "updatedTs": 1792061211,
+      "userSettingList": null,
+      "username": "bobby"
+    },
+    "creatorId": 2,
+    "displayTs": 1792066449,
+    "id": 12,
+    "pinned": false,
+    "resourceList": [],
+    "rowStatus": "NORMAL",
+    "updatedTs": 1792066449,
+    "visibility": "PROTECTED"
+  }
+}

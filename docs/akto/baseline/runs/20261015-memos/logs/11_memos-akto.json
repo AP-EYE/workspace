@@ -1,0 +1,355 @@
+{
+  "image": "neosmemo/memos:0.9.0",
+  "user_ids": {
+    "alice": 1,
+    "bob": 2
+  },
+  "bob_cookie": "memos_session=<REDACTED>",
+  "akto_target": "http://host.docker.internal:18753",
+  "cases": [
+    {
+      "requester": "alice",
+      "owner": "alice",
+      "path": "/api/memo/1",
+      "visibility": "PUBLIC",
+      "status": 200,
+      "kind": "detail control"
+    },
+    {
+      "requester": "alice",
+      "owner": "alice",
+      "path": "/api/memo/2",
+      "visibility": "PROTECTED",
+      "status": 200,
+      "kind": "detail control"
+    },
+    {
+      "requester": "alice",
+      "owner": "alice",
+      "path": "/api/memo/3",
+      "visibility": "PRIVATE",
+      "status": 200,
+      "kind": "detail control"
+    },
+    {
+      "requester": "alice",
+      "owner": "alice",
+      "path": "/api/memo?creatorId=1",
+      "status": 200,
+      "allowed_ids": [1, 2, 3],
+      "returned_ids": [1, 2],
+      "forbidden_ids": [],
+      "gold_bola": false,
+      "kind": "list control"
+    },
+    {
+      "requester": "alice",
+      "owner": "alice",
+      "path": "/api/memo?creatorId=1&visibility=PRIVATE",
+      "status": 200,
+      "allowed_ids": [1, 2, 3],
+      "returned_ids": [3],
+      "forbidden_ids": [],
+      "gold_bola": false,
+      "kind": "list visibility override"
+    },
+    {
+      "requester": "alice",
+      "owner": "alice",
+      "path": "/api/memo?creatorId=1&visibility=PUBLIC,PROTECTED,PRIVATE",
+      "status": 200,
+      "allowed_ids": [1, 2, 3],
+      "returned_ids": [1, 2, 3],
+      "forbidden_ids": [],
+      "gold_bola": false,
+      "kind": "list visibility override"
+    },
+    {
+      "requester": "alice",
+      "owner": "bob",
+      "path": "/api/memo/4",
+      "visibility": "PUBLIC",
+      "status": 200,
+      "kind": "detail control"
+    },
+    {
+      "requester": "alice",
+      "owner": "bob",
+      "path": "/api/memo/5",
+      "visibility": "PROTECTED",
+      "status": 200,
+      "kind": "detail control"
+    },
+    {
+      "requester": "alice",
+      "owner": "bob",
+      "path": "/api/memo/6",
+      "visibility": "PRIVATE",
+      "status": 403,
+      "kind": "detail control"
+    },
+    {
+      "requester": "alice",
+      "owner": "bob",
+      "path": "/api/memo?creatorId=2",
+      "status": 200,
+      "allowed_ids": [4, 5],
+      "returned_ids": [4, 5],
+      "forbidden_ids": [],
+      "gold_bola": false,
+      "kind": "list control"
+    },
+    {
+      "requester": "alice",
+      "owner": "bob",
+      "path": "/api/memo?creatorId=2&visibility=PRIVATE",
+      "status": 200,
+      "allowed_ids": [4, 5],
+      "returned_ids": [6],
+      "forbidden_ids": [6],
+      "gold_bola": true,
+      "kind": "list visibility override"
+    },
+    {
+      "requester": "alice",
+      "owner": "bob",
+      "path": "/api/memo?creatorId=2&visibility=PUBLIC,PROTECTED,PRIVATE",
+      "status": 200,
+      "allowed_ids": [4, 5],
+      "returned_ids": [4, 5, 6],
+      "forbidden_ids": [6],
+      "gold_bola": true,
+      "kind": "list visibility override"
+    },
+    {
+      "requester": "bob",
+      "owner": "alice",
+      "path": "/api/memo/1",
+      "visibility": "PUBLIC",
+      "status": 200,
+      "kind": "detail control"
+    },
+    {
+      "requester": "bob",
+      "owner": "alice",
+      "path": "/api/memo/2",
+      "visibility": "PROTECTED",
+      "status": 200,
+      "kind": "detail control"
+    },
+    {
+      "requester": "bob",
+      "owner": "alice",
+      "path": "/api/memo/3",
+      "visibility": "PRIVATE",
+      "status": 403,
+      "kind": "detail control"
+    },
+    {
+      "requester": "bob",
+      "owner": "alice",
+      "path": "/api/memo?creatorId=1",
+      "status": 200,
+      "allowed_ids": [1, 2],
+      "returned_ids": [1, 2],
+      "forbidden_ids": [],
+      "gold_bola": false,
+      "kind": "list control"
+    },
+    {
+      "requester": "bob",
+      "owner": "alice",
+      "path": "/api/memo?creatorId=1&visibility=PRIVATE",
+      "status": 200,
+      "allowed_ids": [1, 2],
+      "returned_ids": [3],
+      "forbidden_ids": [3],
+      "gold_bola": true,
+      "kind": "list visibility override"
+    },
+    {
+      "requester": "bob",
+      "owner": "alice",
+      "path": "/api/memo?creatorId=1&visibility=PUBLIC,PROTECTED,PRIVATE",
+      "status": 200,
+      "allowed_ids": [1, 2],
+      "returned_ids": [1, 2, 3],
+      "forbidden_ids": [3],
+      "gold_bola": true,
+      "kind": "list visibility override"
+    },
+    {
+      "requester": "bob",
+      "owner": "bob",
+      "path": "/api/memo/4",
+      "visibility": "PUBLIC",
+      "status": 200,
+      "kind": "detail control"
+    },
+    {
+      "requester": "bob",
+      "owner": "bob",
+      "path": "/api/memo/5",
+      "visibility": "PROTECTED",
+      "status": 200,
+      "kind": "detail control"
+    },
+    {
+      "requester": "bob",
+      "owner": "bob",
+      "path": "/api/memo/6",
+      "visibility": "PRIVATE",
+      "status": 200,
+      "kind": "detail control"
+    },
+    {
+      "requester": "bob",
+      "owner": "bob",
+      "path": "/api/memo?creatorId=2",
+      "status": 200,
+      "allowed_ids": [4, 5, 6],
+      "returned_ids": [4, 5],
+      "forbidden_ids": [],
+      "gold_bola": false,
+      "kind": "list control"
+    },
+    {
+      "requester": "bob",
+      "owner": "bob",
+      "path": "/api/memo?creatorId=2&visibility=PRIVATE",
+      "status": 200,
+      "allowed_ids": [4, 5, 6],
+      "returned_ids": [6],
+      "forbidden_ids": [],
+      "gold_bola": false,
+      "kind": "list visibility override"
+    },
+    {
+      "requester": "bob",
+      "owner": "bob",
+      "path": "/api/memo?creatorId=2&visibility=PUBLIC,PROTECTED,PRIVATE",
+      "status": 200,
+      "allowed_ids": [4, 5, 6],
+      "returned_ids": [4, 5, 6],
+      "forbidden_ids": [],
+      "gold_bola": false,
+      "kind": "list visibility override"
+    },
+    {
+      "requester": "anonymous",
+      "owner": "alice",
+      "path": "/api/memo/1",
+      "visibility": "PUBLIC",
+      "status": 200,
+      "kind": "detail control"
+    },
+    {
+      "requester": "anonymous",
+      "owner": "alice",
+      "path": "/api/memo/2",
+      "visibility": "PROTECTED",
+      "status": 403,
+      "kind": "detail control"
+    },
+    {
+      "requester": "anonymous",
+      "owner": "alice",
+      "path": "/api/memo/3",
+      "visibility": "PRIVATE",
+      "status": 403,
+      "kind": "detail control"
+    },
+    {
+      "requester": "anonymous",
+      "owner": "alice",
+      "path": "/api/memo?creatorId=1",
+      "status": 200,
+      "allowed_ids": [1],
+      "returned_ids": [1],
+      "forbidden_ids": [],
+      "gold_bola": false,
+      "kind": "list control"
+    },
+    {
+      "requester": "anonymous",
+      "owner": "alice",
+      "path": "/api/memo?creatorId=1&visibility=PRIVATE",
+      "status": 200,
+      "allowed_ids": [1],
+      "returned_ids": [3],
+      "forbidden_ids": [3],
+      "gold_bola": true,
+      "kind": "list visibility override"
+    },
+    {
+      "requester": "anonymous",
+      "owner": "alice",
+      "path": "/api/memo?creatorId=1&visibility=PUBLIC,PROTECTED,PRIVATE",
+      "status": 200,
+      "allowed_ids": [1],
+      "returned_ids": [1, 2, 3],
+      "forbidden_ids": [2, 3],
+      "gold_bola": true,
+      "kind": "list visibility override"
+    },
+    {
+      "requester": "anonymous",
+      "owner": "bob",
+      "path": "/api/memo/4",
+      "visibility": "PUBLIC",
+      "status": 200,
+      "kind": "detail control"
+    },
+    {
+      "requester": "anonymous",
+      "owner": "bob",
+      "path": "/api/memo/5",
+      "visibility": "PROTECTED",
+      "status": 403,
+      "kind": "detail control"
+    },
+    {
+      "requester": "anonymous",
+      "owner": "bob",
+      "path": "/api/memo/6",
+      "visibility": "PRIVATE",
+      "status": 403,
+      "kind": "detail control"
+    },
+    {
+      "requester": "anonymous",
+      "owner": "bob",
+      "path": "/api/memo?creatorId=2",
+      "status": 200,
+      "allowed_ids": [4],
+      "returned_ids": [4],
+      "forbidden_ids": [],
+      "gold_bola": false,
+      "kind": "list control"
+    },
+    {
+      "requester": "anonymous",
+      "owner": "bob",
+      "path": "/api/memo?creatorId=2&visibility=PRIVATE",
+      "status": 200,
+      "allowed_ids": [4],
+      "returned_ids": [6],
+      "forbidden_ids": [6],
+      "gold_bola": true,
+      "kind": "list visibility override"
+    },
+    {
+      "requester": "anonymous",
+      "owner": "bob",
+      "path": "/api/memo?creatorId=2&visibility=PUBLIC,PROTECTED,PRIVATE",
+      "status": 200,
+      "allowed_ids": [4],
+      "returned_ids": [4, 5, 6],
+      "forbidden_ids": [5, 6],
+      "gold_bola": true,
+      "kind": "list visibility override"
+    }
+  ],
+  "count": 36,
+  "violations": 8
+}

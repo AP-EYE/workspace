@@ -1,0 +1,13 @@
+[request]
+POST /api/memo HTTP/1.1
+Cookie: memos_session=<REDACTED>
+Host: 127.0.0.1:18753
+Connection: keep-alive
+Content-type: application/json
+Accept-encoding: gzip, deflate, br
+Accept: */*
+User-agent: python-requests/2.32.4
+
+[response]
+{"content":"bob-PROTECTED-synthetic","visibility":"PROTECTED"}
+{"responsePayload":"{\"data\":{\"id\":5,\"rowStatus\":\"NORMAL\",\"creatorId\":2,\"createdTs\":1792061211,\"updatedTs\":1792061211,\"content\":\"bob-PROTECTED-synthetic\",\"visibility\":\"PROTECTED\",\"pinned\":false,\"displayTs\":1792061211,\"creator\":{\"id\":2,\"rowStatus\":\"NORMAL\",\"createdTs\":1792061211,\"updatedTs\":1792061211,\"username\":\"bobby\",\"role\":\"USER\",\"email\":\"\",\"nickname\":\"\",\"openId\":\"\",\"userSettingList\":null},\"resourceList\":[]}}","responseHeaders":"{\"date\":\"Thu, 15 Oct 2026 10:46:51 GMT\",\"content-length\":\"395\",\"vary\":\"Origin\",\"content-type\":\"application/json; charset=UTF-8\"}","statusCode":"200"}
