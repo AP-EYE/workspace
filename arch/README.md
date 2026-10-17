@@ -1,10 +1,14 @@
-# AP-EYE 아키텍처
+# arch
 
-현재 주제의 기준 문서는 [architecture.md](architecture.md)다. 플랫폼 전체 목표와 우선 연구 범위인 읽기 BOLA를 함께 설명한다.
+아키텍처 설계 문서와 다이어그램(archify HTML, drawio, PNG)을 둔다.
 
-| 위치 | 내용 |
-|---|---|
-| [bola/](bola/) | 읽기 BOLA 판정 실험 구조. 플랫폼 전체 구조와 구분해서 사용 |
-| [history/2026-09/](history/2026-09/) | 주제 확정 전 게이트웨이·개인정보 영향도 중심 설계와 평가안 |
-
-설계 근거: [API 보안 오픈소스 기능 비교](../docs/research/2026-10-17-API-보안-오픈소스-기능-비교.md), [금융권 API 공격과 ARTEX 공개 근거](../docs/research/2026-10-17-금융권-API-공격-ARTEX-공개근거.md).
+- [`architecture.md`](architecture.md): 현재 설계 (10-02 피드백으로 재구성, 내부 관점)
+- [`BOLA 판정 구조 제안.md`](BOLA%20판정%20구조%20제안.md): gateway 수집 + 별도 판정 구조 제안 (#7, 검토 전 초안)
+- [`2026-09-29 게이트웨이 아키텍처.md`](2026-09-29%20게이트웨이%20아키텍처.md): 재구성 전 게이트웨이 설계
+- [`평가 설계.md`](평가%20설계.md): 평가 방법
+- `bola-judgement-architecture.html`, `BOLA 판정 실험 아키텍처.drawio/.png`: BOLA 판정 실험 구조
+- `아키텍처.drawio/.png`, `아키텍처-다크.drawio`, `범위.drawio`: 전체 구조와 범위 그림
+- `게이트웨이 브리핑.html`: 게이트웨이 브리핑 화면
+- [`archify/`](archify/): archify로 만든 전체 아키텍처(`AP-EYE_Architecture.html`)
+- 킥오프 데모 아키텍처: [`../notes/양유상/데모코드/docs/architecture.md`](../notes/양유상/데모코드/docs/architecture.md)
+- 다이어그램은 `images/`나 `archify/`에 두고 여기 목록에 한 줄 설명을 단다.
