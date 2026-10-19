@@ -1,0 +1,7 @@
+{
+  "route": "GET /api/records/{recordId}",
+  "features": ["requests_per_window", "distinct_record_ids_per_window"],
+  "baseline_windows": [[3, 2], [4, 2], [4, 3], [5, 3], [3, 2], [4, 3], [5, 2], [4, 2]],
+  "observed_window": [18, 16],
+  "sample_request": {"method": "GET", "path": "/api/records/2", "actor": "alice", "record_id": 2}
+}
