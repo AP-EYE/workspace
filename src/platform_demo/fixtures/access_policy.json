@@ -1,0 +1,6 @@
+{
+  "records": {
+    "2": {"owner": "bob", "visibility": "private", "allowed_readers": ["bob"]},
+    "3": {"owner": "bob", "visibility": "private", "allowed_readers": ["bob"]}
+  }
+}

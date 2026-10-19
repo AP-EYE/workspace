@@ -76,7 +76,11 @@ async function readRunStream(response) {
 function renderFindings() {
   if (!state) return;
   const selected = state.active_scan.findings.filter((caseItem) => filter === '전체' || caseItem.verdict === filter);
-  $('#findings').innerHTML = selected.map((caseItem) => `<article class="finding"><div class="finding-top"><div><span class="record-id">OBJECT ${safe(caseItem.record_id)}</span><h3>GET /api/records/${safe(caseItem.record_id)}</h3></div><span class="verdict ${caseItem.verdict === 'BOLA' ? 'danger' : caseItem.verdict === '정상' ? 'ok' : 'hold'}">${safe(caseItem.verdict)}</span></div><p class="reason">${safe(caseItem.reason)}</p><div class="responses">${caseItem.evidence.map((item) => `<div><span>${safe(item.account)} 계정</span><strong>HTTP ${safe(item.status)}</strong><small>객체 ${safe(item.record_id)} · 소유자 ${safe(item.owner)}</small></div>`).join('')}</div></article>`).join('');
+  $('#findings').innerHTML = selected.map((caseItem) => {
+    const policy = caseItem.access_policy;
+    const policyLabel = policy ? `${policy.visibility} · 소유자 ${policy.owner} · 허용 계정 ${policy.allowed_readers.join(', ')}` : '미확인';
+    return `<article class="finding"><div class="finding-top"><div><span class="record-id">OBJECT ${safe(caseItem.record_id)}</span><h3>GET /api/records/${safe(caseItem.record_id)}</h3></div><span class="verdict ${caseItem.verdict === 'BOLA' ? 'danger' : caseItem.verdict === '정상' ? 'ok' : 'hold'}">${safe(caseItem.verdict)}</span></div><p class="reason">${safe(caseItem.reason)}<br>접근 정책: ${safe(policyLabel)}</p><div class="responses">${caseItem.evidence.map((item) => `<div><span>${safe(item.account)} 계정</span><strong>HTTP ${safe(item.status)}</strong><small>객체 ${safe(item.record_id)} · 소유자 ${safe(item.owner)}</small></div>`).join('')}</div></article>`;
+  }).join('');
 }
 
 document.querySelectorAll('.tabs button').forEach((button) => button.addEventListener('click', () => {

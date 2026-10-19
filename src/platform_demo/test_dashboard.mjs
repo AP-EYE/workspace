@@ -55,6 +55,8 @@ assert.equal((element('#traffic-chart').innerHTML.match(/class="bar-col"/g) || [
 assert.match(element('#findings').innerHTML, /BOLA/);
 assert.match(element('#findings').innerHTML, /정상/);
 assert.match(element('#findings').innerHTML, /보류/);
+assert.match(element('#findings').innerHTML, /접근 정책: private/);
+assert.match(element('#findings').innerHTML, /접근 정책: 미확인/);
 tabs[1].listeners.click();
 assert.match(element('#findings').innerHTML, /BOLA/);
 assert.doesNotMatch(element('#findings').innerHTML, /HTTP 403/);

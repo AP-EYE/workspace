@@ -3,6 +3,6 @@
   "private": true,
   "scripts": {
     "dev": "python serve_dashboard.py",
-    "test": "python run_demo.py && python test_scope.py && node test_dashboard.mjs"
+    "test": "python run_demo.py && python -m unittest -v test_verdict && python test_scope.py && node test_dashboard.mjs"
   }
 }
