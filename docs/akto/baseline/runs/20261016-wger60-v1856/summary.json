@@ -1,0 +1,28 @@
+{
+  "wger_1785_pr25": {
+    "TP": 8,
+    "TN": 24,
+    "오탐": 8,
+    "놓침": 6,
+    "해당없음": 14,
+    "precision": 0.5,
+    "recall": 0.5714285714285714
+  },
+  "wger_1856": {
+    "TP": 8,
+    "TN": 24,
+    "오탐": 8,
+    "놓침": 6,
+    "해당없음": 14,
+    "precision": 0.5,
+    "recall": 0.5714285714285714
+  },
+  "same_verdict": "60/60",
+  "different_cases": [],
+  "template_sha256_1856": {
+    "ADD_USER_ID": "08f7e6abdee4817ce9015ea3507d88619fe76b1085e0b55ecfcb2495a9d53827",
+    "FUZZ_USER_ID": "bd85d981d6acbebf166f13fead3365085625a6a8eb5b8705985401c1649eb7a1",
+    "REPLACE_AUTH_TOKEN": "87358aae387b9f36d3e6556bb758dcdc0b41e8ab2123dd65cf7c1613b321d359"
+  },
+  "template_hash_equal_to_pr25_1785": true
+}
