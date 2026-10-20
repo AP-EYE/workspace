@@ -1,7 +1,9 @@
 [레포 커밋본 안내 — 2026-10-20]
-이 폴더는 로컬 러너(CCIT/wger-akto (har))를 docs로 옮긴 사본이다.
-- private/ (토큰·HAR·케이스별 결과)는 "깃에 올리지 말 것" 규칙에 따라 제외했다. prepare.py 실행 시 다시 생성된다.
-- akto-config.json 의 access_token·cookie·api_key 는 실제 로그인 인증정보라 빈 값으로 비워 두었다. 재실행 전 본인 값으로 채운다.
+이 폴더는 로컬 러너(CCIT/wger-akto (har))의 사본이다. 아래 "공유 가능/금지" 분류대로 담았다.
+- 포함: 결과 파일(results.csv/md, results-json/)과 private/<case>/completed.json 만. 토큰 없음.
+- 제외: private/*/traffic.har, private/*/role-private.json, private/fixture-2.4-private.json
+  (+ replay.json·preflight.json). prepare.py/run.py 실행 시 다시 생성된다.
+- akto-config.json 의 access_token·cookie·api_key 는 실제 인증정보라 빈 값으로 비워 두었다.
 
 wger 케이스별 Akto 재현 (팀 prepare/run 포팅, 2.4 전용)
 ====================================================
@@ -55,6 +57,14 @@ wger 케이스별 Akto 재현 (팀 prepare/run 포팅, 2.4 전용)
       Test library에서 Parameter Pollution / OldApiVersion 커스텀 열면 id 보임
       (예: "PARAMETER_POLLUTION_CUSTOM_1792059232", "OLD_API_VERSION_CUSTOM_...").
     단, 그 2개는 wger에서 ALERT를 안 내므로 수치는 3개와 동일하게 나올 것(이미 엔드포인트 단위로 확인됨).
-- 토큰/HAR은 private/ 안에만 저장되고 화면·결과CSV엔 안 나옴. private/ 폴더는 공유/커밋 금지.
+- [공유 가능] 결과 근거 자료 (토큰 없음 — 발표/제출/깃 OK):
+    results-json/              케이스별 Akto 판정 모음 (<case>.json, = completed.json 사본)
+    results.csv / results.md   혼동행렬 + 케이스별 결과표
+    private/*/completed.json   원본 판정 (비밀값 없음, 위 results-json 과 동일 내용)
+- [공유 금지] 토큰/인증이 든 파일만 (절대 올리지 말 것):
+    private/*/traffic.har             요청 헤더에 Authorization: Token
+    private/*/role-private.json       공격자 토큰
+    private/fixture-2.4-private.json  유저 토큰
+    akto-config.json                 로그인 access-token / cookie
 - 이 러너는 결과를 Akto API로만 읽어 mongo 접속이 필요 없음(팀 원본과 차이). 판정 규칙은 동일.
 - 에러 나면 그 출력 그대로 복사해줘 — 바로 잡아줄게. (특히 API 키/주소, startTest 응답)
