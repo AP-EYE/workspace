@@ -1,0 +1,108 @@
+const $ = (selector) => document.querySelector(selector);
+let state;
+let filter = '전체';
+const safe = (value) => String(value ?? '미확인').replace(/[&<>"']/g, (char) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+
+const page = location.pathname.slice(1) || 'overview';
+document.querySelectorAll('[data-page]').forEach((section) => { section.hidden = section.dataset.page !== page; });
+document.querySelectorAll('[data-nav]').forEach((link) => {
+  if (link.dataset.nav === page) { link.classList.add('active'); link.setAttribute('aria-current', 'page'); }
+});
+$('.nav-toggle').addEventListener('click', () => {
+  const header = $('.rail');
+  const open = header.dataset.open !== 'true';
+  header.dataset.open = String(open);
+  $('.nav-toggle').setAttribute('aria-expanded', String(open));
+});
+
+function render(result) {
+  state = result;
+  const anomaly = result.anomaly;
+  const findings = result.active_scan.findings;
+  $('#flow').innerHTML = result.flow.map((step, index) => `<div class="flow-step" data-step="${step.stage}" data-state="idle"><b>${String(step.stage).padStart(2, '0')}</b><span>${safe(step.name)}</span>${index < 4 ? '<em>→</em>' : ''}</div>`).join('');
+  $('#api-count').textContent = result.inventory.length;
+  $('#anomaly-state').textContent = anomaly.anomalous ? '이상 징후' : '정상 범위';
+  $('#anomaly-state').className = anomaly.anomalous ? 'warn-text' : '';
+  $('#anomaly-score').textContent = `거리 ${anomaly.score} / 기준 ${anomaly.threshold}`;
+  $('#finding-count').textContent = `${findings.length}건`;
+  $('#inventory-list').innerHTML = result.inventory.map((item) => `<div class="api-row"><div><code>${safe(item.api_id)}</code><p>OpenAPI 명세와 관측 요청이 같은 API로 연결됨</p></div><span class="status-pill">${item.observed ? '트래픽 관측' : '미관측'}</span></div>`).join('');
+  const values = anomaly.baseline_windows.map((row) => row[0]).concat([anomaly.observed_window[0]]);
+  const max = Math.max(...values, 1);
+  $('#traffic-chart').innerHTML = values.map((value, index) => `<div class="bar-col"><span class="bar-value">${value}</span><div class="bar-track"><div class="bar ${index === values.length - 1 ? 'current' : ''}" style="height:${Math.max(8, value / max * 100)}%"></div></div><small>${index === values.length - 1 ? '현재' : index + 1}</small></div>`).join('');
+  $('#behavior-detail').innerHTML = `<span class="alert-mark">!</span><div><strong>${anomaly.anomalous ? '기준선에서 벗어난 호출' : '기준선 범위의 호출'}</strong><p>현재 ${anomaly.observed_window[0]}회 호출 · 서로 다른 객체 ${anomaly.observed_window[1]}개. 이 신호만으로 인가 취약점을 확정하지 않습니다.</p></div>`;
+  $('#scope-list').innerHTML = ['대상: 127.0.0.1 /api/records/{2,3,4}', '방식: GET 요청만 허용', '계정: bob, alice 각 객체당 1회', '한도: 최대 6회 요청'].map((line) => `<div><span>✓</span>${safe(line)}</div>`).join('');
+  renderFindings();
+}
+
+function markStage(completed) {
+  document.querySelectorAll('.flow-step').forEach((step) => {
+    const number = Number(step.dataset.step);
+    step.dataset.state = number <= completed ? 'complete' : number === completed + 1 ? 'active' : 'idle';
+  });
+  const current = state?.flow.find((step) => step.stage === Math.min(completed + 1, 5));
+  $('#run-status').textContent = completed < 5 ? `${String(completed + 1).padStart(2, '0')} ${current?.name || ''} 처리 중` : '5단계 검사가 완료됐습니다.';
+}
+
+const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function readRunStream(response) {
+  if (!response.ok || !response.body) throw new Error('검사를 시작하지 못했습니다.');
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let pending = '';
+  let latest;
+  while (true) {
+    const { value, done } = await reader.read();
+    pending += decoder.decode(value || new Uint8Array(), { stream: !done });
+    let newline;
+    while ((newline = pending.indexOf('\n')) !== -1) {
+      const line = pending.slice(0, newline);
+      pending = pending.slice(newline + 1);
+      if (!line) continue;
+      const message = JSON.parse(line);
+      if (message.type === 'error') throw new Error(message.error);
+      if (message.type === 'stage') {
+        markStage(message.stage);
+        if (!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches) await pause(180);
+      }
+      if (message.type === 'result') latest = message.result;
+    }
+    if (done) break;
+  }
+  if (!latest) throw new Error('검사 결과를 받지 못했습니다.');
+  return latest;
+}
+
+function renderFindings() {
+  if (!state) return;
+  const selected = state.active_scan.findings.filter((caseItem) => filter === '전체' || caseItem.verdict === filter);
+  $('#findings').innerHTML = selected.map((caseItem) => {
+    const policy = caseItem.access_policy;
+    const policyLabel = policy ? `${policy.visibility} · 소유자 ${policy.owner} · 허용 계정 ${policy.allowed_readers.join(', ')}` : '미확인';
+    return `<article class="finding"><div class="finding-top"><div><span class="record-id">OBJECT ${safe(caseItem.record_id)}</span><h3>GET /api/records/${safe(caseItem.record_id)}</h3></div><span class="verdict ${caseItem.verdict === 'BOLA' ? 'danger' : caseItem.verdict === '정상' ? 'ok' : 'hold'}">${safe(caseItem.verdict)}</span></div><p class="reason">${safe(caseItem.reason)}<br>접근 정책: ${safe(policyLabel)}</p><div class="responses">${caseItem.evidence.map((item) => `<div><span>${safe(item.account)} 계정</span><strong>HTTP ${safe(item.status)}</strong><small>객체 ${safe(item.record_id)} · 소유자 ${safe(item.owner)}</small></div>`).join('')}</div></article>`;
+  }).join('');
+}
+
+document.querySelectorAll('.tabs button').forEach((button) => button.addEventListener('click', () => {
+  filter = button.dataset.filter;
+  document.querySelectorAll('.tabs button').forEach((tab) => { tab.classList.toggle('selected', tab === button); tab.setAttribute('aria-selected', String(tab === button)); });
+  renderFindings();
+}));
+
+$('#run-button').addEventListener('click', async () => {
+  const button = $('#run-button');
+  button.disabled = true;
+  markStage(0);
+  try {
+    const response = await fetch('/api/run-stream', { method: 'POST' });
+    const result = await readRunStream(response);
+    render(result);
+    markStage(5);
+  } catch (error) {
+    $('#run-status').textContent = `실행 오류: ${error.message}`;
+  } finally {
+    button.disabled = false;
+  }
+});
+
+fetch('/api/state').then((response) => response.json()).then(render).catch((error) => { $('#run-status').textContent = `결과를 불러오지 못했습니다: ${error.message}`; });
