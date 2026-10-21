@@ -1,0 +1,35 @@
+{
+  "case_id": "wger-025",
+  "version": "2.4",
+  "gold_label": "NORMAL",
+  "akto_verdict": "정상",
+  "stages": {
+    "countIssues": {
+      "HIGH": 0,
+      "MEDIUM": 0,
+      "LOW": 0,
+      "CRITICAL": 0
+    },
+    "n_issue": 0,
+    "counts": {
+      "VULNERABLE": 0,
+      "SECURED": 3,
+      "SKIPPED_EXEC": 2
+    },
+    "by_test": {
+      "VULNERABLE": [],
+      "SECURED": [
+        "PARAMETER_POLLUTION_CUSTOM_1792114462",
+        "REPLACE_AUTH_TOKEN",
+        "REPLACE_AUTH_TOKEN_OLD_VERSION_CUSTOM_1792114320"
+      ],
+      "SKIPPED_EXEC": [
+        "ADD_USER_ID",
+        "FUZZ_USER_ID"
+      ]
+    }
+  },
+  "collection_id": 1792489474,
+  "run_id": "6ad73802a437282e7c7cbcd4",
+  "at_utc": "2026-10-20T09:44:51.223153+00:00"
+}

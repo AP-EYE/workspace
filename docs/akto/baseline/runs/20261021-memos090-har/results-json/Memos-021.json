@@ -1,0 +1,36 @@
+{
+  "case_id": "Memos-021",
+  "version": "memos-0.9.0",
+  "gold_label": "NORMAL",
+  "akto_verdict": "BOLA",
+  "stages": {
+    "countIssues": {
+      "HIGH": 0,
+      "MEDIUM": 0,
+      "LOW": 0,
+      "CRITICAL": 1
+    },
+    "n_issue": 1,
+    "counts": {
+      "VULNERABLE": 1,
+      "SECURED": 2,
+      "SKIPPED_EXEC": 2
+    },
+    "by_test": {
+      "VULNERABLE": [
+        "REPLACE_AUTH_TOKEN"
+      ],
+      "SECURED": [
+        "ADD_USER_ID",
+        "PARAMETER_POLLUTION_CUSTOM_1792114462"
+      ],
+      "SKIPPED_EXEC": [
+        "FUZZ_USER_ID",
+        "REPLACE_AUTH_TOKEN_OLD_VERSION_CUSTOM_1792114320"
+      ]
+    }
+  },
+  "collection_id": 1792571215,
+  "run_id": "6ad87750cafe9b0bfb20ab46",
+  "at_utc": "2026-10-21T08:27:13.059276+00:00"
+}
