@@ -1,0 +1,67 @@
+id: LIST_BOLA_PROBE_NO_PRIVATE_GATE
+info:
+  name: "[실험] 목록 BOLA 선정게이트 제거 프로브"
+  description: "REPLACE_AUTH_TOKEN에서 `private_variable_context: gt 0` 선정 조건만 제거한 실험용 템플릿. 목록형(요청에 private 변수 없는) 엔드포인트도 선정되게 해서, 토큰 교체 공격으로 목록 BOLA가 잡히는지 / 공개목록에 오탐나는지를 실측한다. (연구 실험용, 운영 배포용 아님)"
+  details: "원본 REPLACE_AUTH_TOKEN과 공격·판정은 동일(토큰 교체 후 2xx + 응답 90% 일치). 차이는 선정 필터에서 private_variable_context 게이트를 뺀 것 하나뿐."
+  impact: "실험용"
+  category:
+    name: BOLA
+    shortName: BOLA
+    displayName: Broken Object Level Authorization (BOLA)
+  subCategory: LIST_BOLA_PROBE_NO_PRIVATE_GATE
+  severity: CRITICAL
+  tags:
+    - Experiment
+  references:
+    - 'https://github.com/OWASP/API-Security/blob/master/editions/2023/en/0xa1-broken-object-level-authorization.md'
+  cwe:
+    - CWE-284
+  cve:
+    - CVE-2023-39349
+
+attributes:
+  nature: INTRUSIVE
+  plan: FREE
+  duration: FAST
+
+auth:
+  authenticated: true
+api_selection_filters:
+  response_code:
+    gte: 200
+    lt: 300
+  method:
+    neq: 'OPTIONS'
+  response_payload:
+    length:
+      gt: 0
+    not_contains:
+      - Error
+      - Unauthorized
+      - Forbidden
+      - access denied
+      - invalid
+  # === 원본 REPLACE_AUTH_TOKEN 대비 유일한 차이: 아래 게이트를 제거함 ===
+  #   private_variable_context:
+  #     gt: 0
+  # (이 조건 때문에 목록형이 선정에서 전부 Skip 됐음 → 실험차 제거)
+execute:
+  type: single
+  requests:
+    - req:
+        - replace_auth_header: true
+validate:
+  response_code:
+    gte: 200
+    lt: 300
+  response_payload:
+    length:
+      gt: 0
+    percentage_match:
+      gte: 90
+    not_contains:
+      - Error
+      - Unauthorized
+      - Forbidden
+      - access denied
+      - invalid
