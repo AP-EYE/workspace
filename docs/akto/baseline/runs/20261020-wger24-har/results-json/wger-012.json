@@ -1,0 +1,36 @@
+{
+  "case_id": "wger-012",
+  "version": "2.4",
+  "gold_label": "NORMAL",
+  "akto_verdict": "BOLA",
+  "stages": {
+    "countIssues": {
+      "HIGH": 0,
+      "MEDIUM": 0,
+      "LOW": 0,
+      "CRITICAL": 1
+    },
+    "n_issue": 1,
+    "counts": {
+      "VULNERABLE": 1,
+      "SECURED": 2,
+      "SKIPPED_EXEC": 2
+    },
+    "by_test": {
+      "VULNERABLE": [
+        "REPLACE_AUTH_TOKEN"
+      ],
+      "SECURED": [
+        "PARAMETER_POLLUTION_CUSTOM_1792114462",
+        "REPLACE_AUTH_TOKEN_OLD_VERSION_CUSTOM_1792114320"
+      ],
+      "SKIPPED_EXEC": [
+        "ADD_USER_ID",
+        "FUZZ_USER_ID"
+      ]
+    }
+  },
+  "collection_id": 1792489286,
+  "run_id": "6ad73747a437282e7c7cba4a",
+  "at_utc": "2026-10-20T09:41:44.236092+00:00"
+}

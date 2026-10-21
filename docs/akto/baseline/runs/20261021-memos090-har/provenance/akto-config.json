@@ -1,0 +1,15 @@
+{
+  "base": "http://localhost:9091",
+  "access_token": "",
+  "cookie": "",
+  "account": "1000000",
+  "api_key": "",
+  "role_name": "ATTACKER_TOKEN_ALL",
+  "templates": [
+    "ADD_USER_ID",
+    "FUZZ_USER_ID",
+    "REPLACE_AUTH_TOKEN",
+    "PARAMETER_POLLUTION_CUSTOM_1792114462",
+    "REPLACE_AUTH_TOKEN_OLD_VERSION_CUSTOM_1792114320"
+  ]
+}
