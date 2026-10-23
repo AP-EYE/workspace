@@ -30,7 +30,8 @@ class BaselineAnalyzerTests(unittest.TestCase):
             "observed_window": [18, 16], "score": 18.385, "threshold": 2.0, "anomalous": True,
             "meaning": "A traffic deviation; it does not establish an authorization flaw.",
         })
-        self.assertEqual([item["status"] for item in results], ["ok"])
+        self.assertEqual(results[0]["analyzer"], "baseline-1nn")
+        self.assertEqual(results[0]["status"], "ok")
 
     def test_normal_window_is_not_anomalous(self) -> None:
         data = build_input({**TRAFFIC, "observed_window": [4, 2]})

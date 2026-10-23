@@ -1,0 +1,2 @@
+# Only the mock analyzer (#48) needs these; the rest of the demo uses the standard library.
+scikit-learn>=1.3
