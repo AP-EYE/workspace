@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import math
 import re
 import threading
 from datetime import datetime, timezone
@@ -12,6 +11,8 @@ from pathlib import Path
 from typing import Callable
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
+
+from analyzers import BASELINE_ANALYZER, build_input, run_analyzers
 
 
 ROOT = Path(__file__).resolve().parent
@@ -39,26 +40,28 @@ def endpoint_inventory(spec: dict, traffic: dict) -> list[dict]:
     return inventory
 
 
-def distance(a: list[int], b: list[int]) -> float:
-    return math.sqrt(sum((x - y) ** 2 for x, y in zip(a, b, strict=True)))
+ANALYZERS = [BASELINE_ANALYZER]
 
 
-def analyze_behavior(traffic: dict) -> dict:
-    """Fit a tiny one-nearest-neighbor novelty baseline to synthetic windows."""
-    baseline = traffic["baseline_windows"]
-    if len(baseline) < 3 or any(len(row) != len(traffic["features"]) for row in baseline):
-        raise ValueError("At least three same-width baseline windows are required")
-    reference = [min(distance(row, other) for j, other in enumerate(baseline) if i != j) for i, row in enumerate(baseline)]
-    threshold = max(reference) + 1.0
-    score = min(distance(traffic["observed_window"], row) for row in baseline)
+def anomaly_from_baseline(analyzer_input: dict, result: dict) -> dict:
+    """Keep the dashboard's anomaly shape; values come from the baseline analyzer result."""
+    if result["status"] != "ok":
+        raise ValueError(f"Baseline analyzer {result['status']}: {result['error']}")
     return {
-        "api_id": traffic["route"], "method": "one-nearest-neighbor novelty baseline",
-        "features": traffic["features"], "baseline_windows": baseline,
-        "baseline_window_count": len(baseline),
-        "observed_window": traffic["observed_window"], "score": round(score, 3),
-        "threshold": round(threshold, 3), "anomalous": score > threshold,
+        "api_id": result["api_id"], "method": result["detail"]["method"],
+        "features": analyzer_input["features"], "baseline_windows": analyzer_input["baseline_windows"],
+        "baseline_window_count": result["detail"]["baseline_window_count"],
+        "observed_window": analyzer_input["observed_window"], "score": result["score"],
+        "threshold": result["threshold"], "anomalous": result["anomalous"],
         "meaning": "A traffic deviation; it does not establish an authorization flaw.",
     }
+
+
+def analyze_behavior(traffic: dict) -> tuple[dict, list[dict]]:
+    """Run every connected analyzer through the common contract; the first one is the baseline."""
+    analyzer_input = build_input(traffic)
+    results = run_analyzers(ANALYZERS, analyzer_input)
+    return anomaly_from_baseline(analyzer_input, results[0]), results
 
 
 class LocalTarget(BaseHTTPRequestHandler):
@@ -180,6 +183,9 @@ def write_report(result: dict) -> None:
         f"- 대상: `{anomaly['api_id']}`", f"- 기준선: 합성 정상 구간 {anomaly['baseline_window_count']}개",
         f"- 현재 호출 수와 서로 다른 객체 수: {anomaly['observed_window']}",
         f"- 거리 점수 {anomaly['score']}, 기준 {anomaly['threshold']}: {'이상' if anomaly['anomalous'] else '정상 범위'}",
+        *[f"- 분석기 `{item['analyzer']}` {item['version']}: {item['status']}"
+          + (f" (점수 {item['score']}, 기준 {item['threshold']})" if item["status"] == "ok" else f" ({item['error']})")
+          for item in result.get("analyzers", [])],
         "- 이 경고만으로 인가 취약점을 확정하지 않습니다.", "", "## 허가된 로컬 능동 검사", "",
         f"- 범위: {finding['authorized_scope']}",
         *[f"- 객체 {case['record_id']}: {case['verdict']} — {case['reason']} "
@@ -200,7 +206,7 @@ def main(on_stage: Callable[[int], None] | None = None) -> dict:
     inventory = endpoint_inventory(spec, traffic)
     if on_stage:
         on_stage(2)
-    anomaly = analyze_behavior(traffic)
+    anomaly, analyzer_results = analyze_behavior(traffic)
     if not any(item["api_id"] == anomaly["api_id"] and item["observed"] for item in inventory):
         raise ValueError("The observed API is not linked to the inventory")
     if on_stage:
@@ -220,7 +226,7 @@ def main(on_stage: Callable[[int], None] | None = None) -> dict:
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "input": {"openapi": "fixtures/openapi.json", "traffic": "fixtures/traffic.json",
                   "access_policy": "fixtures/access_policy.json"},
-        "inventory": inventory, "anomaly": anomaly, "active_scan": finding,
+        "inventory": inventory, "anomaly": anomaly, "analyzers": analyzer_results, "active_scan": finding,
         "flow": [
             {"stage": 1, "name": "입력", "api_id": anomaly["api_id"]},
             {"stage": 2, "name": "API 인벤토리", "api_id": anomaly["api_id"]},
