@@ -1,0 +1,37 @@
+{
+  "case_id": "Memos-004",
+  "version": "memos-0.9.0",
+  "gold_label": "NORMAL",
+  "akto_verdict": "미검사",
+  "stages": {
+    "countIssues": {
+      "HIGH": 0,
+      "MEDIUM": 0,
+      "LOW": 0,
+      "CRITICAL": 0
+    },
+    "n_issue": 0,
+    "counts": {
+      "VULNERABLE": 0,
+      "SECURED": 0,
+      "SKIPPED_EXEC": 8
+    },
+    "by_test": {
+      "VULNERABLE": [],
+      "SECURED": [],
+      "SKIPPED_EXEC": [
+        "ADD_USER_ID",
+        "FUZZ_USER_ID",
+        "LIST_BOLA_PROBE_2B_NO_GATE_NO_AUTH",
+        "LIST_BOLA_PROBE_3_FUZZ_CREATORID_HARDCODE",
+        "LIST_BOLA_PROBE_NO_PRIVATE_GATE",
+        "PARAMETER_POLLUTION_CUSTOM_1792114462",
+        "REPLACE_AUTH_TOKEN",
+        "REPLACE_AUTH_TOKEN_OLD_VERSION_CUSTOM_1792114320"
+      ]
+    }
+  },
+  "collection_id": 1792683562,
+  "run_id": "6ada2e2c76f51837f8c6a4f1",
+  "at_utc": "2026-10-22T15:39:41.143575+00:00"
+}
