@@ -1,2 +1,4 @@
 output/
 __pycache__/
+# Trained mock analyzer model (npm run train)
+models/

@@ -15,6 +15,20 @@ $('.nav-toggle').addEventListener('click', () => {
   $('.nav-toggle').setAttribute('aria-expanded', String(open));
 });
 
+const analyzerStatus = { ok: '정상 연결', unavailable: '연결 안 됨', error: '실패' };
+function renderAnalyzers(items) {
+  return items.map((item) => {
+    const isMock = item.analyzer.startsWith('mock-') || Boolean(item.detail && item.detail.mock);
+    const value = item.status === 'ok'
+      ? `점수 ${safe(item.score)} / 기준 ${safe(item.threshold)} · ${item.anomalous ? '이상 징후' : '정상 범위'}`
+      : safe(item.error);
+    const model = item.detail && item.detail.model ? ` · ${safe(item.detail.model)} (${safe(item.detail.library)})` : '';
+    return `<div class="api-row analyzer-row" data-status="${safe(item.status)}"><div><code>${safe(item.analyzer)} ${safe(item.version)}</code>`
+      + `<p>${value}${model}</p>${isMock ? '<p class="mock-note">모의 분석기, 정확도 평가 아님</p>' : ''}</div>`
+      + `<span class="status-pill">${analyzerStatus[item.status] || safe(item.status)}</span></div>`;
+  }).join('');
+}
+
 function render(result) {
   state = result;
   const anomaly = result.anomaly;
@@ -29,6 +43,7 @@ function render(result) {
   const values = anomaly.baseline_windows.map((row) => row[0]).concat([anomaly.observed_window[0]]);
   const max = Math.max(...values, 1);
   $('#traffic-chart').innerHTML = values.map((value, index) => `<div class="bar-col"><span class="bar-value">${value}</span><div class="bar-track"><div class="bar ${index === values.length - 1 ? 'current' : ''}" style="height:${Math.max(8, value / max * 100)}%"></div></div><small>${index === values.length - 1 ? '현재' : index + 1}</small></div>`).join('');
+  $('#analyzer-list').innerHTML = renderAnalyzers(result.analyzers || []);
   $('#behavior-detail').innerHTML = `<span class="alert-mark">!</span><div><strong>${anomaly.anomalous ? '기준선에서 벗어난 호출' : '기준선 범위의 호출'}</strong><p>현재 ${anomaly.observed_window[0]}회 호출 · 서로 다른 객체 ${anomaly.observed_window[1]}개. 이 신호만으로 인가 취약점을 확정하지 않습니다.</p></div>`;
   $('#scope-list').innerHTML = ['대상: 127.0.0.1 /api/records/{2,3,4}', '방식: GET 요청만 허용', '계정: bob, alice 각 객체당 1회', '한도: 최대 6회 요청'].map((line) => `<div><span>✓</span>${safe(line)}</div>`).join('');
   renderFindings();

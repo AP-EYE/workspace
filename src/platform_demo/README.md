@@ -71,6 +71,28 @@ npm run dev
 
 **기본 분석기 `baseline-1nn` 1.0.0**: 기존 최근접 이웃 거리 계산을 이 계약으로 감쌌습니다. 정상 구간끼리의 최근접 거리 최댓값에 1을 더한 값이 기준이고, 현재 구간과 가장 가까운 정상 구간의 거리가 점수입니다. 값은 변경 전과 같습니다(점수 18.385, 기준 2.0, 이상). 화면은 기존 `anomaly` 필드를 그대로 쓰고, 보고서 JSON의 `analyzers` 필드에 분석기별 결과가 함께 남습니다.
 
+## 모의 분석기 (조직 ML 모델 연결 예시)
+
+조직이 자기 API 트래픽으로 학습한 모델을 분석기 연결부에 붙이는 방법을 보여주는 예시입니다. `analyzers.py`(계약)는 고치지 않고, 모델을 함수 하나로 감싸 `run_demo.py`의 `ANALYZERS` 목록에 추가했습니다.
+
+| 파일 | 역할 |
+|---|---|
+| `train_mock_analyzer.py` | 정상 구간으로 scikit-learn `IsolationForest`를 학습해 `models/mock-iforest.joblib`로 저장 (조직이 오프라인에서 하는 학습에 해당) |
+| `mock_analyzer.py` | 저장된 모델을 불러 현재 구간을 채점하고 계약 형식으로 반환하는 분석기 `mock-iforest` 0.1.0 |
+| `requirements.txt` | 모의 분석기용 `scikit-learn` |
+
+- 점수 방향: scikit-learn의 `score_samples`는 클수록 정상이라 부호를 뒤집어 "클수록 이상"으로 맞추고, 모델의 판정 경계(`offset_`)를 기준으로 씁니다.
+- 학습 데이터가 합성 정상 구간 8개이므로 **모의 분석기, 정확도 평가 아님**입니다. 화면과 보고서에 그렇게 표시합니다.
+- 연결 상태 확인: 환경변수 `AP_EYE_MOCK_ANALYZER`를 `off`로 두면 "연결 안 됨", `error`로 두면 "실패"가 표시되고 기본 분석기와 나머지 단계는 그대로 동작합니다. scikit-learn이나 모델 파일이 없을 때도 "연결 안 됨"으로 표시됩니다.
+
+```bash
+pip install -r requirements.txt
+npm run dev                                   # 학습 후 대시보드 실행 (기본: 연결됨)
+AP_EYE_MOCK_ANALYZER=off npm run dev          # 연결 안 됨 시연 (PowerShell: $env:AP_EYE_MOCK_ANALYZER="off"; npm run dev)
+```
+
+조직 모델을 붙일 때는 `mock_analyzer.py`의 `_predict`처럼 계약 입력을 받아 `make_result(...)`를 돌려주는 함수를 만들고 `ANALYZERS`에 추가하면 됩니다.
+
 ## 기술 선택 이유
 
 | 선택 | 이유와 확인할 수 있는 것 |

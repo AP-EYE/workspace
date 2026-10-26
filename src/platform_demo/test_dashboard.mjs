@@ -63,4 +63,21 @@ assert.doesNotMatch(element('#findings').innerHTML, /HTTP 403/);
 await element('#run-button').listeners.click();
 assert.match(element('#run-status').textContent, /5단계 검사가 완료됐습니다/);
 assert.equal(flowSteps[4].dataset.state, 'complete');
-console.log('Dashboard render, filter, and rerun: OK');
+// #48: analyzers side by side, then a disconnected and a failing mock analyzer.
+const mockResult = result.analyzers.find((item) => item.analyzer === 'mock-iforest');
+assert.equal(mockResult.status, 'ok', 'run npm test with scikit-learn installed');
+vm.runInContext('render(result)', context);
+assert.match(element('#analyzer-list').innerHTML, /baseline-1nn 1\.0\.0/);
+assert.match(element('#analyzer-list').innerHTML, /mock-iforest 0\.1\.0/);
+assert.equal((element('#analyzer-list').innerHTML.match(/정상 연결/g) || []).length, 2);
+assert.match(element('#analyzer-list').innerHTML, /모의 분석기, 정확도 평가 아님/);
+for (const [status, label] of [['unavailable', '연결 안 됨'], ['error', '실패']]) {
+  context.failed = { ...result, analyzers: result.analyzers.map((item) => item.analyzer === 'mock-iforest'
+    ? { ...item, status, score: null, threshold: null, anomalous: null, error: `mock ${status}`, detail: {} } : item) };
+  vm.runInContext('render(failed)', context);
+  assert.match(element('#analyzer-list').innerHTML, new RegExp(label));
+  assert.match(element('#analyzer-list').innerHTML, /모의 분석기, 정확도 평가 아님/);
+  assert.equal(element('#anomaly-score').textContent, '거리 18.385 / 기준 2');
+  assert.match(element('#findings').innerHTML, /BOLA/);
+}
+console.log('Dashboard render, filter, rerun, and analyzer states: OK');

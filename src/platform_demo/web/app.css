@@ -296,3 +296,8 @@ footer { font-size: 14px; }
   .api-row { gap: 12px; }
 }
 .page[data-page="overview"] .hero { padding-top: 4px; }
+.analyzer-heading { margin-top: 32px; }
+.analyzer-list { display: grid; gap: 8px; margin-top: 12px; }
+.analyzer-row p { margin: 4px 0 0; }
+.analyzer-row[data-status="unavailable"] .status-pill, .analyzer-row[data-status="error"] .status-pill { color: var(--paper); border-color: currentColor; }
+.mock-note { font-size: 12px; opacity: .75; }

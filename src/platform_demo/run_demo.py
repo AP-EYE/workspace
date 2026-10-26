@@ -13,6 +13,7 @@ from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 from analyzers import BASELINE_ANALYZER, build_input, run_analyzers
+from mock_analyzer import MOCK_ANALYZER, NAME as MOCK_NAME, NOTICE as MOCK_NOTICE
 
 
 ROOT = Path(__file__).resolve().parent
@@ -40,7 +41,8 @@ def endpoint_inventory(spec: dict, traffic: dict) -> list[dict]:
     return inventory
 
 
-ANALYZERS = [BASELINE_ANALYZER]
+# The first analyzer feeds the dashboard anomaly view; the rest are shown side by side.
+ANALYZERS = [BASELINE_ANALYZER, MOCK_ANALYZER]
 
 
 def anomaly_from_baseline(analyzer_input: dict, result: dict) -> dict:
@@ -185,6 +187,7 @@ def write_report(result: dict) -> None:
         f"- 거리 점수 {anomaly['score']}, 기준 {anomaly['threshold']}: {'이상' if anomaly['anomalous'] else '정상 범위'}",
         *[f"- 분석기 `{item['analyzer']}` {item['version']}: {item['status']}"
           + (f" (점수 {item['score']}, 기준 {item['threshold']})" if item["status"] == "ok" else f" ({item['error']})")
+          + (f" · {MOCK_NOTICE}" if item["analyzer"] == MOCK_NAME else "")
           for item in result.get("analyzers", [])],
         "- 이 경고만으로 인가 취약점을 확정하지 않습니다.", "", "## 허가된 로컬 능동 검사", "",
         f"- 범위: {finding['authorized_scope']}",
