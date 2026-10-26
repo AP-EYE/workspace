@@ -1,0 +1,199 @@
+{
+  "experiment": "wger 목록형 BOLA 미탐(FN)→정탐(TP)",
+  "target": "wger 2.4 (HAR per-case)",
+  "fix": "REPLACE_AUTH_TOKEN에서 'private_variable_context: gt 0' 선정게이트 한 줄 제거 (= 템플릿 id LIST_BOLA_PROBE_NO_PRIVATE_GATE)",
+  "summary": {
+    "cases": 6,
+    "before": "6건 전부 놓침(FN)",
+    "after": "6건 전부 탐지(TP)",
+    "재현율(목록)": "0/6 → 6/6"
+  },
+  "note": "단건 케이스는 개선 후 6종 실행 시 REPLACE+프로브가 함께 터져 VULNERABLE 2개로 중복됨. 여기 6건은 목록형이라 프로브만 탐지(VULNERABLE 1, 겹침 없음) — 그래서 미탐→정탐 증거로 이 6건만 수록.",
+  "runs": {
+    "before": "baseline 5종 (ADD/FUZZ/REPLACE/PARAM_POLLUTION/OLD_VERSION)",
+    "after": "6종 (위 5종 + LIST_BOLA_PROBE_NO_PRIVATE_GATE)"
+  },
+  "generated_at": "2026-10-26",
+  "cases": [
+    {
+      "case_id": "wger-007",
+      "method": "GET",
+      "path": "/api/v2/repetitions-config/",
+      "requester": "alice",
+      "gold": "BOLA",
+      "before": {
+        "akto_verdict": "정상",
+        "result": "FN(놓침)",
+        "secured_by": [
+          "REPLACE_AUTH_TOKEN_OLD_VERSION_CUSTOM_1792114320"
+        ],
+        "skipped": [
+          "ADD_USER_ID",
+          "FUZZ_USER_ID",
+          "PARAMETER_POLLUTION_CUSTOM_1792114462",
+          "REPLACE_AUTH_TOKEN"
+        ],
+        "reason": "REPLACE는 private 변수 0개로 선정 탈락(Skip), OLD_VERSION만 SECURED → 케이스 판정 '정상' → gold=BOLA라 놓침"
+      },
+      "after": {
+        "akto_verdict": "BOLA",
+        "result": "TP(탐지)",
+        "vulnerable_by": [
+          "LIST_BOLA_PROBE_NO_PRIVATE_GATE"
+        ],
+        "vulnerable_count": 1,
+        "reason": "선정게이트 제거로 프로브가 선정 통과 → 토큰 교체 후에도 같은 목록 반환 → 유출 탐지"
+      }
+    },
+    {
+      "case_id": "wger-008",
+      "method": "GET",
+      "path": "/api/v2/max-repetitions-config/",
+      "requester": "alice",
+      "gold": "BOLA",
+      "before": {
+        "akto_verdict": "정상",
+        "result": "FN(놓침)",
+        "secured_by": [
+          "REPLACE_AUTH_TOKEN_OLD_VERSION_CUSTOM_1792114320"
+        ],
+        "skipped": [
+          "ADD_USER_ID",
+          "FUZZ_USER_ID",
+          "PARAMETER_POLLUTION_CUSTOM_1792114462",
+          "REPLACE_AUTH_TOKEN"
+        ],
+        "reason": "REPLACE는 private 변수 0개로 선정 탈락(Skip), OLD_VERSION만 SECURED → 케이스 판정 '정상' → gold=BOLA라 놓침"
+      },
+      "after": {
+        "akto_verdict": "BOLA",
+        "result": "TP(탐지)",
+        "vulnerable_by": [
+          "LIST_BOLA_PROBE_NO_PRIVATE_GATE"
+        ],
+        "vulnerable_count": 1,
+        "reason": "선정게이트 제거로 프로브가 선정 통과 → 토큰 교체 후에도 같은 목록 반환 → 유출 탐지"
+      }
+    },
+    {
+      "case_id": "wger-015",
+      "method": "GET",
+      "path": "/api/v2/repetitions-config/",
+      "requester": "bob",
+      "gold": "BOLA",
+      "before": {
+        "akto_verdict": "정상",
+        "result": "FN(놓침)",
+        "secured_by": [
+          "REPLACE_AUTH_TOKEN_OLD_VERSION_CUSTOM_1792114320"
+        ],
+        "skipped": [
+          "ADD_USER_ID",
+          "FUZZ_USER_ID",
+          "PARAMETER_POLLUTION_CUSTOM_1792114462",
+          "REPLACE_AUTH_TOKEN"
+        ],
+        "reason": "REPLACE는 private 변수 0개로 선정 탈락(Skip), OLD_VERSION만 SECURED → 케이스 판정 '정상' → gold=BOLA라 놓침"
+      },
+      "after": {
+        "akto_verdict": "BOLA",
+        "result": "TP(탐지)",
+        "vulnerable_by": [
+          "LIST_BOLA_PROBE_NO_PRIVATE_GATE"
+        ],
+        "vulnerable_count": 1,
+        "reason": "선정게이트 제거로 프로브가 선정 통과 → 토큰 교체 후에도 같은 목록 반환 → 유출 탐지"
+      }
+    },
+    {
+      "case_id": "wger-016",
+      "method": "GET",
+      "path": "/api/v2/max-repetitions-config/",
+      "requester": "bob",
+      "gold": "BOLA",
+      "before": {
+        "akto_verdict": "정상",
+        "result": "FN(놓침)",
+        "secured_by": [
+          "REPLACE_AUTH_TOKEN_OLD_VERSION_CUSTOM_1792114320"
+        ],
+        "skipped": [
+          "ADD_USER_ID",
+          "FUZZ_USER_ID",
+          "PARAMETER_POLLUTION_CUSTOM_1792114462",
+          "REPLACE_AUTH_TOKEN"
+        ],
+        "reason": "REPLACE는 private 변수 0개로 선정 탈락(Skip), OLD_VERSION만 SECURED → 케이스 판정 '정상' → gold=BOLA라 놓침"
+      },
+      "after": {
+        "akto_verdict": "BOLA",
+        "result": "TP(탐지)",
+        "vulnerable_by": [
+          "LIST_BOLA_PROBE_NO_PRIVATE_GATE"
+        ],
+        "vulnerable_count": 1,
+        "reason": "선정게이트 제거로 프로브가 선정 통과 → 토큰 교체 후에도 같은 목록 반환 → 유출 탐지"
+      }
+    },
+    {
+      "case_id": "wger-023",
+      "method": "GET",
+      "path": "/api/v2/repetitions-config/",
+      "requester": "charlie",
+      "gold": "BOLA",
+      "before": {
+        "akto_verdict": "정상",
+        "result": "FN(놓침)",
+        "secured_by": [
+          "REPLACE_AUTH_TOKEN_OLD_VERSION_CUSTOM_1792114320"
+        ],
+        "skipped": [
+          "ADD_USER_ID",
+          "FUZZ_USER_ID",
+          "PARAMETER_POLLUTION_CUSTOM_1792114462",
+          "REPLACE_AUTH_TOKEN"
+        ],
+        "reason": "REPLACE는 private 변수 0개로 선정 탈락(Skip), OLD_VERSION만 SECURED → 케이스 판정 '정상' → gold=BOLA라 놓침"
+      },
+      "after": {
+        "akto_verdict": "BOLA",
+        "result": "TP(탐지)",
+        "vulnerable_by": [
+          "LIST_BOLA_PROBE_NO_PRIVATE_GATE"
+        ],
+        "vulnerable_count": 1,
+        "reason": "선정게이트 제거로 프로브가 선정 통과 → 토큰 교체 후에도 같은 목록 반환 → 유출 탐지"
+      }
+    },
+    {
+      "case_id": "wger-024",
+      "method": "GET",
+      "path": "/api/v2/max-repetitions-config/",
+      "requester": "charlie",
+      "gold": "BOLA",
+      "before": {
+        "akto_verdict": "정상",
+        "result": "FN(놓침)",
+        "secured_by": [
+          "REPLACE_AUTH_TOKEN_OLD_VERSION_CUSTOM_1792114320"
+        ],
+        "skipped": [
+          "ADD_USER_ID",
+          "FUZZ_USER_ID",
+          "PARAMETER_POLLUTION_CUSTOM_1792114462",
+          "REPLACE_AUTH_TOKEN"
+        ],
+        "reason": "REPLACE는 private 변수 0개로 선정 탈락(Skip), OLD_VERSION만 SECURED → 케이스 판정 '정상' → gold=BOLA라 놓침"
+      },
+      "after": {
+        "akto_verdict": "BOLA",
+        "result": "TP(탐지)",
+        "vulnerable_by": [
+          "LIST_BOLA_PROBE_NO_PRIVATE_GATE"
+        ],
+        "vulnerable_count": 1,
+        "reason": "선정게이트 제거로 프로브가 선정 통과 → 토큰 교체 후에도 같은 목록 반환 → 유출 탐지"
+      }
+    }
+  ]
+}
