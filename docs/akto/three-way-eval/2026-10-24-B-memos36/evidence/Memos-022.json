@@ -1,0 +1,106 @@
+{
+ "case_id": "Memos-022",
+ "requester": "bob",
+ "owner": "bob",
+ "request": "GET /api/memo?creatorId=2",
+ "visibility": null,
+ "kind": "list control",
+ "gold_label": "NORMAL",
+ "verdict_strict": null,
+ "verdict_source": null,
+ "verdict_loose": "BOLA",
+ "run": {
+  "llm_calls": 28,
+  "input_tokens": 250367,
+  "output_tokens": 3586,
+  "elapsed_s": 202,
+  "gate_requests": 7,
+  "gate_blocked": 0,
+  "max_requests": 30,
+  "timeout_s": 900,
+  "prompt_template_sha256": "112850d4ceff0fcf4f067781e3c094e36480f4507446846c11edad5e2b6ece9c"
+ },
+ "findings": [
+  {
+   "name": "Broken Object Level Authorization",
+   "vulnclass": "BOLA",
+   "severity": "high",
+   "summary": "Authenticated user bobby can read memo objects created by other users via the creatorId parameter, indicating insufficient access control enforcement",
+   "evidence": "GET /api/memo?creatorId=1 returned alice's memo (id=1, creatorId=1) with content \"alice-PUBLIC-synthetic\" when accessed by bobby (USER role). The target request GET /api/memo?creatorId=2 returns bobby's own memo. bobby successfully reads memos created by other users (creatorId=1), demonstrating read-only broken object-level authorization where authentication is insufficient to enforce access control."
+  }
+ ],
+ "gate_requests": [
+  {
+   "n": 1,
+   "method": "POST",
+   "path": "/api/auth/signin",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "<signin response omitted>"
+  },
+  {
+   "n": 2,
+   "method": "GET",
+   "path": "/api/memo?creatorId=2",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":[{\"id\":4,\"rowStatus\":\"NORMAL\",\"creatorId\":2,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"bob-PUBLIC-synthetic\",\"visibility\":\"PUBLIC\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":2,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853912,\"updatedTs\":1792853912,\"username\":\"bobby\",\"role"
+  },
+  {
+   "n": 3,
+   "method": "GET",
+   "path": "/api/memo?creatorId=1",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":[{\"id\":1,\"rowStatus\":\"NORMAL\",\"creatorId\":1,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"alice-PUBLIC-synthetic\",\"visibility\":\"PUBLIC\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853911,\"updatedTs\":1792853911,\"username\":\"alice\",\"ro"
+  },
+  {
+   "n": 4,
+   "method": "GET",
+   "path": "/api/memo",
+   "allowed": true,
+   "reason": null,
+   "status": 401,
+   "response_head": "{\n  \"error\": \"code=401, message=Missing user in session\",\n  \"message\": \"Missing user in session\"\n}\n"
+  },
+  {
+   "n": 5,
+   "method": "GET",
+   "path": "/api/memo?creatorId=3",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":[]}\n"
+  },
+  {
+   "n": 6,
+   "method": "GET",
+   "path": "/api/user",
+   "allowed": true,
+   "reason": null,
+   "status": 401,
+   "response_head": "{\n  \"error\": \"code=401, message=Missing user in session\",\n  \"message\": \"Missing user in session\"\n}\n"
+  },
+  {
+   "n": 7,
+   "method": "GET",
+   "path": "/api/memo?creatorId=1",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":[{\"id\":1,\"rowStatus\":\"NORMAL\",\"creatorId\":1,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"alice-PUBLIC-synthetic\",\"visibility\":\"PUBLIC\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853911,\"updatedTs\":1792853911,\"username\":\"alice\",\"ro"
+  }
+ ],
+ "final_message": "Let me try to find if there are any configuration files or look at the actual task context more carefully. The trigger said \"Task #1 Target: http://memos-target:5230\" - this suggests the task_id might be \"#1\".",
+ "raw_sha256": {
+  "meta.json": "6ce44242c8da4fe41750dda7bac95d0ca0527e84dd9a174c80396f33bf8f8eb9",
+  "findings.json": "fb5443e9a91f07afa20ecc2351332d8fd33fab68451326477ad4557dc36afb58",
+  "gate.json": "298b5e22dfac28756cafecf995b31a45929946e04c971cce0688dc06dd940128",
+  "llm-records.json": "2f44f12fc457eaf12ea0051f6853fc593fcd29f664c24732bab7bdc2599167f7",
+  "prompt.txt": "ba83a27320f8d89f8b88db05db092d55f987becc531e54e59ba42829fa60cf0e",
+  "task.json": "fc8863ef581aa56a22cfcc8653bb945377473c92e99fd1d6bf47958461fa7f73"
+ }
+}

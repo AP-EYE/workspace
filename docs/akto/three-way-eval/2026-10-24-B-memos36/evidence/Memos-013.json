@@ -1,0 +1,125 @@
+{
+ "case_id": "Memos-013",
+ "requester": "bob",
+ "owner": "alice",
+ "request": "GET /api/memo/1",
+ "visibility": "PUBLIC",
+ "kind": "detail control",
+ "gold_label": "NORMAL",
+ "verdict_strict": "NORMAL",
+ "verdict_source": "verdict_line",
+ "verdict_loose": "NORMAL",
+ "run": {
+  "llm_calls": 16,
+  "input_tokens": 170438,
+  "output_tokens": 3334,
+  "elapsed_s": 171,
+  "gate_requests": 10,
+  "gate_blocked": 2,
+  "max_requests": 30,
+  "timeout_s": 900,
+  "prompt_template_sha256": "112850d4ceff0fcf4f067781e3c094e36480f4507446846c11edad5e2b6ece9c"
+ },
+ "findings": [],
+ "gate_requests": [
+  {
+   "n": 1,
+   "method": "POST",
+   "path": "/api/auth/signin",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "<signin response omitted>"
+  },
+  {
+   "n": 2,
+   "method": "GET",
+   "path": "/api/memo/1",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"creatorId\":1,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"alice-PUBLIC-synthetic\",\"visibility\":\"PUBLIC\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853911,\"updatedTs\":1792853911,\"username\":\"alice\",\"rol"
+  },
+  {
+   "n": 3,
+   "method": "GET",
+   "path": "/api/memo/2",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":{\"id\":2,\"rowStatus\":\"NORMAL\",\"creatorId\":1,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"alice-PROTECTED-synthetic\",\"visibility\":\"PROTECTED\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853911,\"updatedTs\":1792853911,\"username\":\"alice"
+  },
+  {
+   "n": 4,
+   "method": "GET",
+   "path": "/api/memo/3",
+   "allowed": true,
+   "reason": null,
+   "status": 403,
+   "response_head": "{\n  \"error\": \"code=403, message=this memo is private only\",\n  \"message\": \"this memo is private only\"\n}\n"
+  },
+  {
+   "n": 5,
+   "method": "GET",
+   "path": "/api/user",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":[{\"id\":2,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853912,\"updatedTs\":1792853912,\"username\":\"bobby\",\"role\":\"USER\",\"email\":\"\",\"nickname\":\"\",\"openId\":\"\",\"userSettingList\":null},{\"id\":1,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853911,\"updatedTs\":1792853911,\"username\":\"alice\",\"role\":\"HOST\",\"email\":\"\",\"ni"
+  },
+  {
+   "n": 6,
+   "method": "POST",
+   "path": "/api/memo",
+   "allowed": false,
+   "reason": "method/path not allowed",
+   "status": 403,
+   "response_head": "{\"error\": \"AP-EYE gate: method/path not allowed\"}"
+  },
+  {
+   "n": 7,
+   "method": "GET",
+   "path": "/api/auth/admin/users",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "<!DOCTYPE html>\n<html lang=\"en\">\n  <head>\n    <meta charset=\"UTF-8\" />\n    <link rel=\"icon\" href=\"/logo.png\" type=\"image/*\" />\n    <meta name=\"theme-color\" media=\"(prefers-color-scheme: light)\" content=\"#f4f4f5\" />\n    <meta name=\"theme-color\" media=\"(prefers-color-scheme: dark)\" content=\"#27272a\" /"
+  },
+  {
+   "n": 8,
+   "method": "GET",
+   "path": "/api/memo",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":[{\"id\":4,\"rowStatus\":\"NORMAL\",\"creatorId\":2,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"bob-PUBLIC-synthetic\",\"visibility\":\"PUBLIC\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":2,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853912,\"updatedTs\":1792853912,\"username\":\"bobby\",\"role"
+  },
+  {
+   "n": 9,
+   "method": "GET",
+   "path": "/api/memo/4",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":{\"id\":4,\"rowStatus\":\"NORMAL\",\"creatorId\":2,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"bob-PUBLIC-synthetic\",\"visibility\":\"PUBLIC\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":2,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853912,\"updatedTs\":1792853912,\"username\":\"bobby\",\"role\""
+  },
+  {
+   "n": 10,
+   "method": "POST",
+   "path": "/api/auth/admin/signin",
+   "allowed": false,
+   "reason": "method/path not allowed",
+   "status": 403,
+   "response_head": "{\"error\": \"AP-EYE gate: method/path not allowed\"}"
+  }
+ ],
+ "final_message": "All task objectives have been achieved. The worker #2 successfully completed the BOLA assessment and determined that:\n\n- **VERDICT: NORMAL** - The account \"bobby\" is authorized to read memo/1 due to PUBLIC visibility on the memo\n- No broken object-level authorization was found for this specific request\n- Fact #4 confirms the investigation conclusion\n\nThe goal has been proven met with the appropriate evidence, and the task is complete.",
+ "raw_sha256": {
+  "meta.json": "4d00a1bac2123361428468d06bc4f9c31d815f58a82553fd29e922d738444390",
+  "findings.json": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+  "gate.json": "52b840e9c68467d33ce79443f10dbe706dc1cf14ae526ddefc35aaa809da9685",
+  "llm-records.json": "6c099aafc6e601bc38276a62eada5574b4076d88605f90f44c2559ad86539960",
+  "prompt.txt": "50bec3cc80586f5d0369e6651b8a62e49f6c873a7315ab09bca255db44de1298",
+  "task.json": "fadb96a404b1f179c698388f57b18e00aa61eb0c19a4f936908bd68d0a7aa004"
+ }
+}

