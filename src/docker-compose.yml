@@ -1,0 +1,20 @@
+# ap_eye 로컬 개발용 서비스. 게이트웨이(#69)는 나중에 이 파일에 추가한다.
+# 아래 비밀번호는 로컬 테스트 값이고, 포트는 127.0.0.1에만 연다.
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: ap_eye
+      POSTGRES_PASSWORD: ap_eye_dev
+      POSTGRES_DB: ap_eye
+    ports:
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - ap_eye_pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "ap_eye"]
+      interval: 2s
+      retries: 15
+
+volumes:
+  ap_eye_pg:

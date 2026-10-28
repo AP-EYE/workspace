@@ -11,7 +11,9 @@
 
 ```
 src/ap_eye/                   플랫폼 코드 (개발)
-  inventory.py                명세·트래픽 → API 인벤토리
+  inventory/                  명세·트래픽 → API 인벤토리
+    __init__.py               명세와 트래픽 대조 (endpoint_inventory)
+    store.py                  인벤토리 저장소 (PostgreSQL)
   analyzers/                  분석기 연결부
     contract.py               입출력 계약, 실행 틀
     baseline.py               기본 분석기 baseline-1nn
@@ -37,6 +39,21 @@ src/platform_demo/            데모 = 플랫폼을 쓰는 예시 설정
 - 의존 방향은 데모 → 플랫폼만 허용한다. `ap_eye`는 `platform_demo`를 import하지 않는다.
 - `guard/`와 `pipeline.py`의 검사 대상·계정은 아직 데모 값(127.0.0.1, 객체 2~4, bob/alice)이다. 설정으로 받는 일은 #54에서 한다.
 
+## 인벤토리 레코드 (#67)
+
+`ap_eye/inventory/store.py`의 PostgreSQL `apis` 테이블. API 하나가 한 행이다. 접속 문자열은 `AP_EYE_DATABASE_URL`로 준다.
+
+| 열 | 내용 |
+|---|---|
+| `api_id` | `METHOD 경로` (예: `GET /records/{id}`). 호스트를 알면 `GET api.example.test/records/{id}` |
+| `host`, `method`, `path` | 경로는 템플릿 형태 |
+| `schema` | 명세에서 읽은 매개변수·스키마 (`JSONB`) |
+| `sources` | 발견 출처 목록 (`TEXT[]`): `openapi`, `traffic` |
+| `first_seen`, `last_seen` | 트래픽 관측 시각 (`TIMESTAMPTZ`). 시간대가 있는 ISO 8601만 받고, 읽을 때 UTC(`...Z`) 문자열로 돌려준다. 명세에만 있으면 비어 있다 |
+| `status` | 운영 상태. 명세·트래픽 대조(#71)에서 채운다 |
+
+같은 `api_id`를 다시 넣으면 행을 새로 만들지 않고 출처를 합치고 관측 시각만 넓힌다. 이 처리는 SQL 한 문장(`INSERT ... ON CONFLICT`)이라 수집기 여러 개가 동시에 써도 값이 유실되지 않는다.
+
 ## 파일명 규칙
 
 - Python 모듈은 `snake_case.py`, 폴더는 역할 이름(명사)
@@ -46,7 +63,10 @@ src/platform_demo/            데모 = 플랫폼을 쓰는 예시 설정
 ## 실행과 테스트
 
 ```bash
-cd src/platform_demo
+cd src
+docker compose up -d --wait   # PostgreSQL (127.0.0.1:55432). 없으면 저장소 테스트는 건너뜀으로 표시된다
+pip install -r platform_demo/requirements.txt
+cd platform_demo
 npm run dev     # 대시보드 (http://127.0.0.1:52173)
 npm test        # 플랫폼 테스트 + 데모 테스트 + 화면 테스트
 ```
