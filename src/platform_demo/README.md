@@ -2,6 +2,8 @@
 
 OpenAPI와 합성 트래픽에서 API를 목록화하고, 정상 구간을 학습한 간단한 최근접 이웃 분석으로 이상 징후를 표시한 뒤, **로컬에서만** 실행되는 테스트 API를 읽기 전용으로 검사합니다. API ID를 통해 인벤토리, 경고, 검사 결과, 보고서를 연결합니다.
 
+플랫폼 코드(인벤토리, 분석기 연결부, 실행 경계, 판정, 5단계 실행, 대시보드)는 [`src/ap_eye/`](../ap_eye/)에 있고, 이 폴더는 그 플랫폼을 합성 입력·로컬 테스트 API·모의 분석기로 실행하는 데모 설정입니다. 구조와 파일명 규칙은 [`src/README.md`](../README.md)를 참고하세요.
+
 `src/platform_demo`에서 대시보드를 실행합니다. Python 3.10 이상과 npm 명령이 필요하며 npm 패키지 설치는 필요하지 않습니다. 출력된 로컬 주소를 브라우저에서 엽니다.
 
 ```powershell
@@ -11,7 +13,7 @@ npm run dev
 
 서버는 기본적으로 `http://127.0.0.1:52173`에서 실행됩니다. 이 포트가 다른 프로그램에 사용 중이면 `AP_EYE_PORT` 환경 변수로 변경할 수 있습니다. 개요 화면의 **검사 다시 실행** 버튼을 누르면 백엔드가 완료한 단계마다 01→05 표시가 바뀌고, 마지막에 세 판정의 근거가 갱신됩니다. 명령줄 실행만 필요하면 저장소 루트에서 `python src/platform_demo/run_demo.py`를 사용합니다. JSON과 Markdown 결과는 `src/platform_demo/output/`에 생성됩니다.
 
-상단 메뉴는 `/overview`, `/inventory`, `/behavior`, `/scan`, `/evidence`의 별도 주소로 이동합니다. 로고는 사용자가 제공한 `AP-EYE_Logo.png`를 사용합니다. 글자는 로컬에 포함한 페이퍼로지 5~9 굵기만 사용합니다. 폰트 원본과 이용 조건은 [제작자 안내](https://freesentation.blog/paperlogyfont)와 [`web/fonts/OFL-license.txt`](web/fonts/OFL-license.txt)를 참고하세요.
+상단 메뉴는 `/overview`, `/inventory`, `/behavior`, `/scan`, `/evidence`의 별도 주소로 이동합니다. 로고는 사용자가 제공한 `AP-EYE_Logo.png`를 사용합니다. 글자는 로컬에 포함한 페이퍼로지 5~9 굵기만 사용합니다. 폰트 원본과 이용 조건은 [제작자 안내](https://freesentation.blog/paperlogyfont)와 [`ap_eye/dashboard/web/fonts/OFL-license.txt`](../ap_eye/dashboard/web/fonts/OFL-license.txt)를 참고하세요.
 좁은 화면에서는 메뉴 버튼으로 탐색을 열고, 단계·상태·판정 카드가 화면 폭에 맞춰 재배치됩니다.
 
 화면은 제공된 Linear 스타일 참고의 어두운 바탕, 얇은 경계선, 로고를 따른 파란색 실행 버튼을 적용했습니다. 이상 징후와 BOLA는 서로 다른 근거이므로 화면에서도 별도 영역에 표시합니다. 기능 회귀 확인은 `npm test`로 실행합니다. 이 명령은 허용 범위 밖 대상·계정의 요청이 HTTP 전송 전에 거부되고 `SCAN_GUARD_DENY` 로그가 남는지도 확인합니다.
@@ -33,7 +35,7 @@ npm run dev
 
 ## 분석기 입출력 계약
 
-트래픽 분석기는 모두 같은 입력을 받고 같은 형식의 결과를 돌려줍니다. 기본 분석기와 조직이 붙이는 ML 분석기를 같은 자리에서 바꿔 끼우기 위한 약속입니다. 구현은 `analyzers.py`, 확인은 `test_analyzers.py`입니다. 결과는 행동 차이 신호일 뿐이며 BOLA 판정에 쓰지 않습니다.
+트래픽 분석기는 모두 같은 입력을 받고 같은 형식의 결과를 돌려줍니다. 기본 분석기와 조직이 붙이는 ML 분석기를 같은 자리에서 바꿔 끼우기 위한 약속입니다. 구현은 `src/ap_eye/analyzers/`(`contract.py` 계약, `baseline.py` 기본 분석기), 확인은 `src/ap_eye/tests/test_analyzers.py`입니다. 결과는 행동 차이 신호일 뿐이며 BOLA 판정에 쓰지 않습니다.
 
 **입력**
 
@@ -73,7 +75,7 @@ npm run dev
 
 ## 모의 분석기 (조직 ML 모델 연결 예시)
 
-조직이 자기 API 트래픽으로 학습한 모델을 분석기 연결부에 붙이는 방법을 보여주는 예시입니다. `analyzers.py`(계약)는 고치지 않고, 모델을 함수 하나로 감싸 `run_demo.py`의 `ANALYZERS` 목록에 추가했습니다.
+조직이 자기 API 트래픽으로 학습한 모델을 분석기 연결부에 붙이는 방법을 보여주는 예시입니다. 계약(`src/ap_eye/analyzers/contract.py`)은 고치지 않고, 모델을 함수 하나로 감싸 `run_demo.py`의 `ANALYZERS` 목록에 추가했습니다.
 
 | 파일 | 역할 |
 |---|---|

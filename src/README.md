@@ -4,3 +4,51 @@
 
 - akto 기여용 코드는 여기가 아니라 fork 레포(예정, `AP-EYE/akto`)에서 작업한다. fork는 기여 지점이 정해지면 만든다.
 - 킥오프 데모 코드는 [`../notes/양유상/데모코드/`](../notes/양유상/데모코드/)에 있다.
+
+## 폴더 구조 (#55)
+
+플랫폼 코드와 데모를 나눈다. 데모는 플랫폼 코드를 합성 입력으로 실행하는 예시 설정이다.
+
+```
+src/ap_eye/                   플랫폼 코드 (개발)
+  inventory.py                명세·트래픽 → API 인벤토리
+  analyzers/                  분석기 연결부
+    contract.py               입출력 계약, 실행 틀
+    baseline.py               기본 분석기 baseline-1nn
+  guard/                      실행 경계: 스캐너 밖에서 독립 동작
+    boundary.py               요청 직전 대상·계정 확인 (guarded_read)
+  verdict/                    판정: AP-EYE가 직접 판정
+    read_bola.py              읽기 BOLA 정상·보류·BOLA (judge_read)
+  scanner/                    스캐너 어댑터 자리 (Akto, ARTEX). 아직 비어 있음
+  pipeline.py                 5단계 실행 (입력 → 인벤토리 → 이상 징후 → 능동 검사 → 근거·보고서)
+  dashboard/                  대시보드 서버(server.py)와 화면(web/)
+  tests/                      플랫폼 단위 테스트 (data/에 테스트용 입력)
+src/platform_demo/            데모 = 플랫폼을 쓰는 예시 설정
+  fixtures/                   합성 OpenAPI·트래픽·정책
+  local_target.py             데모용 취약 테스트 서버
+  mock_analyzer.py, train_mock_analyzer.py   모의 분석기 (scikit-learn)
+  run_demo.py                 플랫폼 pipeline을 데모 설정으로 실행
+  serve_dashboard.py          플랫폼 대시보드를 데모 실행으로 띄움
+  test_*.py, test_dashboard.mjs              데모 단위 테스트
+```
+
+- `guard/`, `verdict/`는 `scanner/` 밖에 둔다. 아키텍처상 실행 경계는 스캐너 도구 밖의 독립 경계이고, 판정은 AP-EYE가 한다. `scanner/`에는 요청을 보내고 응답을 모으는 어댑터만 둔다.
+- 패키지 이름은 `platform`이 아니라 `ap_eye`다. 최상위 `platform` 패키지는 Python 표준 모듈 `platform`을 가려서 scikit-learn 등 다른 라이브러리가 깨진다.
+- 의존 방향은 데모 → 플랫폼만 허용한다. `ap_eye`는 `platform_demo`를 import하지 않는다.
+- `guard/`와 `pipeline.py`의 검사 대상·계정은 아직 데모 값(127.0.0.1, 객체 2~4, bob/alice)이다. 설정으로 받는 일은 #54에서 한다.
+
+## 파일명 규칙
+
+- Python 모듈은 `snake_case.py`, 폴더는 역할 이름(명사)
+- 테스트는 `test_<대상>.py`. 플랫폼 테스트는 `ap_eye/tests/`, 데모 테스트는 `platform_demo/`에 둔다
+- 데모 스크립트는 맨 위에서 `import _path`로 `src/`를 import 경로에 넣은 뒤 `ap_eye`를 import한다
+
+## 실행과 테스트
+
+```bash
+cd src/platform_demo
+npm run dev     # 대시보드 (http://127.0.0.1:52173)
+npm test        # 플랫폼 테스트 + 데모 테스트 + 화면 테스트
+```
+
+플랫폼 테스트만 돌릴 때는 `src/`에서 `python -m unittest discover -v -s ap_eye/tests -t .`를 실행한다.

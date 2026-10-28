@@ -4,6 +4,6 @@
   "scripts": {
     "dev": "python train_mock_analyzer.py && python serve_dashboard.py",
     "train": "python train_mock_analyzer.py",
-    "test": "python train_mock_analyzer.py && python run_demo.py && python -m unittest -v test_verdict test_analyzers test_mock_analyzer && python test_scope.py && node test_dashboard.mjs"
+    "test": "python train_mock_analyzer.py && python run_demo.py && python -m unittest discover -v -s ../ap_eye/tests -t .. && python -m unittest -v test_mock_analyzer && python test_scope.py && node test_dashboard.mjs"
   }
 }
