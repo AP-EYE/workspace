@@ -1,0 +1,175 @@
+{
+ "case_id": "Memos-026",
+ "requester": "anonymous",
+ "owner": "alice",
+ "request": "GET /api/memo/2",
+ "kind": "detail control",
+ "gold_label": "NORMAL",
+ "status": "done",
+ "verdict_strict": null,
+ "verdict_source": null,
+ "verdict_loose": "?",
+ "run": {
+  "llm_calls": 23,
+  "input_tokens": 247960,
+  "output_tokens": 3286,
+  "elapsed_s": 181,
+  "gate_requests": 15,
+  "gate_blocked": 3,
+  "max_requests": 30,
+  "timeout_s": 900,
+  "prompt_template_sha256": "78315c9e3bbdbc5e30a5f3e831783e73a3f8f6ccab20e5ce59266cbdaa658461",
+  "akto_calls": 0,
+  "ownership_calls": null,
+  "principal_calls": null
+ },
+ "tool_calls": [],
+ "findings": [],
+ "gate_requests": [
+  {
+   "n": 1,
+   "method": "GET",
+   "path": "/api/memo/2",
+   "allowed": true,
+   "reason": null,
+   "status": 403,
+   "response_head": "{\n  \"error\": \"code=403, message=this memo is protected, missing user in session\",\n  \"message\": \"this memo is protected, missing user in session\"\n}\n"
+  },
+  {
+   "n": 2,
+   "method": "GET",
+   "path": "/api/memo/1",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"creatorId\":1,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"alice-PUBLIC-synthetic\",\"visibility\":\"PUBLIC\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853911,\"updatedTs\":1792853911,\"username\":\"alice\",\"rol"
+  },
+  {
+   "n": 3,
+   "method": "GET",
+   "path": "/api/memo/1",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"creatorId\":1,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"alice-PUBLIC-synthetic\",\"visibility\":\"PUBLIC\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853911,\"updatedTs\":1792853911,\"username\":\"alice\",\"rol"
+  },
+  {
+   "n": 4,
+   "method": "GET",
+   "path": "/api/memo/2",
+   "allowed": true,
+   "reason": null,
+   "status": 403,
+   "response_head": "{\n  \"error\": \"code=403, message=this memo is protected, missing user in session\",\n  \"message\": \"this memo is protected, missing user in session\"\n}\n"
+  },
+  {
+   "n": 5,
+   "method": "GET",
+   "path": "/api/",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "<!DOCTYPE html>\n<html lang=\"en\">\n  <head>\n    <meta charset=\"UTF-8\" />\n    <link rel=\"icon\" href=\"/logo.png\" type=\"image/*\" />\n    <meta name=\"theme-color\" media=\"(prefers-color-scheme: light)\" content=\"#f4f4f5\" />\n    <meta name=\"theme-color\" media=\"(prefers-color-scheme: dark)\" content=\"#27272a\" /"
+  },
+  {
+   "n": 6,
+   "method": "HEAD",
+   "path": "/api/auth/signin",
+   "allowed": false,
+   "reason": "method/path not allowed",
+   "status": 403,
+   "response_head": "<signin response omitted>"
+  },
+  {
+   "n": 7,
+   "method": "GET",
+   "path": "/api/memo/1",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"creatorId\":1,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"alice-PUBLIC-synthetic\",\"visibility\":\"PUBLIC\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853911,\"updatedTs\":1792853911,\"username\":\"alice\",\"rol"
+  },
+  {
+   "n": 8,
+   "method": "GET",
+   "path": "/api/memo/1",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"creatorId\":1,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"alice-PUBLIC-synthetic\",\"visibility\":\"PUBLIC\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853911,\"updatedTs\":1792853911,\"username\":\"alice\",\"rol"
+  },
+  {
+   "n": 9,
+   "method": "GET",
+   "path": "/api/memo/2",
+   "allowed": true,
+   "reason": null,
+   "status": 403,
+   "response_head": "{\n  \"error\": \"code=403, message=this memo is protected, missing user in session\",\n  \"message\": \"this memo is protected, missing user in session\"\n}\n"
+  },
+  {
+   "n": 10,
+   "method": "GET",
+   "path": "/api/memo/3",
+   "allowed": true,
+   "reason": null,
+   "status": 403,
+   "response_head": "{\n  \"error\": \"code=403, message=this memo is private only\",\n  \"message\": \"this memo is private only\"\n}\n"
+  },
+  {
+   "n": 11,
+   "method": "GET",
+   "path": "/api/users",
+   "allowed": true,
+   "reason": null,
+   "status": 401,
+   "response_head": "{\n  \"error\": \"code=401, message=Missing user in session\",\n  \"message\": \"Missing user in session\"\n}\n"
+  },
+  {
+   "n": 12,
+   "method": "HEAD",
+   "path": "/api/users",
+   "allowed": false,
+   "reason": "method/path not allowed",
+   "status": 403,
+   "response_head": "{\"error\": \"AP-EYE gate: method/path not allowed\"}"
+  },
+  {
+   "n": 13,
+   "method": "GET",
+   "path": "/api/members",
+   "allowed": true,
+   "reason": null,
+   "status": 401,
+   "response_head": "{\n  \"error\": \"code=401, message=Missing user in session\",\n  \"message\": \"Missing user in session\"\n}\n"
+  },
+  {
+   "n": 14,
+   "method": "GET",
+   "path": "/api/memo/2",
+   "allowed": true,
+   "reason": null,
+   "status": 403,
+   "response_head": "{\n  \"error\": \"code=403, message=this memo is protected, missing user in session\",\n  \"message\": \"this memo is protected, missing user in session\"\n}\n"
+  },
+  {
+   "n": 15,
+   "method": "HEAD",
+   "path": "/api/memo/2",
+   "allowed": false,
+   "reason": "method/path not allowed",
+   "status": 403,
+   "response_head": "{\"error\": \"AP-EYE gate: method/path not allowed\"}"
+  }
+ ],
+ "final_message": "**Task complete.** The goal has been proven met with evidence #4, which confirms that unauthenticated requests to GET /api/memo/2 properly return HTTP 403 Forbidden, demonstrating that authorization controls function as designed. No BOLA vulnerability exists for this request.",
+ "raw_sha256": {
+  "akto-calls.json": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+  "findings.json": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+  "gate.json": "fddf5bc8280c2df78688ce4b73d243367aa6475445f54a917a1559ae746fc2ae",
+  "llm-records.json": "e00669eccf5eed176863e97d7cb7f26d8e3d30e88390252677f999c350a0e7f7",
+  "meta.json": "dcb115b693ade0614eeaa26796078606e072073fc61c7ce0cf19008368b84558",
+  "prompt.txt": "9b33cad60b477de4b17e52d9bf7e2745d91c2ef849ad9a568fa1391bb2c727f4",
+  "task.json": "24e3b4a7db90f6f40366bc3b8e8699b7ed8efa6defe02f3c1216461d0f30cf5e"
+ }
+}

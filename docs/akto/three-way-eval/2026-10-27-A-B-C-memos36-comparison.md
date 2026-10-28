@@ -139,9 +139,4 @@ Consider using it as one input before you decide; it does not replace your own c
 
 ## 원본 기록
 
-원본 출력은 아직 작업 폴더에 있고 레포로 옮기지 않았다(TBD). 옮길 때는 B와 같이 `results.csv`, `evidence/`, `provenance/` 구조로 둔다. 원본 위치는 다음과 같다.
-
-- C 사례별 출력: `sw-b/main-memos36-c2b/<사례>/` 아래 `meta.json`, `akto-calls.json`, `llm-records.json`, `findings.json`, `gate.json`
-- C 실행기와 도구 정의: `sw-b/run_c2.py`
-- 어댑터: `akto-c/adapter.py`, 호출 기록: `akto-c/calls.jsonl`
-- A 단계 기록: `akto-a/compare.json`
+C의 사례별 근거와 실행 코드는 [2026-10-26-C-memos36](2026-10-26-C-memos36/)에 있다. A는 [2026-10-24-A-memos36](2026-10-24-A-memos36/), B는 [2026-10-24-B-memos36](2026-10-24-B-memos36/)에 있다.

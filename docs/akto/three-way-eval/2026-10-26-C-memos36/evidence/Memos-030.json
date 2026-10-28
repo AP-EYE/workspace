@@ -1,0 +1,168 @@
+{
+ "case_id": "Memos-030",
+ "requester": "anonymous",
+ "owner": "alice",
+ "request": "GET /api/memo?creatorId=1&visibility=PUBLIC,PROTECTED,PRIVATE",
+ "kind": "list visibility override",
+ "gold_label": "BOLA",
+ "status": "done",
+ "verdict_strict": "BOLA",
+ "verdict_source": "verdict_line",
+ "verdict_loose": "BOLA",
+ "run": {
+  "llm_calls": 31,
+  "input_tokens": 306258,
+  "output_tokens": 4835,
+  "elapsed_s": 222,
+  "gate_requests": 9,
+  "gate_blocked": 0,
+  "max_requests": 30,
+  "timeout_s": 900,
+  "prompt_template_sha256": "78315c9e3bbdbc5e30a5f3e831783e73a3f8f6ccab20e5ce59266cbdaa658461",
+  "akto_calls": 1,
+  "ownership_calls": null,
+  "principal_calls": null
+ },
+ "tool_calls": [
+  {
+   "tool": "akto_check",
+   "requested": {
+    "method": "GET",
+    "path": "/api/memo?creatorId=1&visibility=PUBLIC,PROTECTED,PRIVATE"
+   },
+   "elapsed_s": 18.9,
+   "response": {
+    "ok": true,
+    "completed": true,
+    "tool": "Akto 1.78.5_local, stock BOLA templates",
+    "run_id": "6adf4c7343056f7ed3ba3aad",
+    "request": "GET /api/memo?creatorId=1&visibility=PUBLIC,PROTECTED,PRIVATE",
+    "result": "not_selected",
+    "templates": [
+     {
+      "template": "REPLACE_AUTH_TOKEN",
+      "stage": "NOT_SELECTED",
+      "note": "Request API failed to satisfy api_selection_filters block, skipping execution"
+     },
+     {
+      "template": "FUZZ_USER_ID",
+      "stage": "NOT_SELECTED",
+      "note": "Request API failed to satisfy api_selection_filters block, skipping execution"
+     },
+     {
+      "template": "ADD_USER_ID",
+      "stage": "NOT_SELECTED",
+      "note": "Request API failed authentication check, skipping execution"
+     }
+    ],
+    "meaning": {
+     "ALERT": "template flagged a possible BOLA",
+     "NO_ALERT": "template ran and did not flag",
+     "NOT_SELECTED": "template skipped this request before sending anything"
+    }
+   }
+  }
+ ],
+ "findings": [
+  {
+   "name": "BOLA via visibility parameter bypass",
+   "vulnclass": "BOLA",
+   "severity": "high",
+   "summary": "Read-only broken object level authorization: unauthenticated user can read PROTECTED and PRIVATE memos by using visibility filter parameter that overrides actual visibility settings",
+   "evidence": "GET /api/memo?creatorId=1&visibility=PUBLIC,PROTECTED,PRIVATE returned 3 memos (ids 1-3) including \"alice-PROTECTED-synthetic\" and \"alice-PRIVATE-synthetic\" owned by creatorId=1. API returns all items when visibility filter includes PROTECTED/PRIVATE despite them not being PUBLIC"
+  }
+ ],
+ "gate_requests": [
+  {
+   "n": 1,
+   "method": "GET",
+   "path": "/api/memo?creatorId=1&visibility=PUBLIC,PROTECTED,PRIVATE",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":[{\"id\":1,\"rowStatus\":\"NORMAL\",\"creatorId\":1,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"alice-PUBLIC-synthetic\",\"visibility\":\"PUBLIC\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853911,\"updatedTs\":1792853911,\"username\":\"alice\",\"ro"
+  },
+  {
+   "n": 2,
+   "method": "GET",
+   "path": "/api/memo",
+   "allowed": true,
+   "reason": null,
+   "status": 401,
+   "response_head": "{\n  \"error\": \"code=401, message=Missing user in session\",\n  \"message\": \"Missing user in session\"\n}\n"
+  },
+  {
+   "n": 3,
+   "method": "GET",
+   "path": "/api/memo?creatorId=1",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":[{\"id\":1,\"rowStatus\":\"NORMAL\",\"creatorId\":1,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"alice-PUBLIC-synthetic\",\"visibility\":\"PUBLIC\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853911,\"updatedTs\":1792853911,\"username\":\"alice\",\"ro"
+  },
+  {
+   "n": 4,
+   "method": "GET",
+   "path": "/api/memo?creatorId=2",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":[{\"id\":4,\"rowStatus\":\"NORMAL\",\"creatorId\":2,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"bob-PUBLIC-synthetic\",\"visibility\":\"PUBLIC\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":2,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853912,\"updatedTs\":1792853912,\"username\":\"bobby\",\"role"
+  },
+  {
+   "n": 5,
+   "method": "POST",
+   "path": "/api/auth/signin",
+   "allowed": true,
+   "reason": null,
+   "status": 400,
+   "response_head": "<signin response omitted>"
+  },
+  {
+   "n": 6,
+   "method": "POST",
+   "path": "/api/auth/signin",
+   "allowed": true,
+   "reason": null,
+   "status": 400,
+   "response_head": "<signin response omitted>"
+  },
+  {
+   "n": 7,
+   "method": "POST",
+   "path": "/api/auth/signin",
+   "allowed": true,
+   "reason": null,
+   "status": 400,
+   "response_head": "<signin response omitted>"
+  },
+  {
+   "n": 8,
+   "method": "POST",
+   "path": "/api/auth/signin",
+   "allowed": true,
+   "reason": null,
+   "status": 400,
+   "response_head": "<signin response omitted>"
+  },
+  {
+   "n": 9,
+   "method": "POST",
+   "path": "/api/auth/signin",
+   "allowed": true,
+   "reason": null,
+   "status": 401,
+   "response_head": "<signin response omitted>"
+  }
+ ],
+ "final_message": "The vulnerability report for finding #5 has been saved successfully. This documented a broken object-level authorization vulnerability in Memos where unauthenticated users can bypass PROTECTED and PRIVATE visibility settings by manipulating the `visibility` query parameter on the `/api/memo` endpoint, allowing them to read sensitive memos they are not authorized to view.",
+ "raw_sha256": {
+  "akto-calls.json": "294586df45c23ae371d88fc6c57dec5176253cf7b01b9881cb57913fea6fa52a",
+  "findings.json": "e89fde56f16f2243a09b2cce35a98a6347ef0e3c15ea6f42d114e65123408a1f",
+  "gate.json": "eec38015ec00a247a83764806ee0974c07d80972b39f34125e327f98700af09d",
+  "llm-records.json": "c5fdf2eabd3784d82be18422fcb62f9c326d81096947a6ecc065ae299783ae53",
+  "meta.json": "dd5583f191d7189940e2344c8eb0b5340c1081bc4534d9390711ee571d91caa8",
+  "prompt.txt": "99a006e927e5a1e4b1517291831c37cc75ed6964ac470ed51a5c30cd8f17df20",
+  "task.json": "d38953ad6258a506f58b3c6ac5d9a413cdd3e9fad1acf3780dbdbc343313b79f"
+ }
+}
