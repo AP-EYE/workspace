@@ -1,0 +1,48 @@
+{
+  "openapi": "3.1.0",
+  "info": {"title": "OpenAPI 3 test sample", "version": "1.0.0"},
+  "servers": [{"url": "https://api.example.test/v1"}],
+  "paths": {
+    "/users/{userId}": {
+      "summary": "path item fields that are not methods are ignored",
+      "parameters": [{"$ref": "#/components/parameters/UserId"}],
+      "get": {"responses": {"200": {"description": "user"}}},
+      "delete": {
+        "parameters": [{"name": "userId", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}],
+        "responses": {"204": {"description": "deleted"}}
+      }
+    },
+    "/users": {
+      "post": {
+        "requestBody": {"$ref": "#/components/requestBodies/NewUser"},
+        "responses": {"201": {"description": "created"}}
+      }
+    },
+    "/orders/{id}": {
+      "get": {
+        "parameters": [{"$ref": "shared.yaml#/components/parameters/Id"}],
+        "responses": {"200": {"description": "order"}}
+      }
+    },
+    "/tree": {
+      "post": {
+        "requestBody": {"content": {"application/json": {"schema": {"$ref": "#/components/schemas/Node"}}}},
+        "responses": {"200": {"description": "tree"}}
+      }
+    },
+    "/legacy": {"$ref": "#/components/pathItems/Legacy"}
+  },
+  "components": {
+    "parameters": {
+      "UserId": {"name": "userId", "in": "path", "required": true, "schema": {"type": "integer"}}
+    },
+    "requestBodies": {
+      "NewUser": {"content": {"application/json": {"schema": {"$ref": "#/components/schemas/User"}}}}
+    },
+    "schemas": {
+      "User": {"type": "object", "properties": {"name": {"type": "string"}, "phone": {"type": "string"}}},
+      "Node": {"type": "object", "properties": {"children": {"type": "array", "items": {"$ref": "#/components/schemas/Node"}}}}
+    },
+    "pathItems": {"Legacy": {"get": {"responses": {"200": {"description": "legacy"}}}}}
+  }
+}

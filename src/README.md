@@ -14,6 +14,7 @@ src/ap_eye/                   플랫폼 코드 (개발)
   inventory/                  명세·트래픽 → API 인벤토리
     __init__.py               명세와 트래픽 대조 (endpoint_inventory)
     store.py                  인벤토리 저장소 (PostgreSQL)
+    openapi.py                명세 가져오기: OpenAPI 3.x, Swagger 2.0 (read_spec, import_spec)
   analyzers/                  분석기 연결부
     contract.py               입출력 계약, 실행 틀
     baseline.py               기본 분석기 baseline-1nn
@@ -53,6 +54,18 @@ src/platform_demo/            데모 = 플랫폼을 쓰는 예시 설정
 | `status` | 운영 상태. 명세·트래픽 대조(#71)에서 채운다 |
 
 같은 `api_id`를 다시 넣으면 행을 새로 만들지 않고 출처를 합치고 관측 시각만 넓힌다. 이 처리는 SQL 한 문장(`INSERT ... ON CONFLICT`)이라 수집기 여러 개가 동시에 써도 값이 유실되지 않는다.
+
+## 명세 가져오기 (#68)
+
+`ap_eye/inventory/openapi.py`. 명세 문서(dict)를 받아 API 목록과 실패 목록을 돌려준다.
+
+- 지원: OpenAPI 3.0·3.1, Swagger 2.0. 그 밖의 버전은 `ValueError`
+- 경로에는 기본 경로를 붙인다: Swagger 2.0은 `basePath`, OpenAPI 3은 첫 번째 `servers` URL의 경로
+- `schema`는 `{"parameters": [...], "request_body": ...}`. 경로 수준 매개변수를 물려받고, 같은 (name, in)이면 operation 쪽이 이긴다
+- 문서 안 참조(`#/...`)는 펼친다. 재귀 스키마는 참조를 그대로 남긴다
+- 외부 파일 참조와 찾지 못한 참조는 실패 목록에 남기고 API는 버리지 않는다
+- JSON 문서만 다룬다. YAML 문서는 아직 지원하지 않는다
+- 저장소에는 호스트 없이 넣는다. 명세의 서버 주소와 게이트웨이 Host 값을 맞추는 일은 #71에서 정한다
 
 ## 파일명 규칙
 
