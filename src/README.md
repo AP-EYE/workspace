@@ -57,6 +57,8 @@ src/platform_demo/            데모 = 플랫폼을 쓰는 예시 설정
 
 ## 명세 가져오기 (#68)
 
+결정 이유와 근거는 [명세 가져오기 결정 기록](../discussion/2026-10-28-API-인벤토리-명세-가져오기-결정.md)에 있다.
+
 `ap_eye/inventory/openapi.py`. `parse_spec`이 문서 텍스트(JSON 또는 YAML)를 dict로 바꾸고, `read_spec`이 API 목록과 실패 목록을 돌려준다.
 
 - 지원: OpenAPI 3.0·3.1, Swagger 2.0. 그 밖의 버전은 `ValueError`
