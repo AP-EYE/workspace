@@ -97,6 +97,51 @@ paths:
             with self.assertRaises(ValueError):
                 parse_spec(text)
 
+    def test_yaml_dates_and_number_keys_become_json_values(self) -> None:
+        doc = parse_spec("openapi: 3.0.0\npaths: {}\nx: {d: 2024-01-01, 200: ok}\n")
+        self.assertEqual(doc["x"], {"d": "2024-01-01", "200": "ok"})
+
+    def test_hostile_documents_fail_with_value_error(self) -> None:
+        # 남이 준 명세가 프로세스를 죽이지 못해야 한다: 자기 참조 별칭, 너무 깊은 중첩
+        for text in ("openapi: 3.0.0\npaths:\n  /a: &a\n    get: {x: *a}\n", "[" * 100000):
+            with self.assertRaises(ValueError):
+                parse_spec(text)
+
+
+class EdgeCaseTests(unittest.TestCase):
+    def test_empty_path_item_is_reported_not_crashing(self) -> None:
+        operations, failures = read_spec(parse_spec("openapi: 3.0.0\npaths:\n  /x:\n  /y: {get: {}}\n"))
+        self.assertEqual([o["path"] for o in operations], ["/y"])
+        self.assertEqual(failures, [{"method": "", "path": "/x", "reason": "path item is not an object"}])
+
+    def test_path_item_reference_expands_recursive_schema_once(self) -> None:
+        doc = {"openapi": "3.0.0", "paths": {"/t": {"$ref": "#/x/T"}}, "x": {
+            "T": {"post": {"requestBody": {"content": {"application/json": {"schema": {"$ref": "#/x/N"}}}}}},
+            "N": {"properties": {"c": {"$ref": "#/x/N"}}}}}
+        body = read_spec(doc)[0][0]["schema"]["request_body"]
+        self.assertEqual(body, {"properties": {"c": {"$ref": "#/x/N"}}})
+
+    def test_unresolved_parameters_are_all_kept(self) -> None:
+        doc = {"openapi": "3.0.0", "paths": {"/a": {"get": {"parameters": [{"$ref": "a.yaml#/p"}, {"$ref": "b.yaml#/q"}]}}}}
+        operations, failures = read_spec(doc)
+        self.assertEqual(len(operations[0]["schema"]["parameters"]), 2)
+        self.assertEqual(len(failures), 2)
+
+    def test_relative_server_url_gets_leading_slash(self) -> None:
+        doc = {"openapi": "3.0.0", "servers": [{"url": "v1/"}], "paths": {"/a": {"get": {}}}}
+        self.assertEqual(read_spec(doc)[0][0]["path"], "/v1/a")
+
+    def test_exponential_reference_graph_stops_at_limit(self) -> None:
+        # 참조가 두 갈래씩 22단계 이어지면 펼친 크기가 2^22이 된다. 한도에서 멈추고 실패로 남긴다
+        schemas = {f"S{i}": {"properties": {"a": {"$ref": f"#/c/S{i + 1}"}, "b": {"$ref": f"#/c/S{i + 1}"}}} for i in range(22)}
+        schemas["S22"] = {"type": "string"}
+        doc = {"openapi": "3.0.0", "c": schemas,
+               "paths": {"/a": {"post": {"requestBody": {"content": {"application/json": {"schema": {"$ref": "#/c/S0"}}}}}}}}
+        operations, failures = read_spec(doc)
+        self.assertEqual(len(operations), 1)
+        self.assertTrue(any("too large" in f["reason"] for f in failures))
+        self.assertLess(len(json.dumps(operations)), 20_000_000)
+
 
 class VersionAndDemoTests(unittest.TestCase):
     def test_unknown_version_is_rejected(self) -> None:
@@ -120,6 +165,14 @@ class ImportTests(unittest.TestCase):
             row = get_api(conn, "PUT /v2/pets/{petId}")
             self.assertEqual((row["sources"], row["last_seen"]), (["openapi"], None))
             self.assertEqual(set(row["schema"]["request_body"]["properties"]), {"name", "owner"})
+
+    def test_yaml_spec_with_date_example_can_be_stored(self) -> None:
+        text = ("openapi: 3.0.0\npaths:\n  /a:\n    post:\n      requestBody:\n        content:\n"
+                "          application/json:\n            schema: {type: object, example: {d: 2024-01-01}}\n")
+        with connect(DSN) as conn:
+            conn.execute("TRUNCATE apis")
+            import_spec(conn, parse_spec(text))
+            self.assertEqual(get_api(conn, "POST /a")["schema"]["request_body"]["example"], {"d": "2024-01-01"})
 
 
 if __name__ == "__main__":
