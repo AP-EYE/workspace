@@ -5,7 +5,7 @@ import os
 import unittest
 
 from ap_eye.inventory import endpoint_inventory
-from ap_eye.inventory.openapi import import_spec, read_spec
+from ap_eye.inventory.openapi import import_spec, parse_spec, read_spec
 from ap_eye.inventory.store import connect, get_api, list_apis
 from ap_eye.tests.test_inventory_store import DSN, database_up
 
@@ -65,6 +65,37 @@ class Swagger2Tests(unittest.TestCase):
         self.assertEqual(set(put["request_body"]["properties"]), {"name", "owner"})
         self.assertIsNone(ops[("GET", "/v2/pets/{petId}")]["schema"]["request_body"])
         self.assertEqual(failures, [])
+
+
+class ParseTests(unittest.TestCase):
+    YAML = """
+swagger: 2.0
+host: api.example.test
+basePath: /v2
+paths:
+  /pets/{petId}:
+    get:
+      parameters:
+        - {name: petId, in: path, required: true, type: integer}
+      responses:
+        200: {description: pet}
+"""
+
+    def test_yaml_and_json_give_the_same_operations(self) -> None:
+        from_yaml, _ = read_spec(parse_spec(self.YAML))
+        from_json, _ = read_spec(parse_spec(json.dumps(parse_spec(self.YAML))))
+        self.assertEqual([(o["method"], o["path"]) for o in from_yaml], [("GET", "/v2/pets/{petId}")])
+        self.assertEqual(from_yaml, from_json)
+
+    def test_yaml_cannot_build_python_objects(self) -> None:
+        # 남이 준 명세 파일이 코드를 실행하지 못하게 safe_load만 쓴다
+        with self.assertRaises(ValueError):
+            parse_spec("!!python/object/apply:os.system ['echo pwned']")
+
+    def test_non_mapping_document_is_rejected(self) -> None:
+        for text in ("- just\n- a list\n", "plain text", ""):
+            with self.assertRaises(ValueError):
+                parse_spec(text)
 
 
 class VersionAndDemoTests(unittest.TestCase):

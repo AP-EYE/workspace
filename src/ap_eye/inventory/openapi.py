@@ -6,11 +6,31 @@ API마다 method, 기본 경로가 붙은 path, schema(parameters, request_body)
 
 from __future__ import annotations
 
+import json
 from urllib.parse import urlparse
+
+import yaml
 
 from .store import upsert_api
 
 METHODS = ("get", "put", "post", "delete", "options", "head", "patch", "trace")
+
+
+def parse_spec(text: str) -> dict:
+    """명세 문서 텍스트(JSON 또는 YAML) → dict.
+
+    YAML은 safe_load만 쓴다. 남이 준 명세 파일이 파이썬 객체를 만들거나 코드를 실행하지 못하게 한다.
+    """
+    try:
+        doc = json.loads(text)
+    except json.JSONDecodeError:
+        try:
+            doc = yaml.safe_load(text)
+        except yaml.YAMLError as error:
+            raise ValueError(f"spec is neither JSON nor safe YAML: {error}") from error
+    if not isinstance(doc, dict):
+        raise ValueError("spec document must be a mapping")
+    return doc
 
 
 def spec_version(doc: dict) -> str:

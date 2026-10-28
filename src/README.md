@@ -57,14 +57,14 @@ src/platform_demo/            데모 = 플랫폼을 쓰는 예시 설정
 
 ## 명세 가져오기 (#68)
 
-`ap_eye/inventory/openapi.py`. 명세 문서(dict)를 받아 API 목록과 실패 목록을 돌려준다.
+`ap_eye/inventory/openapi.py`. `parse_spec`이 문서 텍스트(JSON 또는 YAML)를 dict로 바꾸고, `read_spec`이 API 목록과 실패 목록을 돌려준다.
 
 - 지원: OpenAPI 3.0·3.1, Swagger 2.0. 그 밖의 버전은 `ValueError`
 - 경로에는 기본 경로를 붙인다: Swagger 2.0은 `basePath`, OpenAPI 3은 첫 번째 `servers` URL의 경로
 - `schema`는 `{"parameters": [...], "request_body": ...}`. 경로 수준 매개변수를 물려받고, 같은 (name, in)이면 operation 쪽이 이긴다
 - 문서 안 참조(`#/...`)는 펼친다. 재귀 스키마는 참조를 그대로 남긴다
 - 외부 파일 참조와 찾지 못한 참조는 실패 목록에 남기고 API는 버리지 않는다
-- JSON 문서만 다룬다. YAML 문서는 아직 지원하지 않는다
+- JSON과 YAML 문서를 다룬다. YAML은 `yaml.safe_load`만 써서, 명세 파일이 파이썬 객체를 만들거나 코드를 실행하지 못하게 한다
 - 저장소에는 호스트 없이 넣는다. 명세의 서버 주소와 게이트웨이 Host 값을 맞추는 일은 #71에서 정한다
 
 ## 파일명 규칙
