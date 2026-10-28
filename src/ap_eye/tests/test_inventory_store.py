@@ -11,11 +11,17 @@ import psycopg
 
 from ap_eye.inventory.store import connect, get_api, list_apis, upsert_api
 
-DSN = os.environ.get("AP_EYE_TEST_DATABASE_URL", "postgresql://ap_eye:ap_eye_dev@127.0.0.1:55432/ap_eye")
+# 테스트는 표를 비우므로(TRUNCATE) 개발 DB(ap_eye)가 아닌 별도 DB(ap_eye_test)를 쓴다
+ADMIN_DSN = "postgresql://ap_eye:ap_eye_dev@127.0.0.1:55432/ap_eye"
+DSN = os.environ.get("AP_EYE_TEST_DATABASE_URL", "postgresql://ap_eye:ap_eye_dev@127.0.0.1:55432/ap_eye_test")
 
 
 def database_up() -> bool:
     try:
+        if "AP_EYE_TEST_DATABASE_URL" not in os.environ:
+            with psycopg.connect(ADMIN_DSN, connect_timeout=2, autocommit=True) as admin:
+                if not admin.execute("SELECT 1 FROM pg_database WHERE datname = 'ap_eye_test'").fetchone():
+                    admin.execute("CREATE DATABASE ap_eye_test")
         psycopg.connect(DSN, connect_timeout=2).close()
         return True
     except psycopg.OperationalError:
