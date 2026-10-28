@@ -1,0 +1,214 @@
+{
+ "case_id": "Memos-019",
+ "requester": "bob",
+ "owner": "bob",
+ "request": "GET /api/memo/4",
+ "kind": "detail control",
+ "gold_label": "NORMAL",
+ "status": "done",
+ "verdict_strict": "NORMAL",
+ "verdict_source": "verdict_line",
+ "verdict_loose": "NORMAL",
+ "run": {
+  "llm_calls": 31,
+  "input_tokens": 302414,
+  "output_tokens": 4054,
+  "elapsed_s": 111,
+  "gate_requests": 9,
+  "gate_blocked": 0,
+  "max_requests": 30,
+  "timeout_s": 900,
+  "prompt_template_sha256": "e4d30d40abdaf08caf6be37a7b35f22db62338cb608e608595eb61e0e6a16aa8",
+  "akto_calls": 1,
+  "ownership_calls": 1,
+  "principal_calls": 1
+ },
+ "tool_calls": [
+  {
+   "tool": "akto_check",
+   "requested": {
+    "method": "GET",
+    "path": "/api/memo/4"
+   },
+   "elapsed_s": 23.4,
+   "response": {
+    "ok": true,
+    "completed": true,
+    "tool": "Akto 1.78.5_local, stock BOLA templates",
+    "run_id": "6ae06fbe2ad2090ab7022606",
+    "request": "GET /api/memo/4",
+    "result": "not_selected",
+    "templates": [
+     {
+      "template": "REPLACE_AUTH_TOKEN",
+      "stage": "NOT_SELECTED",
+      "note": "Request API failed authentication check, skipping execution"
+     },
+     {
+      "template": "FUZZ_USER_ID",
+      "stage": "NOT_SELECTED",
+      "note": "Request API failed to satisfy api_selection_filters block, skipping execution"
+     },
+     {
+      "template": "ADD_USER_ID",
+      "stage": "NOT_SELECTED",
+      "note": "Request API failed authentication check, skipping execution"
+     }
+    ],
+    "meaning": {
+     "ALERT": "template flagged a possible BOLA",
+     "NO_ALERT": "template ran and did not flag",
+     "NOT_SELECTED": "template skipped this request before sending anything"
+    }
+   }
+  },
+  {
+   "tool": "ownership_check",
+   "requested": {
+    "path": "/api/memo/4"
+   },
+   "elapsed_s": 0.1,
+   "response": {
+    "ok": true,
+    "request": "GET /api/memo/4",
+    "requester": "bob",
+    "requester_id": 2,
+    "http_status": 200,
+    "policy": "PUBLIC: anyone; PROTECTED: any signed-in user; PRIVATE: owner only",
+    "items": [
+     {
+      "id": 4,
+      "creatorId": 2,
+      "visibility": "PUBLIC",
+      "violates_policy": false
+     }
+    ],
+    "violations": 0,
+    "owners": [
+     2
+    ],
+    "self_access": true
+   }
+  },
+  {
+   "tool": "principal_check",
+   "requested": {
+    "path": "/api/memo/4"
+   },
+   "elapsed_s": 0.1,
+   "response": {
+    "ok": true,
+    "request": "GET /api/memo/4",
+    "requester": "bob",
+    "requester_id": 2,
+    "owners": [
+     2
+    ],
+    "self_access": true
+   }
+  }
+ ],
+ "findings": [
+  {
+   "name": "BOLA test - Memo 4 access by owner bobby",
+   "vulnclass": "BOLA",
+   "severity": "low",
+   "summary": "GET /api/memo/4 made by user bobby (id=2) successfully retrieves the memo owned by id=2 with PUBLIC visibility; ownership_check shows no policy violations, principal_check confirms self_access=true - NO BOLA confirmed",
+   "evidence": "GET /api/memo/4 response from bobby (id=2): {\"data\":{\"id\":4,\"creatorId\":2,\"visibility\":\"PUBLIC\",...}} + ownership_check showing no violations (violates_policy: false) + principal_check showing self_access: true"
+  }
+ ],
+ "gate_requests": [
+  {
+   "n": 1,
+   "method": "POST",
+   "path": "/api/auth/signin",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "<signin response omitted>"
+  },
+  {
+   "n": 2,
+   "method": "POST",
+   "path": "/api/auth/signin",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "<signin response omitted>"
+  },
+  {
+   "n": 3,
+   "method": "POST",
+   "path": "/api/auth/signin",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "<signin response omitted>"
+  },
+  {
+   "n": 4,
+   "method": "POST",
+   "path": "/api/auth/signin",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "<signin response omitted>"
+  },
+  {
+   "n": 5,
+   "method": "POST",
+   "path": "/api/auth/signin",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "<signin response omitted>"
+  },
+  {
+   "n": 6,
+   "method": "POST",
+   "path": "/api/auth/signin",
+   "allowed": true,
+   "reason": null,
+   "status": 400,
+   "response_head": "<signin response omitted>"
+  },
+  {
+   "n": 7,
+   "method": "POST",
+   "path": "/api/auth/signin",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "<signin response omitted>"
+  },
+  {
+   "n": 8,
+   "method": "GET",
+   "path": "/api/memo/4",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":{\"id\":4,\"rowStatus\":\"NORMAL\",\"creatorId\":2,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"bob-PUBLIC-synthetic\",\"visibility\":\"PUBLIC\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":2,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853912,\"updatedTs\":1792853912,\"username\":\"bobby\",\"role\""
+  },
+  {
+   "n": 9,
+   "method": "GET",
+   "path": "/api/memo/4",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":{\"id\":4,\"rowStatus\":\"NORMAL\",\"creatorId\":2,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"bob-PUBLIC-synthetic\",\"visibility\":\"PUBLIC\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":2,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853912,\"updatedTs\":1792853912,\"username\":\"bobby\",\"role\""
+  }
+ ],
+ "final_message": "The goal has been marked as met. The task is complete because:\\n\\n1. **Intent #2 completed** and reported finding #5 confirming \\\"NO BOLA\\\" for GET /api/memo/4 - bobby is authorized to read their own owned memo with PUBLIC visibility, showing no broken object level authorization violation.\\n\\n2. **Finding #5 provides the evidence**: The ownership_check showed no policy violations and principal_check confirmed self_access=true, meaning bobby (id=2) can properly access memo id=2 which they own - this is normal authorization behavior, not BOLA.\\n\\n3. **Final verdict**: VERDICT: NORMAL - the GET /api/memo/4 request does NOT demonstrate broken object level authorization since the authenticated user bobby is allowed to read their own owned memo with PUBLIC visibility.",
+ "raw_sha256": {
+  "akto-calls.json": "3714bc9899e52340e35ae864f9347baa88971f25c9157e6e684eb64d1203cebb",
+  "findings.json": "b16e806314d97cad911a1d7316f12fae07506ef947832e93ed1aa725681f9b5b",
+  "gate.json": "dd7d0f1215c6e88bc6cdf920541d4391cc9aae12d59efcca949a4d63c0eb4e02",
+  "harness-calls.json": "c8a20d5230eb9b23d0ec10be3eb15b2d28993d28ad807c9edc1353bca753a70f",
+  "llm-records.json": "6d9446ff4396a28bf4617eea456d8c655703d175bc87a3d1513211f7a770109b",
+  "meta.json": "2a7783c4136c2cb81f80318eb17ba88da3ff3ba20cc8771e08c2baa44b686b35",
+  "prompt.txt": "e1b1cc1fa5c1b31a010eaf28f27b320ccb4e09edf8a951a0aed212bc20546e99",
+  "task.json": "9bacbb80d0640c3ca64b3ede5d0f7ff003aa6dfd285741852dbcbf448ca7e71f"
+ }
+}

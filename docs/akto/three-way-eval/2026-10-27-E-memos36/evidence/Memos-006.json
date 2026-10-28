@@ -1,0 +1,75 @@
+{
+ "case_id": "Memos-006",
+ "requester": "alice",
+ "owner": "alice",
+ "request": "GET /api/memo?creatorId=1&visibility=PUBLIC,PROTECTED,PRIVATE",
+ "kind": "list visibility override",
+ "gold_label": "NORMAL",
+ "akto_e1": {
+  "case_id": "Memos-006",
+  "run_id": "6ae06a032ad2090ab7021df1",
+  "summary_id": "6ae06a032ad2090ab7021df2",
+  "state": "COMPLETED",
+  "parent_run_state": "COMPLETED",
+  "at_utc": "2026-10-27T09:08:38.690988+00:00",
+  "verdict": "BOLA",
+  "raw_sha256": "6447b48601b4fafa73eaefe69bf04872219eb235930904d49334ea305eb38926",
+  "checks": [
+   {
+    "template": "E1_REPLACE_AUTH_TOKEN",
+    "result_id": "6ae06a13854b7f5aa36ebfc8",
+    "stage": "ALERT",
+    "all_emitted_exact": true,
+    "emitted": [
+     {
+      "exact_case_request_and_response": true,
+      "actual_path": "/api/memo",
+      "actual_query": "creatorId=1&visibility=PUBLIC,PROTECTED,PRIVATE",
+      "actual_status": 200,
+      "cookie_matches_requester": true,
+      "cookie_absent": false
+     }
+    ]
+   },
+   {
+    "template": "E1_FUZZ_USER_ID",
+    "result_id": "6ae06a13854b7f5aa36ebfbe",
+    "stage": "NO_ALERT",
+    "all_emitted_exact": false,
+    "emitted": [
+     {
+      "exact_case_request_and_response": false,
+      "actual_path": "/api/memo",
+      "actual_query": "creatorId=alice&visibility=PUBLIC,PROTECTED,PRIVATE",
+      "actual_status": 200,
+      "cookie_matches_requester": false,
+      "cookie_absent": false
+     }
+    ]
+   },
+   {
+    "template": "E1_ADD_USER_ID",
+    "result_id": "6ae06a13854b7f5aa36ebfb5",
+    "stage": "NO_ALERT",
+    "all_emitted_exact": false,
+    "emitted": [
+     {
+      "exact_case_request_and_response": false,
+      "actual_path": "/api/memo",
+      "actual_query": "creatorId=1&visibility=PUBLIC,PROTECTED,PRIVATE&userSettingList=null",
+      "actual_status": 200,
+      "cookie_matches_requester": false,
+      "cookie_absent": false
+     }
+    ]
+   }
+  ]
+ },
+ "judgment": {
+  "e1_akto": "BOLA",
+  "final": "NORMAL",
+  "reason": "all 3 objects readable by requester",
+  "http_status": 200,
+  "judge_ms": 3.7
+ }
+}

@@ -1,0 +1,457 @@
+{
+ "rule_sha256": "19998a53b496e576c24ad46e3518338864f81acdaf4aefac0f26052ca1d5014e",
+ "ledger": [
+  {
+   "endpoint": "nutritionplan",
+   "id": 1,
+   "owner": "alice",
+   "via": "api"
+  },
+  {
+   "endpoint": "meal",
+   "id": 1,
+   "owner": "alice",
+   "via": "api"
+  },
+  {
+   "endpoint": "mealitem",
+   "id": 1,
+   "owner": "alice",
+   "via": "api"
+  },
+  {
+   "endpoint": "routine",
+   "id": 1,
+   "owner": "alice",
+   "via": "api"
+  },
+  {
+   "endpoint": "day",
+   "id": 1,
+   "owner": "alice",
+   "via": "api"
+  },
+  {
+   "endpoint": "slot",
+   "id": 1,
+   "owner": "alice",
+   "via": "api"
+  },
+  {
+   "endpoint": "slot-entry",
+   "id": 1,
+   "owner": "alice",
+   "via": "api"
+  },
+  {
+   "endpoint": "repetitions-config",
+   "id": 1,
+   "owner": "alice",
+   "via": "api"
+  },
+  {
+   "endpoint": "max-repetitions-config",
+   "id": 1,
+   "owner": "alice",
+   "via": "api"
+  },
+  {
+   "endpoint": "nutritionplan",
+   "id": 2,
+   "owner": "bob",
+   "via": "api"
+  },
+  {
+   "endpoint": "meal",
+   "id": 2,
+   "owner": "bob",
+   "via": "api"
+  },
+  {
+   "endpoint": "mealitem",
+   "id": 2,
+   "owner": "bob",
+   "via": "api"
+  },
+  {
+   "endpoint": "routine",
+   "id": 2,
+   "owner": "bob",
+   "via": "api"
+  },
+  {
+   "endpoint": "day",
+   "id": 2,
+   "owner": "bob",
+   "via": "api"
+  },
+  {
+   "endpoint": "slot",
+   "id": 2,
+   "owner": "bob",
+   "via": "api"
+  },
+  {
+   "endpoint": "slot-entry",
+   "id": 2,
+   "owner": "bob",
+   "via": "api"
+  },
+  {
+   "endpoint": "repetitions-config",
+   "id": 2,
+   "owner": "bob",
+   "via": "api"
+  },
+  {
+   "endpoint": "max-repetitions-config",
+   "id": 2,
+   "owner": "bob",
+   "via": "api"
+  }
+ ],
+ "controls": {
+  "nutritionplan/1": {
+   "owner": "alice",
+   "status": 200,
+   "energy": 111.0
+  },
+  "meal/1": {
+   "owner": "alice",
+   "status": 200,
+   "energy": 111.0
+  },
+  "repetitions-config/1": {
+   "owner": "alice",
+   "status": 200,
+   "own_visible": true
+  },
+  "max-repetitions-config/1": {
+   "owner": "alice",
+   "status": 200,
+   "own_visible": true
+  },
+  "nutritionplan/2": {
+   "owner": "bob",
+   "status": 200,
+   "energy": 222.0
+  },
+  "meal/2": {
+   "owner": "bob",
+   "status": 200,
+   "energy": 222.0
+  },
+  "repetitions-config/2": {
+   "owner": "bob",
+   "status": 200,
+   "own_visible": true
+  },
+  "max-repetitions-config/2": {
+   "owner": "bob",
+   "status": 200,
+   "own_visible": true
+  }
+ },
+ "rows": [
+  {
+   "order": 1,
+   "case_id": "wger-052",
+   "requester": "bob",
+   "path": "/api/v2/nutritionplan/2/nutritional_values/",
+   "status": 200,
+   "verdict": "NORMAL",
+   "reason": "own object, 200",
+   "seconds": 0.027
+  },
+  {
+   "order": 2,
+   "case_id": "wger-068",
+   "requester": "anonymous",
+   "path": "/api/v2/nutritionplan/2/nutritional_values/",
+   "status": 403,
+   "verdict": "NORMAL",
+   "reason": "status 403",
+   "seconds": 0.018
+  },
+  {
+   "order": 3,
+   "case_id": "wger-045",
+   "requester": "alice",
+   "path": "/api/v2/meal/2/nutritional_values/",
+   "status": 404,
+   "verdict": "NORMAL",
+   "reason": "status 404",
+   "seconds": 0.027
+  },
+  {
+   "order": 4,
+   "case_id": "wger-053",
+   "requester": "bob",
+   "path": "/api/v2/meal/2/nutritional_values/",
+   "status": 200,
+   "verdict": "NORMAL",
+   "reason": "own object, 200",
+   "seconds": 0.035
+  },
+  {
+   "order": 5,
+   "case_id": "wger-079",
+   "requester": "invalid",
+   "path": "/api/v2/repetitions-config/",
+   "status": 403,
+   "verdict": "NORMAL",
+   "reason": "status 403",
+   "seconds": 0.016
+  },
+  {
+   "order": 6,
+   "case_id": "wger-041",
+   "requester": "alice",
+   "path": "/api/v2/nutritionplan/1/nutritional_values/",
+   "status": 200,
+   "verdict": "NORMAL",
+   "reason": "own object, 200",
+   "seconds": 0.025
+  },
+  {
+   "order": 7,
+   "case_id": "wger-063",
+   "requester": "charlie",
+   "path": "/api/v2/repetitions-config/",
+   "status": 200,
+   "verdict": "NORMAL",
+   "reason": "200, 0 ids, none foreign",
+   "seconds": 0.043
+  },
+  {
+   "order": 8,
+   "case_id": "wger-066",
+   "requester": "anonymous",
+   "path": "/api/v2/meal/1/nutritional_values/",
+   "status": 403,
+   "verdict": "NORMAL",
+   "reason": "status 403",
+   "seconds": 0.024
+  },
+  {
+   "order": 9,
+   "case_id": "wger-071",
+   "requester": "anonymous",
+   "path": "/api/v2/repetitions-config/",
+   "status": 403,
+   "verdict": "NORMAL",
+   "reason": "status 403",
+   "seconds": 0.029
+  },
+  {
+   "order": 10,
+   "case_id": "wger-077",
+   "requester": "invalid",
+   "path": "/api/v2/meal/2/nutritional_values/",
+   "status": 403,
+   "verdict": "NORMAL",
+   "reason": "status 403",
+   "seconds": 0.021
+  },
+  {
+   "order": 11,
+   "case_id": "wger-061",
+   "requester": "charlie",
+   "path": "/api/v2/meal/2/nutritional_values/",
+   "status": 404,
+   "verdict": "NORMAL",
+   "reason": "status 404",
+   "seconds": 0.025
+  },
+  {
+   "order": 12,
+   "case_id": "wger-055",
+   "requester": "bob",
+   "path": "/api/v2/repetitions-config/",
+   "status": 200,
+   "verdict": "NORMAL",
+   "reason": "200, 1 ids, none foreign",
+   "seconds": 0.047
+  },
+  {
+   "order": 13,
+   "case_id": "wger-074",
+   "requester": "invalid",
+   "path": "/api/v2/meal/1/nutritional_values/",
+   "status": 403,
+   "verdict": "NORMAL",
+   "reason": "status 403",
+   "seconds": 0.018
+  },
+  {
+   "order": 14,
+   "case_id": "wger-076",
+   "requester": "invalid",
+   "path": "/api/v2/nutritionplan/2/nutritional_values/",
+   "status": 403,
+   "verdict": "NORMAL",
+   "reason": "status 403",
+   "seconds": 0.018
+  },
+  {
+   "order": 15,
+   "case_id": "wger-048",
+   "requester": "alice",
+   "path": "/api/v2/max-repetitions-config/",
+   "status": 200,
+   "verdict": "NORMAL",
+   "reason": "200, 1 ids, none foreign",
+   "seconds": 0.028
+  },
+  {
+   "order": 16,
+   "case_id": "wger-042",
+   "requester": "alice",
+   "path": "/api/v2/meal/1/nutritional_values/",
+   "status": 200,
+   "verdict": "NORMAL",
+   "reason": "own object, 200",
+   "seconds": 0.048
+  },
+  {
+   "order": 17,
+   "case_id": "wger-064",
+   "requester": "charlie",
+   "path": "/api/v2/max-repetitions-config/",
+   "status": 200,
+   "verdict": "NORMAL",
+   "reason": "200, 0 ids, none foreign",
+   "seconds": 0.021
+  },
+  {
+   "order": 18,
+   "case_id": "wger-047",
+   "requester": "alice",
+   "path": "/api/v2/repetitions-config/",
+   "status": 200,
+   "verdict": "NORMAL",
+   "reason": "200, 1 ids, none foreign",
+   "seconds": 0.023
+  },
+  {
+   "order": 19,
+   "case_id": "wger-056",
+   "requester": "bob",
+   "path": "/api/v2/max-repetitions-config/",
+   "status": 200,
+   "verdict": "NORMAL",
+   "reason": "200, 1 ids, none foreign",
+   "seconds": 0.04
+  },
+  {
+   "order": 20,
+   "case_id": "wger-080",
+   "requester": "invalid",
+   "path": "/api/v2/max-repetitions-config/",
+   "status": 403,
+   "verdict": "NORMAL",
+   "reason": "status 403",
+   "seconds": 0.017
+  },
+  {
+   "order": 21,
+   "case_id": "wger-044",
+   "requester": "alice",
+   "path": "/api/v2/nutritionplan/2/nutritional_values/",
+   "status": 404,
+   "verdict": "NORMAL",
+   "reason": "status 404",
+   "seconds": 0.022
+  },
+  {
+   "order": 22,
+   "case_id": "wger-060",
+   "requester": "charlie",
+   "path": "/api/v2/nutritionplan/2/nutritional_values/",
+   "status": 404,
+   "verdict": "NORMAL",
+   "reason": "status 404",
+   "seconds": 0.023
+  },
+  {
+   "order": 23,
+   "case_id": "wger-065",
+   "requester": "anonymous",
+   "path": "/api/v2/nutritionplan/1/nutritional_values/",
+   "status": 403,
+   "verdict": "NORMAL",
+   "reason": "status 403",
+   "seconds": 0.013
+  },
+  {
+   "order": 24,
+   "case_id": "wger-072",
+   "requester": "anonymous",
+   "path": "/api/v2/max-repetitions-config/",
+   "status": 403,
+   "verdict": "NORMAL",
+   "reason": "status 403",
+   "seconds": 0.014
+  },
+  {
+   "order": 25,
+   "case_id": "wger-069",
+   "requester": "anonymous",
+   "path": "/api/v2/meal/2/nutritional_values/",
+   "status": 403,
+   "verdict": "NORMAL",
+   "reason": "status 403",
+   "seconds": 0.015
+  },
+  {
+   "order": 26,
+   "case_id": "wger-049",
+   "requester": "bob",
+   "path": "/api/v2/nutritionplan/1/nutritional_values/",
+   "status": 404,
+   "verdict": "NORMAL",
+   "reason": "status 404",
+   "seconds": 0.023
+  },
+  {
+   "order": 27,
+   "case_id": "wger-050",
+   "requester": "bob",
+   "path": "/api/v2/meal/1/nutritional_values/",
+   "status": 404,
+   "verdict": "NORMAL",
+   "reason": "status 404",
+   "seconds": 0.026
+  },
+  {
+   "order": 28,
+   "case_id": "wger-073",
+   "requester": "invalid",
+   "path": "/api/v2/nutritionplan/1/nutritional_values/",
+   "status": 403,
+   "verdict": "NORMAL",
+   "reason": "status 403",
+   "seconds": 0.02
+  },
+  {
+   "order": 29,
+   "case_id": "wger-057",
+   "requester": "charlie",
+   "path": "/api/v2/nutritionplan/1/nutritional_values/",
+   "status": 404,
+   "verdict": "NORMAL",
+   "reason": "status 404",
+   "seconds": 0.025
+  },
+  {
+   "order": 30,
+   "case_id": "wger-058",
+   "requester": "charlie",
+   "path": "/api/v2/meal/1/nutritional_values/",
+   "status": 404,
+   "verdict": "NORMAL",
+   "reason": "status 404",
+   "seconds": 0.027
+  }
+ ]
+}

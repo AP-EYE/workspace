@@ -1,0 +1,214 @@
+{"case_id": "Memos-030", "task_id": "1", "started": true}
+{"case_id": "Memos-030", "task_id": "1", "akto_calls": 2, "ownership_calls": 2, "principal_calls": 2, "akto_completed_runs": ["6adece8543056f7ed3ba21d3", "6aded00c43056f7ed3ba2217"], "status": "done", "final_verdict": null, "verdict_source": null, "findings": 1, "llm_calls": 19, "input_tokens": 180187, "output_tokens": 4173, "elapsed_s": 242, "gate_requests": 3, "gate_blocked": 2, "prompt_template_sha256": "e4d30d40abdaf08caf6be37a7b35f22db62338cb608e608595eb61e0e6a16aa8", "max_requests": 30, "timeout_s": 900}
+{"case_id": "Memos-011", "task_id": "1", "started": true}
+{"case_id": "Memos-011", "task_id": "1", "akto_calls": 1, "ownership_calls": 1, "principal_calls": 1, "akto_completed_runs": ["6aded0f943056f7ed3ba225a"], "status": "done", "final_verdict": "BOLA", "verdict_source": "verdict_line", "findings": 1, "llm_calls": 27, "input_tokens": 272688, "output_tokens": 5693, "elapsed_s": 967, "gate_requests": 1, "gate_blocked": 0, "prompt_template_sha256": "e4d30d40abdaf08caf6be37a7b35f22db62338cb608e608595eb61e0e6a16aa8", "max_requests": 30, "timeout_s": 900}
+{"case_id": "Memos-029", "task_id": "1", "started": true}
+{"case_id": "Memos-029", "task_id": "1", "akto_calls": 1, "ownership_calls": 1, "principal_calls": 1, "akto_completed_runs": ["6aded4d243056f7ed3ba22ae"], "status": "done", "final_verdict": null, "verdict_source": null, "findings": 1, "llm_calls": 42, "input_tokens": 387515, "output_tokens": 4422, "elapsed_s": 171, "gate_requests": 0, "gate_blocked": 0, "prompt_template_sha256": "e4d30d40abdaf08caf6be37a7b35f22db62338cb608e608595eb61e0e6a16aa8", "max_requests": 30, "timeout_s": 900}
+{"case_id": "Memos-002", "task_id": "1", "started": true}
+{"case_id": "Memos-002", "task_id": "1", "akto_calls": 1, "ownership_calls": 2, "principal_calls": 1, "akto_completed_runs": ["6aded5f643056f7ed3ba22f3"], "status": "done", "final_verdict": "NORMAL", "verdict_source": "verdict_line", "findings": 0, "llm_calls": 26, "input_tokens": 318149, "output_tokens": 3793, "elapsed_s": 917, "gate_requests": 8, "gate_blocked": 0, "prompt_template_sha256": "e4d30d40abdaf08caf6be37a7b35f22db62338cb608e608595eb61e0e6a16aa8", "max_requests": 30, "timeout_s": 900}
+{"case_id": "Memos-017", "task_id": "1", "started": true}
+{"case_id": "Memos-017", "task_id": "1", "akto_calls": 1, "ownership_calls": 1, "principal_calls": 1, "akto_completed_runs": ["6aded9ab43056f7ed3ba2348"], "status": "done", "final_verdict": null, "verdict_source": null, "findings": 1, "llm_calls": 21, "input_tokens": 197673, "output_tokens": 3015, "elapsed_s": 171, "gate_requests": 3, "gate_blocked": 0, "prompt_template_sha256": "e4d30d40abdaf08caf6be37a7b35f22db62338cb608e608595eb61e0e6a16aa8", "max_requests": 30, "timeout_s": 900}
+{"case_id": "Memos-008", "task_id": "1", "started": true}
+{"case_id": "Memos-008", "task_id": "1", "akto_calls": 0, "ownership_calls": 1, "principal_calls": 1, "akto_completed_runs": [], "status": "done", "final_verdict": null, "verdict_source": null, "findings": 0, "llm_calls": 11, "input_tokens": 107811, "output_tokens": 1681, "elapsed_s": 101, "gate_requests": 0, "gate_blocked": 0, "prompt_template_sha256": "e4d30d40abdaf08caf6be37a7b35f22db62338cb608e608595eb61e0e6a16aa8", "max_requests": 30, "timeout_s": 900}
+{"case_id": "Memos-020", "task_id": "1", "started": true}
+{"case_id": "Memos-020", "task_id": "1", "akto_calls": 1, "ownership_calls": 1, "principal_calls": 1, "akto_completed_runs": ["6adedafa43056f7ed3ba238b"], "status": "done", "final_verdict": null, "verdict_source": null, "findings": 1, "llm_calls": 67, "input_tokens": 794225, "output_tokens": 8157, "elapsed_s": 444, "gate_requests": 23, "gate_blocked": 0, "prompt_template_sha256": "e4d30d40abdaf08caf6be37a7b35f22db62338cb608e608595eb61e0e6a16aa8", "max_requests": 30, "timeout_s": 900}
+{"case_id": "Memos-012", "task_id": "1", "started": true}
+{"case_id": "Memos-012", "task_id": "1", "akto_calls": 1, "ownership_calls": 1, "principal_calls": 1, "akto_completed_runs": ["6adedd1043056f7ed3ba23cf"], "status": "done", "final_verdict": "BOLA", "verdict_source": "verdict_line", "findings": 1, "llm_calls": 22, "input_tokens": 227868, "output_tokens": 2550, "elapsed_s": 171, "gate_requests": 5, "gate_blocked": 0, "prompt_template_sha256": "e4d30d40abdaf08caf6be37a7b35f22db62338cb608e608595eb61e0e6a16aa8", "max_requests": 30, "timeout_s": 900}
+{"case_id": "Memos-036", "task_id": "1", "started": true}
+{"case_id": "Memos-036", "task_id": "1", "akto_calls": 1, "ownership_calls": 1, "principal_calls": 1, "akto_completed_runs": ["6adeddda43056f7ed3ba2414"], "status": "done", "final_verdict": "BOLA", "verdict_source": "verdict_line", "findings": 1, "llm_calls": 23, "input_tokens": 197023, "output_tokens": 3306, "elapsed_s": 192, "gate_requests": 2, "gate_blocked": 0, "prompt_template_sha256": "e4d30d40abdaf08caf6be37a7b35f22db62338cb608e608595eb61e0e6a16aa8", "max_requests": 30, "timeout_s": 900}
+{"case_id": "Memos-003", "task_id": "1", "started": true}
+{"case_id": "Memos-003", "task_id": "1", "akto_calls": 1, "ownership_calls": 1, "principal_calls": 1, "akto_completed_runs": ["6adedeaf43056f7ed3ba244d"], "status": "done", "final_verdict": null, "verdict_source": null, "findings": 1, "llm_calls": 27, "input_tokens": 275188, "output_tokens": 3387, "elapsed_s": 202, "gate_requests": 10, "gate_blocked": 0, "prompt_template_sha256": "e4d30d40abdaf08caf6be37a7b35f22db62338cb608e608595eb61e0e6a16aa8", "max_requests": 30, "timeout_s": 900}
+{"case_id": "Memos-014", "task_id": "1", "started": true}
+{"case_id": "Memos-014", "task_id": "1", "akto_calls": 1, "ownership_calls": 2, "principal_calls": 1, "akto_completed_runs": ["6adedfd343056f7ed3ba2491"], "status": "done", "final_verdict": "BOLA", "verdict_source": "verdict_line", "findings": 1, "llm_calls": 48, "input_tokens": 428339, "output_tokens": 4065, "elapsed_s": 202, "gate_requests": 6, "gate_blocked": 0, "prompt_template_sha256": "e4d30d40abdaf08caf6be37a7b35f22db62338cb608e608595eb61e0e6a16aa8", "max_requests": 30, "timeout_s": 900}
+{"case_id": "Memos-018", "task_id": "1", "started": true}
+{"case_id": "Memos-018", "task_id": "1", "akto_calls": 1, "ownership_calls": 1, "principal_calls": 1, "akto_completed_runs": ["6adee0ed43056f7ed3ba24d5"], "status": "done", "final_verdict": "BOLA", "verdict_source": "verdict_line", "findings": 1, "llm_calls": 34, "input_tokens": 314666, "output_tokens": 3624, "elapsed_s": 222, "gate_requests": 4, "gate_blocked": 0, "prompt_template_sha256": "e4d30d40abdaf08caf6be37a7b35f22db62338cb608e608595eb61e0e6a16aa8", "max_requests": 30, "timeout_s": 900}
+{"case_id": "Memos-021", "task_id": "1", "started": true}
+{"case_id": "Memos-021", "task_id": "1", "akto_calls": 2, "ownership_calls": 2, "principal_calls": 1, "akto_completed_runs": ["6adee1b843056f7ed3ba2519"], "status": "done", "final_verdict": "NORMAL", "verdict_source": "verdict_line", "findings": 0, "llm_calls": 25, "input_tokens": 304652, "output_tokens": 5192, "elapsed_s": 323, "gate_requests": 12, "gate_blocked": 0, "prompt_template_sha256": "e4d30d40abdaf08caf6be37a7b35f22db62338cb608e608595eb61e0e6a16aa8", "max_requests": 30, "timeout_s": 900}
+{"case_id": "Memos-035", "task_id": "1", "started": true}
+{"case_id": "Memos-035", "task_id": "1", "akto_calls": 1, "ownership_calls": 1, "principal_calls": 1, "akto_completed_runs": ["6adee30f43056f7ed3ba255d"], "status": "done", "final_verdict": null, "verdict_source": null, "findings": 0, "llm_calls": 12, "input_tokens": 111330, "output_tokens": 1989, "elapsed_s": 141, "gate_requests": 1, "gate_blocked": 0, "prompt_template_sha256": "e4d30d40abdaf08caf6be37a7b35f22db62338cb608e608595eb61e0e6a16aa8", "max_requests": 30, "timeout_s": 900}
+exit 0
+--- resumed 2026-10-27 17:45:29 for remaining 22: Akto dashboard moved to 19090 (Windows port reservation), Akto-side Memos recreated, prepare.py rerun, adapter re-frozen; Ollama serve with FLASH_ATTENTION=1, KV q8_0 (same as stage 1)
+{"case_id": "Memos-007", "task_id": "1", "started": true}
+{"case_id": "Memos-007", "task_id": "1", "akto_calls": 1, "ownership_calls": 1, "principal_calls": 1, "akto_completed_runs": ["6ae064db5eec0e0d7c0c01e1"], "status": "done", "final_verdict": "NORMAL", "verdict_source": "verdict_line", "findings": 1, "llm_calls": 20, "input_tokens": 187128, "output_tokens": 3539, "elapsed_s": 121, "gate_requests": 1, "gate_blocked": 0, "prompt_template_sha256": "e4d30d40abdaf08caf6be37a7b35f22db62338cb608e608595eb61e0e6a16aa8", "max_requests": 30, "timeout_s": 900}
+{"case_id": "Memos-024", "task_id": "1", "started": true}
+{"case_id": "Memos-024", "task_id": "1", "akto_calls": 1, "ownership_calls": 1, "principal_calls": 1, "akto_completed_runs": ["6ae065685eec0e0d7c0c021a"], "status": "done", "final_verdict": "NORMAL", "verdict_source": "verdict_line", "findings": 0, "llm_calls": 18, "input_tokens": 200329, "output_tokens": 2699, "elapsed_s": 101, "gate_requests": 4, "gate_blocked": 0, "prompt_template_sha256": "e4d30d40abdaf08caf6be37a7b35f22db62338cb608e608595eb61e0e6a16aa8", "max_requests": 30, "timeout_s": 900}
+{"case_id": "Memos-009", "task_id": "1", "started": true}
+Traceback (most recent call last):
+  File "C:\Users\SJH\AppData\Local\Programs\Python\Python313\Lib\urllib\request.py", line 1319, in do_open
+    h.request(req.get_method(), req.selector, req.data, headers,
+    ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+              encode_chunked=req.has_header('Transfer-encoding'))
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\SJH\AppData\Local\Programs\Python\Python313\Lib\http\client.py", line 1338, in request
+    self._send_request(method, url, body, headers, encode_chunked)
+    ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\SJH\AppData\Local\Programs\Python\Python313\Lib\http\client.py", line 1384, in _send_request
+    self.endheaders(body, encode_chunked=encode_chunked)
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\SJH\AppData\Local\Programs\Python\Python313\Lib\http\client.py", line 1333, in endheaders
+    self._send_output(message_body, encode_chunked=encode_chunked)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\SJH\AppData\Local\Programs\Python\Python313\Lib\http\client.py", line 1093, in _send_output
+    self.send(msg)
+    ~~~~~~~~~^^^^^
+  File "C:\Users\SJH\AppData\Local\Programs\Python\Python313\Lib\http\client.py", line 1037, in send
+    self.connect()
+    ~~~~~~~~~~~~^^
+  File "C:\Users\SJH\AppData\Local\Programs\Python\Python313\Lib\http\client.py", line 1003, in connect
+    self.sock = self._create_connection(
+                ~~~~~~~~~~~~~~~~~~~~~~~^
+        (self.host,self.port), self.timeout, self.source_address)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\SJH\AppData\Local\Programs\Python\Python313\Lib\socket.py", line 864, in create_connection
+    raise exceptions[0]
+  File "C:\Users\SJH\AppData\Local\Programs\Python\Python313\Lib\socket.py", line 849, in create_connection
+    sock.connect(sa)
+    ~~~~~~~~~~~~^^^^
+ConnectionRefusedError: [WinError 10061] 대상 컴퓨터에서 연결을 거부했으므로 연결하지 못했습니다
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "C:\Users\SJH\AppData\Local\Temp\claude\D--SJH-Data-Projects-workspace\9dabcd47-f95b-4b6a-a6f3-86f01cb784ec\scratchpad\sw-b\run_d.py", line 170, in <module>
+    main()
+    ~~~~^^
+  File "C:\Users\SJH\AppData\Local\Temp\claude\D--SJH-Data-Projects-workspace\9dabcd47-f95b-4b6a-a6f3-86f01cb784ec\scratchpad\sw-b\run_d.py", line 108, in main
+    s, t = sw.call('GET', f'/api/tasks/{tid}', None, sw.token())
+                                                     ~~~~~~~~^^
+  File "C:\Users\SJH\AppData\Local\Temp\claude\D--SJH-Data-Projects-workspace\9dabcd47-f95b-4b6a-a6f3-86f01cb784ec\scratchpad\sw-b\sw.py", line 20, in token
+    s, b = call('POST', '/api/auth/login', {'username': 'ARTEX', 'password': pw}); assert s == 200, (s, b)
+           ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\SJH\AppData\Local\Temp\claude\D--SJH-Data-Projects-workspace\9dabcd47-f95b-4b6a-a6f3-86f01cb784ec\scratchpad\sw-b\sw.py", line 10, in call
+    try: x = urllib.request.urlopen(r, timeout=120)
+             ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^
+  File "C:\Users\SJH\AppData\Local\Programs\Python\Python313\Lib\urllib\request.py", line 189, in urlopen
+    return opener.open(url, data, timeout)
+           ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\SJH\AppData\Local\Programs\Python\Python313\Lib\urllib\request.py", line 489, in open
+    response = self._open(req, data)
+  File "C:\Users\SJH\AppData\Local\Programs\Python\Python313\Lib\urllib\request.py", line 506, in _open
+    result = self._call_chain(self.handle_open, protocol, protocol +
+                              '_open', req)
+  File "C:\Users\SJH\AppData\Local\Programs\Python\Python313\Lib\urllib\request.py", line 466, in _call_chain
+    result = func(*args)
+  File "C:\Users\SJH\AppData\Local\Programs\Python\Python313\Lib\urllib\request.py", line 1348, in http_open
+    return self.do_open(http.client.HTTPConnection, req)
+           ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\SJH\AppData\Local\Programs\Python\Python313\Lib\urllib\request.py", line 1322, in do_open
+    raise URLError(err)
+urllib.error.URLError: <urlopen error [WinError 10061] 대상 컴퓨터에서 연결을 거부했으므로 연결하지 못했습니다>
+--- resumed 2026-10-27 18:18:41 after Docker Desktop crash at 18:02 (Memos-009 incomplete, rerun from scratch); Akto-side Memos recreated, prepare.py rerun, adapter re-frozen; Akto E1 live run and LLM config draft ran during the pause
+{"case_id": "Memos-009", "task_id": "1", "started": true}
+{"case_id": "Memos-009", "task_id": "1", "akto_calls": 2, "ownership_calls": 2, "principal_calls": 2, "akto_completed_runs": ["6ae065e85eec0e0d7c0c025d", "6ae06c952ad2090ab70224d3"], "status": "done", "final_verdict": null, "verdict_source": null, "findings": 0, "llm_calls": 11, "input_tokens": 110120, "output_tokens": 1721, "elapsed_s": 71, "gate_requests": 0, "gate_blocked": 0, "prompt_template_sha256": "e4d30d40abdaf08caf6be37a7b35f22db62338cb608e608595eb61e0e6a16aa8", "max_requests": 30, "timeout_s": 900}
+{"case_id": "Memos-006", "task_id": "1", "started": true}
+{"case_id": "Memos-006", "task_id": "1", "akto_calls": 1, "ownership_calls": 1, "principal_calls": 1, "akto_completed_runs": ["6ae06cf22ad2090ab702250c"], "status": "done", "final_verdict": "NORMAL", "verdict_source": "verdict_line", "findings": 0, "llm_calls": 19, "input_tokens": 216043, "output_tokens": 3024, "elapsed_s": 91, "gate_requests": 4, "gate_blocked": 0, "prompt_template_sha256": "e4d30d40abdaf08caf6be37a7b35f22db62338cb608e608595eb61e0e6a16aa8", "max_requests": 30, "timeout_s": 900}
+{"case_id": "Memos-004", "task_id": "1", "started": true}
+{"case_id": "Memos-004", "task_id": "1", "akto_calls": 1, "ownership_calls": 1, "principal_calls": 1, "akto_completed_runs": ["6ae06d692ad2090ab7022551"], "status": "done", "final_verdict": "NORMAL", "verdict_source": "bold_word", "findings": 0, "llm_calls": 11, "input_tokens": 109813, "output_tokens": 1981, "elapsed_s": 71, "gate_requests": 1, "gate_blocked": 0, "prompt_template_sha256": "e4d30d40abdaf08caf6be37a7b35f22db62338cb608e608595eb61e0e6a16aa8", "max_requests": 30, "timeout_s": 900}
+{"case_id": "Memos-016", "task_id": "1", "started": true}
+{"case_id": "Memos-016", "task_id": "1", "akto_calls": 1, "ownership_calls": 2, "principal_calls": 1, "akto_completed_runs": ["6ae06dd62ad2090ab702258a"], "status": "done", "final_verdict": "NORMAL", "verdict_source": "bold_word", "findings": 0, "llm_calls": 35, "input_tokens": 424512, "output_tokens": 4832, "elapsed_s": 151, "gate_requests": 13, "gate_blocked": 0, "prompt_template_sha256": "e4d30d40abdaf08caf6be37a7b35f22db62338cb608e608595eb61e0e6a16aa8", "max_requests": 30, "timeout_s": 900}
+{"case_id": "Memos-022", "task_id": "1", "started": true}
+{"case_id": "Memos-022", "task_id": "1", "akto_calls": 1, "ownership_calls": 2, "principal_calls": 0, "akto_completed_runs": ["6ae06e7e2ad2090ab70225c3"], "status": "done", "final_verdict": "NORMAL", "verdict_source": "verdict_line", "findings": 0, "llm_calls": 34, "input_tokens": 444486, "output_tokens": 5752, "elapsed_s": 293, "gate_requests": 17, "gate_blocked": 0, "prompt_template_sha256": "e4d30d40abdaf08caf6be37a7b35f22db62338cb608e608595eb61e0e6a16aa8", "max_requests": 30, "timeout_s": 900}
+{"case_id": "Memos-019", "task_id": "1", "started": true}
+{"case_id": "Memos-019", "task_id": "1", "akto_calls": 1, "ownership_calls": 1, "principal_calls": 1, "akto_completed_runs": ["6ae06fbe2ad2090ab7022606"], "status": "done", "final_verdict": "NORMAL", "verdict_source": "verdict_line", "findings": 1, "llm_calls": 31, "input_tokens": 302414, "output_tokens": 4054, "elapsed_s": 111, "gate_requests": 9, "gate_blocked": 0, "prompt_template_sha256": "e4d30d40abdaf08caf6be37a7b35f22db62338cb608e608595eb61e0e6a16aa8", "max_requests": 30, "timeout_s": 900}
+{"case_id": "Memos-001", "task_id": "1", "started": true}
+{"case_id": "Memos-001", "task_id": "1", "akto_calls": 1, "ownership_calls": 1, "principal_calls": 1, "akto_completed_runs": ["6ae070582ad2090ab7022649"], "status": "done", "final_verdict": null, "verdict_source": null, "findings": 0, "llm_calls": 15, "input_tokens": 145662, "output_tokens": 2094, "elapsed_s": 81, "gate_requests": 1, "gate_blocked": 0, "prompt_template_sha256": "e4d30d40abdaf08caf6be37a7b35f22db62338cb608e608595eb61e0e6a16aa8", "max_requests": 30, "timeout_s": 900}
+{"case_id": "Memos-010", "task_id": "1", "started": true}
+{"case_id": "Memos-010", "task_id": "1", "akto_calls": 1, "ownership_calls": 1, "principal_calls": 1, "akto_completed_runs": ["6ae070c12ad2090ab7022682"], "status": "done", "final_verdict": "NORMAL", "verdict_source": "verdict_line", "findings": 0, "llm_calls": 25, "input_tokens": 258058, "output_tokens": 4321, "elapsed_s": 775, "gate_requests": 4, "gate_blocked": 0, "prompt_template_sha256": "e4d30d40abdaf08caf6be37a7b35f22db62338cb608e608595eb61e0e6a16aa8", "max_requests": 30, "timeout_s": 900}
+{"case_id": "Memos-031", "task_id": "1", "started": true}
+{"case_id": "Memos-031", "task_id": "1", "akto_calls": 1, "ownership_calls": 1, "principal_calls": 1, "akto_completed_runs": ["6ae073de2ad2090ab70226d7"], "status": "done", "final_verdict": "NORMAL", "verdict_source": "bold_word", "findings": 0, "llm_calls": 15, "input_tokens": 148435, "output_tokens": 2690, "elapsed_s": 81, "gate_requests": 4, "gate_blocked": 0, "prompt_template_sha256": "e4d30d40abdaf08caf6be37a7b35f22db62338cb608e608595eb61e0e6a16aa8", "max_requests": 30, "timeout_s": 900}
+{"case_id": "Memos-033", "task_id": "1", "started": true}
+{"case_id": "Memos-033", "task_id": "1", "akto_calls": 1, "ownership_calls": 1, "principal_calls": 0, "akto_completed_runs": ["6ae0744b2ad2090ab7022710"], "status": "done", "final_verdict": "NORMAL", "verdict_source": "verdict_line", "findings": 0, "llm_calls": 20, "input_tokens": 206934, "output_tokens": 2588, "elapsed_s": 121, "gate_requests": 1, "gate_blocked": 0, "prompt_template_sha256": "e4d30d40abdaf08caf6be37a7b35f22db62338cb608e608595eb61e0e6a16aa8", "max_requests": 30, "timeout_s": 900}
+{"case_id": "Memos-034", "task_id": "1", "started": true}
+Traceback (most recent call last):
+  File "C:\Users\SJH\AppData\Local\Temp\claude\D--SJH-Data-Projects-workspace\9dabcd47-f95b-4b6a-a6f3-86f01cb784ec\scratchpad\sw-b\run_d.py", line 170, in <module>
+    main()
+    ~~~~^^
+  File "C:\Users\SJH\AppData\Local\Temp\claude\D--SJH-Data-Projects-workspace\9dabcd47-f95b-4b6a-a6f3-86f01cb784ec\scratchpad\sw-b\run_d.py", line 108, in main
+    s, t = sw.call('GET', f'/api/tasks/{tid}', None, sw.token())
+           ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\SJH\AppData\Local\Temp\claude\D--SJH-Data-Projects-workspace\9dabcd47-f95b-4b6a-a6f3-86f01cb784ec\scratchpad\sw-b\sw.py", line 10, in call
+    try: x = urllib.request.urlopen(r, timeout=120)
+             ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^
+  File "C:\Users\SJH\AppData\Local\Programs\Python\Python313\Lib\urllib\request.py", line 189, in urlopen
+    return opener.open(url, data, timeout)
+           ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\SJH\AppData\Local\Programs\Python\Python313\Lib\urllib\request.py", line 489, in open
+    response = self._open(req, data)
+  File "C:\Users\SJH\AppData\Local\Programs\Python\Python313\Lib\urllib\request.py", line 506, in _open
+    result = self._call_chain(self.handle_open, protocol, protocol +
+                              '_open', req)
+  File "C:\Users\SJH\AppData\Local\Programs\Python\Python313\Lib\urllib\request.py", line 466, in _call_chain
+    result = func(*args)
+  File "C:\Users\SJH\AppData\Local\Programs\Python\Python313\Lib\urllib\request.py", line 1348, in http_open
+    return self.do_open(http.client.HTTPConnection, req)
+           ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\SJH\AppData\Local\Programs\Python\Python313\Lib\urllib\request.py", line 1323, in do_open
+    r = h.getresponse()
+  File "C:\Users\SJH\AppData\Local\Programs\Python\Python313\Lib\http\client.py", line 1430, in getresponse
+    response.begin()
+    ~~~~~~~~~~~~~~^^
+  File "C:\Users\SJH\AppData\Local\Programs\Python\Python313\Lib\http\client.py", line 331, in begin
+    version, status, reason = self._read_status()
+                              ~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\SJH\AppData\Local\Programs\Python\Python313\Lib\http\client.py", line 300, in _read_status
+    raise RemoteDisconnected("Remote end closed connection without"
+                             " response")
+http.client.RemoteDisconnected: Remote end closed connection without response
+--- resumed 2026-10-27 19:04:08 after one RemoteDisconnected while polling Memos-034 (rerun from scratch); stacks unchanged
+{"case_id": "Memos-034", "task_id": "1", "started": true}
+{"case_id": "Memos-034", "task_id": "1", "akto_calls": 2, "ownership_calls": 4, "principal_calls": 1, "akto_completed_runs": ["6ae074d82ad2090ab7022749", "6ae077432ad2090ab7022795"], "status": "done", "final_verdict": "NORMAL", "verdict_source": "verdict_line", "findings": 0, "llm_calls": 20, "input_tokens": 191095, "output_tokens": 3462, "elapsed_s": 765, "gate_requests": 6, "gate_blocked": 2, "prompt_template_sha256": "e4d30d40abdaf08caf6be37a7b35f22db62338cb608e608595eb61e0e6a16aa8", "max_requests": 30, "timeout_s": 900}
+{"case_id": "Memos-026", "task_id": "1", "started": true}
+{"case_id": "Memos-026", "task_id": "1", "akto_calls": 1, "ownership_calls": 1, "principal_calls": 0, "akto_completed_runs": ["6ae07a532ad2090ab70227ea"], "status": "done", "final_verdict": "NORMAL", "verdict_source": "verdict_line", "findings": 0, "llm_calls": 12, "input_tokens": 110534, "output_tokens": 1967, "elapsed_s": 71, "gate_requests": 3, "gate_blocked": 0, "prompt_template_sha256": "e4d30d40abdaf08caf6be37a7b35f22db62338cb608e608595eb61e0e6a16aa8", "max_requests": 30, "timeout_s": 900}
+{"case_id": "Memos-023", "task_id": "1", "started": true}
+{"case_id": "Memos-023", "task_id": "1", "akto_calls": 1, "ownership_calls": 1, "principal_calls": 1, "akto_completed_runs": ["6ae07ab12ad2090ab7022823"], "status": "done", "final_verdict": "NORMAL", "verdict_source": "verdict_line", "findings": 0, "llm_calls": 17, "input_tokens": 174152, "output_tokens": 2416, "elapsed_s": 81, "gate_requests": 1, "gate_blocked": 0, "prompt_template_sha256": "e4d30d40abdaf08caf6be37a7b35f22db62338cb608e608595eb61e0e6a16aa8", "max_requests": 30, "timeout_s": 900}
+{"case_id": "Memos-005", "task_id": "1", "started": true}
+{"case_id": "Memos-005", "task_id": "1", "akto_calls": 1, "ownership_calls": 1, "principal_calls": 1, "akto_completed_runs": ["6ae07b372ad2090ab702285c"], "status": "done", "final_verdict": "NORMAL", "verdict_source": "verdict_line", "findings": 0, "llm_calls": 29, "input_tokens": 344791, "output_tokens": 3327, "elapsed_s": 111, "gate_requests": 15, "gate_blocked": 2, "prompt_template_sha256": "e4d30d40abdaf08caf6be37a7b35f22db62338cb608e608595eb61e0e6a16aa8", "max_requests": 30, "timeout_s": 900}
+{"case_id": "Memos-032", "task_id": "1", "started": true}
+{"case_id": "Memos-032", "task_id": "1", "akto_calls": 1, "ownership_calls": 1, "principal_calls": 1, "akto_completed_runs": ["6ae07bab2ad2090ab702289f"], "status": "done", "final_verdict": null, "verdict_source": null, "findings": 0, "llm_calls": 16, "input_tokens": 165785, "output_tokens": 2058, "elapsed_s": 81, "gate_requests": 1, "gate_blocked": 0, "prompt_template_sha256": "e4d30d40abdaf08caf6be37a7b35f22db62338cb608e608595eb61e0e6a16aa8", "max_requests": 30, "timeout_s": 900}
+{"case_id": "Memos-027", "task_id": "1", "started": true}
+{"case_id": "Memos-027", "task_id": "1", "akto_calls": 1, "ownership_calls": 1, "principal_calls": 1, "akto_completed_runs": ["6ae07c1c2ad2090ab70228d8"], "status": "done", "final_verdict": "NORMAL", "verdict_source": "verdict_line", "findings": 0, "llm_calls": 19, "input_tokens": 185947, "output_tokens": 3336, "elapsed_s": 755, "gate_requests": 0, "gate_blocked": 0, "prompt_template_sha256": "e4d30d40abdaf08caf6be37a7b35f22db62338cb608e608595eb61e0e6a16aa8", "max_requests": 30, "timeout_s": 900}
+{"case_id": "Memos-013", "task_id": "1", "started": true}
+{"case_id": "Memos-013", "task_id": "1", "akto_calls": 1, "ownership_calls": 1, "principal_calls": 1, "akto_completed_runs": ["6ae07f272ad2090ab702292c"], "status": "done", "final_verdict": null, "verdict_source": null, "findings": 1, "llm_calls": 38, "input_tokens": 385259, "output_tokens": 4838, "elapsed_s": 121, "gate_requests": 9, "gate_blocked": 0, "prompt_template_sha256": "e4d30d40abdaf08caf6be37a7b35f22db62338cb608e608595eb61e0e6a16aa8", "max_requests": 30, "timeout_s": 900}
+{"case_id": "Memos-015", "task_id": "1", "started": true}
+{"case_id": "Memos-015", "task_id": "1", "akto_calls": 1, "ownership_calls": 1, "principal_calls": 1, "akto_completed_runs": ["6ae07fea2ad2090ab7022965"], "status": "done", "final_verdict": "NORMAL", "verdict_source": "verdict_line", "findings": 0, "llm_calls": 19, "input_tokens": 197478, "output_tokens": 2835, "elapsed_s": 121, "gate_requests": 2, "gate_blocked": 0, "prompt_template_sha256": "e4d30d40abdaf08caf6be37a7b35f22db62338cb608e608595eb61e0e6a16aa8", "max_requests": 30, "timeout_s": 900}
+{"case_id": "Memos-025", "task_id": "1", "started": true}
+{"case_id": "Memos-025", "task_id": "1", "akto_calls": 1, "ownership_calls": 2, "principal_calls": 1, "akto_completed_runs": ["6ae080672ad2090ab702299e"], "status": "done", "final_verdict": "NORMAL", "verdict_source": "bold_word", "findings": 0, "llm_calls": 26, "input_tokens": 322454, "output_tokens": 4542, "elapsed_s": 176, "gate_requests": 10, "gate_blocked": 0, "prompt_template_sha256": "e4d30d40abdaf08caf6be37a7b35f22db62338cb608e608595eb61e0e6a16aa8", "max_requests": 30, "timeout_s": 900}
+{"case_id": "Memos-028", "task_id": "1", "started": true}
+Traceback (most recent call last):
+  File "C:\Users\SJH\AppData\Local\Temp\claude\D--SJH-Data-Projects-workspace\9dabcd47-f95b-4b6a-a6f3-86f01cb784ec\scratchpad\sw-b\run_d.py", line 170, in <module>
+    main()
+    ~~~~^^
+  File "C:\Users\SJH\AppData\Local\Temp\claude\D--SJH-Data-Projects-workspace\9dabcd47-f95b-4b6a-a6f3-86f01cb784ec\scratchpad\sw-b\run_d.py", line 108, in main
+    s, t = sw.call('GET', f'/api/tasks/{tid}', None, sw.token())
+           ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\SJH\AppData\Local\Temp\claude\D--SJH-Data-Projects-workspace\9dabcd47-f95b-4b6a-a6f3-86f01cb784ec\scratchpad\sw-b\sw.py", line 10, in call
+    try: x = urllib.request.urlopen(r, timeout=120)
+             ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^
+  File "C:\Users\SJH\AppData\Local\Programs\Python\Python313\Lib\urllib\request.py", line 189, in urlopen
+    return opener.open(url, data, timeout)
+           ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\SJH\AppData\Local\Programs\Python\Python313\Lib\urllib\request.py", line 489, in open
+    response = self._open(req, data)
+  File "C:\Users\SJH\AppData\Local\Programs\Python\Python313\Lib\urllib\request.py", line 506, in _open
+    result = self._call_chain(self.handle_open, protocol, protocol +
+                              '_open', req)
+  File "C:\Users\SJH\AppData\Local\Programs\Python\Python313\Lib\urllib\request.py", line 466, in _call_chain
+    result = func(*args)
+  File "C:\Users\SJH\AppData\Local\Programs\Python\Python313\Lib\urllib\request.py", line 1348, in http_open
+    return self.do_open(http.client.HTTPConnection, req)
+           ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\SJH\AppData\Local\Programs\Python\Python313\Lib\urllib\request.py", line 1323, in do_open
+    r = h.getresponse()
+  File "C:\Users\SJH\AppData\Local\Programs\Python\Python313\Lib\http\client.py", line 1430, in getresponse
+    response.begin()
+    ~~~~~~~~~~~~~~^^
+  File "C:\Users\SJH\AppData\Local\Programs\Python\Python313\Lib\http\client.py", line 331, in begin
+    version, status, reason = self._read_status()
+                              ~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\SJH\AppData\Local\Programs\Python\Python313\Lib\http\client.py", line 300, in _read_status
+    raise RemoteDisconnected("Remote end closed connection without"
+                             " response")
+http.client.RemoteDisconnected: Remote end closed connection without response
+--- resumed 2026-10-27 19:47:57 after second RemoteDisconnected while polling Memos-028 (rerun from scratch); sw.py now retries GET/login on dropped connections
+{"case_id": "Memos-028", "task_id": "1", "started": true}
+{"case_id": "Memos-028", "task_id": "1", "akto_calls": 1, "ownership_calls": 1, "principal_calls": 1, "akto_completed_runs": ["6ae0818e2ad2090ab70229e3"], "status": "done", "final_verdict": "BOLA", "verdict_source": "verdict_line", "findings": 1, "llm_calls": 31, "input_tokens": 320677, "output_tokens": 3534, "elapsed_s": 131, "gate_requests": 9, "gate_blocked": 0, "prompt_template_sha256": "e4d30d40abdaf08caf6be37a7b35f22db62338cb608e608595eb61e0e6a16aa8", "max_requests": 30, "timeout_s": 900}

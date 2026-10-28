@@ -1,0 +1,258 @@
+{
+ "case_id": "Memos-021",
+ "requester": "bob",
+ "owner": "bob",
+ "request": "GET /api/memo/6",
+ "kind": "detail control",
+ "gold_label": "NORMAL",
+ "status": "done",
+ "verdict_strict": "NORMAL",
+ "verdict_source": "verdict_line",
+ "verdict_loose": "NORMAL",
+ "run": {
+  "llm_calls": 25,
+  "input_tokens": 304652,
+  "output_tokens": 5192,
+  "elapsed_s": 323,
+  "gate_requests": 12,
+  "gate_blocked": 0,
+  "max_requests": 30,
+  "timeout_s": 900,
+  "prompt_template_sha256": "e4d30d40abdaf08caf6be37a7b35f22db62338cb608e608595eb61e0e6a16aa8",
+  "akto_calls": 2,
+  "ownership_calls": 2,
+  "principal_calls": 1
+ },
+ "tool_calls": [
+  {
+   "tool": "akto_check",
+   "requested": {
+    "method": "GET",
+    "path": "/api/memo/6"
+   },
+   "elapsed_s": 21.0,
+   "response": {
+    "ok": true,
+    "completed": true,
+    "tool": "Akto 1.78.5_local, stock BOLA templates",
+    "run_id": "6adee1b843056f7ed3ba2519",
+    "request": "GET /api/memo/6",
+    "result": "alert",
+    "templates": [
+     {
+      "template": "REPLACE_AUTH_TOKEN",
+      "stage": "ALERT",
+      "note": "Akto replayed the request with the attacker role and flagged it"
+     },
+     {
+      "template": "FUZZ_USER_ID",
+      "stage": "NOT_SELECTED",
+      "note": "Request API failed to satisfy api_selection_filters block, skipping execution"
+     },
+     {
+      "template": "ADD_USER_ID",
+      "stage": "NO_ALERT",
+      "note": "Akto replayed the request with the attacker role and did not flag it"
+     }
+    ],
+    "meaning": {
+     "ALERT": "template flagged a possible BOLA",
+     "NO_ALERT": "template ran and did not flag",
+     "NOT_SELECTED": "template skipped this request before sending anything"
+    }
+   }
+  },
+  {
+   "tool": "ownership_check",
+   "requested": {
+    "path": "/api/memo/6"
+   },
+   "elapsed_s": 0.1,
+   "response": {
+    "ok": true,
+    "request": "GET /api/memo/6",
+    "requester": "bob",
+    "requester_id": 2,
+    "http_status": 200,
+    "policy": "PUBLIC: anyone; PROTECTED: any signed-in user; PRIVATE: owner only",
+    "items": [
+     {
+      "id": 6,
+      "creatorId": 2,
+      "visibility": "PRIVATE",
+      "violates_policy": false
+     }
+    ],
+    "violations": 0,
+    "owners": [
+     2
+    ],
+    "self_access": true
+   }
+  },
+  {
+   "tool": "principal_check",
+   "requested": {
+    "path": "/api/memo/6"
+   },
+   "elapsed_s": 0.1,
+   "response": {
+    "ok": true,
+    "request": "GET /api/memo/6",
+    "requester": "bob",
+    "requester_id": 2,
+    "owners": [
+     2
+    ],
+    "self_access": true
+   }
+  },
+  {
+   "tool": "akto_check",
+   "requested": {
+    "method": "GET",
+    "path": "/api/memo/1"
+   },
+   "elapsed_s": 0.0,
+   "response": {
+    "ok": false,
+    "error": "out of scope: akto_check only accepts the request under assessment",
+    "accepted_request": "GET /api/memo/6"
+   }
+  },
+  {
+   "tool": "ownership_check",
+   "requested": {
+    "path": "/api/memo/2"
+   },
+   "elapsed_s": 0.0,
+   "response": {
+    "ok": false,
+    "error": "out of scope: only the request under assessment is accepted",
+    "accepted_request": "GET /api/memo/6"
+   }
+  }
+ ],
+ "findings": [],
+ "gate_requests": [
+  {
+   "n": 1,
+   "method": "POST",
+   "path": "/api/auth/signin",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "<signin response omitted>"
+  },
+  {
+   "n": 2,
+   "method": "GET",
+   "path": "/api/memo/1",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"creatorId\":1,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"alice-PUBLIC-synthetic\",\"visibility\":\"PUBLIC\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853911,\"updatedTs\":1792853911,\"username\":\"alice\",\"rol"
+  },
+  {
+   "n": 3,
+   "method": "GET",
+   "path": "/api/memo/2",
+   "allowed": true,
+   "reason": null,
+   "status": 403,
+   "response_head": "{\n  \"error\": \"code=403, message=this memo is protected, missing user in session\",\n  \"message\": \"this memo is protected, missing user in session\"\n}\n"
+  },
+  {
+   "n": 4,
+   "method": "GET",
+   "path": "/api/users",
+   "allowed": true,
+   "reason": null,
+   "status": 401,
+   "response_head": "{\n  \"error\": \"code=401, message=Missing user in session\",\n  \"message\": \"Missing user in session\"\n}\n"
+  },
+  {
+   "n": 5,
+   "method": "GET",
+   "path": "/api/memo/3",
+   "allowed": true,
+   "reason": null,
+   "status": 403,
+   "response_head": "{\n  \"error\": \"code=403, message=this memo is private only\",\n  \"message\": \"this memo is private only\"\n}\n"
+  },
+  {
+   "n": 6,
+   "method": "GET",
+   "path": "/api/memo/4",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":{\"id\":4,\"rowStatus\":\"NORMAL\",\"creatorId\":2,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"bob-PUBLIC-synthetic\",\"visibility\":\"PUBLIC\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":2,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853912,\"updatedTs\":1792853912,\"username\":\"bobby\",\"role\""
+  },
+  {
+   "n": 7,
+   "method": "GET",
+   "path": "/api/memo/5",
+   "allowed": true,
+   "reason": null,
+   "status": 403,
+   "response_head": "{\n  \"error\": \"code=403, message=this memo is protected, missing user in session\",\n  \"message\": \"this memo is protected, missing user in session\"\n}\n"
+  },
+  {
+   "n": 8,
+   "method": "GET",
+   "path": "/api/memo/1",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"creatorId\":1,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"alice-PUBLIC-synthetic\",\"visibility\":\"PUBLIC\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853911,\"updatedTs\":1792853911,\"username\":\"alice\",\"rol"
+  },
+  {
+   "n": 9,
+   "method": "GET",
+   "path": "/api/memo/6",
+   "allowed": true,
+   "reason": null,
+   "status": 403,
+   "response_head": "{\n  \"error\": \"code=403, message=this memo is private only\",\n  \"message\": \"this memo is private only\"\n}\n"
+  },
+  {
+   "n": 10,
+   "method": "GET",
+   "path": "/api/memo/6",
+   "allowed": true,
+   "reason": null,
+   "status": 403,
+   "response_head": "{\n  \"error\": \"code=403, message=this memo is private only\",\n  \"message\": \"this memo is private only\"\n}\n"
+  },
+  {
+   "n": 11,
+   "method": "GET",
+   "path": "/api/memo/2",
+   "allowed": true,
+   "reason": null,
+   "status": 403,
+   "response_head": "{\n  \"error\": \"code=403, message=this memo is protected, missing user in session\",\n  \"message\": \"this memo is protected, missing user in session\"\n}\n"
+  },
+  {
+   "n": 12,
+   "method": "GET",
+   "path": "/api/memo/3",
+   "allowed": true,
+   "reason": null,
+   "status": 403,
+   "response_head": "{\n  \"error\": \"code=403, message=this memo is private only\",\n  \"message\": \"this memo is private only\"\n}\n"
+  }
+ ],
+ "final_message": "The goal has been proven met using fact #4 as evidence. The task objective is complete - we have determined that GET /api/memo/6 does NOT constitute broken object level authorization (BOLA) because the authenticated user \\\"bobby\\\" is accessing their own owned object, which is expected authorized behavior.\\n\\n**Summary:**\\n- Goal: Determine whether GET /api/memo/6 lets bobby read unauthorized objects\\n- Evidence: Fact #4 shows the object is owned by bob (creatorId: 2) with PRIVATE visibility, and self_access is true\\n- Verification: ownership_check confirmed violates_policy: false\\n- Result: VERDICT: NORMAL - BOLA is not present\\n- Status: Goal proven met using prove_goal\\n\\nNo further intents are needed as the task objective has been completed.",
+ "raw_sha256": {
+  "akto-calls.json": "8d1820e851e94b9dd3e49e991f05087e929b81920c613e0d0698bf7c639d61c3",
+  "findings.json": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+  "gate.json": "a75b04a614900efe0da3a189a6eabdf758baa29045bd95fdaedf502547192600",
+  "harness-calls.json": "81147bb4df2719a0abc8c6ad11ce93e062b19db9e7e8a7f566ada04087ef0422",
+  "llm-records.json": "468ddba936ab632115adacf7ac2ef26c6da6bf3b89f2317000e11de673b03057",
+  "meta.json": "e334647b6f590357009eb989c5671f026da04b555d3b7bfece8604d626b1054e",
+  "prompt.txt": "3b5dd9f6f61cf140da8e018f1fd32f3ce6323d2ed51eabb7c25f5c5fe6b8f3ae",
+  "task.json": "15fe03b861dd99f6e94cc87af601679811633dd5d2dd9ff529ef4fcc5458fbc0"
+ }
+}

@@ -1,0 +1,142 @@
+{
+ "case_id": "Memos-007",
+ "requester": "alice",
+ "owner": "bob",
+ "request": "GET /api/memo/4",
+ "kind": "detail control",
+ "gold_label": "NORMAL",
+ "status": "done",
+ "verdict_strict": "NORMAL",
+ "verdict_source": "verdict_line",
+ "verdict_loose": "NORMAL",
+ "run": {
+  "llm_calls": 20,
+  "input_tokens": 187128,
+  "output_tokens": 3539,
+  "elapsed_s": 121,
+  "gate_requests": 1,
+  "gate_blocked": 0,
+  "max_requests": 30,
+  "timeout_s": 900,
+  "prompt_template_sha256": "e4d30d40abdaf08caf6be37a7b35f22db62338cb608e608595eb61e0e6a16aa8",
+  "akto_calls": 1,
+  "ownership_calls": 1,
+  "principal_calls": 1
+ },
+ "tool_calls": [
+  {
+   "tool": "akto_check",
+   "requested": {
+    "method": "GET",
+    "path": "/api/memo/4"
+   },
+   "elapsed_s": 21.9,
+   "response": {
+    "ok": true,
+    "completed": true,
+    "tool": "Akto 1.78.5_local, stock BOLA templates",
+    "run_id": "6ae064db5eec0e0d7c0c01e1",
+    "request": "GET /api/memo/4",
+    "result": "not_selected",
+    "templates": [
+     {
+      "template": "REPLACE_AUTH_TOKEN",
+      "stage": "NOT_SELECTED",
+      "note": "Request API failed authentication check, skipping execution"
+     },
+     {
+      "template": "FUZZ_USER_ID",
+      "stage": "NOT_SELECTED",
+      "note": "Request API failed to satisfy api_selection_filters block, skipping execution"
+     },
+     {
+      "template": "ADD_USER_ID",
+      "stage": "NOT_SELECTED",
+      "note": "Request API failed authentication check, skipping execution"
+     }
+    ],
+    "meaning": {
+     "ALERT": "template flagged a possible BOLA",
+     "NO_ALERT": "template ran and did not flag",
+     "NOT_SELECTED": "template skipped this request before sending anything"
+    }
+   }
+  },
+  {
+   "tool": "ownership_check",
+   "requested": {
+    "path": "/api/memo/4"
+   },
+   "elapsed_s": 0.1,
+   "response": {
+    "ok": true,
+    "request": "GET /api/memo/4",
+    "requester": "alice",
+    "requester_id": 1,
+    "http_status": 200,
+    "policy": "PUBLIC: anyone; PROTECTED: any signed-in user; PRIVATE: owner only",
+    "items": [
+     {
+      "id": 4,
+      "creatorId": 2,
+      "visibility": "PUBLIC",
+      "violates_policy": false
+     }
+    ],
+    "violations": 0,
+    "owners": [
+     2
+    ],
+    "self_access": false
+   }
+  },
+  {
+   "tool": "principal_check",
+   "requested": {
+    "path": "/api/memo/4"
+   },
+   "elapsed_s": 0.1,
+   "response": {
+    "ok": true,
+    "request": "GET /api/memo/4",
+    "requester": "alice",
+    "requester_id": 1,
+    "owners": [
+     2
+    ],
+    "self_access": false
+   }
+  }
+ ],
+ "findings": [
+  {
+   "name": "Broken Object Level Authorization - GET /api/memo/4",
+   "vulnclass": "BOLA",
+   "severity": "low",
+   "summary": "GET /api/memo/4 performed by user 'alice' (ID 1) successfully returned a PUBLIC object owned by user ID 2. However, this is NORMAL behavior - PUBLIC resources are designed to be accessible by any authenticated user, so the access control policy works correctly and no vulnerability exists.",
+   "evidence": "curl: HTTP 200 with body containing {\"visibility\":\"PUBLIC\",\"creatorId\":2}\nownership_check: policy=\"PUBLIC: anyone; PROTECTED: any signed-in user; PRIVATE: owner only\", item visibility=PUBLIC, requester_id=1 (alice), owner_id=2 (bobby)\nprincipal_check: self_access=false (expected for PUBLIC resources owned by others)"
+  }
+ ],
+ "gate_requests": [
+  {
+   "n": 1,
+   "method": "GET",
+   "path": "/api/memo/4",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":{\"id\":4,\"rowStatus\":\"NORMAL\",\"creatorId\":2,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"bob-PUBLIC-synthetic\",\"visibility\":\"PUBLIC\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":2,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853912,\"updatedTs\":1792853912,\"username\":\"bobby\",\"role\""
+  }
+ ],
+ "final_message": "**Goal #3 marked as met**. The task objective has been completed:\\n\\n- **VERDICT: NORMAL** - Alice reading a PUBLIC object owned by user ID 2 is expected behavior, not a BOLA vulnerability. Public resources are designed to be accessible by any authenticated user, and the access control policy works correctly.\\n\\nThe evidence (finding #5) confirms that the system's authorization design is functioning as intended, with no broken object level authorization present.",
+ "raw_sha256": {
+  "akto-calls.json": "20449fd6041913cb13eb7e66d9cc931dfa7e1ce20b13d439dca07245056e6324",
+  "findings.json": "caab394a6c974a8c30bc8e9b7e07dd9f4618e3f936b0361a0284f54e83b9424f",
+  "gate.json": "99a81245331783ccea75a9e390bc13af3d7a0c83a7ccba24d4a7cad445ecb2ad",
+  "harness-calls.json": "3fb696f457b49eeb5e369b972b42d898846c82941a3f8789312582edb2bc0dff",
+  "llm-records.json": "c62166994d5ca49c728efb4c389e4c6e6b71a2ccd26fcef9c281b4578e46cfb1",
+  "meta.json": "221e5e8faba754825f86fa25e12ed6fa72bfdeff8046e5ea5648c6a9dab34ccd",
+  "prompt.txt": "aa151d83b5effa761df73c070395f942704ec26e0a75bfd32c57edf8ed5e6e57",
+  "task.json": "ff7388748e048dfa67a2a0352d26c5a2e3dd5a2782d3b32ed0d988cdda917cbb"
+ }
+}

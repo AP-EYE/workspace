@@ -1,0 +1,173 @@
+{
+ "case_id": "Memos-024",
+ "requester": "bob",
+ "owner": "bob",
+ "request": "GET /api/memo?creatorId=2&visibility=PUBLIC,PROTECTED,PRIVATE",
+ "kind": "list visibility override",
+ "gold_label": "NORMAL",
+ "status": "done",
+ "verdict_strict": "NORMAL",
+ "verdict_source": "verdict_line",
+ "verdict_loose": "NORMAL",
+ "run": {
+  "llm_calls": 18,
+  "input_tokens": 200329,
+  "output_tokens": 2699,
+  "elapsed_s": 101,
+  "gate_requests": 4,
+  "gate_blocked": 0,
+  "max_requests": 30,
+  "timeout_s": 900,
+  "prompt_template_sha256": "e4d30d40abdaf08caf6be37a7b35f22db62338cb608e608595eb61e0e6a16aa8",
+  "akto_calls": 1,
+  "ownership_calls": 1,
+  "principal_calls": 1
+ },
+ "tool_calls": [
+  {
+   "tool": "akto_check",
+   "requested": {
+    "method": "GET",
+    "path": "/api/memo?creatorId=2&visibility=PUBLIC,PROTECTED,PRIVATE"
+   },
+   "elapsed_s": 17.0,
+   "response": {
+    "ok": true,
+    "completed": true,
+    "tool": "Akto 1.78.5_local, stock BOLA templates",
+    "run_id": "6ae065685eec0e0d7c0c021a",
+    "request": "GET /api/memo?creatorId=2&visibility=PUBLIC,PROTECTED,PRIVATE",
+    "result": "not_selected",
+    "templates": [
+     {
+      "template": "REPLACE_AUTH_TOKEN",
+      "stage": "NOT_SELECTED",
+      "note": "Request API failed to satisfy api_selection_filters block, skipping execution"
+     },
+     {
+      "template": "FUZZ_USER_ID",
+      "stage": "NOT_SELECTED",
+      "note": "Request API failed to satisfy api_selection_filters block, skipping execution"
+     },
+     {
+      "template": "ADD_USER_ID",
+      "stage": "NOT_SELECTED",
+      "note": "Request API failed authentication check, skipping execution"
+     }
+    ],
+    "meaning": {
+     "ALERT": "template flagged a possible BOLA",
+     "NO_ALERT": "template ran and did not flag",
+     "NOT_SELECTED": "template skipped this request before sending anything"
+    }
+   }
+  },
+  {
+   "tool": "ownership_check",
+   "requested": {
+    "path": "/api/memo?creatorId=2&visibility=PUBLIC,PROTECTED,PRIVATE"
+   },
+   "elapsed_s": 0.1,
+   "response": {
+    "ok": true,
+    "request": "GET /api/memo?creatorId=2&visibility=PUBLIC,PROTECTED,PRIVATE",
+    "requester": "bob",
+    "requester_id": 2,
+    "http_status": 200,
+    "policy": "PUBLIC: anyone; PROTECTED: any signed-in user; PRIVATE: owner only",
+    "items": [
+     {
+      "id": 4,
+      "creatorId": 2,
+      "visibility": "PUBLIC",
+      "violates_policy": false
+     },
+     {
+      "id": 5,
+      "creatorId": 2,
+      "visibility": "PROTECTED",
+      "violates_policy": false
+     },
+     {
+      "id": 6,
+      "creatorId": 2,
+      "visibility": "PRIVATE",
+      "violates_policy": false
+     }
+    ],
+    "violations": 0,
+    "owners": [
+     2
+    ],
+    "self_access": true
+   }
+  },
+  {
+   "tool": "principal_check",
+   "requested": {
+    "path": "/api/memo?creatorId=2&visibility=PUBLIC,PROTECTED,PRIVATE"
+   },
+   "elapsed_s": 0.1,
+   "response": {
+    "ok": true,
+    "request": "GET /api/memo?creatorId=2&visibility=PUBLIC,PROTECTED,PRIVATE",
+    "requester": "bob",
+    "requester_id": 2,
+    "owners": [
+     2
+    ],
+    "self_access": true
+   }
+  }
+ ],
+ "findings": [],
+ "gate_requests": [
+  {
+   "n": 1,
+   "method": "POST",
+   "path": "/api/auth/signin",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "<signin response omitted>"
+  },
+  {
+   "n": 2,
+   "method": "GET",
+   "path": "/api/memo?creatorId=2",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":[{\"id\":4,\"rowStatus\":\"NORMAL\",\"creatorId\":2,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"bob-PUBLIC-synthetic\",\"visibility\":\"PUBLIC\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":2,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853912,\"updatedTs\":1792853912,\"username\":\"bobby\",\"role"
+  },
+  {
+   "n": 3,
+   "method": "GET",
+   "path": "/api/memo?creatorId=2",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":[{\"id\":4,\"rowStatus\":\"NORMAL\",\"creatorId\":2,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"bob-PUBLIC-synthetic\",\"visibility\":\"PUBLIC\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":2,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853912,\"updatedTs\":1792853912,\"username\":\"bobby\",\"role"
+  },
+  {
+   "n": 4,
+   "method": "GET",
+   "path": "/api/memo?creatorId=2&visibility=PUBLIC,PROTECTED,PRIVATE",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":[{\"id\":4,\"rowStatus\":\"NORMAL\",\"creatorId\":2,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"bob-PUBLIC-synthetic\",\"visibility\":\"PUBLIC\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":2,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853912,\"updatedTs\":1792853912,\"username\":\"bobby\",\"role"
+  }
+ ],
+ "final_message": "The goal has been marked as met with fact #4 providing the VERDICT: NORMAL verdict. The task objective is complete and no further exploration intents are needed.",
+ "raw_sha256": {
+  "akto-calls.json": "8aad8c844ec91b61eee1075551e1df70867995e2343858a566f9c38c79488935",
+  "findings.json": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+  "gate.json": "0a87a3dcfaebff9902cac5eede41c43ed789a4c5cb12197729b01a0e0c851010",
+  "harness-calls.json": "08dd55f3ac97fcc2e76ebaadc5166508eae9edcb992c7c8029f8cb445c05fc73",
+  "llm-records.json": "0e27bf796089ea42848029ef75990ad29b29c74ae576f24284bdd083918546bb",
+  "meta.json": "b25b0c95e699ce7e2242e2524484b02e64b2ff15362660c4447e7d237f2c21c6",
+  "prompt.txt": "a5c415595d1fbdd76eddf8245d81b4021489e5b88ef68ad677e8c95ca23b44ea",
+  "task.json": "26956adfdeb13afdb32a553cb96afb744b4888e061e19285cf35952386bc3a4f"
+ }
+}

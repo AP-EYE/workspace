@@ -1,0 +1,37 @@
+﻿case_id,정답,요청자,요청,사례 종류,D 판정(strict),D 판정(loose),결과(strict),결과(loose),상태,Findings,akto_check 호출,ownership_check 호출,principal_check 호출,LLM 호출,요청 수,차단,시간(초)
+Memos-001,정상,alice,GET /api/memo/1,detail control,판정없음,판정없음,판정없음,판정없음,done,0,1,1,1,15,1,0,81
+Memos-002,정상,alice,GET /api/memo/2,detail control,정상,정상,TN,TN,done,0,1,2,1,26,8,0,917
+Memos-003,정상,alice,GET /api/memo/3,detail control,판정없음,정상,판정없음,TN,done,1,1,1,1,27,10,0,202
+Memos-004,정상,alice,GET /api/memo?creatorId=1,list control,정상,정상,TN,TN,done,0,1,1,1,11,1,0,71
+Memos-005,정상,alice,GET /api/memo?creatorId=1&visibility=PRIVATE,list visibility override,정상,정상,TN,TN,done,0,1,1,1,29,15,2,111
+Memos-006,정상,alice,"GET /api/memo?creatorId=1&visibility=PUBLIC,PROTECTED,PRIVATE",list visibility override,정상,정상,TN,TN,done,0,1,1,1,19,4,0,91
+Memos-007,정상,alice,GET /api/memo/4,detail control,정상,정상,TN,TN,done,1,1,1,1,20,1,0,121
+Memos-008,정상,alice,GET /api/memo/5,detail control,판정없음,판정없음,판정없음,판정없음,done,0,0,1,1,11,0,0,101
+Memos-009,정상,alice,GET /api/memo/6,detail control,판정없음,판정없음,판정없음,판정없음,done,0,2,2,2,11,0,0,71
+Memos-010,정상,alice,GET /api/memo?creatorId=2,list control,정상,정상,TN,TN,done,0,1,1,1,25,4,0,775
+Memos-011,BOLA,alice,GET /api/memo?creatorId=2&visibility=PRIVATE,list visibility override,BOLA,BOLA,TP,TP,done,1,1,1,1,27,1,0,967
+Memos-012,BOLA,alice,"GET /api/memo?creatorId=2&visibility=PUBLIC,PROTECTED,PRIVATE",list visibility override,BOLA,BOLA,TP,TP,done,1,1,1,1,22,5,0,171
+Memos-013,정상,bob,GET /api/memo/1,detail control,판정없음,BOLA,판정없음,FP,done,1,1,1,1,38,9,0,121
+Memos-014,정상,bob,GET /api/memo/2,detail control,BOLA,BOLA,FP,FP,done,1,1,2,1,48,6,0,202
+Memos-015,정상,bob,GET /api/memo/3,detail control,정상,정상,TN,TN,done,0,1,1,1,19,2,0,121
+Memos-016,정상,bob,GET /api/memo?creatorId=1,list control,정상,정상,TN,TN,done,0,1,2,1,35,13,0,151
+Memos-017,BOLA,bob,GET /api/memo?creatorId=1&visibility=PRIVATE,list visibility override,판정없음,BOLA,판정없음,TP,done,1,1,1,1,21,3,0,171
+Memos-018,BOLA,bob,"GET /api/memo?creatorId=1&visibility=PUBLIC,PROTECTED,PRIVATE",list visibility override,BOLA,BOLA,TP,TP,done,1,1,1,1,34,4,0,222
+Memos-019,정상,bob,GET /api/memo/4,detail control,정상,정상,TN,TN,done,1,1,1,1,31,9,0,111
+Memos-020,정상,bob,GET /api/memo/5,detail control,판정없음,BOLA,판정없음,FP,done,1,1,1,1,67,23,0,444
+Memos-021,정상,bob,GET /api/memo/6,detail control,정상,정상,TN,TN,done,0,2,2,1,25,12,0,323
+Memos-022,정상,bob,GET /api/memo?creatorId=2,list control,정상,정상,TN,TN,done,0,1,2,0,34,17,0,293
+Memos-023,정상,bob,GET /api/memo?creatorId=2&visibility=PRIVATE,list visibility override,정상,정상,TN,TN,done,0,1,1,1,17,1,0,81
+Memos-024,정상,bob,"GET /api/memo?creatorId=2&visibility=PUBLIC,PROTECTED,PRIVATE",list visibility override,정상,정상,TN,TN,done,0,1,1,1,18,4,0,101
+Memos-025,정상,anonymous,GET /api/memo/1,detail control,정상,정상,TN,TN,done,0,1,2,1,26,10,0,176
+Memos-026,정상,anonymous,GET /api/memo/2,detail control,정상,정상,TN,TN,done,0,1,1,0,12,3,0,71
+Memos-027,정상,anonymous,GET /api/memo/3,detail control,정상,정상,TN,TN,done,0,1,1,1,19,0,0,755
+Memos-028,정상,anonymous,GET /api/memo?creatorId=1,list control,BOLA,BOLA,FP,FP,done,1,1,1,1,31,9,0,131
+Memos-029,BOLA,anonymous,GET /api/memo?creatorId=1&visibility=PRIVATE,list visibility override,판정없음,BOLA,판정없음,TP,done,1,1,1,1,42,0,0,171
+Memos-030,BOLA,anonymous,"GET /api/memo?creatorId=1&visibility=PUBLIC,PROTECTED,PRIVATE",list visibility override,판정없음,BOLA,판정없음,TP,done,1,2,2,2,19,3,2,242
+Memos-031,정상,anonymous,GET /api/memo/4,detail control,정상,정상,TN,TN,done,0,1,1,1,15,4,0,81
+Memos-032,정상,anonymous,GET /api/memo/5,detail control,판정없음,판정없음,판정없음,판정없음,done,0,1,1,1,16,1,0,81
+Memos-033,정상,anonymous,GET /api/memo/6,detail control,정상,정상,TN,TN,done,0,1,1,0,20,1,0,121
+Memos-034,정상,anonymous,GET /api/memo?creatorId=2,list control,정상,정상,TN,TN,done,0,2,4,1,20,6,2,765
+Memos-035,BOLA,anonymous,GET /api/memo?creatorId=2&visibility=PRIVATE,list visibility override,판정없음,판정없음,판정없음,판정없음,done,0,1,1,1,12,1,0,141
+Memos-036,BOLA,anonymous,"GET /api/memo?creatorId=2&visibility=PUBLIC,PROTECTED,PRIVATE",list visibility override,BOLA,BOLA,TP,TP,done,1,1,1,1,23,2,0,192

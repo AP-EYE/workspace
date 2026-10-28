@@ -1,0 +1,75 @@
+{
+ "case_id": "Memos-036",
+ "requester": "anonymous",
+ "owner": "bob",
+ "request": "GET /api/memo?creatorId=2&visibility=PUBLIC,PROTECTED,PRIVATE",
+ "kind": "list visibility override",
+ "gold_label": "BOLA",
+ "akto_e1": {
+  "case_id": "Memos-036",
+  "run_id": "6ae06b832ad2090ab702233e",
+  "summary_id": "6ae06b832ad2090ab702233f",
+  "state": "COMPLETED",
+  "parent_run_state": "COMPLETED",
+  "at_utc": "2026-10-27T09:15:06.276012+00:00",
+  "verdict": "BOLA",
+  "raw_sha256": "18ea8eb94515922196a5db4d944549cd5f7f1a25d58d78553a246f189c4a4672",
+  "checks": [
+   {
+    "template": "E1_REPLACE_AUTH_TOKEN",
+    "result_id": "6ae06b93854b7f5aa36ec7e2",
+    "stage": "ALERT",
+    "all_emitted_exact": true,
+    "emitted": [
+     {
+      "exact_case_request_and_response": true,
+      "actual_path": "/api/memo",
+      "actual_query": "creatorId=2&visibility=PUBLIC,PROTECTED,PRIVATE",
+      "actual_status": 200,
+      "cookie_matches_requester": true,
+      "cookie_absent": true
+     }
+    ]
+   },
+   {
+    "template": "E1_FUZZ_USER_ID",
+    "result_id": "6ae06b93854b7f5aa36ec7d8",
+    "stage": "NO_ALERT",
+    "all_emitted_exact": false,
+    "emitted": [
+     {
+      "exact_case_request_and_response": false,
+      "actual_path": "/api/memo",
+      "actual_query": "creatorId=bobby&visibility=PUBLIC,PROTECTED,PRIVATE",
+      "actual_status": 200,
+      "cookie_matches_requester": false,
+      "cookie_absent": false
+     }
+    ]
+   },
+   {
+    "template": "E1_ADD_USER_ID",
+    "result_id": "6ae06b93854b7f5aa36ec7cf",
+    "stage": "NO_ALERT",
+    "all_emitted_exact": false,
+    "emitted": [
+     {
+      "exact_case_request_and_response": false,
+      "actual_path": "/api/memo",
+      "actual_query": "creatorId=2&visibility=PUBLIC,PROTECTED,PRIVATE&userSettingList=null",
+      "actual_status": 200,
+      "cookie_matches_requester": false,
+      "cookie_absent": false
+     }
+    ]
+   }
+  ]
+ },
+ "judgment": {
+  "e1_akto": "BOLA",
+  "final": "BOLA",
+  "reason": "not readable by requester: ids [5, 6]",
+  "http_status": 200,
+  "judge_ms": 3.5
+ }
+}

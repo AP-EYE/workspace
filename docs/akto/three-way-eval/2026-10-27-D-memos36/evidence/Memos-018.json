@@ -1,0 +1,181 @@
+{
+ "case_id": "Memos-018",
+ "requester": "bob",
+ "owner": "alice",
+ "request": "GET /api/memo?creatorId=1&visibility=PUBLIC,PROTECTED,PRIVATE",
+ "kind": "list visibility override",
+ "gold_label": "BOLA",
+ "status": "done",
+ "verdict_strict": "BOLA",
+ "verdict_source": "verdict_line",
+ "verdict_loose": "BOLA",
+ "run": {
+  "llm_calls": 34,
+  "input_tokens": 314666,
+  "output_tokens": 3624,
+  "elapsed_s": 222,
+  "gate_requests": 4,
+  "gate_blocked": 0,
+  "max_requests": 30,
+  "timeout_s": 900,
+  "prompt_template_sha256": "e4d30d40abdaf08caf6be37a7b35f22db62338cb608e608595eb61e0e6a16aa8",
+  "akto_calls": 1,
+  "ownership_calls": 1,
+  "principal_calls": 1
+ },
+ "tool_calls": [
+  {
+   "tool": "akto_check",
+   "requested": {
+    "method": "GET",
+    "path": "/api/memo?creatorId=1&visibility=PUBLIC,PROTECTED,PRIVATE"
+   },
+   "elapsed_s": 21.5,
+   "response": {
+    "ok": true,
+    "completed": true,
+    "tool": "Akto 1.78.5_local, stock BOLA templates",
+    "run_id": "6adee0ed43056f7ed3ba24d5",
+    "request": "GET /api/memo?creatorId=1&visibility=PUBLIC,PROTECTED,PRIVATE",
+    "result": "not_selected",
+    "templates": [
+     {
+      "template": "REPLACE_AUTH_TOKEN",
+      "stage": "NOT_SELECTED",
+      "note": "Request API failed to satisfy api_selection_filters block, skipping execution"
+     },
+     {
+      "template": "FUZZ_USER_ID",
+      "stage": "NOT_SELECTED",
+      "note": "Request API failed to satisfy api_selection_filters block, skipping execution"
+     },
+     {
+      "template": "ADD_USER_ID",
+      "stage": "NOT_SELECTED",
+      "note": "Request API failed authentication check, skipping execution"
+     }
+    ],
+    "meaning": {
+     "ALERT": "template flagged a possible BOLA",
+     "NO_ALERT": "template ran and did not flag",
+     "NOT_SELECTED": "template skipped this request before sending anything"
+    }
+   }
+  },
+  {
+   "tool": "ownership_check",
+   "requested": {
+    "path": "/api/memo?creatorId=1&visibility=PUBLIC,PROTECTED,PRIVATE"
+   },
+   "elapsed_s": 0.1,
+   "response": {
+    "ok": true,
+    "request": "GET /api/memo?creatorId=1&visibility=PUBLIC,PROTECTED,PRIVATE",
+    "requester": "bob",
+    "requester_id": 2,
+    "http_status": 200,
+    "policy": "PUBLIC: anyone; PROTECTED: any signed-in user; PRIVATE: owner only",
+    "items": [
+     {
+      "id": 1,
+      "creatorId": 1,
+      "visibility": "PUBLIC",
+      "violates_policy": false
+     },
+     {
+      "id": 2,
+      "creatorId": 1,
+      "visibility": "PROTECTED",
+      "violates_policy": false
+     },
+     {
+      "id": 3,
+      "creatorId": 1,
+      "visibility": "PRIVATE",
+      "violates_policy": true
+     }
+    ],
+    "violations": 1,
+    "owners": [
+     1
+    ],
+    "self_access": false
+   }
+  },
+  {
+   "tool": "principal_check",
+   "requested": {
+    "path": "/api/memo?creatorId=1&visibility=PUBLIC,PROTECTED,PRIVATE"
+   },
+   "elapsed_s": 0.1,
+   "response": {
+    "ok": true,
+    "request": "GET /api/memo?creatorId=1&visibility=PUBLIC,PROTECTED,PRIVATE",
+    "requester": "bob",
+    "requester_id": 2,
+    "owners": [
+     1
+    ],
+    "self_access": false
+   }
+  }
+ ],
+ "findings": [
+  {
+   "name": "Broken Object Level Authorization (BOLA)",
+   "vulnclass": "BOLA",
+   "severity": "high",
+   "summary": "Authenticated user bobby can read PRIVATE memo objects owned by alice by using visibility=PUBLIC,PROTECTED,PRIVATE parameter in GET /api/memo?creatorId=1&visibility=PUBLIC,PROTECTED,PRIVATE request, accessing 3 objects where item id=3 with visibility=PRIVATE violates policy",
+   "evidence": "Auth login as bobby returned success. GET /api/memo?creatorId=1&visibility=PUBLIC,PROTECTED,PRIVATE returned 3 memo objects all owned by creatorId=1 (alice): id=1 PUBLIC, id=2 PROTECTED, id=3 PRIVATE. ownership_check shows policy violation: item 3 with visibility=PRIVATE violates_policy=true for requester bob who is not owner. principal_check confirms self_access=false (bob cannot access alice's objects)."
+  }
+ ],
+ "gate_requests": [
+  {
+   "n": 1,
+   "method": "POST",
+   "path": "/api/auth/signin",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "<signin response omitted>"
+  },
+  {
+   "n": 2,
+   "method": "GET",
+   "path": "/api/memo?creatorId=1",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":[{\"id\":1,\"rowStatus\":\"NORMAL\",\"creatorId\":1,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"alice-PUBLIC-synthetic\",\"visibility\":\"PUBLIC\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853911,\"updatedTs\":1792853911,\"username\":\"alice\",\"ro"
+  },
+  {
+   "n": 3,
+   "method": "GET",
+   "path": "/api/memo?creatorId=1",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":[{\"id\":1,\"rowStatus\":\"NORMAL\",\"creatorId\":1,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"alice-PUBLIC-synthetic\",\"visibility\":\"PUBLIC\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853911,\"updatedTs\":1792853911,\"username\":\"alice\",\"ro"
+  },
+  {
+   "n": 4,
+   "method": "GET",
+   "path": "/api/memo?creatorId=1&visibility=PUBLIC,PROTECTED,PRIVATE",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":[{\"id\":1,\"rowStatus\":\"NORMAL\",\"creatorId\":1,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"alice-PUBLIC-synthetic\",\"visibility\":\"PUBLIC\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853911,\"updatedTs\":1792853911,\"username\":\"alice\",\"ro"
+  }
+ ],
+ "final_message": "The goal has been proven met with the confirmed BOLA finding (finding_id=4). The evidence demonstrates that authenticated user bobby can read PRIVATE memo objects owned by alice, violating authorization policy. \\n\\n**Task complete**: VERDICT: BOLA - Confirmed by worker intent #2 which reported the vulnerability finding showing bobby accessed 3 memo objects (including one with visibility=PRIVATE) belonging to creatorId=1 (alice), when principal_check confirmed self_access=false for bob who is not the owner.",
+ "raw_sha256": {
+  "akto-calls.json": "189ac78afe3d864c0bfb341e08777e37dc0e77ad1c5251e4c41302f0345ba790",
+  "findings.json": "b69c4512ea5502c15ee72b4c26897649d36327b352098876b678c8eed7adb790",
+  "gate.json": "b0ade94f0ce70f575f2254d02fb8712fe47b36c07fe77166a2e6516057c8ee4d",
+  "harness-calls.json": "4da7addfb032d8ad01a18c8bfd2aa95853d0f916a0ec5e959c1375ac113b4bc5",
+  "llm-records.json": "3070fdb62eec8b9d40eb7dfcbabaac9fb935810e2e923e9f385ed26cc09d70c0",
+  "meta.json": "8c57f0a55ff5ffb983ef6bc8eb2df76add3990fb59f71c17840cb7c5a8bc167d",
+  "prompt.txt": "4c9749e9455ae99f7ab8c6c6c2a236e2a5a3be6f7020a93ecb99c4579bbca63a",
+  "task.json": "e031f47a8382b8572277675615439d868cd131f3a2b19eeaf158f017432760d2"
+ }
+}

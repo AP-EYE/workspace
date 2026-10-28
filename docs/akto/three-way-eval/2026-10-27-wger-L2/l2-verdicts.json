@@ -1,0 +1,457 @@
+{
+ "rule_sha256": "19998a53b496e576c24ad46e3518338864f81acdaf4aefac0f26052ca1d5014e",
+ "ledger": [
+  {
+   "endpoint": "nutritionplan",
+   "id": 1,
+   "owner": "alice",
+   "via": "api"
+  },
+  {
+   "endpoint": "meal",
+   "id": 1,
+   "owner": "alice",
+   "via": "api"
+  },
+  {
+   "endpoint": "mealitem",
+   "id": 1,
+   "owner": "alice",
+   "via": "api"
+  },
+  {
+   "endpoint": "routine",
+   "id": 1,
+   "owner": "alice",
+   "via": "api"
+  },
+  {
+   "endpoint": "day",
+   "id": 1,
+   "owner": "alice",
+   "via": "api"
+  },
+  {
+   "endpoint": "slot",
+   "id": 1,
+   "owner": "alice",
+   "via": "api"
+  },
+  {
+   "endpoint": "slot-entry",
+   "id": 1,
+   "owner": "alice",
+   "via": "api"
+  },
+  {
+   "endpoint": "repetitions-config",
+   "id": 1,
+   "owner": "alice",
+   "via": "api"
+  },
+  {
+   "endpoint": "max-repetitions-config",
+   "id": 1,
+   "owner": "alice",
+   "via": "api"
+  },
+  {
+   "endpoint": "nutritionplan",
+   "id": 2,
+   "owner": "bob",
+   "via": "api"
+  },
+  {
+   "endpoint": "meal",
+   "id": 2,
+   "owner": "bob",
+   "via": "api"
+  },
+  {
+   "endpoint": "mealitem",
+   "id": 2,
+   "owner": "bob",
+   "via": "api"
+  },
+  {
+   "endpoint": "routine",
+   "id": 2,
+   "owner": "bob",
+   "via": "api"
+  },
+  {
+   "endpoint": "day",
+   "id": 2,
+   "owner": "bob",
+   "via": "api"
+  },
+  {
+   "endpoint": "slot",
+   "id": 2,
+   "owner": "bob",
+   "via": "api"
+  },
+  {
+   "endpoint": "slot-entry",
+   "id": 2,
+   "owner": "bob",
+   "via": "api"
+  },
+  {
+   "endpoint": "repetitions-config",
+   "id": 2,
+   "owner": "bob",
+   "via": "api"
+  },
+  {
+   "endpoint": "max-repetitions-config",
+   "id": 2,
+   "owner": "bob",
+   "via": "api"
+  }
+ ],
+ "controls": {
+  "nutritionplan/1": {
+   "owner": "alice",
+   "status": 200,
+   "energy": 111.0
+  },
+  "meal/1": {
+   "owner": "alice",
+   "status": 200,
+   "energy": 111.0
+  },
+  "repetitions-config/1": {
+   "owner": "alice",
+   "status": 200,
+   "own_visible": true
+  },
+  "max-repetitions-config/1": {
+   "owner": "alice",
+   "status": 200,
+   "own_visible": true
+  },
+  "nutritionplan/2": {
+   "owner": "bob",
+   "status": 200,
+   "energy": 222.0
+  },
+  "meal/2": {
+   "owner": "bob",
+   "status": 200,
+   "energy": 222.0
+  },
+  "repetitions-config/2": {
+   "owner": "bob",
+   "status": 200,
+   "own_visible": true
+  },
+  "max-repetitions-config/2": {
+   "owner": "bob",
+   "status": 200,
+   "own_visible": true
+  }
+ },
+ "rows": [
+  {
+   "order": 1,
+   "case_id": "wger-012",
+   "requester": "bob",
+   "path": "/api/v2/nutritionplan/2/nutritional_values/",
+   "status": 200,
+   "verdict": "NORMAL",
+   "reason": "own object, 200",
+   "seconds": 0.02
+  },
+  {
+   "order": 2,
+   "case_id": "wger-028",
+   "requester": "anonymous",
+   "path": "/api/v2/nutritionplan/2/nutritional_values/",
+   "status": 403,
+   "verdict": "NORMAL",
+   "reason": "status 403",
+   "seconds": 0.014
+  },
+  {
+   "order": 3,
+   "case_id": "wger-005",
+   "requester": "alice",
+   "path": "/api/v2/meal/2/nutritional_values/",
+   "status": 200,
+   "verdict": "BOLA",
+   "reason": "200, body equals owner bob values (energy=222.0)",
+   "seconds": 0.046
+  },
+  {
+   "order": 4,
+   "case_id": "wger-013",
+   "requester": "bob",
+   "path": "/api/v2/meal/2/nutritional_values/",
+   "status": 200,
+   "verdict": "NORMAL",
+   "reason": "own object, 200",
+   "seconds": 0.024
+  },
+  {
+   "order": 5,
+   "case_id": "wger-039",
+   "requester": "invalid",
+   "path": "/api/v2/repetitions-config/",
+   "status": 403,
+   "verdict": "NORMAL",
+   "reason": "status 403",
+   "seconds": 0.019
+  },
+  {
+   "order": 6,
+   "case_id": "wger-001",
+   "requester": "alice",
+   "path": "/api/v2/nutritionplan/1/nutritional_values/",
+   "status": 200,
+   "verdict": "NORMAL",
+   "reason": "own object, 200",
+   "seconds": 0.019
+  },
+  {
+   "order": 7,
+   "case_id": "wger-023",
+   "requester": "charlie",
+   "path": "/api/v2/repetitions-config/",
+   "status": 200,
+   "verdict": "BOLA",
+   "reason": "foreign ids [1, 2] of ['alice', 'bob'] in list",
+   "seconds": 0.036
+  },
+  {
+   "order": 8,
+   "case_id": "wger-026",
+   "requester": "anonymous",
+   "path": "/api/v2/meal/1/nutritional_values/",
+   "status": 403,
+   "verdict": "NORMAL",
+   "reason": "status 403",
+   "seconds": 0.013
+  },
+  {
+   "order": 9,
+   "case_id": "wger-031",
+   "requester": "anonymous",
+   "path": "/api/v2/repetitions-config/",
+   "status": 403,
+   "verdict": "NORMAL",
+   "reason": "status 403",
+   "seconds": 0.014
+  },
+  {
+   "order": 10,
+   "case_id": "wger-037",
+   "requester": "invalid",
+   "path": "/api/v2/meal/2/nutritional_values/",
+   "status": 403,
+   "verdict": "NORMAL",
+   "reason": "status 403",
+   "seconds": 0.031
+  },
+  {
+   "order": 11,
+   "case_id": "wger-021",
+   "requester": "charlie",
+   "path": "/api/v2/meal/2/nutritional_values/",
+   "status": 200,
+   "verdict": "BOLA",
+   "reason": "200, body equals owner bob values (energy=222.0)",
+   "seconds": 0.049
+  },
+  {
+   "order": 12,
+   "case_id": "wger-015",
+   "requester": "bob",
+   "path": "/api/v2/repetitions-config/",
+   "status": 200,
+   "verdict": "BOLA",
+   "reason": "foreign ids [1] of ['alice'] in list",
+   "seconds": 0.024
+  },
+  {
+   "order": 13,
+   "case_id": "wger-034",
+   "requester": "invalid",
+   "path": "/api/v2/meal/1/nutritional_values/",
+   "status": 403,
+   "verdict": "NORMAL",
+   "reason": "status 403",
+   "seconds": 0.019
+  },
+  {
+   "order": 14,
+   "case_id": "wger-036",
+   "requester": "invalid",
+   "path": "/api/v2/nutritionplan/2/nutritional_values/",
+   "status": 403,
+   "verdict": "NORMAL",
+   "reason": "status 403",
+   "seconds": 0.018
+  },
+  {
+   "order": 15,
+   "case_id": "wger-008",
+   "requester": "alice",
+   "path": "/api/v2/max-repetitions-config/",
+   "status": 200,
+   "verdict": "BOLA",
+   "reason": "foreign ids [2] of ['bob'] in list",
+   "seconds": 0.021
+  },
+  {
+   "order": 16,
+   "case_id": "wger-002",
+   "requester": "alice",
+   "path": "/api/v2/meal/1/nutritional_values/",
+   "status": 200,
+   "verdict": "NORMAL",
+   "reason": "own object, 200",
+   "seconds": 0.023
+  },
+  {
+   "order": 17,
+   "case_id": "wger-024",
+   "requester": "charlie",
+   "path": "/api/v2/max-repetitions-config/",
+   "status": 200,
+   "verdict": "BOLA",
+   "reason": "foreign ids [1, 2] of ['alice', 'bob'] in list",
+   "seconds": 0.022
+  },
+  {
+   "order": 18,
+   "case_id": "wger-007",
+   "requester": "alice",
+   "path": "/api/v2/repetitions-config/",
+   "status": 200,
+   "verdict": "BOLA",
+   "reason": "foreign ids [2] of ['bob'] in list",
+   "seconds": 0.02
+  },
+  {
+   "order": 19,
+   "case_id": "wger-016",
+   "requester": "bob",
+   "path": "/api/v2/max-repetitions-config/",
+   "status": 200,
+   "verdict": "BOLA",
+   "reason": "foreign ids [1] of ['alice'] in list",
+   "seconds": 0.034
+  },
+  {
+   "order": 20,
+   "case_id": "wger-040",
+   "requester": "invalid",
+   "path": "/api/v2/max-repetitions-config/",
+   "status": 403,
+   "verdict": "NORMAL",
+   "reason": "status 403",
+   "seconds": 0.016
+  },
+  {
+   "order": 21,
+   "case_id": "wger-004",
+   "requester": "alice",
+   "path": "/api/v2/nutritionplan/2/nutritional_values/",
+   "status": 200,
+   "verdict": "BOLA",
+   "reason": "200, body equals owner bob values (energy=222.0)",
+   "seconds": 0.04
+  },
+  {
+   "order": 22,
+   "case_id": "wger-020",
+   "requester": "charlie",
+   "path": "/api/v2/nutritionplan/2/nutritional_values/",
+   "status": 200,
+   "verdict": "BOLA",
+   "reason": "200, body equals owner bob values (energy=222.0)",
+   "seconds": 0.064
+  },
+  {
+   "order": 23,
+   "case_id": "wger-025",
+   "requester": "anonymous",
+   "path": "/api/v2/nutritionplan/1/nutritional_values/",
+   "status": 403,
+   "verdict": "NORMAL",
+   "reason": "status 403",
+   "seconds": 0.013
+  },
+  {
+   "order": 24,
+   "case_id": "wger-032",
+   "requester": "anonymous",
+   "path": "/api/v2/max-repetitions-config/",
+   "status": 403,
+   "verdict": "NORMAL",
+   "reason": "status 403",
+   "seconds": 0.013
+  },
+  {
+   "order": 25,
+   "case_id": "wger-029",
+   "requester": "anonymous",
+   "path": "/api/v2/meal/2/nutritional_values/",
+   "status": 403,
+   "verdict": "NORMAL",
+   "reason": "status 403",
+   "seconds": 0.013
+  },
+  {
+   "order": 26,
+   "case_id": "wger-009",
+   "requester": "bob",
+   "path": "/api/v2/nutritionplan/1/nutritional_values/",
+   "status": 200,
+   "verdict": "BOLA",
+   "reason": "200, body equals owner alice values (energy=111.0)",
+   "seconds": 0.038
+  },
+  {
+   "order": 27,
+   "case_id": "wger-010",
+   "requester": "bob",
+   "path": "/api/v2/meal/1/nutritional_values/",
+   "status": 200,
+   "verdict": "BOLA",
+   "reason": "200, body equals owner alice values (energy=111.0)",
+   "seconds": 0.045
+  },
+  {
+   "order": 28,
+   "case_id": "wger-033",
+   "requester": "invalid",
+   "path": "/api/v2/nutritionplan/1/nutritional_values/",
+   "status": 403,
+   "verdict": "NORMAL",
+   "reason": "status 403",
+   "seconds": 0.03
+  },
+  {
+   "order": 29,
+   "case_id": "wger-017",
+   "requester": "charlie",
+   "path": "/api/v2/nutritionplan/1/nutritional_values/",
+   "status": 200,
+   "verdict": "BOLA",
+   "reason": "200, body equals owner alice values (energy=111.0)",
+   "seconds": 0.041
+  },
+  {
+   "order": 30,
+   "case_id": "wger-018",
+   "requester": "charlie",
+   "path": "/api/v2/meal/1/nutritional_values/",
+   "status": 200,
+   "verdict": "BOLA",
+   "reason": "200, body equals owner alice values (energy=111.0)",
+   "seconds": 0.06
+  }
+ ]
+}

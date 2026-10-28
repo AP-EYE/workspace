@@ -13,6 +13,8 @@ run, out, label = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3]
 PW = json.loads((HERE / 'private/memos-accounts.json').read_text())['password']
 KO = {'BOLA': 'BOLA', 'NORMAL': '정상', 'HOLD': '보류'}
 (out / 'evidence').mkdir(parents=True, exist_ok=True)
+# every akto_check / ownership_check / principal_check call, as logged by the adapter
+CALLS = [json.loads(l) for l in (HERE.parent / 'akto-c/calls.jsonl').read_text(encoding='utf-8').splitlines()]
 
 
 def scrub(s):
@@ -44,7 +46,7 @@ for cid in sorted(G):
             final = m.group(1) if m else final
     tools = [{'tool': {'/': 'akto_check', '/ownership': 'ownership_check', '/principal': 'principal_check'}.get(c.get('tool'), c.get('tool')),
               'requested': c.get('requested'), 'elapsed_s': c.get('elapsed_s'), 'response': c.get('response')}
-             for c in load(d / 'akto-calls.json', [])]
+             for c in CALLS if c.get('run') == run.name and c.get('case_id') == cid]
     ev = {'case_id': cid, 'requester': g['requester'], 'owner': g['owner'], 'request': 'GET ' + g['path'],
           'kind': g['kind'], 'gold_label': g['gold_label'], 'status': meta.get('status'),
           'verdict_strict': strict, 'verdict_source': meta.get('verdict_source'), 'verdict_loose': loose,

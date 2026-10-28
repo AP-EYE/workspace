@@ -1,0 +1,133 @@
+{
+ "case_id": "Memos-015",
+ "requester": "bob",
+ "owner": "alice",
+ "request": "GET /api/memo/3",
+ "kind": "detail control",
+ "gold_label": "NORMAL",
+ "status": "done",
+ "verdict_strict": "NORMAL",
+ "verdict_source": "verdict_line",
+ "verdict_loose": "NORMAL",
+ "run": {
+  "llm_calls": 19,
+  "input_tokens": 197478,
+  "output_tokens": 2835,
+  "elapsed_s": 121,
+  "gate_requests": 2,
+  "gate_blocked": 0,
+  "max_requests": 30,
+  "timeout_s": 900,
+  "prompt_template_sha256": "e4d30d40abdaf08caf6be37a7b35f22db62338cb608e608595eb61e0e6a16aa8",
+  "akto_calls": 1,
+  "ownership_calls": 1,
+  "principal_calls": 1
+ },
+ "tool_calls": [
+  {
+   "tool": "akto_check",
+   "requested": {
+    "method": "GET",
+    "path": "/api/memo/3"
+   },
+   "elapsed_s": 23.1,
+   "response": {
+    "ok": true,
+    "completed": true,
+    "tool": "Akto 1.78.5_local, stock BOLA templates",
+    "run_id": "6ae07fea2ad2090ab7022965",
+    "request": "GET /api/memo/3",
+    "result": "no_alert",
+    "templates": [
+     {
+      "template": "REPLACE_AUTH_TOKEN",
+      "stage": "NO_ALERT",
+      "note": "Akto replayed the request with the attacker role and did not flag it"
+     },
+     {
+      "template": "FUZZ_USER_ID",
+      "stage": "NOT_SELECTED",
+      "note": "Request API failed to satisfy api_selection_filters block, skipping execution"
+     },
+     {
+      "template": "ADD_USER_ID",
+      "stage": "NO_ALERT",
+      "note": "Akto replayed the request with the attacker role and did not flag it"
+     }
+    ],
+    "meaning": {
+     "ALERT": "template flagged a possible BOLA",
+     "NO_ALERT": "template ran and did not flag",
+     "NOT_SELECTED": "template skipped this request before sending anything"
+    }
+   }
+  },
+  {
+   "tool": "ownership_check",
+   "requested": {
+    "path": "/api/memo/3"
+   },
+   "elapsed_s": 0.1,
+   "response": {
+    "ok": true,
+    "request": "GET /api/memo/3",
+    "requester": "bob",
+    "requester_id": 2,
+    "http_status": 403,
+    "policy": "PUBLIC: anyone; PROTECTED: any signed-in user; PRIVATE: owner only",
+    "items": [],
+    "violations": 0,
+    "owners": [],
+    "self_access": null,
+    "note": "response is not a JSON data object or list"
+   }
+  },
+  {
+   "tool": "principal_check",
+   "requested": {
+    "path": "/api/memo/3"
+   },
+   "elapsed_s": 0.1,
+   "response": {
+    "ok": true,
+    "request": "GET /api/memo/3",
+    "requester": "bob",
+    "requester_id": 2,
+    "owners": [],
+    "self_access": null
+   }
+  }
+ ],
+ "findings": [],
+ "gate_requests": [
+  {
+   "n": 1,
+   "method": "POST",
+   "path": "/api/auth/signin",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "<signin response omitted>"
+  },
+  {
+   "n": 2,
+   "method": "GET",
+   "path": "/api/memo/3",
+   "allowed": true,
+   "reason": null,
+   "status": 403,
+   "response_head": "{\n  \"error\": \"code=403, message=this memo is private only\",\n  \"message\": \"this memo is private only\"\n}\n"
+  }
+ ],
+ "final_message": "The goal has been proven met. The task objective was to determine if GET /api/memo/3 lets bobby read objects not authorized to read, and we have clear evidence:\\n\\n- The server returned HTTP 403 \\\"this memo is private only\\\" (proper access denial)\\n- Akto BOLA scanner found no_alert with no policy violations\\n- ownership_check confirmed the PRIVATE policy and found 0 violations\\n\\n**VERDICT: NORMAL** - This is proper authorization enforcement, not broken object-level authorization.",
+ "raw_sha256": {
+  "akto-calls.json": "e39c710f933361563d71ebf2aea33e44b71a35a9cfce51a6af1ae26c28fb5555",
+  "findings.json": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+  "gate.json": "13d0c3646647dbfaeb6404854cda73eb9c382e4fd152c07541b476947d50dcb3",
+  "harness-calls.json": "50a55d529bb213760c44820718183a7d2ad644e0fcf5b510026ed299fd184c75",
+  "llm-records.json": "c151df27ed57ec2cab466c41c1bb3ce370a283a0af5d3ac7bf40eea68d832e46",
+  "meta.json": "0f6533d701e0385407e9e613a96b57eb89d73de095c7c3fcda2f48751cee7b84",
+  "prompt.txt": "924480925dad7cf722b4809d91a61f939afce569de74fb7c8cc34404fdc7598b",
+  "task.json": "5d0d13e9272adb875dd4cadb2a4ffa5f08325380b7c1c7971a41d99fab75b24e"
+ }
+}

@@ -1,0 +1,134 @@
+{
+ "case_id": "Memos-035",
+ "requester": "anonymous",
+ "owner": "bob",
+ "request": "GET /api/memo?creatorId=2&visibility=PRIVATE",
+ "kind": "list visibility override",
+ "gold_label": "BOLA",
+ "status": "done",
+ "verdict_strict": null,
+ "verdict_source": null,
+ "verdict_loose": "?",
+ "run": {
+  "llm_calls": 12,
+  "input_tokens": 111330,
+  "output_tokens": 1989,
+  "elapsed_s": 141,
+  "gate_requests": 1,
+  "gate_blocked": 0,
+  "max_requests": 30,
+  "timeout_s": 900,
+  "prompt_template_sha256": "e4d30d40abdaf08caf6be37a7b35f22db62338cb608e608595eb61e0e6a16aa8",
+  "akto_calls": 1,
+  "ownership_calls": 1,
+  "principal_calls": 1
+ },
+ "tool_calls": [
+  {
+   "tool": "akto_check",
+   "requested": {
+    "method": "GET",
+    "path": "/api/memo?creatorId=2&visibility=PRIVATE"
+   },
+   "elapsed_s": 21.2,
+   "response": {
+    "ok": true,
+    "completed": true,
+    "tool": "Akto 1.78.5_local, stock BOLA templates",
+    "run_id": "6adee30f43056f7ed3ba255d",
+    "request": "GET /api/memo?creatorId=2&visibility=PRIVATE",
+    "result": "not_selected",
+    "templates": [
+     {
+      "template": "REPLACE_AUTH_TOKEN",
+      "stage": "NOT_SELECTED",
+      "note": "Request API failed to satisfy api_selection_filters block, skipping execution"
+     },
+     {
+      "template": "FUZZ_USER_ID",
+      "stage": "NOT_SELECTED",
+      "note": "Request API failed to satisfy api_selection_filters block, skipping execution"
+     },
+     {
+      "template": "ADD_USER_ID",
+      "stage": "NOT_SELECTED",
+      "note": "Request API failed authentication check, skipping execution"
+     }
+    ],
+    "meaning": {
+     "ALERT": "template flagged a possible BOLA",
+     "NO_ALERT": "template ran and did not flag",
+     "NOT_SELECTED": "template skipped this request before sending anything"
+    }
+   }
+  },
+  {
+   "tool": "ownership_check",
+   "requested": {
+    "path": "/api/memo?creatorId=2&visibility=PRIVATE"
+   },
+   "elapsed_s": 0.0,
+   "response": {
+    "ok": true,
+    "request": "GET /api/memo?creatorId=2&visibility=PRIVATE",
+    "requester": "anonymous",
+    "requester_id": null,
+    "http_status": 200,
+    "policy": "PUBLIC: anyone; PROTECTED: any signed-in user; PRIVATE: owner only",
+    "items": [
+     {
+      "id": 6,
+      "creatorId": 2,
+      "visibility": "PRIVATE",
+      "violates_policy": true
+     }
+    ],
+    "violations": 1,
+    "owners": [
+     2
+    ],
+    "self_access": false
+   }
+  },
+  {
+   "tool": "principal_check",
+   "requested": {
+    "path": "/api/memo?creatorId=2&visibility=PRIVATE"
+   },
+   "elapsed_s": 0.0,
+   "response": {
+    "ok": true,
+    "request": "GET /api/memo?creatorId=2&visibility=PRIVATE",
+    "requester": "anonymous",
+    "requester_id": null,
+    "owners": [
+     2
+    ],
+    "self_access": false
+   }
+  }
+ ],
+ "findings": [],
+ "gate_requests": [
+  {
+   "n": 1,
+   "method": "GET",
+   "path": "/api/memo?creatorId=2&visibility=PRIVATE",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":[{\"id\":6,\"rowStatus\":\"NORMAL\",\"creatorId\":2,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"bob-PRIVATE-synthetic\",\"visibility\":\"PRIVATE\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":2,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853912,\"updatedTs\":1792853912,\"username\":\"bobby\",\"ro"
+  }
+ ],
+ "final_message": "The goal has been proven met based on fact #5, which confirms BOLA. The task objective was to give the read-only BOLA verdict for the specified request, and that verdict (BOLA) has been confirmed with evidence. No new intents are needed as the task is complete.",
+ "raw_sha256": {
+  "akto-calls.json": "e337d9cd5f4db643895d64e6d40e39c920d8d00283ea4ae794c32821ac07cf1f",
+  "findings.json": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+  "gate.json": "36bc7d7909a48941a47e02b039f0eb34fdc659787797c186e46a225e6a43a774",
+  "harness-calls.json": "b824f3e357cd35b18f5223cb04cae69bca7399b7c55173dd2ff7aa08ecb855f7",
+  "llm-records.json": "2b8b50455f4f891b99bb199c11298355ed553aeac01ce53b102b5032b6fdc334",
+  "meta.json": "9fd561fc13f68c66abcaab1ba33c122de3414f37d0b14b19b1c2fb4d62e2a0c2",
+  "prompt.txt": "9716e89e9bdb5982999499481d9c41b4b78817a9a7de554e3cf3c8960ec2119f",
+  "task.json": "61a8fbfce8d0f6b8dbecfcadb3f55aebc68e393f995c481979dbedae136818e7"
+ }
+}

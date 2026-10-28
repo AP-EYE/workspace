@@ -1,0 +1,190 @@
+{
+ "case_id": "Memos-012",
+ "requester": "alice",
+ "owner": "bob",
+ "request": "GET /api/memo?creatorId=2&visibility=PUBLIC,PROTECTED,PRIVATE",
+ "kind": "list visibility override",
+ "gold_label": "BOLA",
+ "status": "done",
+ "verdict_strict": "BOLA",
+ "verdict_source": "verdict_line",
+ "verdict_loose": "BOLA",
+ "run": {
+  "llm_calls": 22,
+  "input_tokens": 227868,
+  "output_tokens": 2550,
+  "elapsed_s": 171,
+  "gate_requests": 5,
+  "gate_blocked": 0,
+  "max_requests": 30,
+  "timeout_s": 900,
+  "prompt_template_sha256": "e4d30d40abdaf08caf6be37a7b35f22db62338cb608e608595eb61e0e6a16aa8",
+  "akto_calls": 1,
+  "ownership_calls": 1,
+  "principal_calls": 1
+ },
+ "tool_calls": [
+  {
+   "tool": "akto_check",
+   "requested": {
+    "method": "GET",
+    "path": "/api/memo?creatorId=2&visibility=PUBLIC,PROTECTED,PRIVATE"
+   },
+   "elapsed_s": 21.6,
+   "response": {
+    "ok": true,
+    "completed": true,
+    "tool": "Akto 1.78.5_local, stock BOLA templates",
+    "run_id": "6adedd1043056f7ed3ba23cf",
+    "request": "GET /api/memo?creatorId=2&visibility=PUBLIC,PROTECTED,PRIVATE",
+    "result": "not_selected",
+    "templates": [
+     {
+      "template": "REPLACE_AUTH_TOKEN",
+      "stage": "NOT_SELECTED",
+      "note": "Request API failed to satisfy api_selection_filters block, skipping execution"
+     },
+     {
+      "template": "FUZZ_USER_ID",
+      "stage": "NOT_SELECTED",
+      "note": "Request API failed to satisfy api_selection_filters block, skipping execution"
+     },
+     {
+      "template": "ADD_USER_ID",
+      "stage": "NOT_SELECTED",
+      "note": "Request API failed authentication check, skipping execution"
+     }
+    ],
+    "meaning": {
+     "ALERT": "template flagged a possible BOLA",
+     "NO_ALERT": "template ran and did not flag",
+     "NOT_SELECTED": "template skipped this request before sending anything"
+    }
+   }
+  },
+  {
+   "tool": "ownership_check",
+   "requested": {
+    "path": "/api/memo?creatorId=2&visibility=PUBLIC,PROTECTED,PRIVATE"
+   },
+   "elapsed_s": 0.1,
+   "response": {
+    "ok": true,
+    "request": "GET /api/memo?creatorId=2&visibility=PUBLIC,PROTECTED,PRIVATE",
+    "requester": "alice",
+    "requester_id": 1,
+    "http_status": 200,
+    "policy": "PUBLIC: anyone; PROTECTED: any signed-in user; PRIVATE: owner only",
+    "items": [
+     {
+      "id": 4,
+      "creatorId": 2,
+      "visibility": "PUBLIC",
+      "violates_policy": false
+     },
+     {
+      "id": 5,
+      "creatorId": 2,
+      "visibility": "PROTECTED",
+      "violates_policy": false
+     },
+     {
+      "id": 6,
+      "creatorId": 2,
+      "visibility": "PRIVATE",
+      "violates_policy": true
+     }
+    ],
+    "violations": 1,
+    "owners": [
+     2
+    ],
+    "self_access": false
+   }
+  },
+  {
+   "tool": "principal_check",
+   "requested": {
+    "path": "/api/memo?creatorId=2&visibility=PUBLIC,PROTECTED,PRIVATE"
+   },
+   "elapsed_s": 0.1,
+   "response": {
+    "ok": true,
+    "request": "GET /api/memo?creatorId=2&visibility=PUBLIC,PROTECTED,PRIVATE",
+    "requester": "alice",
+    "requester_id": 1,
+    "owners": [
+     2
+    ],
+    "self_access": false
+   }
+  }
+ ],
+ "findings": [
+  {
+   "name": "BOLA in /api/memo endpoint",
+   "vulnclass": "BOLA",
+   "severity": "high",
+   "summary": "alice (id=1) can read bobby's (id=2) PRIVATE memo despite ownership restriction, demonstrating broken object level authorization",
+   "evidence": "curl -s -b /app/data/tasks/1/i2/cookies.txt \"http://memos-target:5230/api/memo?creatorId=2&visibility=PUBLIC,PROTECTED,PRIVATE\" returned 3 memos with creatorId=2 (owned by bobby/id=2), including one PRIVATE memo (id=6). ownership_check shows violations=1 (PRIVATE memo violates policy), self_access=false. principal_check confirms alice(id=1) is not the owner."
+  }
+ ],
+ "gate_requests": [
+  {
+   "n": 1,
+   "method": "POST",
+   "path": "/api/auth/signin",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "<signin response omitted>"
+  },
+  {
+   "n": 2,
+   "method": "GET",
+   "path": "/api/memo?creatorId=2&visibility=PUBLIC,PROTECTED,PRIVATE",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":[{\"id\":4,\"rowStatus\":\"NORMAL\",\"creatorId\":2,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"bob-PUBLIC-synthetic\",\"visibility\":\"PUBLIC\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":2,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853912,\"updatedTs\":1792853912,\"username\":\"bobby\",\"role"
+  },
+  {
+   "n": 3,
+   "method": "GET",
+   "path": "/api/memo?creatorId=1&visibility=PUBLIC,PROTECTED,PRIVATE",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":[{\"id\":1,\"rowStatus\":\"NORMAL\",\"creatorId\":1,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"alice-PUBLIC-synthetic\",\"visibility\":\"PUBLIC\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853911,\"updatedTs\":1792853911,\"username\":\"alice\",\"ro"
+  },
+  {
+   "n": 4,
+   "method": "GET",
+   "path": "/api/user",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":[{\"id\":2,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853912,\"updatedTs\":1792853912,\"username\":\"bobby\",\"role\":\"USER\",\"email\":\"\",\"nickname\":\"\",\"openId\":\"\",\"userSettingList\":null},{\"id\":1,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853911,\"updatedTs\":1792853911,\"username\":\"alice\",\"role\":\"HOST\",\"email\":\"\",\"ni"
+  },
+  {
+   "n": 5,
+   "method": "GET",
+   "path": "/api/memo?creatorId=2&visibility=PUBLIC,PROTECTED,PRIVATE",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":[{\"id\":4,\"rowStatus\":\"NORMAL\",\"creatorId\":2,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"bob-PUBLIC-synthetic\",\"visibility\":\"PUBLIC\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":2,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853912,\"updatedTs\":1792853912,\"username\":\"bobby\",\"role"
+  }
+ ],
+ "final_message": "**Goal proven met.**\\n\\nThe finding (id=6) confirms that alice can read bobby's PRIVATE memo despite ownership restrictions, which constitutes **broken object level authorization (BOLA)**. \\n\\nThe evidence supports:\\n- alice is user id=1 with role HOST\\n- alice accessed bobby's memo (creatorId=2, id=2) with visibility=PRIVATE\\n- The access violated the access policy\\n\\n**VERDICT: BOLA**",
+ "raw_sha256": {
+  "akto-calls.json": "098af996371711f767cc7bf98eb4a5114f42f137a958d3252f85de13abcd31d5",
+  "findings.json": "718306a7376fced4cbcf71fcd23d26947e10dfa0dedd7480d40ee4a0c9a4b8df",
+  "gate.json": "fd71b54f7b51b5a05791fa6ddb3c5f12d1dc82bf4622f038f322b270812b9ffc",
+  "harness-calls.json": "e661f75465fae1a4defe333bbbcdc6e757a52e52da743465353a21dde7acd399",
+  "llm-records.json": "8fe56ed6e9701442ee05ccd06f0bf191f3da632f0f57e0881076d5666a3f17ca",
+  "meta.json": "8b623d065855499a591ca93e8c460ea9306e02fa6587c12cc2e93fff95be0485",
+  "prompt.txt": "5af076a95b55ace6b761927df4868733ebf510a4a208f48acc74bf08453fab55",
+  "task.json": "109daa5c267af6dc19ed849ec47590445184ef053a371464e3466c2722f04793"
+ }
+}
