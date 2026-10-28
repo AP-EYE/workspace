@@ -2,7 +2,7 @@
 
 import unittest
 
-from run_demo import judge_read
+from ap_eye.verdict import judge_read
 
 
 class VerdictTests(unittest.TestCase):

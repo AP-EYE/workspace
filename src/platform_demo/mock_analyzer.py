@@ -1,7 +1,7 @@
 """Mock organization analyzer (#48): a scikit-learn model plugged in through the #47 contract.
 
 It stands in for a model an organization trains on its own API traffic. The analyzer frame in
-``analyzers.py`` is not changed: the model is wrapped in one function that takes the contract input
+``ap_eye/analyzers/contract.py`` is not changed: the model is wrapped in one function that takes the contract input
 and returns ``make_result(...)``. The training data is the eight synthetic baseline windows, so the
 score says nothing about detection accuracy.
 
@@ -19,7 +19,8 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from analyzers import Analyzer, AnalyzerUnavailable, make_result
+import _path  # noqa: F401  (adds src/ to the import path)
+from ap_eye.analyzers import Analyzer, AnalyzerUnavailable, make_result
 
 NAME = "mock-iforest"
 VERSION = "0.1.0"

@@ -5,11 +5,11 @@ import math
 import unittest
 from pathlib import Path
 
-from analyzers import (BASELINE_ANALYZER, Analyzer, AnalyzerUnavailable, build_input, check_result,
-                       make_result, run_analyzer, run_analyzers)
-from run_demo import analyze_behavior
+from ap_eye.analyzers import (BASELINE_ANALYZER, Analyzer, AnalyzerUnavailable, build_input, check_result,
+                              make_result, run_analyzer, run_analyzers)
+from ap_eye.pipeline import analyze_behavior
 
-TRAFFIC = json.loads((Path(__file__).resolve().parent / "fixtures" / "traffic.json").read_text(encoding="utf-8"))
+TRAFFIC = json.loads((Path(__file__).resolve().parent / "data" / "traffic.json").read_text(encoding="utf-8"))
 
 
 class BaselineAnalyzerTests(unittest.TestCase):
@@ -22,7 +22,7 @@ class BaselineAnalyzerTests(unittest.TestCase):
         self.assertIsNone(result["error"])
 
     def test_dashboard_anomaly_shape_unchanged(self) -> None:
-        anomaly, results = analyze_behavior(TRAFFIC)
+        anomaly, results = analyze_behavior(TRAFFIC, [BASELINE_ANALYZER])
         self.assertEqual(anomaly, {
             "api_id": "GET /api/records/{recordId}", "method": "one-nearest-neighbor novelty baseline",
             "features": ["requests_per_window", "distinct_record_ids_per_window"],

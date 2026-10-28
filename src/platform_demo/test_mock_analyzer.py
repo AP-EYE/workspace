@@ -6,9 +6,10 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+import _path  # noqa: F401  (adds src/ to the import path)
 import mock_analyzer
 import train_mock_analyzer
-from analyzers import BASELINE_ANALYZER, build_input, run_analyzer, run_analyzers
+from ap_eye.analyzers import BASELINE_ANALYZER, build_input, run_analyzer, run_analyzers
 from run_demo import analyze_behavior
 
 TRAFFIC = json.loads((Path(__file__).resolve().parent / "fixtures" / "traffic.json").read_text(encoding="utf-8"))

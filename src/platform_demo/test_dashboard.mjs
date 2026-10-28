@@ -42,7 +42,7 @@ const context = vm.createContext({ document, console, Date, TextDecoder, Uint8Ar
   fetch: async (url) => url === '/api/state'
     ? { ok: true, json: async () => result }
     : { ok: true, body: { getReader: () => { let sent = false; return { read: async () => sent ? { done: true } : (sent = true, { done: false, value: encodedStream }) }; } } } });
-vm.runInContext(fs.readFileSync(new URL('./web/app.js', import.meta.url), 'utf8'), context);
+vm.runInContext(fs.readFileSync(new URL('../ap_eye/dashboard/web/app.js', import.meta.url), 'utf8'), context);
 context.result = result;
 vm.runInContext('render(result)', context);
 assert.equal(element('page-behavior').hidden, false);

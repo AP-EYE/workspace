@@ -6,13 +6,14 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from run_demo import guarded_read
+import _path  # noqa: F401  (adds src/ to the import path)
+from ap_eye.guard import guarded_read
 
 
 def check_rejected(server_address: str, account: str, record_id: int, reason: str) -> None:
     server = SimpleNamespace(server_address=(server_address, 9999), server_port=9999)
     log = StringIO()
-    with patch("run_demo.read_record") as send_request, redirect_stdout(log):
+    with patch("ap_eye.guard.boundary.read_record") as send_request, redirect_stdout(log):
         try:
             guarded_read(server, account, record_id)
         except ValueError:
