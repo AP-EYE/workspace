@@ -29,6 +29,8 @@
 
 **한 줄:** **"선정(게이트)" 문제는 YAML로 풀리지만, "판정(소유권 비교)" 문제는 YAML 범위 밖(엔진/외부)이다.**
 
+> **BOLA를 제대로 잡으려면 뭐가 필요한가**는 상위 종합 문서로 정리: [`../bola-detection-considerations.md`](../bola-detection-considerations.md)
+
 ## 1. 지표 정의
 
 - **검사 / 미검사**: 템플릿이 실행됐나(검사) vs 선정에서 제외됐나(미검사·Skip).
