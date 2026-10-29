@@ -78,10 +78,11 @@ Akto가 "private 변수"로 인식해야 선정됨(민감 식별자가 요청에
 - **memos `/api/memo`**: 버전 경로 없음 → **Skip**
 - **wger `/api/v2/...`**: **`/v2/`가 있어 선정은 통과 → 실행됨.** 단, v2→v1 다운그레이드 시 wger엔 v1이 없어 실패 → **무탐(SECURED, 알림 없음)**
 
-### 원인 ④ (memos 전용) auth check 실패
+### 원인 ④ (memos) "authentication check" — 보조적, 결정적 아님
 
-- `GET /api/memo`는 **비로그인에도 200**(공개 메모)을 줘서 Akto가 "인증 안 걸린 엔드포인트"로 보고 Skip
-- 역설적으로 그 **비로그인 200 자체가 취약 신호**인데, 룰은 대상에서 제외
+- 일부 템플릿은 Akto UI에서 `failed authentication check`로 스킵된다(실측: ADD_USER_ID, 게이트 제거 프로브 `NO_PRIVATE_GATE` 등). `GET /api/memo`가 비로그인에도 200을 주는 공개 성격과 관련.
+- **단, 목록 BOLA 미탐의 결정적 사유는 ②(REPLACE의 `private_variable_context` = private 변수 0)이다.** auth check는 보조적이며, **비로그인(요청별) 때문에 스킵된 건 0건**(10/27 회의록) — 로그인 요청도 같은 선정 조건에서 탈락한다.
+- 비로그인/공개읽기 자체는 **"Akto가 못 잡아서"가 아니라 연구 범위에서 뺀 것**(기업 정책 선택사항).
 
 ---
 
