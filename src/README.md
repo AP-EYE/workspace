@@ -18,6 +18,8 @@ src/ap_eye/                   플랫폼 코드 (개발)
   analyzers/                  분석기 연결부
     contract.py               입출력 계약, 실행 틀
     baseline.py               기본 분석기 baseline-1nn
+    behavior_rules.py          이벤트 구간 기반 행동 규칙 후보 (#76, 오프라인)
+    README.md                  행동 규칙 입력·평가 범위
   guard/                      실행 경계: 스캐너 밖에서 독립 동작
     boundary.py               요청 직전 대상·계정 확인 (guarded_read)
   verdict/                    판정: AP-EYE가 직접 판정
@@ -31,6 +33,7 @@ src/platform_demo/            데모 = 플랫폼을 쓰는 예시 설정
   local_target.py             데모용 취약 테스트 서버
   mock_analyzer.py, train_mock_analyzer.py   모의 분석기 (scikit-learn)
   run_demo.py                 플랫폼 pipeline을 데모 설정으로 실행
+  run_behavior_rules.py       행동 규칙 합성 이벤트 오프라인 재생 (#76)
   serve_dashboard.py          플랫폼 대시보드를 데모 실행으로 띄움
   test_*.py, test_dashboard.mjs              데모 단위 테스트
 ```

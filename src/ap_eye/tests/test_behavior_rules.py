@@ -1,0 +1,176 @@
+"""Replayed HTTP-event rules are traffic anomalies, not authorization verdicts."""
+
+import unittest
+from datetime import datetime, timezone
+
+from ap_eye.analyzers.behavior_rules import aggregate_window, calibrate, evaluate, run_replay
+
+API = "GET /api/records/{recordId}"
+START = "2026-10-01T00:00:00+00:00"
+
+
+def event(second, record_id, *, actor="alice", api_id=API, status=200):
+    return {"timestamp": f"2026-10-01T00:{second // 60:02}:{second % 60:02}+00:00",
+            "api_id": api_id, "actor": actor, "record_id": record_id, "status": status}
+
+
+class WindowTests(unittest.TestCase):
+    def test_groups_only_matching_actor_api_and_interval(self):
+        events = [event(12, 1), event(2, 1), event(8, 2, status=404),
+                  event(7, 3, actor="bob"), event(7, 3, api_id="GET /else"), event(300, 4)]
+        window = aggregate_window(events, API, "alice", START, duration_seconds=300)
+        self.assertEqual(window["requests"], 3)
+        self.assertEqual(window["distinct_ids"], 2)
+        self.assertAlmostEqual(window["distinct_ratio"], 2 / 3)
+        self.assertAlmostEqual(window["error_ratio"], 1 / 3)
+        self.assertEqual(window["median_gap_seconds"], 5)
+        self.assertEqual(window["identified_requests"], 3)
+
+    def test_rejects_naive_timestamp_and_invalid_status(self):
+        with self.assertRaises(ValueError):
+            aggregate_window([{**event(1, 2), "timestamp": "2026-10-01T00:00:01"}], API, "alice", START)
+        with self.assertRaises(ValueError):
+            aggregate_window([event(1, 2, status=True)], API, "alice", START)
+
+    def test_missing_identity_is_not_merged_with_another_user(self):
+        with self.assertRaises(ValueError):
+            aggregate_window([event(1, 2)], API, "", START)
+
+
+def normal_windows():
+    from datetime import timedelta
+    base = datetime(2026, 9, 30, tzinfo=timezone.utc)
+    windows = []
+    for i in range(8):
+        start = base + timedelta(minutes=5 * i)
+        count, distinct = 5 + i % 3, 1 + i % 2
+        windows.append({"api_id": API, "actor": "alice", "start": start.isoformat(),
+                        "end": (start + timedelta(minutes=5)).isoformat(), "duration_seconds": 300,
+                        "requests": count, "identified_requests": count, "distinct_ids": distinct,
+                        "distinct_ratio": distinct / count, "median_gap_seconds": 20 + i,
+                        "error_ratio": 0.0})
+    return windows
+
+
+class CalibrationTests(unittest.TestCase):
+    def test_calibrates_from_prior_normal_windows_not_arbitrary_plus_one(self):
+        profile = calibrate(normal_windows(), api_id=API, actor="alice", duration_seconds=300)
+        self.assertEqual(profile["status"], "ok")
+        self.assertEqual(profile["limits"]["distinct_ids_high"], 2)
+        self.assertEqual(profile["limits"]["requests_high"], 7)
+        self.assertEqual(profile["baseline_count"], 8)
+
+    def test_overlapping_or_duplicate_normal_windows_are_rejected(self):
+        windows = normal_windows()
+        windows[1] = {**windows[1], "start": windows[0]["start"], "end": windows[0]["end"]}
+        with self.assertRaises(ValueError):
+            calibrate(windows, api_id=API, actor="alice")
+
+    def test_insufficient_or_mixed_identity_is_not_a_threshold(self):
+        self.assertEqual(calibrate(normal_windows()[:7], api_id=API, actor="alice")["status"], "insufficient_baseline")
+        with self.assertRaises(ValueError):
+            calibrate([*normal_windows()[:-1], {**normal_windows()[-1], "actor": "bob"}],
+                      api_id=API, actor="alice")
+
+
+class RuleTests(unittest.TestCase):
+    def setUp(self):
+        self.profile = calibrate(normal_windows(), api_id=API, actor="alice")
+        self.current = {**normal_windows()[0], "start": START, "end": "2026-10-01T00:05:00+00:00"}
+
+    def test_many_objects_is_alert_with_explicit_evidence_not_bola_verdict(self):
+        current = {**self.current, "requests": 20, "identified_requests": 20,
+                   "distinct_ids": 18, "distinct_ratio": .9, "median_gap_seconds": 1,
+                   "error_ratio": .25}
+        result = evaluate(current, self.profile)
+        self.assertEqual(result["status"], "ok")
+        self.assertTrue(result["alert"])
+        self.assertTrue(result["signals"]["many_objects"]["matched"])
+        self.assertTrue(result["signals"]["burst"]["matched"])
+        self.assertTrue(result["signals"]["denials"]["matched"])
+        self.assertEqual(result["signals"]["many_objects"]["limits"]["distinct_ids"], 2)
+        self.assertEqual(result["meaning"], "traffic anomaly, not an authorization verdict")
+
+    def test_normal_holdout_does_not_raise_an_alert(self):
+        result = evaluate(self.current, self.profile)
+        self.assertEqual(result["status"], "ok")
+        self.assertFalse(result["alert"])
+        self.assertFalse(any(item["matched"] for item in result["signals"].values()))
+
+    def test_one_request_is_not_a_clean_verdict(self):
+        current = {**self.current, "requests": 1, "identified_requests": 1,
+                   "distinct_ids": 1, "distinct_ratio": 1.0, "median_gap_seconds": None}
+        result = evaluate(current, self.profile)
+        self.assertEqual(result["status"], "insufficient_data")
+        self.assertIsNone(result["alert"])
+
+    def test_burst_without_many_objects_is_supporting_signal_not_alert(self):
+        current = {**self.current, "requests": 20, "identified_requests": 20,
+                   "distinct_ids": 1, "distinct_ratio": .05, "median_gap_seconds": 1}
+        result = evaluate(current, self.profile)
+        self.assertFalse(result["alert"])
+        self.assertFalse(result["signals"]["many_objects"]["matched"])
+        self.assertTrue(result["signals"]["burst"]["matched"])
+
+    def test_incomplete_id_coverage_does_not_report_clean(self):
+        current = {**self.current, "identified_requests": 4}
+        result = evaluate(current, self.profile)
+        self.assertEqual(result["status"], "insufficient_data")
+        self.assertIsNone(result["alert"])
+
+    def test_too_few_normal_windows_does_not_report_clean(self):
+        profile = calibrate(normal_windows()[:3], api_id=API, actor="alice")
+        result = evaluate(self.current, profile)
+        self.assertEqual(result["status"], "insufficient_baseline")
+        self.assertIsNone(result["alert"])
+
+    def test_refuses_future_or_same_time_calibration(self):
+        current = {**self.current, "start": normal_windows()[-1]["start"]}
+        with self.assertRaises(ValueError):
+            evaluate(current, self.profile)
+
+    def test_refuses_identity_mixup(self):
+        with self.assertRaises(ValueError):
+            evaluate({**self.current, "actor": "bob"}, self.profile)
+
+
+class ReplayTests(unittest.TestCase):
+    def test_replay_uses_prior_windows_and_isolates_user(self):
+        from datetime import timedelta
+        base = datetime(2026, 10, 1, tzinfo=timezone.utc)
+        starts = [(base + timedelta(minutes=5 * i)).isoformat() for i in range(8)]
+        events = []
+        for i in range(8):
+            origin = base + timedelta(minutes=5 * i)
+            for j in range(5):
+                events.append({"timestamp": (origin + timedelta(seconds=j * 30)).isoformat(),
+                               "api_id": API, "actor": "alice", "record_id": j % 2, "status": 200})
+        observed = (base + timedelta(minutes=40)).isoformat()
+        for j in range(20):
+            when = (base + timedelta(minutes=40, seconds=j)).isoformat()
+            events.append({"timestamp": when, "api_id": API, "actor": "alice", "record_id": j,
+                           "status": 404 if j % 4 == 0 else 200})
+            events.append({"timestamp": when, "api_id": API, "actor": "bob", "record_id": j, "status": 200})
+        result = run_replay(events, api_id=API, actor="alice", normal_starts=starts, observed_start=observed)
+        self.assertTrue(result["alert"])
+        self.assertEqual(result["signals"]["many_objects"]["observed"]["distinct_ids"], 20)
+        self.assertEqual(result["signals"]["burst"]["observed"]["requests"], 20)
+        self.assertEqual(result["signals"]["denials"]["observed"]["error_ratio"], .25)
+
+    def test_example_cli_prints_anomaly_and_normal_control(self):
+        import json
+        import subprocess
+        import sys
+        from pathlib import Path
+        demo = Path(__file__).resolve().parents[2] / "platform_demo"
+        completed = subprocess.run([sys.executable, str(demo / "run_behavior_rules.py")],
+                                   capture_output=True, text=True, check=True)
+        result = json.loads(completed.stdout)
+        self.assertEqual(result["observed"]["status"], "ok")
+        self.assertTrue(result["observed"]["alert"])
+        self.assertEqual(result["normal_control"]["status"], "ok")
+        self.assertFalse(result["normal_control"]["alert"])
+
+
+if __name__ == "__main__":
+    unittest.main()
