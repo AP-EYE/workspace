@@ -145,7 +145,24 @@ result = record_traffic(conn, events)   # 명세는 import_spec(#68)으로 먼�
 - 항목마다 요청 수(`requests`), 상태별 수(`statuses`), `first_seen`, `last_seen`을 붙인다. 404만 나온 경로도 버리지 않고 상태별 수로 보여준다
 - `record_traffic`은 트래픽에서 본 API의 관측 구간을 저장소에서 넓히고, 모든 행의 `status`를 다시 매긴다. 대조 없이 `compare(operations, events)`만 쓸 수도 있다
 - 데모 데이터(데모 명세와 게이트웨이 샘플)에서는 `GET /api/records/{recordId}`가 `both`, `POST /api/login`이 `traffic_only`, `spec_only`는 없다(데모 명세의 API 하나가 호출됐다)
-- `spec_only`는 "지금까지 한 번도 관측되지 않음"이다. 최근 며칠 동안 안 쓰인 API를 고르는 기간 기준은 아직 없다
+- `spec_only`는 "지금까지 한 번도 관측되지 않음"이다. 오래 안 쓰인 API는 아래 사라짐(#72)으로 따로 남긴다
+
+## 변경 이력 (#72)
+
+`api_changes` 표에 API별 변경을 시각과 함께 쌓는다. 조회는 `list_changes(conn, api_id=None)`.
+
+| `change` | 언제 | `source` | `detail` |
+|---|---|---|---|
+| `added` | 명세를 가져왔는데 처음 보는 API | `openapi` | |
+| `changed` | 같은 API의 스키마가 바뀜 | `openapi` | `before`, `after` 스키마 |
+| `removed` | 이전 명세에 있던 API가 새 명세에 없음 | `openapi` | |
+| `observed` | 트래픽에서 처음 본 API | `traffic` | `first_seen` |
+| `gone` | 마지막 관측 뒤 설정한 기간이 지남 | `traffic` | `last_seen` |
+
+- `import_spec`이 이전에 가져온 명세와 비교해 `added`, `changed`, `removed`를 남긴다. 같은 명세를 다시 넣으면 아무것도 남지 않는다
+- `removed`된 API는 `openapi` 출처를 뺀다. 트래픽에서도 본 API는 `traffic_only`로 남고, 명세에만 있던 API는 행을 지운다(이력은 남음)
+- `mark_gone(conn)`이 사라짐을 남긴다. 기준은 `AP_EYE_GONE_AFTER_DAYS`(기본 30일)이고 인자 `after_days`로도 줄 수 있다. 한 번 남긴 뒤 다시 관측됐다가 또 끊기면 새로 남긴다
+- 다시 관측된 것(사라짐 뒤 재등장)은 따로 남기지 않는다. `last_seen`이 갱신되는 것으로 알 수 있다
 
 ## 파일명 규칙
 

@@ -9,7 +9,7 @@ from __future__ import annotations
 import datetime
 import re
 
-from .store import api_id, list_apis, refresh_status, upsert_api
+from .store import api_id, list_apis, record_change, refresh_status, upsert_api
 
 # ponytail: 숫자, UUID, 16자 이상 16진수(ObjectId, 해시)만 식별자로 본다. 날짜·슬러그는 그대로 남는다
 ID_SEGMENT = re.compile(
@@ -82,11 +82,16 @@ def record_traffic(conn, events: list[dict]) -> dict:
     """이벤트를 저장소에 반영한다. 명세 템플릿은 저장소의 openapi 행에서 읽는다.
 
     트래픽에서 본 API의 first_seen, last_seen을 넓히고, 모든 행의 status를 다시 매긴 뒤 대조 결과를 돌려준다.
+    트래픽에서 처음 본 API는 이력(#72)에 observed로 남긴다.
     """
-    operations = [{"method": row["method"], "path": row["path"]} for row in list_apis(conn) if "openapi" in row["sources"]]
+    rows = list_apis(conn)
+    operations = [{"method": row["method"], "path": row["path"]} for row in rows if "openapi" in row["sources"]]
+    in_traffic = {row["api_id"] for row in rows if "traffic" in row["sources"]}
     result = compare(operations, events)
     for item in result["both"] + result["traffic_only"]:
         for seen_at in {item["first_seen"], item["last_seen"]}:
             upsert_api(conn, item["method"], item["path"], "traffic", seen_at=seen_at)
+        if item["api_id"] not in in_traffic:
+            record_change(conn, item["api_id"], "observed", "traffic", {"first_seen": item["first_seen"]})
     refresh_status(conn)
     return result
