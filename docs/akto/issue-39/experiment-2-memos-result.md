@@ -1,6 +1,6 @@
 # 실험 2 결과 — memos 목록 BOLA, YAML 템플릿으로 해결 실패
 
-> **한 줄:** memos 목록형 BOLA는 **YAML 템플릿 선에서 탐지 실패**. 시도 3종(게이트 제거·게이트+auth 제거·FUZZ 이름 하드코딩)이 **전부 SKIPPED_EXEC**. 근본 원인은 memos가 **`creatorId` 쿼리 변조형 + 공개읽기 + 쿠키세션**이라, 기존 템플릿의 "토큰 스왑"·"sample_data 기반 fuzz" 메커니즘과 **틀 자체가 안 맞음**. (단, **값까지 하드코딩한 wordList 변종은 아직 미검증** — §5)
+> **한 줄:** memos 목록형 BOLA는 **YAML 템플릿 선에서 탐지 실패**. baseline 5종 + 프로브 3종 = **8종 전부 Skip이고, 전부 "선정(selection) 단계"에서 탈락**(Akto UI Error message: `api_selection_filters` 또는 `authentication check`). 즉 **실행·판정 단계까지 못 감.** 핵심 원인은 **`creatorId`가 private 변수로 인식 안 됨(선정 탈락)**. 소스 분석상 **설령 선정을 통과시켜도 판정(소유권 비교)이 YAML로 불가**(§5-1). → 엔진/외부 필요. (단, 값 하드코딩 변종은 미검증 — §5)
 
 ---
 
@@ -20,44 +20,46 @@
 
 - 취약점: memos 목록 엔드포인트가 **`creatorId` 쿼리파라미터로 남의 메모를 반환**(visibility=PRIVATE 포함). 쿼리값만 바꾸면 다른 사용자 데이터 접근.
 - Akto는 목록 BOLA 8건을 **판정 전에 전부 Skip**(미검사). 취약/안전을 틀리게 판단한 게 아니라 **애초에 검사 대상에서 제외**.
-- **wger와 근본적으로 다른 점:**
+- **실측 스킵 사유:** `creatorId`가 **private 변수로 인식 안 됨** → 선정 조건 불충족 → 미검사(FN). (answer-key `private_variable_context`, 5종 전부)
+- **wger와 비교:** wger 목록도 baseline에선 같은 선정 벽(`private_variable_context`)으로 미탐이었다. wger는 **게이트 한 줄 제거로 선정 통과 → 탐지**(실험 1)됐지만, **memos는 게이트를 제거해도 선정에서 계속 탈락**한다(아래 §3 실측).
+- 두 앱의 구조 차이(wger=Token 헤더 / memos=쿠키 세션·`creatorId` 쿼리)는 맥락이지만, **이번에 관찰된 스킵은 전부 "선정 단계"**이며 실행 단계(토큰 교체 등)까지 간 사례는 없다.
 
-  | | wger 목록 BOLA | memos 목록 BOLA |
-  |---|---|---|
-  | 공격 성격 | **객체 접근형** (토큰만 있으면 남의 config) | **쿼리 변조형** (`creatorId` 값 변경) |
-  | 인증 | Token 헤더 (Akto가 스왑 가능으로 인식) | **쿠키 세션 + 공개읽기**(비로그인 200) |
-  | 맞는 템플릿 | REPLACE_AUTH_TOKEN(토큰스왑) → 게이트만 열면 됨 | 토큰스왑 안 맞음. FUZZ(파라미터 변조)가 맞으나 걔도 Skip |
+## 3. 프로브 3종 추가해 8종으로 돌려도 전부 Skip — 실제 Error message (UI 실측)
 
-- → wger는 "선정 게이트 한 줄"이 유일한 벽이라 YAML로 풀렸지만(실험 1), **memos는 벽이 메커니즘 자체**라 게이트만 열어선 안 됨.
+`GET /api/memo` 목록 케이스의 Akto Skipped 탭 Error message **원문**(스크린샷: [`test-templates/results/exp2-3-memos-all-skipped/memos-skip-reasons-ui.png`](test-templates/results/exp2-3-memos-all-skipped/memos-skip-reasons-ui.png)). **딱 2종류뿐이다:**
 
-## 3. 어떻게든 YAML로 잡아보려 한 시도 (3종) — 전부 Skip
+| 템플릿 | 실제 Error message (UI 원문) | 단계 |
+|---|---|---|
+| `LIST_BOLA_PROBE_NO_PRIVATE_GATE` (게이트 제거, auth true) | `Request API failed **authentication check**, skipping execution` | 선정 |
+| `IDOR by adding user id...` (ADD_USER_ID) | `failed **authentication check**` | 선정 |
+| `LIST_BOLA_PROBE_2B_NO_GATE_NO_AUTH` (게이트+auth 제거) | `failed to satisfy **api_selection_filters** block` | 선정 |
+| `LIST_BOLA_PROBE_3_FUZZ_CREATORID_HARDCODE` (FUZZ+creatorId) | `failed to satisfy **api_selection_filters** block` | 선정 |
+| `BOLA by changing auth token` (REPLACE) | `failed to satisfy **api_selection_filters** block` | 선정 |
+| `BOLA by Accessing Existing User Data` (FUZZ_USER_ID) / PARAM_POLLUTION / OLD_VERSION | `failed to satisfy **api_selection_filters** block` | 선정 |
 
-| 시도 | 바꾼 부분 | Akto skip 사유 (UI 실측) | 해석 |
-|---|---|---|---|
-| **① 게이트 제거** (`NO_PRIVATE_GATE`) | REPLACE에서 `private_variable_context` 제거 (auth true) | `failed authentication check` | memos를 "인증 안 걸린 엔드포인트"로 봄(공개읽기) → auth 체크서 탈락 |
-| **② 게이트+auth 제거** (`2B_NO_GATE_NO_AUTH`) | 위 + `authenticated: false` | `No valid auth headers` | `replace_auth_header`는 **바꿀 auth 헤더가 있어야** 함 — memos 쿠키를 스왑 대상으로 인식 못 함 |
-| **③ FUZZ + creatorId 하드코딩** (`3_FUZZ_CREATORID_HARDCODE`) | FUZZ_USER_ID 이름 정규식에 `creatorId/ownerId` 추가 + auth false | `SKIPPED_EXEC` (주입 실패) | 이름은 매칭돼도 **주입값이 `source: sample_data`** — 단건 HAR엔 뽑을 id 코퍼스가 없어 fuzz 불가 |
+→ **8종 전부 "선정(selection) 단계"에서 탈락** — `api_selection_filters`(6) 또는 `authentication check`(2). **어떤 프로브도 실행(공격·판정) 단계에 도달하지 못했다.**
 
-(근거: `test-templates/results/exp2-3-memos-all-skipped/` 18케이스 스냅샷 — 케이스당 8개 템플릿 **전부 SKIPPED_EXEC**.)
+(근거: `test-templates/results/exp2-3-memos-all-skipped/` 18케이스 스냅샷 — 케이스당 8종 전부 `SKIPPED_EXEC`. + 위 UI 스크린샷.)
 
-## 4. 왜 안 됐나 (근본 원인 2가지)
+## 4. 관찰된 것 / 관찰 안 된 것 (정직하게)
 
-1. **REPLACE 계열 = "auth 토큰 바꿔치기" 공격.** 바꿀 유효 토큰이 전제. memos는 ① 공개읽기(비로그인 200)라 Akto가 "인증 엔드포인트"로 안 보고, ② 쿠키세션이라 "스왑할 auth 헤더 없음". → **공격 자체가 성립 안 함** (auth 설정을 뭘로 하든).
-2. **FUZZ 계열 = sample_data 코퍼스에서 id를 뽑아 주입.** per-case HAR = 요청 1건 = `creatorId` 값 1개 → 주입할 "남의 id 풀"이 없음 → **실행 Skip**.
+- **관찰됨(실측):** 8종 전부 **선정 단계**(`api_selection_filters`/`authentication check`)에서 탈락. `creatorId`가 private 변수로 인식 안 되고, 게이트·auth·이름을 손봐도 선정 조건을 통과하지 못함.
+- **관찰 안 됨:** "쿠키라 토큰 교체 불가", "sample_data 풀이 없어 주입 불가" 같은 **실행(공격) 단계의 한계는 이 실험에서 확인되지 않았다** — **선정에서 막혀 실행까지 가지 못했기 때문.** (이전 판본에서 이 실행-단계 사유들을 단정했던 것은 **UI 원문과 다른 오기였고 바로잡음.**)
 
-→ 두 메커니즘 다 memos의 "공개읽기 + 쿼리변조" 성격과 안 맞음.
+→ 즉 실측으로 말할 수 있는 건 **"memos 목록은 선정 단계를 못 넘는다"**까지다. 그 너머(실행·판정)의 한계는 아래 **소스 분석(§5-1)**으로 따진다.
 
 ## 5. 그래서 YAML 진짜 불가능인가? (정직한 평가)
 
-**아직 "불가능"이라 단정 못 함 — 안 해본 변종이 1개 있다.**
+**아직 "완전 불가능"이라 단정은 못 함 — 안 해본 변종이 남아있다.**
 
-- 시도 ③의 실제 한계는 "이름만 하드코딩, **주입값은 `source: sample_data`**"였던 것. **wordList를 sample_data가 아니라 값 자체를 하드코딩**(예: `creatorId`에 피해자 id `["2","3"]`를 직접 주입)하면, "주입할 id 없음" Skip은 넘길 가능성이 있다. 판정은 FUZZ 로직 그대로 — `percentage_match: lt 10`(creatorId 바꿨더니 응답이 남의 메모로 바뀜 = 유출).
-- **하지만 이건 근본 해결이 아니라 땜질:**
-  - 피해자 id·파라미터 이름을 **미리 안다는 전제** → 다른 앱이 `ownerId`·`tenant` 등 다른 이름/값 쓰면 또 Skip (whack-a-mole).
-  - memos가 **공개읽기**라, auth 없이 `creatorId=피해자`로 요청했을 때 비공개 메모가 실제로 새는지(판정이 정탐/오탐을 제대로 가르는지) **추가 검증 필요**.
-- **일반적·실전형 탐지는 사실상 YAML 불가**로 본다. 근본적으로 필요한 건 "**파라미터 이름을 몰라도 소유 식별자를 자동 발견 + 요청자와 소유권을 신원별로 비교**"인데, 이건 Akto YAML 선정/판정 연산자 범위를 벗어남(엔진 수정 또는 외부 검증 영역 — 근거: [`../issue-38/improvement.md`](../issue-38/improvement.md)).
+- **선정부터 못 넘는다는 게 실측 결론**이다(§3·§4). 프로브 3종은 게이트·auth·이름을 손봐도 전부 **선정 단계에서 탈락**했다. *(이전 판본은 ③이 "주입 단계에서 sample_data 때문에 실패"라고 적었으나, UI 원문은 `api_selection_filters` 실패 — 즉 선정 실패다. 정정함.)*
+- 선정을 억지로 통과시키는 변종(예: `creatorId`를 명시 매칭 + 값 하드코딩)은 **아직 안 만들어 봤다.** 넘겨도 판정에서 또 막힐 것으로 본다(아래).
+- **설령 선정을 통과해도 땜질이다:**
+  - 피해자 id·파라미터 이름을 **미리 안다는 전제** → 다른 앱이 `ownerId`·`tenant` 등 다른 이름/값 쓰면 또 탈락(whack-a-mole).
+  - 판정이 "요청자가 그 `creatorId`의 주인이냐"를 못 가려(§5-1) **자기조회까지 플래그 = 오탐**이 된다.
+- **일반·실전형 탐지는 사실상 YAML 불가**로 본다. 근본적으로 "**이름 몰라도 소유 식별자 자동 발견 + 요청자와 소유권을 신원별로 비교**"가 필요한데, Akto YAML 선정/판정 연산자 범위를 벗어난다(엔진/외부 — [`../issue-38/improvement.md`](../issue-38/improvement.md)).
 
-→ **정리:** "값 하드코딩 wordList" 변종 하나만 **미검증**으로 남았고, 그마저도 **억지로 되면 되는 수준(땜질)**이지 일반 해법은 아니다. 돌려서 닫고 싶으면 그 템플릿을 만들어 memos 파이프라인에 1회 실행하면 결론 확정 가능. (아직 안 함)
+→ **정리:** 실측상 **선정 단계부터 막힌다.** "선정 통과시키는 하드코딩 변종"은 미검증으로 남았고, 통과해도 판정에서 오탐이라 **일반 해법 아님(땜질).**
 
 ## 5-1. Akto 소스 검증 (2026-10-23) — "예상"에서 "확정"으로
 
@@ -83,9 +85,9 @@
 
 ## 6. 결론
 
-- memos 목록 BOLA는 **기존 YAML 템플릿 틀(토큰스왑·sample_data fuzz)로는 탐지 실패** — 시도 3종 전부 Skip.
-- wger 목록처럼 "선정 게이트 한 줄"로 풀리는 문제가 **아니다**. 공개읽기 + 쿼리변조라 **메커니즘 자체가 불일치**.
-- YAML로 억지로(값 하드코딩) 되는지는 **1개 변종 미검증** — 되더라도 땜질(비일반화).
+- memos 목록 BOLA는 YAML로 **탐지 실패**. baseline 5종 + 프로브 3종 = **8종 전부 Skip이고, 전부 "선정 단계"에서 탈락**(UI 실측: `api_selection_filters`/`authentication check`). 핵심은 **`creatorId`가 private 변수로 인식 안 됨.**
+- wger 목록은 같은 선정 벽을 "게이트 한 줄 제거"로 넘겨 탐지됐지만(실험 1), **memos는 게이트를 제거해도 선정에서 계속 탈락**한다.
+- "선정 통과시키는 값-하드코딩 변종"은 **미검증** — 통과해도 판정(소유권)에서 오탐이라 땜질.
 - **근본 해결은 엔진/외부 영역** (이름 무관 소유 식별자 자동발견 + 소유권 비교). → `../issue-38/improvement.md`의 ②외부검증/③엔진 트랙.
 
 ---

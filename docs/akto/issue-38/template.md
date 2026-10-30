@@ -49,7 +49,7 @@ wger 2.4 30 + memos 0.9.0 36 = **66케이스** per-case 실측 기준.
 - 목록형은 "남의 데이터"가 **응답**엔 섞여 나오지만 **요청**엔 식별자가 없다.
   - memos `?creatorId=` : 소유자 키 이름이 `creatorId`/`visibility` → user-id 정규식에 안 맞음.
   - wger `repetitions-config` : 요청에 식별자 자체가 없음.
-- 그래서 5종이 선정에서 전부 탈락: ADD/FUZZ(이름 불일치) · REPLACE/PARAM_POLLUTION(private 변수 0) · OLD_VERSION(버전경로 없음). memos 목록은 공개읽기 200이라 auth check도 실패.
+- 그래서 5종이 선정에서 전부 탈락: FUZZ(user_id 파라미터 없음) · ADD(memos는 인증 불필요 API로 제외, wger는 id 후보값 없음) · REPLACE/PARAM_POLLUTION(private 변수 0) · OLD_VERSION(버전경로 없음). *(일부 템플릿은 UI상 `authentication check`로도 탈락하나 보조적이며, memos 목록 미탐의 결정적 사유는 **private 변수 0**. 비로그인 때문 스킵은 0건.)*
 - **요청만 보는 선정 필터로는 구조적으로 도달 불가.** (상세: `skip.md` §2 원인 ①②③④)
 
 ### C. 오탐하는 이유 — 정당한 단건조회 (10, FP) → **판정 단계 문제**

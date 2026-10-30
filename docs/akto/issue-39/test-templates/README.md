@@ -57,27 +57,26 @@
 
 ---
 
-## 실험 2 — memos 목록: REPLACE 기반 프로브 전부 Skip (YAML로 안 뚫림)
+## 실험 2 — memos 목록: 프로브 전부 Skip, 전부 "선정 단계"에서 (YAML로 안 뚫림)
 
-게이트 제거 프로브(NO_PRIVATE_GATE)·게이트+auth 제거(2b) **둘 다 memos에서 SKIPPED_EXEC**. Akto skip 사유(UI 실측):
+게이트 제거(NO_PRIVATE_GATE)·게이트+auth 제거(2b) **둘 다 memos에서 SKIPPED_EXEC**. Akto UI Error message **원문**(스크린샷: [`results/exp2-3-memos-all-skipped/memos-skip-reasons-ui.png`](results/exp2-3-memos-all-skipped/memos-skip-reasons-ui.png)) — **딱 2종류:**
 
-| 템플릿 | skip 사유 |
-|---|---|
-| `LIST_BOLA_PROBE_2B_NO_GATE_NO_AUTH` (auth false) | `api_selection_filters 실패 — **No valid auth headers**` |
-| `LIST_BOLA_PROBE_NO_PRIVATE_GATE` (auth true) | `**failed authentication check**` |
-| ADD_USER_ID | `failed authentication check` |
-| FUZZ / PARAM / OLD / REPLACE | `failed to satisfy api_selection_filters` |
+| 템플릿 | 실제 Error message (UI) | 단계 |
+|---|---|---|
+| `LIST_BOLA_PROBE_NO_PRIVATE_GATE` (auth true) | `failed authentication check` | 선정 |
+| `ADD_USER_ID` (IDOR by adding user id) | `failed authentication check` | 선정 |
+| `LIST_BOLA_PROBE_2B_NO_GATE_NO_AUTH` (auth false) | `failed to satisfy api_selection_filters block` | 선정 |
+| REPLACE / `FUZZ_USER_ID` / PARAM / OLD / `3_FUZZ_CREATORID` | `failed to satisfy api_selection_filters block` | 선정 |
 
-**왜 안 되나 (근본):**
-- REPLACE 계열 = "**auth 토큰 바꿔치기**" 공격 → 바꿀 유효 토큰이 있어야 함.
-- memos는 ① **공개읽기**(비로그인 200) → Akto "인증 안 걸린 엔드포인트"(`failed authentication check`), ② **쿠키 세션** → Akto "**스왑할 유효 auth 헤더 없음**"(`No valid auth headers`).
-- → **memos 토큰을 Akto가 "스왑 가능한 auth"로 인식 못 함.** auth 설정을 뭘로 하든 공격 자체가 성립 안 됨.
+→ **8종 전부 "선정(selection) 단계"에서 탈락** (`api_selection_filters` 6 · `authentication check` 2). **실행(공격·판정) 단계까지 간 프로브는 없다.**
 
-**wger vs memos (근본 차이):**
-- wger 목록 BOLA = **객체 접근형**(토큰만 있으면 남의 config 접근) → REPLACE(토큰스왑)이 맞음 → 게이트만 열면 탐지.
-- memos 목록 BOLA = **`creatorId` 쿼리 변조형 + 공개읽기** → 토큰스왑과 성격이 안 맞음. FUZZ/ADD(파라미터 변조) 계열이 맞으나 걔들도 Skip(`creatorId`가 user-id 정규식 밖 + auth check).
+**관찰 / 미관찰 (정직하게):**
+- **관찰됨:** `creatorId`가 private 변수로 인식 안 되고, 게이트·auth·이름을 손봐도 **선정 조건을 통과 못 함.**
+- **관찰 안 됨:** "쿠키라 토큰 교체 불가", "sample_data 풀 없어 주입 불가" 같은 실행-단계 한계는 **선정에서 막혀 확인 못 함.** *(이전 판본이 이 실행-단계 사유를 단정했던 건 UI 원문과 다른 오기 — 정정.)*
 
-**결론:** memos 목록 BOLA는 "선정 게이트 1줄(YAML)"로 안 풀린다. 공개읽기+쿼리변조라 **기존 템플릿 틀 자체가 안 맞음.**
+**wger vs memos:** 둘 다 baseline에선 같은 선정 벽(`private_variable_context`=private 변수 0)으로 미탐. wger는 게이트 한 줄 제거로 **선정 통과→탐지**됐지만, **memos는 게이트를 제거해도 선정에서 계속 탈락**한다.
+
+**결론:** memos 목록 BOLA는 **선정 단계를 못 넘어** YAML로 안 뚫린다. (선정을 통과시켜도 판정에서 또 막힐 것으로 봄 — 소스 근거 [`../experiment-2-memos-result.md`](../experiment-2-memos-result.md) §5-1.)
 
 ## 실험 3 — 하드코딩으로 억지로 잡기 (`LIST_BOLA_PROBE_3_FUZZ_CREATORID_HARDCODE`)
 
@@ -91,4 +90,4 @@ FUZZ_USER_ID 기반 + **`creatorId`를 이름 정규식에 하드코딩** + auth
 | 유출 8건 | **전부 SKIPPED_EXEC** (탐지 0) |
 | 정상 10건 | **전부 SKIPPED_EXEC** |
 
-**실험 3 결론 (memos 18건, 2026-10-22):** 이름 정규식에 `creatorId/ownerId`를 넣고 auth를 우회해도 **전부 Skip**. 원인 = wordList가 `source: sample_data`라 **단건 HAR엔 주입할 id 코퍼스가 없음**(= 이름만 하드코딩, 값은 sample_data). → **"값까지 하드코딩한 wordList" 변종은 아직 미검증** (돌리면 억지론 될 수 있으나 땜질·비일반화). 상세·정직한 평가: [`../experiment-2-memos-result.md`](../experiment-2-memos-result.md) §5.
+**실험 3 결론 (memos 18건, 2026-10-22):** 이름 정규식에 `creatorId/ownerId`를 넣고 auth를 우회해도 **전부 Skip**. **실제 UI Error message = `failed to satisfy api_selection_filters block`(선정 실패)** — 즉 **주입 단계가 아니라 선정 단계에서 탈락.** *(이전 판본은 "wordList가 sample_data라 주입할 id 코퍼스 없음"이라 적었으나 UI 원문은 선정 실패 — 정정.)* → "선정을 통과시키는 값-하드코딩 변종"은 아직 미검증(통과해도 판정에서 오탐이라 땜질). 상세: [`../experiment-2-memos-result.md`](../experiment-2-memos-result.md) §5.

@@ -51,7 +51,7 @@ Akto는 템플릿마다 **`api_selection_filters`(선정 필터)** 를 먼저 �
 | ADD_USER_ID | `param_context: param: user\|customer` (86–87행) | 파라미터 이름에 `user`/`customer` 글자 없음 |
 | FUZZ_USER_ID | `or:` 블록 — req/query 파라미터 **이름**이 user-id 정규식(`UserId\|user_id\|username\|account_id\|customer_id`…) 매칭 (77–87행) | 이름이 목록에 없음 |
 
-- **memos**: 소유자 키가 `creatorId`, 권한 키가 `visibility` → 둘 다 패턴 밖 → **Skip**
+- **memos**: 소유자 키가 `creatorId`, 권한 키가 `visibility` → 패턴 밖이라 **FUZZ_USER_ID** 탈락. (단, **ADD_USER_ID**는 memos 목록에선 이 이름 게이트보다 `authenticated:true` 조건이 먼저 걸려 **인증 불필요 API로 제외** → 원인④. 실측 Error message도 ADD=`authentication check`, FUZZ=`api_selection_filters`.)
 - **wger**: 식별자가 **경로**(`/{id}/`)에 있고 user/customer류 **파라미터 이름이 없음** → 단건·목록 **모두 Skip**
 
 ### 원인 ② 요청에 **private 변수(식별자)가 0개** → `REPLACE_AUTH_TOKEN`, `PARAMETER_POLLUTION`  ★목록형 BOLA 놓침의 핵심
@@ -78,10 +78,11 @@ Akto가 "private 변수"로 인식해야 선정됨(민감 식별자가 요청에
 - **memos `/api/memo`**: 버전 경로 없음 → **Skip**
 - **wger `/api/v2/...`**: **`/v2/`가 있어 선정은 통과 → 실행됨.** 단, v2→v1 다운그레이드 시 wger엔 v1이 없어 실패 → **무탐(SECURED, 알림 없음)**
 
-### 원인 ④ (memos 전용) auth check 실패
+### 원인 ④ (memos) "authentication check" — 보조적, 결정적 아님
 
-- `GET /api/memo`는 **비로그인에도 200**(공개 메모)을 줘서 Akto가 "인증 안 걸린 엔드포인트"로 보고 Skip
-- 역설적으로 그 **비로그인 200 자체가 취약 신호**인데, 룰은 대상에서 제외
+- 일부 템플릿은 Akto UI에서 `failed authentication check`로 스킵된다(실측: ADD_USER_ID, 게이트 제거 프로브 `NO_PRIVATE_GATE` 등). `GET /api/memo`가 비로그인에도 200을 주는 공개 성격과 관련.
+- **단, 목록 BOLA 미탐의 결정적 사유는 ②(REPLACE의 `private_variable_context` = private 변수 0)이다.** auth check는 보조적이며, **비로그인(요청별) 때문에 스킵된 건 0건**(10/27 회의록) — 로그인 요청도 같은 선정 조건에서 탈락한다.
+- 비로그인/공개읽기 자체는 **"Akto가 못 잡아서"가 아니라 연구 범위에서 뺀 것**(기업 정책 선택사항).
 
 ---
 
@@ -89,7 +90,7 @@ Akto가 "private 변수"로 인식해야 선정됨(민감 식별자가 요청에
 
 | 템플릿 (id) | memos 목록 `/api/memo?` | memos 단건 `/api/memo/{id}` | wger 단건 `/{id}/` | wger 목록 (id 없음) |
 | --- | --- | --- | --- | --- |
-| ADD_USER_ID | Skip (이름 불일치) | 실행·무탐 | Skip (이름 불일치) | Skip (이름 불일치) |
+| ADD_USER_ID | Skip (인증 불필요 API) | 실행·무탐 | Skip (이름 불일치) | Skip (id 후보값 없음) |
 | FUZZ_USER_ID | Skip (이름 불일치) | Skip (이름 불일치) | Skip (이름 불일치) | Skip (이름 불일치) |
 | REPLACE_AUTH_TOKEN | Skip (private 변수 0) | **오탐 6건** | **탐지 (ALERT)** | Skip (private 변수 0) |
 | PARAMETER_POLLUTION(Custom) | Skip (private 변수 0) | 실행·무탐 | 실행·무탐 | Skip (private 변수 0) |
