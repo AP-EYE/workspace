@@ -3,8 +3,10 @@
 
 const crypto = require('crypto');
 
-const BODY_LIMIT = 65536;  // 본문을 남기는 최대 길이(약 64KiB). 넘으면 앞부분만 남기고 truncated
-const TEXT = /json|text|xml|x-www-form-urlencoded/i;  // 이 형식만 본문을 남긴다
+const BODY_LIMIT = 65536;  // 본문을 읽는 최대 길이(약 64KiB). 넘으면 잘려서 내용을 남기지 않는다(withheld)
+const FORM_TYPE = /x-www-form-urlencoded/i;
+// 키를 확실히 찾아 가릴 수 있는 형식만 내용을 남긴다. XML·텍스트·HTML은 가리지 못한 값이 남을 수 있어 남기지 않는다
+const MASKABLE = /json|x-www-form-urlencoded/i;
 // 이름(소문자, -·_ 제거)이 이렇게 끝나는 헤더·키·쿼리의 값을 가린다
 // ponytail: 이름만 본다. "data" 같은 이름에 든 토큰은 못 가린다. 값 모양 검사는 필요해지면 추가
 const SECRET = /(password|passwd|pwd|secret|token|apikey|session|sessionid|cookie|authorization)$/;
@@ -39,15 +41,29 @@ function maskJson(node) {
     return node;
 }
 
-// JSON으로 읽지 못한 본문(잘린 JSON, 폼, XML)과 쿼리 문자열
-function maskText(text) {
-    return text
-        .replace(/"([^"\\]+)"\s*:\s*"((?:[^"\\]|\\.)*)"/g, function (all, name, value) {
-            return secretName(name) ? '"' + name + '":"' + mask(name, value) + '"' : all;
-        })
-        .replace(/([^&=?\s"]+)=([^&\s"]*)/g, function (all, name, value) {
-            return secretName(name) ? name + '=' + mask(name, value) : all;
-        });
+function decode(text) {
+    try {
+        return decodeURIComponent(text.replace(/\+/g, ' '));
+    } catch (e) {
+        return null;  // 잘못된 인코딩
+    }
+}
+
+// 폼 본문과 쿼리 문자열(a=1&b=2). 키를 디코딩한 뒤 판단해서 pass%77ord 같은 우회를 막는다.
+// 디코딩하지 못한 키는 무엇인지 모르므로 비밀번호처럼 지문 없이 가린다
+function maskPairs(text) {
+    return text.split('&').map(function (pair) {
+        const cut = pair.indexOf('=');
+        if (cut < 0) {
+            return pair;
+        }
+        const name = decode(pair.slice(0, cut));
+        if (name !== null && !secretName(name)) {
+            return pair;
+        }
+        const value = decode(pair.slice(cut + 1));
+        return pair.slice(0, cut) + '=' + mask(name === null ? 'password' : name, value === null ? pair.slice(cut + 1) : value);
+    }).join('&');
 }
 
 // nginx는 Content-Type, Content-Length를 헤더 목록 밖에 따로 두므로 special로 받아 넣는다
@@ -64,8 +80,9 @@ function headers(raw, special) {
     return out;
 }
 
-// logged: empty 본문 없음, skipped 텍스트가 아님, none 본문이 있었지만 메모리에 없음,
-// truncated 앞부분만, full 전부. 남기지 못한 본문을 "본문 없음"으로 오해하지 않게 나눈다
+// logged: full 가린 내용을 남김, empty 본문 없음, skipped JSON·폼이 아니라 남기지 않음,
+// none 본문이 메모리에 없음(요청 본문 64KiB 초과), withheld 잘렸거나 읽지 못해 가릴 수 없어 남기지 않음.
+// 남기지 못한 본문을 "본문 없음"으로 오해하지 않게 나눈다
 function body(text, type, bytes) {
     if (bytes === null) {
         return {bytes: null, logged: 'none'};
@@ -73,30 +90,28 @@ function body(text, type, bytes) {
     if (!bytes) {
         return {bytes: 0, logged: 'empty'};
     }
-    if (!TEXT.test(type || '')) {
+    if (!MASKABLE.test(type || '')) {
         return {bytes: bytes, logged: 'skipped'};
     }
     if (!text) {
         return {bytes: bytes, logged: 'none'};
     }
-    const kept = Buffer.from(text).length;
-    const logged = kept < bytes ? 'truncated' : 'full';
-    let content;
-    if (logged === 'full' && /json/i.test(type)) {
-        try {
-            content = maskJson(JSON.parse(text));
-        } catch (e) {
-            content = maskText(text);
-        }
-    } else {
-        content = maskText(text);
+    if (Buffer.from(text).length < bytes) {
+        return {bytes: bytes, logged: 'withheld'};  // 잘린 본문은 끝까지 읽을 수 없다
     }
-    return {bytes: bytes, logged: logged, content: content};
+    if (FORM_TYPE.test(type)) {
+        return {bytes: bytes, logged: 'full', content: maskPairs(text)};
+    }
+    try {
+        return {bytes: bytes, logged: 'full', content: maskJson(JSON.parse(text))};
+    } catch (e) {
+        return {bytes: bytes, logged: 'withheld'};
+    }
 }
 
-// js_body_filter: 응답을 그대로 넘기면서 텍스트 응답의 앞부분을 $ap_eye_res_body에 모은다
+// js_body_filter: 응답을 그대로 넘기면서 JSON·폼 응답의 앞부분을 $ap_eye_res_body에 모은다
 function capture(r, data, flags) {
-    if (TEXT.test(r.headersOut['Content-Type'] || '')) {
+    if (MASKABLE.test(r.headersOut['Content-Type'] || '')) {
         const kept = r.variables.ap_eye_res_body || '';
         if (kept.length < BODY_LIMIT) {
             r.variables.ap_eye_res_body = kept + data.toString().slice(0, BODY_LIMIT - kept.length);
@@ -122,7 +137,7 @@ function line(r) {
         method: r.method,
         host: v.host,
         path: cut < 0 ? uri : uri.slice(0, cut),
-        query: cut < 0 ? '' : maskText(uri.slice(cut + 1)),
+        query: cut < 0 ? '' : maskPairs(uri.slice(cut + 1)),
         status: Number(v.status),
         upstream_status: v.upstream_status || null,
         duration_ms: Math.round(Number(v.request_time) * 1000),
@@ -140,4 +155,4 @@ function line(r) {
     });
 }
 
-export default {capture: capture, line: line};
+export default {capture: capture, line: line, body: body, maskPairs: maskPairs};  // body, maskPairs는 단위 테스트용
