@@ -64,9 +64,9 @@
 | 템플릿 | 실제 Error message (UI) | 단계 |
 |---|---|---|
 | `LIST_BOLA_PROBE_NO_PRIVATE_GATE` (auth true) | `failed authentication check` | 선정 |
-| `FUZZ_USER_ID` | `failed authentication check` | 선정 |
+| `ADD_USER_ID` (IDOR by adding user id) | `failed authentication check` | 선정 |
 | `LIST_BOLA_PROBE_2B_NO_GATE_NO_AUTH` (auth false) | `failed to satisfy api_selection_filters block` | 선정 |
-| REPLACE / ADD / PARAM / OLD / `3_FUZZ_CREATORID` | `failed to satisfy api_selection_filters block` | 선정 |
+| REPLACE / `FUZZ_USER_ID` / PARAM / OLD / `3_FUZZ_CREATORID` | `failed to satisfy api_selection_filters block` | 선정 |
 
 → **8종 전부 "선정(selection) 단계"에서 탈락** (`api_selection_filters` 6 · `authentication check` 2). **실행(공격·판정) 단계까지 간 프로브는 없다.**
 

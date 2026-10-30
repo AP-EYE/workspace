@@ -31,11 +31,11 @@
 | 템플릿 | 실제 Error message (UI 원문) | 단계 |
 |---|---|---|
 | `LIST_BOLA_PROBE_NO_PRIVATE_GATE` (게이트 제거, auth true) | `Request API failed **authentication check**, skipping execution` | 선정 |
-| `IDOR by adding user id...` (FUZZ_USER_ID) | `failed **authentication check**` | 선정 |
+| `IDOR by adding user id...` (ADD_USER_ID) | `failed **authentication check**` | 선정 |
 | `LIST_BOLA_PROBE_2B_NO_GATE_NO_AUTH` (게이트+auth 제거) | `failed to satisfy **api_selection_filters** block` | 선정 |
 | `LIST_BOLA_PROBE_3_FUZZ_CREATORID_HARDCODE` (FUZZ+creatorId) | `failed to satisfy **api_selection_filters** block` | 선정 |
 | `BOLA by changing auth token` (REPLACE) | `failed to satisfy **api_selection_filters** block` | 선정 |
-| ADD / PARAM_POLLUTION / OLD_VERSION | `failed to satisfy **api_selection_filters** block` | 선정 |
+| `BOLA by Accessing Existing User Data` (FUZZ_USER_ID) / PARAM_POLLUTION / OLD_VERSION | `failed to satisfy **api_selection_filters** block` | 선정 |
 
 → **8종 전부 "선정(selection) 단계"에서 탈락** — `api_selection_filters`(6) 또는 `authentication check`(2). **어떤 프로브도 실행(공격·판정) 단계에 도달하지 못했다.**
 
