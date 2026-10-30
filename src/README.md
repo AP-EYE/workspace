@@ -15,6 +15,7 @@ src/ap_eye/                   플랫폼 코드 (개발)
     __init__.py               명세와 트래픽 대조 (endpoint_inventory)
     store.py                  인벤토리 저장소 (PostgreSQL)
     openapi.py                명세 가져오기: OpenAPI 3.x, Swagger 2.0 (read_spec, import_spec)
+    traffic.py                경로 정규화와 명세·트래픽 대조 (normalize_path, compare, record_traffic)
   gateway/                    게이트웨이 설정: nginx.conf, 로그 한 줄을 만드는 log.js (njs)
   collector/                  수집 어댑터: 수집원 로그 → 공통 이벤트
     gateway.py                게이트웨이 JSON 로그 (read_gateway_log)
@@ -54,7 +55,7 @@ src/platform_demo/            데모 = 플랫폼을 쓰는 예시 설정
 | `schema` | 명세에서 읽은 매개변수·스키마 (`JSONB`) |
 | `sources` | 발견 출처 목록 (`TEXT[]`): `openapi`, `traffic` |
 | `first_seen`, `last_seen` | 트래픽 관측 시각 (`TIMESTAMPTZ`). 시간대가 있는 ISO 8601만 받고, 읽을 때 UTC(`...Z`) 문자열로 돌려준다. 명세에만 있으면 비어 있다 |
-| `status` | 운영 상태. 명세·트래픽 대조(#71)에서 채운다 |
+| `status` | 대조 결과(#71): `spec_only`, `traffic_only`, `both`. 대조할 때마다 `sources`로 다시 매긴다 |
 
 같은 `api_id`를 다시 넣으면 행을 새로 만들지 않고 출처를 합치고 관측 시각만 넓힌다. 이 처리는 SQL 한 문장(`INSERT ... ON CONFLICT`)이라 수집기 여러 개가 동시에 써도 값이 유실되지 않는다.
 
@@ -73,7 +74,7 @@ src/platform_demo/            데모 = 플랫폼을 쓰는 예시 설정
 - YAML의 날짜는 문자열로, 숫자 키(`200` 등)는 문자열 키로 바꿔 JSON과 같은 자료형으로 맞춘다
 - 남이 준 명세가 프로세스를 멈추지 못하게 한도를 둔다: 중첩 깊이 200, 노드 100만 개. 자기 참조 별칭과 너무 깊은 문서는 `ValueError`, 참조를 펼친 크기가 한도를 넘으면 펼치기를 멈추고 실패 목록에 남긴다
 - 저장소 테스트는 개발 DB(`ap_eye`)가 아닌 `ap_eye_test` DB를 쓴다. 처음 실행할 때 자동으로 만든다
-- 저장소에는 호스트 없이 넣는다. 명세의 서버 주소와 게이트웨이 Host 값을 맞추는 일은 #71에서 정한다
+- 저장소에는 호스트 없이 넣는다. 트래픽도 호스트를 빼고 메서드와 경로로만 대조한다(#71). 여러 호스트를 구분하는 일은 아직 정하지 않았다
 
 ## 게이트웨이 (#69)
 
@@ -129,6 +130,25 @@ with open(".runtime/gateway/access.log", encoding="utf-8") as handle:
 - 실패한 줄은 버리지 않고 센다. 이유는 `invalid status` 같은 고정 문구라 줄 내용(민감 값이 섞였을 수 있음)이 집계에 남지 않는다
 - `status`는 100~599 정수, `path`는 `/`로 시작하는 문자열, `method`는 영문 대문자, `request`·`response`는 객체여야 한다. 틀리면 실패로 센다(#83 리뷰)
 - 테스트 샘플 `ap_eye/tests/data/gateway_access.jsonl`은 실제 게이트웨이를 거친 요청 10건이다
+
+## 명세·트래픽 대조 (#71)
+
+`ap_eye/inventory/traffic.py`. 수집 이벤트의 경로를 템플릿으로 묶고 명세와 대조한다.
+
+```python
+from ap_eye.inventory.traffic import record_traffic
+
+result = record_traffic(conn, events)   # 명세는 import_spec(#68)으로 먼저 넣는다
+```
+
+- 경로 정규화: 명세 템플릿에 맞으면 그 템플릿을 쓴다(`/api/records/2` → `/api/records/{recordId}`). 같은 메서드의 템플릿이 먼저이고, 고정 조각이 많은 템플릿이 먼저라 `/users/me`가 `/users/{id}`보다 먼저 맞는다
+- 명세에 없는 경로는 숫자, UUID, 16자 이상 16진수 조각을 `{id}`로 바꾼다(`/users/123` → `/users/{id}`). 날짜와 슬러그는 그대로 남는다
+- 대조 결과는 `spec_only`(명세에만 있음, 안 쓰이는 API 후보), `traffic_only`(트래픽에만 있음, 명세에 없는 API 후보), `both`다. 경로가 명세 템플릿에 맞아도 메서드가 명세에 없으면 `traffic_only`다
+- 항목마다 요청 수(`requests`), 상태별 수(`statuses`), `first_seen`, `last_seen`을 붙인다. 404만 나온 경로도 버리지 않고 상태별 수로 보여준다
+- `record_traffic`은 트래픽에서 본 API의 관측 구간을 저장소에서 넓히고, 모든 행의 `status`를 다시 매긴다. 돌려주는 값은 이번 이벤트만의 대조가 아니라 저장소의 누적 상태(status별 `api_id` 목록)다. 이번 이벤트만 대조하려면 `compare(operations, events)`를 쓴다
+- 트래픽이 명세보다 먼저 들어와 `/items/{id}`로 저장된 행은, 명세를 가져올 때(`import_spec`) 같은 메서드의 명세 템플릿 행으로 합친다
+- 데모 데이터(데모 명세와 게이트웨이 샘플)에서는 `GET /api/records/{recordId}`가 `both`, `POST /api/login`이 `traffic_only`, `spec_only`는 없다(데모 명세의 API 하나가 호출됐다)
+- `spec_only`는 "지금까지 한 번도 관측되지 않음"이다. 최근 며칠 동안 안 쓰인 API를 고르는 기간 기준은 아직 없다
 
 ## 파일명 규칙
 
