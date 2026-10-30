@@ -190,7 +190,7 @@ result = record_traffic(conn, events)   # 명세는 import_spec(#68)으로 먼�
 
 ## 운영 화면 (#80, 1단계: 틀과 로그인)
 
-`ap_eye/ops/`. 합성 데모 대시보드(`ap_eye/dashboard/`)와 별개로, 로그인한 사용자에게 실제 저장소를 보여주는 운영 화면이다. 스택은 이전 프로젝트(ExtS3-Web-UI)와 같은 FastAPI + uvicorn에 정적 HTML·바닐라 JS를 얹었고, DB는 인벤토리와 같은 PostgreSQL(`psycopg`)이다. Node나 빌드 단계는 없다. 화면 예시: [`docs/research/assets/2026-10-30-ops-dashboard.png`](../docs/research/assets/2026-10-30-ops-dashboard.png)
+`ap_eye/ops/`. 합성 데모 대시보드(`ap_eye/dashboard/`)와 별개로, 로그인한 사용자에게 실제 저장소를 보여주는 운영 화면이다. 스택은 FastAPI + uvicorn에 정적 HTML·바닐라 JS를 얹었고, DB는 인벤토리와 같은 PostgreSQL(`psycopg`)이다. Node나 빌드 단계는 없다. 화면 예시: [`docs/research/assets/2026-10-30-ops-dashboard.png`](../docs/research/assets/2026-10-30-ops-dashboard.png)
 
 ```bash
 cd src
@@ -236,3 +236,7 @@ npm test        # 플랫폼 테스트 + 데모 테스트 + 화면 테스트
 ```
 
 플랫폼 테스트만 돌릴 때는 `src/`에서 `python -m unittest discover -v -s ap_eye/tests -t .`를 실행한다.
+
+## 대상 앱 연결 템플릿
+
+[로컬 대상 앱 연결](target-gateway.md)에 upstream·API 접두사·게이트웨이 포트를 설정하는 방법을 정리했다. 특정 앱과 계정은 포함하지 않으며, 접속 정보와 키는 Git에서 제외되는 `.runtime/target-gateway/gateway.env`에 둔다.

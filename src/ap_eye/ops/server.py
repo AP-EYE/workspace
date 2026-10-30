@@ -1,7 +1,7 @@
 """운영 화면(#80) 서버(FastAPI). 합성 데모 대시보드(ap_eye.dashboard)와 별개로, 로그인한 사용자에게 실제 저장소를 보여준다.
 
 경로마다 필요한 역할을 require(역할)로 적고 서버가 요청마다 확인한다. 화면에서 메뉴를 숨기는 것만으로 막지 않는다.
-이전 프로젝트(ExtS3-Web-UI)와 같은 FastAPI + uvicorn 위에 정적 HTML·바닐라 JS를 얹었다.
+FastAPI + uvicorn 위에 정적 HTML·바닐라 JS를 얹었다.
 """
 
 from __future__ import annotations

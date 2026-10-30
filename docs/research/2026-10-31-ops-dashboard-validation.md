@@ -23,7 +23,7 @@ Playwright와 Chromium이 설치된 환경에서 `src/`에서 실행한다.
 python -m ap_eye.tests.run_ops_browser --output .runtime/ops-browser
 ```
 
-이 스크립트는 별도 테스트 DB를 비우고 테스트 계정·입력을 준비한다. DB 이름이 `_test`로 끝나지 않으면 실행하지 않는다. **아래 화면의 요청·알림·BOLA 건수는 합성 입력과 임시 로컬 HTTP 서버를 사용한 연결 검증 결과다. ES3 실사용 트래픽이나 실제 탐지 성능 수치가 아니다.** 제품에는 이 입력을 기본값으로 넣지 않는다.
+이 스크립트는 별도 테스트 DB를 비우고 테스트 계정·입력을 준비한다. DB 이름이 `_test`로 끝나지 않으면 실행하지 않는다. **아래 화면의 요청·알림·BOLA 건수는 합성 입력과 임시 로컬 HTTP 서버를 사용한 연결 검증 결과다. 실제 앱의 실사용 트래픽이나 탐지 성능 수치가 아니다.** 제품에는 이 입력을 기본값으로 넣지 않는다.
 
 확인한 동작:
 
@@ -43,16 +43,24 @@ python -m ap_eye.tests.run_ops_browser --output .runtime/ops-browser
 
 ![승인 후 읽기 검사 결과](assets/2026-10-31-ops-scan.png)
 
-## ES3 메타데이터 게이트웨이 설정
+## 대상 앱 메타데이터 게이트웨이 템플릿
 
-[연결 안내](../../src/es3-connection.md)에 따라 별도 로컬 키·로그 폴더를 준비한 뒤 아래 설정 검사를 통과했다.
+[연결 안내](../../src/target-gateway.md)에 따라 별도 로컬 키·로그 폴더와 대상 upstream·API 접두사를 준비한다. 설정 검사는 다음과 같이 실행한다.
 
 ```console
-docker compose -f docker-compose.es3.yml config --quiet
-docker compose -f docker-compose.es3.yml run --rm --no-deps gateway nginx -t
+docker compose --env-file .runtime/target-gateway/gateway.env -f docker-compose.target.yml config --quiet
+docker compose --env-file .runtime/target-gateway/gateway.env -f docker-compose.target.yml run --rm --no-deps gateway nginx -t
 ```
 
-ES3 앱은 별도로 준비해야 한다. 이번 브라우저 검증 스크립트는 ES3를 실행하거나 ES3의 BOLA 성능을 측정하지 않는다. 게이트웨이 로그는 메타데이터와 인증 지문만 남기며 본문·쿼리·인증값 원문은 남기지 않는다.
+연결할 앱은 별도로 준비해야 한다. 브라우저 검증 스크립트는 특정 외부 앱을 실행하거나 해당 앱의 BOLA 성능을 측정하지 않는다. 게이트웨이 접근 로그는 메타데이터와 인증 지문만 남기며 본문·쿼리·인증값 원문은 남기지 않는다.
+
+템플릿 변경 후 임시 Python HTTP 서버 컨테이너를 연결해 다음을 추가 확인했다. 별도 compose 프로젝트와 임시 컨테이너는 검사 종료 후 정리했다.
+
+- `/api/`·upstream 8080과 `/v1/`·upstream 8090 두 설정에서 GET·POST 중계 성공
+- API 접두사 밖 요청은 메타데이터 접근 로그에서 제외, 접두사 안 요청은 설정별 2건 기록
+- 인증·쿠키는 HMAC 지문으로 남고, 원문 인증값·쿼리·요청/응답 본문은 접근 로그에 없음
+- 템플릿 치환 후 nginx의 `$http_host`·`$ap_eye_log`는 유지
+- 지문 키가 비어 있는 예제 환경 파일은 compose 실행 전에 거부
 
 ## 남은 범위
 
