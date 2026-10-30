@@ -190,7 +190,7 @@ result = record_traffic(conn, events)   # 명세는 import_spec(#68)으로 먼�
 
 ## 운영 화면 (#80, 1단계: 틀과 로그인)
 
-`ap_eye/ops/`. 합성 데모 대시보드(`ap_eye/dashboard/`)와 별개로, 로그인한 사용자에게 실제 저장소를 보여주는 운영 화면이다. 화면 예시: [`docs/research/assets/2026-10-30-ops-dashboard.png`](../docs/research/assets/2026-10-30-ops-dashboard.png)
+`ap_eye/ops/`. 합성 데모 대시보드(`ap_eye/dashboard/`)와 별개로, 로그인한 사용자에게 실제 저장소를 보여주는 운영 화면이다. 스택은 이전 프로젝트(ExtS3-Web-UI)와 같은 FastAPI + uvicorn에 정적 HTML·바닐라 JS를 얹었고, DB는 인벤토리와 같은 PostgreSQL(`psycopg`)이다. Node나 빌드 단계는 없다. 화면 예시: [`docs/research/assets/2026-10-30-ops-dashboard.png`](../docs/research/assets/2026-10-30-ops-dashboard.png)
 
 ```bash
 cd src
@@ -199,13 +199,15 @@ python -m ap_eye.ops create-user admin admin   # 비밀번호는 실행할 때 �
 python -m ap_eye.ops                           # http://127.0.0.1:52180
 ```
 
-- 역할: `admin`(규칙 변경, 검사 승인·실행, 계정 관리), `analyst`(조회, 조치 상태 변경, 운영자 입력), `viewer`(읽기만). 서버가 경로마다 필요한 역할을 요청마다 확인한다(`ops/server.py`의 `ROUTES`). 화면에서 메뉴를 숨기는 것만으로 막지 않는다
+- 역할: `admin`(규칙 변경, 검사 승인·실행, 계정 관리), `analyst`(조회, 조치 상태 변경, 운영자 입력), `viewer`(읽기만). 서버가 경로마다 필요한 역할을 요청마다 확인한다(`ops/server.py`의 `require(역할)` 의존성). 화면에서 메뉴를 숨기는 것만으로 막지 않는다
 - 비밀번호는 표준 라이브러리 scrypt로 해시한다. 기본 계정·기본 비밀번호는 없다
 - 세션은 서버에 저장하고(토큰은 해시만) 12시간 뒤 만료된다. 쿠키는 `HttpOnly`, `SameSite=Strict`. 쓰기 요청은 JSON만 받는다
 - 같은 계정으로 15분 안에 5번 틀리면 15분 동안 로그인을 막는다(서버 메모리 기준, 다시 시작하면 풀린다)
 - 로그인 성공·실패·잠김, 로그아웃, 권한 거부는 `audit_log`에 남는다. 관리자는 "감사 이력" 메뉴에서 본다
 - 아직 만들지 않은 화면(인벤토리, 트래픽 분석, 능동 검사, 분석기)과 카드(이상 징후, 검사 결과, 분석기 상태)는 "준비 중"으로 표시한다. 동작하는 기능처럼 보이지 않게 한다
+- FastAPI의 자동 문서(`/docs`, `/openapi.json`)는 로그인 없이 API 목록을 보여주므로 껐다
 - 127.0.0.1에서만 열고 HTTPS가 아니다. 다른 PC에서 접속하려면 TLS를 앞에 두는 일이 먼저다
+- 이전 프로젝트와 다른 점: 외부 CDN·폰트를 쓰지 않는다(데이터를 밖으로 보내지 않는 조직에서도 화면이 뜨게). Jinja2 서버 렌더링과 Tailwind는 아직 안 쓴다
 
 ## 파일명 규칙
 

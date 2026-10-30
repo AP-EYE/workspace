@@ -1,18 +1,21 @@
-"""운영 화면(#80) 서버. 합성 데모 대시보드(ap_eye.dashboard)와 별개로, 로그인한 사용자에게 실제 저장소를 보여준다.
+"""운영 화면(#80) 서버(FastAPI). 합성 데모 대시보드(ap_eye.dashboard)와 별개로, 로그인한 사용자에게 실제 저장소를 보여준다.
 
-경로마다 필요한 역할을 ROUTES에 적고 서버가 요청마다 확인한다. 화면에서 버튼을 숨기는 것만으로 막지 않는다.
+경로마다 필요한 역할을 require(역할)로 적고 서버가 요청마다 확인한다. 화면에서 메뉴를 숨기는 것만으로 막지 않는다.
+이전 프로젝트(ExtS3-Web-UI)와 같은 FastAPI + uvicorn 위에 정적 HTML·바닐라 JS를 얹었다.
 """
 
 from __future__ import annotations
 
-import json
 import threading
 import time
-from http.cookies import SimpleCookie
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-import psycopg
+import uvicorn
+from fastapi import Depends, FastAPI, Request, Response
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
+from pydantic import BaseModel
+from starlette.exceptions import HTTPException
 
 from ap_eye.inventory.store import connect, list_apis
 
@@ -21,18 +24,15 @@ from . import auth
 WEB = Path(__file__).resolve().parent / "web"
 LOGO = Path(__file__).resolve().parent.parent / "dashboard" / "web" / "logo.png"
 COOKIE = "ap_eye_session"
-MAX_BODY = 10_000
 PAGES = ("/", "/inventory", "/traffic", "/scan", "/analyzers", "/audit")
-ASSETS = {"/app.css": ("app.css", "text/css"), "/app.js": ("app.js", "text/javascript"),
-          "/login.js": ("login.js", "text/javascript")}
-# (메서드, 경로) → 필요한 역할
-ROUTES = {
-    ("GET", "/api/me"): "viewer",
-    ("GET", "/api/summary"): "viewer",
-    ("GET", "/api/audit"): "admin",
-}
+ASSETS = {"/app.css": WEB / "app.css", "/app.js": WEB / "app.js", "/login.js": WEB / "login.js", "/logo.png": LOGO}
 # 로그인 실패 제한: 같은 계정으로 15분 안에 5번 틀리면 15분 동안 막는다
 FAIL_LIMIT, FAIL_WINDOW = 5, 15 * 60
+
+
+class Login(BaseModel):
+    username: str = ""
+    password: str = ""
 
 
 def summary(conn) -> dict:
@@ -42,7 +42,9 @@ def summary(conn) -> dict:
     return {"apis": len(apis), **counts, "last_seen": max(seen) if seen else None}
 
 
-def make_handler(dsn: str) -> type[BaseHTTPRequestHandler]:
+def create_app(dsn: str) -> FastAPI:
+    # 자동 문서(/docs, /openapi.json)는 로그인 없이 API 목록을 보여주므로 끈다
+    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     failures: dict[str, list[float]] = {}
     lock = threading.Lock()
 
@@ -57,131 +59,97 @@ def make_handler(dsn: str) -> type[BaseHTTPRequestHandler]:
         with lock:
             failures.setdefault(username, []).append(time.monotonic())
 
-    class Ops(BaseHTTPRequestHandler):
-        def send(self, status: int, body: bytes, content_type: str, headers: dict | None = None) -> None:
-            self.send_response(status)
-            self.send_header("Content-Type", content_type)
-            self.send_header("Content-Length", str(len(body)))
-            self.send_header("Cache-Control", "no-store")
-            self.send_header("X-Frame-Options", "DENY")
-            self.send_header("X-Content-Type-Options", "nosniff")
-            for name, value in (headers or {}).items():
-                self.send_header(name, value)
-            self.end_headers()
-            self.wfile.write(body)
+    def db():
+        with connect(dsn) as conn:
+            yield conn
 
-        def send_json(self, value, status: int = 200, headers: dict | None = None) -> None:
-            self.send(status, json.dumps(value, ensure_ascii=False).encode(), "application/json; charset=utf-8", headers)
+    def current_user(request: Request, conn=Depends(db)) -> dict | None:
+        return auth.session_user(conn, request.cookies.get(COOKIE))
 
-        def token(self) -> str | None:
-            cookie = SimpleCookie(self.headers.get("Cookie", ""))
-            return cookie[COOKIE].value if COOKIE in cookie else None
-
-        def path_only(self) -> str:
-            return self.path.split("?", 1)[0]
-
-        def do_GET(self) -> None:  # noqa: N802
-            path = self.path_only()
-            if path == "/login":
-                self.send(200, (WEB / "login.html").read_bytes(), "text/html; charset=utf-8")
-                return
-            if path in ASSETS:
-                name, kind = ASSETS[path]
-                self.send(200, (WEB / name).read_bytes(), kind + "; charset=utf-8")
-                return
-            if path == "/logo.png":
-                self.send(200, LOGO.read_bytes(), "image/png")
-                return
-            with connect(dsn) as conn:
-                user = auth.session_user(conn, self.token())
-                if path in PAGES:
-                    if not user:
-                        self.send(302, b"", "text/plain", {"Location": "/login"})
-                        return
-                    self.send(200, (WEB / "index.html").read_bytes(), "text/html; charset=utf-8")
-                    return
-                role = ROUTES.get(("GET", path))
-                if role is None:
-                    self.send_json({"error": "없는 경로입니다"}, 404)
-                elif not self.permit(conn, user, role, path):
-                    return
-                elif path == "/api/me":
-                    self.send_json(user)
-                elif path == "/api/summary":
-                    self.send_json(summary(conn))
-                elif path == "/api/audit":
-                    self.send_json(auth.list_audit(conn))
-
-        def permit(self, conn, user: dict | None, role: str, target: str) -> bool:
+    def require(role: str):
+        def check(request: Request, user=Depends(current_user), conn=Depends(db)) -> dict:
             if not user:
-                self.send_json({"error": "로그인이 필요합니다"}, 401)
-                return False
+                raise HTTPException(401, "로그인이 필요합니다")
             if not auth.allowed(user, role):
-                auth.audit(conn, user["username"], "access", "denied", target, {"required": role})
-                self.send_json({"error": "권한이 없습니다"}, 403)
-                return False
-            return True
+                auth.audit(conn, user["username"], "access", "denied", request.url.path, {"required": role})
+                raise HTTPException(403, "권한이 없습니다")
+            return user
+        return check
 
-        def read_json(self) -> dict:
-            # JSON만 받는다. 다른 사이트가 브라우저로 JSON을 보내려면 CORS 사전 요청이 필요하고, 이 서버는 답하지 않는다
-            if not self.headers.get("Content-Type", "").startswith("application/json"):
-                raise ValueError("Content-Type must be application/json")
-            length = int(self.headers.get("Content-Length") or 0)
-            if not 0 < length <= MAX_BODY:
-                raise ValueError("bad body size")
-            body = json.loads(self.rfile.read(length))
-            if not isinstance(body, dict):
-                raise ValueError("body must be an object")
-            return body
+    @app.middleware("http")
+    async def secure_headers(request: Request, call_next):
+        response = await call_next(request)
+        response.headers["Cache-Control"] = "no-store"
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        return response
 
-        def do_POST(self) -> None:  # noqa: N802
-            path = self.path_only()
-            if path not in {"/api/login", "/api/logout"}:
-                self.send_json({"error": "없는 경로입니다"}, 404)
-                return
-            try:
-                body = self.read_json() if path == "/api/login" else {}
-            except ValueError as error:
-                self.send_json({"error": str(error)}, 400 if "Content-Type" not in str(error) else 415)
-                return
-            with connect(dsn) as conn:
-                if path == "/api/logout":
-                    user = auth.session_user(conn, self.token())
-                    auth.end_session(conn, self.token())
-                    if user:
-                        auth.audit(conn, user["username"], "logout", "ok")
-                    self.send_json({"ok": True}, headers={"Set-Cookie": f"{COOKIE}=; Path=/; Max-Age=0; HttpOnly; SameSite=Strict"})
-                    return
-                username, password = str(body.get("username") or ""), str(body.get("password") or "")
-                if locked_out(username):
-                    auth.audit(conn, username, "login", "locked")
-                    self.send_json({"error": "로그인 시도가 너무 많습니다. 15분 뒤에 다시 시도하세요"}, 429)
-                    return
-                user = auth.authenticate(conn, username, password)
-                if not user:
-                    record_failure(username)
-                    auth.audit(conn, username or None, "login", "failed")
-                    self.send_json({"error": "아이디 또는 비밀번호가 맞지 않습니다"}, 401)
-                    return
-                token = auth.create_session(conn, user["username"])
-                auth.audit(conn, user["username"], "login", "ok")
-                cookie = f"{COOKIE}={token}; Path=/; Max-Age={auth.SESSION_HOURS * 3600}; HttpOnly; SameSite=Strict"
-                self.send_json(user, headers={"Set-Cookie": cookie})
+    @app.exception_handler(HTTPException)
+    async def http_error(_request: Request, error: HTTPException):
+        message = "없는 경로입니다" if error.status_code == 404 else error.detail
+        return JSONResponse({"error": message}, status_code=error.status_code, headers=error.headers)
 
-        def log_message(self, *_args: object) -> None:
-            pass
+    @app.exception_handler(RequestValidationError)
+    async def bad_request(_request: Request, _error: RequestValidationError):
+        # 기본 응답은 보낸 값(비밀번호 포함)을 그대로 돌려주므로 쓰지 않는다
+        return JSONResponse({"error": "요청 형식이 올바르지 않습니다 (JSON만 받습니다)"}, status_code=422)
 
-    return Ops
+    for url, file in ASSETS.items():
+        app.add_api_route(url, lambda file=file: FileResponse(file), methods=["GET"], include_in_schema=False)
+
+    @app.get("/login")
+    def login_page():
+        return FileResponse(WEB / "login.html")
+
+    def page(user=Depends(current_user)):
+        return FileResponse(WEB / "index.html") if user else RedirectResponse("/login", status_code=302)
+
+    for url in PAGES:
+        app.add_api_route(url, page, methods=["GET"])
+
+    @app.get("/api/me")
+    def me(user=Depends(require("viewer"))):
+        return user
+
+    @app.get("/api/summary")
+    def get_summary(_user=Depends(require("viewer")), conn=Depends(db)):
+        return summary(conn)
+
+    @app.get("/api/audit")
+    def get_audit(_user=Depends(require("admin")), conn=Depends(db)):
+        return auth.list_audit(conn)
+
+    @app.post("/api/login")
+    def do_login(body: Login, response: Response, conn=Depends(db)):
+        # JSON 본문만 받는다(다른 형식은 422). 다른 사이트가 브라우저로 JSON을 보내려면 CORS 사전 요청이 필요하고 이 서버는 답하지 않는다
+        if locked_out(body.username):
+            auth.audit(conn, body.username, "login", "locked")
+            raise HTTPException(429, "로그인 시도가 너무 많습니다. 15분 뒤에 다시 시도하세요")
+        user = auth.authenticate(conn, body.username, body.password)
+        if not user:
+            record_failure(body.username)
+            auth.audit(conn, body.username or None, "login", "failed")
+            raise HTTPException(401, "아이디 또는 비밀번호가 맞지 않습니다")
+        token = auth.create_session(conn, user["username"])
+        auth.audit(conn, user["username"], "login", "ok")
+        response.set_cookie(COOKIE, token, max_age=auth.SESSION_HOURS * 3600, path="/", httponly=True, samesite="strict")
+        return user
+
+    @app.post("/api/logout")
+    def do_logout(request: Request, response: Response, conn=Depends(db)):
+        token = request.cookies.get(COOKIE)
+        user = auth.session_user(conn, token)
+        auth.end_session(conn, token)
+        if user:
+            auth.audit(conn, user["username"], "logout", "ok")
+        response.delete_cookie(COOKIE, path="/", httponly=True, samesite="strict")
+        return {"ok": True}
+
+    return app
 
 
 def serve(dsn: str, port: int = 52180) -> None:
     with connect(dsn) as conn:  # 표가 없으면 만든다
         auth.ensure_schema(conn)
-    server = ThreadingHTTPServer(("127.0.0.1", port), make_handler(dsn))
-    print(f"AP-EYE ops: http://127.0.0.1:{server.server_port}", flush=True)
-    try:
-        server.serve_forever()
-    except KeyboardInterrupt:
-        pass
-    finally:
-        server.server_close()
+    print(f"AP-EYE ops: http://127.0.0.1:{port}", flush=True)
+    uvicorn.run(create_app(dsn), host="127.0.0.1", port=port, log_level="warning")
