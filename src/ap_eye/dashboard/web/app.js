@@ -35,17 +35,34 @@ function render(result) {
   const findings = result.active_scan.findings;
   $('#flow').innerHTML = result.flow.map((step, index) => `<div class="flow-step" data-step="${step.stage}" data-state="idle"><b>${String(step.stage).padStart(2, '0')}</b><span>${safe(step.name)}</span>${index < 4 ? '<em>→</em>' : ''}</div>`).join('');
   $('#api-count').textContent = result.inventory.length;
-  $('#anomaly-state').textContent = anomaly.anomalous ? '이상 징후' : '정상 범위';
-  $('#anomaly-state').className = anomaly.anomalous ? 'warn-text' : '';
-  $('#anomaly-score').textContent = `거리 ${anomaly.score} / 기준 ${anomaly.threshold}`;
+  $('#anomaly-state').textContent = anomaly ? (anomaly.anomalous ? '이상 징후' : '정상 범위') : '미측정';
+  $('#anomaly-state').className = anomaly?.anomalous ? 'warn-text' : '';
+  $('#anomaly-score').textContent = anomaly ? `거리 ${anomaly.score} / 기준 ${anomaly.threshold}` : '트래픽 입력 없음';
   $('#finding-count').textContent = `${findings.length}건`;
+  $('#evidence .panel-tag').textContent = `${findings.length}건`;
   renderInventory();
-  const values = anomaly.baseline_windows.map((row) => row[0]).concat([anomaly.observed_window[0]]);
+  const values = anomaly ? anomaly.baseline_windows.map((row) => row[0]).concat([anomaly.observed_window[0]]) : [];
   const max = Math.max(...values, 1);
   $('#traffic-chart').innerHTML = values.map((value, index) => `<div class="bar-col"><span class="bar-value">${value}</span><div class="bar-track"><div class="bar ${index === values.length - 1 ? 'current' : ''}" style="height:${Math.max(8, value / max * 100)}%"></div></div><small>${index === values.length - 1 ? '현재' : index + 1}</small></div>`).join('');
   $('#analyzer-list').innerHTML = renderAnalyzers(result.analyzers || []);
-  $('#behavior-detail').innerHTML = `<span class="alert-mark">!</span><div><strong>${anomaly.anomalous ? '기준선에서 벗어난 호출' : '기준선 범위의 호출'}</strong><p>현재 ${anomaly.observed_window[0]}회 호출 · 서로 다른 객체 ${anomaly.observed_window[1]}개. 이 신호만으로 인가 취약점을 확정하지 않습니다.</p></div>`;
-  $('#scope-list').innerHTML = ['대상: 127.0.0.1 /api/records/{2,3,4}', '방식: GET 요청만 허용', '계정: bob, alice 각 객체당 1회', '한도: 최대 6회 요청'].map((line) => `<div><span>✓</span>${safe(line)}</div>`).join('');
+  $('#behavior-detail').innerHTML = anomaly ? `<span class="alert-mark">!</span><div><strong>${anomaly.anomalous ? '기준선에서 벗어난 호출' : '기준선 범위의 호출'}</strong><p>현재 ${anomaly.observed_window[0]}회 호출 · 서로 다른 객체 ${anomaly.observed_window[1]}개. 이 신호만으로 인가 취약점을 확정하지 않습니다.</p></div>` : '<p>이번 실행에는 트래픽 수집과 이상 징후 분석이 포함되지 않았습니다.</p>';
+  $('#scope-list').innerHTML = result.active_scan.scope_lines.map((line) => `<div><span>✓</span>${safe(line)}</div>`).join('');
+  $('#scan .guard-box p').textContent = result.active_scan.scope_lines.at(-1);
+  $('#run-button').disabled = result.run_enabled === false;
+  if (result.run_enabled === false) {
+    document.title = 'AP-EYE | 로컬 API 검사 결과';
+    $('#run-status').textContent = '완료된 검사 결과입니다. 재검사는 설정을 확인한 뒤 CLI에서 승인해 실행하세요.';
+    $('.hero h1').innerHTML = '로컬 API 검사 결과';
+    $('.hero .intro').textContent = '승인된 테스트 계정의 실제 응답과 설정된 접근 정책을 비교한 결과입니다.';
+    $('.metrics .metric:first-child small').textContent = '검사 설정에 등록된 API';
+    $('#inventory .intro').textContent = '이번 검사에 허용된 API 목록입니다. 트래픽 관측 결과는 포함하지 않습니다.';
+    $('#inventory h2').textContent = '등록된 API';
+    $('#inventory .panel-tag').textContent = '검사 설정';
+    $('#behavior .intro').textContent = '이번 실행에는 트래픽 수집과 이상 징후 분석이 포함되지 않았습니다.';
+    $('#behavior .subtle').textContent = '이번 실행에는 트래픽 입력이 없습니다.';
+    $('#scan .subtle').textContent = '설정된 범위를 CLI에서 승인해 완료한 검사입니다. 화면에서는 검사를 다시 실행하지 않습니다.';
+    $('footer').innerHTML = '로컬 테스트 앱의 실제 HTTP 응답을 사용했습니다. 운영 트래픽 분석과 AI 모델 호출은 포함하지 않습니다. <a href="/api/state" target="_blank" rel="noopener">현재 결과 JSON ↗</a>';
+  }
   renderFindings();
 }
 
@@ -94,7 +111,7 @@ function renderFindings() {
   $('#findings').innerHTML = selected.map((caseItem) => {
     const policy = caseItem.access_policy;
     const policyLabel = policy ? `${policy.visibility} · 소유자 ${policy.owner} · 허용 계정 ${policy.allowed_readers.join(', ')}` : '미확인';
-    return `<article class="finding"><div class="finding-top"><div><span class="record-id">OBJECT ${safe(caseItem.record_id)}</span><h3>GET /api/records/${safe(caseItem.record_id)}</h3></div><span class="verdict ${caseItem.verdict === 'BOLA' ? 'danger' : caseItem.verdict === '정상' ? 'ok' : 'hold'}">${safe(caseItem.verdict)}</span></div><p class="reason">${safe(caseItem.reason)}<br>접근 정책: ${safe(policyLabel)}</p><div class="responses">${caseItem.evidence.map((item) => `<div><span>${safe(item.account)} 계정</span><strong>HTTP ${safe(item.status)}</strong><small>객체 ${safe(item.record_id)} · 소유자 ${safe(item.owner)}</small></div>`).join('')}</div></article>`;
+    return `<article class="finding"><div class="finding-top"><div><span class="record-id">OBJECT ${safe(caseItem.record_id)}</span><h3>GET ${safe(caseItem.path)}</h3></div><span class="verdict ${caseItem.verdict === 'BOLA' ? 'danger' : caseItem.verdict === '정상' ? 'ok' : 'hold'}">${safe(caseItem.verdict)}</span></div><p class="reason">${safe(caseItem.reason)}<br>접근 정책: ${safe(policyLabel)}</p><div class="responses">${caseItem.evidence.map((item) => `<div><span>${safe(item.account)} 계정</span><strong>HTTP ${safe(item.status)}</strong><small>객체 ${safe(item.record_id)} · 소유자 ${safe(item.owner)}${item.error ? ` · ${safe(item.error)}` : ''}</small></div>`).join('')}</div></article>`;
   }).join('');
 }
 
@@ -124,6 +141,13 @@ function apiRow(api) {
 }
 
 function renderInventory() {
+  if (state?.mode === 'configured_scan') {
+    $('#inventory-notice').hidden = true;
+    $('#inventory-count').textContent = `${state.inventory.length}개`;
+    $('#inventory-list').innerHTML = state.inventory.map((item) => `<div class="api-row"><div><code>${safe(item.api_id)}</code><p>검사 설정에 등록된 API · 운영 트래픽 수집 안 함</p></div><span class="status-pill">미관측</span></div>`).join('');
+    $('#change-list').innerHTML = '';
+    return;
+  }
   if (!inventory || !inventory.available) {
     // 저장소가 없으면 빈 목록과 헷갈리지 않게 알리고, 데모 실행의 API 목록을 대신 보여준다
     $('#inventory-notice').hidden = !inventory;
@@ -170,6 +194,7 @@ $('#inventory-list').addEventListener('submit', (event) => {
 });
 
 $('#run-button').addEventListener('click', async () => {
+  if (state?.run_enabled === false) return;
   const button = $('#run-button');
   button.disabled = true;
   markStage(0);

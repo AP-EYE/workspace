@@ -124,3 +124,26 @@ assert.equal(element('#inventory-notice').hidden, false);
 assert.match(element('#inventory-notice').textContent, /저장소 없음/);
 assert.match(list(), /GET \/api\/records\/\{recordId\}/);
 console.log('Dashboard render, filter, rerun, analyzer states, and inventory: OK');
+// #54: configured target results show their own path/accounts and no invented traffic.
+context.external = { ...result, mode: 'configured_scan', run_enabled: false, anomaly: null, analyzers: [],
+  active_scan: { ...result.active_scan, scope_lines: ['대상: http://127.0.0.1:18754', '계정: writer, reader', '한도: GET 최대 10회, 60초'],
+    findings: [{ ...result.active_scan.findings[0], path: '/api/memo?creatorId=42&visibility=PRIVATE',
+      evidence: [{account: 'writer', status: 200, record_id: 9, owner: 42},
+                 {account: 'reader', status: 200, record_id: 9, owner: 42}] }] } };
+vm.runInContext('render(external)', context);
+assert.equal(element('#anomaly-state').textContent, '미측정');
+assert.equal(element('#traffic-chart').innerHTML, '');
+assert.equal(element('#run-button').disabled, true);
+assert.match(element('#findings').innerHTML, /api\/memo\?creatorId=42&amp;visibility=PRIVATE/);
+assert.match(element('#findings').innerHTML, /writer 계정/);
+assert.doesNotMatch(element('#scope-list').innerHTML, /bob|records/);
+assert.equal(element('#evidence .panel-tag').textContent, '1건');
+assert.equal(element('#scan .guard-box p').textContent, '한도: GET 최대 10회, 60초');
+assert.match(element('#inventory .intro').textContent, /트래픽 관측 결과는 포함하지 않습니다/);
+assert.match(element('footer').innerHTML, /실제 HTTP 응답/);
+assert.match(element('footer').innerHTML, /href="\/api\/state"/);
+console.log('Dashboard render, filter, rerun, analyzer states, and read-only target report: OK');
+assert.doesNotMatch(list(), /inventory-row|<form/);
+assert.match(list(), /\uc6b4\uc601 \ud2b8\ub798\ud53d \uc218\uc9d1 \uc548 \ud568/);
+vm.runInContext('inventory = { available: true, apis: [], changes: [] }; renderInventory()', context);
+assert.match(list(), /\uc6b4\uc601 \ud2b8\ub798\ud53d \uc218\uc9d1 \uc548 \ud568/);

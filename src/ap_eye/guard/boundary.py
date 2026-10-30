@@ -1,36 +1,131 @@
-"""Request-level execution boundary.
-
-The approved target, objects and accounts are still the local demo values (127.0.0.1,
-records 2-4, bob/alice). Making them configurable is #54.
-"""
+"""Per-request boundary. No proxy, redirect, cookie jar or automatic retry."""
 
 from __future__ import annotations
 
+import http.client
 import json
-from http.server import ThreadingHTTPServer
-from urllib.error import HTTPError
-from urllib.request import Request, urlopen
+import os
+import socket
+import threading
+import time
+from collections.abc import Mapping
 
-SCOPE_METHODS = {"GET"}
-MAX_SCAN_REQUESTS = 6
-
-
-def read_record(port: int, account: str, record_id: int) -> dict:
-    url = f"http://127.0.0.1:{port}/api/records/{record_id}"
-    request = Request(url, headers={"Authorization": f"Bearer demo-{account}"}, method="GET")
-    try:
-        with urlopen(request, timeout=3) as response:
-            return {"account": account, "status": response.status, "body": json.loads(response.read())}
-    except HTTPError as error:
-        return {"account": account, "status": error.code, "body": None}
+from ..targets import TargetConfig, identifier
 
 
-def guarded_read(server: ThreadingHTTPServer, account: str, record_id: int) -> dict:
-    """Check the approved target and account at the request boundary."""
-    if server.server_address[0] != "127.0.0.1" or record_id not in {2, 3, 4}:
-        print("SCAN_GUARD_DENY reason=target_out_of_scope", flush=True)
-        raise ValueError("Request is outside the approved local target")
-    if account not in {"bob", "alice"}:
-        print("SCAN_GUARD_DENY reason=account_not_approved", flush=True)
-        raise ValueError("Unapproved test account")
-    return read_record(server.server_port, account, record_id)
+class ScopeDenied(ValueError):
+    pass
+
+
+def deny(reason: str) -> None:
+    print(f"SCAN_GUARD_DENY reason={reason}", flush=True)
+    raise ScopeDenied(f"SCAN_GUARD_DENY reason={reason}")
+
+
+class ScanBoundary:
+    def __init__(self, config: TargetConfig, *, approved: bool = False,
+                 environ: Mapping[str, str] | None = None):
+        if not approved:
+            deny("approval_required")
+        self.config = config
+        self._lock = threading.Lock()
+        self._requests = 0
+        self._deadline = time.monotonic() + config.max_duration_seconds
+        environment = os.environ if environ is None else environ
+        self._headers = {}
+        self._secrets = []
+        credentials = set()
+        for account in config.accounts:
+            secret = environment.get(account.auth_env)
+            if (not secret or not isinstance(secret, str) or len(secret) > 8192
+                    or any(ord(c) < 32 or ord(c) > 126 for c in secret)):
+                raise ValueError(f"Missing or invalid credential environment variable: {account.auth_env}")
+            if secret in credentials:
+                raise ValueError("Distinct test accounts must not use the same credential")
+            credentials.add(secret)
+            self._secrets.append(secret)
+            if account.auth_type == "cookie":
+                self._headers[account.name] = {"Cookie": secret}
+                self._secrets.extend(part.split("=", 1)[1].strip() for part in secret.split(";")
+                                     if "=" in part and part.split("=", 1)[1].strip())
+            else:
+                scheme = "Bearer" if account.auth_type == "bearer" else "Token"
+                self._headers[account.name] = {"Authorization": f"{scheme} {secret}"}
+
+    @property
+    def requests_sent(self) -> int:
+        return self._requests
+
+    def read(self, api_key: str, object_id: str | int, account: str, *, method: str = "GET") -> dict:
+        """Callers select approved entries, never arbitrary URLs or headers."""
+        with self._lock:
+            api = next((a for a in self.config.apis if a.key == api_key), None)
+            if method != "GET":
+                deny("method_not_allowed")
+            try:
+                key = identifier(object_id)
+            except ValueError:
+                deny("target_out_of_scope")
+            obj = next((o for o in api.objects if identifier(o.object_id) == key), None) if api else None
+            if obj is None:
+                deny("target_out_of_scope")
+            if account not in (obj.owner_account, *obj.reader_accounts):
+                deny("account_not_approved")
+            if self._requests >= self.config.max_requests:
+                deny("request_budget_exceeded")
+            remaining = self._deadline - time.monotonic()
+            if remaining <= 0:
+                deny("time_budget_exceeded")
+            self._requests += 1  # Failed attempts consume the budget too.
+            connection_type = http.client.HTTPSConnection if self.config.https else http.client.HTTPConnection
+            connection = connection_type(self.config.host, self.config.port,
+                                         timeout=min(self.config.timeout_seconds, remaining))
+            active_socket = [None]
+            def abort() -> None:
+                sock = connection.sock or active_socket[0]
+                if sock is not None:
+                    try:
+                        sock.shutdown(socket.SHUT_RDWR)
+                    except OSError:
+                        pass
+            deadline_timer = threading.Timer(remaining, abort)
+            deadline_timer.daemon = True
+            deadline_timer.start()
+            result = {"account": account, "status": None, "body": None, "error": None}
+            try:
+                connection.request("GET", api.request_path(obj.object_id),
+                                   headers={**self._headers[account], "Accept": "application/json"})
+                active_socket[0] = connection.sock
+                response = connection.getresponse()
+                result["status"] = response.status
+                if 300 <= response.status < 400:
+                    result["error"] = "redirect_blocked"
+                elif response.status == 200:
+                    raw = response.read(self.config.max_response_bytes + 1)
+                    if len(raw) > self.config.max_response_bytes:
+                        result["error"] = "response_too_large"
+                    else:
+                        try:
+                            result["body"] = json.loads(raw)
+                        except (ValueError, UnicodeError, RecursionError):
+                            result["error"] = "invalid_json"
+                if time.monotonic() > self._deadline:
+                    result.update(body=None, error="time_budget_exceeded")
+            except (OSError, http.client.HTTPException):
+                # Exception text can include URLs or reflected credentials.
+                result.update(body=None, error="transport_error")
+            finally:
+                deadline_timer.cancel()
+                connection.close()
+            return result
+
+    def redact(self, value: object) -> object:
+        if isinstance(value, str):
+            for secret in sorted(set(self._secrets), key=len, reverse=True):
+                value = value.replace(secret, "[REDACTED]")
+            return value
+        if isinstance(value, list):
+            return [self.redact(item) for item in value]
+        if isinstance(value, dict):
+            return {key: self.redact(item) for key, item in value.items()}
+        return value
