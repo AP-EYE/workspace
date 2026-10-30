@@ -21,7 +21,7 @@ src/ap_eye/                   플랫폼 코드 (개발)
     gateway.py                게이트웨이 JSON 로그 (read_gateway_log)
   analyzers/                  분석기 연결부
     contract.py               입출력 계약, 실행 틀
-    baseline.py               기본 이벤트 규칙 분석기 + 데모 호환 baseline-1nn
+    baseline.py               기본 이벤트 규칙 분석기 (baseline-rules)
     behavior_rules.py          사용자·API·시간 구간 집계 및 규칙 평가 (#76)
     rule_config.py, rules.json 선언형 규칙 설정 검증·기본값
     README.md                  기본 분석기 JSON 규칙 설정 매뉴얼

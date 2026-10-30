@@ -12,42 +12,27 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable
 
-from .analyzers import BASELINE_ANALYZER, DEFAULT_ANALYZER, Analyzer, build_input, run_analyzers
+from .analyzers import DEFAULT_ANALYZER, Analyzer, run_analyzers
 from .inventory import endpoint_inventory
 from .scan import scan_target
 from .targets import TargetConfig
 
 
-def anomaly_from_baseline(analyzer_input: dict, result: dict) -> dict:
-    """Keep the dashboard's anomaly shape; values come from the baseline analyzer result."""
-    if result["status"] != "ok":
-        raise ValueError(f"Baseline analyzer {result['status']}: {result['error']}")
-    return {
-        "api_id": result["api_id"], "method": result["detail"]["method"],
-        "features": analyzer_input["features"], "baseline_windows": analyzer_input["baseline_windows"],
-        "baseline_window_count": result["detail"]["baseline_window_count"],
-        "observed_window": analyzer_input["observed_window"], "score": result["score"],
-        "threshold": result["threshold"], "anomalous": result["anomalous"],
-        "meaning": "A traffic deviation; it does not establish an authorization flaw.",
-    }
-
-
 def analyze_behavior(traffic: dict, analyzers: list[Analyzer] | None = None) -> tuple[dict, list[dict]]:
-    """Run the traffic stage; collected events use rules, legacy vectors retain 1-NN."""
-    if traffic.get("input_kind") == "http-events-v1":
-        results = run_analyzers(analyzers if analyzers is not None else [DEFAULT_ANALYZER], traffic)
-        primary = results[0]
-        detail = primary["detail"]
-        return {"api_id": primary["api_id"], "status": primary["status"],
-                "method": detail.get("method"), "actor": detail.get("actor"),
-                "window_start": detail.get("start"), "signals": detail.get("signals", {}),
-                "score": primary["score"], "threshold": primary["threshold"],
-                "anomalous": primary["anomalous"], "error": primary["error"],
-                "meaning": detail.get("meaning", "Traffic signal only; not an authorization verdict.")}, results
-    analyzer_input = build_input(traffic)
-    results = run_analyzers(analyzers if analyzers is not None else [BASELINE_ANALYZER], analyzer_input)
-    return anomaly_from_baseline(analyzer_input, results[0]), results
-
+    """Evaluate normalized HTTP events; vector models need an explicit event adapter."""
+    if traffic.get("input_kind") != "http-events-v1":
+        raise ValueError("Traffic analysis requires normalized HTTP events (http-events-v1)")
+    results = run_analyzers(analyzers if analyzers is not None else [DEFAULT_ANALYZER], traffic)
+    primary = results[0]
+    detail = primary["detail"]
+    return {"api_id": primary["api_id"], "status": primary["status"],
+            "method": detail.get("method"), "actor": detail.get("actor"),
+            "window_start": detail.get("start"), "signals": detail.get("signals", {}),
+            "normal_request_counts": detail.get("normal_request_counts", []),
+            "observed": detail.get("observed"),
+            "score": primary["score"], "threshold": primary["threshold"],
+            "anomalous": primary["anomalous"], "error": primary["error"],
+            "meaning": detail.get("meaning", "Traffic signal only; not an authorization verdict.")}, results
 
 def write_report(result: dict, output: Path, analyzer_notices: dict[str, str] | None = None) -> None:
     notices = analyzer_notices or {}
@@ -79,9 +64,10 @@ def write_report(result: dict, output: Path, analyzer_notices: dict[str, str] | 
         "## API 인벤토리", "",
         *[f"- `{item['api_id']}`: 명세 확인, 트래픽 관측 {'확인' if item['observed'] else '없음'}" for item in result["inventory"]],
         "", "## 트래픽 이상 징후", "",
-        f"- 대상: `{anomaly['api_id']}`", f"- 기준선: 합성 정상 구간 {anomaly['baseline_window_count']}개",
-        f"- 현재 호출 수와 서로 다른 객체 수: {anomaly['observed_window']}",
-        f"- 거리 점수 {anomaly['score']}, 기준 {anomaly['threshold']}: {'이상' if anomaly['anomalous'] else '정상 범위'}",
+        f"- 대상: `{anomaly['api_id']}`", f"- 기준선: 합성 정상 구간 {len(anomaly['normal_request_counts'])}개",
+        f"- 현재 호출 수: {anomaly['observed']['requests']}, 서로 다른 객체 수: {anomaly['observed']['distinct_ids']}",
+        (f"- 규칙 점수 {anomaly['score']}, 기준 {anomaly['threshold']}: {'이상' if anomaly['anomalous'] else '정상 범위'}"
+         if anomaly['status'] == 'ok' else f"- 규칙 평가 유보: {anomaly['status']} ({anomaly['error']})"),
         *[f"- 분석기 `{item['analyzer']}` {item['version']}: {item['status']}"
           + (f" (점수 {item['score']}, 기준 {item['threshold']})" if item["status"] == "ok" else f" ({item['error']})")
           + (f" · {notices[item['analyzer']]}" if item["analyzer"] in notices else "")

@@ -83,7 +83,7 @@ assert.equal(flowSteps[4].dataset.state, 'complete');
 const mockResult = result.analyzers.find((item) => item.analyzer === 'mock-iforest');
 assert.equal(mockResult.status, 'ok', 'run npm test with scikit-learn installed');
 vm.runInContext('render(result)', context);
-assert.match(element('#analyzer-list').innerHTML, /baseline-1nn 1\.0\.0/);
+assert.match(element('#analyzer-list').innerHTML, /baseline-rules 1\.0\.0/);
 assert.match(element('#analyzer-list').innerHTML, /mock-iforest 0\.1\.0/);
 assert.equal((element('#analyzer-list').innerHTML.match(/정상 연결/g) || []).length, 2);
 assert.match(element('#analyzer-list').innerHTML, /모의 분석기, 정확도 평가 아님/);
@@ -93,7 +93,7 @@ for (const [status, label] of [['unavailable', '연결 안 됨'], ['error', '실
   vm.runInContext('render(failed)', context);
   assert.match(element('#analyzer-list').innerHTML, new RegExp(label));
   assert.match(element('#analyzer-list').innerHTML, /모의 분석기, 정확도 평가 아님/);
-  assert.equal(element('#anomaly-score').textContent, '거리 18.385 / 기준 2');
+  assert.equal(element('#anomaly-score').textContent, '규칙 1 / 기준 0');
   assert.match(element('#findings').innerHTML, /BOLA/);
 }
 // #73: inventory from the store, status/source filters, operator input, history, no-store fallback.

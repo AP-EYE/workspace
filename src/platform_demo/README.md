@@ -2,7 +2,7 @@
 
 기본 대상은 [`fixtures/target.json`](fixtures/target.json)에 정의한다. 데모가 띄우는 테스트 서버와 인증값을 공통 실행 경계에 전달하며, 실제 로컬 앱의 연결 방법은 [로컬 API 대상 연결](../target-connection.md)을 참고한다.
 
-OpenAPI와 합성 트래픽에서 API를 목록화하고, 정상 구간을 학습한 간단한 최근접 이웃 분석으로 이상 징후를 표시한 뒤, **로컬에서만** 실행되는 테스트 API를 읽기 전용으로 검사합니다. API ID를 통해 인벤토리, 경고, 검사 결과, 보고서를 연결합니다.
+OpenAPI와 합성 트래픽에서 API를 목록화하고, 이전 정상 이벤트 구간에서 보정한 JSON 규칙으로 이상 징후를 표시한 뒤, **로컬에서만** 실행되는 테스트 API를 읽기 전용으로 검사합니다. API ID를 통해 인벤토리, 경고, 검사 결과, 보고서를 연결합니다.
 
 플랫폼 코드(인벤토리, 분석기 연결부, 실행 경계, 판정, 5단계 실행, 대시보드)는 [`src/ap_eye/`](../ap_eye/)에 있고, 이 폴더는 그 플랫폼을 합성 입력·로컬 테스트 API·모의 분석기로 실행하는 데모 설정입니다. 구조와 파일명 규칙은 [`src/README.md`](../README.md)를 참고하세요.
 
@@ -30,25 +30,26 @@ npm run dev
 
 ## 보여주는 흐름
 
-1. `fixtures/openapi.json`의 API 명세와 `fixtures/traffic.json`의 관측 요청을 `GET /api/records/{recordId}`로 연결합니다.
+1. `fixtures/openapi.json`의 API 명세와 `fixtures/behavior_replay.json`의 합성 이벤트를 `GET /api/records/{recordId}`로 연결합니다.
 2. 합성 정상 트래픽 구간 8개를 기준으로 현재 구간의 호출 수와 조회 객체 수를 비교합니다. 경고는 행동 차이의 신호이며 인가 위반 판정이 아닙니다.
 3. 허용된 `GET /api/records/{2,3,4}`만 가상 계정 두 개로 각 1회 조회합니다. 요청 직전에 로컬 주소, 객체 번호, 계정을 확인하고 총 6회로 제한합니다.
 4. 합성 접근 정책(`fixtures/access_policy.json`)과 두 계정의 응답 객체 ID·소유자를 대조합니다. 객체 2는 비공개인데 alice도 같은 객체를 받아 `BOLA`, 객체 3은 alice의 접근을 차단해 `정상`, 객체 4는 공개·공유 정책이 없어 `보류`입니다. 정책이나 응답 객체가 확인되지 않으면 `보류`로 남깁니다. 결과마다 정책, 두 응답, 판정 이유를 남깁니다. 토큰 값과 전체 응답 본문은 보고서에 넣지 않습니다.
 
 ## 분석기 입출력 계약
 
-트래픽 분석기는 모두 같은 입력을 받고 같은 형식의 결과를 돌려줍니다. 기본 분석기와 조직이 붙이는 ML 분석기를 같은 자리에서 바꿔 끼우기 위한 약속입니다. 구현은 `src/ap_eye/analyzers/`(`contract.py` 계약, `baseline.py` 기본 분석기), 확인은 `src/ap_eye/tests/test_analyzers.py`입니다. 결과는 행동 차이 신호일 뿐이며 BOLA 판정에 쓰지 않습니다.
+트래픽 분석기는 공통 결과 계약을 사용합니다. 기본 규칙 분석기는 정규화 이벤트를 받고, 데모의 조직 ML 모델은 별도 어댑터가 이벤트를 벡터로 바꿔 전달합니다. 구현은 `src/ap_eye/analyzers/`(`contract.py` 계약, `baseline.py` 기본 분석기), 확인은 `src/ap_eye/tests/test_default_analyzer.py`와 `test_mock_analyzer.py`입니다. 결과는 행동 차이 신호일 뿐이며 BOLA 판정에 쓰지 않습니다.
 
 **입력**
 
 | 필드 | 형식 | 의미 |
 |---|---|---|
-| `api_id` | 문자열 | 분석 대상 API. 예: `GET /api/records/{recordId}` |
-| `features` | 문자열 목록 | 특징 이름. 모든 구간이 이 순서를 따릅니다 |
-| `baseline_windows` | 숫자 목록의 목록 | 정상 구간. 한 행이 한 구간입니다 |
-| `observed_window` | 숫자 목록 | 판단할 현재 구간 |
+| `input_kind` | `http-events-v1` | 정규화 이벤트 입력 형식 |
+| `api_id`, `actor` | 문자열 | API 템플릿 경로와 가명 사용자 |
+| `events` | 객체 목록 | 시간·API·사용자·객체 ID·HTTP 상태가 있는 요청 이벤트 |
+| `normal_starts` | 시간 목록 | 이전 정상 구간 시작 시각 (시간대 포함) |
+| `observed_start` | 시간 | 평가할 현재 구간 시작 시각 |
 
-특징 수가 맞지 않는 입력은 분석기를 부르지 않고 `error`로 돌려줍니다.
+기본 분석기는 ID·시간 등이 누락된 입력을 정상으로 처리하지 않습니다. 데모의 ML 어댑터는 이 이벤트를 요청 수·서로 다른 객체 수 벡터로 바꿔 모델에 전달합니다.
 
 **결과**
 
@@ -73,9 +74,7 @@ npm run dev
 
 `run_analyzer`는 예외를 밖으로 던지지 않습니다. 분석기 예외, 필드 누락, 숫자가 아닌 점수, 이름·버전 불일치는 모두 `error` 결과로 바뀌므로 분석기 하나가 실패해도 나머지 흐름은 멈추지 않습니다.
 
-**기본 분석기 `baseline-1nn` 1.0.0**: 기존 최근접 이웃 거리 계산을 이 계약으로 감쌌습니다. 정상 구간끼리의 최근접 거리 최댓값에 1을 더한 값이 기준이고, 현재 구간과 가장 가까운 정상 구간의 거리가 점수입니다. 값은 변경 전과 같습니다(점수 18.385, 기준 2.0, 이상). 화면은 기존 `anomaly` 필드를 그대로 쓰고, 보고서 JSON의 `analyzers` 필드에 분석기별 결과가 함께 남습니다.
-
-**행동 규칙 후보 (#76)**: 사용자·API·시간별 원시 이벤트에서 다수 객체 조회(주 알림), 짧은 간격 및 403/404 급증(보조 근거)을 계산하는 오프라인 시제품입니다. `python run_behavior_rules.py`로 기본 합성 재생을 확인하고 별도 JSON 파일을 인자로 줄 수 있습니다. 입력 형식·상태·예상 오경보/미탐은 [`analyzers/README.md`](../ap_eye/analyzers/README.md)에 적었습니다. **위 표의 공통 벡터 계약이나 대시보드에는 아직 연결되지 않았으며**, 기존 1-NN 결과를 바꾸지 않습니다. 실제 트래픽 정확도도 미측정입니다.
+**기본 분석기 `baseline-rules` 1.0.0**: `behavior_replay.json`의 합성 이벤트에서 API·사용자별 이전 정상 8구간을 만들고 `src/ap_eye/analyzers/rules.json`의 `many_objects`를 주 알림, `burst`·`denials`를 보조 신호로 평가합니다. 점수 1/기준 0은 주 알림 발동을 뜻하며 거리 점수가 아닙니다. `python run_behavior_rules.py`로 정상 대조 구간도 별도 재생할 수 있습니다. [규칙 설정 매뉴얼](../ap_eye/analyzers/README.md)에 입력·한계가 있습니다. 이는 실시간 수집이나 운영 탐지 성능 검증이 아닙니다.
 
 ## 모의 분석기 (조직 ML 모델 연결 예시)
 
@@ -83,8 +82,8 @@ npm run dev
 
 | 파일 | 역할 |
 |---|---|
-| `train_mock_analyzer.py` | 정상 구간으로 scikit-learn `IsolationForest`를 학습해 `models/mock-iforest.joblib`로 저장 (조직이 오프라인에서 하는 학습에 해당) |
-| `mock_analyzer.py` | 저장된 모델을 불러 현재 구간을 채점하고 계약 형식으로 반환하는 분석기 `mock-iforest` 0.1.0 |
+| `train_mock_analyzer.py` | 별도 합성 벡터 구간(`fixtures/traffic.json`)으로 scikit-learn `IsolationForest`를 학습해 `models/mock-iforest.joblib`로 저장 (조직이 오프라인에서 하는 학습에 해당) |
+| `mock_analyzer.py` | 이벤트 입력을 두 숫자 특징으로 변환한 뒤 저장된 모델로 채점하는 데모 어댑터 `mock-iforest` 0.1.0 |
 | `requirements.txt` | 모의 분석기용 `scikit-learn` |
 
 - 점수 방향: scikit-learn의 `score_samples`는 클수록 정상이라 부호를 뒤집어 "클수록 이상"으로 맞추고, 모델의 판정 경계(`offset_`)를 기준으로 씁니다.
@@ -104,7 +103,7 @@ AP_EYE_MOCK_ANALYZER=off npm run dev          # 연결 안 됨 시연 (PowerShel
 | 선택 | 이유와 확인할 수 있는 것 |
 |---|---|
 | Python 표준 라이브러리의 JSON 처리 | 합성 명세와 관측 입력을 같은 API ID로 연결하는 핵심 흐름을 추가 서비스 없이 재현할 수 있습니다. |
-| 최근접 이웃 거리 | 합성 정상 구간과 현재 구간의 차이를 점수와 기준값으로 함께 보여 줍니다. 경고의 계산 근거를 설명할 수 있으며 BOLA 판정과 분리됩니다. |
+| JSON 규칙 분석 | 이전 정상 이벤트 구간에서 보정한 경계와 관측값을 함께 보여 줍니다. 경고는 BOLA 판정과 분리됩니다. |
 | 로컬 HTTP 서버와 `http.client` | 두 테스트 계정의 실제 HTTP 응답을 비교하고, 요청마다 실행 경계를 통과합니다. 프록시·리다이렉트·쿠키 저장소를 통한 범위 변경을 허용하지 않습니다. Python 문서는 [`http.server`를 운영 서버로 권장하지 않습니다](https://docs.python.org/3/library/http.server.html). 여기서는 루프백 전용 일회성 테스트 대상에만 사용합니다. |
 | 결정적 3단계 판정 규칙 | 로컬 테스트 API와 별도로 작성한 합성 접근 정책을 응답의 객체 ID·소유자와 대조합니다. 정책이나 객체 동일성이 불명확하면 보류합니다. 이 규칙은 데모용이며 실제 앱의 공개·공유 권한을 자동 판별하거나 BOLA 탐지 성능을 검증하지 않습니다. |
 | npm 실행 명령 + Python 로컬 서버 + HTML/CSS/JavaScript | 전사에서 요청한 즉시 시연 흐름을 `npm run dev` 한 명령으로 열 수 있게 했습니다. 검사 로직은 기존 Python 함수를 그대로 호출하므로 화면의 판정과 명령줄 판정이 달라지지 않습니다. 외부 프런트엔드 패키지와 네트워크 폰트가 필요 없습니다. |
