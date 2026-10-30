@@ -41,6 +41,16 @@ ON CONFLICT (api_id) DO UPDATE SET
 """
 
 
+# 대조(#71)할 때마다 출처로 다시 매긴다. 그 사이에 들어온 트래픽은 다음 대조 때 반영된다
+STATUS = """
+UPDATE apis SET status = CASE
+    WHEN 'openapi' = ANY(sources) AND 'traffic' = ANY(sources) THEN 'both'
+    WHEN 'openapi' = ANY(sources) THEN 'spec_only'
+    ELSE 'traffic_only'
+END
+"""
+
+
 def connect(dsn: str | None = None) -> psycopg.Connection:
     dsn = dsn or os.environ.get("AP_EYE_DATABASE_URL")
     if not dsn:
@@ -75,6 +85,11 @@ def upsert_api(conn: psycopg.Connection, method: str, path: str, source: str, *,
         "seen_at": parse_time(seen_at) if seen_at else None,
     })
     return key
+
+
+def refresh_status(conn: psycopg.Connection) -> None:
+    """모든 행의 status를 출처로 다시 매긴다: spec_only, traffic_only, both."""
+    conn.execute(STATUS)
 
 
 def _utc(value: datetime | None) -> str | None:
