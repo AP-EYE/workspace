@@ -69,6 +69,25 @@ class GatewayFailureTests(unittest.TestCase):
         self.assertIn("timezone", stats["failures"][2]["reason"])
         self.assertEqual((events[0]["time"], events[0]["method"]), ("2026-10-30T04:00:00Z", "GET"))
 
+    def test_wrong_types_and_ranges_fail_with_fixed_reasons(self) -> None:
+        """#83 리뷰: 범위 밖 상태, 객체형 경로, 시간 칸의 토큰."""
+        good = {"time": "2026-10-30T13:00:00+09:00", "method": "GET", "path": "/a", "status": 200}
+        cases = [
+            ({**good, "status": 700}, "invalid status"),
+            ({**good, "status": "200"}, "invalid status"),
+            ({**good, "status": True}, "invalid status"),
+            ({**good, "path": {"x": 1}}, "invalid path"),
+            ({**good, "path": "a/b"}, "invalid path"),
+            ({**good, "method": "GET /x"}, "invalid method"),
+            ({**good, "time": "Bearer example-token"}, "invalid time"),
+            ({**good, "request": {"headers": []}}, "invalid request"),
+            ({**good, "query": 3}, "invalid query"),
+        ]
+        events, stats = read_gateway_log([json.dumps(record) for record, _ in cases])
+        self.assertEqual((events, stats["failed"]), ([], len(cases)))
+        self.assertEqual([failure["reason"] for failure in stats["failures"]], [reason for _, reason in cases])
+        self.assertNotIn("example-token", json.dumps(stats))
+
     def test_no_lines_is_zero_received_not_success(self) -> None:
         self.assertEqual(read_gateway_log([]), ([], {"received": 0, "parsed": 0, "failed": 0, "failures": []}))
 
