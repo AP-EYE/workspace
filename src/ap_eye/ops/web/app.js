@@ -3,6 +3,11 @@ const safe = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&'
 const roleLabel = { admin: '관리자', analyst: '분석가', viewer: '조회자' };
 const path = location.pathname;
 
+// 서버는 UTC(...Z)로 주고, 화면은 한국 시간으로 보여준다. hourCycle h23: 자정을 24시가 아니라 00시로
+const kstFormat = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit',
+  hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
+const kst = (iso) => (iso ? kstFormat.format(new Date(iso)) : '');
+
 async function api(url) {
   const response = await fetch(url);
   if (response.status === 401) { location.href = '/login'; throw new Error('로그인이 필요합니다'); }
@@ -31,7 +36,7 @@ async function renderHome(user) {
     <div class="kpi-row"><div><strong class="red">${safe(summary.traffic_only)}</strong><span>트래픽에만 있음</span></div>
     <div><strong class="gray">${safe(summary.spec_only)}</strong><span>명세에만 있음</span></div>
     <div><strong class="teal">${safe(summary.both)}</strong><span>명세 + 트래픽</span></div></div>`;
-  const seen = `<div class="kpi-main"><span>마지막 관측</span><strong class="time">${safe(summary.last_seen || '관측 없음')}</strong></div><p class="hint">게이트웨이에서 마지막으로 요청을 받은 시각 (UTC)</p>`;
+  const seen = `<div class="kpi-main"><span>마지막 관측</span><strong class="time">${safe(kst(summary.last_seen) || '관측 없음')}</strong></div><p class="hint">게이트웨이에서 마지막으로 요청을 받은 시각</p>`;
   const cards = [
     card('API 인벤토리 현황', inventory, { period: '누적' }),
     card('트래픽 수집', seen, { period: '누적' }),
@@ -49,8 +54,8 @@ async function renderHome(user) {
 const resultLabel = { ok: '성공', failed: '실패', denied: '거부', locked: '잠김' };
 function auditTable(rows) {
   if (!rows.length) return '<div class="empty"><strong>표시할 정보가 없습니다</strong></div>';
-  return `<div class="table-wrap"><table><thead><tr><th>시각 (UTC)</th><th>사용자</th><th>작업</th><th>대상</th><th>결과</th></tr></thead><tbody>${rows.map((row) =>
-    `<tr><td>${safe(row.at)}</td><td>${safe(row.username || '-')}</td><td>${safe(row.action)}</td><td>${safe(row.target || '-')}</td>`
+  return `<div class="table-wrap"><table><thead><tr><th>시각</th><th>사용자</th><th>작업</th><th>대상</th><th>결과</th></tr></thead><tbody>${rows.map((row) =>
+    `<tr><td>${safe(kst(row.at))}</td><td>${safe(row.username || '-')}</td><td>${safe(row.action)}</td><td>${safe(row.target || '-')}</td>`
     + `<td><span class="result result-${safe(row.result)}">${safe(resultLabel[row.result] || row.result)}</span></td></tr>`).join('')}</tbody></table></div>`;
 }
 
@@ -60,7 +65,7 @@ async function main() {
   $('#user-role').textContent = roleLabel[user.role] || user.role;
   document.querySelectorAll('[data-role="admin"]').forEach((link) => { link.hidden = user.role !== 'admin'; });
   document.querySelectorAll('[data-nav]').forEach((link) => link.classList.toggle('active', link.dataset.nav === path));
-  $('#now').textContent = new Date().toLocaleString('ko-KR');
+  $('#now').textContent = kst(new Date().toISOString());
   if (path === '/') return renderHome(user);
   if (path === '/audit') {
     $('#page-title').textContent = '감사 이력';
