@@ -24,7 +24,7 @@ src/ap_eye/                   플랫폼 코드 (개발)
     baseline.py               기본 이벤트 규칙 분석기 + 데모 호환 baseline-1nn
     behavior_rules.py          사용자·API·시간 구간 집계 및 규칙 평가 (#76)
     rule_config.py, rules.json 선언형 규칙 설정 검증·기본값
-    README.md                  행동 규칙 입력·평가 범위
+    README.md                  기본 분석기 JSON 규칙 설정 매뉴얼
   guard/                      실행 경계: 스캐너 밖에서 독립 동작
     boundary.py               요청 직전 허용 범위·계정·한도 확인 (ScanBoundary)
   verdict/                    판정: AP-EYE가 직접 판정
@@ -44,6 +44,8 @@ src/platform_demo/            데모 = 플랫폼을 쓰는 예시 설정
   serve_dashboard.py          플랫폼 대시보드를 데모 실행으로 띄움
   test_*.py, test_dashboard.mjs              데모 단위 테스트
 ```
+
+기본 분석기 JSON 규칙을 편집하려면 [설정 매뉴얼](ap_eye/analyzers/README.md)을 참고한다.
 
 - `guard/`, `verdict/`는 `scanner/` 밖에 둔다. 아키텍처상 실행 경계는 스캐너 도구 밖의 독립 경계이고, 판정은 AP-EYE가 한다. `scanner/`에는 요청을 보내고 응답을 모으는 어댑터만 둔다.
 - 패키지 이름은 `platform`이 아니라 `ap_eye`다. 최상위 `platform` 패키지는 Python 표준 모듈 `platform`을 가려서 scikit-learn 등 다른 라이브러리가 깨진다.

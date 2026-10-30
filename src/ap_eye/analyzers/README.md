@@ -1,6 +1,99 @@
-# 행동 규칙 시제품 (#76)
+# 기본 분석기 JSON 규칙 설정
 
 정규화된 HTTP 이벤트가 들어오면 `pipeline.analyze_behavior`의 기본 분석기 `baseline-rules`가 같은 `api_id`·`actor`·시간 구간을 묶어 **트래픽 이상 징후**를 표시한다. **BOLA 인가 판정이 아니다.** 기존 합성 데모의 벡터 입력과 `baseline-1nn`은 호환을 위해 그대로 유지한다. 실트래픽 수집·운영 대시보드·정확도 평가는 후속 작업이다.
+
+## `rules.json` 설정 따라하기
+
+설정 파일은 이 디렉터리의 [`rules.json`](rules.json)이다. **이 파일을 바꾸면 다음 평가부터 새 설정을 읽는다.** 실행 중인 평가에는 이미 읽은 설정의 스냅샷을 사용한다. 먼저 원본을 복사해 두고, 다음 순서대로 수정·검증한다. 이 예시는 설명용이며 기본 파일은 변경하지 않았다.
+
+1. `event_variables`에 정규화된 요청 이벤트를 구간 단위 숫자로 집계할 변수를 추가한다. 아래의 `not_found_count`는 HTTP 404 건수다.
+2. `derived_metrics`에 기존 지표나 집계 변수를 조합한 계산식을 추가한다. `not_found_ratio`는 404 건수를 요청 수로 나눈다.
+3. `limits`에 이전 정상 구간으로부터 계산할 경계를 등록한다. `requests_high`는 기존 설정을 재사용한다.
+4. `rules`에 조건을 추가한다. `enabled`는 평가 여부, `alert`는 조건 성립 시 최종 알림 발생 여부다. `alert: false`인 규칙은 결과의 보조 신호만 만든다.
+
+다음은 **파일 전체 형태**로 쓴 예시다. 기존 `many_objects`·`burst`·`denials`는 그대로 두고 `many_404`만 추가했다. 그대로 붙여 넣기 전 대상 환경의 정상 기준과 경보 의도를 확인해야 한다.
+
+```json
+{
+  "version": 1,
+  "window_seconds": 300,
+  "min_normal_windows": 8,
+  "event_variables": {
+    "not_found_count": {"aggregate": "count_if", "field": "status", "compare": "eq", "value": 404}
+  },
+  "derived_metrics": {
+    "not_found_ratio": {
+      "op": "div",
+      "args": [{"metric": "not_found_count"}, {"metric": "requests"}]
+    }
+  },
+  "limits": {
+    "distinct_ids_high": {"metric": "distinct_ids", "quantile": 0.95},
+    "distinct_ratio_high": {"metric": "distinct_ratio", "quantile": 0.95},
+    "requests_high": {"metric": "requests", "quantile": 0.95},
+    "median_gap_low": {"metric": "median_gap_seconds", "quantile": 0.05},
+    "error_ratio_high": {"metric": "error_ratio", "quantile": 0.95},
+    "not_found_ratio_high": {"metric": "not_found_ratio", "quantile": 0.95}
+  },
+  "rules": {
+    "many_objects": {
+      "enabled": true, "alert": true,
+      "all": [
+        {"metric": "distinct_ids", "op": "gt", "limit": "distinct_ids_high"},
+        {"metric": "distinct_ratio", "op": "gt", "limit": "distinct_ratio_high"}
+      ]
+    },
+    "burst": {
+      "enabled": true, "alert": false,
+      "all": [
+        {"metric": "requests", "op": "gt", "limit": "requests_high"},
+        {"metric": "median_gap_seconds", "op": "lt", "limit": "median_gap_low"}
+      ]
+    },
+    "denials": {
+      "enabled": true, "alert": false,
+      "all": [
+        {"metric": "distinct_ids", "op": "gt", "limit": "distinct_ids_high"},
+        {"metric": "error_ratio", "op": "gt", "limit": "error_ratio_high"}
+      ]
+    },
+    "many_404": {
+      "enabled": true, "alert": true,
+      "all": [
+        {"metric": "requests", "op": "gt", "limit": "requests_high"},
+        {"metric": "not_found_ratio", "op": "gt", "limit": "not_found_ratio_high"}
+      ]
+    }
+  }
+}
+```
+
+`many_404`는 **요청 수와 404 비율이 각각 이전 정상 구간의 95백분위를 초과할 때** 주 알림을 낸다. `gt`는 경계와 같을 때 발동하지 않는다. `not_found_ratio`의 분모가 0인 구간은 정상으로 처리하지 않고 자료 부족으로 유보한다. 404가 발생했다는 사실만으로 권한 위반이나 BOLA가 확정되지는 않는다.
+
+### 필드·연산자 선택
+
+| 영역 | 가능한 값과 의미 |
+|---|---|
+| 기본 지표 | `requests`(요청 수), `distinct_ids`(서로 다른 객체 수), `distinct_ratio`(객체 수/요청 수), `median_gap_seconds`(요청 간격 중앙값), `error_ratio`(403·404 비율) |
+| `event_variables` | `count`(전체 건수), `distinct`(서로 다른 값 수), `count_if`(조건에 맞는 건수), 숫자 필드의 `sum`/`avg`/`min`/`max`, 시간 필드의 `span_seconds`(첫·마지막 이벤트 간 초) |
+| `count_if.compare` | 숫자 `status`는 `eq`/`ne`/`gt`/`gte`/`lt`/`lte`; 그 밖의 필드는 `eq`/`ne` |
+| `derived_metrics` | `{"metric": "이름"}`·`{"const": 숫자}`를 `add`/`sub`/`mul`/`div`로 조합. 연산마다 `args`는 정확히 2개 |
+| `limits` | `{"metric": "지표명", "quantile": 0.95}`처럼 0과 1 사이의 분위수. 등록된 정상 구간 값의 최근접 순위로 계산 |
+| `rules`의 `all` | 조건 1~16개를 **모두** 만족해야 발동. 각 조건은 같은 지표에 대한 등록된 `limit`을 참조하고 비교는 `gt` 또는 `lt` |
+| `rules`의 `when` | `all` 대신 사용. 수식 간 `gt`/`gte`/`lt`/`lte`/`eq`/`ne` 비교와 `and`/`or`/`not` 조합 가능. `{ "limit": "이름" }`도 피연산자로 사용 가능 |
+
+집계에 허용된 이벤트 필드는 `timestamp`(시간), `api_id`·`actor`(문자열), `record_id`(문자열/정수 ID), `status`(숫자)뿐이다. `count`에는 `field`를 쓰지 않는다. `distinct`는 이들 필드에 쓸 수 있고, `span_seconds`는 `timestamp`에만, `sum`/`avg`/`min`/`max`는 `status`에만 쓸 수 있다. `count_if`는 `field`·`compare`·`value`가 모두 필요하다. 변수·규칙·경계 이름은 영문 소문자로 시작하고 영문 소문자·숫자·밑줄만 허용한다(최대 64자). JSON은 주석·후행 쉼표를 허용하지 않는다.
+
+### 적용 전 확인
+
+`src/`에서 아래 명령으로 **수정한 파일을 파싱하고 설정 계약까지 검증**한다. 성공하면 `rules.json: valid`가 출력된다.
+
+```bash
+python -c "from ap_eye.analyzers.rule_config import load_rules; load_rules(); print('rules.json: valid')"
+python -m unittest ap_eye.tests.test_rule_config -v
+```
+
+설정 유효성 통과는 탐지 품질 검증이 아니다. 변경 전후에 같은 독립적인 정상·이상 이벤트로 재생해 `status`, `alert`, `signals`를 비교하고, 실제 배포 전에는 별도 승인·버전 관리·되돌리기 경로를 마련해야 한다. 기본 설정은 구간이 8개뿐이라 95백분위가 사실상 최댓값이며 운영 임계치로 검증된 수치가 아니다.
 
 ## 입력·구간
 
@@ -8,76 +101,42 @@
 - `aggregate_window(events, api_id, actor, start, duration_seconds=300)`는 `[start, start + duration)`에 속한 이벤트만 집계한다. 요청 수, 서로 다른 객체 수, 서로 다른 객체 수/요청 수, 요청 간격의 중앙값(초), 403·404 비율을 계산한다. ID 자체는 결과에 남기지 않는다. `actor`가 없으면 무작위로 전체 사용자를 합치지 않고 오류로 처리한다.
 - 기본 예시는 5분짜리 겹치지 않는 구간 8개로 정상 기준을 만들고 **이후 구간**을 판단한다. 실제 운영에서 구간 크기·최소 정상량은 환경별 검증이 필요하다. 정상 기준의 구간이 겹치거나 관측 구간 이후에 오면 거부한다.
 
-## 규칙과 상태
+## 기본 규칙과 결과 읽기
 
-`rules.json`에서 구간 길이, 최소 정상 구간 수, **요청 이벤트 필드의 집계 변수**, 파생 지표 계산식, 지표별 분위수, 규칙 조건을 정의한다. `rule_config.py`가 허용된 필드·연산·식 크기를 검증하며 임의 Python/`eval`은 실행하지 않는다. `calibrate`는 **이전 정상 구간에서만** 설정된 분위수의 경험적 경계를 최근접 순위로 구하고, 같은 설정의 스냅샷으로 관측 구간을 평가한다. 기본값 8개로 구한 95백분위는 사실상 최댓값이므로 운영 임계치로 신뢰할 수 없다.
+원래 설정인 `rules.json`에는 다음 세 규칙이 있다. 위의 `many_404`는 **문서 예시일 뿐**, 실제 기본 설정에는 없다.
 
-새 이름의 규칙도 JSON의 `rules`에 추가할 수 있다. 예를 들어 기존 지표로 요청 급증과 거부 응답 증가를 묶으려면 다음 항목을 추가한다. 별도 Python 규칙 작성은 필요 없다. 새 기준 이름/분위수는 `limits`에 같은 형식으로 추가할 수 있다.
+| 신호 | 조건 | 용도 |
+|---|---|---|
+| `many_objects` | 서로 다른 객체 수와 객체 수/요청 수 비율이 모두 정상 95백분위 초과 | 주 알림 (`alert: true`) |
+| `burst` | 요청 수가 정상 95백분위 초과하고 요청 간격 중앙값이 정상 5백분위 미만 | 보조 신호 (`alert: false`) |
+| `denials` | 서로 다른 객체 수와 403·404 비율이 모두 정상 95백분위 초과 | 보조 신호 (`alert: false`) |
 
-```json
-"fast_denied": {
-  "enabled": true, "alert": true,
-  "all": [
-    {"metric": "requests", "op": "gt", "limit": "requests_high"},
-    {"metric": "error_ratio", "op": "gt", "limit": "error_ratio_high"}
-  ]
-}
-```
+`calibrate`는 **해당 사용자·API의 이전 정상 구간**에서만 경계를 계산하며, 관측 구간은 같은 설정의 스냅샷으로 평가한다. 결과의 `signals`에는 신호별 관측값·경계·발동 여부가 담긴다. `status: ok`에서 `alert: true`면 주 알림 규칙이 하나 이상 발동한 것이고, `alert: false`면 발동하지 않은 것이다. 정상 구간 부족은 `insufficient_baseline`, 활성 규칙에 필요한 지표가 없으면 `insufficient_data`, 활성화된 주 알림 규칙이 전혀 없으면 `disabled`다. 이 세 상태의 `alert`는 `null`로, 정상 판정과 구분한다.
 
-기본 재료는 `requests`, `distinct_ids`, `distinct_ratio`, `median_gap_seconds`, `error_ratio`다. 정규화 이벤트의 **현재 허용 필드 전체**(`timestamp`, `api_id`, `actor`, `record_id`, `status`)도 `event_variables`에서 숫자형 구간 변수로 집계할 수 있다. 허용 집계는 `count`, `distinct`, `count_if`(필드 값 비교), 숫자 필드의 `sum`/`avg`/`min`/`max`, 시간 필드의 `span_seconds`다. 예를 들면:
+### 복잡한 조건을 추가할 때
 
-```json
-"event_variables": {
-  "not_found_count": {"aggregate": "count_if", "field": "status", "compare": "eq", "value": 404},
-  "elapsed_seconds": {"aggregate": "span_seconds", "field": "timestamp"}
-}
-```
-
-집계 변수와 기존 지표를 `derived_metrics`에서 사칙연산으로 조합하고 `limits`·`rules`에서 참조하면 **Python 코드 수정 없이** 새 계산 지표를 규칙에 쓸 수 있다.
-
-```json
-"derived_metrics": {
-  "requests_per_object": {
-    "op": "div",
-    "args": [{"metric": "requests"}, {"metric": "distinct_ids"}]
-  }
-},
-"limits": {
-  "requests_per_object_high": {"metric": "requests_per_object", "quantile": 0.95}
-},
-"rules": {
-  "repeat_load": {
-    "enabled": true, "alert": true,
-    "all": [{"metric": "requests_per_object", "op": "gt", "limit": "requests_per_object_high"}]
-  }
-}
-```
-
-위 코드는 **각 섹션에 추가할 항목을 보인 예시**다. 전체 `rules.json`의 기존 설정을 지우지 말고 해당 항목만 합친다. 식은 `add`/`sub`/`mul`/`div`의 두 피연산자, `{"metric": "..."}`, `{"const": 2}`를 중첩해서 쓰며 파생 지표를 다른 식에서 참조할 수도 있다. 순환 참조·미등록 지표·과도한 중첩은 거부한다. 실제로 평가한 식이 0으로 나누거나 유한하지 않은 값을 내면 정상 판정으로 바꾸지 않고 `insufficient_data`/`insufficient_baseline`으로 유보한다. **로그에서 새로운 원시 값을 추출하는 집계 방식**이나 새로운 연산자는 Python 코드가 필요하다. 설정을 매 평가 때 다시 읽으므로 변경 권한·검증·배포/되돌리기는 운영 관리 계층에서 제공해야 한다.
-
-새 룰은 예전의 `all` 조건 대신 `when`에 수식끼리의 비교(`gt`/`gte`/`lt`/`lte`/`eq`/`ne`)와 `and`/`or`/`not`을 중첩할 수 있다. 다음은 404 비율 20% 이상이고 요청이 30초 안에 몰린 구간에 알리는 규칙 예시다.
+단순한 AND 조건이면 위 전체 JSON 예시의 `all`을 쓰고, 수식 비교·OR·NOT이 필요하면 **`all` 대신** `when`을 쓴다. 예를 들어 `event_variables`에 `"elapsed_seconds": {"aggregate": "span_seconds", "field": "timestamp"}`를 추가한 후, `rules`에 다음 항목을 추가하면 404 비율 20% 이상이고 첫·마지막 요청 간격이 30초 미만인 구간을 알릴 수 있다. 아래 블록은 **규칙 항목 하나**이므로 전체 파일을 대체하지 않는다.
 
 ```json
 "many_404_fast": {
   "enabled": true, "alert": true,
   "when": {"op": "and", "args": [
     {"op": "gte", "args": [
-      {"op": "div", "args": [{"metric": "not_found_count"}, {"metric": "requests"}]},
-      {"const": 0.2}]},
-    {"op": "lt", "args": [{"metric": "elapsed_seconds"}, {"const": 30}]}
+      {"metric": "not_found_ratio"}, {"const": 0.2}]},
+    {"op": "lt", "args": [
+      {"metric": "elapsed_seconds"}, {"const": 30}]}
   ]}
 }
 ```
 
-요청 한 건의 문자열 필드를 수식에 직접 넣지 않고 같은 API·사용자·구간에서 **집계한 숫자**만 계산한다. 그래서 해당 구간에서 `actor`·`api_id`의 서로 다른 값 수는 대개 1이다. 원시 객체 ID·토큰·헤더·본문은 알림 근거에 넣지 않고, 정규화된 5개 필드 이외의 입력은 거부한다. 나중에 수집기가 새 필드를 안전하게 정규화한다면 코드의 필드 허용 목록과 형식 검증도 함께 확장해야 한다. `record_id`의 `distinct`·특정 ID 또는 `null`이 **아닌 값**을 세는 `count_if`를 쓰는 룰은 파생 지표를 거쳐 참조하더라도 ID가 빠진 구간을 정상으로 판정하지 않는다. 단, `record_id == null`의 `count_if`는 누락 자체를 세므로 허용한다. `when`의 `and`/`or`는 결과가 정해진 뒤의 분기를 계산하지 않으며, 앞선 분기가 자료 부족이어도 나중 분기에서 결론이 정해지면 그 결론을 사용한다. 어떤 분기도 결론을 정하지 못하면 유보한다. 정상 기준 보정은 참조할 가능성이 있는 ID 지표의 완전성을 먼저 요구하므로 관측 구간의 단락 평가보다 보수적이다. 기존 `all` 룰은 모든 조건의 지표를 요구해 기본 규칙의 보수적 유보 동작을 유지한다.
+`not_found_ratio`는 위 전체 JSON 예시의 `derived_metrics`를 재사용한다. `when`은 수식끼리 비교할 수 있고 `{ "limit": "requests_high" }`처럼 보정된 경계도 참조한다. `and`/`or`는 결론이 정해지면 나머지 분기를 계산하지 않는다. 어느 분기가 자료 부족이어도 다른 분기에서 참·거짓이 확정되면 그 결론을 쓰고, 확정할 수 없으면 유보한다. **정상 구간 보정은 참조할 가능성이 있는 지표의 완전성을 먼저 요구**하므로 관측 구간보다 보수적이다.
 
-| 신호 | 조건 | 용도 |
-|---|---|---|
-| `many_objects` | `distinct_ids`와 `distinct_ratio` 모두 정상 95백분위 초과 | 기본 **주 알림** (`alert=true`) |
-| `burst` | 요청 수가 정상 95백분위 초과 **및** 요청 간격 중앙값이 정상 5백분위 미만 | 기본 보조 근거, 단독 알림 아님 |
-| `denials` | 서로 다른 객체 수와 403·404 비율이 각각 정상 95백분위 초과 | 기본 보조 근거, 단독 알림 아님 |
+### 유보와 한계
 
-`signals`는 각 신호의 관측값·정상 한계·발동 여부를 반환한다. 정상 구간이 설정된 최소값보다 적으면 `insufficient_baseline`, 활성 규칙이 요구하는 지표를 계산할 수 없으면 `insufficient_data`, 주 알림 규칙이 모두 꺼졌으면 `disabled`를 반환하며 모두 `alert=null`이다. 이는 정상 판정(`alert=false`)과 다르다. 응답이 200인 취약 조회는 403·404 신호 없이도 일어날 수 있다. 한 계정이 적은 수의 남의 객체를 조용히 조회하면 이 규칙은 놓칠 수 있으며, 정상 일괄 조회는 알림을 일으킬 수 있다. **객체 접근 권한은 `ap_eye/verdict/`의 별도 진단 경로에서 확인한다.**
+- 관측 구간에 요청이 없거나, 필요한 값을 계산할 수 없거나, 파생 지표의 0으로 나누기·비유한 값이 나오면 정상으로 간주하지 않는다. 정상 기준의 문제면 `insufficient_baseline`, 관측 구간의 문제면 `insufficient_data`로 유보한다.
+- `record_id`에 의존하는 지표(`distinct_ids`·`distinct_ratio`, `record_id`의 `distinct` 또는 특정 ID/`null`이 아닌 값의 `count_if`)는 누락된 ID가 결과를 과소 계산할 수 있다. 이런 값이 필요한 기본 `all` 규칙에서는 누락 시 유보한다. `record_id == null`을 세는 `count_if`는 누락 자체가 측정 대상이므로 사용할 수 있다.
+- 이름을 붙인 변수·파생 지표·규칙은 JSON에서 추가할 수 있지만, **새로운 이벤트 필드나 집계 연산자**는 Python 코드와 입력 계약 수정이 필요하다. 한 요청의 원시 문자열을 식에 직접 넣을 수 없고 같은 API·사용자·구간으로 집계한 숫자만 계산한다. 원시 ID·인증값·헤더·본문은 근거에 넣지 않는다.
+- 200으로 성공한 권한 위반은 403·404 신호가 없어도 발생한다. 저속·소수 객체 접근은 놓칠 수 있고, 정상적인 대량 조회는 오경보일 수 있다. **이 규칙은 트래픽 이상 탐지이며 BOLA 판정은 별도 `ap_eye/verdict/` 경로다.**
 
 ## 로컬 재생
 
