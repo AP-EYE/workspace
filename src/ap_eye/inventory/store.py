@@ -13,6 +13,7 @@ from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
 SOURCES = ("openapi", "traffic")
+CONNECT_TIMEOUT = 5  # 초
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS apis (
@@ -40,6 +41,14 @@ ON CONFLICT (api_id) DO UPDATE SET
     last_seen  = GREATEST(apis.last_seen, EXCLUDED.last_seen)
 """
 
+
+# 운영자가 화면(#73)에서 채우는 값. 수집·대조는 이 열을 건드리지 않는다
+OPERATOR_SCHEMA = """
+ALTER TABLE apis ADD COLUMN IF NOT EXISTS owner TEXT;
+ALTER TABLE apis ADD COLUMN IF NOT EXISTS criticality TEXT;
+ALTER TABLE apis ADD COLUMN IF NOT EXISTS sensitive_data TEXT[] NOT NULL DEFAULT '{}'
+"""
+CRITICALITY = ("high", "medium", "low")
 
 # 변경 이력(#72). change: added, changed, removed(명세), observed(트래픽에서 처음 봄), gone(사라짐)
 HISTORY_SCHEMA = """
@@ -80,9 +89,11 @@ def connect(dsn: str | None = None) -> psycopg.Connection:
     dsn = dsn or os.environ.get("AP_EYE_DATABASE_URL")
     if not dsn:
         raise ValueError("no database: pass dsn or set AP_EYE_DATABASE_URL")
-    conn = psycopg.connect(dsn, row_factory=dict_row, autocommit=True)
+    # 제한이 없으면 꺼진 DB에 붙을 때 Windows에서 2분 넘게 멈춘다(실측 130초)
+    conn = psycopg.connect(dsn, row_factory=dict_row, autocommit=True, connect_timeout=CONNECT_TIMEOUT)
     conn.execute(SCHEMA)
     conn.execute(HISTORY_SCHEMA)
+    conn.execute(OPERATOR_SCHEMA)
     return conn
 
 
@@ -116,6 +127,17 @@ def upsert_api(conn: psycopg.Connection, method: str, path: str, source: str, *,
 def refresh_status(conn: psycopg.Connection) -> None:
     """모든 행의 status를 출처로 다시 매긴다: spec_only, traffic_only, both."""
     conn.execute(STATUS)
+
+
+def annotate_api(conn: psycopg.Connection, key: str, *, owner: str = "", criticality: str = "",
+                 sensitive_data: list[str] = ()) -> dict | None:
+    """운영자 입력(소유자, 중요도, 민감 데이터 종류)을 저장한다. 빈 값은 지운다. 없는 API면 None."""
+    if criticality and criticality not in CRITICALITY:
+        raise ValueError(f"criticality must be one of {CRITICALITY}")
+    kinds = sorted({kind.strip() for kind in sensitive_data if kind.strip()})
+    conn.execute("UPDATE apis SET owner = %s, criticality = %s, sensitive_data = %s WHERE api_id = %s",
+                 (owner.strip() or None, criticality or None, kinds, key))
+    return get_api(conn, key)
 
 
 def remove_source(conn: psycopg.Connection, key: str, source: str) -> None:

@@ -6,7 +6,7 @@ import unittest
 
 from ap_eye.collector.gateway import read_gateway_log
 from ap_eye.inventory.openapi import import_spec, read_spec
-from ap_eye.inventory.store import connect, get_api, upsert_api
+from ap_eye.inventory.store import connect, get_api
 from ap_eye.inventory.traffic import compare, normalize_path, record_traffic, spec_templates
 from ap_eye.tests.test_inventory_store import DSN, database_up
 
@@ -57,7 +57,7 @@ class CompareTests(unittest.TestCase):
         result = compare(operations, sample_events())
         self.assertEqual([item["api_id"] for item in result["both"]], ["GET /api/records/{recordId}"])
         self.assertEqual([item["api_id"] for item in result["traffic_only"]], ["POST /api/login"])
-        self.assertEqual(result["spec_only"], [])  # 데모 명세의 API 하나가 실제로 호출됐다
+        self.assertEqual([item["api_id"] for item in result["spec_only"]], ["GET /api/records"])  # 명세에만 있음
         records = result["both"][0]
         self.assertEqual(records["requests"], 8)
         self.assertEqual(records["statuses"], {"200": 4, "401": 1, "403": 1, "404": 2})
@@ -83,17 +83,16 @@ class RecordTrafficTests(unittest.TestCase):
         with connect(DSN) as conn:
             conn.execute("TRUNCATE apis")
             import_spec(conn, demo_spec())
-            upsert_api(conn, "DELETE", "/api/records/{recordId}", "openapi")  # 호출되지 않는 API
             events = sample_events()
             result = record_traffic(conn, events)
             records = get_api(conn, "GET /api/records/{recordId}")
             login = get_api(conn, "POST /api/login")
-            unused = get_api(conn, "DELETE /api/records/{recordId}")
+            unused = get_api(conn, "GET /api/records")  # 데모 명세에서 호출되지 않는 API
         times = sorted(event["time"] for event in events[:8])
         self.assertEqual((records["status"], records["first_seen"], records["last_seen"]), ("both", times[0], times[-1]))
         self.assertEqual((login["status"], login["sources"]), ("traffic_only", ["traffic"]))
         self.assertEqual((unused["status"], unused["first_seen"]), ("spec_only", None))
-        self.assertEqual([item["api_id"] for item in result["spec_only"]], ["DELETE /api/records/{recordId}"])
+        self.assertEqual([item["api_id"] for item in result["spec_only"]], ["GET /api/records"])
 
 
 if __name__ == "__main__":
