@@ -65,7 +65,9 @@ async function main() {
   $('#user-role').textContent = roleLabel[user.role] || user.role;
   document.querySelectorAll('[data-role="admin"]').forEach((link) => { link.hidden = user.role !== 'admin'; });
   document.querySelectorAll('[data-nav]').forEach((link) => link.classList.toggle('active', link.dataset.nav === path));
-  $('#now').textContent = kst(new Date().toISOString());
+  const tick = () => { $('#now').textContent = kst(new Date().toISOString()); };
+  tick();
+  setInterval(tick, 1000);  // 시계는 1초마다 갱신
   if (path === '/') return renderHome(user);
   if (path === '/audit') {
     $('#page-title').textContent = '감사 이력';
