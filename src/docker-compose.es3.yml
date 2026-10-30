@@ -1,0 +1,14 @@
+name: ap-eye-es3
+services:
+  gateway:
+    image: nginx:1.31.5-alpine
+    ports:
+      - "127.0.0.1:58081:8080"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    env_file:
+      - ./.runtime/es3-gateway/gateway.env
+    volumes:
+      - ./ap_eye/gateway/es3.conf:/etc/nginx/nginx.conf:ro
+      - ./ap_eye/gateway/metadata.js:/etc/nginx/njs/metadata.js:ro
+      - ./.runtime/es3-gateway/logs:/var/log/ap_eye

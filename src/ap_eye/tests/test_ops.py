@@ -30,7 +30,7 @@ class OpsServerTests(unittest.TestCase):
         self.app = create_app(DSN)
         with connect(DSN) as conn:
             auth.ensure_schema(conn)
-            conn.execute("TRUNCATE apis, users, sessions, audit_log")
+            conn.execute("TRUNCATE apis, api_changes, users, sessions, audit_log, ops_records")
             for name, role in (("root", "admin"), ("ana", "analyst"), ("view", "viewer")):
                 auth.create_user(conn, name, PASSWORD, role)
             upsert_api(conn, "GET", "/a", "openapi")
@@ -86,6 +86,33 @@ class OpsServerTests(unittest.TestCase):
         response = self.login("view").get("/api/summary")
         self.assertEqual((response.status_code, response.json()), (200, {
             "apis": 2, "spec_only": 1, "traffic_only": 1, "both": 0, "last_seen": "2026-10-30T04:00:00Z"}))
+
+    def test_inventory_requires_login_and_viewer_cannot_write(self) -> None:
+        body = {"api_id": "GET /a", "owner": "security", "criticality": "high", "sensitive_data": ["PII"]}
+        self.assertEqual(self.client().get("/api/inventory").status_code, 401)
+        self.assertEqual(self.client().post("/api/inventory/annotate", json=body).status_code, 401)
+        client = self.login("view")
+        self.assertEqual(len(client.get("/api/inventory").json()["apis"]), 2)
+        self.assertEqual(client.post("/api/inventory/annotate", json=body).status_code, 403)
+        self.assertIsNone(client.get("/api/inventory").json()["apis"][0]["owner"])
+        self.assertIn(("view", "access", "denied"), self.audit_rows())
+
+    def test_inventory_editor_changes_persist_and_are_audited(self) -> None:
+        for name in ("ana", "root"):
+            client = self.login(name)
+            body = {"api_id": "GET /a", "owner": name, "criticality": "high", "sensitive_data": ["PII"]}
+            self.assertEqual(client.post("/api/inventory/annotate", json=body).status_code, 200)
+            row = client.get("/api/inventory").json()["apis"][0]
+            self.assertEqual((row["owner"], row["criticality"], row["sensitive_data"]), (name, "high", ["PII"]))
+            self.assertIn((name, "inventory.annotate", "ok"), self.audit_rows())
+
+    def test_invalid_inventory_update_does_not_change_data(self) -> None:
+        client = self.login("ana")
+        self.assertEqual(client.post("/api/inventory/annotate", json={"api_id": "GET /a", "criticality": "urgent"}).status_code, 400)
+        self.assertEqual(client.post("/api/inventory/annotate", json={"api_id": "missing"}).status_code, 404)
+        self.assertEqual(client.post("/api/inventory/annotate", json={"api_id": "GET /a", "sources": ["traffic"]}).status_code, 422)
+        self.assertEqual(client.post("/api/inventory/annotate", content='{"api_id":"GET /a"}', headers={"Content-Type": "text/plain"}).status_code, 422)
+        self.assertIsNone(client.get("/api/inventory").json()["apis"][0]["owner"])
 
     def test_lockout_after_repeated_failures(self) -> None:
         client = self.client()

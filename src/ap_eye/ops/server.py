@@ -14,18 +14,21 @@ import uvicorn
 from fastapi import Depends, FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field
 from starlette.exceptions import HTTPException
 
-from ap_eye.inventory.store import connect, list_apis
+from ap_eye.inventory.store import annotate_api, connect, list_apis, list_changes
 
 from . import auth
+from .operations import mount
 
 WEB = Path(__file__).resolve().parent / "web"
 LOGO = Path(__file__).resolve().parent.parent / "dashboard" / "web" / "logo.png"
 COOKIE = "ap_eye_session"
 PAGES = ("/", "/inventory", "/traffic", "/scan", "/analyzers", "/audit")
 ASSETS = {"/app.css": WEB / "app.css", "/app.js": WEB / "app.js", "/login.js": WEB / "login.js", "/logo.png": LOGO}
+ASSETS["/operations.js"] = WEB / "operations.js"
+ASSETS["/fonts/PretendardVariable.woff2"] = WEB / "fonts" / "PretendardVariable.woff2"
 # 로그인 실패 제한: 같은 계정으로 15분 안에 5번 틀리면 15분 동안 막는다
 FAIL_LIMIT, FAIL_WINDOW = 5, 15 * 60
 
@@ -33,6 +36,14 @@ FAIL_LIMIT, FAIL_WINDOW = 5, 15 * 60
 class Login(BaseModel):
     username: str = ""
     password: str = ""
+
+
+class Annotation(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    api_id: str = Field(min_length=1, max_length=2048)
+    owner: str = Field(default="", max_length=200)
+    criticality: str = Field(default="", max_length=20)
+    sensitive_data: list[str] = Field(default_factory=list, max_length=30)
 
 
 def summary(conn) -> dict:
@@ -78,6 +89,16 @@ def create_app(dsn: str) -> FastAPI:
 
     @app.middleware("http")
     async def secure_headers(request: Request, call_next):
+        if request.method == "POST":
+            total = 0
+            chunks = []
+            async for chunk in request.stream():
+                total += len(chunk)
+                if total > 3_000_000:
+                    return JSONResponse({"error": "요청은 3MB 이하여야 합니다"}, status_code=413)
+                chunks.append(chunk)
+            # BaseHTTPMiddleware replays the cached body to FastAPI after this bounded read.
+            request._body = b"".join(chunks)
         response = await call_next(request)
         response.headers["Cache-Control"] = "no-store"
         response.headers["X-Frame-Options"] = "DENY"
@@ -94,8 +115,13 @@ def create_app(dsn: str) -> FastAPI:
         # 기본 응답은 보낸 값(비밀번호 포함)을 그대로 돌려주므로 쓰지 않는다
         return JSONResponse({"error": "요청 형식이 올바르지 않습니다 (JSON만 받습니다)"}, status_code=422)
 
+    def asset_response(file: Path):
+        def send_asset():
+            return FileResponse(file)
+        return send_asset
+
     for url, file in ASSETS.items():
-        app.add_api_route(url, lambda file=file: FileResponse(file), methods=["GET"], include_in_schema=False)
+        app.add_api_route(url, asset_response(file), methods=["GET"], include_in_schema=False)
 
     @app.get("/login")
     def login_page():
@@ -118,6 +144,23 @@ def create_app(dsn: str) -> FastAPI:
     @app.get("/api/audit")
     def get_audit(_user=Depends(require("admin")), conn=Depends(db)):
         return auth.list_audit(conn)
+
+    @app.get("/api/inventory")
+    def get_inventory(_user=Depends(require("viewer")), conn=Depends(db)):
+        return {"apis": list_apis(conn), "changes": list_changes(conn)[-50:][::-1]}
+
+    @app.post("/api/inventory/annotate")
+    def annotate(body: Annotation, user=Depends(require("analyst")), conn=Depends(db)):
+        try:
+            row = annotate_api(conn, body.api_id, owner=body.owner,
+                               criticality=body.criticality, sensitive_data=body.sensitive_data)
+        except ValueError:
+            raise HTTPException(400, "중요도 값이 올바르지 않습니다") from None
+        if row is None:
+            raise HTTPException(404, "없는 API입니다")
+        auth.audit(conn, user["username"], "inventory.annotate", "ok", body.api_id,
+                   {key: row[key] for key in ("owner", "criticality", "sensitive_data")})
+        return row
 
     @app.post("/api/login")
     def do_login(body: Login, response: Response, conn=Depends(db)):
@@ -145,11 +188,16 @@ def create_app(dsn: str) -> FastAPI:
         response.delete_cookie(COOKIE, path="/", httponly=True, samesite="strict")
         return {"ok": True}
 
+    mount(app, db, require)
     return app
 
 
 def serve(dsn: str, port: int = 52180) -> None:
     with connect(dsn) as conn:  # 표가 없으면 만든다
         auth.ensure_schema(conn)
+        # This app runs one uvicorn worker. A previous process cannot still own these runs.
+        interrupted = conn.execute("UPDATE ops_records SET payload=payload || '{\"status\":\"failed\",\"error\":\"서버가 재시작되어 완료를 확인하지 못했습니다\"}'::jsonb WHERE kind='scan' AND payload->>'status'='running' RETURNING id, username")
+        for row in interrupted:
+            auth.audit(conn, row['username'], 'scan.interrupted', 'failed', row['id'])
     print(f"AP-EYE ops: http://127.0.0.1:{port}", flush=True)
     uvicorn.run(create_app(dsn), host="127.0.0.1", port=port, log_level="warning")

@@ -38,6 +38,13 @@ CREATE TABLE IF NOT EXISTS audit_log (
     target   TEXT,
     result   TEXT NOT NULL,
     detail   JSONB
+);
+CREATE TABLE IF NOT EXISTS ops_records (
+    id TEXT PRIMARY KEY,
+    kind TEXT NOT NULL,
+    username TEXT NOT NULL,
+    payload JSONB NOT NULL,
+    at TIMESTAMPTZ NOT NULL DEFAULT now()
 )
 """
 
