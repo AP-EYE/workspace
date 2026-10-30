@@ -93,9 +93,10 @@ src/platform_demo/            데모 = 플랫폼을 쓰는 예시 설정
 | `request.headers`, `response.headers` | 헤더 이름은 소문자 |
 | `request.body`, `response.body` | `bytes`, `logged`, `content` |
 
-- `logged`: `full` 전부, `truncated` 앞 64KiB만, `none` 본문이 있었지만 남기지 못함 (요청 본문 64KiB 초과. chunked 요청이면 `bytes`도 `null`), `skipped` 텍스트가 아님, `empty` 본문 없음
+- `logged`: `full` 가린 내용을 남김, `withheld` 잘렸거나 읽지 못해 가릴 수 없어 내용을 남기지 않음, `none` 본문이 메모리에 없음 (요청 본문 64KiB 초과. chunked 요청이면 `bytes`도 `null`), `skipped` JSON·폼이 아님, `empty` 본문 없음
+- 내용(`content`)은 끝까지 읽은 JSON과 폼만 남긴다. XML·텍스트·HTML과 잘린 본문은 가리지 못한 값이 남을 수 있어 남기지 않는다(#81 리뷰)
 - `content`는 JSON 본문이면 객체, 아니면 문자열
-- 헤더 이름, JSON 키, 쿼리·폼 키가 `password`, `passwd`, `pwd`, `secret`로 끝나면 값을 `***`로, `token`, `apikey`, `session`, `sessionid`, `cookie`, `authorization`으로 끝나면 `hmac:` 지문으로 바꾼다. 같은 토큰은 같은 지문이라 원문 없이 요청자를 묶을 수 있다. 지문 키는 `AP_EYE_LOG_KEY`
+- 헤더 이름, JSON 키, 쿼리·폼 키(디코딩한 뒤)가 `password`, `passwd`, `pwd`, `secret`로 끝나면 값을 `***`로, `token`, `apikey`, `session`, `sessionid`, `cookie`, `authorization`으로 끝나면 `hmac:` 지문으로 바꾼다. 같은 토큰은 같은 지문이라 원문 없이 요청자를 묶을 수 있다. 지문 키는 `AP_EYE_LOG_KEY`
 - 설정을 바꾸면 `docker compose exec gateway nginx -s reload`
 - 확인 테스트(`ap_eye/tests/test_gateway_log.py`)는 게이트웨이가 떠 있을 때만 돈다
 
@@ -126,7 +127,8 @@ with open(".runtime/gateway/access.log", encoding="utf-8") as handle:
 집계는 `received`(받은 줄 수, 빈 줄 제외), `parsed`(이벤트가 된 수), `failed`(실패 수), `failures`(실패한 줄 번호와 이유, 최대 100개)다.
 
 - 이벤트 수만 보면 "트래픽 없음"과 "못 읽음"이 구분되지 않는다. `received`가 0이면 데이터가 없는 것이고, `failed`가 있으면 그만큼 읽지 못한 것이다
-- 실패한 줄은 버리지 않고 센다. 줄 내용은 민감 값이 섞였을 수 있어 집계에 남기지 않는다
+- 실패한 줄은 버리지 않고 센다. 이유는 `invalid status` 같은 고정 문구라 줄 내용(민감 값이 섞였을 수 있음)이 집계에 남지 않는다
+- `status`는 100~599 정수, `path`는 `/`로 시작하는 문자열, `method`는 영문 대문자, `request`·`response`는 객체여야 한다. 틀리면 실패로 센다(#83 리뷰)
 - 테스트 샘플 `ap_eye/tests/data/gateway_access.jsonl`은 실제 게이트웨이를 거친 요청 10건이다
 
 ## 명세·트래픽 대조 (#71)
