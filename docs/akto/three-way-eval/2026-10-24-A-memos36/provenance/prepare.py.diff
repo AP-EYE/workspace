@@ -1,0 +1,14 @@
+--- /d/SJH_Data/Projects/ap-eye-pr38/docs/akto/baseline/runs/20261015-memos36/provenance/prepare.py	2026-10-21 13:39:14.852978200 +0900
++++ prepare.py	2026-10-24 23:35:11.245376600 +0900
+@@ -18,9 +18,9 @@
+ from datetime import datetime, timezone
+ from pathlib import Path
+ 
+-RUN = Path('/home/h34hg0/akto_code/memos36-run')
++RUN = Path(r'C:/Users/SJH/AppData/Local/Temp/claude/D--SJH-Data-Projects-workspace/9dabcd47-f95b-4b6a-a6f3-86f01cb784ec/scratchpad/akto-a/run')
+ PRIVATE = RUN / 'private'
+-CASES = Path('/home/h34hg0/workspace/docs/dataset/validation-2026-10-06/cases.jsonl')
++CASES = Path(r'D:/SJH_Data/Projects/ap-eye-pr38/docs/dataset/validation-2026-10-06/cases.jsonl')
+ BASE = 'http://127.0.0.1:5230'
+ HAR_HOST = 'http://memos-090:5230'   # reachable from both Akto testing containers
+ 

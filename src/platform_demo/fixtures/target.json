@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "name": "builtin-demo",
+  "base_url": "http://127.0.0.1:1",
+  "max_requests": 6,
+  "accounts": [
+    {"name": "bob", "principal": "bob", "auth": {"type": "bearer", "env": "AP_EYE_DEMO_BOB"}},
+    {"name": "alice", "principal": "alice", "auth": {"type": "bearer", "env": "AP_EYE_DEMO_ALICE"}}
+  ],
+  "apis": [{
+    "key": "records", "method": "GET", "path": "/api/records/{recordId}",
+    "response": {"id": "/id", "owner": "/owner"},
+    "objects": [
+      {"id": 2, "owner_account": "bob", "reader_accounts": ["alice"]},
+      {"id": 3, "owner_account": "bob", "reader_accounts": ["alice"]},
+      {"id": 4, "owner_account": "bob", "reader_accounts": ["alice"]}
+    ]
+  }]
+}

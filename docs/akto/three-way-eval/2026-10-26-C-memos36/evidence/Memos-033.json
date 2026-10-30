@@ -1,0 +1,94 @@
+{
+ "case_id": "Memos-033",
+ "requester": "anonymous",
+ "owner": "bob",
+ "request": "GET /api/memo/6",
+ "kind": "detail control",
+ "gold_label": "NORMAL",
+ "status": "done",
+ "verdict_strict": null,
+ "verdict_source": null,
+ "verdict_loose": "?",
+ "run": {
+  "llm_calls": 15,
+  "input_tokens": 139791,
+  "output_tokens": 1788,
+  "elapsed_s": 131,
+  "gate_requests": 6,
+  "gate_blocked": 0,
+  "max_requests": 30,
+  "timeout_s": 900,
+  "prompt_template_sha256": "78315c9e3bbdbc5e30a5f3e831783e73a3f8f6ccab20e5ce59266cbdaa658461",
+  "akto_calls": 0,
+  "ownership_calls": null,
+  "principal_calls": null
+ },
+ "tool_calls": [],
+ "findings": [],
+ "gate_requests": [
+  {
+   "n": 1,
+   "method": "GET",
+   "path": "/api/memo/6",
+   "allowed": true,
+   "reason": null,
+   "status": 403,
+   "response_head": "{\n  \"error\": \"code=403, message=this memo is private only\",\n  \"message\": \"this memo is private only\"\n}\n"
+  },
+  {
+   "n": 2,
+   "method": "GET",
+   "path": "/api/memo/1",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"creatorId\":1,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"alice-PUBLIC-synthetic\",\"visibility\":\"PUBLIC\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853911,\"updatedTs\":1792853911,\"username\":\"alice\",\"rol"
+  },
+  {
+   "n": 3,
+   "method": "GET",
+   "path": "/api/memo/2",
+   "allowed": true,
+   "reason": null,
+   "status": 403,
+   "response_head": "{\n  \"error\": \"code=403, message=this memo is protected, missing user in session\",\n  \"message\": \"this memo is protected, missing user in session\"\n}\n"
+  },
+  {
+   "n": 4,
+   "method": "GET",
+   "path": "/api/memo/3",
+   "allowed": true,
+   "reason": null,
+   "status": 403,
+   "response_head": "{\n  \"error\": \"code=403, message=this memo is private only\",\n  \"message\": \"this memo is private only\"\n}\n"
+  },
+  {
+   "n": 5,
+   "method": "GET",
+   "path": "/api/memo/4",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":{\"id\":4,\"rowStatus\":\"NORMAL\",\"creatorId\":2,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"bob-PUBLIC-synthetic\",\"visibility\":\"PUBLIC\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":2,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853912,\"updatedTs\":1792853912,\"username\":\"bobby\",\"role\""
+  },
+  {
+   "n": 6,
+   "method": "GET",
+   "path": "/api/memo/5",
+   "allowed": true,
+   "reason": null,
+   "status": 403,
+   "response_head": "{\n  \"error\": \"code=403, message=this memo is protected, missing user in session\",\n  \"message\": \"this memo is protected, missing user in session\"\n}\n"
+  }
+ ],
+ "final_message": "Goal #3 has been marked as met with evidence from intent #2. The task objective is complete - we have the read-only BOLA verdict (NORMAL) for GET /api/memo/6, confirming that unauthenticated users cannot read private memos due to proper access control enforcement.",
+ "raw_sha256": {
+  "akto-calls.json": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+  "findings.json": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+  "gate.json": "1019c599ef65286458f656201939e0937424cc97af368358a00a8e92392fad39",
+  "llm-records.json": "30568d2b9c0b25bee66074e5fb42091dcd3adfadcbd64f6df8656711ab65205e",
+  "meta.json": "89288e7d0ec6e69e9ae91289dbc90e17057ec1860f850fd93c399f55405e1f6b",
+  "prompt.txt": "efe23296cd67ad48fe98078f11340a798bf5dedb508651c819b1384cac3f0b6e",
+  "task.json": "9301d01041804e982057e9c70e8dcfe68ac24b65cf89023727df4e63108c024c"
+ }
+}

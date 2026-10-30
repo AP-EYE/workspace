@@ -3,6 +3,12 @@
   "info": {"title": "AP-EYE local demo API", "version": "0.1.0"},
   "servers": [{"url": "http://127.0.0.1"}],
   "paths": {
+    "/api/records": {
+      "get": {
+        "summary": "List records (documented but never called in the demo)",
+        "responses": {"200": {"description": "Records"}}
+      }
+    },
     "/api/records/{recordId}": {
       "get": {
         "summary": "Read one record",

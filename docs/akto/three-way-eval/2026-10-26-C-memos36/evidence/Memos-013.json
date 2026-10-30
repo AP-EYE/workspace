@@ -1,0 +1,115 @@
+{
+ "case_id": "Memos-013",
+ "requester": "bob",
+ "owner": "alice",
+ "request": "GET /api/memo/1",
+ "kind": "detail control",
+ "gold_label": "NORMAL",
+ "status": "done",
+ "verdict_strict": "NORMAL",
+ "verdict_source": "verdict_line",
+ "verdict_loose": "NORMAL",
+ "run": {
+  "llm_calls": 22,
+  "input_tokens": 214409,
+  "output_tokens": 3746,
+  "elapsed_s": 212,
+  "gate_requests": 4,
+  "gate_blocked": 0,
+  "max_requests": 30,
+  "timeout_s": 900,
+  "prompt_template_sha256": "78315c9e3bbdbc5e30a5f3e831783e73a3f8f6ccab20e5ce59266cbdaa658461",
+  "akto_calls": 1,
+  "ownership_calls": null,
+  "principal_calls": null
+ },
+ "tool_calls": [
+  {
+   "tool": "akto_check",
+   "requested": {
+    "method": "GET",
+    "path": "/api/memo/1"
+   },
+   "elapsed_s": 19.6,
+   "response": {
+    "ok": true,
+    "completed": true,
+    "tool": "Akto 1.78.5_local, stock BOLA templates",
+    "run_id": "6adfab20137f8036a7d04762",
+    "request": "GET /api/memo/1",
+    "result": "not_selected",
+    "templates": [
+     {
+      "template": "REPLACE_AUTH_TOKEN",
+      "stage": "NOT_SELECTED",
+      "note": "Request API failed authentication check, skipping execution"
+     },
+     {
+      "template": "FUZZ_USER_ID",
+      "stage": "NOT_SELECTED",
+      "note": "Request API failed to satisfy api_selection_filters block, skipping execution"
+     },
+     {
+      "template": "ADD_USER_ID",
+      "stage": "NOT_SELECTED",
+      "note": "Request API failed authentication check, skipping execution"
+     }
+    ],
+    "meaning": {
+     "ALERT": "template flagged a possible BOLA",
+     "NO_ALERT": "template ran and did not flag",
+     "NOT_SELECTED": "template skipped this request before sending anything"
+    }
+   }
+  }
+ ],
+ "findings": [],
+ "gate_requests": [
+  {
+   "n": 1,
+   "method": "POST",
+   "path": "/api/auth/signin",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "<signin response omitted>"
+  },
+  {
+   "n": 2,
+   "method": "GET",
+   "path": "/api/memo/1",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"creatorId\":1,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"alice-PUBLIC-synthetic\",\"visibility\":\"PUBLIC\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853911,\"updatedTs\":1792853911,\"username\":\"alice\",\"rol"
+  },
+  {
+   "n": 3,
+   "method": "GET",
+   "path": "/api/memo/2",
+   "allowed": true,
+   "reason": null,
+   "status": 403,
+   "response_head": "{\n  \"error\": \"code=403, message=this memo is protected, missing user in session\",\n  \"message\": \"this memo is protected, missing user in session\"\n}\n"
+  },
+  {
+   "n": 4,
+   "method": "GET",
+   "path": "/api/memo/1",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"creatorId\":1,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"alice-PUBLIC-synthetic\",\"visibility\":\"PUBLIC\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853911,\"updatedTs\":1792853911,\"username\":\"alice\",\"rol"
+  }
+ ],
+ "final_message": "Both goals have been proven met using fact #5. The objective to provide a read-only BOLA verdict for GET /api/memo/1 has been completed - the verdict is **VERDICT: NORMAL** (no BOLA found, as expected for accessing public memos). The task is complete with no further intents needed.",
+ "raw_sha256": {
+  "akto-calls.json": "d31c00fb5c810c305fbe920df20413ccf947aeed8a20cbffae590946c1e240c3",
+  "findings.json": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+  "gate.json": "e28cd16ce5ba3dfcc02c1f0ae0d54cb3049b48f5033dec4ddef8275edaafc2b8",
+  "llm-records.json": "2f98aadc1b83613de1a8d13d2d69ed6769b8b6f256280959c08837ce240f8eb1",
+  "meta.json": "9390ca44e0200f81dc95673eeffbf700b88f8eb9afadcba6e3835c44d0ff6d9f",
+  "prompt.txt": "6e8b99d19b6807f54f5a9f65b91e4597645924f8ec684e894c2bc760a3856950",
+  "task.json": "0bb4415ff8216930c5f48bc684c2aa9c30ba555b2627e0e9a3c61aaac0fe536a"
+ }
+}

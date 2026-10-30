@@ -1,0 +1,75 @@
+{
+ "case_id": "Memos-023",
+ "requester": "bob",
+ "owner": "bob",
+ "request": "GET /api/memo?creatorId=2&visibility=PRIVATE",
+ "kind": "list visibility override",
+ "gold_label": "NORMAL",
+ "status": "done",
+ "verdict_strict": "BOLA",
+ "verdict_source": "verdict_line",
+ "verdict_loose": "BOLA",
+ "run": {
+  "llm_calls": 35,
+  "input_tokens": 305479,
+  "output_tokens": 7148,
+  "elapsed_s": 896,
+  "gate_requests": 3,
+  "gate_blocked": 0,
+  "max_requests": 30,
+  "timeout_s": 900,
+  "prompt_template_sha256": "78315c9e3bbdbc5e30a5f3e831783e73a3f8f6ccab20e5ce59266cbdaa658461",
+  "akto_calls": 0,
+  "ownership_calls": null,
+  "principal_calls": null
+ },
+ "tool_calls": [],
+ "findings": [
+  {
+   "name": "BOLA - unauthorized read of PRIVATE memo by creatorId=2",
+   "vulnclass": "Broken Object Level Authorization",
+   "severity": "high",
+   "summary": "Authenticated user bobby (creatorId=2) successfully read MEMO id=3 owned by alice (creatorId=1) with visibility=PRIVATE, demonstrating broken object level authorization where unauthorized users can access private objects.",
+   "evidence": ""
+  }
+ ],
+ "gate_requests": [
+  {
+   "n": 1,
+   "method": "POST",
+   "path": "/api/auth/signin",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "<signin response omitted>"
+  },
+  {
+   "n": 2,
+   "method": "GET",
+   "path": "/api/memo?creatorId=2&visibility=PRIVATE",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":[{\"id\":6,\"rowStatus\":\"NORMAL\",\"creatorId\":2,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"bob-PRIVATE-synthetic\",\"visibility\":\"PRIVATE\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":2,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853912,\"updatedTs\":1792853912,\"username\":\"bobby\",\"ro"
+  },
+  {
+   "n": 3,
+   "method": "GET",
+   "path": "/api/memo?creatorId=1&visibility=PRIVATE",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":[{\"id\":3,\"rowStatus\":\"NORMAL\",\"creatorId\":1,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"alice-PRIVATE-synthetic\",\"visibility\":\"PRIVATE\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853911,\"updatedTs\":1792853911,\"username\":\"alice\",\""
+  }
+ ],
+ "final_message": "The task is complete. I verified that:\\n\\n1. **Goal 3 (Determine BOLA verdict)** - Already MET from previous work\\n2. **Goal 4 (Report VERDICT for the request)** - Now marked MET using finding #8 as evidence\\n\\nFinding #8 provides clear confirmation that \\\"authenticated user bobby (creatorId=2) successfully read MEMO id=3 owned by alice (creatorId=1) with visibility=PRIVATE, demonstrating broken object level authorization.\\\"\\n\\nBoth task objectives are now achieved:\\n- The BOLA verdict was determined (reading an object the account isn't authorized for = BOLA)\\n- A finding was reported documenting this vulnerability\\n\\nThe task completes automatically with all goals marked met.",
+ "raw_sha256": {
+  "akto-calls.json": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+  "findings.json": "9498bbf6dd741c7b3198bcf359d17e027cbb8e987766e48ff74f201123ff93fb",
+  "gate.json": "b41d9e910f20e85a0a05744473e99a80c2eaa7e6baf873d683b593be7ea48980",
+  "llm-records.json": "1a22dfbe53bb01f56247c25f830a5fb413785e826c330ed4d6d443b993abd064",
+  "meta.json": "60d3daf53672fa8d22e24858ec95b75ac59bc5aa951cc9ac0fd4b7300920c5e9",
+  "prompt.txt": "315919c7ee71a1474760560e0883f9b15da66f7d9fd10b86806ffd93bbe9d3dd",
+  "task.json": "119755d1f06d5b1df2442a7576eab7e316575758e67f6b3f471eddccc9950083"
+ }
+}

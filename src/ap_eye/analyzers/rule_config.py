@@ -9,6 +9,7 @@ from pathlib import Path
 
 DEFAULT_RULES = Path(__file__).with_name("rules.json")
 METRICS = {"requests", "distinct_ids", "distinct_ratio", "median_gap_seconds", "error_ratio"}
+RESERVED_WINDOW_FIELDS = METRICS | {"api_id", "actor", "start", "end", "duration_seconds", "identified_requests"}
 IDENTIFIER = re.compile(r"[a-z][a-z0-9_]{0,63}\Z")
 ARITHMETIC = {"add", "sub", "mul", "div"}
 EVENT_FIELDS = {"timestamp": "time", "api_id": "text", "actor": "text",
@@ -20,7 +21,7 @@ def _validate_event_variables(definitions: dict) -> None:
     if not isinstance(definitions, dict) or len(definitions) > 64:
         raise ValueError("invalid event variables")
     for name, spec in definitions.items():
-        if (not isinstance(name, str) or not IDENTIFIER.fullmatch(name) or name in METRICS
+        if (not isinstance(name, str) or not IDENTIFIER.fullmatch(name) or name in RESERVED_WINDOW_FIELDS
                 or not isinstance(spec, dict)):
             raise ValueError("invalid event variable")
         aggregate = spec.get("aggregate")
@@ -66,7 +67,7 @@ def _validate_derived(definitions: dict, source_metrics: set[str]) -> None:
     """Accept only bounded arithmetic trees over known numeric metrics; reject cycles."""
     if not isinstance(definitions, dict) or len(definitions) > 64:
         raise ValueError("invalid derived metrics")
-    if any(not isinstance(name, str) or not IDENTIFIER.fullmatch(name) or name in source_metrics
+    if any(not isinstance(name, str) or not IDENTIFIER.fullmatch(name) or name in source_metrics or name in RESERVED_WINDOW_FIELDS
            for name in definitions):
         raise ValueError("invalid derived metric name")
     checked = {}

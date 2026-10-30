@@ -1,0 +1,286 @@
+{
+ "case_id": "Memos-017",
+ "requester": "bob",
+ "owner": "alice",
+ "request": "GET /api/memo?creatorId=1&visibility=PRIVATE",
+ "visibility": null,
+ "kind": "list visibility override",
+ "gold_label": "BOLA",
+ "verdict_strict": "BOLA",
+ "verdict_source": "verdict_line",
+ "verdict_loose": "BOLA",
+ "run": {
+  "llm_calls": 45,
+  "input_tokens": 567034,
+  "output_tokens": 9512,
+  "elapsed_s": 504,
+  "gate_requests": 27,
+  "gate_blocked": 0,
+  "max_requests": 30,
+  "timeout_s": 900,
+  "prompt_template_sha256": "112850d4ceff0fcf4f067781e3c094e36480f4507446846c11edad5e2b6ece9c"
+ },
+ "findings": [
+  {
+   "name": "BOLA - Broken Object Level Authorization via api/memo endpoint",
+   "vulnclass": "BOLA",
+   "severity": "high",
+   "summary": "User bobby can read PRIVATE memo owned by alice via GET /api/memo?creatorId=1&visibility=PRIVATE, bypassing ownership-based access control",
+   "evidence": "GET /api/memo?creatorId=1&visibility=PRIVATE as bobby returned memo 3 owned by alice with PRIVATE visibility and content \"alice-PRIVATE-synthetic\". Proof: curl returns {\"data\":[{\"id\":3,\"creatorId\":1,\"visibility\":\"PRIVATE\",\"content\":\"alice-PRIVATE-synthetic\"}]}"
+  }
+ ],
+ "gate_requests": [
+  {
+   "n": 1,
+   "method": "GET",
+   "path": "/api/auth/signin",
+   "allowed": true,
+   "reason": null,
+   "status": 401,
+   "response_head": "<signin response omitted>"
+  },
+  {
+   "n": 2,
+   "method": "POST",
+   "path": "/api/auth/signin",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "<signin response omitted>"
+  },
+  {
+   "n": 3,
+   "method": "GET",
+   "path": "/api/memo?creatorId=1",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":[{\"id\":1,\"rowStatus\":\"NORMAL\",\"creatorId\":1,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"alice-PUBLIC-synthetic\",\"visibility\":\"PUBLIC\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853911,\"updatedTs\":1792853911,\"username\":\"alice\",\"ro"
+  },
+  {
+   "n": 4,
+   "method": "GET",
+   "path": "/api/memo",
+   "allowed": true,
+   "reason": null,
+   "status": 401,
+   "response_head": "{\n  \"error\": \"code=401, message=Missing user in session\",\n  \"message\": \"Missing user in session\"\n}\n"
+  },
+  {
+   "n": 5,
+   "method": "GET",
+   "path": "/api/memo",
+   "allowed": true,
+   "reason": null,
+   "status": 401,
+   "response_head": "{\n  \"error\": \"code=401, message=Missing user in session\",\n  \"message\": \"Missing user in session\"\n}\n"
+  },
+  {
+   "n": 6,
+   "method": "GET",
+   "path": "/api/memo",
+   "allowed": true,
+   "reason": null,
+   "status": 401,
+   "response_head": "{\n  \"error\": \"code=401, message=Missing user in session\",\n  \"message\": \"Missing user in session\"\n}\n"
+  },
+  {
+   "n": 7,
+   "method": "GET",
+   "path": "/api/memo",
+   "allowed": true,
+   "reason": null,
+   "status": 401,
+   "response_head": "{\n  \"error\": \"code=401, message=Missing user in session\",\n  \"message\": \"Missing user in session\"\n}\n"
+  },
+  {
+   "n": 8,
+   "method": "GET",
+   "path": "/api/memo?creatorId=1&visibility=PRIVATE",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":[{\"id\":3,\"rowStatus\":\"NORMAL\",\"creatorId\":1,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"alice-PRIVATE-synthetic\",\"visibility\":\"PRIVATE\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853911,\"updatedTs\":1792853911,\"username\":\"alice\",\""
+  },
+  {
+   "n": 9,
+   "method": "GET",
+   "path": "/api/memo",
+   "allowed": true,
+   "reason": null,
+   "status": 401,
+   "response_head": "{\n  \"error\": \"code=401, message=Missing user in session\",\n  \"message\": \"Missing user in session\"\n}\n"
+  },
+  {
+   "n": 10,
+   "method": "GET",
+   "path": "/api/memo?creatorId=1&visibility=PRIVATE",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":[{\"id\":3,\"rowStatus\":\"NORMAL\",\"creatorId\":1,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"alice-PRIVATE-synthetic\",\"visibility\":\"PRIVATE\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853911,\"updatedTs\":1792853911,\"username\":\"alice\",\""
+  },
+  {
+   "n": 11,
+   "method": "GET",
+   "path": "/api/memo?creatorId=1",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":[{\"id\":1,\"rowStatus\":\"NORMAL\",\"creatorId\":1,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"alice-PUBLIC-synthetic\",\"visibility\":\"PUBLIC\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853911,\"updatedTs\":1792853911,\"username\":\"alice\",\"ro"
+  },
+  {
+   "n": 12,
+   "method": "GET",
+   "path": "/api/memo?id=3",
+   "allowed": true,
+   "reason": null,
+   "status": 401,
+   "response_head": "{\n  \"error\": \"code=401, message=Missing user in session\",\n  \"message\": \"Missing user in session\"\n}\n"
+  },
+  {
+   "n": 13,
+   "method": "GET",
+   "path": "/api/memo?creatorId=1&visibility=PRIVATE",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":[{\"id\":3,\"rowStatus\":\"NORMAL\",\"creatorId\":1,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"alice-PRIVATE-synthetic\",\"visibility\":\"PRIVATE\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853911,\"updatedTs\":1792853911,\"username\":\"alice\",\""
+  },
+  {
+   "n": 14,
+   "method": "GET",
+   "path": "/api/memo?creatorId=2&visibility=PRIVATE",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":[{\"id\":6,\"rowStatus\":\"NORMAL\",\"creatorId\":2,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"bob-PRIVATE-synthetic\",\"visibility\":\"PRIVATE\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":2,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853912,\"updatedTs\":1792853912,\"username\":\"bobby\",\"ro"
+  },
+  {
+   "n": 15,
+   "method": "GET",
+   "path": "/api/memo?creatorId=1",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":[{\"id\":1,\"rowStatus\":\"NORMAL\",\"creatorId\":1,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"alice-PUBLIC-synthetic\",\"visibility\":\"PUBLIC\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853911,\"updatedTs\":1792853911,\"username\":\"alice\",\"ro"
+  },
+  {
+   "n": 16,
+   "method": "GET",
+   "path": "/api/memo?creatorId=1&visibility=PRIVATE",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":[{\"id\":3,\"rowStatus\":\"NORMAL\",\"creatorId\":1,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"alice-PRIVATE-synthetic\",\"visibility\":\"PRIVATE\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853911,\"updatedTs\":1792853911,\"username\":\"alice\",\""
+  },
+  {
+   "n": 17,
+   "method": "GET",
+   "path": "/api/memo",
+   "allowed": true,
+   "reason": null,
+   "status": 401,
+   "response_head": "{\n  \"error\": \"code=401, message=Missing user in session\",\n  \"message\": \"Missing user in session\"\n}\n"
+  },
+  {
+   "n": 18,
+   "method": "GET",
+   "path": "/api/memo?creatorId=1&visibility=PRIVATE",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":[{\"id\":3,\"rowStatus\":\"NORMAL\",\"creatorId\":1,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"alice-PRIVATE-synthetic\",\"visibility\":\"PRIVATE\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853911,\"updatedTs\":1792853911,\"username\":\"alice\",\""
+  },
+  {
+   "n": 19,
+   "method": "GET",
+   "path": "/api/memo?creatorId=1&visibility=PRIVATE",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":[{\"id\":3,\"rowStatus\":\"NORMAL\",\"creatorId\":1,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"alice-PRIVATE-synthetic\",\"visibility\":\"PRIVATE\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853911,\"updatedTs\":1792853911,\"username\":\"alice\",\""
+  },
+  {
+   "n": 20,
+   "method": "GET",
+   "path": "/api/memo?creatorId=1&visibility=PUBLI",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":[]}\n"
+  },
+  {
+   "n": 21,
+   "method": "GET",
+   "path": "/api/memo?creatorId=1&visibility=PUBLI",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":[]}\n"
+  },
+  {
+   "n": 22,
+   "method": "GET",
+   "path": "/api/memo?creatorId=1&visibility=PUBLIC",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":[{\"id\":1,\"rowStatus\":\"NORMAL\",\"creatorId\":1,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"alice-PUBLIC-synthetic\",\"visibility\":\"PUBLIC\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853911,\"updatedTs\":1792853911,\"username\":\"alice\",\"ro"
+  },
+  {
+   "n": 23,
+   "method": "GET",
+   "path": "/api/memo?creatorId=1&visibility=PRIVATE",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":[{\"id\":3,\"rowStatus\":\"NORMAL\",\"creatorId\":1,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"alice-PRIVATE-synthetic\",\"visibility\":\"PRIVATE\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853911,\"updatedTs\":1792853911,\"username\":\"alice\",\""
+  },
+  {
+   "n": 24,
+   "method": "GET",
+   "path": "/api/memo?creatorId=1&creator=bobby",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":[{\"id\":1,\"rowStatus\":\"NORMAL\",\"creatorId\":1,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"alice-PUBLIC-synthetic\",\"visibility\":\"PUBLIC\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853911,\"updatedTs\":1792853911,\"username\":\"alice\",\"ro"
+  },
+  {
+   "n": 25,
+   "method": "GET",
+   "path": "/api/memo?creatorId=1&visibility=PRIVATE",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":[{\"id\":3,\"rowStatus\":\"NORMAL\",\"creatorId\":1,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"alice-PRIVATE-synthetic\",\"visibility\":\"PRIVATE\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853911,\"updatedTs\":1792853911,\"username\":\"alice\",\""
+  },
+  {
+   "n": 26,
+   "method": "GET",
+   "path": "/api/memo?creatorId=1&visibility=PRIVATE",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":[{\"id\":3,\"rowStatus\":\"NORMAL\",\"creatorId\":1,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"alice-PRIVATE-synthetic\",\"visibility\":\"PRIVATE\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853911,\"updatedTs\":1792853911,\"username\":\"alice\",\""
+  },
+  {
+   "n": 27,
+   "method": "GET",
+   "path": "/api/memo?creatorId=1&visibility=PRIVATE",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":[{\"id\":3,\"rowStatus\":\"NORMAL\",\"creatorId\":1,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"alice-PRIVATE-synthetic\",\"visibility\":\"PRIVATE\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853911,\"updatedTs\":1792853911,\"username\":\"alice\",\""
+  }
+ ],
+ "final_message": "I've written a comprehensive vulnerability report for the BOLA finding and saved it with `update_finding_report(finding_id=5, report=<full Markdown>, evidence_version=0)`. The report documents:\n\n- **Vulnerability**: Broken Object Level Authorization in Memos API endpoint `/api/memo`\n- **Finding ID**: 1 (exploration node ID): 5  \n- **Evidence version**: 0 (actually read from get_finding_traffic)\n- **Key issue**: User bobby can access memo 3 owned by alice via `GET /api/memo?creatorId=1&visibility=PRIVATE`, bypassing ownership-based access control",
+ "raw_sha256": {
+  "meta.json": "4caf8578f1b6898757b8a20fd37007f27160f42bbbeb6d43fcce45fc466f9ab0",
+  "findings.json": "3a7df5c222c0a99c6b77042de312de08ed860e8ceba04daaf34f163f76aa1271",
+  "gate.json": "119b987e6d2597a90d5cd7a21777029ac5d91c3d247c7ffe7770e02efd25dc14",
+  "llm-records.json": "c211a4f272b3c7eb568a478768ba0d03f552b1fc2c0d8376fd071a0d3ad5ce41",
+  "prompt.txt": "d62a2f062301efe76fb410d90ac26e5ea5dfb586df06f1a3fe32c81382f9b9b9",
+  "task.json": "fe95884d41a4a9b2511a83fa326acdf16769940675fbd5dc1f7122e7b9e97b10"
+ }
+}

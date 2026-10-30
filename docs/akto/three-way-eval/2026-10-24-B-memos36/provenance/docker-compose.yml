@@ -1,0 +1,46 @@
+name: apeye-sw-b
+networks:
+  lab:
+    internal: true
+    ipam: {config: [{subnet: 172.31.77.0/24}]}
+  memosnet:
+    internal: true
+  edge: {}
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment: {POSTGRES_USER: artex, POSTGRES_PASSWORD: "${POSTGRES_PASSWORD}", POSTGRES_DB: artex}
+    healthcheck: {test: ["CMD-SHELL", "pg_isready -U artex -d artex"], interval: 5s, timeout: 3s, retries: 20}
+    networks: [lab]
+  scopeweaver:
+    image: scopeweaver:local
+    depends_on: {postgres: {condition: service_healthy}}
+    environment:
+      SCOPEWEAVER_LANGUAGE: en
+      ARTEX_PG_DSN: "postgres://artex:${POSTGRES_PASSWORD}@postgres:5432/artex?sslmode=disable"
+      SCOPEWEAVER_LLM_MAX_CONCURRENT: "1"
+      SCOPEWEAVER_LOCAL_LLM_ONLY: "true"
+      SCOPEWEAVER_LOCAL_LLM_ALLOWED_CIDRS: 172.31.77.0/24
+    volumes: ["./data:/app/data"]
+    networks: [lab]
+  llm-relay:
+    image: nginx:alpine
+    volumes: ["./llm-relay.conf:/etc/nginx/nginx.conf:ro"]
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    networks: {lab: {ipv4_address: 172.31.77.50, aliases: [ollama.internal]}, edge: {}}
+  ui-relay:
+    image: nginx:alpine
+    volumes: ["./ui-relay.conf:/etc/nginx/nginx.conf:ro"]
+    depends_on: [scopeweaver]
+    restart: on-failure
+    ports: ["127.0.0.1:28787:8787"]
+    networks: [lab, edge]
+  gate:
+    image: python:3.11-slim
+    command: ["python", "-u", "/gate/gate.py"]
+    volumes: ["./gate:/gate"]
+    networks: {lab: {aliases: [memos-target]}, memosnet: {}}
+  memos-b:
+    image: neosmemo/memos:0.9.0
+    ports: ["127.0.0.1:25230:5230"]
+    networks: [memosnet, edge]

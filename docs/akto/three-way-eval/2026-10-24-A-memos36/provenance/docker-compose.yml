@@ -1,0 +1,27 @@
+name: apeye-akto-a
+services:
+  mongo:
+    image: mongo:7.0.4
+    volumes:
+      - mongodata:/data/db
+  akto-api-security-dashboard:
+    image: aktosecurity/akto-api-security-dashboard:1.78.5_local
+    env_file: ./docker.env
+    mem_limit: 3g
+    ports:
+      - "127.0.0.1:9090:8080"
+    depends_on: [mongo]
+  akto-api-security-testing:
+    image: aktosecurity/akto-api-testing:1.78.5_local
+    env_file: ./docker.env
+    mem_limit: 3g
+    depends_on: [mongo]
+  memos:
+    image: neosmemo/memos:0.9.0
+    ports:
+      - "127.0.0.1:5230:5230"
+    networks:
+      default:
+        aliases: [memos-090]
+volumes:
+  mongodata:

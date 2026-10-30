@@ -1,0 +1,11 @@
+--- /d/SJH_Data/Projects/ap-eye-pr38/docs/akto/baseline/runs/20261015-memos36/provenance/run.py	2026-10-21 13:39:14.856940200 +0900
++++ run.py	2026-10-24 23:35:11.274424000 +0900
+@@ -22,7 +22,7 @@
+ from pathlib import Path
+ from urllib.parse import urlsplit
+ 
+-RUN = Path('/home/h34hg0/akto_code/memos36-run')
++RUN = Path(r'C:/Users/SJH/AppData/Local/Temp/claude/D--SJH-Data-Projects-workspace/9dabcd47-f95b-4b6a-a6f3-86f01cb784ec/scratchpad/akto-a/run')
+ PRIVATE = RUN / 'private'
+ TEMPLATES = ['ADD_USER_ID', 'FUZZ_USER_ID', 'REPLACE_AUTH_TOKEN']
+ ROLE = 'ATTACKER_TOKEN_ALL'

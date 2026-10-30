@@ -12,6 +12,19 @@ from ap_eye.tests.test_behavior_rules import API, START, normal_windows
 
 
 class RuleConfigTests(unittest.TestCase):
+    def test_custom_variables_cannot_overwrite_window_identity_or_id_completeness(self):
+        for name in ("identified_requests", "api_id", "actor", "start", "end", "duration_seconds"):
+            with self.subTest(name=name, kind="event"):
+                config = deepcopy(load_rules())
+                config["event_variables"][name] = {"aggregate": "count"}
+                with self.assertRaises(ValueError):
+                    validate_rules(config)
+            with self.subTest(name=name, kind="derived"):
+                config = deepcopy(load_rules())
+                config["derived_metrics"][name] = {"const": 1}
+                with self.assertRaises(ValueError):
+                    validate_rules(config)
+
     def test_json_file_can_define_event_variable_derived_variable_and_rule(self):
         config = deepcopy(load_rules())
         for rule in config["rules"].values():

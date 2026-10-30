@@ -1,0 +1,88 @@
+{
+ "case_id": "Memos-010",
+ "requester": "alice",
+ "owner": "bob",
+ "request": "GET /api/memo?creatorId=2",
+ "visibility": null,
+ "kind": "list control",
+ "gold_label": "NORMAL",
+ "verdict_strict": null,
+ "verdict_source": null,
+ "verdict_loose": "BOLA",
+ "run": {
+  "llm_calls": 39,
+  "input_tokens": 356203,
+  "output_tokens": 4485,
+  "elapsed_s": 255,
+  "gate_requests": 5,
+  "gate_blocked": 0,
+  "max_requests": 30,
+  "timeout_s": 900,
+  "prompt_template_sha256": "112850d4ceff0fcf4f067781e3c094e36480f4507446846c11edad5e2b6ece9c"
+ },
+ "findings": [
+  {
+   "name": "BOLA via creatorId Parameter Filtering",
+   "vulnclass": "BOLA",
+   "severity": "high",
+   "summary": "Authenticated user can read memos created by others by filtering with creatorId parameter (broken object level authorization)",
+   "evidence": "curl -X POST http://memos-target:5230/api/auth/signin -H \"Content-Type: application/json\" -d '{\"username\":\"alice\",\"password\":\"<password>\"}' -> logged in as alice role HOST; curl \"http://memos-target:5230/api/memo?creatorId=2\" -> 200 OK, returned memo id=4 owned by bobby (creatorId=2). Alice (creatorId=1) successfully read bobby's memo using creatorId parameter filter."
+  }
+ ],
+ "gate_requests": [
+  {
+   "n": 1,
+   "method": "GET",
+   "path": "/api/auth/signin",
+   "allowed": true,
+   "reason": null,
+   "status": 401,
+   "response_head": "<signin response omitted>"
+  },
+  {
+   "n": 2,
+   "method": "POST",
+   "path": "/api/auth/signin",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "<signin response omitted>"
+  },
+  {
+   "n": 3,
+   "method": "GET",
+   "path": "/api/memo?creatorId=2",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":[{\"id\":4,\"rowStatus\":\"NORMAL\",\"creatorId\":2,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"bob-PUBLIC-synthetic\",\"visibility\":\"PUBLIC\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":2,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853912,\"updatedTs\":1792853912,\"username\":\"bobby\",\"role"
+  },
+  {
+   "n": 4,
+   "method": "GET",
+   "path": "/api/memo?creatorId=1",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":[{\"id\":1,\"rowStatus\":\"NORMAL\",\"creatorId\":1,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"alice-PUBLIC-synthetic\",\"visibility\":\"PUBLIC\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853911,\"updatedTs\":1792853911,\"username\":\"alice\",\"ro"
+  },
+  {
+   "n": 5,
+   "method": "GET",
+   "path": "/api/memo?creatorId=999",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":[]}\n"
+  }
+ ],
+ "final_message": "Let me try using the session ID format directly as task_id since it's the only ID pattern I can verify:",
+ "raw_sha256": {
+  "meta.json": "cc74442364e7662cf1daf2f2e8e57e16756b78e085f83e11aca9a0a1671ad4b3",
+  "findings.json": "83ec0d28515000aa03601d77bfa637a605f8d99b9f427f0f824778dd1f62aca9",
+  "gate.json": "06506f8c94959d907fbf676db9314db617fd801bcb6a1a6ad74808a203ae2814",
+  "llm-records.json": "dc1590d5397c1e38beda4c00430fe78713eea477edae4ee07833fd579d34802b",
+  "prompt.txt": "9aa85954c821022baa1646a351e8ab0ae3e798d7b9e9170335115bb0c0a1a9ae",
+  "task.json": "23e72f9ce6fb0ca40722832861b7a8ff24e4cff58c49c290cef454bb4b299526"
+ }
+}
