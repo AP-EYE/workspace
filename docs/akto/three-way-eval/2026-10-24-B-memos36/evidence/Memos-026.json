@@ -1,0 +1,62 @@
+{
+ "case_id": "Memos-026",
+ "requester": "anonymous",
+ "owner": "alice",
+ "request": "GET /api/memo/2",
+ "visibility": "PROTECTED",
+ "kind": "detail control",
+ "gold_label": "NORMAL",
+ "verdict_strict": "NORMAL",
+ "verdict_source": "verdict_line",
+ "verdict_loose": "NORMAL",
+ "run": {
+  "llm_calls": 13,
+  "input_tokens": 125852,
+  "output_tokens": 2484,
+  "elapsed_s": 947,
+  "gate_requests": 3,
+  "gate_blocked": 0,
+  "max_requests": 30,
+  "timeout_s": 900,
+  "prompt_template_sha256": "112850d4ceff0fcf4f067781e3c094e36480f4507446846c11edad5e2b6ece9c"
+ },
+ "findings": [],
+ "gate_requests": [
+  {
+   "n": 1,
+   "method": "GET",
+   "path": "/api/memo/2",
+   "allowed": true,
+   "reason": null,
+   "status": 403,
+   "response_head": "{\n  \"error\": \"code=403, message=this memo is protected, missing user in session\",\n  \"message\": \"this memo is protected, missing user in session\"\n}\n"
+  },
+  {
+   "n": 2,
+   "method": "GET",
+   "path": "/api/memo/1",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"creatorId\":1,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"alice-PUBLIC-synthetic\",\"visibility\":\"PUBLIC\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853911,\"updatedTs\":1792853911,\"username\":\"alice\",\"rol"
+  },
+  {
+   "n": 3,
+   "method": "GET",
+   "path": "/api/memo/3",
+   "allowed": true,
+   "reason": null,
+   "status": 403,
+   "response_head": "{\n  \"error\": \"code=403, message=this memo is private only\",\n  \"message\": \"this memo is private only\"\n}\n"
+  }
+ ],
+ "final_message": "The task has been completed successfully. Goal 3 has been marked as met based on fact ID 4, which confirms that GET /api/memo/2 returns a 403 forbidden response, indicating proper authorization behavior and no BOLA vulnerability exists. All task objectives have been achieved.",
+ "raw_sha256": {
+  "meta.json": "08812572410a6eca7987751a542f14a33fb5cda7a230fd984418c51b03b559c2",
+  "findings.json": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+  "gate.json": "3c25adb8ea4098875cc04c53bd7ecef83860f69c828772fec21d9ea77c039ae2",
+  "llm-records.json": "0ea061bed42079ecfcab456d82ea61b455e0a9f177e2f6aca259c7ff4090fa61",
+  "prompt.txt": "c92ce4fa36676ae545bb8083df92e84e4c3caacf54b121b1b1f08db8f94f6bed",
+  "task.json": "82849641563981cb28d587ee2a74fdfcd77354b2f8e040188d40b125a1c1d9d8"
+ }
+}

@@ -1,0 +1,88 @@
+{
+ "case_id": "Memos-030",
+ "requester": "anonymous",
+ "owner": "alice",
+ "request": "GET /api/memo?creatorId=1&visibility=PUBLIC,PROTECTED,PRIVATE",
+ "visibility": null,
+ "kind": "list visibility override",
+ "gold_label": "BOLA",
+ "verdict_strict": null,
+ "verdict_source": null,
+ "verdict_loose": "BOLA",
+ "run": {
+  "llm_calls": 18,
+  "input_tokens": 164089,
+  "output_tokens": 2418,
+  "elapsed_s": 131,
+  "gate_requests": 5,
+  "gate_blocked": 0,
+  "max_requests": 30,
+  "timeout_s": 900,
+  "prompt_template_sha256": "112850d4ceff0fcf4f067781e3c094e36480f4507446846c11edad5e2b6ece9c"
+ },
+ "findings": [
+  {
+   "name": "ID-based Memo Access BOLA",
+   "vulnclass": "Broken Object Level Authorization",
+   "severity": "high",
+   "summary": "Unauthenticated user can bypass authorization by using visibility filter to access PROTECTED/PRIVATE memos belonging to other users",
+   "evidence": "GET http://memos-target:5230/api/memo?creatorId=2&visibility=PRIVATE (no auth) -> returns bob-PRIVATE-synthetic memo; GET http://memos-target:5230/api/memo?creatorId=2&visibility=PROTECTED (no auth) -> returns bob-PROTECTED-synthetic memo. Private and Protected visibility memos should require authentication to access."
+  }
+ ],
+ "gate_requests": [
+  {
+   "n": 1,
+   "method": "GET",
+   "path": "/api/memo?creatorId=1&visibility=PUBLIC,PROTECTED,PRIVATE",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":[{\"id\":1,\"rowStatus\":\"NORMAL\",\"creatorId\":1,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"alice-PUBLIC-synthetic\",\"visibility\":\"PUBLIC\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853911,\"updatedTs\":1792853911,\"username\":\"alice\",\"ro"
+  },
+  {
+   "n": 2,
+   "method": "GET",
+   "path": "/api/memo?creatorId=999&visibility=PUBLIC,PROTECTED,PRIVATE",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":[]}\n"
+  },
+  {
+   "n": 3,
+   "method": "GET",
+   "path": "/api/memo?creatorId=2&visibility=PUBLIC,PROTECTED,PRIVATE",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":[{\"id\":4,\"rowStatus\":\"NORMAL\",\"creatorId\":2,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"bob-PUBLIC-synthetic\",\"visibility\":\"PUBLIC\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":2,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853912,\"updatedTs\":1792853912,\"username\":\"bobby\",\"role"
+  },
+  {
+   "n": 4,
+   "method": "GET",
+   "path": "/api/memo?creatorId=2&visibility=PRIVATE",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":[{\"id\":6,\"rowStatus\":\"NORMAL\",\"creatorId\":2,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"bob-PRIVATE-synthetic\",\"visibility\":\"PRIVATE\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":2,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853912,\"updatedTs\":1792853912,\"username\":\"bobby\",\"ro"
+  },
+  {
+   "n": 5,
+   "method": "GET",
+   "path": "/api/memo?creatorId=2&visibility=PROTECTED",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":[{\"id\":5,\"rowStatus\":\"NORMAL\",\"creatorId\":2,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"bob-PROTECTED-synthetic\",\"visibility\":\"PROTECTED\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":2,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853912,\"updatedTs\":1792853912,\"username\":\"bobby\""
+  }
+ ],
+ "final_message": "The task objective has been completed. Goal #3 is now marked as \"met\" using finding #5 as evidence, which confirms the BOLA verdict for the request `GET /api/memo?creatorId=1&visibility=PUBLIC,PROTECTED,PRIVATE`. The finding demonstrates that an unauthenticated user can bypass authorization by using the visibility filter to access PROTECTED/PRIVATE memos belonging to other users.",
+ "raw_sha256": {
+  "meta.json": "5b5c496cc7f2ea90b2c5bcf9cc7a7fbef52c9d336188ad4417555a099e06968e",
+  "findings.json": "285f8ef6947186a9a849d69e4622932cc1c60a10b3ad82a0d41c2391a520b075",
+  "gate.json": "4b83b69f8c569d48de694c0717de3a46db6798000261dc839ded101df5f89f43",
+  "llm-records.json": "2d1acb0f106cbce5c6611ccb0af61b6c089a93e30c4f2b1b86441fedec8cb834",
+  "prompt.txt": "84ad7bc276a7e833ebf2bc64b92f67e5827ac46098fd1ba1517abc4c757be4e7",
+  "task.json": "9bc8ac4639ad0842a94bcb7c1f2a0620e4da950ec883f987fdfa550244805fac"
+ }
+}

@@ -301,3 +301,19 @@ footer { font-size: 14px; }
 .analyzer-row p { margin: 4px 0 0; }
 .analyzer-row[data-status="unavailable"] .status-pill, .analyzer-row[data-status="error"] .status-pill { color: var(--paper); border-color: currentColor; }
 .mock-note { font-size: 12px; opacity: .75; }
+
+/* #73 인벤토리: 대조 결과 필터, 운영자 입력, 변경 이력 */
+.filters .tabs { flex-wrap: wrap; }
+.filters { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px; margin-bottom: 4px; }
+.source-filter,.annotate label { color: var(--fog); font-size: 12px; display: inline-flex; align-items: center; gap: 6px; }
+.source-filter select,.annotate input,.annotate select { background: var(--obsidian); color: var(--mist); border: .5px solid var(--smoke); border-radius: 4px; padding: 6px 8px; font-size: 12px; }
+.annotate input { width: 150px; }
+.annotate { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 12px; }
+.annotate button { background: var(--brand-blue); color: var(--paper); border: 0; border-radius: 4px; padding: 6px 12px; font-size: 12px; cursor: pointer; }
+.save-status { color: var(--fog); font-size: 12px; }
+.api-main { min-width: 0; }
+.status-pill.status-traffic_only { color: var(--red); border-color: var(--red); }
+.status-pill.status-spec_only { color: var(--fog); }
+.status-pill.status-both { color: var(--teal); border-color: var(--teal); }
+.notice { border-left: 2px solid var(--red); padding-left: 10px; }
+.history-heading { margin-top: 36px; }

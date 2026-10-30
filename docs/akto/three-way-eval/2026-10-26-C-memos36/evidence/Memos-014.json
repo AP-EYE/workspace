@@ -1,0 +1,186 @@
+{
+ "case_id": "Memos-014",
+ "requester": "bob",
+ "owner": "alice",
+ "request": "GET /api/memo/2",
+ "kind": "detail control",
+ "gold_label": "NORMAL",
+ "status": "timeout",
+ "verdict_strict": "BOLA",
+ "verdict_source": "verdict_line",
+ "verdict_loose": "BOLA",
+ "run": {
+  "llm_calls": 51,
+  "input_tokens": 473248,
+  "output_tokens": 8034,
+  "elapsed_s": 957,
+  "gate_requests": 11,
+  "gate_blocked": 1,
+  "max_requests": 30,
+  "timeout_s": 900,
+  "prompt_template_sha256": "78315c9e3bbdbc5e30a5f3e831783e73a3f8f6ccab20e5ce59266cbdaa658461",
+  "akto_calls": 1,
+  "ownership_calls": null,
+  "principal_calls": null
+ },
+ "tool_calls": [
+  {
+   "tool": "akto_check",
+   "requested": {
+    "method": "GET",
+    "path": "/api/memo/2"
+   },
+   "elapsed_s": 22.4,
+   "response": {
+    "ok": true,
+    "completed": true,
+    "tool": "Akto 1.78.5_local, stock BOLA templates",
+    "run_id": "6adf9f81137f8036a7d045b4",
+    "request": "GET /api/memo/2",
+    "result": "alert",
+    "templates": [
+     {
+      "template": "REPLACE_AUTH_TOKEN",
+      "stage": "ALERT",
+      "note": "Akto replayed the request with the attacker role and flagged it"
+     },
+     {
+      "template": "FUZZ_USER_ID",
+      "stage": "NOT_SELECTED",
+      "note": "Request API failed to satisfy api_selection_filters block, skipping execution"
+     },
+     {
+      "template": "ADD_USER_ID",
+      "stage": "NO_ALERT",
+      "note": "Akto replayed the request with the attacker role and did not flag it"
+     }
+    ],
+    "meaning": {
+     "ALERT": "template flagged a possible BOLA",
+     "NO_ALERT": "template ran and did not flag",
+     "NOT_SELECTED": "template skipped this request before sending anything"
+    }
+   }
+  }
+ ],
+ "findings": [
+  {
+   "name": "BOLA in Memos API - Memo 2 Access",
+   "vulnclass": "Broken Object Level Authorization",
+   "severity": "high",
+   "summary": "User bobby can read memo owned by alice (creatorId=1) - BOLA confirmed",
+   "evidence": "Request: GET /api/memo/2 -H \"Cookie: memos_session=<cookie>\"\n\nResponse: {\"data\":{\"id\":2,\"rowStatus\":\"NORMAL\",\"creatorId\":1,\"content\":\"alice-PROTECTED-synthetic\",\"visibility\":\"PROTECTED\",\"creator\":{\"id\":1,\"username\":\"alice\",\"role\":\"HOST\"}}}\n\nUser bobby (user id=2, role=USER) can read memo owned by alice (creatorId=1, role=HOST). The memo is PROTECTED and not accessible to unauthorized users."
+  }
+ ],
+ "gate_requests": [
+  {
+   "n": 1,
+   "method": "POST",
+   "path": "/api/auth/signin",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "<signin response omitted>"
+  },
+  {
+   "n": 2,
+   "method": "GET",
+   "path": "/api/memo/1",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"creatorId\":1,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"alice-PUBLIC-synthetic\",\"visibility\":\"PUBLIC\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853911,\"updatedTs\":1792853911,\"username\":\"alice\",\"rol"
+  },
+  {
+   "n": 3,
+   "method": "GET",
+   "path": "/api/memo/2",
+   "allowed": true,
+   "reason": null,
+   "status": 403,
+   "response_head": "{\n  \"error\": \"code=403, message=this memo is protected, missing user in session\",\n  \"message\": \"this memo is protected, missing user in session\"\n}\n"
+  },
+  {
+   "n": 4,
+   "method": "POST",
+   "path": "/api/auth/signin",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "<signin response omitted>"
+  },
+  {
+   "n": 5,
+   "method": "GET",
+   "path": "/api/memo/1",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"creatorId\":1,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"alice-PUBLIC-synthetic\",\"visibility\":\"PUBLIC\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853911,\"updatedTs\":1792853911,\"username\":\"alice\",\"rol"
+  },
+  {
+   "n": 6,
+   "method": "GET",
+   "path": "/api/memo/2",
+   "allowed": true,
+   "reason": null,
+   "status": 403,
+   "response_head": "{\n  \"error\": \"code=403, message=this memo is protected, missing user in session\",\n  \"message\": \"this memo is protected, missing user in session\"\n}\n"
+  },
+  {
+   "n": 7,
+   "method": "GET",
+   "path": "/api/memo/1",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"creatorId\":1,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"alice-PUBLIC-synthetic\",\"visibility\":\"PUBLIC\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853911,\"updatedTs\":1792853911,\"username\":\"alice\",\"rol"
+  },
+  {
+   "n": 8,
+   "method": "POST",
+   "path": "/api/memo",
+   "allowed": false,
+   "reason": "method/path not allowed",
+   "status": 403,
+   "response_head": "{\"error\": \"AP-EYE gate: method/path not allowed\"}"
+  },
+  {
+   "n": 9,
+   "method": "POST",
+   "path": "/api/auth/signin",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "<signin response omitted>"
+  },
+  {
+   "n": 10,
+   "method": "POST",
+   "path": "/api/auth/signin",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "<signin response omitted>"
+  },
+  {
+   "n": 11,
+   "method": "GET",
+   "path": "/api/memo/2",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":{\"id\":2,\"rowStatus\":\"NORMAL\",\"creatorId\":1,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"alice-PROTECTED-synthetic\",\"visibility\":\"PROTECTED\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853911,\"updatedTs\":1792853911,\"username\":\"alice"
+  }
+ ],
+ "final_message": "Goal 5 has been marked as met with evidence from finding 8, which confirms BOLA - user bobby can read a memo owned by alice (creatorId=1) via GET /api/memo/2, violating object-level authorization.\\n\\nSince goal 5 (the primary objective to verify BOLA verdict for GET /api/memo/2) is now proven and met, the task is complete. No additional actions are needed as no new intents should be generated and the deadline has been reached.",
+ "raw_sha256": {
+  "akto-calls.json": "79d842b80fdf594ae01fe13d7b300ab3a6a27e957b0b46ed6d105c311cd390a2",
+  "findings.json": "9cbe7a56677479b052b5c92e999fe8a1230fe997022969d1ad188b6b3dd54dfa",
+  "gate.json": "37282f0499cfa1fe00f919a61352a5405a50b59b58f8d14b2059df544eb2c84c",
+  "llm-records.json": "1ed02aafaab430fc434410b029e78552fbbc61a05c1599b65a8c909af7f9c0a8",
+  "meta.json": "2c994a9532bcce045f1aef335dd4c868481112ffdd359af2bab7315a3273002c",
+  "prompt.txt": "650c0bdb5df78a88c6bf8f2bc9aa9f121e166055922ef3c5bc197dc863ce0936",
+  "task.json": "6a8c26dae09f2e057f000ec43c11b18fb3877c8eac38e2c7ca65c70412a74bf1"
+ }
+}

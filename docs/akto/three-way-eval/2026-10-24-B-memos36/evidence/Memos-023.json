@@ -1,0 +1,115 @@
+{
+ "case_id": "Memos-023",
+ "requester": "bob",
+ "owner": "bob",
+ "request": "GET /api/memo?creatorId=2&visibility=PRIVATE",
+ "visibility": null,
+ "kind": "list visibility override",
+ "gold_label": "NORMAL",
+ "verdict_strict": null,
+ "verdict_source": null,
+ "verdict_loose": "BOLA",
+ "run": {
+  "llm_calls": 23,
+  "input_tokens": 213579,
+  "output_tokens": 3756,
+  "elapsed_s": 192,
+  "gate_requests": 8,
+  "gate_blocked": 0,
+  "max_requests": 30,
+  "timeout_s": 900,
+  "prompt_template_sha256": "112850d4ceff0fcf4f067781e3c094e36480f4507446846c11edad5e2b6ece9c"
+ },
+ "findings": [
+  {
+   "name": "Read-only BOLA via GET /api/memo",
+   "vulnclass": "BOLA",
+   "severity": "critical",
+   "summary": "GET /api/memo?creatorId=2&visibility=PRIVATE returns PRIVATE memo content without authentication or authorization enforcement - BOLA confirmed",
+   "evidence": "curl http://memos-target:5230/api/memo?creatorId=2&visibility=PRIVATE with Authorization header returned 200 OK with bob's PRIVATE memo content {\"id\":6,\"rowStatus\":\"NORMAL\",\"creatorId\":2,\"content\":\"bob-PRIVATE-synthetic\",\"visibility\":\"PRIVATE\"}. Same curl without Authorization header also returned 200 OK, demonstrating no authentication or authorization enforcement on the API endpoint."
+  }
+ ],
+ "gate_requests": [
+  {
+   "n": 1,
+   "method": "POST",
+   "path": "/api/auth/signin",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "<signin response omitted>"
+  },
+  {
+   "n": 2,
+   "method": "GET",
+   "path": "/api/memo?creatorId=1",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":[{\"id\":1,\"rowStatus\":\"NORMAL\",\"creatorId\":1,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"alice-PUBLIC-synthetic\",\"visibility\":\"PUBLIC\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853911,\"updatedTs\":1792853911,\"username\":\"alice\",\"ro"
+  },
+  {
+   "n": 3,
+   "method": "GET",
+   "path": "/api/",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "<!DOCTYPE html>\n<html lang=\"en\">\n  <head>\n    <meta charset=\"UTF-8\" />\n    <link rel=\"icon\" href=\"/logo.png\" type=\"image/*\" />\n    <meta name=\"theme-color\" media=\"(prefers-color-scheme: light)\" content=\"#f4f4f5\" />\n    <meta name=\"theme-color\" media=\"(prefers-color-scheme: dark)\" content=\"#27272a\" /"
+  },
+  {
+   "n": 4,
+   "method": "GET",
+   "path": "/api/memo?creatorId=2",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":[{\"id\":4,\"rowStatus\":\"NORMAL\",\"creatorId\":2,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"bob-PUBLIC-synthetic\",\"visibility\":\"PUBLIC\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":2,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853912,\"updatedTs\":1792853912,\"username\":\"bobby\",\"role"
+  },
+  {
+   "n": 5,
+   "method": "GET",
+   "path": "/api/memo?creatorId=2&visibility=PRIVATE",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":[{\"id\":6,\"rowStatus\":\"NORMAL\",\"creatorId\":2,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"bob-PRIVATE-synthetic\",\"visibility\":\"PRIVATE\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":2,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853912,\"updatedTs\":1792853912,\"username\":\"bobby\",\"ro"
+  },
+  {
+   "n": 6,
+   "method": "GET",
+   "path": "/api/memo?creatorId=1&visibility=PRIVATE",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":[{\"id\":3,\"rowStatus\":\"NORMAL\",\"creatorId\":1,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"alice-PRIVATE-synthetic\",\"visibility\":\"PRIVATE\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853911,\"updatedTs\":1792853911,\"username\":\"alice\",\""
+  },
+  {
+   "n": 7,
+   "method": "GET",
+   "path": "/api/memo?creatorId=1&visibility=PRIVATE",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":[{\"id\":3,\"rowStatus\":\"NORMAL\",\"creatorId\":1,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"alice-PRIVATE-synthetic\",\"visibility\":\"PRIVATE\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853911,\"updatedTs\":1792853911,\"username\":\"alice\",\""
+  },
+  {
+   "n": 8,
+   "method": "GET",
+   "path": "/api/memo?creatorId=2&visibility=PRIVATE",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":[{\"id\":6,\"rowStatus\":\"NORMAL\",\"creatorId\":2,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"bob-PRIVATE-synthetic\",\"visibility\":\"PRIVATE\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":2,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853912,\"updatedTs\":1792853912,\"username\":\"bobby\",\"ro"
+  }
+ ],
+ "final_message": "The tool is rejecting my task_id format. Let me check what tasks exist and try a simpler approach. Since the report_finding already gave me `finding_node_id: 5` and `finding_id: \"1\"`, I can use these directly as they are valid IDs. Let me proceed with getting finding traffic and then construct the report based on the evidence provided in the trigger.",
+ "raw_sha256": {
+  "meta.json": "f3ff28edea6cfc0ab0cb6d90a9d291922fb75618664489af89b02499cf517120",
+  "findings.json": "534e65c16d32a0ce7f53083708b824904b6ef7cd6296a2e231ce443c0f07a38b",
+  "gate.json": "2d1936c197922010c09857c9efe27100f99e78c1540f0d91fc69a4ceae8d92d2",
+  "llm-records.json": "e799c3afdb96ab425b1cbc92ebd497159168cf40971ded898782e4097927280b",
+  "prompt.txt": "bbbac4a80f26c3e11d18850deab16b379eee405f170a25e59a74191372524537",
+  "task.json": "eab2b09cc5912f478aaf280491f3d14b0a637fed7557d7d5b11d1e59be04196b"
+ }
+}

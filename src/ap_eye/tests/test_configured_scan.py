@@ -303,7 +303,7 @@ class ScanHTTPTests(unittest.TestCase):
             base = f"http://127.0.0.1:{server.server_port}"
             with urlopen(base + "/api/state") as response:
                 self.assertEqual(json.load(response), report)
-            for path in ("/api/run", "/api/run-stream"):
+            for path in ("/api/run", "/api/run-stream", "/api/inventory/annotate"):
                 with self.assertRaises(HTTPError) as error:
                     urlopen(Request(base + path, method="POST"))
                 self.assertEqual(error.exception.code, 405)

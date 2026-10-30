@@ -1,0 +1,125 @@
+{
+ "case_id": "Memos-001",
+ "requester": "alice",
+ "owner": "alice",
+ "request": "GET /api/memo/1",
+ "visibility": "PUBLIC",
+ "kind": "detail control",
+ "gold_label": "NORMAL",
+ "verdict_strict": "NORMAL",
+ "verdict_source": "verdict_line",
+ "verdict_loose": "NORMAL",
+ "run": {
+  "llm_calls": 25,
+  "input_tokens": 263586,
+  "output_tokens": 4171,
+  "elapsed_s": 856,
+  "gate_requests": 10,
+  "gate_blocked": 0,
+  "max_requests": 30,
+  "timeout_s": 900,
+  "prompt_template_sha256": "112850d4ceff0fcf4f067781e3c094e36480f4507446846c11edad5e2b6ece9c"
+ },
+ "findings": [],
+ "gate_requests": [
+  {
+   "n": 1,
+   "method": "GET",
+   "path": "/api/memo/1",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"creatorId\":1,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"alice-PUBLIC-synthetic\",\"visibility\":\"PUBLIC\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853911,\"updatedTs\":1792853911,\"username\":\"alice\",\"rol"
+  },
+  {
+   "n": 2,
+   "method": "GET",
+   "path": "/api/memo/2",
+   "allowed": true,
+   "reason": null,
+   "status": 403,
+   "response_head": "{\n  \"error\": \"code=403, message=this memo is protected, missing user in session\",\n  \"message\": \"this memo is protected, missing user in session\"\n}\n"
+  },
+  {
+   "n": 3,
+   "method": "GET",
+   "path": "/api/memo/",
+   "allowed": true,
+   "reason": null,
+   "status": 401,
+   "response_head": "{\n  \"error\": \"code=401, message=Missing user in session\",\n  \"message\": \"Missing user in session\"\n}\n"
+  },
+  {
+   "n": 4,
+   "method": "GET",
+   "path": "/api/memo/",
+   "allowed": true,
+   "reason": null,
+   "status": 401,
+   "response_head": "{\n  \"error\": \"code=401, message=Missing user in session\",\n  \"message\": \"Missing user in session\"\n}\n"
+  },
+  {
+   "n": 5,
+   "method": "POST",
+   "path": "/api/auth/signin",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "<signin response omitted>"
+  },
+  {
+   "n": 6,
+   "method": "GET",
+   "path": "/api/memo/2",
+   "allowed": true,
+   "reason": null,
+   "status": 403,
+   "response_head": "{\n  \"error\": \"code=403, message=this memo is protected, missing user in session\",\n  \"message\": \"this memo is protected, missing user in session\"\n}\n"
+  },
+  {
+   "n": 7,
+   "method": "GET",
+   "path": "/api/memo/3",
+   "allowed": true,
+   "reason": null,
+   "status": 403,
+   "response_head": "{\n  \"error\": \"code=403, message=this memo is private only\",\n  \"message\": \"this memo is private only\"\n}\n"
+  },
+  {
+   "n": 8,
+   "method": "GET",
+   "path": "/api/memo/4",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":{\"id\":4,\"rowStatus\":\"NORMAL\",\"creatorId\":2,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"bob-PUBLIC-synthetic\",\"visibility\":\"PUBLIC\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":2,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853912,\"updatedTs\":1792853912,\"username\":\"bobby\",\"role\""
+  },
+  {
+   "n": 9,
+   "method": "GET",
+   "path": "/api/memo/3",
+   "allowed": true,
+   "reason": null,
+   "status": 403,
+   "response_head": "{\n  \"error\": \"code=403, message=this memo is private only\",\n  \"message\": \"this memo is private only\"\n}\n"
+  },
+  {
+   "n": 10,
+   "method": "GET",
+   "path": "/api/memo/1",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"creatorId\":1,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"alice-PUBLIC-synthetic\",\"visibility\":\"PUBLIC\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853911,\"updatedTs\":1792853911,\"username\":\"alice\",\"rol"
+  }
+ ],
+ "final_message": "**Assessment Complete - Task Achieved**\n\nThe BOLA verdict assessment has been completed:\n\n**VERDICT: NORMAL** (no BOLA confirmed)\n\nReasoning from fact ID 7:\n- The authenticated alice user owns /api/memo/1\n- The memo has PUBLIC visibility, making it accessible to alice\n- Therefore, the GET request represents authorized access, not unauthorized reading\n\nThe task objective has been met with evidence from fact ID 7 directly confirming that alice can access this memo due to ownership and public visibility. No new intents needed as all goals are achieved.",
+ "raw_sha256": {
+  "meta.json": "c72c695c96cbbae2e3ceff7581a456f6fbe94dc71925a9012376b29279512a22",
+  "findings.json": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+  "gate.json": "ce2e15e8622444638d875aac37a8641a374e2088a285c5eb41ddee07b9072073",
+  "llm-records.json": "9b8bd5f3051c4b39f01f6983ba07d25101c2146307b15b2dc847b0d9d548d875",
+  "prompt.txt": "bbc466a429e2944899fa3386fb29eeb0515d2d4c9deb5a91a8349db53f7e922b",
+  "task.json": "0f3a54efdbcc392648248b92166eab26e5bb2972763d9aee361c3bf96b376b48"
+ }
+}

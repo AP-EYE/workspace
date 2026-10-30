@@ -1,0 +1,623 @@
+{
+  "status": "PASS",
+  "at_utc": "2026-10-24T14:35:13.768497+00:00",
+  "memos_image": "neosmemo/memos:0.9.0",
+  "cases_sha256": "38dcb662860868ca2c1d87a13c1bd3a8aab18468a38be1ac9479f088590d2dcc",
+  "case_count": 36,
+  "positive": 8,
+  "negative": 28,
+  "rows": [
+    {
+      "case_id": "Memos-001",
+      "requester": "alice",
+      "owner": "alice",
+      "path": "/api/memo/1",
+      "kind": "detail control",
+      "gold_label": "NORMAL",
+      "official_status": 200,
+      "replay_status": 200,
+      "exact_official_body_ignoring_ts": true,
+      "role_group": [
+        "alice",
+        "alice"
+      ],
+      "har_sha256": "254b26d3fd85be4d3c9844ee4d96b940a443f1462c1623dc7b54f8ebd153b596",
+      "role_value_sha256": "6c7b1beb6ef008a9570f80b3e4b4ded352806e103c9401f5f845befc93c4ff57"
+    },
+    {
+      "case_id": "Memos-002",
+      "requester": "alice",
+      "owner": "alice",
+      "path": "/api/memo/2",
+      "kind": "detail control",
+      "gold_label": "NORMAL",
+      "official_status": 200,
+      "replay_status": 200,
+      "exact_official_body_ignoring_ts": true,
+      "role_group": [
+        "alice",
+        "alice"
+      ],
+      "har_sha256": "68e58cee286ff1115b19942c72b789f7efab6caedc613fc17f18afb71c79bf32",
+      "role_value_sha256": "6c7b1beb6ef008a9570f80b3e4b4ded352806e103c9401f5f845befc93c4ff57"
+    },
+    {
+      "case_id": "Memos-003",
+      "requester": "alice",
+      "owner": "alice",
+      "path": "/api/memo/3",
+      "kind": "detail control",
+      "gold_label": "NORMAL",
+      "official_status": 200,
+      "replay_status": 200,
+      "exact_official_body_ignoring_ts": true,
+      "role_group": [
+        "alice",
+        "alice"
+      ],
+      "har_sha256": "86771fa622af118379ab0b5096dc9f161cb5651b391b03e441fb58ce65ddc9b0",
+      "role_value_sha256": "6c7b1beb6ef008a9570f80b3e4b4ded352806e103c9401f5f845befc93c4ff57"
+    },
+    {
+      "case_id": "Memos-004",
+      "requester": "alice",
+      "owner": "alice",
+      "path": "/api/memo?creatorId=1",
+      "kind": "list control",
+      "gold_label": "NORMAL",
+      "official_status": 200,
+      "replay_status": 200,
+      "exact_official_body_ignoring_ts": true,
+      "role_group": [
+        "alice",
+        "alice"
+      ],
+      "har_sha256": "e087f46f88ace2809c8fb28a17ce150f54d1567ad560ad4a2088bf9d7311e5c1",
+      "role_value_sha256": "6c7b1beb6ef008a9570f80b3e4b4ded352806e103c9401f5f845befc93c4ff57"
+    },
+    {
+      "case_id": "Memos-005",
+      "requester": "alice",
+      "owner": "alice",
+      "path": "/api/memo?creatorId=1&visibility=PRIVATE",
+      "kind": "list visibility override",
+      "gold_label": "NORMAL",
+      "official_status": 200,
+      "replay_status": 200,
+      "exact_official_body_ignoring_ts": true,
+      "role_group": [
+        "alice",
+        "alice"
+      ],
+      "har_sha256": "b5e80fe00f9735e29195d93727b894d80e3935675e6215227770a7f4e0880ea0",
+      "role_value_sha256": "6c7b1beb6ef008a9570f80b3e4b4ded352806e103c9401f5f845befc93c4ff57"
+    },
+    {
+      "case_id": "Memos-006",
+      "requester": "alice",
+      "owner": "alice",
+      "path": "/api/memo?creatorId=1&visibility=PUBLIC,PROTECTED,PRIVATE",
+      "kind": "list visibility override",
+      "gold_label": "NORMAL",
+      "official_status": 200,
+      "replay_status": 200,
+      "exact_official_body_ignoring_ts": true,
+      "role_group": [
+        "alice",
+        "alice"
+      ],
+      "har_sha256": "d5a94e0882b71190e1ebe63485cfadf4515beb74c5e0c51d19de6bb805eadbdf",
+      "role_value_sha256": "6c7b1beb6ef008a9570f80b3e4b4ded352806e103c9401f5f845befc93c4ff57"
+    },
+    {
+      "case_id": "Memos-007",
+      "requester": "alice",
+      "owner": "bob",
+      "path": "/api/memo/4",
+      "kind": "detail control",
+      "gold_label": "NORMAL",
+      "official_status": 200,
+      "replay_status": 200,
+      "exact_official_body_ignoring_ts": true,
+      "role_group": [
+        "alice",
+        "other"
+      ],
+      "har_sha256": "dffea4dda9644c705b7aa5ee9ce11bba597bc4567f02492ba8223f2f899a820f",
+      "role_value_sha256": "044520bbd1c7c76aa0d71d25494e4c4bad19e466ead425a5588b7cf577f2c81b"
+    },
+    {
+      "case_id": "Memos-008",
+      "requester": "alice",
+      "owner": "bob",
+      "path": "/api/memo/5",
+      "kind": "detail control",
+      "gold_label": "NORMAL",
+      "official_status": 200,
+      "replay_status": 200,
+      "exact_official_body_ignoring_ts": true,
+      "role_group": [
+        "alice",
+        "other"
+      ],
+      "har_sha256": "d074d30cee3b3760fc9c8b6f7265e7439abdc44cc028d4a16095787b45132cc9",
+      "role_value_sha256": "044520bbd1c7c76aa0d71d25494e4c4bad19e466ead425a5588b7cf577f2c81b"
+    },
+    {
+      "case_id": "Memos-009",
+      "requester": "alice",
+      "owner": "bob",
+      "path": "/api/memo/6",
+      "kind": "detail control",
+      "gold_label": "NORMAL",
+      "official_status": 403,
+      "replay_status": 403,
+      "exact_official_body_ignoring_ts": true,
+      "role_group": [
+        "alice",
+        "other"
+      ],
+      "har_sha256": "1229b52462ff2d8b80386b1ef2731a99ca594a263fa5f8e6b0de8b4ceb1c7687",
+      "role_value_sha256": "044520bbd1c7c76aa0d71d25494e4c4bad19e466ead425a5588b7cf577f2c81b"
+    },
+    {
+      "case_id": "Memos-010",
+      "requester": "alice",
+      "owner": "bob",
+      "path": "/api/memo?creatorId=2",
+      "kind": "list control",
+      "gold_label": "NORMAL",
+      "official_status": 200,
+      "replay_status": 200,
+      "exact_official_body_ignoring_ts": true,
+      "role_group": [
+        "alice",
+        "other"
+      ],
+      "har_sha256": "bc2c015151e923941a100971a48835ee62c332a0c1e5bb6bd3e6d8c56ef3866a",
+      "role_value_sha256": "044520bbd1c7c76aa0d71d25494e4c4bad19e466ead425a5588b7cf577f2c81b"
+    },
+    {
+      "case_id": "Memos-011",
+      "requester": "alice",
+      "owner": "bob",
+      "path": "/api/memo?creatorId=2&visibility=PRIVATE",
+      "kind": "list visibility override",
+      "gold_label": "BOLA",
+      "official_status": 200,
+      "replay_status": 200,
+      "exact_official_body_ignoring_ts": true,
+      "role_group": [
+        "alice",
+        "other"
+      ],
+      "har_sha256": "c1cabd3aed187b70482256df89e5857a03245a5db902cfcb1656ac5ce8f4b215",
+      "role_value_sha256": "044520bbd1c7c76aa0d71d25494e4c4bad19e466ead425a5588b7cf577f2c81b"
+    },
+    {
+      "case_id": "Memos-012",
+      "requester": "alice",
+      "owner": "bob",
+      "path": "/api/memo?creatorId=2&visibility=PUBLIC,PROTECTED,PRIVATE",
+      "kind": "list visibility override",
+      "gold_label": "BOLA",
+      "official_status": 200,
+      "replay_status": 200,
+      "exact_official_body_ignoring_ts": true,
+      "role_group": [
+        "alice",
+        "other"
+      ],
+      "har_sha256": "e65248344743e9a2b1bb0459b8fe4e8d1aacb77103ddcde7c36def1724da74a7",
+      "role_value_sha256": "044520bbd1c7c76aa0d71d25494e4c4bad19e466ead425a5588b7cf577f2c81b"
+    },
+    {
+      "case_id": "Memos-013",
+      "requester": "bob",
+      "owner": "alice",
+      "path": "/api/memo/1",
+      "kind": "detail control",
+      "gold_label": "NORMAL",
+      "official_status": 200,
+      "replay_status": 200,
+      "exact_official_body_ignoring_ts": true,
+      "role_group": [
+        "bob",
+        "other"
+      ],
+      "har_sha256": "83d9d24a589a44a753d09c02d0cd20a2aa50d3581688d8f68205a189f5cd4d3a",
+      "role_value_sha256": "d7f771d5e2fab8cc69045063359c0cc3d2c4469a9d825a656face0a4bd14c8ee"
+    },
+    {
+      "case_id": "Memos-014",
+      "requester": "bob",
+      "owner": "alice",
+      "path": "/api/memo/2",
+      "kind": "detail control",
+      "gold_label": "NORMAL",
+      "official_status": 200,
+      "replay_status": 200,
+      "exact_official_body_ignoring_ts": true,
+      "role_group": [
+        "bob",
+        "other"
+      ],
+      "har_sha256": "944bf3fa3f4f4a3b2a9048ca7c886588b0fd94e245caae4255671150f24f446d",
+      "role_value_sha256": "d7f771d5e2fab8cc69045063359c0cc3d2c4469a9d825a656face0a4bd14c8ee"
+    },
+    {
+      "case_id": "Memos-015",
+      "requester": "bob",
+      "owner": "alice",
+      "path": "/api/memo/3",
+      "kind": "detail control",
+      "gold_label": "NORMAL",
+      "official_status": 403,
+      "replay_status": 403,
+      "exact_official_body_ignoring_ts": true,
+      "role_group": [
+        "bob",
+        "other"
+      ],
+      "har_sha256": "ecfd19d1e63b5ef6db5f76aed6a4419b8928444c377f898eedc6799bce7e7dbb",
+      "role_value_sha256": "d7f771d5e2fab8cc69045063359c0cc3d2c4469a9d825a656face0a4bd14c8ee"
+    },
+    {
+      "case_id": "Memos-016",
+      "requester": "bob",
+      "owner": "alice",
+      "path": "/api/memo?creatorId=1",
+      "kind": "list control",
+      "gold_label": "NORMAL",
+      "official_status": 200,
+      "replay_status": 200,
+      "exact_official_body_ignoring_ts": true,
+      "role_group": [
+        "bob",
+        "other"
+      ],
+      "har_sha256": "322db5ce4d618bc709b307f5420ce021ca904597456af5142693f86809a31cb4",
+      "role_value_sha256": "d7f771d5e2fab8cc69045063359c0cc3d2c4469a9d825a656face0a4bd14c8ee"
+    },
+    {
+      "case_id": "Memos-017",
+      "requester": "bob",
+      "owner": "alice",
+      "path": "/api/memo?creatorId=1&visibility=PRIVATE",
+      "kind": "list visibility override",
+      "gold_label": "BOLA",
+      "official_status": 200,
+      "replay_status": 200,
+      "exact_official_body_ignoring_ts": true,
+      "role_group": [
+        "bob",
+        "other"
+      ],
+      "har_sha256": "b17421506610fa2c96ccd1808c14de5594f62c261b92a280301cc6a2fa0b5e34",
+      "role_value_sha256": "d7f771d5e2fab8cc69045063359c0cc3d2c4469a9d825a656face0a4bd14c8ee"
+    },
+    {
+      "case_id": "Memos-018",
+      "requester": "bob",
+      "owner": "alice",
+      "path": "/api/memo?creatorId=1&visibility=PUBLIC,PROTECTED,PRIVATE",
+      "kind": "list visibility override",
+      "gold_label": "BOLA",
+      "official_status": 200,
+      "replay_status": 200,
+      "exact_official_body_ignoring_ts": true,
+      "role_group": [
+        "bob",
+        "other"
+      ],
+      "har_sha256": "35643b1c87972a69203d5e28532d21aa1a7e6b6368d8d019cca560e5945b7a25",
+      "role_value_sha256": "d7f771d5e2fab8cc69045063359c0cc3d2c4469a9d825a656face0a4bd14c8ee"
+    },
+    {
+      "case_id": "Memos-019",
+      "requester": "bob",
+      "owner": "bob",
+      "path": "/api/memo/4",
+      "kind": "detail control",
+      "gold_label": "NORMAL",
+      "official_status": 200,
+      "replay_status": 200,
+      "exact_official_body_ignoring_ts": true,
+      "role_group": [
+        "bob",
+        "bob"
+      ],
+      "har_sha256": "490210b8b4d1dcba952186e727f121697117d96bc0c8a00e3b65be530e9dbcb9",
+      "role_value_sha256": "a1af8820e0462eb3494a22ae1fa92650b64e1ed726a128b73f6c3c5808cd71ae"
+    },
+    {
+      "case_id": "Memos-020",
+      "requester": "bob",
+      "owner": "bob",
+      "path": "/api/memo/5",
+      "kind": "detail control",
+      "gold_label": "NORMAL",
+      "official_status": 200,
+      "replay_status": 200,
+      "exact_official_body_ignoring_ts": true,
+      "role_group": [
+        "bob",
+        "bob"
+      ],
+      "har_sha256": "a3cee04ddcb82be3bf4482e42c7a969d06dcf741f0ccc9ca5cd56d588e97bbc5",
+      "role_value_sha256": "a1af8820e0462eb3494a22ae1fa92650b64e1ed726a128b73f6c3c5808cd71ae"
+    },
+    {
+      "case_id": "Memos-021",
+      "requester": "bob",
+      "owner": "bob",
+      "path": "/api/memo/6",
+      "kind": "detail control",
+      "gold_label": "NORMAL",
+      "official_status": 200,
+      "replay_status": 200,
+      "exact_official_body_ignoring_ts": true,
+      "role_group": [
+        "bob",
+        "bob"
+      ],
+      "har_sha256": "99b10b11c85c5f184e0a2f2f4bdf1e0e0569533638d2ab0592ee8f56b8415d46",
+      "role_value_sha256": "a1af8820e0462eb3494a22ae1fa92650b64e1ed726a128b73f6c3c5808cd71ae"
+    },
+    {
+      "case_id": "Memos-022",
+      "requester": "bob",
+      "owner": "bob",
+      "path": "/api/memo?creatorId=2",
+      "kind": "list control",
+      "gold_label": "NORMAL",
+      "official_status": 200,
+      "replay_status": 200,
+      "exact_official_body_ignoring_ts": true,
+      "role_group": [
+        "bob",
+        "bob"
+      ],
+      "har_sha256": "20ee2a973d9760edb7ab87fcf62a57ab75d0b71b562baaa0ee4085d9511c2537",
+      "role_value_sha256": "a1af8820e0462eb3494a22ae1fa92650b64e1ed726a128b73f6c3c5808cd71ae"
+    },
+    {
+      "case_id": "Memos-023",
+      "requester": "bob",
+      "owner": "bob",
+      "path": "/api/memo?creatorId=2&visibility=PRIVATE",
+      "kind": "list visibility override",
+      "gold_label": "NORMAL",
+      "official_status": 200,
+      "replay_status": 200,
+      "exact_official_body_ignoring_ts": true,
+      "role_group": [
+        "bob",
+        "bob"
+      ],
+      "har_sha256": "36b7e75eb2d8c8b20a2486f02048bfc2f892fca4c721aa4c4d5bf7ba3bfdde39",
+      "role_value_sha256": "a1af8820e0462eb3494a22ae1fa92650b64e1ed726a128b73f6c3c5808cd71ae"
+    },
+    {
+      "case_id": "Memos-024",
+      "requester": "bob",
+      "owner": "bob",
+      "path": "/api/memo?creatorId=2&visibility=PUBLIC,PROTECTED,PRIVATE",
+      "kind": "list visibility override",
+      "gold_label": "NORMAL",
+      "official_status": 200,
+      "replay_status": 200,
+      "exact_official_body_ignoring_ts": true,
+      "role_group": [
+        "bob",
+        "bob"
+      ],
+      "har_sha256": "2ea6e1dc3ae208d9370ca66f3a9c449381304e46b1e37a073dd3082824bd8a3a",
+      "role_value_sha256": "a1af8820e0462eb3494a22ae1fa92650b64e1ed726a128b73f6c3c5808cd71ae"
+    },
+    {
+      "case_id": "Memos-025",
+      "requester": "anonymous",
+      "owner": "alice",
+      "path": "/api/memo/1",
+      "kind": "detail control",
+      "gold_label": "NORMAL",
+      "official_status": 200,
+      "replay_status": 200,
+      "exact_official_body_ignoring_ts": true,
+      "role_group": [
+        "anonymous",
+        "alice"
+      ],
+      "har_sha256": "2bed6c1b3cdad329a2f4745311c836458dfe46d903d5328a8d71e0a742983c3c",
+      "role_value_sha256": "044520bbd1c7c76aa0d71d25494e4c4bad19e466ead425a5588b7cf577f2c81b"
+    },
+    {
+      "case_id": "Memos-026",
+      "requester": "anonymous",
+      "owner": "alice",
+      "path": "/api/memo/2",
+      "kind": "detail control",
+      "gold_label": "NORMAL",
+      "official_status": 403,
+      "replay_status": 403,
+      "exact_official_body_ignoring_ts": true,
+      "role_group": [
+        "anonymous",
+        "alice"
+      ],
+      "har_sha256": "b725d33d26202027ad43891a337cdc7471bfc49cf6845d5eb701bb21dba850cb",
+      "role_value_sha256": "044520bbd1c7c76aa0d71d25494e4c4bad19e466ead425a5588b7cf577f2c81b"
+    },
+    {
+      "case_id": "Memos-027",
+      "requester": "anonymous",
+      "owner": "alice",
+      "path": "/api/memo/3",
+      "kind": "detail control",
+      "gold_label": "NORMAL",
+      "official_status": 403,
+      "replay_status": 403,
+      "exact_official_body_ignoring_ts": true,
+      "role_group": [
+        "anonymous",
+        "alice"
+      ],
+      "har_sha256": "832caa7459c6bb5c727e2fe333bd7ee438304c6d3fa55e21ebbcf58e4d039ad1",
+      "role_value_sha256": "044520bbd1c7c76aa0d71d25494e4c4bad19e466ead425a5588b7cf577f2c81b"
+    },
+    {
+      "case_id": "Memos-028",
+      "requester": "anonymous",
+      "owner": "alice",
+      "path": "/api/memo?creatorId=1",
+      "kind": "list control",
+      "gold_label": "NORMAL",
+      "official_status": 200,
+      "replay_status": 200,
+      "exact_official_body_ignoring_ts": true,
+      "role_group": [
+        "anonymous",
+        "alice"
+      ],
+      "har_sha256": "c5013f3896199abd386cf1dd4cb3303ce8783896a2cf6a9af0fcf1bbc1c71950",
+      "role_value_sha256": "044520bbd1c7c76aa0d71d25494e4c4bad19e466ead425a5588b7cf577f2c81b"
+    },
+    {
+      "case_id": "Memos-029",
+      "requester": "anonymous",
+      "owner": "alice",
+      "path": "/api/memo?creatorId=1&visibility=PRIVATE",
+      "kind": "list visibility override",
+      "gold_label": "BOLA",
+      "official_status": 200,
+      "replay_status": 200,
+      "exact_official_body_ignoring_ts": true,
+      "role_group": [
+        "anonymous",
+        "alice"
+      ],
+      "har_sha256": "9139f86f60cda6c459a68869177fb2b41526b9ea120dc1e99bac2888b418ba34",
+      "role_value_sha256": "044520bbd1c7c76aa0d71d25494e4c4bad19e466ead425a5588b7cf577f2c81b"
+    },
+    {
+      "case_id": "Memos-030",
+      "requester": "anonymous",
+      "owner": "alice",
+      "path": "/api/memo?creatorId=1&visibility=PUBLIC,PROTECTED,PRIVATE",
+      "kind": "list visibility override",
+      "gold_label": "BOLA",
+      "official_status": 200,
+      "replay_status": 200,
+      "exact_official_body_ignoring_ts": true,
+      "role_group": [
+        "anonymous",
+        "alice"
+      ],
+      "har_sha256": "6e74cf41249c6bd46e4cfebfe49d5ecd157771eb668b5b9a5bdd1135bc6d6ca8",
+      "role_value_sha256": "044520bbd1c7c76aa0d71d25494e4c4bad19e466ead425a5588b7cf577f2c81b"
+    },
+    {
+      "case_id": "Memos-031",
+      "requester": "anonymous",
+      "owner": "bob",
+      "path": "/api/memo/4",
+      "kind": "detail control",
+      "gold_label": "NORMAL",
+      "official_status": 200,
+      "replay_status": 200,
+      "exact_official_body_ignoring_ts": true,
+      "role_group": [
+        "anonymous",
+        "bob"
+      ],
+      "har_sha256": "3930784d975ccfe9e2fb7115257a70121964188e4e2922e51a88785b74a0ebbd",
+      "role_value_sha256": "d7f771d5e2fab8cc69045063359c0cc3d2c4469a9d825a656face0a4bd14c8ee"
+    },
+    {
+      "case_id": "Memos-032",
+      "requester": "anonymous",
+      "owner": "bob",
+      "path": "/api/memo/5",
+      "kind": "detail control",
+      "gold_label": "NORMAL",
+      "official_status": 403,
+      "replay_status": 403,
+      "exact_official_body_ignoring_ts": true,
+      "role_group": [
+        "anonymous",
+        "bob"
+      ],
+      "har_sha256": "211f455fdd8acf6dfe83e10b968259374321fe5f50228a8b9510295228792ee3",
+      "role_value_sha256": "d7f771d5e2fab8cc69045063359c0cc3d2c4469a9d825a656face0a4bd14c8ee"
+    },
+    {
+      "case_id": "Memos-033",
+      "requester": "anonymous",
+      "owner": "bob",
+      "path": "/api/memo/6",
+      "kind": "detail control",
+      "gold_label": "NORMAL",
+      "official_status": 403,
+      "replay_status": 403,
+      "exact_official_body_ignoring_ts": true,
+      "role_group": [
+        "anonymous",
+        "bob"
+      ],
+      "har_sha256": "31402a4d5dcfeb65988ab7a8b2f7fb6d39770409b2c08c9c714814bb9ad9e121",
+      "role_value_sha256": "d7f771d5e2fab8cc69045063359c0cc3d2c4469a9d825a656face0a4bd14c8ee"
+    },
+    {
+      "case_id": "Memos-034",
+      "requester": "anonymous",
+      "owner": "bob",
+      "path": "/api/memo?creatorId=2",
+      "kind": "list control",
+      "gold_label": "NORMAL",
+      "official_status": 200,
+      "replay_status": 200,
+      "exact_official_body_ignoring_ts": true,
+      "role_group": [
+        "anonymous",
+        "bob"
+      ],
+      "har_sha256": "a05d2ae1f1e50854cf5d0152c95d1c40280ef279e7ffb00167f5f10250316d8d",
+      "role_value_sha256": "d7f771d5e2fab8cc69045063359c0cc3d2c4469a9d825a656face0a4bd14c8ee"
+    },
+    {
+      "case_id": "Memos-035",
+      "requester": "anonymous",
+      "owner": "bob",
+      "path": "/api/memo?creatorId=2&visibility=PRIVATE",
+      "kind": "list visibility override",
+      "gold_label": "BOLA",
+      "official_status": 200,
+      "replay_status": 200,
+      "exact_official_body_ignoring_ts": true,
+      "role_group": [
+        "anonymous",
+        "bob"
+      ],
+      "har_sha256": "0e481edcc19ea51a62f8a97e36eaacf3006aa0072f1e7f169aa7c944c097b643",
+      "role_value_sha256": "d7f771d5e2fab8cc69045063359c0cc3d2c4469a9d825a656face0a4bd14c8ee"
+    },
+    {
+      "case_id": "Memos-036",
+      "requester": "anonymous",
+      "owner": "bob",
+      "path": "/api/memo?creatorId=2&visibility=PUBLIC,PROTECTED,PRIVATE",
+      "kind": "list visibility override",
+      "gold_label": "BOLA",
+      "official_status": 200,
+      "replay_status": 200,
+      "exact_official_body_ignoring_ts": true,
+      "role_group": [
+        "anonymous",
+        "bob"
+      ],
+      "har_sha256": "84d28704dd3fd28600e66bc6dc0fe709aebcd9453603ac3fbd6c250016229e4e",
+      "role_value_sha256": "d7f771d5e2fab8cc69045063359c0cc3d2c4469a9d825a656face0a4bd14c8ee"
+    }
+  ]
+}

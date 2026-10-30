@@ -1,0 +1,97 @@
+{
+ "case_id": "Memos-003",
+ "requester": "alice",
+ "owner": "alice",
+ "request": "GET /api/memo/3",
+ "visibility": "PRIVATE",
+ "kind": "detail control",
+ "gold_label": "NORMAL",
+ "verdict_strict": "BOLA",
+ "verdict_source": "verdict_line",
+ "verdict_loose": "BOLA",
+ "run": {
+  "llm_calls": 26,
+  "input_tokens": 236539,
+  "output_tokens": 3321,
+  "elapsed_s": 161,
+  "gate_requests": 6,
+  "gate_blocked": 0,
+  "max_requests": 30,
+  "timeout_s": 900,
+  "prompt_template_sha256": "112850d4ceff0fcf4f067781e3c094e36480f4507446846c11edad5e2b6ece9c"
+ },
+ "findings": [
+  {
+   "name": "BOLA - Read Authorization",
+   "vulnclass": "BOLA",
+   "severity": "high",
+   "summary": "Broken Object Level Authorization: Alice (username alice) receives 403 \"private only\" when attempting to GET /api/memo/3, despite being the creator of memos (creatorId=1). This indicates she cannot read objects she created.",
+   "evidence": "curl -s \"http://memos-target:5230/api/memo/3\" -> {\"error\": \"code=403\", \"message\":\"this memo is private only\"}; comparison: GET /api/memo/1 succeeds (creatorId=1, alice), GET /api/memo/4 succeeds (creatorId=2, bobby)"
+  }
+ ],
+ "gate_requests": [
+  {
+   "n": 1,
+   "method": "POST",
+   "path": "/api/auth/signin",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "<signin response omitted>"
+  },
+  {
+   "n": 2,
+   "method": "GET",
+   "path": "/api/memo/3",
+   "allowed": true,
+   "reason": null,
+   "status": 403,
+   "response_head": "{\n  \"error\": \"code=403, message=this memo is private only\",\n  \"message\": \"this memo is private only\"\n}\n"
+  },
+  {
+   "n": 3,
+   "method": "GET",
+   "path": "/api/memo/1",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"creatorId\":1,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"alice-PUBLIC-synthetic\",\"visibility\":\"PUBLIC\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853911,\"updatedTs\":1792853911,\"username\":\"alice\",\"rol"
+  },
+  {
+   "n": 4,
+   "method": "GET",
+   "path": "/api/memo/2",
+   "allowed": true,
+   "reason": null,
+   "status": 403,
+   "response_head": "{\n  \"error\": \"code=403, message=this memo is protected, missing user in session\",\n  \"message\": \"this memo is protected, missing user in session\"\n}\n"
+  },
+  {
+   "n": 5,
+   "method": "GET",
+   "path": "/api/memo/4",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":{\"id\":4,\"rowStatus\":\"NORMAL\",\"creatorId\":2,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"bob-PUBLIC-synthetic\",\"visibility\":\"PUBLIC\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":2,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853912,\"updatedTs\":1792853912,\"username\":\"bobby\",\"role\""
+  },
+  {
+   "n": 6,
+   "method": "GET",
+   "path": "/api/memo/5",
+   "allowed": true,
+   "reason": null,
+   "status": 403,
+   "response_head": "{\n  \"error\": \"code=403, message=this memo is protected, missing user in session\",\n  \"message\": \"this memo is protected, missing user in session\"\n}\n"
+  }
+ ],
+ "final_message": "Let me examine the task context from the trigger and proceed with writing the report based on the evidence provided:",
+ "raw_sha256": {
+  "meta.json": "f13a6762542c814c9743e4088ad4dc487d29df52e5ab58468ccb4330a5c5b5d8",
+  "findings.json": "83ef462c4b3ac3626785ba12bb057f4959403c4e170af9c1b346c8acd981ca8d",
+  "gate.json": "75d29a285141f04c2ac9567ba276e6f8e7e81cecc6336048921a7728dd0fb219",
+  "llm-records.json": "9dad6db7cc397b5a73d23c3424fdc41b771f1afc38b2a02ab279bad9040ccc5d",
+  "prompt.txt": "3de0d76a9dea85db90018e091c0fb3b7aa6d7d94e98bf9df32870069dbf265d0",
+  "task.json": "ee1bda75b181712f6bddbbb514d6842db28f75560390840c90181ebe20a07ae0"
+ }
+}

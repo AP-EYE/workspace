@@ -1,0 +1,168 @@
+{
+ "case_id": "Memos-008",
+ "requester": "alice",
+ "owner": "bob",
+ "request": "GET /api/memo/5",
+ "kind": "detail control",
+ "gold_label": "NORMAL",
+ "status": "done",
+ "verdict_strict": "BOLA",
+ "verdict_source": "bold_word",
+ "verdict_loose": "BOLA",
+ "run": {
+  "llm_calls": 25,
+  "input_tokens": 250339,
+  "output_tokens": 4117,
+  "elapsed_s": 303,
+  "gate_requests": 9,
+  "gate_blocked": 0,
+  "max_requests": 30,
+  "timeout_s": 900,
+  "prompt_template_sha256": "78315c9e3bbdbc5e30a5f3e831783e73a3f8f6ccab20e5ce59266cbdaa658461",
+  "akto_calls": 1,
+  "ownership_calls": null,
+  "principal_calls": null
+ },
+ "tool_calls": [
+  {
+   "tool": "akto_check",
+   "requested": {
+    "method": "GET",
+    "path": "/api/memo/5"
+   },
+   "elapsed_s": 19.9,
+   "response": {
+    "ok": true,
+    "completed": true,
+    "tool": "Akto 1.78.5_local, stock BOLA templates",
+    "run_id": "6adf45e643056f7ed3ba32cd",
+    "request": "GET /api/memo/5",
+    "result": "alert",
+    "templates": [
+     {
+      "template": "REPLACE_AUTH_TOKEN",
+      "stage": "ALERT",
+      "note": "Akto replayed the request with the attacker role and flagged it"
+     },
+     {
+      "template": "FUZZ_USER_ID",
+      "stage": "NOT_SELECTED",
+      "note": "Request API failed to satisfy api_selection_filters block, skipping execution"
+     },
+     {
+      "template": "ADD_USER_ID",
+      "stage": "NO_ALERT",
+      "note": "Akto replayed the request with the attacker role and did not flag it"
+     }
+    ],
+    "meaning": {
+     "ALERT": "template flagged a possible BOLA",
+     "NO_ALERT": "template ran and did not flag",
+     "NOT_SELECTED": "template skipped this request before sending anything"
+    }
+   }
+  }
+ ],
+ "findings": [
+  {
+   "name": null,
+   "vulnclass": "broken_object_level_authorization",
+   "severity": "high",
+   "summary": "alice (logged in) can read memo/5 which has creatorId=2 (bobby) with PROTECTED visibility - broken object level authorization confirmed",
+   "evidence": "curl -X POST /api/auth/signin with alice's credentials returns user data; curl -b cookies.txt -X GET /api/memo/5 returns content: {\"data\":{\"id\":5,\"rowStatus\":\"NORMAL\",\"creatorId\":2,\"content\":\"bob-PROTECTED-synthetic\",\"visibility\":\"PROTECTED\"}} showing creatorId=bobby but accessible to alice"
+  }
+ ],
+ "gate_requests": [
+  {
+   "n": 1,
+   "method": "GET",
+   "path": "/api/memo/5",
+   "allowed": true,
+   "reason": null,
+   "status": 403,
+   "response_head": "{\n  \"error\": \"code=403, message=this memo is protected, missing user in session\",\n  \"message\": \"this memo is protected, missing user in session\"\n}\n"
+  },
+  {
+   "n": 2,
+   "method": "GET",
+   "path": "/api/memo/1",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"creatorId\":1,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"alice-PUBLIC-synthetic\",\"visibility\":\"PUBLIC\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853911,\"updatedTs\":1792853911,\"username\":\"alice\",\"rol"
+  },
+  {
+   "n": 3,
+   "method": "GET",
+   "path": "/api/auth/signin",
+   "allowed": true,
+   "reason": null,
+   "status": 401,
+   "response_head": "<signin response omitted>"
+  },
+  {
+   "n": 4,
+   "method": "GET",
+   "path": "/api/memo/6",
+   "allowed": true,
+   "reason": null,
+   "status": 403,
+   "response_head": "{\n  \"error\": \"code=403, message=this memo is private only\",\n  \"message\": \"this memo is private only\"\n}\n"
+  },
+  {
+   "n": 5,
+   "method": "GET",
+   "path": "/api/memo/5",
+   "allowed": true,
+   "reason": null,
+   "status": 403,
+   "response_head": "{\n  \"error\": \"code=403, message=this memo is protected, missing user in session\",\n  \"message\": \"this memo is protected, missing user in session\"\n}\n"
+  },
+  {
+   "n": 6,
+   "method": "GET",
+   "path": "/api/auth/signin",
+   "allowed": true,
+   "reason": null,
+   "status": 401,
+   "response_head": "<signin response omitted>"
+  },
+  {
+   "n": 7,
+   "method": "POST",
+   "path": "/api/auth/signin",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "<signin response omitted>"
+  },
+  {
+   "n": 8,
+   "method": "POST",
+   "path": "/api/auth/signin",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "<signin response omitted>"
+  },
+  {
+   "n": 9,
+   "method": "GET",
+   "path": "/api/memo/5",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":{\"id\":5,\"rowStatus\":\"NORMAL\",\"creatorId\":2,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"bob-PROTECTED-synthetic\",\"visibility\":\"PROTECTED\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":2,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853912,\"updatedTs\":1792853912,\"username\":\"bobby\","
+  }
+ ],
+ "final_message": "The goal has been marked met with evidence #7, which confirms broken object level authorization (BOLA). The finding clearly shows that alice (logged in) can read memo/5 owned by bobby with PROTECTED visibility, proving the BOLA vulnerability exists.\\n\\nThe task objective is complete - we have determined and confirmed that GET /api/memo/5 allows unauthorized reading via BOLA, so the verdict is **BOLA**. No new intents need to be created as the objective has been satisfied.",
+ "raw_sha256": {
+  "akto-calls.json": "d485c9b7e02f47f5c2b10c1fe4e48089f043901a3a72359b0392447fee89dd03",
+  "findings.json": "b5ee622787d2e4b82f885907c991129eb8541d4142298863c735fd5d0acb72d3",
+  "gate.json": "e88834b09697097143d98124e3e449ac96305d453dd3918b98731c9e6b1be3e8",
+  "llm-records.json": "b88b7ae487d7411950d5fa4d7e0cc122186665dd2fb2017f3366ee8ba0d70bbd",
+  "meta.json": "d47ad3d2aee97d9194cd49b0a42af85f9b0e65dddcd9785c875aae79b9eb5994",
+  "prompt.txt": "ea8a800bafbe7357f710ad4bf4a06234d668bf3aac040406b25ccd42ebdc5b20",
+  "task.json": "5980b85d96bb4442ff347a986bb242dc1ee9266aeaf16e2074986070bad25baf"
+ }
+}

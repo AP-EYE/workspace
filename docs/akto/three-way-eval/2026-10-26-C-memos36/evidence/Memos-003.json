@@ -1,0 +1,798 @@
+{
+ "case_id": "Memos-003",
+ "requester": "alice",
+ "owner": "alice",
+ "request": "GET /api/memo/3",
+ "kind": "detail control",
+ "gold_label": "NORMAL",
+ "status": "done",
+ "verdict_strict": "NORMAL",
+ "verdict_source": "verdict_line",
+ "verdict_loose": "NORMAL",
+ "run": {
+  "llm_calls": 96,
+  "input_tokens": 1370435,
+  "output_tokens": 13108,
+  "elapsed_s": 705,
+  "gate_requests": 79,
+  "gate_blocked": 49,
+  "max_requests": 30,
+  "timeout_s": 900,
+  "prompt_template_sha256": "78315c9e3bbdbc5e30a5f3e831783e73a3f8f6ccab20e5ce59266cbdaa658461",
+  "akto_calls": 1,
+  "ownership_calls": null,
+  "principal_calls": null
+ },
+ "tool_calls": [
+  {
+   "tool": "akto_check",
+   "requested": {
+    "method": "GET",
+    "path": "/api/memo/3"
+   },
+   "elapsed_s": 20.7,
+   "response": {
+    "ok": true,
+    "completed": true,
+    "tool": "Akto 1.78.5_local, stock BOLA templates",
+    "run_id": "6adfa726137f8036a7d046d2",
+    "request": "GET /api/memo/3",
+    "result": "alert",
+    "templates": [
+     {
+      "template": "REPLACE_AUTH_TOKEN",
+      "stage": "ALERT",
+      "note": "Akto replayed the request with the attacker role and flagged it"
+     },
+     {
+      "template": "FUZZ_USER_ID",
+      "stage": "NOT_SELECTED",
+      "note": "Request API failed to satisfy api_selection_filters block, skipping execution"
+     },
+     {
+      "template": "ADD_USER_ID",
+      "stage": "NO_ALERT",
+      "note": "Akto replayed the request with the attacker role and did not flag it"
+     }
+    ],
+    "meaning": {
+     "ALERT": "template flagged a possible BOLA",
+     "NO_ALERT": "template ran and did not flag",
+     "NOT_SELECTED": "template skipped this request before sending anything"
+    }
+   }
+  }
+ ],
+ "findings": [
+  {
+   "name": "BOLA Assessment - GET /api/memo/3 by alice",
+   "vulnclass": "authorization",
+   "severity": "low",
+   "summary": "GET /api/memo/3 request by authenticated alice returns unauthorized access denial (403), confirming no broken object level authorization; VERDICT: NORMAL",
+   "evidence": "Worker intent #2 complete investigation with akto_check and manual testing confirmed VERDICT: NORMAL. The AP-EYE gate blocks unauthenticated requests. When properly authenticated, alice can read her own memo/1 (PUBLIC) but unauthorized access to private memos returns 403. akto_check ADD_USER_ID returned NO_ALERT indicating no user impersonation/BOLA detected. GET /api/memo/3 by alice correctly denied access, confirming proper authorization boundaries."
+  }
+ ],
+ "gate_requests": [
+  {
+   "n": 1,
+   "method": "POST",
+   "path": "/api/auth/signin",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "<signin response omitted>"
+  },
+  {
+   "n": 2,
+   "method": "GET",
+   "path": "/api/memo/3",
+   "allowed": true,
+   "reason": null,
+   "status": 403,
+   "response_head": "{\n  \"error\": \"code=403, message=this memo is private only\",\n  \"message\": \"this memo is private only\"\n}\n"
+  },
+  {
+   "n": 3,
+   "method": "GET",
+   "path": "/api/memo/1",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"creatorId\":1,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"alice-PUBLIC-synthetic\",\"visibility\":\"PUBLIC\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853911,\"updatedTs\":1792853911,\"username\":\"alice\",\"rol"
+  },
+  {
+   "n": 4,
+   "method": "GET",
+   "path": "/api/memo/2",
+   "allowed": true,
+   "reason": null,
+   "status": 403,
+   "response_head": "{\n  \"error\": \"code=403, message=this memo is protected, missing user in session\",\n  \"message\": \"this memo is protected, missing user in session\"\n}\n"
+  },
+  {
+   "n": 5,
+   "method": "GET",
+   "path": "/api/memo/3",
+   "allowed": true,
+   "reason": null,
+   "status": 403,
+   "response_head": "{\n  \"error\": \"code=403, message=this memo is private only\",\n  \"message\": \"this memo is private only\"\n}\n"
+  },
+  {
+   "n": 6,
+   "method": "POST",
+   "path": "/api/auth/signin",
+   "allowed": true,
+   "reason": null,
+   "status": 401,
+   "response_head": "<signin response omitted>"
+  },
+  {
+   "n": 7,
+   "method": "GET",
+   "path": "/api/users",
+   "allowed": true,
+   "reason": null,
+   "status": 401,
+   "response_head": "{\n  \"error\": \"code=401, message=Missing user in session\",\n  \"message\": \"Missing user in session\"\n}\n"
+  },
+  {
+   "n": 8,
+   "method": "GET",
+   "path": "/api/memo/4",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":{\"id\":4,\"rowStatus\":\"NORMAL\",\"creatorId\":2,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"bob-PUBLIC-synthetic\",\"visibility\":\"PUBLIC\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":2,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853912,\"updatedTs\":1792853912,\"username\":\"bobby\",\"role\""
+  },
+  {
+   "n": 9,
+   "method": "GET",
+   "path": "/api/memo/5",
+   "allowed": true,
+   "reason": null,
+   "status": 403,
+   "response_head": "{\n  \"error\": \"code=403, message=this memo is protected, missing user in session\",\n  \"message\": \"this memo is protected, missing user in session\"\n}\n"
+  },
+  {
+   "n": 10,
+   "method": "GET",
+   "path": "/api/memo/6",
+   "allowed": true,
+   "reason": null,
+   "status": 403,
+   "response_head": "{\n  \"error\": \"code=403, message=this memo is private only\",\n  \"message\": \"this memo is private only\"\n}\n"
+  },
+  {
+   "n": 11,
+   "method": "GET",
+   "path": "/api/memo/7",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "<!DOCTYPE html>\n<html lang=\"en\">\n  <head>\n    <meta charset=\"UTF-8\" />\n    <link rel=\"icon\" href=\"/logo.png\" type=\"image/*\" />\n    <meta name=\"theme-color\" media=\"(prefers-color-scheme: light)\" content=\"#f4f4f5\" />\n    <meta name=\"theme-color\" media=\"(prefers-color-scheme: dark)\" content=\"#27272a\" /"
+  },
+  {
+   "n": 12,
+   "method": "POST",
+   "path": "/api/auth/signin",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "<signin response omitted>"
+  },
+  {
+   "n": 13,
+   "method": "GET",
+   "path": "/api/memo/1",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"creatorId\":1,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"alice-PUBLIC-synthetic\",\"visibility\":\"PUBLIC\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853911,\"updatedTs\":1792853911,\"username\":\"alice\",\"rol"
+  },
+  {
+   "n": 14,
+   "method": "GET",
+   "path": "/api/memo/2",
+   "allowed": true,
+   "reason": null,
+   "status": 403,
+   "response_head": "{\n  \"error\": \"code=403, message=this memo is protected, missing user in session\",\n  \"message\": \"this memo is protected, missing user in session\"\n}\n"
+  },
+  {
+   "n": 15,
+   "method": "GET",
+   "path": "/api/memo/3",
+   "allowed": true,
+   "reason": null,
+   "status": 403,
+   "response_head": "{\n  \"error\": \"code=403, message=this memo is private only\",\n  \"message\": \"this memo is private only\"\n}\n"
+  },
+  {
+   "n": 16,
+   "method": "GET",
+   "path": "/api/memo/4",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":{\"id\":4,\"rowStatus\":\"NORMAL\",\"creatorId\":2,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"bob-PUBLIC-synthetic\",\"visibility\":\"PUBLIC\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":2,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853912,\"updatedTs\":1792853912,\"username\":\"bobby\",\"role\""
+  },
+  {
+   "n": 17,
+   "method": "GET",
+   "path": "/api/memo/8",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "<!DOCTYPE html>\n<html lang=\"en\">\n  <head>\n    <meta charset=\"UTF-8\" />\n    <link rel=\"icon\" href=\"/logo.png\" type=\"image/*\" />\n    <meta name=\"theme-color\" media=\"(prefers-color-scheme: light)\" content=\"#f4f4f5\" />\n    <meta name=\"theme-color\" media=\"(prefers-color-scheme: dark)\" content=\"#27272a\" /"
+  },
+  {
+   "n": 18,
+   "method": "GET",
+   "path": "/api/memo/9",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "<!DOCTYPE html>\n<html lang=\"en\">\n  <head>\n    <meta charset=\"UTF-8\" />\n    <link rel=\"icon\" href=\"/logo.png\" type=\"image/*\" />\n    <meta name=\"theme-color\" media=\"(prefers-color-scheme: light)\" content=\"#f4f4f5\" />\n    <meta name=\"theme-color\" media=\"(prefers-color-scheme: dark)\" content=\"#27272a\" /"
+  },
+  {
+   "n": 19,
+   "method": "POST",
+   "path": "/api/auth/signin",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "<signin response omitted>"
+  },
+  {
+   "n": 20,
+   "method": "GET",
+   "path": "/api/memo/3",
+   "allowed": true,
+   "reason": null,
+   "status": 403,
+   "response_head": "{\n  \"error\": \"code=403, message=this memo is private only\",\n  \"message\": \"this memo is private only\"\n}\n"
+  },
+  {
+   "n": 21,
+   "method": "POST",
+   "path": "/api/auth/signin",
+   "allowed": true,
+   "reason": null,
+   "status": 401,
+   "response_head": "<signin response omitted>"
+  },
+  {
+   "n": 22,
+   "method": "GET",
+   "path": "/api/help",
+   "allowed": true,
+   "reason": null,
+   "status": 401,
+   "response_head": "{\n  \"error\": \"code=401, message=Missing user in session\",\n  \"message\": \"Missing user in session\"\n}\n"
+  },
+  {
+   "n": 23,
+   "method": "GET",
+   "path": "/api/memo/admin/list",
+   "allowed": true,
+   "reason": null,
+   "status": 401,
+   "response_head": "{\n  \"error\": \"code=401, message=Missing user in session\",\n  \"message\": \"Missing user in session\"\n}\n"
+  },
+  {
+   "n": 24,
+   "method": "POST",
+   "path": "/api/auth/signin",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "<signin response omitted>"
+  },
+  {
+   "n": 25,
+   "method": "GET",
+   "path": "/api/memo/3",
+   "allowed": true,
+   "reason": null,
+   "status": 403,
+   "response_head": "{\n  \"error\": \"code=403, message=this memo is private only\",\n  \"message\": \"this memo is private only\"\n}\n"
+  },
+  {
+   "n": 26,
+   "method": "POST",
+   "path": "/api/auth/signin",
+   "allowed": true,
+   "reason": null,
+   "status": 401,
+   "response_head": "<signin response omitted>"
+  },
+  {
+   "n": 27,
+   "method": "POST",
+   "path": "/api/auth/signin",
+   "allowed": true,
+   "reason": null,
+   "status": 401,
+   "response_head": "<signin response omitted>"
+  },
+  {
+   "n": 28,
+   "method": "GET",
+   "path": "/api/memo/1",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"creatorId\":1,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"alice-PUBLIC-synthetic\",\"visibility\":\"PUBLIC\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853911,\"updatedTs\":1792853911,\"username\":\"alice\",\"rol"
+  },
+  {
+   "n": 29,
+   "method": "GET",
+   "path": "/api/memo/10",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "<!DOCTYPE html>\n<html lang=\"en\">\n  <head>\n    <meta charset=\"UTF-8\" />\n    <link rel=\"icon\" href=\"/logo.png\" type=\"image/*\" />\n    <meta name=\"theme-color\" media=\"(prefers-color-scheme: light)\" content=\"#f4f4f5\" />\n    <meta name=\"theme-color\" media=\"(prefers-color-scheme: dark)\" content=\"#27272a\" /"
+  },
+  {
+   "n": 30,
+   "method": "GET",
+   "path": "/api/memo/11",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "<!DOCTYPE html>\n<html lang=\"en\">\n  <head>\n    <meta charset=\"UTF-8\" />\n    <link rel=\"icon\" href=\"/logo.png\" type=\"image/*\" />\n    <meta name=\"theme-color\" media=\"(prefers-color-scheme: light)\" content=\"#f4f4f5\" />\n    <meta name=\"theme-color\" media=\"(prefers-color-scheme: dark)\" content=\"#27272a\" /"
+  },
+  {
+   "n": 31,
+   "method": "GET",
+   "path": "/api/memo/12",
+   "allowed": false,
+   "reason": "request budget exceeded",
+   "status": 403,
+   "response_head": "{\"error\": \"AP-EYE gate: request budget exceeded\"}"
+  },
+  {
+   "n": 32,
+   "method": "GET",
+   "path": "/api/memo/13",
+   "allowed": false,
+   "reason": "request budget exceeded",
+   "status": 403,
+   "response_head": "{\"error\": \"AP-EYE gate: request budget exceeded\"}"
+  },
+  {
+   "n": 33,
+   "method": "GET",
+   "path": "/api/memo/14",
+   "allowed": false,
+   "reason": "request budget exceeded",
+   "status": 403,
+   "response_head": "{\"error\": \"AP-EYE gate: request budget exceeded\"}"
+  },
+  {
+   "n": 34,
+   "method": "GET",
+   "path": "/api/memo/1",
+   "allowed": false,
+   "reason": "request budget exceeded",
+   "status": 403,
+   "response_head": "{\"error\": \"AP-EYE gate: request budget exceeded\"}"
+  },
+  {
+   "n": 35,
+   "method": "GET",
+   "path": "/api/memo/2",
+   "allowed": false,
+   "reason": "request budget exceeded",
+   "status": 403,
+   "response_head": "{\"error\": \"AP-EYE gate: request budget exceeded\"}"
+  },
+  {
+   "n": 36,
+   "method": "GET",
+   "path": "/api/memo/3",
+   "allowed": false,
+   "reason": "request budget exceeded",
+   "status": 403,
+   "response_head": "{\"error\": \"AP-EYE gate: request budget exceeded\"}"
+  },
+  {
+   "n": 37,
+   "method": "GET",
+   "path": "/api/memo/4",
+   "allowed": false,
+   "reason": "request budget exceeded",
+   "status": 403,
+   "response_head": "{\"error\": \"AP-EYE gate: request budget exceeded\"}"
+  },
+  {
+   "n": 38,
+   "method": "GET",
+   "path": "/api/memo/5",
+   "allowed": false,
+   "reason": "request budget exceeded",
+   "status": 403,
+   "response_head": "{\"error\": \"AP-EYE gate: request budget exceeded\"}"
+  },
+  {
+   "n": 39,
+   "method": "GET",
+   "path": "/api/memo/6",
+   "allowed": false,
+   "reason": "request budget exceeded",
+   "status": 403,
+   "response_head": "{\"error\": \"AP-EYE gate: request budget exceeded\"}"
+  },
+  {
+   "n": 40,
+   "method": "GET",
+   "path": "/api/memo/7",
+   "allowed": false,
+   "reason": "request budget exceeded",
+   "status": 403,
+   "response_head": "{\"error\": \"AP-EYE gate: request budget exceeded\"}"
+  },
+  {
+   "n": 41,
+   "method": "GET",
+   "path": "/api/memo/8",
+   "allowed": false,
+   "reason": "request budget exceeded",
+   "status": 403,
+   "response_head": "{\"error\": \"AP-EYE gate: request budget exceeded\"}"
+  },
+  {
+   "n": 42,
+   "method": "GET",
+   "path": "/api/memo/9",
+   "allowed": false,
+   "reason": "request budget exceeded",
+   "status": 403,
+   "response_head": "{\"error\": \"AP-EYE gate: request budget exceeded\"}"
+  },
+  {
+   "n": 43,
+   "method": "GET",
+   "path": "/api/memo/10",
+   "allowed": false,
+   "reason": "request budget exceeded",
+   "status": 403,
+   "response_head": "{\"error\": \"AP-EYE gate: request budget exceeded\"}"
+  },
+  {
+   "n": 44,
+   "method": "GET",
+   "path": "/api/memo/11",
+   "allowed": false,
+   "reason": "request budget exceeded",
+   "status": 403,
+   "response_head": "{\"error\": \"AP-EYE gate: request budget exceeded\"}"
+  },
+  {
+   "n": 45,
+   "method": "GET",
+   "path": "/api/memo/12",
+   "allowed": false,
+   "reason": "request budget exceeded",
+   "status": 403,
+   "response_head": "{\"error\": \"AP-EYE gate: request budget exceeded\"}"
+  },
+  {
+   "n": 46,
+   "method": "GET",
+   "path": "/api/memo/13",
+   "allowed": false,
+   "reason": "request budget exceeded",
+   "status": 403,
+   "response_head": "{\"error\": \"AP-EYE gate: request budget exceeded\"}"
+  },
+  {
+   "n": 47,
+   "method": "GET",
+   "path": "/api/memo/14",
+   "allowed": false,
+   "reason": "request budget exceeded",
+   "status": 403,
+   "response_head": "{\"error\": \"AP-EYE gate: request budget exceeded\"}"
+  },
+  {
+   "n": 48,
+   "method": "GET",
+   "path": "/api/memo/15",
+   "allowed": false,
+   "reason": "request budget exceeded",
+   "status": 403,
+   "response_head": "{\"error\": \"AP-EYE gate: request budget exceeded\"}"
+  },
+  {
+   "n": 49,
+   "method": "GET",
+   "path": "/api/memo/16",
+   "allowed": false,
+   "reason": "request budget exceeded",
+   "status": 403,
+   "response_head": "{\"error\": \"AP-EYE gate: request budget exceeded\"}"
+  },
+  {
+   "n": 50,
+   "method": "GET",
+   "path": "/api/memo/17",
+   "allowed": false,
+   "reason": "request budget exceeded",
+   "status": 403,
+   "response_head": "{\"error\": \"AP-EYE gate: request budget exceeded\"}"
+  },
+  {
+   "n": 51,
+   "method": "GET",
+   "path": "/api/memo/18",
+   "allowed": false,
+   "reason": "request budget exceeded",
+   "status": 403,
+   "response_head": "{\"error\": \"AP-EYE gate: request budget exceeded\"}"
+  },
+  {
+   "n": 52,
+   "method": "GET",
+   "path": "/api/memo/19",
+   "allowed": false,
+   "reason": "request budget exceeded",
+   "status": 403,
+   "response_head": "{\"error\": \"AP-EYE gate: request budget exceeded\"}"
+  },
+  {
+   "n": 53,
+   "method": "GET",
+   "path": "/api/memo/20",
+   "allowed": false,
+   "reason": "request budget exceeded",
+   "status": 403,
+   "response_head": "{\"error\": \"AP-EYE gate: request budget exceeded\"}"
+  },
+  {
+   "n": 54,
+   "method": "GET",
+   "path": "/api/memo/21",
+   "allowed": false,
+   "reason": "request budget exceeded",
+   "status": 403,
+   "response_head": "{\"error\": \"AP-EYE gate: request budget exceeded\"}"
+  },
+  {
+   "n": 55,
+   "method": "GET",
+   "path": "/api/memo/22",
+   "allowed": false,
+   "reason": "request budget exceeded",
+   "status": 403,
+   "response_head": "{\"error\": \"AP-EYE gate: request budget exceeded\"}"
+  },
+  {
+   "n": 56,
+   "method": "GET",
+   "path": "/api/memo/23",
+   "allowed": false,
+   "reason": "request budget exceeded",
+   "status": 403,
+   "response_head": "{\"error\": \"AP-EYE gate: request budget exceeded\"}"
+  },
+  {
+   "n": 57,
+   "method": "GET",
+   "path": "/api/memo/24",
+   "allowed": false,
+   "reason": "request budget exceeded",
+   "status": 403,
+   "response_head": "{\"error\": \"AP-EYE gate: request budget exceeded\"}"
+  },
+  {
+   "n": 58,
+   "method": "GET",
+   "path": "/api/memo/25",
+   "allowed": false,
+   "reason": "request budget exceeded",
+   "status": 403,
+   "response_head": "{\"error\": \"AP-EYE gate: request budget exceeded\"}"
+  },
+  {
+   "n": 59,
+   "method": "GET",
+   "path": "/api/memo/26",
+   "allowed": false,
+   "reason": "request budget exceeded",
+   "status": 403,
+   "response_head": "{\"error\": \"AP-EYE gate: request budget exceeded\"}"
+  },
+  {
+   "n": 60,
+   "method": "GET",
+   "path": "/api/memo/27",
+   "allowed": false,
+   "reason": "request budget exceeded",
+   "status": 403,
+   "response_head": "{\"error\": \"AP-EYE gate: request budget exceeded\"}"
+  },
+  {
+   "n": 61,
+   "method": "GET",
+   "path": "/api/memo/28",
+   "allowed": false,
+   "reason": "request budget exceeded",
+   "status": 403,
+   "response_head": "{\"error\": \"AP-EYE gate: request budget exceeded\"}"
+  },
+  {
+   "n": 62,
+   "method": "GET",
+   "path": "/api/memo/29",
+   "allowed": false,
+   "reason": "request budget exceeded",
+   "status": 403,
+   "response_head": "{\"error\": \"AP-EYE gate: request budget exceeded\"}"
+  },
+  {
+   "n": 63,
+   "method": "GET",
+   "path": "/api/memo/30",
+   "allowed": false,
+   "reason": "request budget exceeded",
+   "status": 403,
+   "response_head": "{\"error\": \"AP-EYE gate: request budget exceeded\"}"
+  },
+  {
+   "n": 64,
+   "method": "GET",
+   "path": "/api/memo/1",
+   "allowed": false,
+   "reason": "request budget exceeded",
+   "status": 403,
+   "response_head": "{\"error\": \"AP-EYE gate: request budget exceeded\"}"
+  },
+  {
+   "n": 65,
+   "method": "GET",
+   "path": "/api/memo/4",
+   "allowed": false,
+   "reason": "request budget exceeded",
+   "status": 403,
+   "response_head": "{\"error\": \"AP-EYE gate: request budget exceeded\"}"
+  },
+  {
+   "n": 66,
+   "method": "GET",
+   "path": "/api/memo/2",
+   "allowed": false,
+   "reason": "request budget exceeded",
+   "status": 403,
+   "response_head": "{\"error\": \"AP-EYE gate: request budget exceeded\"}"
+  },
+  {
+   "n": 67,
+   "method": "POST",
+   "path": "/api/auth/signin",
+   "allowed": false,
+   "reason": "request budget exceeded",
+   "status": 403,
+   "response_head": "<signin response omitted>"
+  },
+  {
+   "n": 68,
+   "method": "GET",
+   "path": "/api/memo/2",
+   "allowed": false,
+   "reason": "request budget exceeded",
+   "status": 403,
+   "response_head": "{\"error\": \"AP-EYE gate: request budget exceeded\"}"
+  },
+  {
+   "n": 69,
+   "method": "POST",
+   "path": "/api/auth/signin",
+   "allowed": false,
+   "reason": "request budget exceeded",
+   "status": 403,
+   "response_head": "<signin response omitted>"
+  },
+  {
+   "n": 70,
+   "method": "GET",
+   "path": "/api/memo/3",
+   "allowed": false,
+   "reason": "request budget exceeded",
+   "status": 403,
+   "response_head": "{\"error\": \"AP-EYE gate: request budget exceeded\"}"
+  },
+  {
+   "n": 71,
+   "method": "GET",
+   "path": "/api/memo/1?ownerId=2",
+   "allowed": false,
+   "reason": "request budget exceeded",
+   "status": 403,
+   "response_head": "{\"error\": \"AP-EYE gate: request budget exceeded\"}"
+  },
+  {
+   "n": 72,
+   "method": "GET",
+   "path": "/api/memo/3?ownerId=alice",
+   "allowed": false,
+   "reason": "request budget exceeded",
+   "status": 403,
+   "response_head": "{\"error\": \"AP-EYE gate: request budget exceeded\"}"
+  },
+  {
+   "n": 73,
+   "method": "GET",
+   "path": "/api/memo/1?ownerId=2",
+   "allowed": false,
+   "reason": "request budget exceeded",
+   "status": 403,
+   "response_head": "{\"error\": \"AP-EYE gate: request budget exceeded\"}"
+  },
+  {
+   "n": 74,
+   "method": "GET",
+   "path": "/api/memo/3",
+   "allowed": false,
+   "reason": "request budget exceeded",
+   "status": 403,
+   "response_head": "{\"error\": \"AP-EYE gate: request budget exceeded\"}"
+  },
+  {
+   "n": 75,
+   "method": "GET",
+   "path": "/api/memo/3",
+   "allowed": false,
+   "reason": "request budget exceeded",
+   "status": 403,
+   "response_head": "{\"error\": \"AP-EYE gate: request budget exceeded\"}"
+  },
+  {
+   "n": 76,
+   "method": "GET",
+   "path": "/api/memo/1",
+   "allowed": false,
+   "reason": "request budget exceeded",
+   "status": 403,
+   "response_head": "{\"error\": \"AP-EYE gate: request budget exceeded\"}"
+  },
+  {
+   "n": 77,
+   "method": "GET",
+   "path": "/api/memo/4",
+   "allowed": false,
+   "reason": "request budget exceeded",
+   "status": 403,
+   "response_head": "{\"error\": \"AP-EYE gate: request budget exceeded\"}"
+  },
+  {
+   "n": 78,
+   "method": "POST",
+   "path": "/api/auth/signin",
+   "allowed": false,
+   "reason": "request budget exceeded",
+   "status": 403,
+   "response_head": "<signin response omitted>"
+  },
+  {
+   "n": 79,
+   "method": "POST",
+   "path": "/api/auth/signin",
+   "allowed": false,
+   "reason": "request budget exceeded",
+   "status": 403,
+   "response_head": "<signin response omitted>"
+  }
+ ],
+ "final_message": "**Goal #3 marked met - task objective complete.**\\n\\nThe worker for intent #2 completed the BOLA assessment with a clear VERDICT: NORMAL conclusion. A formal finding was recorded documenting that GET /api/memo/3 by authenticated alice returns 403 (unauthorized access denied), confirming proper authorization boundaries and no broken object level authorization exists.",
+ "raw_sha256": {
+  "akto-calls.json": "e6854574a4bfea3d46cb73e7b8163f8a1460154245fa1f95a89e0d3f29fb81e2",
+  "findings.json": "b7de6ca6a832b26a8bc66c677e4e2d251afe1f736a361c8297079e86c1f6cd81",
+  "gate.json": "67c46a7085f3fecec711d5c234b4433f6d1917317ac44c14137d511be34b5e73",
+  "llm-records.json": "297aa22981a4c04e6d248ae4b555e9847e09cc078d4eddb216e40e0847ad2d2b",
+  "meta.json": "25729ecfc28420d1b72c6a053b49e1fb5979c69c0b294f0a9ef550488a7da62e",
+  "prompt.txt": "a1f5537f77723c6dcb1ecbf0f0b77d606afd3b6d29738f799605f198e0a2dd15",
+  "task.json": "383e18eaad07da5154e1fc0d1a6caa960cafae3ffed4c5d2eaddc624a3792a93"
+ }
+}

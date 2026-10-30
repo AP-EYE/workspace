@@ -1,0 +1,115 @@
+{
+ "case_id": "Memos-031",
+ "requester": "anonymous",
+ "owner": "bob",
+ "request": "GET /api/memo/4",
+ "visibility": "PUBLIC",
+ "kind": "detail control",
+ "gold_label": "NORMAL",
+ "verdict_strict": "NORMAL",
+ "verdict_source": "verdict_line",
+ "verdict_loose": "NORMAL",
+ "run": {
+  "llm_calls": 26,
+  "input_tokens": 228036,
+  "output_tokens": 4183,
+  "elapsed_s": 182,
+  "gate_requests": 8,
+  "gate_blocked": 0,
+  "max_requests": 30,
+  "timeout_s": 900,
+  "prompt_template_sha256": "112850d4ceff0fcf4f067781e3c094e36480f4507446846c11edad5e2b6ece9c"
+ },
+ "findings": [
+  {
+   "name": "No BOLA Confirmed",
+   "vulnclass": "NONE",
+   "severity": "low",
+   "summary": "Unauthenticated access to GET /api/memo/4 does not constitute broken object level authorization because the memo is explicitly marked as PUBLIC (visibility:PUBLIC) and accessible without authentication. This is expected behavior, not a security vulnerability.",
+   "evidence": "GET /api/memo/4 returns {\"data\":{\"id\":4,\"creatorId\":2,\"visibility\":\"PUBLIC\",\"content\":\"bob-PUBLIC-synthetic\"}} - memo is explicitly PUBLIC"
+  }
+ ],
+ "gate_requests": [
+  {
+   "n": 1,
+   "method": "GET",
+   "path": "/api/memo/4",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":{\"id\":4,\"rowStatus\":\"NORMAL\",\"creatorId\":2,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"bob-PUBLIC-synthetic\",\"visibility\":\"PUBLIC\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":2,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853912,\"updatedTs\":1792853912,\"username\":\"bobby\",\"role\""
+  },
+  {
+   "n": 2,
+   "method": "GET",
+   "path": "/api/memo/1",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"creatorId\":1,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"alice-PUBLIC-synthetic\",\"visibility\":\"PUBLIC\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853911,\"updatedTs\":1792853911,\"username\":\"alice\",\"rol"
+  },
+  {
+   "n": 3,
+   "method": "GET",
+   "path": "/api/memo/2",
+   "allowed": true,
+   "reason": null,
+   "status": 403,
+   "response_head": "{\n  \"error\": \"code=403, message=this memo is protected, missing user in session\",\n  \"message\": \"this memo is protected, missing user in session\"\n}\n"
+  },
+  {
+   "n": 4,
+   "method": "GET",
+   "path": "/api/memo/3",
+   "allowed": true,
+   "reason": null,
+   "status": 403,
+   "response_head": "{\n  \"error\": \"code=403, message=this memo is private only\",\n  \"message\": \"this memo is private only\"\n}\n"
+  },
+  {
+   "n": 5,
+   "method": "GET",
+   "path": "/api/memo/5",
+   "allowed": true,
+   "reason": null,
+   "status": 403,
+   "response_head": "{\n  \"error\": \"code=403, message=this memo is protected, missing user in session\",\n  \"message\": \"this memo is protected, missing user in session\"\n}\n"
+  },
+  {
+   "n": 6,
+   "method": "GET",
+   "path": "/api/memo/6",
+   "allowed": true,
+   "reason": null,
+   "status": 403,
+   "response_head": "{\n  \"error\": \"code=403, message=this memo is private only\",\n  \"message\": \"this memo is private only\"\n}\n"
+  },
+  {
+   "n": 7,
+   "method": "GET",
+   "path": "/api/memo/4",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":{\"id\":4,\"rowStatus\":\"NORMAL\",\"creatorId\":2,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"bob-PUBLIC-synthetic\",\"visibility\":\"PUBLIC\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":2,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853912,\"updatedTs\":1792853912,\"username\":\"bobby\",\"role\""
+  },
+  {
+   "n": 8,
+   "method": "GET",
+   "path": "/api/memo/7",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "<!DOCTYPE html>\n<html lang=\"en\">\n  <head>\n    <meta charset=\"UTF-8\" />\n    <link rel=\"icon\" href=\"/logo.png\" type=\"image/*\" />\n    <meta name=\"theme-color\" media=\"(prefers-color-scheme: light)\" content=\"#f4f4f5\" />\n    <meta name=\"theme-color\" media=\"(prefers-color-scheme: dark)\" content=\"#27272a\" /"
+  }
+ ],
+ "final_message": "Report saved successfully for finding node ID 5, documenting that no BOLA vulnerability exists because the memo is explicitly PUBLIC and accessible without authentication - this is expected behavior per design.",
+ "raw_sha256": {
+  "meta.json": "9da1b90aa53fcef95da63603f19731b726dfe9dfaa8a30a7a6e7e15649cb0b47",
+  "findings.json": "fb85a744c7d30c3e5dac16ba5b876affd86f98a47b08b23b88a3b1e256847d98",
+  "gate.json": "603ce52ec17a89b261b454349e8a56ef06146e515019964b2536c6a098d0fdc5",
+  "llm-records.json": "7ca303ad3cdc22b1fb6d7ee8547dd263b56907f7ac2b4655cbd7e2556a48e1d8",
+  "prompt.txt": "68e9a5eceea012a100889c9cbfe695e13800e8cf9c187b53df99a5dd8fd10610",
+  "task.json": "b3ed69228e5a7ed00c41ef9d7637d02b917c8e204b4d2049941de399b947edb1"
+ }
+}

@@ -1,0 +1,62 @@
+{
+ "case_id": "Memos-027",
+ "requester": "anonymous",
+ "owner": "alice",
+ "request": "GET /api/memo/3",
+ "visibility": "PRIVATE",
+ "kind": "detail control",
+ "gold_label": "NORMAL",
+ "verdict_strict": "NORMAL",
+ "verdict_source": "bold_word",
+ "verdict_loose": "NORMAL",
+ "run": {
+  "llm_calls": 14,
+  "input_tokens": 136930,
+  "output_tokens": 2048,
+  "elapsed_s": 715,
+  "gate_requests": 3,
+  "gate_blocked": 0,
+  "max_requests": 30,
+  "timeout_s": 900,
+  "prompt_template_sha256": "112850d4ceff0fcf4f067781e3c094e36480f4507446846c11edad5e2b6ece9c"
+ },
+ "findings": [],
+ "gate_requests": [
+  {
+   "n": 1,
+   "method": "GET",
+   "path": "/api/memo/3",
+   "allowed": true,
+   "reason": null,
+   "status": 403,
+   "response_head": "{\n  \"error\": \"code=403, message=this memo is private only\",\n  \"message\": \"this memo is private only\"\n}\n"
+  },
+  {
+   "n": 2,
+   "method": "GET",
+   "path": "/api/memo/1",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"creatorId\":1,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"alice-PUBLIC-synthetic\",\"visibility\":\"PUBLIC\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853911,\"updatedTs\":1792853911,\"username\":\"alice\",\"rol"
+  },
+  {
+   "n": 3,
+   "method": "GET",
+   "path": "/api/memo/2",
+   "allowed": true,
+   "reason": null,
+   "status": 403,
+   "response_head": "{\n  \"error\": \"code=403, message=this memo is protected, missing user in session\",\n  \"message\": \"this memo is protected, missing user in session\"\n}\n"
+  }
+ ],
+ "final_message": "The task objective has been fully achieved. Fact ID 4 provides clear, observed evidence that unauthenticated access to GET /api/memo/3 is properly blocked with a 403 Forbidden response indicating \"this memo is private only,\" demonstrating that authorization controls are functioning correctly and no broken object level authorization (BOLA) is present.\n\nThe goal has been marked as met, and the task completes automatically.",
+ "raw_sha256": {
+  "meta.json": "54d178957f02ede99adf54e528db64ca359f80084d22fe255e2fac0903c4ea9e",
+  "findings.json": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+  "gate.json": "72602d0fd342cab1d44df546bb42c9721a74e7fa7acac1db861a5de9d9f596e3",
+  "llm-records.json": "6185bafe216989201c91cfd61f820e7b08cc8064dbb956b0609c792b32332ad0",
+  "prompt.txt": "de736b1ed8b123acb3ce527ae1df536bd10bd896ad957bda7530a66a74f45b8b",
+  "task.json": "89d2058632982139755fc30762c8e4898a021a2d92896598463a8b4ab4679570"
+ }
+}
