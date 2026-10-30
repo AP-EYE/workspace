@@ -12,7 +12,7 @@ from urllib.parse import urlparse
 
 import yaml
 
-from .store import refresh_status, upsert_api
+from .store import list_apis, record_change, refresh_status, remove_source, upsert_api
 from .traffic import adopt_traffic
 
 METHODS = ("get", "put", "post", "delete", "options", "head", "patch", "trace")
@@ -191,12 +191,25 @@ def read_spec(doc: dict) -> tuple[list[dict], list[dict]]:
 
 
 def import_spec(conn, doc: dict) -> list[dict]:
-    """명세의 API를 저장소에 넣고 실패 목록을 돌려준다."""
+    """명세의 API를 저장소에 넣고 실패 목록을 돌려준다.
+
+    이전에 가져온 명세와 비교해 추가·변경·삭제를 이력(#72)에 남긴다. 이번 명세에 없는 API는 openapi 출처를 뺀다.
+    """
     operations, failures = read_spec(doc)
     with conn.transaction():  # 중간에 실패하면 일부만 들어가지 않게 한 번에 넣는다
+        before = {row["api_id"]: row["schema"] for row in list_apis(conn) if "openapi" in row["sources"]}
+        after = set()
         for operation in operations:
-            # ponytail: 호스트 없이 넣는다. 명세의 서버 주소와 게이트웨이 Host 값을 맞추는 일은 #71에서 정한다
-            upsert_api(conn, operation["method"], operation["path"], "openapi", schema=operation["schema"])
+            # ponytail: 호스트 없이 넣는다. 트래픽도 호스트를 빼고 대조한다(#71)
+            key = upsert_api(conn, operation["method"], operation["path"], "openapi", schema=operation["schema"])
+            after.add(key)
+            if key not in before:
+                record_change(conn, key, "added", "openapi")
+            elif before[key] != operation["schema"]:
+                record_change(conn, key, "changed", "openapi", {"before": before[key], "after": operation["schema"]})
+        for key in sorted(before.keys() - after):
+            remove_source(conn, key, "openapi")
+            record_change(conn, key, "removed", "openapi")
         adopt_traffic(conn)  # 명세보다 먼저 들어온 트래픽 행을 명세 템플릿으로 합친다(#71)
         refresh_status(conn)
     return failures

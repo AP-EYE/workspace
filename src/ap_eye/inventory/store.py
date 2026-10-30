@@ -6,7 +6,7 @@
 from __future__ import annotations
 
 import os
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import psycopg
 from psycopg.rows import dict_row
@@ -41,6 +41,31 @@ ON CONFLICT (api_id) DO UPDATE SET
 """
 
 
+# 변경 이력(#72). change: added, changed, removed(명세), observed(트래픽에서 처음 봄), gone(사라짐)
+HISTORY_SCHEMA = """
+CREATE TABLE IF NOT EXISTS api_changes (
+    id     BIGSERIAL PRIMARY KEY,
+    at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+    api_id TEXT NOT NULL,
+    change TEXT NOT NULL,
+    source TEXT NOT NULL,
+    detail JSONB
+)
+"""
+
+# 마지막 관측 뒤 이만큼 지나면 사라짐으로 본다. 설정: AP_EYE_GONE_AFTER_DAYS
+GONE_AFTER_DAYS = 30
+
+# 사라짐은 한 번만 남긴다. 그 뒤 다시 관측되고 또 끊기면 새로 남긴다
+GONE = """
+INSERT INTO api_changes (at, api_id, change, source, detail)
+SELECT %(now)s, a.api_id, 'gone', 'traffic', jsonb_build_object('last_seen', a.last_seen)
+FROM apis a
+WHERE a.last_seen < %(cutoff)s
+  AND NOT EXISTS (SELECT 1 FROM api_changes c WHERE c.api_id = a.api_id AND c.change = 'gone' AND c.at >= a.last_seen)
+RETURNING api_id
+"""
+
 # 대조(#71)할 때마다 출처로 다시 매긴다. 그 사이에 들어온 트래픽은 다음 대조 때 반영된다
 STATUS = """
 UPDATE apis SET status = CASE
@@ -57,6 +82,7 @@ def connect(dsn: str | None = None) -> psycopg.Connection:
         raise ValueError("no database: pass dsn or set AP_EYE_DATABASE_URL")
     conn = psycopg.connect(dsn, row_factory=dict_row, autocommit=True)
     conn.execute(SCHEMA)
+    conn.execute(HISTORY_SCHEMA)
     return conn
 
 
@@ -90,6 +116,31 @@ def upsert_api(conn: psycopg.Connection, method: str, path: str, source: str, *,
 def refresh_status(conn: psycopg.Connection) -> None:
     """모든 행의 status를 출처로 다시 매긴다: spec_only, traffic_only, both."""
     conn.execute(STATUS)
+
+
+def remove_source(conn: psycopg.Connection, key: str, source: str) -> None:
+    """출처 하나를 뺀다. 남은 출처가 없으면 행을 지운다(이력은 api_changes에 남는다)."""
+    conn.execute("UPDATE apis SET sources = array_remove(sources, %s) WHERE api_id = %s", (source, key))
+    conn.execute("DELETE FROM apis WHERE api_id = %s AND cardinality(sources) = 0", (key,))
+
+
+def record_change(conn: psycopg.Connection, key: str, change: str, source: str, detail: dict | None = None) -> None:
+    conn.execute("INSERT INTO api_changes (api_id, change, source, detail) VALUES (%s, %s, %s, %s)",
+                 (key, change, source, Jsonb(detail) if detail is not None else None))
+
+
+def mark_gone(conn: psycopg.Connection, now: datetime | None = None, after_days: float | None = None) -> list[str]:
+    """마지막 관측 뒤 after_days(기본 AP_EYE_GONE_AFTER_DAYS, 없으면 30일)가 지난 API를 사라짐으로 남긴다."""
+    now = now or datetime.now(timezone.utc)
+    days = after_days if after_days is not None else float(os.environ.get("AP_EYE_GONE_AFTER_DAYS", GONE_AFTER_DAYS))
+    rows = conn.execute(GONE, {"now": now, "cutoff": now - timedelta(days=days)}).fetchall()
+    return sorted(row["api_id"] for row in rows)
+
+
+def list_changes(conn: psycopg.Connection, key: str | None = None) -> list[dict]:
+    query = "SELECT api_id, change, source, detail, at FROM api_changes"
+    rows = conn.execute(query + (" WHERE api_id = %s" if key else "") + " ORDER BY id", (key,) if key else ())
+    return [{**row, "at": _utc(row["at"])} for row in rows]
 
 
 def _utc(value: datetime | None) -> str | None:
