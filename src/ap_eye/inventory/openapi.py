@@ -13,6 +13,7 @@ from urllib.parse import urlparse
 import yaml
 
 from .store import list_apis, record_change, refresh_status, remove_source, upsert_api
+from .traffic import adopt_traffic
 
 METHODS = ("get", "put", "post", "delete", "options", "head", "patch", "trace")
 
@@ -209,5 +210,6 @@ def import_spec(conn, doc: dict) -> list[dict]:
         for key in sorted(before.keys() - after):
             remove_source(conn, key, "openapi")
             record_change(conn, key, "removed", "openapi")
+        adopt_traffic(conn)  # 명세보다 먼저 들어온 트래픽 행을 명세 템플릿으로 합친다(#71)
         refresh_status(conn)
     return failures

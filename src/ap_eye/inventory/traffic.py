@@ -24,19 +24,29 @@ def template_pattern(template: str) -> re.Pattern:
     return re.compile(PARAM.sub(r"[^/]+", escaped))
 
 
-def spec_templates(paths) -> list[tuple[re.Pattern, str]]:
-    """고정 조각이 많은 템플릿을 먼저 둔다. /users/me가 /users/{id}보다 먼저 맞아야 한다(OpenAPI 규칙)."""
+def spec_templates(operations) -> list[tuple[re.Pattern, str, str]]:
+    """명세 API({method, path})를 (정규식, 템플릿, 메서드)로 바꾼다.
+
+    고정 조각이 많은 템플릿을 먼저 둔다. /users/me가 /users/{id}보다 먼저 맞아야 한다(OpenAPI 규칙).
+    """
     def literal_segments(path: str) -> int:
         return sum(1 for segment in path.split("/") if segment and not PARAM.search(segment))
-    return [(template_pattern(path), path) for path in sorted(set(paths), key=lambda p: (-literal_segments(p), p))]
+    pairs = sorted({(op["path"], op["method"].upper()) for op in operations}, key=lambda p: (-literal_segments(p[0]), p))
+    return [(template_pattern(path), path, method) for path, method in pairs]
 
 
-def normalize_path(path: str, templates: list[tuple[re.Pattern, str]] = ()) -> str:
-    """관측 경로를 템플릿으로 묶는다. 명세 템플릿에 맞으면 그것을, 아니면 식별자 조각을 {id}로 바꾼다."""
+def normalize_path(path: str, templates: list[tuple[re.Pattern, str, str]] = (), method: str = "") -> str:
+    """관측 경로를 템플릿으로 묶는다. 같은 메서드의 명세 템플릿을 먼저, 다음으로 다른 메서드의 템플릿을 쓴다.
+
+    명세에 GET /items/{itemId}, POST /items/{id}가 있으면 GET /items/7은 GET 쪽 템플릿을 따른다(#84 리뷰).
+    어느 템플릿에도 맞지 않으면 식별자 조각을 {id}로 바꾼다.
+    """
     # ponytail: 이벤트마다 템플릿을 처음부터 훑는다(이벤트 수 x 템플릿 수). 느려지면 경로별 결과를 캐시한다
-    for pattern, template in templates:
-        if pattern.fullmatch(path):
-            return template
+    method = method.upper()
+    for same_method in (True, False):
+        for pattern, template, template_method in templates:
+            if (template_method == method) == same_method and pattern.fullmatch(path):
+                return template
     return "/".join("{id}" if ID_SEGMENT.fullmatch(segment) else segment for segment in path.split("/"))
 
 
@@ -46,10 +56,10 @@ def compare(operations: list[dict], events: list[dict]) -> dict:
     항목: api_id, method, path, requests(요청 수), statuses(상태별 수), first_seen, last_seen(UTC ...Z).
     메서드가 명세에 없으면 경로가 명세 템플릿에 맞아도 traffic_only다.
     """
-    templates = spec_templates(op["path"] for op in operations)
+    templates = spec_templates(operations)
     seen: dict[str, dict] = {}
     for event in events:
-        path = normalize_path(event["path"], templates)
+        path = normalize_path(event["path"], templates, event["method"])
         key = api_id(event["method"], path)
         moment = datetime.datetime.fromisoformat(event["time"])
         item = seen.setdefault(key, {"api_id": key, "method": event["method"].upper(), "path": path,
@@ -78,11 +88,38 @@ def _utc(moment: datetime.datetime) -> str:
     return moment.astimezone(datetime.timezone.utc).isoformat().replace("+00:00", "Z")
 
 
+def stored_state(conn) -> dict:
+    """저장소의 누적 상태를 status별 api_id 목록으로 돌려준다."""
+    state: dict[str, list[str]] = {"spec_only": [], "traffic_only": [], "both": []}
+    for row in list_apis(conn):
+        state[row["status"]].append(row["api_id"])
+    return state
+
+
+def adopt_traffic(conn) -> None:
+    """명세보다 먼저 들어온 트래픽 행(/items/{id})을 나중에 가져온 명세 행(/items/{itemId})으로 합친다(#84 리뷰).
+
+    같은 메서드의 명세 템플릿에 맞는 트래픽 전용 행만 합친다. 관측 구간은 명세 행으로 옮기고 원래 행은 지운다.
+    """
+    rows = list_apis(conn)
+    templates = spec_templates([row for row in rows if "openapi" in row["sources"]])
+    for row in rows:
+        if row["sources"] != ["traffic"]:
+            continue
+        path = normalize_path(row["path"], [t for t in templates if t[2] == row["method"]], row["method"])
+        if path == row["path"] or not any(t[1] == path for t in templates):
+            continue
+        for seen_at in {row["first_seen"], row["last_seen"]}:
+            upsert_api(conn, row["method"], path, "traffic", seen_at=seen_at)
+        conn.execute("DELETE FROM apis WHERE api_id = %s", (row["api_id"],))
+
+
 def record_traffic(conn, events: list[dict]) -> dict:
     """이벤트를 저장소에 반영한다. 명세 템플릿은 저장소의 openapi 행에서 읽는다.
 
-    트래픽에서 본 API의 first_seen, last_seen을 넓히고, 모든 행의 status를 다시 매긴 뒤 대조 결과를 돌려준다.
+    트래픽에서 본 API의 first_seen, last_seen을 넓히고, 모든 행의 status를 다시 매긴다.
     트래픽에서 처음 본 API는 이력(#72)에 observed로 남긴다.
+    돌려주는 값은 이번 이벤트만의 대조가 아니라 저장소의 누적 상태다(stored_state, #84 리뷰).
     """
     rows = list_apis(conn)
     operations = [{"method": row["method"], "path": row["path"]} for row in rows if "openapi" in row["sources"]]
@@ -94,4 +131,4 @@ def record_traffic(conn, events: list[dict]) -> dict:
         if item["api_id"] not in in_traffic:
             record_change(conn, item["api_id"], "observed", "traffic", {"first_seen": item["first_seen"]})
     refresh_status(conn)
-    return result
+    return stored_state(conn)
