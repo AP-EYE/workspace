@@ -7,16 +7,15 @@ Callers supply the inputs, the target to scan, the analyzers and the output fold
 from __future__ import annotations
 
 import json
-import threading
+from collections.abc import Mapping
 from datetime import datetime, timezone
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Callable
 
 from .analyzers import Analyzer, build_input, run_analyzers
-from .guard import MAX_SCAN_REQUESTS, SCOPE_METHODS, guarded_read
 from .inventory import endpoint_inventory
-from .verdict import judge_read
+from .scan import scan_target
+from .targets import TargetConfig
 
 
 def anomaly_from_baseline(analyzer_input: dict, result: dict) -> dict:
@@ -40,38 +39,27 @@ def analyze_behavior(traffic: dict, analyzers: list[Analyzer]) -> tuple[dict, li
     return anomaly_from_baseline(analyzer_input, results[0]), results
 
 
-def scan_local_target(server: ThreadingHTTPServer, api_id: str, access_policy: dict) -> dict:
-    if api_id != "GET /api/records/{recordId}" or "GET" not in SCOPE_METHODS:
-        raise ValueError("Target is outside the approved read-only scope")
-    if server.server_address[0] != "127.0.0.1":
-        raise ValueError("Only the loopback test target is permitted")
-    plans = [(record_id, account) for record_id in (2, 3, 4) for account in ("bob", "alice")]
-    if len(plans) > MAX_SCAN_REQUESTS:
-        raise ValueError("Request budget exceeded")
-    findings = []
-    for record_id in (2, 3, 4):
-        owner, other = [guarded_read(server, account, record_id) for account in ("bob", "alice")]
-        policy = access_policy.get(str(record_id))
-        verdict, reason = judge_read(record_id, owner, other, policy)
-        findings.append({"record_id": record_id, "verdict": verdict, "reason": reason,
-                         "access_policy": policy,
-                         "evidence": [{"account": item["account"], "status": item["status"],
-                                       "record_id": item["body"]["id"] if item["body"] else None,
-                                       "owner": item["body"].get("owner") if item["body"] else None}
-                                      for item in (owner, other)]})
-    return {
-        "api_id": api_id, "findings": findings,
-        "authorized_scope": "127.0.0.1의 /api/records/{2,3,4}; GET만 허용; 가상 계정 2개; 최대 6회 요청",
-        "engine": "deterministic evidence check; no LLM was invoked",
-    }
-
-
 def write_report(result: dict, output: Path, analyzer_notices: dict[str, str] | None = None) -> None:
     notices = analyzer_notices or {}
-    output.mkdir(exist_ok=True)
+    output.mkdir(parents=True, exist_ok=True)
     (output / "report.json").write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     anomaly = result["anomaly"]
     finding = result["active_scan"]
+    external = result.get("mode") == "configured_scan"
+    if external:
+        lines = ["# AP-EYE 로컬 대상 검사 보고서", "", f"생성 시각: {result['generated_at']}", "",
+                 "## 허가된 읽기 검사", "", f"- 범위: {finding['authorized_scope']}",
+                 f"- 실제 요청 수: {finding['requests_sent']}", ""]
+        for case in finding["findings"]:
+            lines.extend([f"### {case['api_key']} / 객체 {case['record_id']}", "",
+                          f"- GET {case['path']}", f"- {case['verdict']}: {case['reason']}",
+                          f"- 정책: {case['access_policy'] or '미확인'}",
+                          *[f"- {e['account']}: HTTP {e['status']}, 객체 {e['record_id']}, "
+                            f"소유자 {e['owner']}, 오류 {e['error'] or '없음'}" for e in case["evidence"]], ""])
+        lines.extend(["## 검증 범위", "", "운영자가 제공한 계정 신원과 접근 정책을 기준으로 로컬 테스트 앱을 조회했습니다.",
+                      "트래픽 수집·이상 분석, Akto·ARTEX·LLM 실행 및 일반적인 탐지 성능 평가는 포함하지 않습니다."])
+        (output / "report.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+        return
     lines = [
         "# AP-EYE 로컬 데모 보고서", "",
         f"생성 시각: {result['generated_at']}", "",
@@ -91,17 +79,18 @@ def write_report(result: dict, output: Path, analyzer_notices: dict[str, str] | 
         "- 이 경고만으로 인가 취약점을 확정하지 않습니다.", "", "## 허가된 로컬 능동 검사", "",
         f"- 범위: {finding['authorized_scope']}",
         *[f"- 객체 {case['record_id']}: {case['verdict']} — {case['reason']} "
-          f"(정책: {case['access_policy'] or '미확인'}; bob HTTP {case['evidence'][0]['status']}, "
-          f"alice HTTP {case['evidence'][1]['status']})" for case in finding["findings"]],
+          f"(정책: {case['access_policy'] or '미확인'}; {case['evidence'][0]['account']} HTTP {case['evidence'][0]['status']}, "
+          f"{case['evidence'][1]['account']} HTTP {case['evidence'][1]['status']})" for case in finding["findings"]],
         "", "## 검증 범위", "",
         "합성 OpenAPI·트래픽과 의도적으로 취약하게 만든 로컬 테스트 API를 사용했습니다.",
     ]
     (output / "report.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
-def run(*, spec: dict, traffic: dict, access_policy: dict, target: type[BaseHTTPRequestHandler],
+def run(*, spec: dict, traffic: dict, target_config: TargetConfig,
         analyzers: list[Analyzer], output: Path, input_paths: dict[str, str],
         analyzer_notices: dict[str, str] | None = None,
+        approved: bool = False, environ: Mapping[str, str] | None = None,
         on_stage: Callable[[int], None] | None = None) -> dict:
     if on_stage:
         on_stage(1)
@@ -113,15 +102,9 @@ def run(*, spec: dict, traffic: dict, access_policy: dict, target: type[BaseHTTP
         raise ValueError("The observed API is not linked to the inventory")
     if on_stage:
         on_stage(3)
-    server = ThreadingHTTPServer(("127.0.0.1", 0), target)
-    worker = threading.Thread(target=server.serve_forever, daemon=True)
-    worker.start()
-    try:
-        finding = scan_local_target(server, anomaly["api_id"], access_policy)
-    finally:
-        server.shutdown()
-        server.server_close()
-        worker.join(timeout=3)
+    if any(api.api_id not in {row["api_id"] for row in inventory} for api in target_config.apis):
+        raise ValueError("Configured scan API is not linked to the inventory")
+    finding = scan_target(target_config, approved=approved, environ=environ)
     if on_stage:
         on_stage(4)
     result = {

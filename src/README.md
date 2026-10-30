@@ -19,10 +19,12 @@ src/ap_eye/                   플랫폼 코드 (개발)
     contract.py               입출력 계약, 실행 틀
     baseline.py               기본 분석기 baseline-1nn
   guard/                      실행 경계: 스캐너 밖에서 독립 동작
-    boundary.py               요청 직전 대상·계정 확인 (guarded_read)
+    boundary.py               요청 직전 허용 범위·계정·한도 확인 (ScanBoundary)
   verdict/                    판정: AP-EYE가 직접 판정
     read_bola.py              읽기 BOLA 정상·보류·BOLA (judge_read)
   scanner/                    스캐너 어댑터 자리 (Akto, ARTEX). 아직 비어 있음
+  targets.py                  비밀값 없는 로컬 대상 설정 검증
+  scan.py                     설정 기반 읽기 검사와 CLI
   pipeline.py                 5단계 실행 (입력 → 인벤토리 → 이상 징후 → 능동 검사 → 근거·보고서)
   dashboard/                  대시보드 서버(server.py)와 화면(web/)
   tests/                      플랫폼 단위 테스트 (data/에 테스트용 입력)
@@ -38,7 +40,7 @@ src/platform_demo/            데모 = 플랫폼을 쓰는 예시 설정
 - `guard/`, `verdict/`는 `scanner/` 밖에 둔다. 아키텍처상 실행 경계는 스캐너 도구 밖의 독립 경계이고, 판정은 AP-EYE가 한다. `scanner/`에는 요청을 보내고 응답을 모으는 어댑터만 둔다.
 - 패키지 이름은 `platform`이 아니라 `ap_eye`다. 최상위 `platform` 패키지는 Python 표준 모듈 `platform`을 가려서 scikit-learn 등 다른 라이브러리가 깨진다.
 - 의존 방향은 데모 → 플랫폼만 허용한다. `ap_eye`는 `platform_demo`를 import하지 않는다.
-- `guard/`와 `pipeline.py`의 검사 대상·계정은 아직 데모 값(127.0.0.1, 객체 2~4, bob/alice)이다. 설정으로 받는 일은 #54에서 한다.
+- 검사 대상·계정·응답 해석·접근 정책은 설정으로 받는다. [로컬 API 대상 연결](target-connection.md)에 설정 계약, 실행 방법, Memos 실제 검증을 정리했다. 내장 데모도 같은 실행 경계와 판정을 사용한다.
 
 ## 인벤토리 레코드 (#67)
 

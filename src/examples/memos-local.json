@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "name": "memos-090-local",
+  "base_url": "http://127.0.0.1:18754",
+  "max_requests": 10,
+  "timeout_seconds": 3,
+  "max_duration_seconds": 60,
+  "max_response_bytes": 1048576,
+  "accounts": [
+    {"name": "bob", "principal": "2", "auth": {"type": "cookie", "env": "AP_EYE_MEMOS_BOB_COOKIE"}},
+    {"name": "alice", "principal": "1", "auth": {"type": "cookie", "env": "AP_EYE_MEMOS_ALICE_COOKIE"}}
+  ],
+  "apis": [
+    {
+      "key": "private-list", "method": "GET", "path": "/api/memo",
+      "query": {"creatorId": "2", "visibility": "PRIVATE"},
+      "response": {"items": "/data", "id": "/id", "owner": "/creatorId"},
+      "objects": [{"id": 6, "owner_account": "bob", "reader_accounts": ["alice"],
+                   "policy": {"owner": "2", "visibility": "private", "allowed_readers": ["2"]}}]
+    },
+    {
+      "key": "detail", "method": "GET", "path": "/api/memo/{id}",
+      "response": {"items": "/data", "id": "/id", "owner": "/creatorId"},
+      "objects": [
+        {"id": 6, "owner_account": "bob", "reader_accounts": ["alice"],
+         "policy": {"owner": "2", "visibility": "private", "allowed_readers": ["2"]}},
+        {"id": 4, "owner_account": "bob", "reader_accounts": ["alice"],
+         "policy": {"owner": "2", "visibility": "public", "allowed_readers": ["2"]}},
+        {"id": 5, "owner_account": "bob", "reader_accounts": ["alice"],
+         "policy": {"owner": "2", "visibility": "shared", "allowed_readers": ["2", "1"]}}
+      ]
+    },
+    {
+      "key": "unknown-policy", "method": "GET", "path": "/api/memo/{id}",
+      "response": {"items": "/data", "id": "/id", "owner": "/creatorId"},
+      "objects": [{"id": 6, "owner_account": "bob", "reader_accounts": ["alice"]}]
+    }
+  ]
+}

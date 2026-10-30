@@ -2,20 +2,23 @@
 
 from contextlib import redirect_stdout
 from io import StringIO
+import json
 from pathlib import Path
-from types import SimpleNamespace
 from unittest.mock import patch
 
 import _path  # noqa: F401  (adds src/ to the import path)
-from ap_eye.guard import guarded_read
+from ap_eye.guard import ScanBoundary
+from ap_eye.targets import parse_config
 
 
-def check_rejected(server_address: str, account: str, record_id: int, reason: str) -> None:
-    server = SimpleNamespace(server_address=(server_address, 9999), server_port=9999)
+def check_rejected(api_key: str, account: str, record_id: int, reason: str) -> None:
+    data = json.loads((Path(__file__).parent / "fixtures/target.json").read_text(encoding="utf-8"))
+    boundary = ScanBoundary(parse_config(data), approved=True,
+                            environ={"AP_EYE_DEMO_BOB": "demo-bob", "AP_EYE_DEMO_ALICE": "demo-alice"})
     log = StringIO()
-    with patch("ap_eye.guard.boundary.read_record") as send_request, redirect_stdout(log):
+    with patch("ap_eye.guard.boundary.http.client.HTTPConnection") as send_request, redirect_stdout(log):
         try:
-            guarded_read(server, account, record_id)
+            boundary.read(api_key, record_id, account)
         except ValueError:
             pass
         else:
@@ -25,9 +28,9 @@ def check_rejected(server_address: str, account: str, record_id: int, reason: st
     print(log.getvalue().strip())
 
 
-check_rejected("127.0.0.1", "bob", 5, "target_out_of_scope")
-check_rejected("192.0.2.1", "bob", 2, "target_out_of_scope")
-check_rejected("127.0.0.1", "unapproved", 2, "account_not_approved")
+check_rejected("records", "bob", 5, "target_out_of_scope")
+check_rejected("unapproved-api", "bob", 2, "target_out_of_scope")
+check_rejected("records", "unapproved", 2, "account_not_approved")
 
 report = (Path(__file__).resolve().parent / "output" / "report.md").read_text(encoding="utf-8")
 assert "Bearer demo-" not in report

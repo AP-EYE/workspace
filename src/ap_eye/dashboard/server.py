@@ -24,9 +24,11 @@ ASSETS = {"/": ("index.html", "text/html"),
 Run = Callable[..., dict]
 
 
-def make_handler(run: Run) -> type[BaseHTTPRequestHandler]:
+def make_handler(run: Run | None, *, initial_state: dict | None = None) -> type[BaseHTTPRequestHandler]:
     run_lock = threading.Lock()
-    state = {"current": run()}
+    if initial_state is None and run is None:
+        raise ValueError("A runner or a completed report is required")
+    state = {"current": initial_state if initial_state is not None else run()}
 
     class Dashboard(BaseHTTPRequestHandler):
         def send_data(self, data: bytes, content_type: str, status: int = 200) -> None:
@@ -52,6 +54,9 @@ def make_handler(run: Run) -> type[BaseHTTPRequestHandler]:
             self.send_data((WEB / filename).read_bytes(), content_type + suffix)
 
         def do_POST(self) -> None:  # noqa: N802
+            if run is None:
+                self.send_data(b'{"error":"read_only_report"}', "application/json", 405)
+                return
             if self.path not in {"/api/run", "/api/run-stream"}:
                 self.send_error(404)
                 return
@@ -87,8 +92,8 @@ def make_handler(run: Run) -> type[BaseHTTPRequestHandler]:
     return Dashboard
 
 
-def serve(run: Run, port: int = 52173) -> None:
-    server = ThreadingHTTPServer(("127.0.0.1", port), make_handler(run))
+def serve(run: Run | None, port: int = 52173, *, initial_state: dict | None = None) -> None:
+    server = ThreadingHTTPServer(("127.0.0.1", port), make_handler(run, initial_state=initial_state))
     print(f"Dashboard: http://127.0.0.1:{server.server_port}", flush=True)
     try:
         server.serve_forever()
