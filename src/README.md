@@ -16,6 +16,8 @@ src/ap_eye/                   플랫폼 코드 (개발)
     store.py                  인벤토리 저장소 (PostgreSQL)
     openapi.py                명세 가져오기: OpenAPI 3.x, Swagger 2.0 (read_spec, import_spec)
   gateway/                    게이트웨이 설정: nginx.conf, 로그 한 줄을 만드는 log.js (njs)
+  collector/                  수집 어댑터: 수집원 로그 → 공통 이벤트
+    gateway.py                게이트웨이 JSON 로그 (read_gateway_log)
   analyzers/                  분석기 연결부
     contract.py               입출력 계약, 실행 틀
     baseline.py               기본 분석기 baseline-1nn
@@ -96,6 +98,37 @@ src/platform_demo/            데모 = 플랫폼을 쓰는 예시 설정
 - 헤더 이름, JSON 키, 쿼리·폼 키(디코딩한 뒤)가 `password`, `passwd`, `pwd`, `secret`로 끝나면 값을 `***`로, `token`, `apikey`, `session`, `sessionid`, `cookie`, `authorization`으로 끝나면 `hmac:` 지문으로 바꾼다. 같은 토큰은 같은 지문이라 원문 없이 요청자를 묶을 수 있다. 지문 키는 `AP_EYE_LOG_KEY`
 - 설정을 바꾸면 `docker compose exec gateway nginx -s reload`
 - 확인 테스트(`ap_eye/tests/test_gateway_log.py`)는 게이트웨이가 떠 있을 때만 돈다
+
+## 수집 어댑터 (#70)
+
+`ap_eye/collector/`. 수집원마다 다른 로그를 공통 이벤트로 바꾼다. 어댑터 1호는 게이트웨이(`gateway.py`)이고, 프록시 로그·트래픽 미러 어댑터도 같은 이벤트와 집계를 돌려준다.
+
+```python
+from ap_eye.collector.gateway import read_gateway_log
+
+with open(".runtime/gateway/access.log", encoding="utf-8") as handle:
+    events, stats = read_gateway_log(handle)
+```
+
+공통 이벤트는 요청 하나다.
+
+| 키 | 내용 |
+|---|---|
+| `source` | 어댑터 이름 (`gateway`) |
+| `request_id` | 수집원의 요청 ID. 근거를 원래 로그와 이을 때 쓴다 |
+| `time` | UTC ISO 8601 (`...Z`). 시간대가 없는 값은 실패로 센다 |
+| `host`, `method`, `path`, `query` | `path`는 쿼리를 뺀 원래 경로. 템플릿(`/records/{id}`)으로 묶는 일은 #71 |
+| `status` | 응답 상태 (정수) |
+| `actor` | 요청자. 인증 헤더 지문, 없으면 쿠키 지문(`hmac:...`). 둘 다 없으면 `null`(비로그인). `***`는 인증은 있었지만 지문 키가 없어 누구인지 모르는 경우 |
+| `duration_ms` | 처리 시간 |
+| `request`, `response` | `content_type`, `bytes`, `logged`, `content`. `logged`는 게이트웨이 표와 같다 |
+
+집계는 `received`(받은 줄 수, 빈 줄 제외), `parsed`(이벤트가 된 수), `failed`(실패 수), `failures`(실패한 줄 번호와 이유, 최대 100개)다.
+
+- 이벤트 수만 보면 "트래픽 없음"과 "못 읽음"이 구분되지 않는다. `received`가 0이면 데이터가 없는 것이고, `failed`가 있으면 그만큼 읽지 못한 것이다
+- 실패한 줄은 버리지 않고 센다. 이유는 `invalid status` 같은 고정 문구라 줄 내용(민감 값이 섞였을 수 있음)이 집계에 남지 않는다
+- `status`는 100~599 정수, `path`는 `/`로 시작하는 문자열, `method`는 영문 대문자, `request`·`response`는 객체여야 한다. 틀리면 실패로 센다(#83 리뷰)
+- 테스트 샘플 `ap_eye/tests/data/gateway_access.jsonl`은 실제 게이트웨이를 거친 요청 10건이다
 
 ## 파일명 규칙
 

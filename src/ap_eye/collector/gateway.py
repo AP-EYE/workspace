@@ -1,0 +1,112 @@
+"""게이트웨이 어댑터(#70): #69 nginx 게이트웨이의 JSON 로그를 공통 이벤트로 바꾼다."""
+
+from __future__ import annotations
+
+import datetime
+import json
+import re
+from typing import Iterable
+
+SOURCE = "gateway"
+REQUIRED = ("time", "method", "path", "status")
+MAX_FAILURES = 100  # 줄 번호와 이유를 남기는 실패 수. failed는 끝까지 센다
+METHOD = re.compile(r"[A-Z]+")
+
+
+class Invalid(ValueError):
+    """실패 이유. 입력값을 담지 않는 고정 문구만 쓴다(로그에 섞인 토큰이 집계로 새지 않게)."""
+
+
+def _utc(value) -> str:
+    """시간대가 있는 ISO 8601을 UTC(...Z)로 바꾼다. 시간대가 없으면 순서를 알 수 없어 실패다."""
+    try:
+        parsed = datetime.datetime.fromisoformat(value)
+    except (TypeError, ValueError):
+        raise Invalid("invalid time") from None
+    if parsed.tzinfo is None:
+        raise Invalid("time has no timezone")
+    return parsed.astimezone(datetime.timezone.utc).isoformat().replace("+00:00", "Z")
+
+
+def _text(value, field: str) -> str | None:
+    if value is not None and not isinstance(value, str):
+        raise Invalid(f"invalid {field}")
+    return value
+
+
+def _part(part, field: str) -> dict:
+    part = {} if part is None else part
+    if not isinstance(part, dict):
+        raise Invalid(f"invalid {field}")
+    headers = {} if part.get("headers") is None else part["headers"]
+    body = {} if part.get("body") is None else part["body"]
+    if not isinstance(headers, dict) or not isinstance(body, dict):
+        raise Invalid(f"invalid {field}")
+    return {
+        "content_type": _text(headers.get("content-type"), field),
+        "bytes": body.get("bytes"),
+        "logged": body.get("logged", "none"),
+        "content": body.get("content"),
+    }
+
+
+def to_event(record: dict) -> dict:
+    """게이트웨이 로그 한 줄(dict)을 공통 이벤트로 바꾼다. 형식이 틀리면 Invalid."""
+    missing = [key for key in REQUIRED if record.get(key) in (None, "")]
+    if missing:
+        raise Invalid("missing " + ", ".join(missing))
+    method, path, status = record["method"], record["path"], record["status"]
+    if not isinstance(method, str) or not METHOD.fullmatch(method.upper()):
+        raise Invalid("invalid method")
+    if not isinstance(path, str) or not path.startswith("/"):
+        raise Invalid("invalid path")
+    if isinstance(status, bool) or not isinstance(status, int) or not 100 <= status <= 599:
+        raise Invalid("invalid status")
+    request, response = _part(record.get("request"), "request"), _part(record.get("response"), "response")
+    headers = (record.get("request") or {}).get("headers") or {}  # _part가 형식을 확인했다
+    return {
+        "source": SOURCE,
+        "request_id": _text(record.get("request_id"), "request_id"),
+        "time": _utc(record["time"]),
+        "host": _text(record.get("host"), "host"),
+        "method": method.upper(),
+        "path": path,
+        "query": _text(record.get("query"), "query") or "",
+        "status": status,
+        # 요청자: 게이트웨이가 남긴 인증 헤더 지문, 없으면 쿠키 지문. 둘 다 없으면 비로그인(None)
+        "actor": _text(headers.get("authorization") or headers.get("cookie"), "request"),
+        "duration_ms": record.get("duration_ms"),
+        "request": request,
+        "response": response,
+    }
+
+
+def read_gateway_log(lines: Iterable[str]) -> tuple[list[dict], dict]:
+    """로그 줄들을 (이벤트 목록, 집계)로 바꾼다. 빈 줄은 세지 않는다.
+
+    실패한 줄은 버리지 않고 집계에 줄 번호와 이유만 남긴다. 이유는 고정 문구라 줄 내용이 섞이지 않는다.
+    """
+    events, failures = [], []
+    received = failed = 0
+    for number, line in enumerate(lines, start=1):
+        if not line.strip():
+            continue
+        received += 1
+        try:
+            try:
+                record = json.loads(line)
+            except ValueError:
+                raise Invalid("not JSON") from None
+            if not isinstance(record, dict):
+                raise Invalid("not a JSON object")
+            events.append(to_event(record))
+        except Invalid as error:
+            reason = str(error)
+        except Exception:  # 예상 못 한 형식이어도 한 줄 때문에 나머지를 멈추지 않는다
+            reason = "invalid record"
+        else:
+            continue
+        failed += 1
+        if len(failures) < MAX_FAILURES:
+            failures.append({"line": number, "reason": reason})
+    return events, {"received": received, "parsed": len(events), "failed": failed, "failures": failures}
