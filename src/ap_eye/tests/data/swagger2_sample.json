@@ -1,0 +1,22 @@
+{
+  "swagger": "2.0",
+  "info": {"title": "Swagger 2 test sample", "version": "1.0.0"},
+  "host": "api.example.test",
+  "basePath": "/v2",
+  "paths": {
+    "/pets/{petId}": {
+      "parameters": [{"$ref": "#/parameters/PetId"}],
+      "get": {"responses": {"200": {"description": "pet"}}},
+      "put": {
+        "parameters": [{"name": "body", "in": "body", "required": true, "schema": {"$ref": "#/definitions/Pet"}}],
+        "responses": {"200": {"description": "updated"}}
+      }
+    }
+  },
+  "parameters": {
+    "PetId": {"name": "petId", "in": "path", "required": true, "type": "integer"}
+  },
+  "definitions": {
+    "Pet": {"type": "object", "properties": {"name": {"type": "string"}, "owner": {"type": "string"}}}
+  }
+}

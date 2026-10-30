@@ -14,6 +14,7 @@ src/ap_eye/                   플랫폼 코드 (개발)
   inventory/                  명세·트래픽 → API 인벤토리
     __init__.py               명세와 트래픽 대조 (endpoint_inventory)
     store.py                  인벤토리 저장소 (PostgreSQL)
+    openapi.py                명세 가져오기: OpenAPI 3.x, Swagger 2.0 (read_spec, import_spec)
   analyzers/                  분석기 연결부
     contract.py               입출력 계약, 실행 틀
     baseline.py               기본 분석기 baseline-1nn
@@ -53,6 +54,23 @@ src/platform_demo/            데모 = 플랫폼을 쓰는 예시 설정
 | `status` | 운영 상태. 명세·트래픽 대조(#71)에서 채운다 |
 
 같은 `api_id`를 다시 넣으면 행을 새로 만들지 않고 출처를 합치고 관측 시각만 넓힌다. 이 처리는 SQL 한 문장(`INSERT ... ON CONFLICT`)이라 수집기 여러 개가 동시에 써도 값이 유실되지 않는다.
+
+## 명세 가져오기 (#68)
+
+결정 이유와 근거는 [명세 가져오기 결정 기록](../discussion/2026-10-28-API-인벤토리-명세-가져오기-결정.md)에 있다.
+
+`ap_eye/inventory/openapi.py`. `parse_spec`이 문서 텍스트(JSON 또는 YAML)를 dict로 바꾸고, `read_spec`이 API 목록과 실패 목록을 돌려준다.
+
+- 지원: OpenAPI 3.0·3.1, Swagger 2.0. 그 밖의 버전은 `ValueError`
+- 경로에는 기본 경로를 붙인다: Swagger 2.0은 `basePath`, OpenAPI 3은 첫 번째 `servers` URL의 경로
+- `schema`는 `{"parameters": [...], "request_body": ...}`. 경로 수준 매개변수를 물려받고, 같은 (name, in)이면 operation 쪽이 이긴다
+- 문서 안 참조(`#/...`)는 펼친다. 재귀 스키마는 참조를 그대로 남긴다
+- 외부 파일 참조와 찾지 못한 참조는 실패 목록에 남기고 API는 버리지 않는다
+- JSON과 YAML 문서를 다룬다. YAML은 `yaml.safe_load`만 써서, 명세 파일이 파이썬 객체를 만들거나 코드를 실행하지 못하게 한다
+- YAML의 날짜는 문자열로, 숫자 키(`200` 등)는 문자열 키로 바꿔 JSON과 같은 자료형으로 맞춘다
+- 남이 준 명세가 프로세스를 멈추지 못하게 한도를 둔다: 중첩 깊이 200, 노드 100만 개. 자기 참조 별칭과 너무 깊은 문서는 `ValueError`, 참조를 펼친 크기가 한도를 넘으면 펼치기를 멈추고 실패 목록에 남긴다
+- 저장소 테스트는 개발 DB(`ap_eye`)가 아닌 `ap_eye_test` DB를 쓴다. 처음 실행할 때 자동으로 만든다
+- 저장소에는 호스트 없이 넣는다. 명세의 서버 주소와 게이트웨이 Host 값을 맞추는 일은 #71에서 정한다
 
 ## 파일명 규칙
 
