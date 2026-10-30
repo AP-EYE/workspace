@@ -13,7 +13,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Callable
 
-from .analyzers import Analyzer, build_input, run_analyzers
+from .analyzers import BASELINE_ANALYZER, DEFAULT_ANALYZER, Analyzer, build_input, run_analyzers
 from .guard import MAX_SCAN_REQUESTS, SCOPE_METHODS, guarded_read
 from .inventory import endpoint_inventory
 from .verdict import judge_read
@@ -33,10 +33,20 @@ def anomaly_from_baseline(analyzer_input: dict, result: dict) -> dict:
     }
 
 
-def analyze_behavior(traffic: dict, analyzers: list[Analyzer]) -> tuple[dict, list[dict]]:
-    """Run every connected analyzer through the common contract; the first one is the baseline."""
+def analyze_behavior(traffic: dict, analyzers: list[Analyzer] | None = None) -> tuple[dict, list[dict]]:
+    """Run the traffic stage; collected events use rules, legacy vectors retain 1-NN."""
+    if traffic.get("input_kind") == "http-events-v1":
+        results = run_analyzers(analyzers if analyzers is not None else [DEFAULT_ANALYZER], traffic)
+        primary = results[0]
+        detail = primary["detail"]
+        return {"api_id": primary["api_id"], "status": primary["status"],
+                "method": detail.get("method"), "actor": detail.get("actor"),
+                "window_start": detail.get("start"), "signals": detail.get("signals", {}),
+                "score": primary["score"], "threshold": primary["threshold"],
+                "anomalous": primary["anomalous"], "error": primary["error"],
+                "meaning": detail.get("meaning", "Traffic signal only; not an authorization verdict.")}, results
     analyzer_input = build_input(traffic)
-    results = run_analyzers(analyzers, analyzer_input)
+    results = run_analyzers(analyzers if analyzers is not None else [BASELINE_ANALYZER], analyzer_input)
     return anomaly_from_baseline(analyzer_input, results[0]), results
 
 

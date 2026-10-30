@@ -17,8 +17,9 @@ src/ap_eye/                   플랫폼 코드 (개발)
     openapi.py                명세 가져오기: OpenAPI 3.x, Swagger 2.0 (read_spec, import_spec)
   analyzers/                  분석기 연결부
     contract.py               입출력 계약, 실행 틀
-    baseline.py               기본 분석기 baseline-1nn
-    behavior_rules.py          이벤트 구간 기반 행동 규칙 후보 (#76, 오프라인)
+    baseline.py               기본 이벤트 규칙 분석기 + 데모 호환 baseline-1nn
+    behavior_rules.py          사용자·API·시간 구간 집계 및 규칙 평가 (#76)
+    rule_config.py, rules.json 선언형 규칙 설정 검증·기본값
     README.md                  행동 규칙 입력·평가 범위
   guard/                      실행 경계: 스캐너 밖에서 독립 동작
     boundary.py               요청 직전 대상·계정 확인 (guarded_read)

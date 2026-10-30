@@ -4,11 +4,18 @@ Every traffic analyzer receives the same input and returns the same result shape
 organization can plug in its own model next to the built-in baseline analyzer. The result
 is an anomaly *signal* only. It never establishes an authorization flaw (BOLA).
 
-Input (``AnalyzerInput``)
+Legacy vector input (``AnalyzerInput``)
     api_id            str            API the windows belong to, e.g. "GET /api/records/{recordId}"
     features          list[str]      feature names, same order as every window
     baseline_windows  list[list[n]]  normal-period windows (one row per window)
     observed_window   list[n]        current window to judge
+
+Event input (``http-events-v1``), for the built-in rules analyzer
+    api_id, actor      str            API and stable pseudonymous user ID
+    events             list[dict]     normalized request events (timestamp, api_id, actor, record_id, status)
+    normal_starts      list[str]      prior normal window starts (timezone-aware ISO)
+    observed_start     str            window to judge (timezone-aware ISO)
+    Vector-based organization analyzers need an event-to-feature adapter.
 
 Result (``AnalyzerResult``)
     analyzer   str                   analyzer name
@@ -33,6 +40,7 @@ so one broken analyzer cannot stop the rest of the pipeline.
 from __future__ import annotations
 
 import math
+from datetime import datetime
 from typing import Any, Callable
 
 STATUSES = ("ok", "unavailable", "error")
@@ -53,12 +61,64 @@ def build_input(traffic: dict) -> dict:
     }
 
 
+def build_event_input(events: list[dict], *, api_id: str, actor: str,
+                      normal_starts: list[str], observed_start: str) -> dict:
+    """Adapt normalized collector events to the default rule analyzer input."""
+    return {"input_kind": "http-events-v1", "api_id": api_id, "actor": actor,
+            "events": list(events), "normal_starts": list(normal_starts), "observed_start": observed_start}
+
+
+def _check_time(value: Any) -> None:
+    if not isinstance(value, str):
+        raise ValueError("event times must be timezone-aware ISO strings")
+    try:
+        stamp = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError as error:
+        raise ValueError("event times must be timezone-aware ISO strings") from error
+    if stamp.utcoffset() is None:
+        raise ValueError("event times must include a timezone")
+
+
+def _validate_event_input(data: dict) -> None:
+    if not isinstance(data.get("actor"), str) or not data["actor"]:
+        raise ValueError("actor must be a non-empty pseudonymous identifier")
+    starts = data.get("normal_starts")
+    if not isinstance(starts, list):
+        raise ValueError("normal_starts must be a list")
+    for start in starts:
+        _check_time(start)
+    _check_time(data.get("observed_start"))
+    events = data.get("events")
+    if not isinstance(events, list):
+        raise ValueError("events must be a list")
+    for event in events:
+        if isinstance(event, dict) and set(event) - {"timestamp", "api_id", "actor", "record_id", "status"}:
+            raise ValueError("event contains unsupported fields")
+        if not isinstance(event, dict) or not all(isinstance(event.get(k), str) and event[k]
+                                                   for k in ("api_id", "actor")):
+            raise ValueError("event must have api_id and actor")
+        _check_time(event.get("timestamp"))
+        status = event.get("status")
+        if type(status) is not int or not 100 <= status <= 599:
+            raise ValueError("event status must be an HTTP status code")
+        record_id = event.get("record_id")
+        if record_id is not None and type(record_id) not in (int, str):
+            raise ValueError("record_id must be a string, integer or null")
+
+
 def validate_input(data: dict) -> None:
+    if not isinstance(data, dict):
+        raise ValueError("analyzer input must be an object")
+    if not isinstance(data.get("api_id"), str) or not data["api_id"]:
+        raise ValueError("api_id must be a non-empty string")
+    if "input_kind" in data:
+        if data["input_kind"] != "http-events-v1":
+            raise ValueError("unsupported analyzer input_kind")
+        _validate_event_input(data)
+        return
     features = data.get("features")
     baseline = data.get("baseline_windows")
     observed = data.get("observed_window")
-    if not isinstance(data.get("api_id"), str) or not data["api_id"]:
-        raise ValueError("api_id must be a non-empty string")
     if not isinstance(features, list) or not features or not all(isinstance(name, str) for name in features):
         raise ValueError("features must be a non-empty list of names")
     if not isinstance(baseline, list) or not all(isinstance(row, list) and len(row) == len(features) for row in baseline):
