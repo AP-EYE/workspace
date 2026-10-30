@@ -1,5 +1,5 @@
-# ap_eye 로컬 개발용 서비스. 게이트웨이(#69)는 나중에 이 파일에 추가한다.
-# 아래 비밀번호는 로컬 테스트 값이고, 포트는 127.0.0.1에만 연다.
+# ap_eye 로컬 개발용 서비스.
+# 아래 비밀번호와 키는 로컬 테스트 값이고, 포트는 127.0.0.1에만 연다.
 services:
   postgres:
     image: postgres:17-alpine
@@ -15,6 +15,27 @@ services:
       test: ["CMD", "pg_isready", "-U", "ap_eye"]
       interval: 2s
       retries: 15
+
+  # 게이트웨이(#69). 테스트 API는 포트를 열지 않아서 요청이 모두 게이트웨이를 거친다
+  gateway:
+    image: nginx:1.31.5-alpine
+    depends_on:
+      - test-api
+    environment:
+      AP_EYE_LOG_KEY: ap_eye_dev_log_key
+    ports:
+      - "127.0.0.1:58080:8080"
+    volumes:
+      - ./ap_eye/gateway/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./ap_eye/gateway/log.js:/etc/nginx/njs/log.js:ro
+      - ./.runtime/gateway:/var/log/ap_eye
+
+  test-api:
+    image: python:3.11-slim
+    working_dir: /app
+    command: ["python", "-c", "from http.server import ThreadingHTTPServer; from local_target import LocalTarget; ThreadingHTTPServer(('0.0.0.0', 8080), LocalTarget).serve_forever()"]
+    volumes:
+      - ./platform_demo/local_target.py:/app/local_target.py:ro
 
 volumes:
   ap_eye_pg:

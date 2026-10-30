@@ -15,6 +15,7 @@ src/ap_eye/                   플랫폼 코드 (개발)
     __init__.py               명세와 트래픽 대조 (endpoint_inventory)
     store.py                  인벤토리 저장소 (PostgreSQL)
     openapi.py                명세 가져오기: OpenAPI 3.x, Swagger 2.0 (read_spec, import_spec)
+  gateway/                    게이트웨이 설정: nginx.conf, 로그 한 줄을 만드는 log.js (njs)
   analyzers/                  분석기 연결부
     contract.py               입출력 계약, 실행 틀
     baseline.py               기본 분석기 baseline-1nn
@@ -72,6 +73,30 @@ src/platform_demo/            데모 = 플랫폼을 쓰는 예시 설정
 - 저장소 테스트는 개발 DB(`ap_eye`)가 아닌 `ap_eye_test` DB를 쓴다. 처음 실행할 때 자동으로 만든다
 - 저장소에는 호스트 없이 넣는다. 명세의 서버 주소와 게이트웨이 Host 값을 맞추는 일은 #71에서 정한다
 
+## 게이트웨이 (#69)
+
+고른 이유와 측정은 [게이트웨이 본문 로깅 비교](../docs/research/2026-10-30-게이트웨이-본문-로깅-비교.md)에 있다.
+
+`docker compose up -d`로 nginx 게이트웨이(127.0.0.1:58080)와 테스트 API(`platform_demo/local_target.py`)가 같이 뜬다. 테스트 API는 포트를 열지 않아서 요청이 모두 게이트웨이를 거친다. 요청 하나가 `src/.runtime/gateway/access.log`에 JSON 한 줄로 쌓인다.
+
+| 필드 | 내용 |
+|---|---|
+| `time` | 시각 (ISO 8601, 시간대 포함) |
+| `request_id`, `client` | nginx가 붙인 요청 ID, 보낸 쪽 주소 |
+| `method`, `host`, `path` | `path`는 쿼리를 뺀 원래 경로 (디코딩하지 않음) |
+| `query` | 쿼리 문자열 |
+| `status`, `upstream_status` | 게이트웨이 응답 상태, API 응답 상태 |
+| `duration_ms` | 게이트웨이 처리 시간 |
+| `request.headers`, `response.headers` | 헤더 이름은 소문자 |
+| `request.body`, `response.body` | `bytes`, `logged`, `content` |
+
+- `logged`: `full` 가린 내용을 남김, `withheld` 잘렸거나 읽지 못해 가릴 수 없어 내용을 남기지 않음, `none` 본문이 메모리에 없음 (요청 본문 64KiB 초과. chunked 요청이면 `bytes`도 `null`), `skipped` JSON·폼이 아님, `empty` 본문 없음
+- 내용(`content`)은 끝까지 읽은 JSON과 폼만 남긴다. XML·텍스트·HTML과 잘린 본문은 가리지 못한 값이 남을 수 있어 남기지 않는다(#81 리뷰)
+- `content`는 JSON 본문이면 객체, 아니면 문자열
+- 헤더 이름, JSON 키, 쿼리·폼 키(디코딩한 뒤)가 `password`, `passwd`, `pwd`, `secret`로 끝나면 값을 `***`로, `token`, `apikey`, `session`, `sessionid`, `cookie`, `authorization`으로 끝나면 `hmac:` 지문으로 바꾼다. 같은 토큰은 같은 지문이라 원문 없이 요청자를 묶을 수 있다. 지문 키는 `AP_EYE_LOG_KEY`
+- 설정을 바꾸면 `docker compose exec gateway nginx -s reload`
+- 확인 테스트(`ap_eye/tests/test_gateway_log.py`)는 게이트웨이가 떠 있을 때만 돈다
+
 ## 파일명 규칙
 
 - Python 모듈은 `snake_case.py`, 폴더는 역할 이름(명사)
@@ -82,7 +107,7 @@ src/platform_demo/            데모 = 플랫폼을 쓰는 예시 설정
 
 ```bash
 cd src
-docker compose up -d --wait   # PostgreSQL (127.0.0.1:55432). 없으면 저장소 테스트는 건너뜀으로 표시된다
+docker compose up -d --wait   # PostgreSQL (127.0.0.1:55432), 게이트웨이 (127.0.0.1:58080). 없으면 저장소·게이트웨이 테스트는 건너뜀으로 표시된다
 pip install -r platform_demo/requirements.txt
 cd platform_demo
 npm run dev     # 대시보드 (http://127.0.0.1:52173)
