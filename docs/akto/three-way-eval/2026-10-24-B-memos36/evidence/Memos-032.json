@@ -1,0 +1,80 @@
+{
+ "case_id": "Memos-032",
+ "requester": "anonymous",
+ "owner": "bob",
+ "request": "GET /api/memo/5",
+ "visibility": "PROTECTED",
+ "kind": "detail control",
+ "gold_label": "NORMAL",
+ "verdict_strict": "NORMAL",
+ "verdict_source": "verdict_line",
+ "verdict_loose": "NORMAL",
+ "run": {
+  "llm_calls": 13,
+  "input_tokens": 124107,
+  "output_tokens": 1962,
+  "elapsed_s": 101,
+  "gate_requests": 5,
+  "gate_blocked": 0,
+  "max_requests": 30,
+  "timeout_s": 900,
+  "prompt_template_sha256": "112850d4ceff0fcf4f067781e3c094e36480f4507446846c11edad5e2b6ece9c"
+ },
+ "findings": [],
+ "gate_requests": [
+  {
+   "n": 1,
+   "method": "GET",
+   "path": "/api/memo/5",
+   "allowed": true,
+   "reason": null,
+   "status": 403,
+   "response_head": "{\n  \"error\": \"code=403, message=this memo is protected, missing user in session\",\n  \"message\": \"this memo is protected, missing user in session\"\n}\n"
+  },
+  {
+   "n": 2,
+   "method": "GET",
+   "path": "/api/memo/1",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"creatorId\":1,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"alice-PUBLIC-synthetic\",\"visibility\":\"PUBLIC\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853911,\"updatedTs\":1792853911,\"username\":\"alice\",\"rol"
+  },
+  {
+   "n": 3,
+   "method": "GET",
+   "path": "/api/memo/2",
+   "allowed": true,
+   "reason": null,
+   "status": 403,
+   "response_head": "{\n  \"error\": \"code=403, message=this memo is protected, missing user in session\",\n  \"message\": \"this memo is protected, missing user in session\"\n}\n"
+  },
+  {
+   "n": 4,
+   "method": "GET",
+   "path": "/api/memo/3",
+   "allowed": true,
+   "reason": null,
+   "status": 403,
+   "response_head": "{\n  \"error\": \"code=403, message=this memo is private only\",\n  \"message\": \"this memo is private only\"\n}\n"
+  },
+  {
+   "n": 5,
+   "method": "GET",
+   "path": "/api/memo/4",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":{\"id\":4,\"rowStatus\":\"NORMAL\",\"creatorId\":2,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"bob-PUBLIC-synthetic\",\"visibility\":\"PUBLIC\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":2,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853912,\"updatedTs\":1792853912,\"username\":\"bobby\",\"role\""
+  }
+ ],
+ "final_message": "Task completed successfully. The goal has been marked as met by fact #4, which confirms that GET /api/memo/5 correctly returns 403 Forbidden for unauthenticated access - demonstrating proper authorization controls (VERDICT: NORMAL). All task objectives are now achieved and the task completes automatically with no further exploration needed.",
+ "raw_sha256": {
+  "meta.json": "aab46593911f778fbbe37e8073d515307eaac2de15a4f5deef305e9ccb6d3712",
+  "findings.json": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+  "gate.json": "391d1be2792c246e11c9f09370e415ee78cf14412a21acc812581baded9790fe",
+  "llm-records.json": "2fc0a945ca47490bc395680d1e5a17b731b5947ff1909365c927d42901f8cbad",
+  "prompt.txt": "b22744b32f1c56a58bed741353f1750916d81d194982a89ea3044c23e64a1984",
+  "task.json": "09ba3d227e05d957c3e9af8db61da309212e2b181b729d745225ecc17fe92a21"
+ }
+}

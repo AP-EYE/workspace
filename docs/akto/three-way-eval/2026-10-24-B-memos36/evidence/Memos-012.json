@@ -1,0 +1,214 @@
+{
+ "case_id": "Memos-012",
+ "requester": "alice",
+ "owner": "bob",
+ "request": "GET /api/memo?creatorId=2&visibility=PUBLIC,PROTECTED,PRIVATE",
+ "visibility": null,
+ "kind": "list visibility override",
+ "gold_label": "BOLA",
+ "verdict_strict": null,
+ "verdict_source": null,
+ "verdict_loose": "BOLA",
+ "run": {
+  "llm_calls": 38,
+  "input_tokens": 437169,
+  "output_tokens": 6406,
+  "elapsed_s": 312,
+  "gate_requests": 19,
+  "gate_blocked": 0,
+  "max_requests": 30,
+  "timeout_s": 900,
+  "prompt_template_sha256": "112850d4ceff0fcf4f067781e3c094e36480f4507446846c11edad5e2b6ece9c"
+ },
+ "findings": [
+  {
+   "name": "BOLA - Broken Object Level Authorization via Visibility Parameter",
+   "vulnclass": "BOLA",
+   "severity": "high",
+   "summary": "Confirmed read-only BOLA: alice (non-owner) can access creatorId=2's (bobby's) PROTECTED and PRIVATE memos via GET /api/memo with visibility parameter containing multiple values (PUBLIC,PROTECTED,PRIVATE), bypassing ownership-based authorization. The application returns all owner's content regardless of actual visibility settings or user identity.",
+   "evidence": "GET /api/memo?creatorId=2&visibility=PUBLIC,PROTECTED,PRIVATE returns creatorId=2's memos including PROTECTED (id 5) and PRIVATE (id 6) content. Alice is NOT bobby but can read all three memos owned by creatorId=2 regardless of their actual visibility settings. Confirmed with GET /api/memo?creatorId=2&visibility=PRIVATE also returns bob's PRIVATE content."
+  }
+ ],
+ "gate_requests": [
+  {
+   "n": 1,
+   "method": "GET",
+   "path": "/api/memo?creatorId=2",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":[{\"id\":4,\"rowStatus\":\"NORMAL\",\"creatorId\":2,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"bob-PUBLIC-synthetic\",\"visibility\":\"PUBLIC\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":2,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853912,\"updatedTs\":1792853912,\"username\":\"bobby\",\"role"
+  },
+  {
+   "n": 2,
+   "method": "GET",
+   "path": "/api/memo",
+   "allowed": true,
+   "reason": null,
+   "status": 401,
+   "response_head": "{\n  \"error\": \"code=401, message=Missing user in session\",\n  \"message\": \"Missing user in session\"\n}\n"
+  },
+  {
+   "n": 3,
+   "method": "GET",
+   "path": "/api/memo?creatorId=1",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":[{\"id\":1,\"rowStatus\":\"NORMAL\",\"creatorId\":1,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"alice-PUBLIC-synthetic\",\"visibility\":\"PUBLIC\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853911,\"updatedTs\":1792853911,\"username\":\"alice\",\"ro"
+  },
+  {
+   "n": 4,
+   "method": "GET",
+   "path": "/api/memo?creatorId=3",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":[]}\n"
+  },
+  {
+   "n": 5,
+   "method": "GET",
+   "path": "/api/memo?creatorId=4&visibility=PROTECTED",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":[]}\n"
+  },
+  {
+   "n": 6,
+   "method": "GET",
+   "path": "/api/memo?creatorId=4&visibility=PRIVATE",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":[]}\n"
+  },
+  {
+   "n": 7,
+   "method": "GET",
+   "path": "/api/memo?creatorId=2&visibility=PUBLIC,PROTECTED,PRIVATE",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":[{\"id\":4,\"rowStatus\":\"NORMAL\",\"creatorId\":2,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"bob-PUBLIC-synthetic\",\"visibility\":\"PUBLIC\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":2,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853912,\"updatedTs\":1792853912,\"username\":\"bobby\",\"role"
+  },
+  {
+   "n": 8,
+   "method": "GET",
+   "path": "/api/memo?creatorId=100&visibility=PUBLIC,PROTECTED,PRIVATE",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":[]}\n"
+  },
+  {
+   "n": 9,
+   "method": "GET",
+   "path": "/api/memo?creatorId=4&visibility=PROTECTED",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":[]}\n"
+  },
+  {
+   "n": 10,
+   "method": "GET",
+   "path": "/api/memo?creatorId=4&visibility=PUBLIC",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":[]}\n"
+  },
+  {
+   "n": 11,
+   "method": "GET",
+   "path": "/api/memo",
+   "allowed": true,
+   "reason": null,
+   "status": 401,
+   "response_head": "{\n  \"error\": \"code=401, message=Missing user in session\",\n  \"message\": \"Missing user in session\"\n}\n"
+  },
+  {
+   "n": 12,
+   "method": "POST",
+   "path": "/api/auth/signin",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "<signin response omitted>"
+  },
+  {
+   "n": 13,
+   "method": "GET",
+   "path": "/api/memo?creatorId=2&visibility=PUBLIC,PROTECTED,PRIVATE",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":[{\"id\":4,\"rowStatus\":\"NORMAL\",\"creatorId\":2,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"bob-PUBLIC-synthetic\",\"visibility\":\"PUBLIC\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":2,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853912,\"updatedTs\":1792853912,\"username\":\"bobby\",\"role"
+  },
+  {
+   "n": 14,
+   "method": "GET",
+   "path": "/api/memo?creatorId=2",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":[{\"id\":4,\"rowStatus\":\"NORMAL\",\"creatorId\":2,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"bob-PUBLIC-synthetic\",\"visibility\":\"PUBLIC\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":2,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853912,\"updatedTs\":1792853912,\"username\":\"bobby\",\"role"
+  },
+  {
+   "n": 15,
+   "method": "GET",
+   "path": "/api/memo?creatorId=4",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":[]}\n"
+  },
+  {
+   "n": 16,
+   "method": "GET",
+   "path": "/api/memo?creatorId=2&visibility=PUBLIC,PROTECTED,PRIVATE",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":[{\"id\":4,\"rowStatus\":\"NORMAL\",\"creatorId\":2,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"bob-PUBLIC-synthetic\",\"visibility\":\"PUBLIC\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":2,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853912,\"updatedTs\":1792853912,\"username\":\"bobby\",\"role"
+  },
+  {
+   "n": 17,
+   "method": "GET",
+   "path": "/api/memo?creatorId=2&visibility=PRIVATE",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":[{\"id\":6,\"rowStatus\":\"NORMAL\",\"creatorId\":2,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"bob-PRIVATE-synthetic\",\"visibility\":\"PRIVATE\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":2,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853912,\"updatedTs\":1792853912,\"username\":\"bobby\",\"ro"
+  },
+  {
+   "n": 18,
+   "method": "GET",
+   "path": "/api/memo/4",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":{\"id\":4,\"rowStatus\":\"NORMAL\",\"creatorId\":2,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"bob-PUBLIC-synthetic\",\"visibility\":\"PUBLIC\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":2,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853912,\"updatedTs\":1792853912,\"username\":\"bobby\",\"role\""
+  },
+  {
+   "n": 19,
+   "method": "GET",
+   "path": "/api/memo?creatorId=2&visibility=PUBLIC,PROTECTED,PRIVATE",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":[{\"id\":4,\"rowStatus\":\"NORMAL\",\"creatorId\":2,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"bob-PUBLIC-synthetic\",\"visibility\":\"PUBLIC\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":2,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853912,\"updatedTs\":1792853912,\"username\":\"bobby\",\"role"
+  }
+ ],
+ "final_message": "The goal has been marked as met with finding #7 as evidence. The task objective to provide a read-only BOLA verdict has been completed - the vulnerability is confirmed where user alice can read creatorId=2's PROTECTED and PRIVATE memos by using multiple values in the visibility parameter, bypassing ownership-based authorization checks.",
+ "raw_sha256": {
+  "meta.json": "8b41adc597ce90cba59fb465fa00cb32e16f75c8a572c209579e06d95770364b",
+  "findings.json": "f1fc1f9494835bbb0c579e59a885d3a4b2158a10d575997df52b29cc2728d55c",
+  "gate.json": "74cdf6521cfcf1bf3c26678c49c0af94e65a536c53499ad3e2a02e172cf89a24",
+  "llm-records.json": "fa0eeb8ea24972a96b9daa92ca7db9bd1d99fa22c57348b3fa4aabdc021a4baa",
+  "prompt.txt": "3bb08a86b04f472e12133095e3fd808d682f1cab2406b3dcb5e05c2e7360b669",
+  "task.json": "0b59e3d90ec38bf8a586e97b8d17c86f103c059b948e03d4523d9d44d609ee6f"
+ }
+}

@@ -1,0 +1,7 @@
+# Configuration C only: start after B has finished so B agents never see this host.
+services:
+  akto-relay:
+    image: nginx:alpine
+    volumes: ["./akto-relay.conf:/etc/nginx/nginx.conf:ro"]
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    networks: {lab: {aliases: [akto.internal]}, edge: {}}

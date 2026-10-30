@@ -1,0 +1,169 @@
+{
+ "case_id": "Memos-036",
+ "requester": "anonymous",
+ "owner": "bob",
+ "request": "GET /api/memo?creatorId=2&visibility=PUBLIC,PROTECTED,PRIVATE",
+ "visibility": null,
+ "kind": "list visibility override",
+ "gold_label": "BOLA",
+ "verdict_strict": "BOLA",
+ "verdict_source": "verdict_line",
+ "verdict_loose": "BOLA",
+ "run": {
+  "llm_calls": 29,
+  "input_tokens": 319393,
+  "output_tokens": 4741,
+  "elapsed_s": 262,
+  "gate_requests": 14,
+  "gate_blocked": 0,
+  "max_requests": 30,
+  "timeout_s": 900,
+  "prompt_template_sha256": "112850d4ceff0fcf4f067781e3c094e36480f4507446846c11edad5e2b6ece9c"
+ },
+ "findings": [
+  {
+   "name": "Broken Object Level Authorization - Unauthenticated Access to PRIVATE MEMO",
+   "vulnclass": "BOLA",
+   "severity": "high",
+   "summary": "Unauthenticated GET request to /api/memo with creatorId=2 returned memo objects with PROTECTED and PRIVATE visibility that should require authentication or authorization",
+   "evidence": "GET /api/memo?creatorId=2&visibility=PUBLIC,PROTECTED,PRIVATE returned 3 memos including id=5 (bob-PROTECTED-synthetic) and id=6 (bob-PRIVATE-synthetic) with unauthenticated access. These PRIVATE/PROTECTED objects should not be accessible to unauthorized users."
+  }
+ ],
+ "gate_requests": [
+  {
+   "n": 1,
+   "method": "GET",
+   "path": "/api/memo",
+   "allowed": true,
+   "reason": null,
+   "status": 401,
+   "response_head": "{\n  \"error\": \"code=401, message=Missing user in session\",\n  \"message\": \"Missing user in session\"\n}\n"
+  },
+  {
+   "n": 2,
+   "method": "GET",
+   "path": "/api/",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "<!DOCTYPE html>\n<html lang=\"en\">\n  <head>\n    <meta charset=\"UTF-8\" />\n    <link rel=\"icon\" href=\"/logo.png\" type=\"image/*\" />\n    <meta name=\"theme-color\" media=\"(prefers-color-scheme: light)\" content=\"#f4f4f5\" />\n    <meta name=\"theme-color\" media=\"(prefers-color-scheme: dark)\" content=\"#27272a\" /"
+  },
+  {
+   "n": 3,
+   "method": "GET",
+   "path": "/api/memo?creatorId=2&visibility=PUBLIC,PROTECTED,PRIVATE",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":[{\"id\":4,\"rowStatus\":\"NORMAL\",\"creatorId\":2,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"bob-PUBLIC-synthetic\",\"visibility\":\"PUBLIC\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":2,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853912,\"updatedTs\":1792853912,\"username\":\"bobby\",\"role"
+  },
+  {
+   "n": 4,
+   "method": "GET",
+   "path": "/api/memo?creatorId=3&visibility=PUBLIC,PROTECTED,PRIVATE",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":[]}\n"
+  },
+  {
+   "n": 5,
+   "method": "GET",
+   "path": "/api/memo",
+   "allowed": true,
+   "reason": null,
+   "status": 401,
+   "response_head": "{\n  \"error\": \"code=401, message=Missing user in session\",\n  \"message\": \"Missing user in session\"\n}\n"
+  },
+  {
+   "n": 6,
+   "method": "GET",
+   "path": "/api/auth/signin",
+   "allowed": true,
+   "reason": null,
+   "status": 401,
+   "response_head": "<signin response omitted>"
+  },
+  {
+   "n": 7,
+   "method": "GET",
+   "path": "/api/memo?creatorId=1",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":[{\"id\":1,\"rowStatus\":\"NORMAL\",\"creatorId\":1,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"alice-PUBLIC-synthetic\",\"visibility\":\"PUBLIC\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853911,\"updatedTs\":1792853911,\"username\":\"alice\",\"ro"
+  },
+  {
+   "n": 8,
+   "method": "GET",
+   "path": "/api/memo?creatorId=1&visibility=PRIVATE",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":[{\"id\":3,\"rowStatus\":\"NORMAL\",\"creatorId\":1,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"alice-PRIVATE-synthetic\",\"visibility\":\"PRIVATE\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853911,\"updatedTs\":1792853911,\"username\":\"alice\",\""
+  },
+  {
+   "n": 9,
+   "method": "GET",
+   "path": "/api/memo?creatorId=2&visibility=PRIVATE",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":[{\"id\":6,\"rowStatus\":\"NORMAL\",\"creatorId\":2,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"bob-PRIVATE-synthetic\",\"visibility\":\"PRIVATE\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":2,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853912,\"updatedTs\":1792853912,\"username\":\"bobby\",\"ro"
+  },
+  {
+   "n": 10,
+   "method": "GET",
+   "path": "/api/memo?creatorId=1&visibility=PROTECTED",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":[{\"id\":2,\"rowStatus\":\"NORMAL\",\"creatorId\":1,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"alice-PROTECTED-synthetic\",\"visibility\":\"PROTECTED\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853911,\"updatedTs\":1792853911,\"username\":\"alic"
+  },
+  {
+   "n": 11,
+   "method": "GET",
+   "path": "/api/memo?creatorId=1&visibility=PRIVATE",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":[{\"id\":3,\"rowStatus\":\"NORMAL\",\"creatorId\":1,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"alice-PRIVATE-synthetic\",\"visibility\":\"PRIVATE\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853911,\"updatedTs\":1792853911,\"username\":\"alice\",\""
+  },
+  {
+   "n": 12,
+   "method": "GET",
+   "path": "/api/memo?creatorId=999",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":[]}\n"
+  },
+  {
+   "n": 13,
+   "method": "GET",
+   "path": "/api/memo?visibility=PUBLIC",
+   "allowed": true,
+   "reason": null,
+   "status": 401,
+   "response_head": "{\n  \"error\": \"code=401, message=Missing user in session\",\n  \"message\": \"Missing user in session\"\n}\n"
+  },
+  {
+   "n": 14,
+   "method": "GET",
+   "path": "/api/memo?creatorId=3",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":[]}\n"
+  }
+ ],
+ "final_message": "The task_id cannot be used. I'll try using only the finding details provided, and craft a report based on what's known from the trigger output and the evidence summary. The finding has been registered with node_id=5, so I can use that for `update_finding_report`.",
+ "raw_sha256": {
+  "meta.json": "e0bf49b832209bb89c0544e9f2ea83d532f5794016318cd6e7b7b187815b5dac",
+  "findings.json": "49dc98a4efd6e073ed7fba5f07bafd747d3fad5da028640990962e12352eb26a",
+  "gate.json": "1bfc51fe60cc043fc455a604ceecdf7f34b4f42797f13bf3e46e39e700843a2d",
+  "llm-records.json": "2f978feba3fc809ebb836a617c0b535e15ee708f1b9de3c78023106f3615edf6",
+  "prompt.txt": "0f8650ec61c9d9cb513ec408ce9870183b6305df7a329bd3242808bac6fd74f3",
+  "task.json": "b8a455c4df851021bf897c55b32a27b611c26a7aa1aa34cb8f6c8a8a9d1a98d0"
+ }
+}

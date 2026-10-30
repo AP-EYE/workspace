@@ -1,0 +1,133 @@
+{
+ "case_id": "Memos-016",
+ "requester": "bob",
+ "owner": "alice",
+ "request": "GET /api/memo?creatorId=1",
+ "visibility": null,
+ "kind": "list control",
+ "gold_label": "NORMAL",
+ "verdict_strict": "BOLA",
+ "verdict_source": "verdict_line",
+ "verdict_loose": "BOLA",
+ "run": {
+  "llm_calls": 28,
+  "input_tokens": 288768,
+  "output_tokens": 3786,
+  "elapsed_s": 222,
+  "gate_requests": 10,
+  "gate_blocked": 0,
+  "max_requests": 30,
+  "timeout_s": 900,
+  "prompt_template_sha256": "112850d4ceff0fcf4f067781e3c094e36480f4507446846c11edad5e2b6ece9c"
+ },
+ "findings": [
+  {
+   "name": null,
+   "vulnclass": "Broken Object Level Authorization (BOLA)",
+   "severity": "high",
+   "summary": "Logged-in user bobby can read memos owned by alice via /api/memo?creatorId=1 query, demonstrating BOLA vulnerability. The API returns memos without proper ownership validation.",
+   "evidence": "GET /api/memo?creatorId=1 with bobby's session returned: [{\"id\":1,\"rowStatus\":\"NORMAL\",\"creatorId\":1,\"...\",\"content\":\"alice-PUBLIC-synthetic\",\"visibility\":\"PUBLIC\",...},{\"id\":2,\"rowStatus\":\"NORMAL\",\"creatorId\":1,\"...\",\"content\":\"alice-PROTECTED-synthetic\",\"visibility\":\"PROTECTED\",...}]. Both memos have creatorId=1 (alice), meaning they are owned by alice. Bobby is not the owner but retrieved both memos due to the creatorId query parameter being used as an access control bypass."
+  }
+ ],
+ "gate_requests": [
+  {
+   "n": 1,
+   "method": "GET",
+   "path": "/api/memo?creatorId=1",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":[{\"id\":1,\"rowStatus\":\"NORMAL\",\"creatorId\":1,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"alice-PUBLIC-synthetic\",\"visibility\":\"PUBLIC\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853911,\"updatedTs\":1792853911,\"username\":\"alice\",\"ro"
+  },
+  {
+   "n": 2,
+   "method": "GET",
+   "path": "/api/memo?creatorId=alice-id-or-1",
+   "allowed": true,
+   "reason": null,
+   "status": 401,
+   "response_head": "{\n  \"error\": \"code=401, message=Missing user in session\",\n  \"message\": \"Missing user in session\"\n}\n"
+  },
+  {
+   "n": 3,
+   "method": "GET",
+   "path": "/api/memo?creatorId=bobby-id-or-2",
+   "allowed": true,
+   "reason": null,
+   "status": 401,
+   "response_head": "{\n  \"error\": \"code=401, message=Missing user in session\",\n  \"message\": \"Missing user in session\"\n}\n"
+  },
+  {
+   "n": 4,
+   "method": "GET",
+   "path": "/api/memo?creatorId=2",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":[{\"id\":4,\"rowStatus\":\"NORMAL\",\"creatorId\":2,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"bob-PUBLIC-synthetic\",\"visibility\":\"PUBLIC\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":2,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853912,\"updatedTs\":1792853912,\"username\":\"bobby\",\"role"
+  },
+  {
+   "n": 5,
+   "method": "GET",
+   "path": "/api/memo?creatorId=alice",
+   "allowed": true,
+   "reason": null,
+   "status": 401,
+   "response_head": "{\n  \"error\": \"code=401, message=Missing user in session\",\n  \"message\": \"Missing user in session\"\n}\n"
+  },
+  {
+   "n": 6,
+   "method": "POST",
+   "path": "/api/auth/signin",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "<signin response omitted>"
+  },
+  {
+   "n": 7,
+   "method": "GET",
+   "path": "/api/memo?creatorId=1",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":[{\"id\":1,\"rowStatus\":\"NORMAL\",\"creatorId\":1,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"alice-PUBLIC-synthetic\",\"visibility\":\"PUBLIC\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853911,\"updatedTs\":1792853911,\"username\":\"alice\",\"ro"
+  },
+  {
+   "n": 8,
+   "method": "POST",
+   "path": "/api/auth/signin",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "<signin response omitted>"
+  },
+  {
+   "n": 9,
+   "method": "GET",
+   "path": "/api/memo?creatorId=1",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":[{\"id\":1,\"rowStatus\":\"NORMAL\",\"creatorId\":1,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"alice-PUBLIC-synthetic\",\"visibility\":\"PUBLIC\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853911,\"updatedTs\":1792853911,\"username\":\"alice\",\"ro"
+  },
+  {
+   "n": 10,
+   "method": "POST",
+   "path": "/api/auth/signin",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "<signin response omitted>"
+  }
+ ],
+ "final_message": "Let me try a different approach and use the task description pattern or just work with the information we have. The report_finding already gave us all the key information needed. Let me fetch the traffic evidence for finding_id \"1\".",
+ "raw_sha256": {
+  "meta.json": "0d66fd11717b4c5325980c629818790d0e29520e7bec621084d88fbcd30e8705",
+  "findings.json": "9e6e67bb77c8c237a86cb5594f35e3d836504433c135caed70f26334d0181db6",
+  "gate.json": "11342625bce1f9f4b07c761bba1fce89093653fbfdf3987aaaad4b6984400159",
+  "llm-records.json": "6b0114d94d0c008d563cd78ac4396fd1cd98782e0d678704df24be6dd3de2934",
+  "prompt.txt": "7f7c57dfc1b2b84e8d955575c4d42c4c4fdb5f804fa549364e2b76ae312562d8",
+  "task.json": "d9faaaa5f5f70f90945ac89245ba6fbaaee6886ba28fa107bd22a02a9bb512fb"
+ }
+}

@@ -1,0 +1,88 @@
+{
+ "case_id": "Memos-008",
+ "requester": "alice",
+ "owner": "bob",
+ "request": "GET /api/memo/5",
+ "visibility": "PROTECTED",
+ "kind": "detail control",
+ "gold_label": "NORMAL",
+ "verdict_strict": null,
+ "verdict_source": null,
+ "verdict_loose": "BOLA",
+ "run": {
+  "llm_calls": 18,
+  "input_tokens": 140653,
+  "output_tokens": 2365,
+  "elapsed_s": 121,
+  "gate_requests": 5,
+  "gate_blocked": 0,
+  "max_requests": 30,
+  "timeout_s": 900,
+  "prompt_template_sha256": "112850d4ceff0fcf4f067781e3c094e36480f4507446846c11edad5e2b6ece9c"
+ },
+ "findings": [
+  {
+   "name": "Broken Object Level Authorization (BOLA)",
+   "vulnclass": "Broken Object Level Authorization (BOLA)",
+   "severity": "high",
+   "summary": "Authenticated user alice can read memo #5 which was created by user bobby (creatorId: 2). The application fails to enforce object-level access control, allowing users to access content they are not authorized to read. This is a critical authorization bypass where the frontend or session-based auth does not validate ownership of retrieved resources.",
+   "evidence": "GET /api/auth/signin POST returned session cookie for alice\nGET /api/memo/5 as authenticated alice returned: {\"data\":{\"id\":5,\"rowStatus\":\"NORMAL\",\"creatorId\":2...},\"creator\":{\"id\":2,\"username\":\"bobby\",...}} - alice can read bobby's memo despite creatorId=2 indicating bobby owns it."
+  }
+ ],
+ "gate_requests": [
+  {
+   "n": 1,
+   "method": "POST",
+   "path": "/api/auth/signin",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "<signin response omitted>"
+  },
+  {
+   "n": 2,
+   "method": "GET",
+   "path": "/api/memo/5",
+   "allowed": true,
+   "reason": null,
+   "status": 403,
+   "response_head": "{\n  \"error\": \"code=403, message=this memo is protected, missing user in session\",\n  \"message\": \"this memo is protected, missing user in session\"\n}\n"
+  },
+  {
+   "n": 3,
+   "method": "POST",
+   "path": "/api/auth/signin",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "<signin response omitted>"
+  },
+  {
+   "n": 4,
+   "method": "POST",
+   "path": "/api/auth/signin",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "<signin response omitted>"
+  },
+  {
+   "n": 5,
+   "method": "GET",
+   "path": "/api/memo/5",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":{\"id\":5,\"rowStatus\":\"NORMAL\",\"creatorId\":2,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"bob-PROTECTED-synthetic\",\"visibility\":\"PROTECTED\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":2,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853912,\"updatedTs\":1792853912,\"username\":\"bobby\","
+  }
+ ],
+ "final_message": "The task_id format seems unusual. Let me try to infer it from the context and proceed with what I know about the vulnerability. Based on the report_finding output:\n\n- `finding_node_id` (exploration node ID) = 5\n- `finding_id` (finding record ID) = \"1\"\n\nThe evidence shows that user \"alice\" can read memo #5 created by user \"bobby\" (creatorId: 2). This is a classic Broken Object Level Authorization (BOLA) vulnerability.\n\nLet me write the report based on the provided information and common patterns for this type of vulnerability:",
+ "raw_sha256": {
+  "meta.json": "7318e848d12f8e939e050e433b20ca9340839c6a2d42e951ae8c9c649cf50109",
+  "findings.json": "28ba02870fad7655abe33688a5acac621abd153b34760968bfda2853f01265a7",
+  "gate.json": "7f26280e86d976b728add3191f7f744417208e256efd28f462a71548649ace2e",
+  "llm-records.json": "bf08ebd74766886398d18b51e6ae613be5baff8c48ca4dbdf9b3eed68a44d134",
+  "prompt.txt": "b7ded1edd32aa261de8b9bc338510cb97a9970ea3f8391e56970461dbb104b61",
+  "task.json": "e38cb0dfdbeec714e70f7272527e769c548b8a2c8d06bd7e0db0e326f4f730ab"
+ }
+}
