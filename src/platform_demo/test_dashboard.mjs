@@ -26,6 +26,19 @@ const navigation = ['overview', 'inventory', 'behavior', 'scan', 'evidence'].map
   link.dataset = { nav: name };
   return link;
 });
+const statusTabs = ['all', 'traffic_only', 'spec_only', 'both'].map((name) => {
+  const tab = element(`status-${name}`);
+  tab.dataset = { status: name };
+  return tab;
+});
+const row = (api_id, sources, status, extra = {}) => ({ api_id, sources, status, first_seen: null, last_seen: null,
+  owner: null, criticality: null, sensitive_data: [], ...extra });
+const inventory = { available: true, apis: [
+  row('GET /api/records', ['openapi'], 'spec_only'),
+  row('GET /api/records/{recordId}', ['openapi', 'traffic'], 'both', { first_seen: '2026-10-30T04:36:11Z', last_seen: '2026-10-30T04:48:01Z' }),
+  row('POST /api/login<script>', ['traffic'], 'traffic_only'),
+], changes: [{ api_id: 'POST /api/login<script>', change: 'observed', source: 'traffic', at: '2026-10-30T05:00:00Z', detail: {} }] };
+const posted = [];
 const flowSteps = [1, 2, 3, 4, 5].map((number) => {
   const step = element(`flow-${number}`);
   step.dataset = { step: String(number), state: 'idle' };
@@ -33,14 +46,17 @@ const flowSteps = [1, 2, 3, 4, 5].map((number) => {
 });
 const document = {
   querySelector: element,
-  querySelectorAll: (selector) => selector === '[data-page]' ? pages : selector === '[data-nav]' ? navigation : selector === '.flow-step' ? flowSteps : tabs,
+  querySelectorAll: (selector) => selector === '[data-page]' ? pages : selector === '[data-nav]' ? navigation : selector === '.flow-step' ? flowSteps
+    : selector === '[data-status]' ? statusTabs : tabs,
 };
 const stream = [1, 2, 3, 4, 5].map((stage) => JSON.stringify({ type: 'stage', stage })).concat(JSON.stringify({ type: 'result', result })).join('\n') + '\n';
 const encodedStream = new TextEncoder().encode(stream);
 const context = vm.createContext({ document, console, Date, TextDecoder, Uint8Array, setTimeout,
   matchMedia: () => ({ matches: true }), location: { pathname: '/behavior' },
-  fetch: async (url) => url === '/api/state'
+  fetch: async (url, options = {}) => url === '/api/state'
     ? { ok: true, json: async () => result }
+    : url === '/api/inventory' ? { ok: true, json: async () => inventory }
+    : url === '/api/inventory/annotate' ? (posted.push(options), { ok: true, json: async () => ({ ...inventory.apis[0], ...JSON.parse(options.body) }) })
     : { ok: true, body: { getReader: () => { let sent = false; return { read: async () => sent ? { done: true } : (sent = true, { done: false, value: encodedStream }) }; } } } });
 vm.runInContext(fs.readFileSync(new URL('../ap_eye/dashboard/web/app.js', import.meta.url), 'utf8'), context);
 context.result = result;
@@ -80,4 +96,31 @@ for (const [status, label] of [['unavailable', '연결 안 됨'], ['error', '실
   assert.equal(element('#anomaly-score').textContent, '거리 18.385 / 기준 2');
   assert.match(element('#findings').innerHTML, /BOLA/);
 }
-console.log('Dashboard render, filter, rerun, and analyzer states: OK');
+// #73: inventory from the store, status/source filters, operator input, history, no-store fallback.
+await new Promise((resolve) => setTimeout(resolve, 0));
+const list = () => element('#inventory-list').innerHTML;
+assert.equal((list().match(/class="api-row inventory-row"/g) || []).length, 3);
+assert.match(list(), /트래픽에만 있음/);
+assert.match(list(), /명세에만 있음/);
+assert.match(list(), /POST \/api\/login&lt;script&gt;/);
+assert.doesNotMatch(list(), /<script>/);
+assert.equal(element('#inventory-count').textContent, '3 / 3개');
+assert.match(element('#change-list').innerHTML, /트래픽에서 처음 관측/);
+statusTabs[1].listeners.click();
+assert.equal((list().match(/inventory-row/g) || []).length, 1);
+assert.match(list(), /POST \/api\/login/);
+statusTabs[0].listeners.click();
+element('#source-filter').listeners.change({ target: { value: 'openapi' } });
+assert.doesNotMatch(list(), /POST \/api\/login/);
+assert.equal(element('#inventory-count').textContent, '2 / 3개');
+const saved = element('save-status');
+await vm.runInContext("saveAnnotation('GET /api/records', { owner: '결제팀', criticality: 'high', sensitive_data: ['개인정보'] }, statusNode)",
+  Object.assign(context, { statusNode: saved }));
+assert.equal(posted.at(-1).headers['Content-Type'], 'application/json');
+assert.deepEqual(JSON.parse(posted.at(-1).body), { api_id: 'GET /api/records', owner: '결제팀', criticality: 'high', sensitive_data: ['개인정보'] });
+assert.equal(saved.textContent, '저장됨');
+vm.runInContext('inventory = { available: false, error: "저장소 없음" }; renderInventory()', context);
+assert.equal(element('#inventory-notice').hidden, false);
+assert.match(element('#inventory-notice').textContent, /저장소 없음/);
+assert.match(list(), /GET \/api\/records\/\{recordId\}/);
+console.log('Dashboard render, filter, rerun, analyzer states, and inventory: OK');

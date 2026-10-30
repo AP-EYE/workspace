@@ -151,7 +151,10 @@ class VersionAndDemoTests(unittest.TestCase):
 
     def test_demo_inventory_is_unchanged(self) -> None:
         inventory = endpoint_inventory(load(DEMO, "openapi.json"), load(DEMO, "traffic.json"))
-        self.assertEqual(inventory, [{"api_id": "GET /api/records/{recordId}", "source": ["openapi", "traffic"], "observed": True}])
+        self.assertEqual(inventory, [  # #73에서 호출되지 않는 GET /api/records를 데모 명세에 더했다
+            {"api_id": "GET /api/records", "source": ["openapi"], "observed": False},
+            {"api_id": "GET /api/records/{recordId}", "source": ["openapi", "traffic"], "observed": True},
+        ])
 
 
 @unittest.skipUnless(database_up(), f"PostgreSQL not reachable at {DSN}; run docker compose up -d --wait in src/")

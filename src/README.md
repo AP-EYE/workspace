@@ -56,6 +56,7 @@ src/platform_demo/            데모 = 플랫폼을 쓰는 예시 설정
 | `sources` | 발견 출처 목록 (`TEXT[]`): `openapi`, `traffic` |
 | `first_seen`, `last_seen` | 트래픽 관측 시각 (`TIMESTAMPTZ`). 시간대가 있는 ISO 8601만 받고, 읽을 때 UTC(`...Z`) 문자열로 돌려준다. 명세에만 있으면 비어 있다 |
 | `status` | 대조 결과(#71): `spec_only`, `traffic_only`, `both`. 대조할 때마다 `sources`로 다시 매긴다 |
+| `owner`, `criticality`, `sensitive_data` | 운영자 입력(#73): 소유자, 중요도(`high`, `medium`, `low`), 민감 데이터 종류 목록. 수집·대조는 건드리지 않는다 |
 
 같은 `api_id`를 다시 넣으면 행을 새로 만들지 않고 출처를 합치고 관측 시각만 넓힌다. 이 처리는 SQL 한 문장(`INSERT ... ON CONFLICT`)이라 수집기 여러 개가 동시에 써도 값이 유실되지 않는다.
 
@@ -166,6 +167,18 @@ result = record_traffic(conn, events)   # 명세는 import_spec(#68)으로 먼�
 - `removed`된 API는 `openapi` 출처를 뺀다. 트래픽에서도 본 API는 `traffic_only`로 남고, 명세에만 있던 API는 행을 지운다(이력은 남음)
 - `mark_gone(conn)`이 사라짐을 남긴다. 기준은 `AP_EYE_GONE_AFTER_DAYS`(기본 30일)이고 인자 `after_days`로도 줄 수 있다. 한 번 남긴 뒤 다시 관측됐다가 또 끊기면 새로 남긴다
 - 다시 관측된 것(사라짐 뒤 재등장)은 따로 남기지 않는다. `last_seen`이 갱신되는 것으로 알 수 있다
+
+## 인벤토리 화면 (#73)
+
+`npm run dev`의 "API 인벤토리" 화면이 저장소를 읽는다. 화면 예시: [`docs/research/assets/2026-10-30-inventory-ui.png`](../docs/research/assets/2026-10-30-inventory-ui.png)
+
+- 시작할 때 `serve_dashboard.py`가 데모 명세와 게이트웨이 로그(`.runtime/gateway/access.log`, 있으면)를 저장소에 넣는다. 저장소는 `AP_EYE_DATABASE_URL`, 없으면 compose의 개발 DB다
+- 목록을 대조 결과(`트래픽에만 있음`, `명세에만 있음`, `명세 + 트래픽`)와 출처로 거른다. 아래에 최근 이력 50건을 보여준다
+- API마다 소유자, 중요도, 민감 데이터 종류(쉼표로 구분)를 입력해 저장한다. 빈 값으로 저장하면 지운다
+- 저장소에 연결하지 못하면 빈 목록 대신 그 사실을 알리고 데모 실행의 API 목록을 보여준다. 연결은 5초 안에 포기한다
+- 서버 API: `GET /api/inventory`(목록과 이력), `POST /api/inventory/annotate`(운영자 입력). 쓰기는 `Content-Type: application/json`만 받는다. 다른 사이트가 사용자의 브라우저로 JSON을 보내려면 CORS 사전 요청이 필요한데, 이 서버는 답하지 않으므로 막힌다
+- 데모 명세에 호출되지 않는 `GET /api/records`를 넣어 `명세에만 있음`을 볼 수 있게 했다
+- 운영자 입력의 변경 이력(누가 언제 바꿨는지)은 아직 남기지 않는다
 
 ## 파일명 규칙
 
