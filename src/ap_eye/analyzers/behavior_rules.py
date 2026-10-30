@@ -309,7 +309,7 @@ def evaluate(observed: dict, profile: dict) -> dict:
                                   ids_complete=ids_complete)
     except UndefinedDerivedMetric:
         return {**common, "status": "insufficient_data", "alert": None,
-                "reason": "observed window lacks required legacy-rule metrics", "signals": {}}
+                "reason": "observed window lacks required rule metrics", "signals": {}}
     signals = {}
     alert = False
     for name, rule in profile["rules_config"]["rules"].items():
@@ -349,4 +349,6 @@ def run_replay(events: list[dict], *, api_id: str, actor: str, normal_starts: li
               for start in normal_starts]
     profile = calibrate(normal, api_id=api_id, actor=actor, duration_seconds=duration_seconds, config=rules_config)
     observed = aggregate_window(events, api_id, actor, observed_start, duration_seconds, config=rules_config)
-    return evaluate(observed, profile)
+    return {**evaluate(observed, profile),
+            "normal_request_counts": [window["requests"] for window in normal],
+            "observed": {"requests": observed["requests"], "distinct_ids": observed["distinct_ids"]}}

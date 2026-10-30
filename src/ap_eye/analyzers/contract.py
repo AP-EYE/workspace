@@ -4,7 +4,7 @@ Every traffic analyzer receives the same input and returns the same result shape
 organization can plug in its own model next to the built-in baseline analyzer. The result
 is an anomaly *signal* only. It never establishes an authorization flaw (BOLA).
 
-Legacy vector input (``AnalyzerInput``)
+Vector input (``AnalyzerInput``), for explicit organization ML adapters
     api_id            str            API the windows belong to, e.g. "GET /api/records/{recordId}"
     features          list[str]      feature names, same order as every window
     baseline_windows  list[list[n]]  normal-period windows (one row per window)
@@ -52,7 +52,7 @@ class AnalyzerUnavailable(Exception):
 
 
 def build_input(traffic: dict) -> dict:
-    """Convert the traffic fixture into the common analyzer input."""
+    """Convert numeric traffic windows into a vector analyzer input."""
     return {
         "api_id": traffic["route"],
         "features": list(traffic["features"]),

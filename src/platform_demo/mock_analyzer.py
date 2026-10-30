@@ -20,7 +20,8 @@ import os
 from pathlib import Path
 
 import _path  # noqa: F401  (adds src/ to the import path)
-from ap_eye.analyzers import Analyzer, AnalyzerUnavailable, make_result
+from ap_eye.analyzers import Analyzer, AnalyzerUnavailable, make_result, run_analyzer
+from ap_eye.analyzers.behavior_rules import aggregate_window
 
 NAME = "mock-iforest"
 VERSION = "0.1.0"
@@ -62,3 +63,21 @@ def _predict(data: dict) -> dict:
 
 
 MOCK_ANALYZER = Analyzer(NAME, VERSION, _predict)
+
+
+def event_vector(data: dict) -> dict:
+    """Project replayed API/actor windows to the two numeric ML features."""
+    scope = (data["events"], data["api_id"], data["actor"])
+    windows = [aggregate_window(*scope, start) for start in data["normal_starts"]]
+    observed = aggregate_window(*scope, data["observed_start"])
+    features = ["requests_per_window", "distinct_record_ids_per_window"]
+    return {"api_id": data["api_id"], "features": features,
+            "baseline_windows": [[w["requests"], w["distinct_ids"]] for w in windows],
+            "observed_window": [observed["requests"], observed["distinct_ids"]]}
+
+
+def _predict_events(data: dict) -> dict:
+    return run_analyzer(MOCK_ANALYZER, event_vector(data))
+
+
+EVENT_MOCK_ANALYZER = Analyzer(NAME, VERSION, _predict_events)

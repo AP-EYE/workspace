@@ -1,6 +1,22 @@
 # 기본 분석기 JSON 규칙 설정
 
-정규화된 HTTP 이벤트가 들어오면 `pipeline.analyze_behavior`의 기본 분석기 `baseline-rules`가 같은 `api_id`·`actor`·시간 구간을 묶어 **트래픽 이상 징후**를 표시한다. **BOLA 인가 판정이 아니다.** 기존 합성 데모의 벡터 입력과 `baseline-1nn`은 호환을 위해 그대로 유지한다. 실트래픽 수집·운영 대시보드·정확도 평가는 후속 작업이다.
+정규화된 HTTP 이벤트가 들어오면 `pipeline.analyze_behavior`의 기본 분석기 `baseline-rules`가 같은 `api_id`·`actor`·시간 구간을 묶어 **트래픽 이상 징후**를 표시한다. **BOLA 인가 판정이 아니다.** 합성 데모도 정규화된 이벤트 재생 입력으로 이 규칙을 평가한다. 레거시 `baseline-1nn`은 제거했다. 실트래픽 수집·운영 대시보드·정확도 평가는 후속 작업이다.
+
+## 코드 구조
+
+분석기는 입력 계약, 분석 로직, JSON 설정 검증을 나눠 둔다. `pipeline.py`는 정규화 이벤트를 `baseline-rules`에 보낸다. 벡터 기반 조직 ML 예시는 데모에서 이벤트를 숫자 특징으로 변환해 별도 분석기에 전달한다.
+
+| 파일 | 역할 |
+|---|---|
+| `contract.py` | 분석기 공통 입력·결과 형식, 입력 검증, 결과 계약 검사, 예외를 `error` 결과로 바꾸는 실행 래퍼를 제공한다. |
+| `baseline.py` | `DEFAULT_ANALYZER`(`baseline-rules`)를 등록하고 `behavior_rules.py`의 재생·평가 함수를 호출한다. |
+| `behavior_rules.py` | HTTP 이벤트를 구간별 숫자 지표로 집계하고, 정상 구간에서 경계를 보정한 뒤 `rules.json` 조건을 평가한다. `run_replay()`는 이 과정을 오프라인으로 이어 실행한다. |
+| `rule_config.py` | `rules.json`을 읽고 지표·연산자·규칙 구조를 검증한다. JSON 안의 문자열을 Python 코드로 실행하지 않는다. |
+| `rules.json` | 기본 구간 크기, 이벤트 집계 변수, 경계, 알림 규칙을 담는 설정 파일이다. |
+| `__init__.py` | 다른 모듈이 분석기·입력 생성기·공통 실행 함수를 가져다 쓸 수 있도록 공개 API를 모아 내보낸다. |
+| `../pipeline.py` | 정규화된 이벤트 입력을 기본 규칙 분석기에 전달한다. 벡터 입력에는 자동 대체 분석기가 없다. |
+
+흐름은 **이벤트 → `contract.py` 입력 검증 → `baseline.py` 분석기 선택 → `behavior_rules.py` 집계·보정·규칙 평가 → 공통 결과 계약** 순서다. 설정은 `rule_config.py`가 불러와 평가 전에 검증한다. 회귀 테스트는 `../tests/test_analyzers.py`(공통 계약), `../tests/test_behavior_rules.py`(집계·규칙), `../tests/test_default_analyzer.py`(기본 분석기와 파이프라인 연결)에 나뉘어 있다.
 
 ## `rules.json` 설정 따라하기
 
@@ -155,6 +171,6 @@ npm test                                               # 플랫폼 테스트 자
 
 ## 플랫폼 연결
 
-수집·마스킹된 이벤트를 `build_event_input(events, api_id=..., actor=..., normal_starts=..., observed_start=...)`로 묶어 `pipeline.analyze_behavior(input)`에 넘기면 `DEFAULT_ANALYZER`가 `rules.json`을 읽고 결과 계약의 `status`·`score`·`anomalous`·`detail.signals`를 반환한다. `score`는 주 알림 여부를 뜻하는 0/1이지 1-NN 거리 점수가 아니다. 정상 구간 부족·객체 ID 누락은 `unavailable`/`anomalous=null`로 남겨 정상으로 오해하지 않는다. 원시 객체 ID는 근거 결과에 포함하지 않는다.
+수집·마스킹된 이벤트를 `build_event_input(events, api_id=..., actor=..., normal_starts=..., observed_start=...)`로 묶어 `pipeline.analyze_behavior(input)`에 넘기면 `DEFAULT_ANALYZER`가 `rules.json`을 읽고 결과 계약의 `status`·`score`·`anomalous`·`detail.signals`를 반환한다. `score`는 주 알림 여부를 뜻하는 0/1이다. 정상 구간 부족·객체 ID 누락은 `unavailable`/`anomalous=null`로 남겨 정상으로 오해하지 않는다. 원시 객체 ID는 근거 결과에 포함하지 않는다.
 
-`normal_starts`는 수집/저장 경로에서 이미 정상으로 분류되고 관측 시점보다 이전인 구간이어야 한다. 이 코드는 정상 구간의 신뢰성을 자동 확인하거나 수집기를 구현하지 않는다. `pipeline.run()`의 로컬 능동 검사·보고서는 여전히 데모 경로이므로 이벤트 입력으로 자동 실행하지 않는다. 기존 1-NN 및 벡터 기반 조직 ML 분석기는 `http-events-v1` 입력을 바로 소비할 수 없으며, 조직 ML 연결 시 공통 특징 변환 어댑터가 필요하다. 관리자 웹 설정·이력/권한도 아직 없다.
+`normal_starts`는 수집/저장 경로에서 이미 정상으로 분류되고 관측 시점보다 이전인 구간이어야 한다. 이 코드는 정상 구간의 신뢰성을 자동 확인하거나 수집기를 구현하지 않는다. 데모의 `pipeline.run()`은 합성 이벤트 재생을 입력으로 규칙을 평가하지만, 수집기에서 들어오는 실시간 이벤트를 자동 연결한 것은 아니다. 데모의 `mock-iforest`는 `platform_demo/mock_analyzer.py`에서 이벤트를 벡터로 바꿔 실행한다. 다른 벡터 기반 조직 ML에도 같은 유형의 어댑터가 필요하다. 관리자 웹 설정·이력/권한도 아직 없다.
