@@ -1,0 +1,73 @@
+/* 운영 화면(#80) 밝은 테마. 합성 데모의 어두운 화면과 한눈에 구분되게 한다 */
+:root {
+  --bg: #f2f4f7; --card: #fff; --line: #e1e5eb; --text: #1f2633; --sub: #677184; --faint: #9aa3b2;
+  --bar: #1d2940; --bar-text: #c9d2e3; --accent: #3a5bd9; --red: #d6363b; --teal: #0b8a8f; --gray: #6b7280;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.5 "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif; }
+code { font-family: Consolas, monospace; font-size: 12px; }
+
+.topbar { background: var(--bar); color: var(--bar-text); display: flex; align-items: center; gap: 28px; padding: 0 24px; min-height: 52px; flex-wrap: wrap; }
+.brand { display: flex; align-items: center; gap: 8px; color: #fff; text-decoration: none; }
+.brand span { color: var(--bar-text); font-size: 12px; }
+.topbar nav { display: flex; gap: 2px; flex: 1; flex-wrap: wrap; }
+.topbar nav a { color: var(--bar-text); text-decoration: none; padding: 15px 14px; font-size: 13px; }
+.topbar nav a:hover { color: #fff; }
+.topbar nav a.active { color: #fff; box-shadow: inset 0 -3px var(--accent); }
+.account { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.role-badge { background: rgba(255, 255, 255, .12); border-radius: 10px; padding: 1px 8px; font-size: 11px; }
+.account button { background: transparent; color: var(--bar-text); border: 1px solid rgba(255, 255, 255, .25); border-radius: 4px; padding: 4px 10px; cursor: pointer; }
+
+.subbar { background: var(--card); border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; padding: 10px 24px; }
+.subbar h1 { font-size: 16px; margin: 0; }
+.subbar span { color: var(--sub); font-size: 12px; }
+.page { padding: 20px 24px 40px; }
+
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 16px 18px; min-height: 210px; }
+.card.wide { grid-column: 1 / -1; }
+.card header { display: flex; align-items: baseline; gap: 10px; margin-bottom: 14px; }
+.card h2 { font-size: 14px; margin: 0; }
+.period { color: var(--accent); font-size: 12px; }
+.period::before { content: "| "; color: var(--line); }
+
+.kpi-main { display: flex; align-items: baseline; gap: 10px; }
+.kpi-main span { color: var(--sub); font-size: 13px; }
+.kpi-main strong { font-size: 34px; }
+.kpi-main strong.time { font-size: 18px; }
+.kpi-row { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 18px; text-align: center; }
+.kpi-row strong { display: block; font-size: 28px; }
+.kpi-row span { color: var(--sub); font-size: 12px; }
+.red { color: var(--red); } .gray { color: var(--gray); } .teal { color: var(--teal); }
+.hint { color: var(--faint); font-size: 12px; margin: 14px 0 0; }
+
+.empty { text-align: center; color: var(--sub); padding: 18px 0; }
+.empty strong { display: block; color: var(--text); font-size: 13px; }
+.empty p { margin: 4px 0 0; font-size: 13px; }
+.empty small { color: var(--faint); }
+.empty-art { width: 64px; height: 44px; margin: 0 auto 10px; border-radius: 6px; background: repeating-linear-gradient(#e7e9f6 0 8px, #fff 8px 14px); border: 1px solid #dfe2f2; }
+
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th { text-align: left; color: var(--sub); font-weight: normal; border-bottom: 1px solid var(--line); padding: 6px 8px; }
+td { border-bottom: 1px solid #f0f2f5; padding: 7px 8px; white-space: nowrap; }
+.table-wrap { overflow-x: auto; }
+.result { border-radius: 10px; padding: 1px 8px; font-size: 12px; background: #eef1f6; }
+.result-ok { color: var(--teal); } .result-failed, .result-denied, .result-locked { color: var(--red); background: #fdeeee; }
+
+.login-body { display: grid; place-items: center; min-height: 100vh; background: var(--bar); }
+.login-card { background: var(--card); border-radius: 8px; padding: 32px 28px; width: min(360px, calc(100vw - 32px)); }
+.login-brand { display: flex; align-items: center; gap: 8px; margin-bottom: 22px; }
+.login-brand span { color: var(--sub); font-size: 12px; }
+#login-form { display: grid; gap: 12px; }
+#login-form label { display: grid; gap: 4px; font-size: 13px; color: var(--sub); }
+#login-form input { border: 1px solid var(--line); border-radius: 4px; padding: 9px 10px; font-size: 14px; }
+#login-form button { background: var(--accent); color: #fff; border: 0; border-radius: 4px; padding: 10px; font-size: 14px; cursor: pointer; }
+.form-error { color: var(--red); font-size: 13px; min-height: 1em; margin: 0; }
+.login-note { color: var(--faint); font-size: 12px; margin: 18px 0 0; }
+
+@media (max-width: 640px) {
+  .topbar { gap: 8px; padding: 0 16px; }
+  .topbar nav a { padding: 10px 8px; }
+  .page, .subbar { padding-left: 16px; padding-right: 16px; }
+  .grid { grid-template-columns: 1fr; }
+}
