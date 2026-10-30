@@ -44,11 +44,21 @@ class NormalizeTests(unittest.TestCase):
             self.assertEqual(normalize_path(path), expected, path)
 
     def test_spec_template_wins_and_concrete_path_first(self) -> None:
-        templates = spec_templates(["/users/{userId}", "/users/me", "/users/{userId}/avatar.png"])
-        self.assertEqual(normalize_path("/users/42", templates), "/users/{userId}")  # 명세 이름을 쓴다
-        self.assertEqual(normalize_path("/users/me", templates), "/users/me")
-        self.assertEqual(normalize_path("/users/42/avatar.png", templates), "/users/{userId}/avatar.png")
-        self.assertEqual(normalize_path("/users/42/orders/9", templates), "/users/{id}/orders/{id}")
+        paths = ["/users/{userId}", "/users/me", "/users/{userId}/avatar.png"]
+        templates = spec_templates([{"method": "GET", "path": path} for path in paths])
+        self.assertEqual(normalize_path("/users/42", templates, "GET"), "/users/{userId}")  # 명세 이름을 쓴다
+        self.assertEqual(normalize_path("/users/me", templates, "GET"), "/users/me")
+        self.assertEqual(normalize_path("/users/42/avatar.png", templates, "GET"), "/users/{userId}/avatar.png")
+        self.assertEqual(normalize_path("/users/42/orders/9", templates, "GET"), "/users/{id}/orders/{id}")
+
+    def test_template_of_same_method_wins(self) -> None:
+        """#84 리뷰: 같은 경로에 메서드마다 다른 템플릿 이름."""
+        operations = [{"method": "GET", "path": "/items/{itemId}"}, {"method": "POST", "path": "/items/{id}"}]
+        result = compare(operations, [event("GET", "/items/7"), event("POST", "/items/8"), event("DELETE", "/items/9")])
+        self.assertEqual([item["api_id"] for item in result["both"]], ["GET /items/{itemId}", "POST /items/{id}"])
+        self.assertEqual(result["spec_only"], [])
+        # 명세에 없는 메서드는 다른 메서드의 템플릿을 빌려 쓴다
+        self.assertEqual([item["api_id"] for item in result["traffic_only"]], ["DELETE /items/{id}"])
 
 
 class CompareTests(unittest.TestCase):
@@ -92,7 +102,28 @@ class RecordTrafficTests(unittest.TestCase):
         self.assertEqual((records["status"], records["first_seen"], records["last_seen"]), ("both", times[0], times[-1]))
         self.assertEqual((login["status"], login["sources"]), ("traffic_only", ["traffic"]))
         self.assertEqual((unused["status"], unused["first_seen"]), ("spec_only", None))
-        self.assertEqual([item["api_id"] for item in result["spec_only"]], ["GET /api/records"])
+        self.assertEqual(result["spec_only"], ["GET /api/records"])  # 저장소 누적 상태
+
+    def test_result_is_stored_state_not_this_batch(self) -> None:
+        """#84 리뷰: 빈 배치를 넣어도 이미 관측한 API는 both로 돌려준다."""
+        with connect(DSN) as conn:
+            conn.execute("TRUNCATE apis")
+            import_spec(conn, demo_spec())
+            record_traffic(conn, sample_events())
+            self.assertEqual(record_traffic(conn, [])["both"], ["GET /api/records/{recordId}"])
+
+    def test_traffic_before_spec_is_merged_into_spec_row(self) -> None:
+        """#84 리뷰: 트래픽이 먼저 /items/{id}로 들어오고 명세(/items/{itemId})를 나중에 가져온 경우."""
+        spec = {"openapi": "3.0.3", "info": {"title": "t", "version": "1"},
+                "paths": {"/items/{itemId}": {"get": {"responses": {"200": {"description": "ok"}}}}}}
+        with connect(DSN) as conn:
+            conn.execute("TRUNCATE apis")
+            record_traffic(conn, [event("GET", "/items/7", "2026-10-01T00:00:00Z"), event("GET", "/items/8", "2026-10-02T00:00:00Z")])
+            import_spec(conn, spec)
+            self.assertIsNone(get_api(conn, "GET /items/{id}"))
+            merged = get_api(conn, "GET /items/{itemId}")
+        self.assertEqual((merged["status"], merged["first_seen"], merged["last_seen"]),
+                         ("both", "2026-10-01T00:00:00Z", "2026-10-02T00:00:00Z"))
 
 
 if __name__ == "__main__":

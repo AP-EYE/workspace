@@ -2,6 +2,7 @@
 
 import json
 import os
+import subprocess
 import time
 import unittest
 import urllib.error
@@ -48,17 +49,23 @@ class GatewayLogTests(unittest.TestCase):
              headers={"Content-Type": "application/json", "Cookie": "memos_session=sess-4kd"})
         send("/api/login", run, data=b"username=alice&password=pw-9x2",
              headers={"Content-Type": "application/x-www-form-urlencoded"})
+        # #81 리뷰: 가릴 수 없는 형식, 읽지 못한 JSON, 인코딩된 키
+        send("/api/login", run, data=b"<login><password>pw-9x2</password></login>", headers={"Content-Type": "application/xml"})
+        send("/api/login", run, data=b'{"password":"pw-9x2', headers={"Content-Type": "application/json"})
+        send("/api/login", run, data=b"user=alice&pass%77ord=pw-9x2&bad%=pw-9x2",
+             headers={"Content-Type": "application/x-www-form-urlencoded"})
+        send("/api/records/2?to%6Ben=tok-q7v", run)
         # nginx는 응답을 보낸 뒤 로그를 쓴다
         for _ in range(30):
             with open(LOG, encoding="utf-8") as handle:
                 cls.raw = [line for line in handle if run in line]
-            if len(cls.raw) == 6:
+            if len(cls.raw) == 10:
                 break
             time.sleep(0.1)
         cls.lines = [json.loads(line) for line in cls.raw]
 
     def test_every_request_is_one_json_line(self) -> None:
-        self.assertEqual(len(self.lines), 6)
+        self.assertEqual(len(self.lines), 10)
         for line in self.lines:
             self.assertLessEqual({"time", "method", "path", "query", "status", "request", "response"}, set(line))
 
@@ -95,6 +102,50 @@ class GatewayLogTests(unittest.TestCase):
 
     def test_form_request_body_is_masked(self) -> None:
         self.assertEqual(self.lines[5]["request"]["body"]["content"], "username=alice&password=***")
+
+    def test_unmaskable_bodies_keep_no_content(self) -> None:
+        xml, broken = self.lines[6]["request"]["body"], self.lines[7]["request"]["body"]
+        self.assertEqual((xml["logged"], "content" in xml), ("skipped", False))  # XML은 가릴 수 없어 남기지 않는다
+        self.assertEqual((broken["logged"], "content" in broken), ("withheld", False))  # 읽지 못한 JSON
+
+    def test_encoded_keys_are_decoded_before_masking(self) -> None:
+        self.assertEqual(self.lines[8]["request"]["body"]["content"], "user=alice&pass%77ord=***&bad%=***")
+        self.assertTrue(self.lines[9]["query"].startswith("to%6Ben=hmac:"))
+
+
+# 게이트웨이 컨테이너 안의 njs로 log.js 함수를 바로 부른다(nginx 요청 없이)
+NJS_CASES = """
+import log from "log.js";
+console.log(JSON.stringify([
+  log.body('{"password":"pw-9x2', 'application/json', 200),
+  log.body('<password>pw-9x2</password>', 'application/xml', 27),
+  log.body('{"password":"pw-9x2"', 'application/json', 20),
+  log.body('{"password":"pw-9x2","id":1}', 'application/json', 28),
+  log.body('pass%77ord=pw-9x2', 'application/x-www-form-urlencoded', 17),
+  log.maskPairs('a=1&%E0%A4%A=pw-9x2'),
+]));
+"""
+
+
+@unittest.skipUnless(gateway_up(), f"gateway not reachable at {GATEWAY}; run docker compose up -d in src/")
+class LogFunctionTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        output = subprocess.run(
+            ["docker", "compose", "exec", "-T", "gateway", "sh", "-c", "cat > /tmp/t.mjs && njs -p /etc/nginx/njs /tmp/t.mjs"],
+            input=NJS_CASES, capture_output=True, text=True, timeout=30, cwd=os.path.join(os.path.dirname(__file__), "..", ".."),
+        ).stdout
+        cls.truncated, cls.xml, cls.broken, cls.full, cls.form, cls.bad_key = json.loads(output.strip().splitlines()[-1])
+
+    def test_truncated_and_unreadable_bodies_keep_no_content(self) -> None:
+        self.assertEqual(self.truncated, {"bytes": 200, "logged": "withheld"})  # 잘린 응답
+        self.assertEqual(self.xml, {"bytes": 27, "logged": "skipped"})
+        self.assertEqual(self.broken, {"bytes": 20, "logged": "withheld"})
+
+    def test_readable_bodies_are_masked(self) -> None:
+        self.assertEqual(self.full["content"], {"password": "***", "id": 1})
+        self.assertEqual(self.form["content"], "pass%77ord=***")
+        self.assertEqual(self.bad_key, "a=1&%E0%A4%A=***")
 
 
 if __name__ == "__main__":
