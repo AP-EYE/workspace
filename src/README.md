@@ -141,11 +141,12 @@ from ap_eye.inventory.traffic import record_traffic
 result = record_traffic(conn, events)   # 명세는 import_spec(#68)으로 먼저 넣는다
 ```
 
-- 경로 정규화: 명세 템플릿에 맞으면 그 템플릿을 쓴다(`/api/records/2` → `/api/records/{recordId}`). 고정 조각이 많은 템플릿이 먼저라 `/users/me`가 `/users/{id}`보다 먼저 맞는다
+- 경로 정규화: 명세 템플릿에 맞으면 그 템플릿을 쓴다(`/api/records/2` → `/api/records/{recordId}`). 같은 메서드의 템플릿이 먼저이고, 고정 조각이 많은 템플릿이 먼저라 `/users/me`가 `/users/{id}`보다 먼저 맞는다
 - 명세에 없는 경로는 숫자, UUID, 16자 이상 16진수 조각을 `{id}`로 바꾼다(`/users/123` → `/users/{id}`). 날짜와 슬러그는 그대로 남는다
 - 대조 결과는 `spec_only`(명세에만 있음, 안 쓰이는 API 후보), `traffic_only`(트래픽에만 있음, 명세에 없는 API 후보), `both`다. 경로가 명세 템플릿에 맞아도 메서드가 명세에 없으면 `traffic_only`다
 - 항목마다 요청 수(`requests`), 상태별 수(`statuses`), `first_seen`, `last_seen`을 붙인다. 404만 나온 경로도 버리지 않고 상태별 수로 보여준다
-- `record_traffic`은 트래픽에서 본 API의 관측 구간을 저장소에서 넓히고, 모든 행의 `status`를 다시 매긴다. 대조 없이 `compare(operations, events)`만 쓸 수도 있다
+- `record_traffic`은 트래픽에서 본 API의 관측 구간을 저장소에서 넓히고, 모든 행의 `status`를 다시 매긴다. 돌려주는 값은 이번 이벤트만의 대조가 아니라 저장소의 누적 상태(status별 `api_id` 목록)다. 이번 이벤트만 대조하려면 `compare(operations, events)`를 쓴다
+- 트래픽이 명세보다 먼저 들어와 `/items/{id}`로 저장된 행은, 명세를 가져올 때(`import_spec`) 같은 메서드의 명세 템플릿 행으로 합친다
 - 데모 데이터(데모 명세와 게이트웨이 샘플)에서는 `GET /api/records/{recordId}`가 `both`, `POST /api/login`이 `traffic_only`, `spec_only`는 없다(데모 명세의 API 하나가 호출됐다)
 - `spec_only`는 "지금까지 한 번도 관측되지 않음"이다. 최근 며칠 동안 안 쓰인 API를 고르는 기간 기준은 아직 없다
 

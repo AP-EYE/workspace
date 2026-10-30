@@ -12,7 +12,8 @@ from urllib.parse import urlparse
 
 import yaml
 
-from .store import upsert_api
+from .store import refresh_status, upsert_api
+from .traffic import adopt_traffic
 
 METHODS = ("get", "put", "post", "delete", "options", "head", "patch", "trace")
 
@@ -196,4 +197,6 @@ def import_spec(conn, doc: dict) -> list[dict]:
         for operation in operations:
             # ponytail: 호스트 없이 넣는다. 명세의 서버 주소와 게이트웨이 Host 값을 맞추는 일은 #71에서 정한다
             upsert_api(conn, operation["method"], operation["path"], "openapi", schema=operation["schema"])
+        adopt_traffic(conn)  # 명세보다 먼저 들어온 트래픽 행을 명세 템플릿으로 합친다(#71)
+        refresh_status(conn)
     return failures
