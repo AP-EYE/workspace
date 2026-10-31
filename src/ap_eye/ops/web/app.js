@@ -30,7 +30,7 @@ async function renderHome(user) {
     <div class="kpi-row"><div><strong class="red">${safe(summary.traffic_only)}</strong><span>트래픽에만 있음</span></div>
     <div><strong class="gray">${safe(summary.spec_only)}</strong><span>명세에만 있음</span></div>
     <div><strong class="teal">${safe(summary.both)}</strong><span>명세 + 트래픽</span></div></div>`;
-  const seen = `<div class="kpi-main"><span>마지막 관측</span><strong class="time" id="traffic-last-seen">${safe(kst(operations.input.traffic?.payload.last_seen) || '실제 트래픽 미연결')}</strong></div><p class="hint">실제 API 로그에서 확인한 마지막 요청 시각</p>`;
+  const seen = `<div class="kpi-main"><span>마지막 관측</span><strong class="time" id="traffic-last-seen">${safe(kst(operations.input.traffic?.payload.last_seen) || (window.opsTestMode ? '시험 트래픽 미연결' : '실제 트래픽 미연결'))}</strong></div><p class="hint">${window.opsTestMode ? 'Memos 시험 로그의 마지막 요청 시각' : '실제 API 로그에서 확인한 마지막 요청 시각'}</p>`;
   const cards = [
     card('API 인벤토리 현황', inventory, { period: '누적', href: '/inventory' }),
     card('트래픽 수집', seen, { period: '누적', href: '/traffic' }),
@@ -146,6 +146,7 @@ function auditTable(rows) {
 }
 
 async function main() {
+  await window.opsEnvironmentReady;
   const user = await api('/api/me');
   $('#user-name').textContent = user.username;
   $('#user-role').textContent = roleLabel[user.role] || user.role;

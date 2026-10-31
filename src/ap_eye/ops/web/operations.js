@@ -19,12 +19,12 @@ function trafficChartPanel() {
 function drawTrafficChart(data) {
   if (!data.available) {
     $('#chart-summary').textContent = data.reason;
-    $('#traffic-charts').innerHTML = '<div class="empty"><strong>실제 트래픽 미연결</strong><p>실제 API의 로그를 연결하면 표시됩니다. 데모·테스트 데이터는 표시하지 않습니다.</p></div>';
+    $('#traffic-charts').innerHTML = window.opsTestMode ? '<div class="empty"><strong>시험 요청 자료 없음</strong><p>Memos 게이트웨이를 통해 요청하면 표시됩니다.</p></div>' : '<div class="empty"><strong>실제 트래픽 미연결</strong><p>실제 API의 로그를 연결하면 표시됩니다. 데모·테스트 데이터는 표시하지 않습니다.</p></div>';
     return;
   }
   const status = data.statuses;
   if ($('#traffic-last-seen')) $('#traffic-last-seen').textContent = kst(data.latest_at);
-  $('#chart-summary').textContent = `${data.source === 'local' ? '로컬 게이트웨이' : '반영한 로그'} · 요청 ${data.total}건 · API ${data.api_count}개 · 4xx ${status['4xx'] || 0}건 · 5xx ${status['5xx'] || 0}건`;
+  $('#chart-summary').textContent = `${data.environment === 'test' ? `${data.source_name} 시험 요청` : data.source === 'local' ? '로컬 게이트웨이' : '반영한 로그'} · 요청 ${data.total}건 · API ${data.api_count}개 · 4xx ${status['4xx'] || 0}건 · 5xx ${status['5xx'] || 0}건${data.observation_stale ? ' · 최근 2분 수신 없음: 마지막 관측 자료' : ''}`;
   const max = Math.max(...data.timeline.map((row) => row.requests || 0), 1);
   const ceiling = Math.max(4, Math.ceil(max / 4) * 4);
   const containerWidth = $('#traffic-charts').clientWidth;
@@ -153,6 +153,7 @@ function opsInputs(user, data) {
 }
 
 function opsRealSourceFields() {
+  if (window.opsTestMode) return '<input type="hidden" name="source_name" value="Memos test"><input type="checkbox" name="confirmed_real" hidden disabled><p class="hint">시험 출처로만 반영합니다. 운영 트래픽으로 지정할 수 없습니다.</p>';
   return '<label>실제 API·서비스 이름<input name="source_name" maxlength="200" required placeholder="로그를 수집한 실제 API 이름"></label><label><input name="confirmed_real" type="checkbox" required> 내장 데모·테스트 요청이 아닌 실제 API 로그임을 확인했습니다</label>';
 }
 

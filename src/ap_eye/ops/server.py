@@ -14,6 +14,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import uvicorn
+from psycopg.conninfo import conninfo_to_dict
 from fastapi import Depends, FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
@@ -31,6 +32,7 @@ COOKIE = "ap_eye_session"
 PAGES = ("/", "/inventory", "/traffic", "/scan", "/analyzers", "/audit")
 ASSETS = {"/app.css": WEB / "app.css", "/app.js": WEB / "app.js", "/login.js": WEB / "login.js", "/logo.png": LOGO}
 ASSETS["/operations.js"] = WEB / "operations.js"
+ASSETS['/environment.js'] = WEB / 'environment.js'
 ASSETS["/fonts/PretendardVariable.woff2"] = WEB / "fonts" / "PretendardVariable.woff2"
 # 로그인 실패 제한: 같은 계정으로 15분 안에 5번 틀리면 15분 동안 막는다
 FAIL_LIMIT, FAIL_WINDOW = 5, 15 * 60
@@ -70,12 +72,18 @@ def inventory_review(apis: list[dict], *, after_days: float, now: datetime | Non
     return rows
 
 
-def create_app(dsn: str) -> FastAPI:
+def create_app(dsn: str, *, test_source: str | None = None) -> FastAPI:
+    if test_source is not None and (not isinstance(test_source, str) or not test_source.strip()):
+        raise ValueError('A test source must have a non-empty name')
+    if test_source is not None and not conninfo_to_dict(dsn).get('dbname', '').endswith('_test'):
+        raise ValueError('Test sources require a separate database ending in _test')
     review_days = float(os.environ.get('AP_EYE_GONE_AFTER_DAYS', GONE_AFTER_DAYS))
     if not math.isfinite(review_days) or review_days <= 0:
         raise ValueError('AP_EYE_GONE_AFTER_DAYS must be a positive finite number')
     # 자동 문서(/docs, /openapi.json)는 로그인 없이 API 목록을 보여주므로 끈다
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+    environment = {'kind': 'test' if test_source else 'observed', 'source': test_source}
+    cookie_name = 'ap_eye_test_session' if test_source else COOKIE
     failures: dict[str, list[float]] = {}
     lock = threading.Lock()
 
@@ -95,7 +103,7 @@ def create_app(dsn: str) -> FastAPI:
             yield conn
 
     def current_user(request: Request, conn=Depends(db)) -> dict | None:
-        return auth.session_user(conn, request.cookies.get(COOKIE))
+        return auth.session_user(conn, request.cookies.get(cookie_name))
 
     def require(role: str):
         def check(request: Request, user=Depends(current_user), conn=Depends(db)) -> dict:
@@ -147,6 +155,10 @@ def create_app(dsn: str) -> FastAPI:
     def login_page():
         return FileResponse(WEB / "login.html")
 
+    @app.get('/api/environment')
+    def get_environment():
+        return environment
+
     def page(user=Depends(current_user)):
         return FileResponse(WEB / "index.html") if user else RedirectResponse("/login", status_code=302)
 
@@ -197,24 +209,27 @@ def create_app(dsn: str) -> FastAPI:
             raise HTTPException(401, "아이디 또는 비밀번호가 맞지 않습니다")
         token = auth.create_session(conn, user["username"])
         auth.audit(conn, user["username"], "login", "ok")
-        response.set_cookie(COOKIE, token, max_age=auth.SESSION_HOURS * 3600, path="/", httponly=True, samesite="strict")
+        response.set_cookie(cookie_name, token, max_age=auth.SESSION_HOURS * 3600, path="/", httponly=True, samesite="strict")
         return user
 
     @app.post("/api/logout")
     def do_logout(request: Request, response: Response, conn=Depends(db)):
-        token = request.cookies.get(COOKIE)
+        token = request.cookies.get(cookie_name)
         user = auth.session_user(conn, token)
         auth.end_session(conn, token)
         if user:
             auth.audit(conn, user["username"], "logout", "ok")
-        response.delete_cookie(COOKIE, path="/", httponly=True, samesite="strict")
+        response.delete_cookie(cookie_name, path="/", httponly=True, samesite="strict")
         return {"ok": True}
 
-    mount(app, db, require)
+    mount(app, db, require, test_source=test_source)
     return app
 
 
-def serve(dsn: str, port: int = 52180) -> None:
+def serve(dsn: str, port: int = 52180, *, test_source: str | None = None) -> None:
+    if test_source is not None and conninfo_to_dict(dsn).get('dbname') == 'ap_eye_test':
+        raise ValueError('The shared unit-test database cannot host a persistent fixture')
+    app = create_app(dsn, test_source=test_source)
     with connect(dsn) as conn:  # 표가 없으면 만든다
         auth.ensure_schema(conn)
         # This app runs one uvicorn worker. A previous process cannot still own these runs.
@@ -222,4 +237,4 @@ def serve(dsn: str, port: int = 52180) -> None:
         for row in interrupted:
             auth.audit(conn, row['username'], 'scan.interrupted', 'failed', row['id'])
     print(f"AP-EYE ops: http://127.0.0.1:{port}", flush=True)
-    uvicorn.run(create_app(dsn), host="127.0.0.1", port=port, log_level="warning")
+    uvicorn.run(app, host="127.0.0.1", port=port, log_level="warning")
