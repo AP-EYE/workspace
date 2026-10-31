@@ -8,6 +8,9 @@ from __future__ import annotations
 
 import threading
 import time
+import os
+import math
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import uvicorn
@@ -17,7 +20,7 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.exceptions import HTTPException
 
-from ap_eye.inventory.store import annotate_api, connect, list_apis, list_changes
+from ap_eye.inventory.store import annotate_api, connect, list_apis, list_changes, GONE_AFTER_DAYS
 
 from . import auth
 from .operations import mount
@@ -53,7 +56,24 @@ def summary(conn) -> dict:
     return {"apis": len(apis), **counts, "last_seen": max(seen) if seen else None}
 
 
+def inventory_review(apis: list[dict], *, after_days: float, now: datetime | None = None) -> list[dict]:
+    """Read-only review hints. Missing observations never establish a zombie API."""
+    cutoff = (now or datetime.now(timezone.utc)) - timedelta(days=after_days)
+    rows = []
+    for api in apis:
+        flags = ['shadow'] if api['status'] == 'traffic_only' else []
+        if not api['last_seen']:
+            flags.append('unobserved')
+        elif datetime.fromisoformat(api['last_seen'].replace('Z', '+00:00')) < cutoff:
+            flags.append('stale')
+        rows.append({**api, 'review_flags': flags})
+    return rows
+
+
 def create_app(dsn: str) -> FastAPI:
+    review_days = float(os.environ.get('AP_EYE_GONE_AFTER_DAYS', GONE_AFTER_DAYS))
+    if not math.isfinite(review_days) or review_days <= 0:
+        raise ValueError('AP_EYE_GONE_AFTER_DAYS must be a positive finite number')
     # 자동 문서(/docs, /openapi.json)는 로그인 없이 API 목록을 보여주므로 끈다
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     failures: dict[str, list[float]] = {}
@@ -147,7 +167,9 @@ def create_app(dsn: str) -> FastAPI:
 
     @app.get("/api/inventory")
     def get_inventory(_user=Depends(require("viewer")), conn=Depends(db)):
-        return {"apis": list_apis(conn), "changes": list_changes(conn)[-50:][::-1]}
+        return {"apis": inventory_review(list_apis(conn), after_days=review_days),
+                "changes": list_changes(conn)[-50:][::-1],
+                "review_policy": {"stale_after_days": review_days, "meaning": "review candidates, not confirmed vulnerabilities"}}
 
     @app.post("/api/inventory/annotate")
     def annotate(body: Annotation, user=Depends(require("analyst")), conn=Depends(db)):

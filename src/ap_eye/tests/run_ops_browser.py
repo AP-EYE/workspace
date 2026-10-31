@@ -22,7 +22,7 @@ import uvicorn
 from ap_eye.ops.server import create_app
 from ap_eye.tests.test_inventory_store import DSN
 from ap_eye.tests.test_ops import PASSWORD
-from ap_eye.tests.test_ops_integration import OpsIntegrationTests
+from ap_eye.tests.test_ops_integration import OpsIntegrationTests, SPEC
 from ap_eye.tests.test_configured_scan import configuration
 
 
@@ -38,6 +38,11 @@ def main():
     case = OpsIntegrationTests()
     case.setUp()
     fixture_client, replay = case.prepare()
+    inventory_spec = json.loads(json.dumps(SPEC))
+    operation = inventory_spec['paths']['/api/records/{recordId}']['get']
+    operation['summary'] = '객체 단건 조회'
+    operation['description'] = '<img src=x onerror="window.inventoryInjected=true">'
+    assert fixture_client.post('/api/inputs/spec', json={'text': json.dumps(inventory_spec)}).status_code == 200
     calls = []
 
     class Target(BaseHTTPRequestHandler):
@@ -107,13 +112,36 @@ def main():
                 page.screenshot(path=str(args.output / 'traffic.png'), full_page=True)
 
                 page.goto(base + '/inventory')
-                expect(page.locator('#inventory-list article')).not_to_have_count(0)
+                expect(page.locator('#inventory-list tbody tr')).not_to_have_count(0)
                 page.locator('#inventory-status').select_option('both')
-                expect(page.locator('#inventory-list article')).to_have_count(1)
+                expect(page.locator('#inventory-list tbody tr')).to_have_count(1)
+                expect(page.locator('#inventory-list')).to_contain_text('객체 단건 조회')
+                expect(page.locator('#inventory-list')).to_contain_text('<img src=x')
+                assert page.locator('#inventory-list img').count() == 0
+                page.locator('#inventory-list [data-mode=detail]').first.click()
+                expect(page.locator('#inventory-dialog')).to_contain_text('<img src=x')
+                assert page.locator('#inventory-dialog img').count() == 0
+                assert page.evaluate('window.inventoryInjected === undefined')
+                page.keyboard.press('Escape')
+                page.locator('#inventory-list [data-mode=edit]').first.click()
                 form = page.locator('.inventory-form').first
                 form.locator('[name=owner]').fill('integration-test owner')
                 form.locator('[type=submit]').click()
                 expect(form.locator('.save-status')).to_have_text('저장됨')
+                page.get_by_role('button', name='상세 창 닫기').click()
+                operation['description'] = '명세와 트래픽을 대조하는 합성 테스트 API입니다.'
+                assert context.request.post(base + '/api/inputs/spec', data={'text': json.dumps(inventory_spec)}).ok
+                page.reload()
+                expect(page.locator('#inventory-list')).to_contain_text('integration-test owner')
+                page.locator('#inventory-search').fill('객체 단건')
+                expect(page.locator('#inventory-list tbody tr')).to_have_count(1)
+                page.locator('#inventory-search').fill('')
+                expect(page.locator('[data-inventory-review=shadow]')).to_contain_text('Shadow 후보')
+                expect(page.locator('[data-inventory-review=stale]')).to_contain_text('Zombie 후보')
+                assert not page.locator('.inventory-inputs').evaluate('(node) => node.open')
+                page.locator('.inventory-inputs > summary').click()
+                expect(page.locator('[data-input-kind=spec]')).to_be_visible()
+                page.locator('.inventory-inputs > summary').click()
                 page.screenshot(path=str(args.output / 'inventory.png'), full_page=True)
 
                 page.goto(base + '/scan')

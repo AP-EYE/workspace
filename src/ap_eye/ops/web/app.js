@@ -55,21 +55,64 @@ async function renderInventory(user) {
   const data = await api('/api/inventory');
   const operations = await api('/api/operations');
   const editable = user.role === 'admin' || user.role === 'analyst';
+  const reviewNames = { shadow: 'Shadow 후보', stale: 'Zombie 후보', unobserved: '관측 기록 없음' };
+  const days = data.review_policy?.stale_after_days;
   $('#page-title').textContent = 'API 인벤토리';
-  const filters = `<div class="inventory-tools"><label>대조 결과 <select id="inventory-status"><option value="all">전체</option>${Object.entries(inventoryStatus).map(([key, label]) => `<option value="${key}">${label}</option>`).join('')}</select></label><label>출처 <select id="inventory-source"><option value="all">전체</option><option value="openapi">OpenAPI</option><option value="traffic">트래픽</option></select></label><span id="inventory-count" role="status"></span></div>`;
-  $('#page').innerHTML = card('API 목록과 운영자 입력', filters + '<div id="inventory-list"></div>', { wide: true })
-    + card('최근 인벤토리 변경 이력', `<div class="table-wrap"><table><thead><tr><th>시각</th><th>API</th><th>변경</th><th>출처</th></tr></thead><tbody>${data.changes.map((row) => `<tr><td>${safe(kst(row.at))}</td><td><code>${safe(row.api_id)}</code></td><td>${safe(changeLabel[row.change] || row.change)}</td><td>${safe(row.source)}</td></tr>`).join('')}</tbody></table></div>${data.changes.length ? '' : '<p class="hint">아직 변경 이력이 없습니다.</p>'}`, { wide: true, period: '최근 50건' });
+  const filters = `<div class="inventory-tools"><label class="inventory-search">검색<input type="search" id="inventory-search" placeholder="경로·설명·담당자" maxlength="200"></label><label>대조 결과<select id="inventory-status"><option value="all">전체</option>${Object.entries(inventoryStatus).map(([key, label]) => `<option value="${key}">${label}</option>`).join('')}</select></label><label>출처<select id="inventory-source"><option value="all">전체</option><option value="openapi">OpenAPI</option><option value="traffic">트래픽</option></select></label><label>검토 대상<select id="inventory-review"><option value="all">전체</option>${Object.entries(reviewNames).map(([key, label]) => `<option value="${key}">${label}</option>`).join('')}</select></label><span id="inventory-count" role="status"></span></div>`;
+  const review = `<div class="inventory-review" aria-label="검토 후보">${Object.entries(reviewNames).map(([key, label]) => `<button type="button" data-inventory-review="${key}" aria-pressed="false">${label}<strong>${data.apis.filter((row) => row.review_flags?.includes(key)).length}</strong></button>`).join('')}</div><p class="inventory-note">Shadow 후보는 현재 명세에 없는 관측 API입니다. Zombie 후보는 ${safe(days ?? '설정된')}일 넘게 관측되지 않은 API로, 확정에는 수집 누락·폐기 여부·현재 응답의 추가 확인이 필요합니다. 관측 이력이 없으면 따로 표시합니다.</p>`;
+  const history = `<details class="inventory-history"><summary>최근 변경 이력 ${data.changes.length}건</summary><div class="table-wrap"><table><thead><tr><th>시각</th><th>API</th><th>변경</th><th>출처</th></tr></thead><tbody>${data.changes.map((row) => `<tr><td>${safe(kst(row.at))}</td><td><code>${safe(row.api_id)}</code></td><td>${safe(changeLabel[row.change] || row.change)}</td><td>${safe(row.source)}</td></tr>`).join('')}</tbody></table></div>${data.changes.length ? '' : '<p class="hint">아직 변경 이력이 없습니다.</p>'}</details>`;
+  $('#page').innerHTML = card('API 인벤토리', review + filters + '<div id="inventory-list" class="table-wrap"></div>' + history, { wide: true })
+    + '<dialog id="inventory-dialog" class="inventory-dialog" aria-labelledby="inventory-dialog-title"></dialog>';
+  const dialog = $('#inventory-dialog');
+  let openedId = null;
+
   function draw() {
+    const query = $('#inventory-search').value.trim().toLocaleLowerCase();
     const shown = data.apis.filter((row) => ($('#inventory-status').value === 'all' || row.status === $('#inventory-status').value)
-      && ($('#inventory-source').value === 'all' || row.sources.includes($('#inventory-source').value)));
+      && ($('#inventory-source').value === 'all' || row.sources.includes($('#inventory-source').value))
+      && ($('#inventory-review').value === 'all' || row.review_flags?.includes($('#inventory-review').value))
+      && (!query || [row.api_id, row.owner, row.schema?.summary, row.schema?.description].some((value) => String(value || '').toLocaleLowerCase().includes(query))));
     $('#inventory-count').textContent = `${shown.length} / ${data.apis.length}개`;
-    $('#inventory-list').innerHTML = shown.map((row) => `<article class="inventory-row"><div class="inventory-heading"><code>${safe(row.api_id)}</code><span class="result">${safe(inventoryStatus[row.status] || '미분류')}</span></div><p class="hint">출처 ${safe(row.sources.join(', '))} · 처음 관측 ${safe(kst(row.first_seen) || '없음')} · 마지막 관측 ${safe(kst(row.last_seen) || '없음')}</p>`
-      + (editable ? `<form class="inventory-form" data-api-id="${safe(row.api_id)}"><label>소유자 <input name="owner" maxlength="200" value="${safe(row.owner || '')}"></label><label>중요도 <select name="criticality">${['', 'high', 'medium', 'low'].map((key) => `<option value="${key}"${(row.criticality || '') === key ? ' selected' : ''}>${criticalityLabel[key] || '미정'}</option>`).join('')}</select></label><label>민감 데이터 <input name="sensitive_data" value="${safe((row.sensitive_data || []).join(', '))}" placeholder="쉼표로 구분"></label><button type="submit">저장</button><span class="save-status" role="status"></span></form>`
-        : `<p>소유자 ${safe(row.owner || '미정')} · 중요도 ${safe(criticalityLabel[row.criticality] || '미정')} · 민감 데이터 ${safe((row.sensitive_data || []).join(', ') || '미정')}</p>`) + '</article>').join('') || '<p class="hint">표시할 API가 없습니다.</p>';
+    document.querySelectorAll('[data-inventory-review]').forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.inventoryReview === $('#inventory-review').value)));
+    const rows = shown.map((row) => {
+      const summary = row.schema?.summary || '';
+      const description = row.schema?.description || '';
+      const seen = kst(row.last_seen);
+      return `<tr data-inventory-id="${safe(row.api_id)}"><td><div class="inventory-endpoint"><span class="method-badge">${safe(row.method)}</span><code>${safe(row.path)}</code></div>${row.host ? `<span class="inventory-secondary">${safe(row.host)}</span>` : ''}</td>`
+        + `<td class="inventory-description">${summary ? `<strong>${safe(summary)}</strong>` : ''}${description && description !== summary ? `<span>${safe(description)}</span>` : ''}${!summary && !description ? '<span class="inventory-secondary">명세 설명 없음</span>' : ''}</td>`
+        + `<td><span class="inventory-source-badge">${safe(inventoryStatus[row.status] || '미분류')}</span></td><td><div class="inventory-flags">${row.review_flags?.length ? row.review_flags.map((flag) => `<span class="inventory-flag inventory-flag-${safe(flag)}">${safe(reviewNames[flag] || flag)}</span>`).join('') : '<span class="inventory-secondary">없음</span>'}</div></td>`
+        + `<td>${seen ? `<span class="inventory-date">${safe(seen.slice(0, 10))}</span><span class="inventory-secondary">${safe(seen.slice(11))}</span>` : '<span class="inventory-secondary">관측 기록 없음</span>'}</td><td><span>${safe(row.owner || '담당자 미정')}</span><span class="inventory-secondary">중요도 ${safe(criticalityLabel[row.criticality] || '미정')}</span></td>`
+        + `<td><div class="inventory-actions"><button type="button" data-inventory-open="${safe(row.api_id)}" data-mode="detail">상세</button>${editable ? `<button type="button" data-inventory-open="${safe(row.api_id)}" data-mode="edit">수정</button>` : ''}</div></td></tr>`;
+    }).join('');
+    $('#inventory-list').innerHTML = `<table class="inventory-table"><caption class="sr-only">API 목록, 명세 설명, 출처, 검토 후보와 담당자</caption><thead><tr><th scope="col">API</th><th scope="col">명세 설명</th><th scope="col">출처 대조</th><th scope="col">검토 후보</th><th scope="col">마지막 관측</th><th scope="col">담당자·중요도</th><th scope="col">작업</th></tr></thead><tbody>${rows || '<tr><td colspan="7" class="inventory-empty">조건에 맞는 API가 없습니다.</td></tr>'}</tbody></table>`;
   }
+
+  function openRow(id, editing) {
+    const row = data.apis.find((item) => item.api_id === id);
+    if (!row) return;
+    openedId = id;
+    const fields = editing && editable ? `<form class="inventory-form" data-api-id="${safe(row.api_id)}"><label>API 담당자<input name="owner" maxlength="200" value="${safe(row.owner || '')}"></label><label>중요도<select name="criticality">${['', 'high', 'medium', 'low'].map((key) => `<option value="${key}"${(row.criticality || '') === key ? ' selected' : ''}>${criticalityLabel[key] || '미정'}</option>`).join('')}</select></label><label>민감 데이터<input name="sensitive_data" value="${safe((row.sensitive_data || []).join(', '))}" placeholder="쉼표로 구분"></label><button type="submit">저장</button><span class="save-status" role="status"></span></form>`
+      : `<dl class="inventory-detail"><dt>API 담당자</dt><dd>${safe(row.owner || '미정')}</dd><dt>중요도</dt><dd>${safe(criticalityLabel[row.criticality] || '미정')}</dd><dt>민감 데이터</dt><dd>${safe((row.sensitive_data || []).join(', ') || '미정')}</dd><dt>처음 관측</dt><dd>${safe(kst(row.first_seen) || '없음')}</dd><dt>마지막 관측</dt><dd>${safe(kst(row.last_seen) || '없음')}</dd></dl>`;
+    dialog.innerHTML = `<header class="inventory-dialog-header"><h2 id="inventory-dialog-title">${editing && editable ? '운영자 정보 수정' : 'API 상세'}</h2><button type="button" data-inventory-close aria-label="상세 창 닫기">×</button></header><p class="inventory-dialog-api"><code>${safe(row.api_id)}</code></p><div class="inventory-detail-description">${row.schema?.summary ? `<strong>${safe(row.schema.summary)}</strong>` : ''}<p>${safe(row.schema?.description || (row.schema?.summary ? '' : '명세 설명이 없습니다. 설명이 포함된 명세를 다시 반영하면 표시됩니다.'))}</p></div>${fields}`;
+    dialog.showModal();
+  }
+  $('#inventory-search').addEventListener('input', draw);
   $('#inventory-status').addEventListener('change', draw);
   $('#inventory-source').addEventListener('change', draw);
-  $('#inventory-list').addEventListener('submit', async (event) => {
+  $('#inventory-review').addEventListener('change', draw);
+  document.querySelectorAll('[data-inventory-review]').forEach((button) => button.addEventListener('click', () => {
+    $('#inventory-review').value = $('#inventory-review').value === button.dataset.inventoryReview ? 'all' : button.dataset.inventoryReview;
+    draw();
+  }));
+  $('#inventory-list').addEventListener('click', (event) => {
+    const button = event.target.closest('[data-inventory-open]');
+    if (button) openRow(button.dataset.inventoryOpen, button.dataset.mode === 'edit');
+  });
+  dialog.addEventListener('click', (event) => { if (event.target.closest('[data-inventory-close]')) dialog.close(); });
+  dialog.addEventListener('close', () => {
+    [...document.querySelectorAll('[data-inventory-open]')].find((button) => button.dataset.inventoryOpen === openedId)?.focus();
+  });
+  dialog.addEventListener('submit', async (event) => {
     event.preventDefault();
     const form = event.target;
     const button = form.querySelector('button');
@@ -82,12 +125,16 @@ async function renderInventory(user) {
       if (response.status === 401) { location.href = '/login'; return; }
       const row = await response.json();
       if (!response.ok) throw new Error(row.error);
-      data.apis = data.apis.map((item) => item.api_id === row.api_id ? row : item);
+      data.apis = data.apis.map((item) => item.api_id === row.api_id ? { ...item, ...row } : item);
+      fields.owner.value = row.owner || '';
+      fields.criticality.value = row.criticality || '';
+      fields.sensitive_data.value = (row.sensitive_data || []).join(', ');
+      draw();
       status.textContent = '저장됨';
     } catch (error) { status.textContent = `저장 실패: ${error.message}`; }
     finally { button.disabled = false; }
   });
-  $('#page').insertAdjacentHTML('beforeend', opsInputs(user, operations));
+  $('#page').insertAdjacentHTML('beforeend', '<details class="inventory-inputs"><summary>명세·로그 반영 및 연결 상태</summary>' + opsInputs(user, operations) + '</details>');
   opsBindInputs();
   draw();
 }
