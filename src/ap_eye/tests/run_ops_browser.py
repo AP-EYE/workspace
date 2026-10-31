@@ -22,7 +22,7 @@ import uvicorn
 from ap_eye.ops.server import create_app
 from ap_eye.tests.test_inventory_store import DSN
 from ap_eye.tests.test_ops import PASSWORD
-from ap_eye.tests.test_ops_integration import OpsIntegrationTests, SPEC
+from ap_eye.tests.test_ops_integration import OpsIntegrationTests, SPEC, gateway_log, real_gateway_body
 from ap_eye.tests.test_configured_scan import configuration
 
 
@@ -141,6 +141,28 @@ def main():
                 assert not page.locator('.inventory-inputs').evaluate('(node) => node.open')
                 page.locator('.inventory-inputs > summary').click()
                 expect(page.locator('[data-input-kind=spec]')).to_be_visible()
+                expect(page.locator('[data-input-count=apis]')).to_have_text('1개')
+                expect(page.locator('[data-input-count=received]')).to_have_text('60줄')
+                expect(page.locator('[data-input-count=failed]')).to_have_text('0줄')
+                upload = page.locator('[data-input-kind=gateway]')
+                upload.locator('textarea').fill(gateway_log().splitlines()[0] + '\n{')
+                upload.locator('[name=source_name]').fill('browser-input-status-fixture')
+                upload.locator('[name=confirmed_real]').check()
+                upload.locator('[type=submit]').click()
+                expect(page.locator('[data-input-count=received]')).to_have_text('2줄')
+                expect(page.locator('[data-input-count=parsed]')).to_have_text('1건')
+                expect(page.locator('[data-input-count=failed]')).to_have_text('1줄')
+                upload.locator('textarea').fill('{')
+                upload.locator('[type=submit]').click()
+                expect(upload.locator('.save-status')).to_contain_text('해석 가능한 요청')
+                expect(page.locator('[data-input-count=received]')).to_have_text('2줄')
+                expect(page.locator('[data-input-count=failed]')).to_have_text('1줄')
+                page.reload()
+                page.locator('.inventory-inputs > summary').click()
+                expect(page.locator('[data-input-count=received]')).to_have_text('2줄')
+                expect(page.locator('[data-input-count=failed]')).to_have_text('1줄')
+                page.screenshot(path=str(args.output / 'input-status.png'), full_page=True)
+                assert context.request.post(base + '/api/inputs/gateway', data=real_gateway_body(gateway_log())).ok
                 page.locator('.inventory-inputs > summary').click()
                 page.screenshot(path=str(args.output / 'inventory.png'), full_page=True)
 
@@ -190,6 +212,11 @@ def main():
                     role_page.goto(base + '/scan')
                     assert role_page.locator('#ops-scan').count() == 0
                     assert role_context.request.post(base + '/api/scans/preview', data={'config': config}).status == 403
+                    role_page.goto(base + '/inventory')
+                    role_page.locator('.inventory-inputs > summary').click()
+                    expect(role_page.locator('[data-input-count=received]')).to_have_text('60줄')
+                    if username == 'view':
+                        assert role_page.locator('[data-input-kind]').count() == 0
                     role_page.goto(base + '/analyzers')
                     if username == 'view':
                         assert role_page.locator('#ops-replay').count() == 0

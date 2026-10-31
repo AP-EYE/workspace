@@ -115,8 +115,39 @@ async function opsLoadFile(input, textarea) {
   textarea.dispatchEvent(new Event('input'));
 }
 
+function opsInputStatus(data) {
+  const spec = data.input.spec;
+  const traffic = data.input.traffic;
+  const batch = traffic?.payload;
+  const count = (value, unit) => Number.isInteger(value) && value >= 0 ? `${safe(value)}${unit}` : '미집계';
+  const gatewayState = traffic?.stale ? '재반영 필요' : traffic ? '반영됨' : data.local_gateway_available ? '파일 확인·반영 대기' : '반영 기록 없음';
+  return `<div class="input-status-grid"><section class="input-status-card" aria-label="명세 입력 상태"><header><h3>OpenAPI·Swagger 명세</h3><span class="input-state">${spec ? '반영됨' : '반영 기록 없음'}</span></header><dl><dt>최근 반영 API</dt><dd data-input-count="apis">${count(spec?.payload?.apis, '개')}</dd><dt>마지막 반영</dt><dd>${safe(opsTime(spec))}</dd></dl><p class="hint">검증을 통과한 명세만 반영합니다. 기존 CLI로 넣은 API는 이 반영 기록에 포함되지 않습니다.</p></section>`
+    + `<section class="input-status-card" aria-label="게이트웨이 입력 상태"><header><h3>게이트웨이 로그</h3><span class="input-state${traffic?.stale ? ' input-state-warning' : ''}">${safe(gatewayState)}</span></header><p class="input-source">출처 ${safe(batch?.source_name || '미반영')}</p><div class="input-counts"><div><span>받은 로그</span><strong data-input-count="received">${count(batch?.received, '줄')}</strong></div><div><span>해석 성공</span><strong data-input-count="parsed">${count(batch?.parsed, '건')}</strong></div><div><span>해석 실패</span><strong data-input-count="failed">${count(batch?.failed, '줄')}</strong></div><div><span>분석용 입력</span><strong data-input-count="analyzable">${count(batch?.analyzable, '건')}</strong></div></div><dl><dt>마지막 요청</dt><dd>${batch?.last_seen ? safe(kst(batch.last_seen)) : '관측 기록 없음'}</dd><dt>마지막 반영</dt><dd>${safe(opsTime(traffic))}</dd><dt>로컬 로그 파일</dt><dd>${data.local_gateway_available ? '파일 확인됨·수동 반영' : '미설정 또는 파일 없음'}</dd></dl></section></div>`
+    + '<p class="input-status-note">건수는 최근 성공적으로 반영한 배치 기준이며 누적 수집량이 아닙니다. 해석 실패도 해당 배치 안의 실패 수이고, 거부된 입력은 포함하지 않습니다. 로컬 로그 반영은 최대 5000줄·2MB이며 자동 감시나 연결 상태 진단을 실행하지 않습니다.</p>'
+    + (traffic?.stale ? '<p class="form-error">명세 경로가 변경됐습니다. 분석 전에 게이트웨이 로그를 다시 반영하세요.</p>' : '');
+}
+
+async function opsRefreshInputStatus() {
+  const status = $('#ops-input-status');
+  try {
+    const data = await api('/api/operations');
+    if (status) status.innerHTML = opsInputStatus(data);
+  } catch (error) {
+    if (status) {
+      let message = status.querySelector('[data-input-refresh-error]');
+      if (!message) {
+        message = document.createElement('p');
+        message.className = 'form-error';
+        message.setAttribute('data-input-refresh-error', '');
+        status.append(message);
+      }
+      message.textContent = '입력은 반영됐지만 상태를 다시 읽지 못했습니다. 새로고침해서 확인하세요.';
+    }
+  }
+}
+
 function opsInputs(user, data) {
-  const status = `<p>명세 반영 ${safe(opsTime(data.input.spec))} · 게이트웨이 로그 반영 ${safe(opsTime(data.input.traffic))}</p>${data.input.traffic?.stale ? '<p class="form-error">명세 경로가 변경됐습니다. 분석 전에 게이트웨이 로그를 다시 반영하세요.</p>' : ''}<p class="hint">파일 반영 방식입니다. 게이트웨이 로그를 자동으로 감시하지 않습니다. 기존 CLI로 넣은 데이터는 인벤토리에 보이지만 이 반영 시각에는 포함되지 않습니다.</p>`;
+  const status = `<div id="ops-input-status" role="region" aria-label="최근 입력 반영 상태" aria-live="polite">${opsInputStatus(data)}</div>`;
   if (user.role === 'viewer') return card('입력 연결 상태', status);
   return card('명세·게이트웨이 입력', status + `<button type="button" id="ops-local-gateway" ${data.local_gateway_available ? '' : 'disabled'}>현재 로컬 게이트웨이 로그 반영</button><p class="hint">${data.local_gateway_available ? '로그 파일 확인됨. 최근 최대 5000줄·2MB를 읽어 분석 입력 배치를 교체합니다.' : '실제 API 로그 경로가 미설정이거나 파일이 없습니다. 데모 로그는 사용하지 않습니다.'}</p><p id="ops-local-status" role="status"></p><div class="ops-columns">${[['spec', 'OpenAPI·Swagger 명세', '명세 전체를 교체하고 추가·변경·삭제를 반영합니다.'], ['gateway', '게이트웨이 JSONL 로그', '최대 5000건. 분석용 입력 배치를 교체합니다. 요청·응답 본문과 헤더는 보관하지 않습니다.']].map(([key, title, note]) => `<form class="ops-form" data-input-kind="${key}"><h3>${title}</h3><p class="hint">${note}</p><input type="file" aria-label="${title} 파일"><textarea aria-label="${title}" rows="7" required placeholder="파일을 선택하거나 내용을 붙여 넣으세요"></textarea>${key === 'spec' ? '<label><input type="checkbox" required> 기존 명세 전체를 이 문서로 교체합니다</label>' : ''}${key === 'gateway' ? opsRealSourceFields() : ''}<button type="submit">반영</button><p class="save-status" role="status"></p></form>`).join('')}</div>`);
 }
@@ -128,7 +159,7 @@ function opsRealSourceFields() {
 function opsBindInputs() {
   $('#ops-local-gateway')?.addEventListener('click', async () => {
     const button = $('#ops-local-gateway'); button.disabled = true;
-    try { const result = await opsPost('/api/inputs/gateway-local', {}); $('#ops-local-status').textContent = `반영 완료: 해석 ${result.parsed}건 · 실패 ${result.failed}건 · 사용자 분석 가능 ${result.analyzable}건. 새로고침하면 갱신됩니다.`; }
+    try { const result = await opsPost('/api/inputs/gateway-local', {}); $('#ops-local-status').textContent = `반영 완료: 해석 ${result.parsed}건 · 실패 ${result.failed}건 · 사용자 분석 가능 ${result.analyzable}건. 목록과 분석 대상은 새로고침하면 갱신됩니다.`; await opsRefreshInputStatus(); }
     catch (error) { $('#ops-local-status').textContent = error.message; }
     finally { button.disabled = false; }
   });
@@ -141,7 +172,7 @@ function opsBindInputs() {
     form.addEventListener('submit', async (event) => {
       event.preventDefault();
       const button = form.querySelector('button'); button.disabled = true;
-      try { const body = { text: textarea.value }; if (form.dataset.inputKind === 'gateway') { body.source_name = form.elements.source_name.value; body.confirmed_real = form.elements.confirmed_real.checked; } const result = await opsPost(`/api/inputs/${form.dataset.inputKind}`, body); status.textContent = (form.dataset.inputKind === 'spec' ? `명세 API ${result.apis}개 반영 완료` : `로그 ${result.received}건 중 해석 ${result.parsed}건 · 실패 ${result.failed}건 · 사용자 분석 가능 ${result.analyzable}건`) + '. 목록과 분석 대상은 새로고침하면 갱신됩니다.'; }
+      try { const body = { text: textarea.value }; if (form.dataset.inputKind === 'gateway') { body.source_name = form.elements.source_name.value; body.confirmed_real = form.elements.confirmed_real.checked; } const result = await opsPost(`/api/inputs/${form.dataset.inputKind}`, body); status.textContent = (form.dataset.inputKind === 'spec' ? `명세 API ${result.apis}개 반영 완료` : `로그 ${result.received}건 중 해석 ${result.parsed}건 · 실패 ${result.failed}건 · 사용자 분석 가능 ${result.analyzable}건`) + '. 목록과 분석 대상은 새로고침하면 갱신됩니다.'; await opsRefreshInputStatus(); }
       catch (error) { status.textContent = error.message; }
       finally { button.disabled = false; }
     });

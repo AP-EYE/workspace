@@ -119,6 +119,21 @@ td { border-bottom: 1px solid #f0f2f5; padding: 7px 8px; white-space: nowrap; }
 .inventory-detail dd { margin: 0; overflow-wrap: anywhere; }
 .inventory-dialog .inventory-form { display: grid; align-items: stretch; }
 .inventory-dialog .inventory-form button { justify-self: start; }
+.input-status-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: 16px; }
+.input-status-card { min-width: 0; border: 1px solid var(--line); border-radius: 5px; padding: 14px 16px; }
+.input-status-card header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.input-status-card h3 { margin: 0; font-size: 15px; }
+.input-state { color: var(--sub); font-size: 13px; }
+.input-state-warning { color: #80551a; }
+.input-status-card dl { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 8px 12px; margin: 0; font-size: 14px; }
+.input-status-card dt { color: var(--sub); }
+.input-status-card dd { margin: 0; overflow-wrap: anywhere; }
+.input-source { font-size: 14px; margin: 0 0 12px; overflow-wrap: anywhere; }
+.input-counts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 0 0 16px; }
+.input-counts span { display: block; font-size: 13px; color: var(--sub); }
+.input-counts strong { display: block; font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.input-status-note { margin: 12px 0 0; color: var(--sub); font-size: 13px; }
+@media (max-width: 480px) { .input-counts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .save-status { color: var(--sub); }
 .analysis-notice { display: flex; flex-wrap: wrap; gap: 8px 16px; border: 1px solid var(--line); border-radius: 6px; padding: 12px 16px; margin-bottom: 16px; background: #fff; font-size: 14px; }
 .analysis-notice span { color: var(--sub); }
