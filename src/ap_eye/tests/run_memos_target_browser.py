@@ -121,6 +121,15 @@ def main():
         fresh.evaluate('window.opsEnvironmentReady')
         expect(fresh.locator('#test-environment')).to_be_visible()  # 새 탭은 sessionStorage가 별도라 다시 보인다
         notice_context.close()
+        # 안내를 닫아도 입력 배치 자체의 시험 출처는 숨겨지지 않는다.
+        page.set_viewport_size({'width': 1440, 'height': 1000})
+        page.goto(base + '/inventory')
+        expect(page.locator('#test-environment')).to_be_visible()
+        page.get_by_role('button', name='안내 닫기').click()
+        page.get_by_text('명세·로그 반영 및 연결 상태', exact=True).click()
+        expect(page.locator('#ops-input-status')).to_be_visible()
+        expect(page.locator('#ops-input-status')).to_contain_text('시험 요청')
+        page.screenshot(path=str(output / 'input-status.png'), full_page=True)
         raw = (run / 'logs/access.log').read_text(encoding='utf-8')
         for value in [*(a['password'] for a in accounts['memos'].values()),
                       *(a['cookie'] for a in accounts['memos'].values()), *accounts['ops'].values()]:

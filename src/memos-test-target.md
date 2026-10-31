@@ -2,7 +2,7 @@
 
 팀원이 같은 대상·계정·사례를 실행하기 위한 로컬 환경이다. 변경하지 않은 Memos 0.9.0과 메타데이터 게이트웨이를 별도 컨테이너로 띄우고, AP-EYE는 실행별로 새 `*_test` DB를 사용한다. **실제 HTTP 요청을 발생시키는 시험 환경이며 운영 트래픽이나 탐지 성능 평가가 아니다.**
 
-이 코드는 아직 병합하지 않은 운영 화면 [PR #102](https://github.com/AP-EYE/workspace/pull/102)에 의존한다. 현재 `develop`에 모두 병합된 것으로 안내하지 않는다. 기존 일회용 `run_memos_integration.py`는 그대로이며, 이 환경은 `stop`할 때까지 유지된다.
+이 코드는 운영 화면과 함께 [PR #102](https://github.com/AP-EYE/workspace/pull/102)에 포함되어 있다. 아직 병합 전이므로 이 PR 브랜치에서 실행하며, `develop`에 모두 반영된 것으로 안내하지 않는다. 기존 일회용 `run_memos_integration.py`는 그대로이며, 이 환경은 `stop`할 때까지 유지된다.
 
 ## 시작
 
