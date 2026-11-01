@@ -139,6 +139,32 @@ class ScanHTTPTests(unittest.TestCase):
         self.assertEqual(self.calls[0][1]["Authorization"], "Bearer " + SECRETS["TEST_OWNER"])
         self.assertEqual(self.calls[1][1]["Authorization"], "Bearer " + SECRETS["TEST_READER"])
 
+    def test_shared_evidence_preserves_configured_report_contract(self):
+        # Requested ID remains a string; the target's observed ID remains an int.
+        self.data["apis"][0]["objects"][0]["id"] = "9"
+        with tempfile.TemporaryDirectory() as directory:
+            result = run_configured(parse_config(self.data), Path(directory), approved=True, environ=SECRETS)
+            persisted = json.loads((Path(directory) / "report.json").read_text(encoding="utf-8"))
+            markdown = (Path(directory) / "report.md").read_text(encoding="utf-8")
+        scan = result["active_scan"]
+        self.assertEqual(persisted, result)
+        self.assertEqual(scan["findings"], [{
+            "api_id": "GET /notes/{id}", "api_key": "notes", "path": "/notes/9", "record_id": "9",
+            "verdict": "BOLA", "reason": "비공개 writer 소유 객체를 허용되지 않은 reader도 조회함",
+            "access_policy": {"owner": "42", "visibility": "private", "allowed_readers": ["42"]},
+            "evidence": [
+                {"account": "writer", "status": 200, "record_id": 9, "owner": "42", "error": None},
+                {"account": "reader", "status": 200, "record_id": 9, "owner": "42", "error": None},
+            ],
+        }])
+        self.assertEqual(scan["requests_sent"], 2)
+        self.assertEqual(len(self.calls), 2)
+        self.assertEqual(scan["engine"], "deterministic evidence check; no LLM was invoked")
+        self.assertEqual(scan["execution"], {"evidence_version": 1, "scanner": "configured",
+                                              "adapter_version": None, "llm_used": False})
+        self.assertIn("writer: HTTP 200, 객체 9, 소유자 42, 오류 없음", markdown)
+        self.assertIn("reader: HTTP 200, 객체 9, 소유자 42, 오류 없음", markdown)
+
     def test_cookie_and_django_token_auth(self):
         for auth_type, header, prefix in (("cookie", "Cookie", ""), ("token", "Authorization", "Token ")):
             data = copy.deepcopy(self.data)
