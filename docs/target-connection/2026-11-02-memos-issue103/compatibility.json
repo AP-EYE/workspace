@@ -1,0 +1,16 @@
+{
+  "baseline": "docs/target-connection/2026-10-30-memos",
+  "baseline_report_sha256": "59bada51fd3dba5cd6b5f0acc730d9aecc3382b6473518925f7ab84e269c40ee",
+  "findings_exact_match": true,
+  "markdown_matches_except_timestamp_and_loopback_port": true,
+  "json_matches_except_execution_timestamp_and_loopback_port": true,
+  "public_evidence_rows": 10,
+  "five_fields_preserved": true,
+  "response_id_types_preserved": true,
+  "execution_metadata": {
+    "evidence_version": 1,
+    "scanner": "configured",
+    "adapter_version": null,
+    "llm_used": false
+  }
+}

@@ -169,7 +169,11 @@ Docker가 준비되면 `python -m ap_eye.tests.run_memos_integration --output .r
 (플랫폼 165개 중 132개 통과·PostgreSQL/게이트웨이 미연결로 33개 건너뜀, 모의 분석기 10개 통과,
 범위 거부·보고서 마스킹 및 화면 테스트 통과). ARTEX 없이 기존 로컬 데모의 `BOLA, 정상, 보류`와
 공통 근거를 `platform_demo/output/report.json`에 생성했다. Docker 데몬 조회가 15초 안에 응답하지 않아
-이번 변경에서 Memos 컨테이너 재검증은 실행하지 못했다. 이를 Memos·ARTEX 연동 성공으로 간주하지 않는다.
+Windows 경유 실행 대신 WSL 엔진 직접 연결과 일회용 loopback 중계로
+[Memos 0.9.0 재검증](../docs/target-connection/2026-11-02-memos-issue103/README.md)을 완료했다.
+정답 4/4 일치, 정책 미확인 대조군 보류, GET 10회, 인증값 미포함을 확인했고 기존 Memos 결과의
+근거·판정·보고서 호환성도 확인했다. Docker Desktop의 Windows 연결 문제를 복구한 것은 아니며,
+ARTEX 연동·전체 데이터셋 성능 평가와도 구분한다.
 
 ## 인벤토리 레코드 (#67)
 
