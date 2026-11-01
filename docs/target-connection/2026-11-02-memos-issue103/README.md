@@ -1,8 +1,11 @@
 # #103 공통 근거 형식의 Memos 재검증
 
-PR #110의 구현 커밋 [`0e6c5165c606f36301a8cd16c476588ead3f5243`](https://github.com/AP-EYE/workspace/commit/0e6c5165c606f36301a8cd16c476588ead3f5243)을
-2026-11-02 03:07:44 KST에 검증했다. 수정하지 않은 Memos 0.9.0의 일회용 컨테이너에서
+PR #110의 최종 수정 커밋 [`fe4e404e897f0ad78ead88ed733db766187957cd`](https://github.com/AP-EYE/workspace/commit/fe4e404e897f0ad78ead88ed733db766187957cd)을
+2026-11-02 03:31:35 KST에 다시 검증했다. 수정하지 않은 Memos 0.9.0의 일회용 컨테이너에서
 **정답 4/4 일치, 정책 미확인 대조군 보류, 스캐너 GET 10회**를 확인했다.
+
+[아키텍처·요구사항 최종 점검](final-review.md)에서 확인한 마스킹 계약 문제를 수정한 뒤의 결과다.
+수정 전 03:07:44 실행 기록은 [이전 커밋](https://github.com/AP-EYE/workspace/tree/e5e4e8cf5bee26a0c940a9d919a87a8365874155/docs/target-connection/2026-11-02-memos-issue103)에 보존돼 있다.
 
 ## 실제 결과
 
@@ -26,7 +29,7 @@ JSON/Markdown 보고서에 포함되지 않은 것도 기존 검증 스크립트
 
 - `findings` 전체(정책·판정·사유·계정별 근거)는 정확히 일치한다.
 - Markdown은 실행 시각과 일회용 loopback 포트를 제외하면 일치한다.
-- JSON은 위 두 값과 이번에 추가한 `active_scan.execution`을 제외하면 일치한다.
+- 파싱한 JSON 값은 위 두 값과 이번에 추가한 `active_scan.execution`을 제외하면 일치한다(키 순서 제외).
 - 실행 출처는 `evidence_version=1`, `scanner=configured`, `adapter_version=null`, `llm_used=false`다.
 
 대조 결과는 [compatibility.json](compatibility.json)에 남겼다. 새 판정 규칙을 추가하거나

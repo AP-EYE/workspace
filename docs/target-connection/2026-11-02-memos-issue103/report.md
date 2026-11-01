@@ -1,10 +1,10 @@
 # AP-EYE 로컬 대상 검사 보고서
 
-생성 시각: 2026-11-01T18:07:44.573988+00:00
+생성 시각: 2026-11-01T18:31:35.522365+00:00
 
 ## 허가된 읽기 검사
 
-- 범위: 대상: http://127.0.0.1:58105; 허용 API: GET /api/memo, GET /api/memo/{id}, GET /api/memo/{id}; 계정: bob, alice; 한도: GET 최대 10회, 60초
+- 범위: 대상: http://127.0.0.1:49680; 허용 API: GET /api/memo, GET /api/memo/{id}, GET /api/memo/{id}; 계정: bob, alice; 한도: GET 최대 10회, 60초
 - 실제 요청 수: 10
 
 ### private-list / 객체 6

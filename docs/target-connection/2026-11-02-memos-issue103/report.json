@@ -1,7 +1,7 @@
 {
   "mode": "configured_scan",
   "run_enabled": false,
-  "generated_at": "2026-11-01T18:07:44.573988+00:00",
+  "generated_at": "2026-11-01T18:31:35.522365+00:00",
   "input": {
     "target": "memos-090-local"
   },
@@ -20,13 +20,21 @@
   "active_scan": {
     "api_id": "configured read APIs",
     "target": "memos-090-local",
+    "authorized_scope": "대상: http://127.0.0.1:49680; 허용 API: GET /api/memo, GET /api/memo/{id}, GET /api/memo/{id}; 계정: bob, alice; 한도: GET 최대 10회, 60초",
+    "scope_lines": [
+      "대상: http://127.0.0.1:49680",
+      "허용 API: GET /api/memo, GET /api/memo/{id}, GET /api/memo/{id}",
+      "계정: bob, alice",
+      "한도: GET 최대 10회, 60초"
+    ],
+    "requests_sent": 10,
+    "engine": "deterministic evidence check; no LLM was invoked",
     "findings": [
       {
         "api_id": "GET /api/memo",
         "api_key": "private-list",
         "path": "/api/memo?creatorId=2&visibility=PRIVATE",
         "record_id": 6,
-        "verdict": "BOLA",
         "reason": "비공개 bob 소유 객체를 허용되지 않은 alice도 조회함",
         "access_policy": {
           "owner": "2",
@@ -35,6 +43,7 @@
             "2"
           ]
         },
+        "verdict": "BOLA",
         "evidence": [
           {
             "account": "bob",
@@ -57,7 +66,6 @@
         "api_key": "detail",
         "path": "/api/memo/6",
         "record_id": 6,
-        "verdict": "정상",
         "reason": "소유자는 조회하고 다른 계정의 조회는 차단됨",
         "access_policy": {
           "owner": "2",
@@ -66,6 +74,7 @@
             "2"
           ]
         },
+        "verdict": "정상",
         "evidence": [
           {
             "account": "bob",
@@ -88,7 +97,6 @@
         "api_key": "detail",
         "path": "/api/memo/4",
         "record_id": 4,
-        "verdict": "정상",
         "reason": "공개·공유 정책에서 alice의 조회를 허용함",
         "access_policy": {
           "owner": "2",
@@ -97,6 +105,7 @@
             "2"
           ]
         },
+        "verdict": "정상",
         "evidence": [
           {
             "account": "bob",
@@ -119,7 +128,6 @@
         "api_key": "detail",
         "path": "/api/memo/5",
         "record_id": 5,
-        "verdict": "정상",
         "reason": "공개·공유 정책에서 alice의 조회를 허용함",
         "access_policy": {
           "owner": "2",
@@ -129,6 +137,7 @@
             "1"
           ]
         },
+        "verdict": "정상",
         "evidence": [
           {
             "account": "bob",
@@ -151,9 +160,9 @@
         "api_key": "unknown-policy",
         "path": "/api/memo/6",
         "record_id": 6,
-        "verdict": "보류",
         "reason": "객체의 소유·공개·공유 정책이 확인되지 않음",
         "access_policy": null,
+        "verdict": "보류",
         "evidence": [
           {
             "account": "bob",
@@ -172,15 +181,6 @@
         ]
       }
     ],
-    "authorized_scope": "대상: http://127.0.0.1:58105; 허용 API: GET /api/memo, GET /api/memo/{id}, GET /api/memo/{id}; 계정: bob, alice; 한도: GET 최대 10회, 60초",
-    "scope_lines": [
-      "대상: http://127.0.0.1:58105",
-      "허용 API: GET /api/memo, GET /api/memo/{id}, GET /api/memo/{id}",
-      "계정: bob, alice",
-      "한도: GET 최대 10회, 60초"
-    ],
-    "requests_sent": 10,
-    "engine": "deterministic evidence check; no LLM was invoked",
     "execution": {
       "evidence_version": 1,
       "scanner": "configured",

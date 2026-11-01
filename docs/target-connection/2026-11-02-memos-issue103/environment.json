@@ -1,5 +1,5 @@
 {
-  "tested_commit": "0e6c5165c606f36301a8cd16c476588ead3f5243",
+  "tested_commit": "fe4e404e897f0ad78ead88ed733db766187957cd",
   "docker_engine_version": "29.6.2",
   "transport": "WSL docker.raw.sock for fixture CLI; Windows loopback TCP relay to the same local container",
   "windows_docker_desktop_proxy_repaired": false,
@@ -9,8 +9,8 @@
   "test_containers_removed": true,
   "relay_closed": true,
   "source_sha256": {
-    "src/ap_eye/evidence.py": "779dfd57bfc10d895719bf68c26cad7a4fdfb54d5dabe70d263db6ff6ff752ad",
-    "src/ap_eye/scan.py": "572d60ed058b5cd115a1e2ac8f79cfbb43bd20f6eaba0258ee9602dd5a49185d",
+    "src/ap_eye/evidence.py": "44e83769336cce794e47e18c59f34c4b7f3af8d9a4ab6a4cd3d7fa5769e205c5",
+    "src/ap_eye/scan.py": "2336bb9a5f36e68bdd282fd23a26e39f19ab6c77f27302d7456abe741b3fbe61",
     "src/ap_eye/guard/boundary.py": "6d8404517f06d3157a7e3e2c35fc7db5a56bcf48a3dfcf58fd2d33c46424ad55",
     "src/ap_eye/verdict/read_bola.py": "f1d7ca4c4013d554cf8e40837928338fbe792011819318f408ba312dd4f672dd",
     "src/ap_eye/tests/run_memos_integration.py": "2de26dd479d3270aacb345e594b4027a705b9cdc687a4e849b60b7336b67a33f"
