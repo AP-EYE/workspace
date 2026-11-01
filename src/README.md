@@ -108,8 +108,10 @@ public_failure = serialize_evidence(failed, account=account, redact=boundary.red
 
 `interpret_response()`는 기존 JSON Pointer 해석을 재사용하고 내부 결과의 `body`를 `{id, owner}` 또는 `null`로 줄인다.
 이 내부 결과에는 응답이 반사한 인증값이 남아 있을 수 있으므로 공개용이 아니다.
-`serialize_evidence()`는 선택한 계정과 응답의 계정이 같은지 확인하고, 5개 필드만 구성한 뒤
-해당 실행의 `boundary.redact`를 반드시 적용한다. 쿠키의 개별 값도 가린다. 잘못된 계정·상태·알 수 없는 오류 코드는
+`serialize_evidence()`는 선택한 계정과 응답의 계정이 같은지 확인하고, 계정·객체 ID·소유자 값에
+해당 실행의 `boundary.redact`를 반드시 적용한다. 쿠키의 개별 값도 가린다. HTTP 상태·검증된 고정 오류 코드는
+계약 값을 유지한다. 이미 공개용으로 마스킹한 근거는 다시 마스킹하지 않으며, 고정 판정·실행 출처도
+짧은 쿠키 값과 우연히 겹친다는 이유로 바꾸지 않는다. 잘못된 계정·상태·알 수 없는 오류 코드는
 입력을 되비추지 않는 `ValueError`로 중단한다. 계정에 사용할 인증값은 기존 경계에서만 환경변수로 해석한다.
 이 함수들이 승인을 대신하거나 계정의 실제 로그인 신원을 새로 검증하지는 않는다.
 
@@ -165,8 +167,9 @@ python -m unittest -v ap_eye.tests.test_evidence ap_eye.tests.test_configured_sc
 Docker가 준비되면 `python -m ap_eye.tests.run_memos_integration --output .runtime/issue103-memos`로
 변경하지 않은 Memos 0.9.0에서 4개 정답 사례 + 정책 미확인 대조군을 확인한다. ARTEX 연결·격리는 #104~#106의 후속 범위다.
 
-2026-11-02 확인: 집중 테스트 38개 통과. `platform_demo/`의 `npm test`도 성공했다
-(플랫폼 165개 중 132개 통과·PostgreSQL/게이트웨이 미연결로 33개 건너뜀, 모의 분석기 10개 통과,
+2026-11-02 최종 점검: 집중 테스트 41개 통과. 짧은 쿠키 값에 의한 이중 마스킹·고정 코드 변형 반례를
+추가하고 수정했다. `platform_demo/`의 `npm test`도 성공했다
+(플랫폼 168개 중 135개 통과·PostgreSQL/게이트웨이 미연결로 33개 건너뜀, 모의 분석기 10개 통과,
 범위 거부·보고서 마스킹 및 화면 테스트 통과). ARTEX 없이 기존 로컬 데모의 `BOLA, 정상, 보류`와
 공통 근거를 `platform_demo/output/report.json`에 생성했다. Docker 데몬 조회가 15초 안에 응답하지 않아
 Windows 경유 실행 대신 WSL 엔진 직접 연결과 일회용 loopback 중계로

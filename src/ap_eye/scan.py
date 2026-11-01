@@ -27,24 +27,30 @@ def scan_target(config: TargetConfig, *, approved: bool = False,
                                              owner_account=obj.owner_account, other_account=reader,
                                              owner_principal=config.account(obj.owner_account).principal,
                                              other_principal=config.account(reader).principal)
-                findings.append({
+                finding = boundary.redact({
                     "api_id": api.api_id, "api_key": api.key, "path": api.request_path(obj.object_id),
-                    "record_id": obj.object_id, "verdict": verdict, "reason": reason, "access_policy": policy,
-                    "evidence": [serialize_evidence(row, account=config.account(name), redact=boundary.redact)
-                                 for row, name in ((owner, obj.owner_account), (other, reader))],
+                    "record_id": obj.object_id, "reason": reason, "access_policy": policy,
                 })
+                finding["verdict"] = verdict  # Fixed verdicts must retain their contract values.
+                finding["evidence"] = [serialize_evidence(row, account=config.account(name), redact=boundary.redact)
+                                       for row, name in ((owner, obj.owner_account), (other, reader))]
+                findings.append(finding)
     scope = [f"대상: {config.base_url}",
              "허용 API: " + ", ".join(api.api_id for api in config.apis),
              "계정: " + ", ".join(account.name for account in config.accounts),
              f"한도: GET 최대 {config.max_requests}회, {config.max_duration_seconds}초"]
-    return boundary.redact({
+    result = boundary.redact({
         "api_id": config.apis[0].api_id if len(config.apis) == 1 else "configured read APIs",
-        "target": config.name, "findings": findings, "authorized_scope": "; ".join(scope),
+        "target": config.name, "authorized_scope": "; ".join(scope),
         "scope_lines": scope, "requests_sent": boundary.requests_sent,
         "engine": "deterministic evidence check; no LLM was invoked",
-        "execution": {"evidence_version": EVIDENCE_VERSION, "scanner": "configured",
-                      "adapter_version": None, "llm_used": False},
     })
+    # Findings are already public; do not redact their markers a second time.
+    # Execution metadata is fixed by this path, not taken from target responses.
+    result["findings"] = findings
+    result["execution"] = {"evidence_version": EVIDENCE_VERSION, "scanner": "configured",
+                           "adapter_version": None, "llm_used": False}
+    return result
 
 
 def run_configured(config: TargetConfig, output: Path, *, approved: bool = False,

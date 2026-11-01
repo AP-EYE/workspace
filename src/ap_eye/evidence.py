@@ -110,5 +110,7 @@ def serialize_evidence(response: dict, *, account: Account, redact: Callable[[di
             raise ValueError("Expected an interpreted response body")
         identifier(body["id"])
         record_id, owner = body["id"], identifier(body["owner"])
-    return redact({"account": account.name, "status": result["status"],
-                   "record_id": record_id, "owner": owner, "error": result["error"]})
+    public = redact({"account": account.name, "record_id": record_id, "owner": owner})
+    # Status and the validated fixed error code cannot contain reflected data.
+    return {"account": public["account"], "status": result["status"],
+            "record_id": public["record_id"], "owner": public["owner"], "error": result["error"]}

@@ -175,6 +175,42 @@ class ScanHTTPTests(unittest.TestCase):
             self.scan(data, env)
             self.assertEqual(self.calls[0][1][header], prefix + env["TEST_OWNER"])
 
+    def test_public_evidence_is_redacted_once_with_short_cookie_values(self):
+        for account in self.data["accounts"]:
+            account["auth"]["type"] = "cookie"
+        type(self).reply = lambda path, headers: (200, {"data": {"id": 9, "creatorId": "A"}}, {})
+        result = self.scan(environ={"TEST_OWNER": "session=owner-secret; flag=A",
+                                    "TEST_READER": "session=reader-secret"})
+        self.assertEqual(result["findings"][0]["verdict"], "보류")
+        self.assertEqual(result["findings"][0]["evidence"], [
+            {"account": "writer", "status": 200, "record_id": 9, "owner": "[REDACTED]", "error": None},
+            {"account": "reader", "status": 200, "record_id": 9, "owner": "[REDACTED]", "error": None},
+        ])
+
+    def test_execution_identifiers_do_not_change_when_cookie_values_overlap(self):
+        for account in self.data["accounts"]:
+            account["auth"]["type"] = "cookie"
+        result = self.scan(environ={"TEST_OWNER": "session=owner-secret; consent=on",
+                                    "TEST_READER": "session=reader-secret"})
+        self.assertEqual(result["execution"], {"evidence_version": 1, "scanner": "configured",
+                                               "adapter_version": None, "llm_used": False})
+        self.assertEqual(result["findings"][0]["verdict"], "BOLA")
+        self.assertEqual(result["requests_sent"], 2)
+
+    def test_fixed_verdict_and_error_codes_survive_cookie_value_collisions(self):
+        for account in self.data["accounts"]:
+            account["auth"]["type"] = "cookie"
+        environ = {"TEST_OWNER": "session=owner-secret; consent=on; flag=A",
+                   "TEST_READER": "session=reader-secret"}
+        self.assertEqual(self.scan(environ=environ)["findings"][0]["verdict"], "BOLA")
+        type(self).reply = lambda path, headers: (200, {"unexpected": []}, {})
+        finding = self.scan(environ=environ)["findings"][0]
+        self.assertEqual(finding["verdict"], "보류")
+        for evidence in finding["evidence"]:
+            self.assertEqual(evidence["error"], "response_mapping_failed")
+            self.assertIsNone(evidence["record_id"])
+            self.assertIsNone(evidence["owner"])
+
     def test_rejected_requests_and_exhausted_budget_do_not_reach_server(self):
         boundary = ScanBoundary(parse_config(self.data), approved=True, environ=SECRETS)
         cases = [("notes", 10, "writer", "GET"), ("notes", 9, "unknown", "GET"),
