@@ -357,6 +357,27 @@ result = record_traffic(conn, events)   # 명세는 import_spec(#68)으로 먼�
 - 데모 명세에 호출되지 않는 `GET /api/records`를 넣어 `명세에만 있음`을 볼 수 있게 했다
 - 운영자 입력의 변경 이력(누가 언제 바꿨는지)은 아직 남기지 않는다
 
+## ScopeWeaver 버전 고정과 네트워크 격리 (#105)
+
+[`scopeweaver_lab/`](scopeweaver_lab/README.md)은 ScopeWeaver v0.9.0의 실행 파일과
+커밋 `a89795a98f9817d9ee50fdb152230ecac397a523`, Python/PostgreSQL/Memos 이미지 digest를
+고정한 임시 로컬 연구 환경이다. Worker는 `network=none`이며 어댑터·DB·모델용 고정 채널만
+사용한다. 대상 쿠키는 AP-EYE 실행 경계 측에 보관하고, 대상 loopback 제한을 유지한다.
+
+```powershell
+# src/에서 실행. 새 출력 경로를 사용한다. Windows WSL 엔진은 --docker-wsl 추가.
+python -B -m scopeweaver_lab.lab check --output .runtime/issue105-run1 --approve-local
+```
+
+실제 ScopeWeaver HTTP/Bash/Python/기록 프록시 경로를 검사하고, #104 어댑터를 통한 Memos
+GET 10회의 근거를 #103 결과와 비교한다. 종료 시 이 실행이 만든 컨테이너·볼륨만 정리한다.
+DB는 제한 역할과 loopback SCRAM 인증을 사용한다. 모델 채널은 `not_prepared` probe이며,
+실제 LLM Worker 도구 선택·호출은 #106에서 검증한다.
+
+[설치·시작·종료 안내](scopeweaver_lab/README.md),
+[통신 경로](../arch/2026-11-02-scopeweaver-isolation.md),
+[검증 기록](../docs/target-connection/2026-11-02-scopeweaver-issue105/README.md).
+
 ## 파일명 규칙
 
 - Python 모듈은 `snake_case.py`, 폴더는 역할 이름(명사)

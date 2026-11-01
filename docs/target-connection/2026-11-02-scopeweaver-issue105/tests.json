@@ -1,0 +1,11 @@
+{
+  "command": "python -B -m unittest discover -s ap_eye/tests -v",
+  "tests_run": 199,
+  "passed": 166,
+  "skipped": 33,
+  "failed": 0,
+  "elapsed_seconds": 21.839,
+  "skips": "Platform PostgreSQL/gateway services not running at the test defaults; separate #105 PostgreSQL/Memos integration executed successfully",
+  "host_python": "3.12",
+  "scopeweaver_policy_tests": 7
+}
