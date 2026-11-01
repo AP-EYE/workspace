@@ -47,7 +47,8 @@ def _used_metrics_and_limits(config: dict) -> tuple[set[str], set[str]]:
         else:
             for condition in rule["all"]:
                 metrics.add(condition["metric"])
-                limits.add(condition["limit"])
+                if "limit" in condition:
+                    limits.add(condition["limit"])
     metrics.update(config["limits"][name]["metric"] for name in limits)
     pending = list(metrics)
     while pending:
@@ -327,14 +328,14 @@ def evaluate(observed: dict, profile: dict) -> dict:
                                         set(_references(rule["when"], "limit"))} if rule["enabled"] else {}}
         else:
             matched = rule["enabled"] and all(
-                observed_values[condition["metric"]] > limits[condition["limit"]]
-                if condition["op"] == "gt" else observed_values[condition["metric"]] < limits[condition["limit"]]
+                _COMPARE[condition["op"]](observed_values[condition["metric"]],
+                    limits[condition["limit"]] if "limit" in condition else condition["value"])
                 for condition in rule["all"])
             signals[name] = {"matched": matched,
                              "observed": {condition["metric"]: observed_values[condition["metric"]]
                                           for condition in rule["all"]} if rule["enabled"] else {},
                              "limits": {condition["metric"]: limits[condition["limit"]]
-                                        for condition in rule["all"]} if rule["enabled"] else {}}
+                                        for condition in rule["all"] if "limit" in condition} if rule["enabled"] else {}}
         alert = alert or (matched and rule["alert"])
     return {**common, "status": "ok", "alert": alert, "reason": None, "signals": signals}
 

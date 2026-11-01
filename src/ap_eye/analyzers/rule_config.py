@@ -213,11 +213,16 @@ def validate_rules(config: dict) -> dict:
         if not isinstance(rule["all"], list) or not 1 <= len(rule["all"]) <= 16:
             raise ValueError(f"invalid rule {name}")
         for condition in rule["all"]:
-            if (not isinstance(condition, dict) or set(condition) != {"metric", "op", "limit"}
+            if (not isinstance(condition, dict) or set(condition) not in ({"metric", "op", "limit"},
+                                                                          {"metric", "op", "value"})
                     or not isinstance(condition["metric"], str) or condition["metric"] not in metrics
-                    or condition["op"] not in ("gt", "lt")
-                    or not isinstance(condition["limit"], str) or condition["limit"] not in limits
-                    or limits[condition["limit"]]["metric"] != condition["metric"]):
+                    or condition["op"] not in ("gt", "gte", "eq", "lte", "lt")
+                    or ("limit" in condition and (
+                        not isinstance(condition["limit"], str) or condition["limit"] not in limits
+                        or limits[condition["limit"]]["metric"] != condition["metric"]))
+                    or ("value" in condition and (
+                        type(condition["value"]) not in (int, float)
+                        or not isfinite(condition["value"]) or abs(condition["value"]) > 1e12))):
                 raise ValueError(f"invalid condition in {name}")
     return config
 

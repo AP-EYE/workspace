@@ -125,6 +125,27 @@ class OpsIntegrationTests(unittest.TestCase):
             self.assertEqual(client.post('/api/analyzers/rules', json={
                 'verification_id': valid['verification_id']}).status_code, expected)
 
+    def test_defined_variables_and_fixed_comparison_survive_replay_and_save(self):
+        admin, payload = self.prepare()
+        config = deepcopy(payload['config'])
+        config['event_variables']['successful'] = {
+            'aggregate': 'count_if', 'field': 'status', 'compare': 'eq', 'value': 200}
+        config['derived_metrics']['double_successful'] = {
+            'op': 'mul', 'args': [{'metric': 'successful'}, {'const': 2}]}
+        config['rules']['many_objects']['all'] = [
+            {'metric': 'double_successful', 'op': 'gte', 'value': 0}]
+        preview = admin.post('/api/analyzers/replay', json={**payload, 'config': config})
+        self.assertEqual(preview.status_code, 200, preview.text)
+        self.assertEqual(preview.json()['result']['status'], 'ok')
+        saved = admin.post('/api/analyzers/rules', json={
+            'verification_id': preview.json()['verification_id']})
+        self.assertEqual(saved.status_code, 200, saved.text)
+        current = admin.get('/api/operations').json()['rules']
+        self.assertEqual(current['event_variables']['successful']['value'], 200)
+        self.assertEqual(current['derived_metrics']['double_successful']['op'], 'mul')
+        self.assertEqual(current['rules']['many_objects']['all'][0],
+                         {'metric': 'double_successful', 'op': 'gte', 'value': 0})
+
     def test_role_boundaries_and_unconfirmed_scan_never_sends(self):
         for client, status in ((self.client(),401),(self.login('view'),403)):
             for url, body in (('/api/inputs/spec',{'text':json.dumps(SPEC)}),('/api/inputs/gateway',{'text':gateway_log()})):

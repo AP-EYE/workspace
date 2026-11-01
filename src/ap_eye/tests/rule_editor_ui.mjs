@@ -60,6 +60,68 @@ assert.throws(() => context.opsRuleEditorUpdate(initial, 'old', {
   description: 'ok', enabled: true, alert: true,
   conditions: [{limit: 'requests_high', op: 'gt', quantile: 100}]
 }), /백분위/);
+const withVariables = JSON.parse(JSON.stringify(initial));
+withVariables.event_variables.not_found = {aggregate: 'count_if', field: 'status', compare: 'eq', value: 404};
+withVariables.derived_metrics.not_found_rate = {op: 'div', args: [{metric: 'not_found'}, {metric: 'requests'}]};
+const fixed = context.opsRuleEditorUpdate(withVariables, 'old', {
+  description: '오류 비율 확인', enabled: true, alert: true,
+  conditions: [{metric: 'not_found_rate', op: 'gte', source: 'fixed', value: .2},
+    {metric: 'requests', op: 'eq', source: 'fixed', value: 20}]
+});
+assert.equal(fixed.rules.old.all[0].metric, 'not_found_rate');
+assert.equal(fixed.rules.old.all[0].op, 'gte');
+assert.equal(fixed.rules.old.all[0].value, .2);
+assert.equal(fixed.rules.old.all[1].value, 20);
+assert.match(context.opsRuleEditForm(fixed, 'old'), /not_found_rate/);
+assert.match(context.opsRuleEditForm(fixed, 'old'), /value="gte" selected/);
+const newLimit = context.opsRuleEditorUpdate(withVariables, 'old', {
+  description: '오류 비율 확인', enabled: true, alert: true,
+  conditions: [{metric: 'not_found_rate', op: 'lte', source: 'normal', quantile: 90}]
+});
+assert.equal(newLimit.limits[newLimit.rules.old.all[0].limit].metric, 'not_found_rate');
+assert.equal(newLimit.limits[newLimit.rules.old.all[0].limit].quantile, .9);
+const isolated = context.opsRuleEditorUpdate(initial, 'old', {
+  description: '별도 기준', enabled: true, alert: true,
+  conditions: [{metric: 'requests', op: 'gt', source: 'normal', limit: '__new__', quantile: 80}]
+});
+assert.notEqual(isolated.rules.old.all[0].limit, 'requests_high');
+assert.equal(isolated.limits.requests_high.quantile, .95);
+assert.equal(isolated.limits[isolated.rules.old.all[0].limit].quantile, .8);
+assert.throws(() => context.opsRuleEditorUpdate(withVariables, 'old', {
+  description: '오류 비율 확인', enabled: true, alert: true,
+  conditions: [{metric: 'requests', op: 'eq', source: 'fixed', value: Infinity}]
+}), /고정값/);
+assert.throws(() => context.opsRuleEditorUpdate(withVariables, 'old', {
+  description: '오류 비율 확인', enabled: true, alert: true,
+  conditions: [{metric: 'requests', op: 'ne', source: 'fixed', value: 0}]
+}), /조건/);
+const eventDefined = context.opsEventVariableUpdate(initial, 'not_found', {
+  aggregate: 'count_if', field: 'status', compare: 'eq', value: 404});
+assert.equal(eventDefined.event_variables.not_found.value, 404);
+assert.deepEqual(Object.keys(initial.event_variables), []);
+assert.throws(() => context.opsEventVariableUpdate(initial, 'actor', {aggregate: 'count'}), /이름/);
+assert.throws(() => context.opsEventVariableUpdate(initial, 'bad_field', {
+  aggregate: 'distinct', field: 'authorization'}), /필드/);
+assert.throws(() => context.opsEventVariableUpdate(initial, 'bad_compare', {
+  aggregate: 'count_if', field: 'record_id', compare: 'gte', value: 1}), /비교/);
+assert.throws(() => context.opsEventVariableUpdate(initial, 'bad_extra', {
+  aggregate: 'count', value: 5}), /집계|필드/);
+const derivedDefined = context.opsDerivedMetricUpdate(eventDefined, 'not_found_rate', {
+  op: 'div', args: [{metric: 'not_found'}, {metric: 'requests'}]});
+assert.equal(derivedDefined.derived_metrics.not_found_rate.op, 'div');
+assert.throws(() => context.opsDerivedMetricUpdate(eventDefined, 'self_ref', {
+  op: 'add', args: [{metric: 'self_ref'}, {const: 1}]}), /순환|자기/);
+assert.throws(() => context.opsVariableDelete(derivedDefined, 'event_variables', 'not_found'), /사용 중/);
+const removedDerived = context.opsVariableDelete(derivedDefined, 'derived_metrics', 'not_found_rate');
+assert.equal(removedDerived.derived_metrics.not_found_rate, undefined);
+assert.match(context.opsReplayForm({role: 'admin'}, {groups: [], rules: initial}, true), /변수 정의/);
+assert.match(context.opsEventVariableForm(initial), /집계 방식/);
+assert.match(context.opsDerivedMetricForm(eventDefined), /계산 변수/);
+const previewHtml = context.opsRuleReplayResult({status: 'ok', alert: true,
+  signals: {old: {matched: true, observed: {requests: 20}, limits: {requests: 10}}}});
+assert.match(previewHtml, /이상 징후/);
+assert.match(previewHtml, /요청 수/);
+assert.doesNotMatch(previewHtml, /\{|"matched"|JSON/);
 assert.match(context.opsRuleChanges(initial, added), /추가.*new_burst/);
 const adjusted = JSON.parse(JSON.stringify(initial));
 adjusted.limits.requests_high.quantile = .9;
