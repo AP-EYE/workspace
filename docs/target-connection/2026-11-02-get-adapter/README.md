@@ -125,6 +125,7 @@ CLI는 [src/README](../../../src/README.md)의 명령으로 실행한다. `--app
 `src/platform_demo`의 `npm test`도 종료 코드 0으로 완료했다. 플랫폼 **192개 중 159개 통과, 33개 건너뜀**,
 모의 분석기 **10개 통과**, 범위 거부·보고서 마스킹과 대시보드 JS 렌더링/필터/읽기 전용 결과 검사가 통과했다.
 건너뛴 PostgreSQL/게이트웨이 검사는 이번 실행으로 검증했다고 표시하지 않는다.
+명령·집계·검증한 코드의 Git blob ID는 [validation.json](validation.json)에 기록했다.
 
 ## 후속 연결과 한계
 
