@@ -2,7 +2,7 @@
 
 심재훈 작성, 2026-10-31. 상태: **연결 계약 초안, 담당자 검토 전**.
 
-기준 코드는 `develop`의 `201f83dfa88a18c64b003a62180b9eec49f9be61`이다. 운영 화면은 아직 병합되지 않은 [PR #102](https://github.com/AP-EYE/workspace/pull/102)의 `f2832d9ecb79ef50606c3cc6845d0a17e586cfa7`을 따로 확인했다. 아래에서 **현재**는 해당 코드에 있는 형식이고, **제안**은 #94~#100에서 구현·합의할 계약이다. 이 문서만으로 자동 분석이나 LLM 연결이 완료되지는 않는다.
+기준 코드는 `develop`이다. 운영 화면과 지속 Memos 테스트 환경은 아직 병합되지 않은 [PR #102](https://github.com/AP-EYE/workspace/pull/102) 코드를 따로 확인했다. 아래에서 **현재**는 해당 코드에 있는 형식이고, **제안**은 #94~#100에서 구현·합의할 계약이다. 이 문서만으로 자동 분석이나 LLM 연결이 완료되지는 않는다.
 
 ## 1. 누가 무엇을 주고받는가
 
@@ -18,7 +18,7 @@
 | 검사 → 근거·판정 | 계정별 응답에서 확인한 객체 ID·소유자와 별도 접근 정책 | `findings[].api_id, api_key, path, record_id, evidence, access_policy, verdict, reason`; `evidence`는 5. 참고 | 양유상 #103, 공통 추출 전 형식은 현재 `scan.py`; 판정 사례 검증은 곽민경 #96 |
 | 결과 → 운영 화면 | 평가·설명·검사 레코드와 각각의 ID | API·근거·실행 상태·조치 상태를 분리해서 표시 | 심재훈 #99; 수동 평가·검사 조회와 조치 변경은 PR #102에 있음 |
 
-현재 코드: [수집기](../src/ap_eye/collector/gateway.py), [인벤토리](../src/ap_eye/inventory/store.py), [분석기 계약](../src/ap_eye/analyzers/contract.py), [규칙 평가](../src/ap_eye/analyzers/behavior_rules.py), [검사](../src/ap_eye/scan.py), [판정](../src/ap_eye/verdict/read_bola.py). PR #102 참고: [운영 연결 코드](https://github.com/AP-EYE/workspace/blob/f2832d9ecb79ef50606c3cc6845d0a17e586cfa7/src/ap_eye/ops/operations.py).
+현재 코드: [수집기](../src/ap_eye/collector/gateway.py), [인벤토리](../src/ap_eye/inventory/store.py), [분석기 계약](../src/ap_eye/analyzers/contract.py), [규칙 평가](../src/ap_eye/analyzers/behavior_rules.py), [검사](../src/ap_eye/scan.py), [판정](../src/ap_eye/verdict/read_bola.py). PR #102 참고: [운영 연결 코드](https://github.com/AP-EYE/workspace/blob/feature/101-ops-dashboard/src/ap_eye/ops/operations.py).
 
 ## 2. API·요청자·시간을 연결하는 기준
 
@@ -50,6 +50,7 @@
 | 필드 | 의미 |
 |---|---|
 | `id, contract_version` | 저장 ID와 `ap-eye-integration-v1` |
+| `environment` | `observed`(실제 관측) 또는 `test`(시험 요청). 시험 요청은 운영 조회에서 빼고, 실제 트래픽으로 바꾸지 않음 |
 | `origin` | `manual_replay` 또는 `scheduled_window`. 스케줄러가 없는 실행을 자동 분석으로 표시하지 않음 |
 | `target_id, source_id, inventory_api_id` | 대상·출처 식별자와 인벤토리 연결 ID. 인벤토리 연결 전에는 마지막 값만 `null` 허용 |
 | `api_id, actor, start, duration_seconds` | 분석 범위. 종료는 시작+길이로 계산 |
@@ -63,7 +64,7 @@
 
 digest는 해당 JSON을 키 순서 정렬, UTF-8, 불필요한 공백 없이 직렬화한 SHA-256 전체 64자리다. 비유한 수는 거부한다. 시각은 먼저 UTC로 통일하고, 정상 시작 목록은 정렬한다. 평가 이벤트는 `timestamp, api_id, actor, record_id, status`를 담은 각각의 정규 JSON 문자열 순으로 정렬하며 중복 이벤트 자체를 제거하지 않는다. 문자열·정수·null ID를 직접 섞어 비교하지 않고 원래 자료형은 보존한다. 규칙은 실제 적용한 전체 스냅샷, 기준은 `normal_starts`와 지정된 구간의 입력을 포함한다. 같은 의미의 순서 변경으로 다른 평가가 생기지 않도록 #97에서 검증한다.
 
-현재 PR #102는 `ops_records(kind='analysis')`에 `{result, batch_id, state}`를 저장하며 재생마다 새 ID를 만든다. `real_analyses()`는 확인된 트래픽 배치와 조인하므로 `batch_id=null`인 자동 결과를 그대로 넣으면 화면에서 빠진다. #99는 #97 저장 모듈을 읽는 연결부를 만들고 기존 수동 결과는 `origin=manual_replay`로 호환한다. 새 레코드의 조치 변경도 `analyst` 이상, 서버 권한 검사·감사 이력을 유지한다.
+현재 PR #102는 `ops_records(kind='analysis')`에 `{result, batch_id, state}`와 `environment`, `source_name`을 저장하며 재생마다 새 ID를 만든다. `real_analyses()`는 확인된 트래픽 배치와 조인하므로 `batch_id=null`인 자동 결과를 그대로 넣으면 화면에서 빠진다. #99는 #97 저장 모듈을 읽는 연결부를 만들고 기존 수동 결과는 `origin=manual_replay`로 호환한다. 새 레코드의 조치 변경도 `analyst` 이상, 서버 권한 검사·감사 이력을 유지한다.
 
 ## 4. LLM은 평가를 설명하고 검사 승인을 대신하지 않는다
 
@@ -108,7 +109,7 @@ ARTEX 어댑터는 #104/#106에서 같은 근거를 반환하되 경계·승인�
 | `bob` | `bobby` | `2` | `AP_EYE_MEMOS_BOB_COOKIE` | `AP_EYE_TARGET_MEMOS_BOB_COOKIE` |
 | `alice` | `alice` | `1` | `AP_EYE_MEMOS_ALICE_COOKIE` | `AP_EYE_TARGET_MEMOS_ALICE_COOKIE` |
 
-이 계정은 AP-EYE의 admin/analyst/viewer와 다르다. 쿠키는 서버 프로세스 환경변수로만 전달한다. 공통 운영 연결은 `AP_EYE_TARGET_` 이름을 기준으로 한다. 기존 CLI 예제와 자동 검증 스크립트는 왼쪽 이름을 사용하므로, #94/#99의 지속 실행 환경을 만들 때 로컬 설정의 `auth.env`와 프로세스 환경을 함께 오른쪽 이름으로 맞춘다. 이 문서는 기존 예제 파일을 변경하지 않는다.
+이 계정은 AP-EYE의 admin/analyst/viewer와 다르다. 쿠키는 서버 프로세스 환경변수로만 전달한다. 공통 운영 연결은 `AP_EYE_TARGET_` 이름을 기준으로 한다. 기존 CLI 예제와 일회용 검증 스크립트는 왼쪽 이름을 쓴다. PR #102의 지속 환경은 오른쪽 이름을 이미 쓴다. 이 문서는 기존 예제 파일을 바꾸지 않는다.
 
 각 계정은 PUBLIC·PROTECTED·PRIVATE 메모를 하나씩 만든다. 새 DB에서 bob의 객체는 각각 4·5·6이며 소유자는 `2`다. PROTECTED는 이 시험 정책에서 두 로그인 계정 모두 허용하는 `shared`로 명시한다.
 
@@ -151,7 +152,7 @@ Set-Location platform_demo
 - 기존 분석 계약·규칙·설정 검사·판정 테스트 **57개 통과**. `src`에서 `python -m unittest ap_eye.tests.test_analyzers ap_eye.tests.test_default_analyzer ap_eye.tests.test_behavior_rules ap_eye.tests.test_configured_scan ap_eye.tests.test_verdict -q`로 확인했다.
 - 근거 파일은 로컬 `src/.runtime/integration98/memos/validation.json`, `report.json`, `report.md`, 비밀값 없는 `target.json`에 생성된다. `.runtime`은 Git 제외 대상이다.
 
-스크립트는 자신이 만든 컨테이너를 끝에 정지·삭제한다. 출력 `target.json`의 포트와 쿠키는 종료 후 재사용할 수 없으며, 서버가 계속 켜져 있는 것으로 안내하지 않는다. 팀원은 같은 스크립트를 각자 실행한다. 사람이 화면에서 검사하는 지속 실행 환경·게이트웨이 연결은 #99/#100에서 별도로 준비한다. 이 문서는 탐지율·오경보율이나 전체 통합 성공을 주장하지 않는다.
+스크립트는 자신이 만든 컨테이너를 끝에 정지·삭제한다. 출력 `target.json`의 포트와 쿠키는 종료 후 재사용할 수 없으며, 서버가 계속 켜져 있는 것으로 안내하지 않는다. 팀원은 같은 스크립트를 각자 실행한다. 화면에서 계속 켜 두고 검사하는 환경은 PR #102의 [Memos 지속 테스트 환경](https://github.com/AP-EYE/workspace/blob/feature/101-ops-dashboard/src/memos-test-target.md)을 쓴다. 같은 계정·사례(정상 3·BOLA 1·보류 1)를 확인했고, 병합 전이다. 전체 시연 검증은 #100에서 한다. 이 문서는 탐지율·오경보율이나 전체 통합 성공을 주장하지 않는다.
 
 ## 7. 형식 변경과 팀 공유
 
