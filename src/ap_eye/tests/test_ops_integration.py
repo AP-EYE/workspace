@@ -1,5 +1,6 @@
 """Ops integration uses reviewed modules and a separate PostgreSQL test database."""
 import json
+from copy import deepcopy
 import os
 import threading
 import tempfile
@@ -74,6 +75,53 @@ class OpsIntegrationTests(unittest.TestCase):
             stored = json.dumps([row['payload'] for row in conn.execute('SELECT payload FROM ops_records')])
         self.assertNotIn('private-body-never-store', stored)
         self.assertNotIn('source-fingerprint', stored)
+
+    def test_rule_editor_adds_a_rule_and_rejects_stale_preview(self):
+        admin, payload = self.prepare()
+        first_config = deepcopy(payload['config'])
+        first_config['rules']['extra_burst'] = deepcopy(first_config['rules']['burst'])
+        first = admin.post('/api/analyzers/replay', json={**payload, 'config': first_config})
+        self.assertEqual(first.status_code, 200, first.text)
+        self.assertEqual(first.json()['result']['status'], 'ok')
+        self.assertIsNone(first.json()['rules_revision'])
+        second_config = deepcopy(first_config)
+        second_config['rules']['extra_burst']['alert'] = True
+        second = admin.post('/api/analyzers/replay', json={**payload, 'config': second_config})
+        self.assertEqual(second.status_code, 200, second.text)
+        self.assertEqual(admin.post('/api/analyzers/rules', json={
+            'verification_id': first.json()['verification_id']}).status_code, 200)
+        stale = admin.post('/api/analyzers/rules', json={
+            'verification_id': second.json()['verification_id']})
+        self.assertEqual(stale.status_code, 409, stale.text)
+        saved = admin.get('/api/operations').json()
+        self.assertIn('extra_burst', saved['rules']['rules'])
+        self.assertFalse(saved['rules']['rules']['extra_burst']['alert'])
+        self.assertEqual(len(saved['rule_history']), 1)
+        self.assertEqual(saved['rules_revision'], saved['rule_history'][0]['id'])
+        changed = deepcopy(first_config)
+        changed['rules']['extra_burst']['alert'] = True
+        latest = admin.post('/api/analyzers/replay', json={**payload, 'config': changed}).json()
+        self.assertEqual(latest['rules_revision'], saved['rules_revision'])
+        displayed = admin.get('/api/operations').json()['analyses'][0]['payload']
+        self.assertEqual(displayed['rules_revision'], saved['rules_revision'])
+        self.assertEqual(admin.post('/api/analyzers/rules', json={
+            'verification_id': latest['verification_id']}).status_code, 200)
+        self.assertTrue(admin.get('/api/operations').json()['rules']['rules']['extra_burst']['alert'])
+        stale_page = admin.post('/api/analyzers/replay', json={
+            **payload, 'rules_revision': saved['rules_revision']})
+        self.assertEqual(stale_page.status_code, 409, stale_page.text)
+
+    def test_rule_editor_rejects_invalid_rule_and_non_admin_save(self):
+        admin, payload = self.prepare()
+        invalid = deepcopy(payload['config'])
+        invalid['rules']['bad'] = {'enabled': True, 'alert': True,
+                                   'all': [{'metric': 'unknown', 'op': 'gt', 'limit': 'requests_high'}]}
+        self.assertEqual(admin.post('/api/analyzers/replay', json={**payload, 'config': invalid}).status_code, 400)
+        self.assertEqual(admin.get('/api/operations').json()['rule_history'], [])
+        valid = admin.post('/api/analyzers/replay', json=payload).json()
+        for client, expected in ((self.client(), 401), (self.login('view'), 403), (self.login('ana'), 403)):
+            self.assertEqual(client.post('/api/analyzers/rules', json={
+                'verification_id': valid['verification_id']}).status_code, expected)
 
     def test_role_boundaries_and_unconfirmed_scan_never_sends(self):
         for client, status in ((self.client(),401),(self.login('view'),403)):

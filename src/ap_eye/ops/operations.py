@@ -46,6 +46,7 @@ class ReplayInput(Body):
     normal_starts: list[str] = Field(min_length=1, max_length=100)
     observed_start: str = Field(min_length=1, max_length=80)
     config: dict
+    rules_revision: str | None = None
 
 
 class RuleSave(Body):
@@ -198,7 +199,9 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
                 "local_gateway_available": gateway_path is not None and gateway_path.is_file(),
                 "input": {"spec": latest(conn, "spec"),
                            "traffic": {**batch, "payload": {k: v for k, v in batch["payload"].items() if k not in {"events", "chart_events"}}, "stale": stale} if batch else None},
-                "groups": list(groups.values()), "rules": rule_config(conn), "rule_history": records(conn, "rules"),
+                "groups": list(groups.values()), "rules": rule_config(conn),
+                "rules_revision": (latest(conn, "rules") or {}).get("id"),
+                "rule_history": records(conn, "rules"),
                 "analyses": real_analyses(conn, test_source=test_source), "scans": records(conn, "scan"),
                 "analyzers": [{"name": "baseline-rules", "status": "available", "meaning": "정규화 이벤트 규칙 분석"},
                               {"name": "조직 ML 분석기", "status": "unavailable", "meaning": "연결된 실제 분석기 없음"}]}
@@ -264,6 +267,8 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
         batch = current_traffic(conn)
         if not batch:
             raise HTTPException(409, "먼저 게이트웨이 로그를 반영하세요")
+        if "rules_revision" in body.model_fields_set and body.rules_revision != (latest(conn, "rules") or {}).get("id"):
+            raise HTTPException(409, "규칙이 변경됐습니다. 최신 규칙을 다시 불러와 검증하세요")
         if batch["payload"].get("inventory_signature") != inventory_signature(conn):
             raise HTTPException(409, "명세 경로가 바뀌었습니다. 게이트웨이 로그를 다시 반영하세요")
         try:
@@ -276,10 +281,14 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
         except (ValueError, TypeError, KeyError, OverflowError, RecursionError):
             raise HTTPException(400, "규칙·구간을 확인하세요. 정상 구간은 겹치지 않는 과거 구간이어야 합니다") from None
         with conn.transaction():
-            key = save(conn, "analysis", user, {"result": result, "batch_id": batch["id"], "state": "open"})
-            verification = save(conn, "rule_preview", user, {"config": config, "batch_id": batch["id"], "status": result["status"]})
+            key = save(conn, "analysis", user, {"result": result, "batch_id": batch["id"], "state": "open",
+                                                "rules_revision": (latest(conn, "rules") or {}).get("id"),
+                                                "rules_digest": hashlib.sha256(json.dumps(config, sort_keys=True).encode()).hexdigest()})
+            revision = (latest(conn, "rules") or {}).get("id")
+            verification = save(conn, "rule_preview", user, {"config": config, "batch_id": batch["id"],
+                                                             "status": result["status"], "rules_revision": revision})
             auth.audit(conn, user["username"], "analysis.replay", "ok", key, {"status": result["status"], "alert": result["alert"]})
-        return {"id": key, "verification_id": verification, "result": result}
+        return {"id": key, "verification_id": verification, "result": result, "rules_revision": revision}
 
     @app.post("/api/analyzers/rules")
     def save_rules(body: RuleSave, user=Depends(require("admin")), conn=Depends(db)):
@@ -289,6 +298,10 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
                 or batch["payload"].get("inventory_signature") != inventory_signature(conn)):
             raise HTTPException(409, "현재 로그에서 평가 가능한 재생 확인이 필요합니다")
         with conn.transaction():
+            # Serialize concurrent writers before checking the preview's parent version.
+            conn.execute("SELECT pg_advisory_xact_lock(41108)")
+            if preview.get("rules_revision") != (latest(conn, "rules") or {}).get("id"):
+                raise HTTPException(409, "규칙이 변경됐습니다. 최신 규칙을 다시 불러와 검증하세요")
             key = save(conn, "rules", user, {"config": preview["config"], "verification_id": body.verification_id})
             auth.audit(conn, user["username"], "rules.save", "ok", key)
         return {"id": key}
