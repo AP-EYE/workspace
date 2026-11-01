@@ -80,6 +80,7 @@ class OpsIntegrationTests(unittest.TestCase):
         admin, payload = self.prepare()
         first_config = deepcopy(payload['config'])
         first_config['rules']['extra_burst'] = deepcopy(first_config['rules']['burst'])
+        first_config['rules']['extra_burst']['description'] = '별도 급증 규칙'
         first = admin.post('/api/analyzers/replay', json={**payload, 'config': first_config})
         self.assertEqual(first.status_code, 200, first.text)
         self.assertEqual(first.json()['result']['status'], 'ok')
@@ -95,6 +96,7 @@ class OpsIntegrationTests(unittest.TestCase):
         self.assertEqual(stale.status_code, 409, stale.text)
         saved = admin.get('/api/operations').json()
         self.assertIn('extra_burst', saved['rules']['rules'])
+        self.assertEqual(saved['rules']['rules']['extra_burst']['description'], '별도 급증 규칙')
         self.assertFalse(saved['rules']['rules']['extra_burst']['alert'])
         self.assertEqual(len(saved['rule_history']), 1)
         self.assertEqual(saved['rules_revision'], saved['rule_history'][0]['id'])

@@ -201,8 +201,10 @@ def validate_rules(config: dict) -> dict:
         raise ValueError("invalid rule names")
     for name, rule in rules.items():
         if (not isinstance(name, str) or not IDENTIFIER.fullmatch(name)
-                or not isinstance(rule, dict) or set(rule) not in ({"enabled", "alert", "all"},
-                                                                    {"enabled", "alert", "when"})
+                or not isinstance(rule, dict) or set(rule) - {"description"} not in ({"enabled", "alert", "all"},
+                                                                                     {"enabled", "alert", "when"})
+                or ("description" in rule and (not isinstance(rule["description"], str)
+                                               or not 1 <= len(rule["description"].strip()) <= 200))
                 or type(rule["enabled"]) is not bool or type(rule["alert"]) is not bool):
             raise ValueError(f"invalid rule {name}")
         if "when" in rule:

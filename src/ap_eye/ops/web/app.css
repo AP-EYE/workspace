@@ -175,6 +175,21 @@ td { border-bottom: 1px solid #f0f2f5; padding: 7px 8px; white-space: nowrap; }
 .ops-form button { justify-self: start; border: 0; border-radius: 4px; padding: 9px 18px; color: #fff; background: var(--accent); cursor: pointer; }
 .ops-form button:disabled { opacity: .5; cursor: default; }
 .ops-json { max-height: 420px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--bg); padding: 14px; font-size: 14px; }
+.rule-list { border: 1px solid var(--line); border-radius: 6px; overflow: hidden; margin-top: 16px; }
+.rule-row { display: grid; grid-template-columns: minmax(0, 1fr) 72px 90px 58px; align-items: center; gap: 12px; padding: 14px 16px; border-top: 1px solid var(--line); font-size: 14px; }
+.rule-row:first-child { border-top: 0; }
+.rule-row:nth-child(even) { background: #f9fafe; }
+.rule-row strong { font-size: 15px; }
+.rule-row p { margin: 4px 0 0; color: var(--sub); overflow-wrap: anywhere; }
+.rule-id { color: var(--faint); margin-left: 6px; font-size: 12px; }
+.rule-row > button, .rule-condition button, .rule-edit-actions button[data-cancel-rule] { border: 1px solid var(--line); background: #fff; color: var(--accent); border-radius: 4px; padding: 6px 9px; cursor: pointer; }
+.rule-edit-form { background: #f8faff; padding: 18px; border: 1px solid #ccd5f6; border-radius: 6px; }
+.rule-edit-form h3 { margin: 0; font-size: 17px; }
+.rule-condition { display: grid; grid-template-columns: minmax(180px, 2fr) minmax(140px, 1fr) minmax(130px, 1fr) auto; align-items: end; gap: 10px; margin-bottom: 8px; }
+.rule-edit-actions { display: flex; gap: 8px; }
+.rule-edit-form .rule-edit-actions button { width: auto; }
+@media (max-width: 760px) { .rule-row { grid-template-columns: 1fr auto auto; } .rule-row > div { grid-column: 1 / -1; } .rule-condition { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 480px) { .rule-condition { grid-template-columns: 1fr; } }
 details summary { cursor: pointer; color: var(--accent); }
 .page > .card + .card { margin-top: 16px; }
 .result { border-radius: 10px; padding: 1px 8px; font-size: 14px; background: #eef1f6; }
