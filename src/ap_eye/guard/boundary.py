@@ -14,12 +14,14 @@ from ..targets import TargetConfig, identifier
 
 
 class ScopeDenied(ValueError):
-    pass
+    def __init__(self, reason: str):
+        self.reason = reason
+        super().__init__(f"SCAN_GUARD_DENY reason={reason}")
 
 
 def deny(reason: str) -> None:
     print(f"SCAN_GUARD_DENY reason={reason}", flush=True)
-    raise ScopeDenied(f"SCAN_GUARD_DENY reason={reason}")
+    raise ScopeDenied(reason)
 
 
 class ScanBoundary:
@@ -55,6 +57,11 @@ class ScanBoundary:
     @property
     def requests_sent(self) -> int:
         return self._requests
+
+    @property
+    def remaining_seconds(self) -> float:
+        """The same deadline used by read(); inspecting it never renews it."""
+        return max(0.0, self._deadline - time.monotonic())
 
     def read(self, api_key: str, object_id: str | int, account: str, *, method: str = "GET") -> dict:
         """Callers select approved entries, never arbitrary URLs or headers."""

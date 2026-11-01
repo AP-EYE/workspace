@@ -178,6 +178,49 @@ Windows 경유 실행 대신 WSL 엔진 직접 연결과 일회용 loopback 중�
 근거·판정·보고서 호환성도 확인했다. Docker Desktop의 Windows 연결 문제를 복구한 것은 아니며,
 ARTEX 연동·전체 데이터셋 성능 평가와도 구분한다.
 
+## 승인과 한도를 공유하는 로컬 GET 어댑터 (#104)
+
+`ap_eye/scanner/`에 **HTTP 도구 → 실행별 어댑터 → 기존 ScanBoundary → 승인된 대상 API** 경로를 추가했다.
+대상 응답은 #103의 공통 함수로 해석·마스킹하며 판정기를 호출하지 않는다. 실제 ARTEX Worker 도구 등록은 #106,
+직접 통신 우회 차단과 버전 고정은 #105 범위다. 선행 구현은 미병합 PR #110이며, #98/#107의 계약 검토도 남아 있다.
+
+- 진입점은 `127.0.0.1:<port>`의 **`POST /v1/read`** 하나다. 내부 제어 POST와 대상 API의 GET을 구분한다.
+- 모델 입력은 `{"api_key":"detail","object_id":6,"account":"bob"}`처럼 정확히 3개 필드만 받는다.
+  URL·헤더·인증값·메서드·승인 여부·실행 ID·한도 변경 필드는 거부한다.
+- 신뢰된 실행자가 설정과 승인을 한 번 전달해 `ApprovedReadRun`을 만들고, 새 무작위 토큰을 해당 실행에 연결한다.
+  HTTP 실행기는 토큰을 정적 `Authorization: Bearer ...` 헤더에 둔다. 모델 인수·프롬프트·URL·로그에 넣지 않는다.
+- 모든 호출은 같은 `ScanBoundary`와 최초 마감 시간을 공유한다. 재시도·동시 호출·클라이언트 연결 끊김이 한도를 돌려주지 않는다.
+- `evidence`는 기존 5개 필드다. `context.record_id`는 요청 객체, `evidence.record_id`는 확인된 응답 객체다.
+  어댑터 HTTP 상태와 대상의 `evidence.status`는 별개다. 미확인 계정으로 근거를 만들지 않는다.
+- 실행 출처는 `scanner=get_adapter`, `adapter_version=1`이다. 호출자의 LLM 사용을 알 수 없으면 `llm_used=null`이며,
+  신뢰된 실행자만 실제 사용 여부를 지정한다. 기존 configured 경로의 `llm_used=false`는 바꾸지 않는다.
+
+로컬 CLI는 아래처럼 `src/`에서 실행한다. 실제 대상이 실행 중이고 설정의 포트·두 계정과 인증 환경변수가
+이번 승인 범위에 맞아야 한다. 예제 설정만으로 Memos가 생성되지는 않는다.
+
+```powershell
+# 신뢰된 실행기가 매 승인마다 새로 발급하고 서버·HTTP 실행기에만 전달한다.
+$env:AP_EYE_ADAPTER_TOKEN = python -c "import secrets; print(secrets.token_urlsafe(32))"
+python -B -m ap_eye.scanner --config examples/memos-local.json --approve --port 52175
+```
+
+CLI는 로컬 GET 최대 200회·60초로 제한하고, 토큰·설정·쿠키를 출력하지 않는다. 승인하지 않으면 리스너를 열지 않는다.
+시간/요청 한도 종료는 종료 코드 3, Ctrl+C는 130, 시작 설정 오류는 2다. CLI는 외부의 완료 여부를 추측하지 않는다.
+신뢰된 Python 제어기는 `ApprovedReadRun.finish()/cancel()/fail()`을 사용하고 `LocalReadAdapter` 컨텍스트를 닫는다.
+중단은 새 요청을 막고 이미 허용한 요청의 종료를 기다린다. 이미 전송된 GET을 취소했다고 주장하지 않는다.
+
+입출력·상태·승인 화면 연계·검증 범위는 [설계와 실행 기록](../docs/target-connection/2026-11-02-get-adapter/README.md)에 있다.
+
+```bash
+python -B -m unittest -v ap_eye.tests.test_get_adapter ap_eye.tests.test_evidence ap_eye.tests.test_configured_scan ap_eye.tests.test_verdict
+```
+
+2026-11-02 위 집중 테스트 **65개 통과**(신규 어댑터 24개). 실제 loopback 대상의 수신 기록으로
+동시 8회 호출에서 GET 2회만 전송, 범위 위반·미승인·종료 이후 추가 전송 0회, 응답·오류·민감값 제외를 확인했다.
+`platform_demo/`의 `npm test`도 성공했다(플랫폼 192개 중 **159개 통과·환경 미연결 33개 건너뜀**,
+모의 분석기 10개 및 범위·마스킹·대시보드 JS 검사 통과).
+이는 AP-EYE 어댑터와 로컬 HTTP 호출의 검증이며 실제 Worker 연동이나 네트워크 격리 성공은 아니다.
+
 ## 인벤토리 레코드 (#67)
 
 `ap_eye/inventory/store.py`의 PostgreSQL `apis` 테이블. API 하나가 한 행이다. 접속 문자열은 `AP_EYE_DATABASE_URL`로 준다.
