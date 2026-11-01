@@ -196,7 +196,7 @@ result = record_traffic(conn, events)   # 명세는 import_spec(#68)으로 먼�
 
 ## 모델 연결부 (#95)
 
-이상 징후가 뜬 구간을 모델에게 **말로 설명**하게 한다. 설명은 보조 자료일 뿐이고 **BOLA 판정이 아니다**. 판정은 `verdict/read_bola.py`가 요청 근거로 따로 한다. 매뉴얼은 [`ap_eye/model/README.md`](ap_eye/model/README.md).
+이상 징후가 뜬 구간을 모델에게 **말로 설명**하게 한다. 설명은 보조 자료일 뿐이고 **BOLA 판정이 아니다**. 판정은 `verdict/read_bola.py`가 요청 근거로 따로 한다. 매뉴얼은 [`ap_eye/model/README.md`](ap_eye/model/README.md), 로컬 환경 셋팅·명령어·모델 비교는 [`../docs/model-local-setup.md`](../docs/model-local-setup.md).
 
 - **쓰는 법:** `analyze_anomaly(anomaly)` 하나. `anomaly`는 `behavior_rules.evaluate`의 결과(또는 파이프라인 `anomaly` dict)다. 네트워크 예외를 던지지 않고 항상 결과 dict를 돌려준다.
 
@@ -218,7 +218,7 @@ record = separate_fields(anomaly, explanation, verdict)  # 설명과 판정을 �
 |---|---|
 | `status` | `ok` / `unavailable`(모델 미연결·연결 실패·시간 초과) / `error`(입력 오류·빈 응답) |
 | `explanation` | LLM 의심 설명 문자열. `status`가 `ok`일 때만 값이 있고 그 외에는 `null` |
-| `model` | 사용한 모델 이름 (예: `ollama:qwen2.5:1.5b-instruct-q4_K_M`) |
+| `model` | 사용한 모델 이름 (예: `ollama:exaone3.5:2.4b`) |
 | `sent` | 실제로 보낸 요약(감사용). 위 "보내는 것"만 들어 있다 |
 | `error` | `status`가 `ok`가 아닐 때 사유 |
 | `meaning` | 항상 `"LLM 보조 설명이며 BOLA 판정이 아님"` |

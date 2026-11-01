@@ -1,6 +1,6 @@
 {
   "backend": "ollama",
-  "model": "qwen2.5:1.5b-instruct-q4_K_M",
+  "model": "exaone3.5:2.4b",
   "endpoint": "http://localhost:11434",
   "timeout_seconds": 60,
   "temperature": 0.2,
