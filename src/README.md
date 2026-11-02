@@ -31,6 +31,7 @@ src/ap_eye/                   플랫폼 코드 (개발)
     read_bola.py              읽기 BOLA 정상·보류·BOLA (judge_read)
   scanner/                    스캐너 어댑터 자리 (Akto, ARTEX). 아직 비어 있음
   targets.py                  비밀값 없는 로컬 대상 설정 검증
+  evidence.py                 응답 해석·계정별 공개 근거·실패 코드 공통 계약 (#103)
   scan.py                     설정 기반 읽기 검사와 CLI
   pipeline.py                 5단계 실행 (입력 → 인벤토리 → 이상 징후 → 능동 검사 → 근거·보고서)
   dashboard/                  대시보드 서버(server.py)와 화면(web/)
@@ -51,6 +52,131 @@ src/platform_demo/            데모 = 플랫폼을 쓰는 예시 설정
 - 패키지 이름은 `platform`이 아니라 `ap_eye`다. 최상위 `platform` 패키지는 Python 표준 모듈 `platform`을 가려서 scikit-learn 등 다른 라이브러리가 깨진다.
 - 의존 방향은 데모 → 플랫폼만 허용한다. `ap_eye`는 `platform_demo`를 import하지 않는다.
 - 검사 대상·계정·응답 해석·접근 정책은 설정으로 받는다. [로컬 API 대상 연결](target-connection.md)에 설정 계약, 실행 방법, Memos 실제 검증을 정리했다. 내장 데모도 같은 실행 경계와 판정을 사용한다.
+
+## 계정별 검사 근거 (#103)
+
+[`ap_eye/evidence.py`](ap_eye/evidence.py)는 설정 기반 검사와 후속 GET 어댑터(#104)가 함께 쓰는 모듈이다.
+[#107 연결 계약 초안의 5·6절](https://github.com/AP-EYE/workspace/blob/b660b8e0d499a50a3f99bd7c3d223a59dfa4c8bd/arch/2026-10-31-integration-contract.md)을 기준으로 구현했다.
+11/3 통합용 필드·실패 코드·실행 출처 제안이며, #98/#107의 팀 합의가 끝났다는 의미는 아니다.
+
+`findings[]` 하나는 `api_id, api_key, path`와 요청한 `record_id`, 별도 `access_policy`, 판정·사유를 묶는다.
+그 안의 `evidence[]`에는 소유자 계정과 비교 계정의 근거가 순서대로 들어간다. 비교 계정이 여러 개면
+각 쌍을 별도 finding으로 만들고 소유자 조회는 한 번만 실행한다. 공개 근거의 기존 5개 필드는 유지한다.
+
+| 필드 | 의미 |
+|---|---|
+| `account` | 승인된 `TargetConfig.accounts[].name` 별칭. 원본 응답이나 모델이 정한 신원이 아니다 |
+| `status` | 관측한 대상 API의 HTTP 상태(100~599 정수). 관측하지 못하면 `null`. 어댑터 서버의 HTTP 상태와 다르다 |
+| `record_id` | 응답에서 요청 객체와 유일하게 일치한 ID. 원래 문자열/정수 자료형을 유지하고, 비교만 `targets.identifier()`로 문자열 정규화한다 |
+| `owner` | 응답에서 확인한 소유자 ID를 문자열로 정규화한 값. 설정의 principal이나 정책에서 추정해 넣지 않는다 |
+| `error` | 성공·실제 대상 HTTP 응답이면 `null`, 전송·해석·어댑터·경계 실패면 아래 고정 코드. 예외 전문은 넣지 않는다 |
+
+확인되지 않은 `record_id, owner`는 `null`이다. 요청한 ID는 `findings[].record_id`에만 남는다.
+불리언·실수·빈 문자열·`null`은 확인된 ID로 인정하지 않는다. 누락·중복·해석 실패 시 요청 ID를 복사해 채우지 않는다.
+응답 전문·헤더·인증값은 근거 필드에 포함하지 않는다.
+
+성공 예시: 요청 ID가 `"6"`이고 응답 ID가 정수 `6`이어도 같은 객체로 비교하되 자료형은 보존한다.
+두 계정 모두 같은 객체를 받았다는 사실만으로 BOLA를 정하지 않고, 별도 접근 정책과 소유자 신원을 판정기가 함께 확인한다.
+
+```json
+{
+  "api_key": "private-list",
+  "record_id": "6",
+  "evidence": [
+    {"account": "bob", "status": 200, "record_id": 6, "owner": "2", "error": null},
+    {"account": "alice", "status": 200, "record_id": 6, "owner": "2", "error": null}
+  ]
+}
+```
+
+### 공통 함수와 신원 연결
+
+```python
+from ap_eye.evidence import failure_response, interpret_response, serialize_evidence
+
+# config, api, obj는 승인된 실행의 설정에서 선택한다.
+# boundary는 실행 전체가 공유하는 기존 ScanBoundary다. 요청마다 새로 만들지 않는다.
+account = config.account(obj.owner_account)
+raw = boundary.read(api.key, obj.object_id, account.name)
+interpreted = interpret_response(raw, api, obj.object_id)
+public = serialize_evidence(interpreted, account=account, redact=boundary.redact)
+
+# 후속 어댑터 통신이 실패했을 때의 표현. 실제 요청/예외 처리는 #104에서 구현한다.
+failed = failure_response(account, source="adapter", reason="transport_error")
+public_failure = serialize_evidence(failed, account=account, redact=boundary.redact)
+```
+
+`interpret_response()`는 기존 JSON Pointer 해석을 재사용하고 내부 결과의 `body`를 `{id, owner}` 또는 `null`로 줄인다.
+이 내부 결과에는 응답이 반사한 인증값이 남아 있을 수 있으므로 공개용이 아니다.
+`serialize_evidence()`는 선택한 계정과 응답의 계정이 같은지 확인하고, 계정·객체 ID·소유자 값에
+해당 실행의 `boundary.redact`를 반드시 적용한다. 쿠키의 개별 값도 가린다. HTTP 상태·검증된 고정 오류 코드는
+계약 값을 유지한다. 이미 공개용으로 마스킹한 근거는 다시 마스킹하지 않으며, 고정 판정·실행 출처도
+짧은 쿠키 값과 우연히 겹친다는 이유로 바꾸지 않는다. 잘못된 계정·상태·알 수 없는 오류 코드는
+입력을 되비추지 않는 `ValueError`로 중단한다. 계정에 사용할 인증값은 기존 경계에서만 환경변수로 해석한다.
+이 함수들이 승인을 대신하거나 계정의 실제 로그인 신원을 새로 검증하지는 않는다.
+
+보고서에는 직렬화한 근거를 사용한다. 모델로 보낼 경우에도 원본 응답을 보내지 않으며,
+외부 전송 허용 범위는 #95/#107의 별도 계약을 적용한다. 근거 생성 자체가 외부 전송을 허용하지 않는다.
+
+### 실패와 대상 응답 구분
+
+| 상황 | `status` | `error` | 기존 판정 처리 |
+|---|---|---|---|
+| 대상이 실제 403/404 응답 | 실제 403/404 | `null` | 정책 확인 + 소유자의 동일 객체 200이 확인된 경우만 정상 |
+| 대상 통신 실패 / 응답 읽기 중 실패 | 미관측이면 `null`, 이미 관측했으면 해당 상태 | `transport_error` | 보류 |
+| 대상 응답 제한·해석 실패 | 관측한 상태 | `redirect_blocked`, `response_too_large`, `invalid_json`, `time_budget_exceeded` | 보류 |
+| 객체 누락·중복·매핑 실패 | 200 | `object_missing`, `ambiguous_object`, `response_mapping_failed` | 보류. 목록 누락을 접근 차단으로 추정하지 않음 |
+| 어댑터 자체 통신·실행 실패 | `null` | `adapter_transport_error`, `adapter_timeout`, `adapter_unavailable`, `adapter_invalid_response` | 보류 |
+| 요청 전 경계 거부를 기록하는 경우 | `null` | `guard_approval_required`, `guard_method_not_allowed`, `guard_target_out_of_scope`, `guard_account_not_approved`, `guard_request_budget_exceeded`, `guard_time_budget_exceeded` | 보류. 대상에 요청한 것으로 세지 않음 |
+
+예를 들어 어댑터 통신 실패는 아래처럼 기록하며 대상 403으로 변환하지 않는다.
+
+```json
+{"account":"alice","status":null,"record_id":null,"owner":null,"error":"adapter_transport_error"}
+```
+
+`failure_response()`는 허용된 `source`와 `reason`만 받고 대상 상태·본문을 받지 않는다.
+어댑터/경계 오류 코드와 대상 HTTP 상태를 섞은 입력은 거부한다. 현재 configured 검사의 승인·경계 예외는
+기존대로 호출자에게 전파하며, 이 작업에서 예외를 잡아 정상 종료나 빈 정상 finding으로 바꾸지 않는다.
+실행 전체의 `running/completed/failed`와 계정별 HTTP 상태·판정은 별개다.
+
+### 실행 출처와 호환 범위
+
+공개 근거는 v1의 5개 필드를 유지하고 출처는 바깥 `active_scan.execution`에 추가한다.
+
+```json
+{"evidence_version":1,"scanner":"configured","adapter_version":null,"llm_used":false}
+```
+
+- `evidence_version`: 근거 계약 버전. `scanner`: 실제 요청 실행 경로의 기계 판독용 이름.
+- `adapter_version`: configured 경로는 `null`; 후속 ARTEX 경로는 실제 어댑터 버전/커밋을 기록한다.
+- `llm_used`: 그 검사 실행에서 실제 모델을 호출했는지 여부. ARTEX 경로에서 `false`를 그대로 복사하지 않는다.
+- 기존 `engine` 설명 문장은 configured 경로에서 그대로 유지한다. 기계 판독에 이 문장을 비교하지 않는다.
+- 기존 `findings`, 판정·사유, `evidence`, 요청 횟수, Markdown 보고서 형식은 유지한다. JSON에는 `execution`만 추가된다.
+  `ap_eye.scan.interpret_response` import도 계속 사용할 수 있다. `guard/`, `verdict/`의 로직은 변경하지 않았다.
+
+ARTEX 없이 `src/`에서 아래 테스트를 실행할 수 있다. 두 계정의 실제 loopback GET, 저장된 JSON/Markdown,
+ID 자료형·불일치·해석 실패, 어댑터/경계 실패 구분, 인증값 제거를 확인한다.
+
+```bash
+python -m unittest -v ap_eye.tests.test_evidence ap_eye.tests.test_configured_scan ap_eye.tests.test_verdict
+```
+
+공통 Memos 사례·계정은 기존 [`examples/memos-local.json`](examples/memos-local.json)과
+[`ap_eye/tests/run_memos_integration.py`](ap_eye/tests/run_memos_integration.py)를 유지한다.
+Docker가 준비되면 `python -m ap_eye.tests.run_memos_integration --output .runtime/issue103-memos`로
+변경하지 않은 Memos 0.9.0에서 4개 정답 사례 + 정책 미확인 대조군을 확인한다. ARTEX 연결·격리는 #104~#106의 후속 범위다.
+
+2026-11-02 최종 점검: 집중 테스트 41개 통과. 짧은 쿠키 값에 의한 이중 마스킹·고정 코드 변형 반례를
+추가하고 수정했다. `platform_demo/`의 `npm test`도 성공했다
+(플랫폼 168개 중 135개 통과·PostgreSQL/게이트웨이 미연결로 33개 건너뜀, 모의 분석기 10개 통과,
+범위 거부·보고서 마스킹 및 화면 테스트 통과). ARTEX 없이 기존 로컬 데모의 `BOLA, 정상, 보류`와
+공통 근거를 `platform_demo/output/report.json`에 생성했다. Docker 데몬 조회가 15초 안에 응답하지 않아
+Windows 경유 실행 대신 WSL 엔진 직접 연결과 일회용 loopback 중계로
+[Memos 0.9.0 재검증](../docs/target-connection/2026-11-02-memos-issue103/README.md)을 완료했다.
+정답 4/4 일치, 정책 미확인 대조군 보류, GET 10회, 인증값 미포함을 확인했고 기존 Memos 결과의
+근거·판정·보고서 호환성도 확인했다. Docker Desktop의 Windows 연결 문제를 복구한 것은 아니며,
+ARTEX 연동·전체 데이터셋 성능 평가와도 구분한다.
 
 ## 인벤토리 레코드 (#67)
 

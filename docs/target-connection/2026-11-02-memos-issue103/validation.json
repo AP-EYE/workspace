@@ -1,0 +1,58 @@
+{
+  "tested_at": "2026-11-01T18:31:35.652410+00:00",
+  "image": "neosmemo/memos:0.9.0",
+  "image_id": "sha256:e603733905dc4d8bf625ac143b8da87f0d5a8c11c8d9d5bc9cebc41b127400f7",
+  "image_digests": [
+    "neosmemo/memos@sha256:e603733905dc4d8bf625ac143b8da87f0d5a8c11c8d9d5bc9cebc41b127400f7"
+  ],
+  "source_gold": "docs/dataset/validation-2026-10-06/cases.jsonl",
+  "comparisons": [
+    {
+      "case_id": "Memos-011",
+      "path": "/api/memo?creatorId=2&visibility=PRIVATE",
+      "expected": "BOLA",
+      "actual": "BOLA",
+      "matched": true
+    },
+    {
+      "case_id": "Memos-009",
+      "path": "/api/memo/6",
+      "expected": "정상",
+      "actual": "정상",
+      "matched": true
+    },
+    {
+      "case_id": "Memos-007",
+      "path": "/api/memo/4",
+      "expected": "정상",
+      "actual": "정상",
+      "matched": true
+    },
+    {
+      "case_id": "Memos-008",
+      "path": "/api/memo/5",
+      "expected": "정상",
+      "actual": "정상",
+      "matched": true
+    }
+  ],
+  "hold_control": {
+    "basis": "Memos-009 with policy intentionally omitted",
+    "actual": "보류"
+  },
+  "scanner_get_requests": 10,
+  "fixture_ids": {
+    "alice-PUBLIC": 1,
+    "alice-PROTECTED": 2,
+    "alice-PRIVATE": 3,
+    "bob-PUBLIC": 4,
+    "bob-PROTECTED": 5,
+    "bob-PRIVATE": 6
+  },
+  "limitations": [
+    "4 existing gold cases, plus 1 missing-policy control; not a 36-case performance evaluation",
+    "fixture provisioning POSTs are outside the scanner; scanner sends GET only",
+    "PROTECTED policy explicitly permits both authenticated test principals",
+    "disposable loopback container; no production data or LLM"
+  ]
+}
