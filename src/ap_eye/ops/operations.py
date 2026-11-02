@@ -1,0 +1,356 @@
+"""Connect reviewed inventory, collector, rule and bounded-scan APIs to authenticated ops."""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import re
+import secrets
+import threading
+from datetime import datetime, timezone
+from pathlib import Path
+
+from fastapi import Depends, FastAPI, HTTPException
+from psycopg.types.json import Jsonb
+from pydantic import BaseModel, ConfigDict, Field
+
+from ap_eye.analyzers.behavior_rules import run_replay
+from ap_eye.analyzers.contract import build_event_input, validate_input
+from ap_eye.analyzers.rule_config import load_rules, validate_rules
+from ap_eye.collector.gateway import read_gateway_log
+from ap_eye.inventory.openapi import import_spec, parse_spec, read_spec
+from ap_eye.inventory.store import list_apis
+from ap_eye.inventory.traffic import normalize_path, record_traffic, spec_templates
+from ap_eye.scan import scan_target
+from ap_eye.targets import parse_config
+from . import auth
+from .traffic_chart import read_local, summarize
+
+
+class Body(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+
+class TextInput(Body):
+    text: str = Field(min_length=1, max_length=2_000_000)
+
+
+class GatewayInput(TextInput):
+    source_name: str = Field(default="", max_length=200)
+    confirmed_real: bool = False
+
+
+class ReplayInput(Body):
+    api_id: str = Field(min_length=1, max_length=2048)
+    actor: str = Field(min_length=1, max_length=128)
+    normal_starts: list[str] = Field(min_length=1, max_length=100)
+    observed_start: str = Field(min_length=1, max_length=80)
+    config: dict
+
+
+class RuleSave(Body):
+    verification_id: str
+
+
+class ScanPlan(Body):
+    config: dict
+
+
+class ScanRun(Body):
+    plan_id: str
+    approved: bool = False
+
+
+class Action(Body):
+    state: str
+
+
+def put(conn, kind: str, user: dict, payload: dict, record_id: str | None = None) -> str:
+    key = record_id or secrets.token_hex(16)
+    conn.execute("INSERT INTO ops_records(id, kind, username, payload) VALUES (%s,%s,%s,%s)",
+                 (key, kind, user["username"], Jsonb(payload)))
+    return key
+
+
+def records(conn, kind: str) -> list[dict]:
+    return [{**row, "at": row["at"].astimezone(timezone.utc).isoformat()}
+            for row in conn.execute("SELECT id, username, payload, at FROM ops_records WHERE kind=%s ORDER BY at DESC, id DESC LIMIT 50", (kind,))]
+
+
+def latest(conn, kind: str) -> dict | None:
+    rows = records(conn, kind)
+    return rows[0] if rows else None
+
+
+def traffic_scope(test_source: str | None = None, prefix: str = '') -> str:
+    payload = prefix + 'payload'
+    return (f"{payload}->>'environment'='test'" if test_source else
+            f"{payload}->>'confirmed_real'='true' AND COALESCE({payload}->>'environment','observed') <> 'test'")
+
+
+def real_traffic(conn, *, test_source: str | None = None) -> dict | None:
+    row = conn.execute("SELECT id, username, payload, at FROM ops_records WHERE kind='traffic' AND "
+                       + traffic_scope(test_source) + " AND length(trim(payload->>'source_name')) > 0 ORDER BY at DESC, id DESC LIMIT 1").fetchone()
+    return {**row, 'at': row['at'].astimezone(timezone.utc).isoformat()} if row else None
+
+
+def real_analyses(conn, *, test_source: str | None = None) -> list[dict]:
+    rows = conn.execute("SELECT a.id, a.username, a.payload, a.at FROM ops_records a JOIN ops_records t ON t.id=a.payload->>'batch_id' AND t.kind='traffic' WHERE a.kind='analysis' AND "
+                        + traffic_scope(test_source, 't.') + " AND length(trim(t.payload->>'source_name')) > 0 ORDER BY a.at DESC, a.id DESC LIMIT 50")
+    return [{**row, 'at': row['at'].astimezone(timezone.utc).isoformat()} for row in rows]
+
+
+def lookup(conn, key: str, kind: str, user: dict) -> dict:
+    row = conn.execute("SELECT payload FROM ops_records WHERE id=%s AND kind=%s AND username=%s AND at > now() - interval '10 minutes'",
+                       (key, kind, user["username"])).fetchone()
+    if not row:
+        raise HTTPException(409, "미리보기가 만료됐습니다. 다시 확인하세요")
+    return row["payload"]
+
+
+def rule_config(conn) -> dict:
+    saved = latest(conn, "rules")
+    return saved["payload"]["config"] if saved else load_rules()
+
+
+def fingerprint(value: object) -> str:
+    return hashlib.sha256(str(value).encode()).hexdigest()[:24]
+
+
+def inventory_signature(conn) -> str:
+    return fingerprint(sorted((row['method'], row['path']) for row in list_apis(conn) if 'openapi' in row['sources']))
+
+
+def normalize_events(conn, events: list[dict]) -> tuple[list[dict], int]:
+    """Discard headers/bodies/query; ambiguous or absent object IDs remain null."""
+    templates = spec_templates([row for row in list_apis(conn) if "openapi" in row["sources"]])
+    safe, anonymous = [], 0
+    for event in events:
+        if not event["actor"]:
+            anonymous += 1
+            continue
+        path = normalize_path(event["path"], templates, event["method"])
+        segments, actual = path.split("/"), event["path"].split("/")
+        variables = [i for i, segment in enumerate(segments) if re.fullmatch(r"\{[^{}]+\}", segment)]
+        object_id = actual[variables[0]] if len(variables) == 1 and len(segments) == len(actual) else None
+        safe.append({"timestamp": event["time"], "api_id": f"{event['method']} {path}",
+                     "actor": fingerprint(event["actor"]), "record_id": object_id, "status": event["status"]})
+    return safe, anonymous
+
+
+def chart_events(conn, events: list[dict]) -> list[dict]:
+    templates = spec_templates([row for row in list_apis(conn) if 'openapi' in row['sources']])
+    return [{'timestamp': event['time'], 'api_id': f"{event['method']} {normalize_path(event['path'], templates, event['method'])}",
+             'status': event['status']} for event in events]
+
+
+def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
+    scan_lock = threading.Lock()
+    context = {'environment': 'test', 'source_name': test_source} if test_source else {'environment': 'observed'}
+
+    def save(conn, kind, user, payload):
+        return put(conn, kind, user, {**payload, **context})
+
+    def current_traffic(conn):
+        return real_traffic(conn, test_source=test_source)
+    configured_path = os.environ.get('AP_EYE_GATEWAY_LOG')
+    demo_path = Path(__file__).resolve().parents[2] / '.runtime/gateway/access.log'
+    gateway_path = Path(configured_path).resolve() if configured_path else None
+    if gateway_path == demo_path.resolve():
+        gateway_path = None  # This known log belongs to compose's built-in test-api.
+
+    @app.get('/api/traffic/chart')
+    def traffic_chart(minutes: int = 60, source: str = 'auto', _user=Depends(require('viewer')), conn=Depends(db)):
+        if minutes not in {0, 60, 360, 1440} or source not in {'auto', 'local', 'imported'}:
+            raise HTTPException(400, '표시 범위를 확인하세요')
+        use_local = source == 'local' or (source == 'auto' and gateway_path is not None and gateway_path.is_file())
+        if use_local:
+            if gateway_path is None:
+                return {'available': False, 'source': 'local', 'reason': '실제 트래픽 미연결: 실제 API 로그 경로가 설정되지 않았습니다'}
+            try:
+                events, counts = read_local(gateway_path)
+                result = summarize(chart_events(conn, events), minutes)
+                age = (datetime.now(timezone.utc) - datetime.fromisoformat(result['latest_at'])).total_seconds() if result.get('available') else None
+                return {**result, **context, 'source': 'local', 'parsed': counts['parsed'], 'failed': counts['failed'],
+                        'observation_stale': age is not None and age > 120,
+                        'truncated': counts['truncated'], 'refreshed_at': datetime.now(timezone.utc).isoformat()}
+            except (OSError, UnicodeError, ValueError):
+                return {'available': False, 'source': 'local', 'reason': '로컬 게이트웨이 로그를 읽을 수 없습니다'}
+        batch = current_traffic(conn)
+        if not batch or 'chart_events' not in batch['payload']:
+            return {'available': False, 'source': 'imported', 'reason': '실제 트래픽 미연결: 실제 API 로그가 반영되면 표시됩니다'}
+        result = summarize(batch['payload']['chart_events'], minutes)
+        return {**result, **context, 'source': 'imported', 'imported_at': batch['at'],
+                'parsed': batch['payload']['parsed'], 'failed': batch['payload']['failed'], 'truncated': False,
+                'stale': batch['payload'].get('inventory_signature') != inventory_signature(conn)}
+
+    @app.get("/api/operations")
+    def overview(_user=Depends(require("viewer")), conn=Depends(db)):
+        batch = current_traffic(conn)
+        stale = bool(batch and batch["payload"].get("inventory_signature") != inventory_signature(conn))
+        groups = {}
+        if batch and not stale:
+            for event in batch["payload"]["events"]:
+                key = (event["api_id"], event["actor"])
+                group = groups.setdefault(key, {"api_id": key[0], "actor": key[1], "requests": 0})
+                group["requests"] += 1
+        return {"environment": context['environment'], "source_name": test_source,
+                "local_gateway_available": gateway_path is not None and gateway_path.is_file(),
+                "input": {"spec": latest(conn, "spec"),
+                           "traffic": {**batch, "payload": {k: v for k, v in batch["payload"].items() if k not in {"events", "chart_events"}}, "stale": stale} if batch else None},
+                "groups": list(groups.values()), "rules": rule_config(conn), "rule_history": records(conn, "rules"),
+                "analyses": real_analyses(conn, test_source=test_source), "scans": records(conn, "scan"),
+                "analyzers": [{"name": "baseline-rules", "status": "available", "meaning": "정규화 이벤트 규칙 분석"},
+                              {"name": "조직 ML 분석기", "status": "unavailable", "meaning": "연결된 실제 분석기 없음"}]}
+
+    @app.post("/api/inputs/spec")
+    def spec(body: TextInput, user=Depends(require("analyst")), conn=Depends(db)):
+        try:
+            document = parse_spec(body.text)
+            operations, failures = read_spec(document)
+            # A partial/empty spec must not silently remove previously imported APIs.
+            if failures or not operations:
+                raise ValueError("incomplete spec")
+            with conn.transaction():
+                import_spec(conn, document)
+                result = {"apis": len(operations), "failures": len(failures)}
+                save(conn, "spec", user, result)
+                auth.audit(conn, user["username"], "spec.import", "ok", detail=result)
+            return result
+        except (ValueError, TypeError, KeyError, AttributeError, RecursionError):
+            raise HTTPException(400, "완전한 OpenAPI·Swagger 명세가 필요합니다. 기존 명세는 유지됩니다") from None
+
+    @app.post("/api/inputs/gateway")
+    def gateway(body: GatewayInput, user=Depends(require("analyst")), conn=Depends(db)):
+        if test_source and body.confirmed_real:
+            raise HTTPException(400, "시험 출처를 운영 트래픽으로 바꿀 수 없습니다")
+        if not test_source and (not body.confirmed_real or not body.source_name.strip()):
+            raise HTTPException(400, "실제 API 로그의 출처를 입력하고 테스트·데모 로그가 아님을 확인하세요")
+        events, counts = read_gateway_log(body.text.splitlines())
+        if len(events) > 5000 or not events:
+            raise HTTPException(400, "1~5000개의 해석 가능한 요청이 필요합니다")
+        with conn.transaction():
+            normalized, anonymous = normalize_events(conn, events)
+            record_traffic(conn, events)
+            payload = {**counts, "anonymous": anonymous, "analyzable": len(normalized), "events": normalized,
+                       "source_name": test_source or body.source_name.strip(), "confirmed_real": not bool(test_source),
+                       "last_seen": max(event['time'] for event in events),
+                       "chart_events": chart_events(conn, events),
+                       "inventory_signature": inventory_signature(conn)}
+            key = save(conn, "traffic", user, payload)
+            auth.audit(conn, user["username"], "gateway.import", "ok", key,
+                       {**counts, "anonymous": anonymous, "analyzable": len(normalized)})
+        return {"id": key, **counts, "anonymous": anonymous, "analyzable": len(normalized)}
+
+    @app.post("/api/inputs/gateway-local")
+    def local_gateway(_body: Body, user=Depends(require("analyst")), conn=Depends(db)):
+        if gateway_path is None:
+            raise HTTPException(409, "실제 API 로그 경로가 설정되지 않았습니다. 내장 데모 로그는 사용하지 않습니다")
+        try:
+            # Keep import behavior separate from the read-only chart route.
+            with gateway_path.open('rb') as source:
+                source.seek(0, 2)
+                size = source.tell()
+                source.seek(max(0, size - 2_000_000))
+                raw = source.read(2_000_000)
+            lines = raw.splitlines()[1:] if size > 2_000_000 else raw.splitlines()
+            return gateway(GatewayInput(text=b'\n'.join(lines[-5000:]).decode('utf-8'), confirmed_real=not bool(test_source),
+                                        source_name=os.environ.get('AP_EYE_TRAFFIC_SOURCE', '서버에 설정한 실제 API 로그')), user, conn)
+        except (OSError, UnicodeError, ValueError):
+            raise HTTPException(400, "로컬 게이트웨이 로그를 읽을 수 없습니다. 게이트웨이와 로그 경로를 확인하세요") from None
+
+    @app.post("/api/analyzers/replay")
+    def replay(body: ReplayInput, user=Depends(require("analyst")), conn=Depends(db)):
+        batch = current_traffic(conn)
+        if not batch:
+            raise HTTPException(409, "먼저 게이트웨이 로그를 반영하세요")
+        if batch["payload"].get("inventory_signature") != inventory_signature(conn):
+            raise HTTPException(409, "명세 경로가 바뀌었습니다. 게이트웨이 로그를 다시 반영하세요")
+        try:
+            config = validate_rules(body.config)
+            data = build_event_input(batch["payload"]["events"], api_id=body.api_id, actor=body.actor,
+                                     normal_starts=body.normal_starts, observed_start=body.observed_start)
+            validate_input(data)
+            result = run_replay(data["events"], api_id=body.api_id, actor=body.actor,
+                                normal_starts=body.normal_starts, observed_start=body.observed_start, config=config)
+        except (ValueError, TypeError, KeyError, OverflowError, RecursionError):
+            raise HTTPException(400, "규칙·구간을 확인하세요. 정상 구간은 겹치지 않는 과거 구간이어야 합니다") from None
+        with conn.transaction():
+            key = save(conn, "analysis", user, {"result": result, "batch_id": batch["id"], "state": "open"})
+            verification = save(conn, "rule_preview", user, {"config": config, "batch_id": batch["id"], "status": result["status"]})
+            auth.audit(conn, user["username"], "analysis.replay", "ok", key, {"status": result["status"], "alert": result["alert"]})
+        return {"id": key, "verification_id": verification, "result": result}
+
+    @app.post("/api/analyzers/rules")
+    def save_rules(body: RuleSave, user=Depends(require("admin")), conn=Depends(db)):
+        preview = lookup(conn, body.verification_id, "rule_preview", user)
+        batch = current_traffic(conn)
+        if (not batch or batch["id"] != preview["batch_id"] or preview["status"] != "ok"
+                or batch["payload"].get("inventory_signature") != inventory_signature(conn)):
+            raise HTTPException(409, "현재 로그에서 평가 가능한 재생 확인이 필요합니다")
+        with conn.transaction():
+            key = save(conn, "rules", user, {"config": preview["config"], "verification_id": body.verification_id})
+            auth.audit(conn, user["username"], "rules.save", "ok", key)
+        return {"id": key}
+
+    @app.post("/api/scans/preview")
+    def preview_scan(body: ScanPlan, user=Depends(require("admin")), conn=Depends(db)):
+        try:
+            config = parse_config(body.config)
+            if config.max_requests > 200 or config.max_duration_seconds > 60:
+                raise ValueError("ops limits")
+            # Never allow a web plan to forward arbitrary server secrets.
+            if any(not a.auth_env.startswith("AP_EYE_TARGET_") for a in config.accounts):
+                raise ValueError("credential namespace")
+        except (ValueError, TypeError, KeyError, RecursionError):
+            raise HTTPException(400, "로컬 GET 설정을 확인하세요. 최대 200회·60초, 인증 환경변수는 AP_EYE_TARGET_ 접두사가 필요합니다") from None
+        key = save(conn, "scan_plan", user, {"config": body.config})
+        return {"plan_id": key, "target": config.base_url, "requests": config.request_count,
+                "max_requests": config.max_requests, "seconds": config.max_duration_seconds,
+                "apis": [{"key": api.key, "path": api.request_path(obj.object_id),
+                          "object": obj.object_id, "owner": obj.owner_account, "readers": list(obj.reader_accounts),
+                          "policy": obj.policy.as_dict() if obj.policy else None}
+                         for api in config.apis for obj in api.objects],
+                "accounts": [{"name": a.name, "principal": a.principal, "auth_type": a.auth_type,
+                              "env": a.auth_env, "configured": bool(os.environ.get(a.auth_env))} for a in config.accounts]}
+
+    @app.post("/api/scans/run")
+    def execute_scan(body: ScanRun, user=Depends(require("admin")), conn=Depends(db)):
+        if not body.approved:
+            raise HTTPException(400, "미리보기 범위를 확인하고 명시적으로 승인하세요")
+        if not scan_lock.acquire(blocking=False):
+            raise HTTPException(409, "다른 검사가 실행 중입니다")
+        try:
+            plan = lookup(conn, body.plan_id, "scan_plan", user)
+            # Consume the exact preview once, before any outbound request.
+            consumed = conn.execute("DELETE FROM ops_records WHERE id=%s AND kind='scan_plan' RETURNING id", (body.plan_id,)).fetchone()
+            if not consumed:
+                raise HTTPException(409, "이미 사용한 승인입니다")
+            config = parse_config(plan["config"])
+            key = save(conn, "scan", user, {"status": "running", "state": "open", "result": None})
+            auth.audit(conn, user["username"], "scan.start", "ok", key)
+            try:
+                result = scan_target(config, approved=True, environ={a.auth_env: os.environ.get(a.auth_env, "") for a in config.accounts})
+            except Exception:  # Persist a sanitized failure; never expose transport/credential exception text.
+                conn.execute("UPDATE ops_records SET payload=%s WHERE id=%s", (Jsonb({**context, "status": "failed", "state": "open", "result": None, "error": "실행 경계·인증 환경변수·대상 연결을 확인하세요"}), key))
+                auth.audit(conn, user["username"], "scan.finish", "failed", key)
+                raise HTTPException(400, "검사를 완료하지 못했습니다. 실행 이력을 확인하세요") from None
+            payload = {**context, "status": "completed", "state": "open", "result": result}
+            with conn.transaction():
+                conn.execute("UPDATE ops_records SET payload=%s WHERE id=%s", (Jsonb(payload), key))
+                auth.audit(conn, user["username"], "scan.finish", "ok", key, {"requests": result["requests_sent"]})
+            return {"id": key, **payload}
+        finally:
+            scan_lock.release()
+
+    @app.post("/api/results/{key}/state")
+    def action(key: str, body: Action, user=Depends(require("analyst")), conn=Depends(db)):
+        if body.state not in {"open", "reviewing", "resolved"}:
+            raise HTTPException(400, "조치 상태가 올바르지 않습니다")
+        with conn.transaction():
+            row = conn.execute("UPDATE ops_records SET payload=jsonb_set(payload,'{state}',%s) WHERE id=%s AND kind IN ('analysis','scan') RETURNING id",
+                               (Jsonb(body.state), key)).fetchone()
+            if not row:
+                raise HTTPException(404, "없는 결과입니다")
+            auth.audit(conn, user["username"], "result.state", "ok", key, {"state": body.state})
+        return {"state": body.state}

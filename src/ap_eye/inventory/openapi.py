@@ -182,10 +182,13 @@ def read_spec(doc: dict) -> tuple[list[dict], list[dict]]:
             operation = resolver.resolve(operation)
             parameters = _merge_parameters(resolver.resolve(item.get("parameters", [])), operation.get("parameters", []))
             body = _request_body(operation, parameters, version)
-            operations.append({
-                "method": method.upper(), "path": full_path,
-                "schema": {"parameters": [p for p in parameters if p.get("in") != "body"], "request_body": body},
-            })
+            schema = {"parameters": [p for p in parameters if p.get("in") != "body"], "request_body": body}
+            # 설명은 문자열일 때만 그대로 보존한다(HTML로 해석하거나 외부를 요청하지 않는다). 없으면 기존 schema 형식 그대로
+            for key in ("summary", "description"):
+                text = operation.get(key)
+                if isinstance(text, str) and text.strip():
+                    schema[key] = text
+            operations.append({"method": method.upper(), "path": full_path, "schema": schema})
             failures += [{"method": method.upper(), "path": full_path, "reason": reason} for reason in resolver.errors]
     return operations, failures
 
