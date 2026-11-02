@@ -29,7 +29,7 @@ src/ap_eye/                   플랫폼 코드 (개발)
     boundary.py               요청 직전 허용 범위·계정·한도 확인 (ScanBoundary)
   verdict/                    판정: AP-EYE가 직접 판정
     read_bola.py              읽기 BOLA 정상·보류·BOLA (judge_read)
-  scanner/                    스캐너 어댑터 자리 (Akto, ARTEX). 아직 비어 있음
+  scanner/                    승인된 GET 어댑터·HTTP/CLI (#104), 외부 스캐너 연결부
   targets.py                  비밀값 없는 로컬 대상 설정 검증
   evidence.py                 응답 해석·계정별 공개 근거·실패 코드 공통 계약 (#103)
   scan.py                     설정 기반 읽기 검사와 CLI

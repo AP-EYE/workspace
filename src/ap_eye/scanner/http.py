@@ -31,10 +31,39 @@ class _Server(ThreadingHTTPServer):
     allow_reuse_address = False
     daemon_threads = False
 
+    def __init__(self, *args, **kwargs):
+        self._clients = set()
+        self._clients_lock = threading.Lock()
+        super().__init__(*args, **kwargs)
+
     def server_bind(self):
         if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
             self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
         super().server_bind()
+
+    def get_request(self):
+        request, address = super().get_request()
+        with self._clients_lock:
+            self._clients.add(request)
+        return request, address
+
+    def shutdown_request(self, request):
+        try:
+            super().shutdown_request(request)
+        finally:
+            with self._clients_lock:
+                self._clients.discard(request)
+
+    def close_clients(self):
+        # Stop accepting first; then interrupt input reads before joining handlers.
+        with self._clients_lock:
+            clients = tuple(self._clients)
+        for request in clients:
+            try:
+                request.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+            request.close()
 
     def handle_error(self, request, client_address):
         # Base implementation prints exception text; target/credential data is private.
@@ -53,7 +82,7 @@ def _handler(run: ApprovedReadRun):
             pass  # No paths, headers, body, credentials or exception messages in logs.
 
         def _send(self, status, value):
-            raw = json.dumps(value, ensure_ascii=False, allow_nan=False).encode("utf-8")
+            raw = json.dumps(value, ensure_ascii=True, allow_nan=False).encode("utf-8")
             self.close_connection = True
             try:
                 self.send_response(status)
@@ -139,6 +168,7 @@ class LocalReadAdapter:
         self.run.cancel()
         if self._thread.is_alive():
             self._server.shutdown()
+        self._server.close_clients()
         self._server.server_close()
         if self._thread.ident is not None:
             self._thread.join()

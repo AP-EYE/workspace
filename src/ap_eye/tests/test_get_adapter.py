@@ -392,6 +392,15 @@ class AdapterHTTPTests(unittest.TestCase):
         self.assertEqual(value["evidence"]["error"], "redirect_blocked")
         self.assertEqual(len(self.received), 1)
 
+    def test_escaped_surrogate_owner_round_trips_as_json(self):
+        type(self).reply = lambda path, headers: (200, b'{"data":{"id":9,"creatorId":"\\ud800"}}', {})
+        _, adapter = self.start()
+        status, value = self.request(adapter)
+        self.assertEqual(status, 200)
+        self.assertEqual(value["evidence"], {"account": "writer", "status": 200, "record_id": 9,
+                                            "owner": "\ud800", "error": None})
+        self.assertEqual(len(self.received), 1)
+
     def test_reflected_credentials_raw_content_and_caller_token_are_never_published(self):
         for account in self.data["accounts"]:
             account["auth"]["type"] = "cookie"
@@ -440,6 +449,103 @@ class AdapterHTTPTests(unittest.TestCase):
             connection.settimeout(0.2)
             self.assertNotEqual(connection.connect_ex(("127.0.0.1", port)), 0)
         self.assertEqual(self.received, [])
+
+    def assert_close_interrupts_slow_client(self, phase, *, expire=False):
+        if expire:
+            self.data.update(max_duration_seconds=1, timeout_seconds=1)
+        run, adapter = self.start()
+        port = urlsplit(adapter.url).port
+        entered, stop, closed = threading.Event(), threading.Event(), threading.Event()
+        handlers, close_errors = [], []
+        handler = adapter._server.RequestHandlerClass
+        setup = handler.setup
+
+        def observe_setup(instance):
+            setup(instance)
+            handlers.append(threading.current_thread())
+            if phase == "headers":
+                entered.set()
+
+        def authorize(token):
+            accepted = original_authorize(token)
+            if accepted:
+                entered.set()
+            return accepted
+
+        handler.setup = observe_setup
+        original_authorize = run.authorized
+        if phase == "body":
+            run.authorized = authorize
+        client = socket.create_connection(("127.0.0.1", port), timeout=1)
+        closer = dripper = None
+        try:
+            if phase == "headers":
+                client.sendall(b"POST /v1/read HTTP/1.0\r\nHost: ")
+            else:
+                client.sendall((f"POST /v1/read HTTP/1.0\r\nHost: 127.0.0.1:{port}\r\n"
+                                f"Authorization: Bearer {self.token}\r\nContent-Type: application/json\r\n"
+                                "Content-Length: 4096\r\n\r\n{").encode("ascii"))
+
+            def drip():
+                while not stop.wait(0.02):
+                    try:
+                        client.sendall(b" ")
+                    except OSError:
+                        return
+
+            def close_adapter():
+                try:
+                    adapter.close()
+                except Exception as error:
+                    close_errors.append(error)
+                finally:
+                    closed.set()
+
+            dripper = threading.Thread(target=drip, daemon=True)
+            dripper.start()
+            self.assertTrue(entered.wait(1), "Slow client did not reach its HTTP read")
+            if expire:
+                deadline = time.monotonic() + 2
+                while run.snapshot()["status"] == "running" and time.monotonic() < deadline:
+                    time.sleep(0.01)
+                self.assertEqual(run.snapshot()["stop_reason"], "time_budget_exceeded")
+            closer = threading.Thread(target=close_adapter)
+            closer.start()
+            self.assertTrue(closed.wait(1), f"Adapter close waited for the slow {phase} client")
+            self.assertEqual(close_errors, [])
+            self.assertFalse(adapter._thread.is_alive())
+            self.assertTrue(handlers)
+            self.assertTrue(all(not thread.is_alive() for thread in handlers))
+            self.assertFalse(adapter._server.daemon_threads)
+            self.assertEqual(run.snapshot()["stop_reason"], "time_budget_exceeded" if expire else "cancelled")
+            self.assertEqual(run.snapshot()["requests_sent"], 0)
+            with socket.socket() as probe:
+                probe.settimeout(0.2)
+                self.assertNotEqual(probe.connect_ex(("127.0.0.1", port)), 0)
+            self.assertEqual(self.received, [])
+        finally:
+            stop.set()
+            try:
+                client.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+            client.close()
+            if dripper is not None:
+                dripper.join(timeout=2)
+            if closer is not None:
+                closer.join(timeout=4)
+
+    def test_close_interrupts_slow_headers(self):
+        self.assert_close_interrupts_slow_client("headers")
+
+    def test_close_interrupts_slow_body(self):
+        self.assert_close_interrupts_slow_client("body")
+
+    def test_deadline_cleanup_interrupts_slow_headers(self):
+        self.assert_close_interrupts_slow_client("headers", expire=True)
+
+    def test_deadline_cleanup_interrupts_slow_body(self):
+        self.assert_close_interrupts_slow_client("body", expire=True)
 
     def test_cli_requires_approval_and_exits_after_its_deadline(self):
         self.data.update(max_duration_seconds=1, timeout_seconds=1)
