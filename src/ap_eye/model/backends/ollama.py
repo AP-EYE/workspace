@@ -48,6 +48,18 @@ class OllamaBackend:
             raise ModelUnavailable(f"Ollama unreachable at {self.endpoint}: {error}") from error
         except json.JSONDecodeError as error:
             raise ModelUnavailable(f"Ollama returned invalid JSON: {error}") from error
+        return self._content(body)
+
+    @staticmethod
+    def _content(body: dict) -> str:
+        """Pull the text out of an Ollama reply, rejecting errors and *truncated* replies.
+
+        A reply cut off by the token limit (``done_reason == "length"``) or not finished
+        (``done`` is False) is not a valid explanation, so it must not be returned as success.
+        """
         if "error" in body:
             raise ModelUnavailable(f"Ollama error: {body['error']}")
+        reason = body.get("done_reason")
+        if body.get("done") is False or reason == "length":
+            raise ValueError(f"model response was truncated (done_reason={reason})")
         return body.get("message", {}).get("content", "")

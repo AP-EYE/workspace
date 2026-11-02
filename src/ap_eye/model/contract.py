@@ -18,24 +18,37 @@ Two rules this module enforces in code, not just by convention:
 
 from __future__ import annotations
 
+import re
 from math import isfinite
 from typing import Any
 
-#: Result statuses, mirroring the analyzer contract so the pipeline treats them the same way.
-STATUSES = ("ok", "unavailable", "error")
+#: Result statuses. ``skipped`` = the first-pass window did not warrant a model call
+#: (자료 부족 또는 이상 아님) — kept distinct from a real anomaly and from model failures.
+STATUSES = ("ok", "unavailable", "error", "skipped")
 
 #: The only data scope supported for now: send summary numbers only, never raw traffic.
 DATA_SCOPES = ("summary",)
+
+#: Rule and metric names must look like the analyzer's identifiers; anything else is dropped so a
+#: crafted name cannot smuggle free text (PII, tokens) past the numeric filter.
+_SAFE_NAME = re.compile(r"^[A-Za-z0-9_]{1,64}$")
 
 MEANING = "LLM 보조 설명이며 BOLA 판정이 아님"
 
 
 def _numbers_only(values: Any) -> dict:
-    """Keep only finite numeric entries; drop anything that could smuggle raw text."""
+    """Keep only finite numeric entries under safe names; drop anything that could smuggle text."""
     if not isinstance(values, dict):
         return {}
     return {name: value for name, value in values.items()
-            if isinstance(value, (int, float)) and not isinstance(value, bool) and isfinite(value)}
+            if isinstance(name, str) and _SAFE_NAME.match(name)
+            and isinstance(value, (int, float)) and not isinstance(value, bool) and isfinite(value)}
+
+
+def _route_only(api_id: str) -> str:
+    """Keep only the method + path template; drop any query string or fragment that could carry
+    a real id or token (e.g. ``?token=...``). The analyzer/inventory already templates the path."""
+    return api_id.split("?", 1)[0].split("#", 1)[0].strip()
 
 
 def build_summary(anomaly: dict, *, data_scope: str = "summary") -> dict:
@@ -47,17 +60,20 @@ def build_summary(anomaly: dict, *, data_scope: str = "summary") -> dict:
     if data_scope not in DATA_SCOPES:
         raise ValueError(f"unsupported data scope {data_scope!r}")
     api_id = anomaly.get("api_id")
-    if not isinstance(api_id, str) or not api_id:
+    if not isinstance(api_id, str) or not _route_only(api_id):
         raise ValueError("anomaly needs a string api_id")
+    api_id = _route_only(api_id)
     signals = anomaly.get("signals")
     if not isinstance(signals, dict):
         signals = {}
     suspected = []
     for name, signal in signals.items():
+        if not isinstance(name, str) or not _SAFE_NAME.match(name):
+            continue  # only send the analyzer's own rule names, never arbitrary text
         if not isinstance(signal, dict) or not signal.get("matched"):
             continue
         suspected.append({
-            "rule": str(name),
+            "rule": name,
             "observed": _numbers_only(signal.get("observed")),
             "limits": _numbers_only(signal.get("limits")),
         })

@@ -1,9 +1,11 @@
 """Model-connector tests (#95): no network. Backends are faked so the model is never called."""
 
 import unittest
+from unittest.mock import patch
 
 from ap_eye.model import (analyze_anomaly, build_summary, load_config, render_prompt,
                           separate_fields, ModelUnavailable)
+from ap_eye.model.backends.ollama import OllamaBackend
 
 CONFIG = {"backend": "ollama", "model": "test-model", "endpoint": "http://localhost:11434",
           "timeout_seconds": 5, "data_scope": "summary"}
@@ -76,6 +78,20 @@ class SummaryScopeTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             build_summary({"signals": {}})
 
+    def test_api_id_query_string_stripped(self):
+        summary = build_summary({"api_id": "GET /api/records?token=secret&id=42",
+                                 "alert": True, "signals": {}})
+        self.assertEqual(summary["api_id"], "GET /api/records")
+        self.assertNotIn("token", summary["api_id"])
+
+    def test_unsafe_rule_name_dropped(self):
+        summary = build_summary({
+            "api_id": "GET /x", "alert": True,
+            "signals": {"ok_rule": {"matched": True, "observed": {"distinct_ids": 9}, "limits": {}},
+                        "bad name <script>": {"matched": True, "observed": {"distinct_ids": 9}, "limits": {}}},
+        })
+        self.assertEqual([item["rule"] for item in summary["suspected_rules"]], ["ok_rule"])
+
     def test_unsupported_scope_rejected(self):
         with self.assertRaises(ValueError):
             build_summary(ANOMALY, data_scope="full")
@@ -143,14 +159,66 @@ class ConfigTest(unittest.TestCase):
         self.assertGreater(config["timeout_seconds"], 0)
 
     def test_bad_data_scope_rejected(self):
+        with self.assertRaises(ValueError):
+            self._load_with(data_scope="full")
+
+    def test_remote_endpoint_rejected(self):
+        # 로컬 전용 보장: 원격 주소면 설정 검증에서 거부해 데이터가 밖으로 못 나가게 한다.
+        with self.assertRaises(ValueError):
+            self._load_with(endpoint="http://evil.example.com:11434")
+
+    def test_loopback_endpoint_allowed(self):
+        self.assertEqual(self._load_with(endpoint="http://127.0.0.1:11434")["endpoint"],
+                         "http://127.0.0.1:11434")
+
+    def _load_with(self, **overrides):
         import json
         import tempfile
         from pathlib import Path
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "config.json"
-            path.write_text(json.dumps({**CONFIG, "data_scope": "full"}), encoding="utf-8")
-            with self.assertRaises(ValueError):
-                load_config(path)
+            path.write_text(json.dumps({**CONFIG, **overrides}), encoding="utf-8")
+            return load_config(path)
+
+
+class ConfigFailureTest(unittest.TestCase):
+    def test_missing_config_degrades_to_unavailable(self):
+        # 설정을 못 읽어도 예외가 아니라 "분석 불가"로 — 1차 분석·검사는 계속 돈다.
+        with patch("ap_eye.model.connector.load_config", side_effect=FileNotFoundError("no config")):
+            result = analyze_anomaly(ANOMALY, backend=FakeBackend())
+        self.assertEqual(result["status"], "unavailable")
+        self.assertIsNone(result["explanation"])
+
+
+class SkipTest(unittest.TestCase):
+    def test_insufficient_baseline_skips_model(self):
+        backend = FakeBackend()
+        result = analyze_anomaly({"api_id": "GET /x", "status": "insufficient_baseline", "signals": {}},
+                                 backend=backend, config=CONFIG)
+        self.assertEqual(result["status"], "skipped")
+        self.assertEqual(backend.calls, [])  # 모델을 부르지 않는다
+
+    def test_no_anomaly_skips_model(self):
+        backend = FakeBackend()
+        quiet = {"api_id": "GET /x", "status": "ok", "alert": False,
+                 "signals": {"burst": {"matched": False, "observed": {"requests": 3}, "limits": {}}}}
+        result = analyze_anomaly(quiet, backend=backend, config=CONFIG)
+        self.assertEqual(result["status"], "skipped")
+        self.assertEqual(backend.calls, [])
+
+
+class OllamaParseTest(unittest.TestCase):
+    def test_normal_reply_returns_text(self):
+        self.assertEqual(OllamaBackend._content(
+            {"done": True, "done_reason": "stop", "message": {"content": "ok"}}), "ok")
+
+    def test_truncated_reply_rejected(self):
+        with self.assertRaises(ValueError):
+            OllamaBackend._content({"done_reason": "length", "message": {"content": "중간에..."}})
+
+    def test_error_reply_is_unavailable(self):
+        with self.assertRaises(ModelUnavailable):
+            OllamaBackend._content({"error": "model not found"})
 
 
 if __name__ == "__main__":

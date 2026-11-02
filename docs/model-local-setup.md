@@ -125,4 +125,6 @@ Ollama가 꺼져 있으면 연결부는 예외를 던지지 않고 `status: unav
 | 연결부가 `unavailable` | `curl http://localhost:11434/api/tags`로 서버가 떠 있는지. 꺼졌으면 `ollama serve` |
 | `unavailable`인데 서버는 떠 있음 | `ollama list`에 설정의 `model`이 있는지. 없으면 `ollama pull <이름>` |
 | `unavailable`, 사유가 timeout | CPU라 느릴 수 있음. `config.json`의 `timeout_seconds`를 늘리거나 더 작은 모델로 |
+| `unavailable`, 사유가 설정 오류 | `endpoint`가 루프백(`localhost`/`127.0.0.1`)이 아니면 거부된다(데이터 외부 반출 방지). 설정 파일·필수 항목 확인 |
+| `status`가 `skipped` | 오류 아님. 1차 분석이 자료 부족이거나 이상이 아니라 설명을 생략한 정상 동작 |
 | 한국어가 깨져 보임 | 터미널 코드페이지 문제일 뿐 데이터는 UTF-8 정상. `set PYTHONIOENCODING=utf-8` 후 재실행 |

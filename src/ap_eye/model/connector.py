@@ -15,10 +15,15 @@ from __future__ import annotations
 import json
 from pathlib import Path
 from typing import Callable, Protocol
+from urllib.parse import urlparse
 
 from .contract import build_summary, make_result, render_prompt
 
 _CONFIG_PATH = Path(__file__).with_name("config.json")
+
+#: Only loopback endpoints are allowed, so the summary cannot leave this machine via a misconfigured
+#: address or proxy (데이터 외부 반출 방지). An external backend would be a different `backend` type.
+_LOOPBACK_HOSTS = {"localhost", "127.0.0.1", "::1"}
 
 
 class ModelUnavailable(Exception):
@@ -43,6 +48,8 @@ def load_config(path: str | Path | None = None) -> dict:
     for key in ("model", "endpoint"):
         if not isinstance(config.get(key), str) or not config[key]:
             raise ValueError(f"config.{key} must be a non-empty string")
+    if urlparse(config["endpoint"]).hostname not in _LOOPBACK_HOSTS:
+        raise ValueError("config.endpoint must be a local loopback address (localhost/127.0.0.1)")
     timeout = config.get("timeout_seconds")
     if not isinstance(timeout, (int, float)) or isinstance(timeout, bool) or timeout <= 0:
         raise ValueError("config.timeout_seconds must be a positive number")
@@ -63,12 +70,23 @@ def analyze_anomaly(anomaly: dict, *, backend: ModelBackend | None = None,
                     config: dict | None = None,
                     backend_factory: Callable[[dict], ModelBackend] = default_backend) -> dict:
     """Explain one anomaly with the model. Never raises; returns a connector result dict."""
-    config = config or load_config()
-    data_scope = config["data_scope"]
+    # 설정 오류(파일 없음·필수 항목 누락·원격 endpoint)도 예외가 아니라 "분석 불가"로 (point 3)
+    if config is None:
+        try:
+            config = load_config()
+        except Exception as failure:  # noqa: BLE001 - a bad config must not crash the pipeline
+            return make_result("unavailable", error=f"설정을 읽을 수 없음: {type(failure).__name__}: {failure}")
+    # 자료 부족/비활성 구간은 설명하지 않음 — 실제 이상 징후와 구분 (point 5)
+    first_pass = anomaly.get("status") if isinstance(anomaly, dict) else None
+    if first_pass in ("insufficient_baseline", "insufficient_data", "disabled"):
+        return make_result("skipped", error=f"1차 분석 {first_pass}: 자료 부족/비활성이라 설명 생략")
     try:
-        summary = build_summary(anomaly, data_scope=data_scope)
+        summary = build_summary(anomaly, data_scope=config.get("data_scope", "summary"))
     except ValueError as error:
         return make_result("error", error=f"invalid anomaly: {error}")
+    # 이상도 아니고 발동 규칙도 없으면 설명할 것이 없음 (point 5)
+    if not summary["anomaly"] and not summary["suspected_rules"]:
+        return make_result("skipped", sent=summary, error="이상 징후 아님(발동 규칙 없음) — 설명 생략")
     try:
         backend = backend or backend_factory(config)
     except ModelUnavailable as reason:
