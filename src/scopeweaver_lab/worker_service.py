@@ -14,6 +14,7 @@ from ap_eye.scanner.run import ApprovedReadRun, valid_selection
 from ap_eye.targets import parse_config
 
 from .service import STOP, save
+from .worker_limits import MAX_REQUESTS, RUN_SECONDS
 
 
 SCENARIOS = {"unapproved", "controlled", "time-budget", "unavailable", "worker", "fallback"}
@@ -42,8 +43,8 @@ def scenario_config(case):
         api = copy.deepcopy(next(api for api in value["apis"] if api["key"] == "detail"))
         api["objects"] = [next(obj for obj in api["objects"] if obj["id"] == 6)]
         value["apis"] = [api]
-        value["max_requests"] = 2
-        value["max_duration_seconds"] = 600 if case == "worker" else (1 if case == "time-budget" else 60)
+        value["max_requests"] = MAX_REQUESTS
+        value["max_duration_seconds"] = RUN_SECONDS if case == "worker" else (1 if case == "time-budget" else 60)
     return value
 
 

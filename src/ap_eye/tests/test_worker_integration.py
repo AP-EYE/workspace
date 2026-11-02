@@ -2,7 +2,11 @@
 
 import copy
 import json
+import tempfile
 import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
 
 from ap_eye.scanner.scopeweaver import ADAPTER_URL, TOOL_KEY, get_tool_spec, unwrap_result
 from ap_eye.evidence import serialize_evidence
@@ -163,6 +167,32 @@ class EvidenceJoinTests(unittest.TestCase):
         audit_controlled("unavailable", rows, [], {"requests_sent": 0, "target_indexes": []})
         with self.assertRaises(ValueError):
             audit_controlled("unavailable", rows, [], {"requests_sent": 1, "target_indexes": [1]})
+
+
+class FailedRunEvidenceTests(unittest.TestCase):
+    def test_observation_timeout_retains_independent_boundary_records(self):
+        from scopeweaver_lab.worker_verify import verify
+        _, events, receipts = proof_fixture()
+        final = {"status": "failed", "stop_reason": "time_budget_exceeded", "requests_sent": 2}
+        with tempfile.TemporaryDirectory() as directory:
+            lab = SimpleNamespace(directory=Path(directory), state={"status": "ready_unapproved"},
+                                  name=lambda role: role, scenario=Mock(return_value={"run_id": "test-run"}),
+                                  stop_scenario=Mock(return_value=final), docker=Mock())
+            lab.docker.read.side_effect = lambda role, path: (
+                events if path.endswith("worker-events.json") else receipts if path.endswith("target-receipts.json") else [])
+            with patch("scopeweaver_lab.worker_verify.check_runtime"), \
+                    patch("scopeweaver_lab.worker_verify.isolation", return_value={}), \
+                    patch("scopeweaver_lab.worker_verify.audit_controlled"), \
+                    patch("scopeweaver_lab.worker_verify.probe", return_value={"id": "test-task"}) as probe, \
+                    patch("scopeweaver_lab.worker_verify.time.monotonic", side_effect=[0, 0, 901]):
+                with self.assertRaisesRegex(ValueError, "bounded observation window"):
+                    verify(lab)
+            saved = Path(directory) / "worker-observations.json"
+            self.assertTrue(saved.exists(), "Timeout discarded the independent trace before teardown")
+            self.assertEqual(json.loads(saved.read_text(encoding="utf-8")),
+                             {"adapter_events": events, "target_receipts": receipts, "final": final})
+            probe.assert_any_call(lab, "pause")
+            lab.stop_scenario.assert_called_with("worker")
 
 
 if __name__ == "__main__":

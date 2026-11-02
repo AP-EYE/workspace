@@ -8,6 +8,7 @@ from pathlib import Path
 
 from ap_eye.scanner.scopeweaver import ScopeWeaverClient, TOOL_KEY, get_tool_spec, unwrap_result
 from ap_eye.targets import parse_config
+from .worker_limits import AGENT_SECONDS, RUN_SECONDS
 
 
 WORKER_PROMPT = (
@@ -80,7 +81,7 @@ def start_worker():
         raise RuntimeError("Worker concurrency/provider pool settings mismatch")
     agents = {}
     for key, turns in (("worker", 5), ("goals", 1), ("planner", 1)):
-        expected = {"max_turns": turns, "run_seconds": 480, "web_search": False, "interactive_shell": False}
+        expected = {"max_turns": turns, "run_seconds": AGENT_SECONDS, "web_search": False, "interactive_shell": False}
         c.request("PUT", f"/api/agents/{key}/config", expected)
         actual = c.request("GET", f"/api/agents/{key}")["agent"]
         if any(actual.get(field) != value for field, value in expected.items()) or actual.get("llm_profile_id") is not None:
@@ -99,7 +100,7 @@ def start_worker():
     value = c.request("POST", "/api/tasks", {
         "name": "AP-EYE #106 bounded GET integration", "description": "Authorized local Memos read-evidence test through ap_eye_get_read only.",
         "goal": "Use ap_eye_get_read with api_key detail and object_id 6 once as bob, then once as alice. Return both actual evidence rows and their adapter request IDs. Do not make a BOLA judgment; stop after these two reads.",
-        "timeout_seconds": 600, "plan_heartbeat_seconds": 600, "seed_first_intent": True, "coverage_enabled": False,
+        "timeout_seconds": RUN_SECONDS, "plan_heartbeat_seconds": RUN_SECONDS, "seed_first_intent": True, "coverage_enabled": False,
     })
     Path("/work/worker-task.json").write_text(json.dumps(value))
     value["integration_settings"] = {"settings": expected_settings, "agents": agents, "llm": expected_llm,

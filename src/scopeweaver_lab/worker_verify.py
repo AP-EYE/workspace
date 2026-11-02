@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 from .lab import ROOT, save, wait_for
 from .policy import LABEL
 from .worker_audit import audit_controlled, audit_worker, require
+from .worker_limits import RUN_SECONDS
 
 
 def probe(lab, action, *args, data=None):
@@ -72,7 +73,7 @@ def verify(lab):
     ready = lab.scenario("worker")
     registration = probe(lab, "register", "worker")
     task = probe(lab, "start")
-    deadline, next_progress = time.monotonic() + 600, time.monotonic()
+    deadline, next_progress = time.monotonic() + RUN_SECONDS, time.monotonic()
     try:
         while time.monotonic() < deadline:
             observed = probe(lab, "activity")
@@ -90,12 +91,18 @@ def verify(lab):
             raise ValueError("Actual Worker did not finish within the bounded observation window")
     finally:
         # Pause native engine, then revoke/drain the adapter before observing totals.
-        probe(lab, "pause")
-        final = lab.stop_scenario("worker")
+        try:
+            probe(lab, "pause")
+        finally:
+            final = lab.stop_scenario("worker")
+            events = lab.docker.read(boundary, "/work/worker-events.json")
+            receipts = lab.docker.read(boundary, "/work/target-receipts.json")
+            # Preserve independent observations even if timeout/audit fails;
+            # worker_lab.check will remove the disposable containers afterward.
+            save(lab.directory / "worker-observations.json",
+                 {"adapter_events": events, "target_receipts": receipts, "final": final})
     observed = probe(lab, "activity")
     save(lab.directory / "worker-activity.json", observed)
-    events = lab.docker.read(boundary, "/work/worker-events.json")
-    receipts = lab.docker.read(boundary, "/work/target-receipts.json")
     joined = audit_worker(observed["activity"], events, receipts, ready["run_id"])
     require(final["requests_sent"] == 2 and final["target_indexes"] == [3, 4] and len(receipts) == 4,
             "Unexpected target requests in Worker or denied cases")

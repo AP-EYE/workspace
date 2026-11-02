@@ -44,14 +44,19 @@ sequenceDiagram
 | 모델 연결 | `provider=openai`, `base_url=http://127.0.0.1:11434/v1`, alias `ap-eye-qwen3-4b-instruct-2507`; 로컬 OpenAI 호환 프로토콜 |
 | 추론 설정 | CPU threads 6, parallel 1, context 16384, max output 512, 서버 기본 temperature 0/seed 106, non-streaming |
 | 자원 한도 | 모델 8 GiB RAM/6 CPU, Worker #105 기본 1 GiB/2 CPU; 호스트 CPU 성능에 따라 소요 시간 달라짐 |
-| 작업 설정 | Worker 1개, LLM 동시 요청 1개, provider pool/fallback 비활성, worker 5 turns/480초, goals·planner 1 turn/480초 |
-| 승인 | Worker GET 최대 2회/600초, 대상 요청 timeout 3초; 목표 객체 6, bob/alice. fixture 생성은 검사 전 준비 |
+| 작업 설정 | Worker 1개, LLM 동시 요청 1개, provider pool/fallback 비활성, worker 5 turns/720초, goals·planner 1 turn/720초 |
+| 승인 | Worker GET 최대 2회/900초, 대상 요청 timeout 3초; 목표 객체 6, bob/alice. fixture 생성은 검사 전 준비 |
 
 추론과 대상은 서로 다른 `network=none` 공간이다. 11434 모델 채널의 목적지를 추가하거나
 Memos를 Worker에 직접 연결하지 않는다. 느린 CPU 추론을 위해 **모델 채널에만** 600초 idle timeout을
 주며, 대상 요청 3초와 어댑터 호출 5초는 그대로다. 모델/DB도 대상 네임스페이스에 들어가지 않는다.
 ScopeWeaver SDK의 키 필수 형식을 맞추는 `local-inference-only`는 로컬 더미 문자열이다.
 외부 API 계정·키·유료 호출은 필요 없다.
+
+실험 시간 한도는 [`worker_limits.py`](worker_limits.py) 한 곳에서 제어한다. 느린 CPU에서
+두 도구 결과를 받은 뒤 최종 모델 종료가 기존 600초 관찰창을 넘은 실패를 확인해 900초로 조정했다.
+Worker 자체 한도는 720초다. 모델·가중치·대상 GET 2회와 요청 timeout 3초, 어댑터 timeout 5초,
+일반 어댑터 CLI의 200회/60초 제한은 바꾸지 않았다. 더 느린 환경은 여전히 명시적으로 실패한다.
 
 ## 준비와 실행
 
@@ -126,7 +131,9 @@ ScopeWeaver의 `/activity/history`는 session을 생략하면 Main만 조회한�
 검증 뒤 로컬 실행기가 작업을 pause하고 어댑터를 종료한다. 이것은 연결 검증 종료이며
 ScopeWeaver가 전체 자율 탐지를 완료했다는 뜻이 아니다.
 
-공개 산출물은 `validation.json`, `worker-activity.json`이다. 모델 reasoning/임의 도구 본문은
+공개 산출물은 `validation.json`, `worker-activity.json`, `worker-observations.json`이다.
+마지막 파일은 관찰 시간 초과나 감사 실패에도 독립된 어댑터·대상 기록을 자원 정리 전에 보존한다.
+실패 실행에는 성공을 뜻하는 `validation.json`을 만들지 않는다. 모델 reasoning/임의 도구 본문은
 제외하고 GET 도구의 입력/결과와 식별자만 남긴다. 대상 쿠키, JWT, DB 암호, 호출 Bearer는 제외한다.
 출력 `.runtime/`는 Git 제외 대상이다. 실제 관찰과 한계는 [재현 기록](../../docs/research/2026-11-02-worker-get-issue106/README.md)에 별도로 보관한다.
 
