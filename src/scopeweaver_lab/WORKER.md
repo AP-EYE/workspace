@@ -97,6 +97,10 @@ URL은 `http://127.0.0.1:52175/v1/read`, method는 POST, recording proxy는 사�
 모델 schema는 승인 설정의 `api_key, object_id, account` 세 필드와 enum만 제공한다.
 URL/인증/헤더/승인/한도를 모델이 지정하지 못한다. 실제 최종 통제는 schema나 프롬프트가 아닌
 #104와 OS 격리다. 도구의 실행별 Bearer 헤더는 대상 쿠키가 아니며 공개 기록에 내보내지 않는다.
+ScopeWeaver와 컨테이너 안의 제어기는 같은 실행 권한을 쓰므로 Worker의 임의 프로세스가
+호출 토큰·ScopeWeaver JWT·자기 DB 접속 정보를 읽을 수 있다. 이 토큰을 Worker로부터 숨기는
+격리라고 주장하지 않는다. 보장하는 경계는 별도 컨테이너의 대상 쿠키·승인 설정·공유 한도이며,
+토큰을 읽어 직접 호출하더라도 같은 #104 검사를 통과해야 한다.
 `worker_service.TracedReadRun`은 기존 `ApprovedReadRun.execute`를 호출하고 실행 메타데이터의
 `run_id/request_id`와 대상 수신 인덱스를 관찰·추가한다. 승인이나 한도를 바꾸지 않는다.
 `evidence={account,status,record_id,owner,error}`는 그대로다.

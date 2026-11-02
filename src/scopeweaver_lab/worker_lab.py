@@ -58,7 +58,8 @@ class WorkerLab(Lab):
             return wait_for(lambda: self.docker.read(self.name("boundary"), "/work/fallback-final.json"), "Fallback")
         ready = wait_for(lambda: self.docker.read(self.name("boundary"), f"/work/{case}-ready.json"), "Scenario readiness", seconds=95)
         data = {**command, "config": ready["config"]}
-        # A private controller file, never a prompt or public artifact.
+        # Root-owned controller input, never a prompt or public artifact. It is
+        # readable by Worker process code; this token only grants the bounded run.
         self.docker.write(self.name("worker"), f"/runtime/control-{case}.json", json.dumps(data).encode())
         return ready
 

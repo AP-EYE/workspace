@@ -5,6 +5,8 @@ import json
 import unittest
 
 from ap_eye.scanner.scopeweaver import ADAPTER_URL, TOOL_KEY, get_tool_spec, unwrap_result
+from ap_eye.evidence import serialize_evidence
+from ap_eye.guard import ScanBoundary
 from ap_eye.targets import parse_config
 from ap_eye.tests.test_configured_scan import configuration
 from scopeweaver_lab.worker_audit import audit_controlled, audit_worker
@@ -47,6 +49,46 @@ class ToolContractTests(unittest.TestCase):
         self.assertIsNone(decode(evidence)["envelope"]["evidence"]["status"])
         for row in ({**evidence, "status": 403}, {**evidence, "account": "bob"}, {**evidence, "status": True}):
             self.assertEqual(decode(row)["transport_error"], "adapter_invalid_response")
+
+    def test_malformed_common_evidence_is_rejected(self):
+        evidence = {"account": "bob", "status": 200, "record_id": 6, "owner": "2", "error": None}
+        invalid = [
+            {**evidence, "record_id": value} for value in (None, True, 6.0, [], {})
+        ] + [
+            {**evidence, "owner": value} for value in (None, 2, True, [])
+        ] + [
+            {**evidence, "status": None, "record_id": None, "owner": None},
+            {**evidence, "error": ""}, {**evidence, "error": False},
+            {**evidence, "status": 403}, {**evidence, "error": "object_missing"},
+        ]
+        for row in invalid:
+            with self.subTest(row=row):
+                result = unwrap_result({"output": json.dumps({"status": 200, "body": json.dumps({"evidence": row})})},
+                                       expected_account="bob")
+                self.assertEqual(result["transport_error"], "adapter_invalid_response")
+                self.assertIsNone(result["envelope"])
+        for value in (None, [], "success"):
+            with self.subTest(value=value):
+                self.assertEqual(unwrap_result(value, expected_account="bob")["transport_error"], "adapter_invalid_response")
+
+    def test_adapter_failure_cannot_carry_successful_target_evidence(self):
+        body = {"evidence": {"account": "alice", "status": 403, "record_id": None, "owner": None, "error": None}}
+        result = unwrap_result({"output": json.dumps({"status": 503, "body": json.dumps(body)})}, expected_account="alice")
+        self.assertEqual(result["transport_error"], "adapter_invalid_response")
+
+    def test_redaction_expansion_preserves_valid_public_identifiers(self):
+        config = parse_config(configuration(5231))
+        boundary = ScanBoundary(config, approved=True, environ={"TEST_OWNER": "abcd", "TEST_READER": "efgh"})
+        value = "x" * 124 + "abcd"
+        row = serialize_evidence({"account": "writer", "status": 200, "body": {"id": value, "owner": value}, "error": None},
+                                 account=config.account("writer"), redact=boundary.redact)
+        self.assertGreater(len(row["record_id"]), 128)
+        self.assertGreater(len(row["owner"]), 128)
+        result = unwrap_result({"output": json.dumps({"status": 200, "body": json.dumps({"evidence": row})})},
+                               expected_account="writer")
+        self.assertIsNone(result["transport_error"])
+        self.assertEqual(result["envelope"]["evidence"], row)
+        self.assertEqual(boundary.requests_sent, 0)
 
 
 def proof_fixture():
@@ -94,6 +136,13 @@ class EvidenceJoinTests(unittest.TestCase):
         rows[3]["tool_use_id"] = rows[1]["tool_use_id"]
         with self.assertRaises(ValueError):
             audit_worker(rows, events, receipts, "test-run")
+
+    def test_two_pairs_from_different_worker_intents_are_not_one_completed_task(self):
+        for field, value in (("worker", "work#2"), ("intent_id", "other-intent")):
+            rows, events, receipts = proof_fixture()
+            rows[2][field] = rows[3][field] = value
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                audit_worker(rows, events, receipts, "test-run")
 
     def test_wrong_run_trace_receipt_or_unaccounted_request_fails(self):
         for mutate in (lambda e, r: e[0].update(request_id="forged"),

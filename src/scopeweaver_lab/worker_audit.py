@@ -22,6 +22,8 @@ def audit_worker(activity, events, receipts, run_id):
     require(len({row["tool_use_id"] for row in calls}) == 2, "Repeated tool-call ID")
     require(len({row["tool_use_id"] for row in results}) == 2, "Repeated tool-result ID")
     require(len({event["request_id"] for event in events}) == 2, "Repeated adapter request ID")
+    require(len({(row.get("worker"), row.get("intent_id")) for row in calls}) == 1,
+            "Both reads must belong to the same Worker intent")
     matched, indexes = [], []
     for call, account, status in zip(calls, ("bob", "alice"), (200, 403)):
         require(call.get("worker", "").startswith("work#") and call.get("intent_id"), "Not a Worker intent call")

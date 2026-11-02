@@ -67,9 +67,11 @@ class ScopeWeaverClient:
 
 def unwrap_result(result: dict, *, expected_account: str) -> dict:
     """Decode the real HTTP-tool wrapper, preserving adapter vs target status."""
-    if result.get("is_error"):
-        return {"adapter_status": None, "envelope": None, "transport_error": "adapter_transport_error"}
     try:
+        if not isinstance(result, dict):
+            raise ValueError
+        if result.get("is_error"):
+            return {"adapter_status": None, "envelope": None, "transport_error": "adapter_transport_error"}
         wrapper = json.loads(result["output"])
         status = wrapper["status"]
         envelope = json.loads(wrapper["body"])
@@ -83,7 +85,25 @@ def unwrap_result(result: dict, *, expected_account: str) -> dict:
             target_status = evidence["status"]
             if target_status is not None and (type(target_status) is not int or not 100 <= target_status <= 599):
                 raise ValueError
-            if evidence["error"] and evidence["error"].startswith(("guard_", "adapter_")) and target_status is not None:
+            error = evidence["error"]
+            if error is not None and (not isinstance(error, str) or not error):
+                raise ValueError
+            if target_status is None and error is None:
+                raise ValueError
+            if status != 200 and target_status is not None:
+                raise ValueError
+            if error and error.startswith(("guard_", "adapter_")) and target_status is not None:
+                raise ValueError
+            # #107 preserves the observed ID type and a normalized string owner.
+            # Failure/denial evidence cannot claim an observed object or owner.
+            if target_status == 200 and error is None:
+                # Public redaction can expand an otherwise valid 128-char ID.
+                # Do not reapply the pre-redaction input length limit here.
+                if type(evidence["record_id"]) not in (str, int) or evidence["record_id"] == "":
+                    raise ValueError
+                if not isinstance(evidence["owner"], str) or not evidence["owner"]:
+                    raise ValueError
+            elif evidence["record_id"] is not None or evidence["owner"] is not None:
                 raise ValueError
         if status == 200 and evidence is None:
             raise ValueError
