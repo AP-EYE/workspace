@@ -1,5 +1,6 @@
-"""Scanner adapter slot (Akto, ARTEX).
+"""Approved local GET adapter, ready for a separately configured HTTP tool.
 
-Empty for now. Adapters only send requests and collect responses; the execution boundary
-(``ap_eye.guard``) and the verdict (``ap_eye.verdict``) stay outside the scanner.
+``run`` owns one approved execution; ``http`` accepts only selectors for that run.
+Target requests still use ``ap_eye.guard`` and verdicts stay in ``ap_eye.verdict``.
+Worker registration and network isolation are separate integration work.
 """

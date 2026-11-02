@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AP-EYE 운영 | 로그인</title>
+  <link rel="stylesheet" href="/app.css">
+  <script src="/environment.js" defer></script>
+  <script src="/login.js" defer></script>
+</head>
+<body class="login-body">
+  <div class="login-layout">
+  <main class="login-card">
+    <div class="login-brand"><img src="/logo.png" alt="" width="48" height="24"><strong>AP-EYE</strong></div>
+    <form id="login-form">
+      <label>아이디<input name="username" autocomplete="username" required></label>
+      <label>비밀번호<input name="password" type="password" autocomplete="current-password" required></label>
+      <button type="submit">로그인</button>
+      <p id="login-error" class="form-error" role="alert"></p>
+    </form>
+    <p class="login-note">계정이 필요하면 관리자에게 문의해 주세요.</p>
+  </main>
+  </div>
+</body>
+</html>
