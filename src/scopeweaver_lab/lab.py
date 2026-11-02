@@ -115,12 +115,16 @@ class Lab:
         files = {str(path.relative_to(ROOT)).replace("\\", "/"): path.read_bytes()
                  for path in (ROOT / "scopeweaver_lab").glob("*.py")}
         files["scopeweaver_lab/versions.lock.json"] = (ROOT / "scopeweaver_lab/versions.lock.json").read_bytes()
+        for path in (ROOT / "scopeweaver_lab").glob("*.lock.json"):
+            files["scopeweaver_lab/" + path.name] = path.read_bytes()
         files["settings.json"] = json.dumps({"role": role, **(settings or {})}).encode()
         files["memos-local.json"] = (ROOT / "examples/memos-local.json").read_bytes()
-        if role == "boundary":
+        if role in {"boundary", "worker"}:
             for relative in ("__init__.py", "targets.py", "evidence.py", "guard/__init__.py", "guard/boundary.py",
                              "scanner/__init__.py", "scanner/run.py", "scanner/http.py", "tests/__init__.py",
                              "tests/run_memos_integration.py"):
+                files[f"ap_eye/{relative}"] = (ROOT / "ap_eye" / relative).read_bytes()
+            for relative in ("scanner/scopeweaver.py", "scan.py", "verdict/__init__.py", "verdict/read_bola.py"):
                 files[f"ap_eye/{relative}"] = (ROOT / "ap_eye" / relative).read_bytes()
         if binary is not None:
             files["scopeweaver"] = binary
@@ -178,15 +182,15 @@ class Lab:
                 raise RuntimeError("Channel initialization failed")
             self.start_database()
             self.python_role("database-link", network="container:" + self.name("database"), channels=["database"])
-            self.python_role("model-probe", channels=["model"])
+            self.start_model()
             caller = secrets.token_urlsafe(48)
-            self.python_role("boundary", channels=["adapter"], settings={"adapter_token": caller})
+            self.python_role("boundary", channels=["adapter"], settings={"adapter_token": caller, **self.boundary_settings()})
             self.run_container("memos", self.lock["images"]["memos"], network="container:" + self.name("boundary"),
                                extra=["--tmpfs", "/var/opt/memos:rw,nosuid,nodev,size=64m,mode=700,uid=10001,gid=10001",
                                       "--tmpfs", "/tmp:rw,nosuid,nodev,size=16m,mode=1777"])
             wait_for(lambda: self.docker.read(self.name("boundary"), "/work/fixture.json"), "Memos fixture")
             self.python_role("worker", channels=list(CHANNELS), readonly=True, release=False, binary=binary,
-                             settings={"adapter_token": caller, "postgres_dsn": self._dsn})
+                             settings={"adapter_token": caller, "postgres_dsn": self._dsn, **self.worker_settings()})
             del self._dsn
             self.state["worker_inspection"] = self.check_worker()
             self.docker.write(self.name("worker"), "/runtime/ready")
@@ -197,6 +201,15 @@ class Lab:
         except BaseException:
             self.down()
             raise
+
+    def start_model(self):
+        self.python_role("model-probe", channels=["model"])
+
+    def boundary_settings(self):
+        return {}
+
+    def worker_settings(self):
+        return {}
 
     def start_database(self):
         password, app_password = secrets.token_urlsafe(32), secrets.token_urlsafe(32)

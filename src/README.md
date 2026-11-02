@@ -378,6 +378,29 @@ DB는 제한 역할과 loopback SCRAM 인증을 사용한다. 모델 채널은 `
 [통신 경로](../arch/2026-11-02-scopeweaver-isolation.md),
 [검증 기록](../docs/target-connection/2026-11-02-scopeweaver-issue105/README.md).
 
+## 로컬 모델의 Worker GET 도구 통합 (#106)
+
+#105의 기본 모델 미준비 검사는 유지한다. 실제 Worker 검증은 별도의
+[`worker_lab`](scopeweaver_lab/WORKER.md) 실행 경로를 사용한다. Qwen3-4B-Instruct-2507
+Q4_K_M 가중치와 llama.cpp CPU 서버를 SHA-256/digest로 고정하고, 같은 모델 전용 채널에서
+ScopeWeaver의 OpenAI 호환 프로토콜로 연결한다. 외부 OpenAI 서비스나 API 키를 사용하지 않는다.
+
+```powershell
+# src/에서 실행. 먼저 WORKER.md의 고정 이미지 준비 절차를 따른다.
+python -B -m scopeweaver_lab.model --docker-wsl
+python -B -m scopeweaver_lab.worker_lab check --docker-wsl --output .runtime/issue106-run1 --approve-local
+```
+
+`ap_eye_get_read` 하나를 `agents=["worker"], enabled=true, deferred=false`로 등록한다.
+모델 입력은 승인된 `api_key, object_id, account` 세 값이다. 대상 인증과 승인·한도는 #104에
+남는다. 검증기는 수동 HTTP 시험 2회와 실제 Worker GET 2회를 구분하고, tool-call/result ID,
+어댑터 실행/요청 ID, 대상 수신 기록, 반환된 공통 근거를 대조한다. 미승인·범위·한도·장애의
+추가 대상 요청은 0회여야 한다. Worker와 모델을 중지한 뒤 기존 `scan_target`의 10건을
+#103 근거와 비교한다. 합계는 대상 GET 14회다. 새 판정 규칙이나 탐지 성능 평가는 포함하지 않는다.
+
+[모델 준비·재현·제약](scopeweaver_lab/WORKER.md),
+[통합 검증 기록](../docs/research/2026-11-02-worker-get-issue106/README.md).
+
 ## 파일명 규칙
 
 - Python 모듈은 `snake_case.py`, 폴더는 역할 이름(명사)

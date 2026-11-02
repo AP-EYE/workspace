@@ -5,8 +5,9 @@ ScopeWeaver의 모든 로컬 실행 도구를 네트워크가 없는 컨테이�
 새 임시 DB에 구성한다. 기존 대상 설정의 loopback 제한과 #103 근거 형식을 변경하지 않는다.
 
 이 환경은 로컬 연구용이다. 모델 없는 실행 도구 검증과 실제 LLM Worker 통합을 구분한다.
-실제 모델·가중치는 아직 준비하지 않았으며 `model.status=not_prepared`,
-`llm_worker_integration=not_verified`로 기록한다. Worker 도구 등록·모델 호출은 #106이다.
+이 문서의 기본 `scopeweaver_lab.lab` 경로는 모델·가중치를 준비하지 않고
+`model.status=not_prepared`, `llm_worker_integration=not_verified`로 기록한다.
+실제 로컬 모델·Worker 도구 등록은 별도의 [#106 실행 안내](WORKER.md)를 따른다.
 
 ## 고정한 구성
 
