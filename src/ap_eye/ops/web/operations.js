@@ -184,28 +184,50 @@ function opsBindInputs() {
 function opsRuleEditorAdd(config, name, template) {
   if (!/^[a-z][a-z0-9_]{0,63}$/.test(name)) throw new Error('규칙 이름은 영문 소문자·숫자·밑줄만 사용할 수 있습니다');
   if (Object.hasOwn(config.rules, name)) throw new Error('이미 있는 규칙 이름입니다');
-  if (!Object.hasOwn(config.rules, template)) throw new Error('복사할 규칙을 선택하세요');
+  if (Object.keys(config.rules).length >= 64) throw new Error('규칙은 최대 64개입니다');
+  if (template !== '__blank__' && !Object.hasOwn(config.rules, template)) throw new Error('복사할 규칙을 선택해야 합니다');
   const copy = JSON.parse(JSON.stringify(config));
-  copy.rules[name] = JSON.parse(JSON.stringify(config.rules[template]));
+  copy.rules[name] = template === '__blank__'
+    ? {enabled: false, alert: false, all: [{metric:'requests', op:'gt', value:null}]}
+    : JSON.parse(JSON.stringify(config.rules[template]));
   copy.rules[name].enabled = false; // The operator must review and explicitly enable a new rule.
   copy.rules[name].description = name;
   return copy;
 }
+function opsRuleEditorDelete(config, name) {
+  if (!Object.hasOwn(config.rules, name)) throw new Error('규칙을 찾을 수 없습니다');
+  if (Object.keys(config.rules).length === 1) throw new Error('마지막 규칙은 삭제할 수 없습니다');
+  const copy = JSON.parse(JSON.stringify(config));
+  delete copy.rules[name];
+  return copy;
+}
 
+function opsStable(value) {
+  if (Array.isArray(value)) return value.map(opsStable);
+  if (value && typeof value === 'object')
+    return Object.fromEntries(Object.keys(value).sort().map((key) => [key, opsStable(value[key])]));
+  return value;
+}
+const opsSameConfig = (left, right) => JSON.stringify(opsStable(left)) === JSON.stringify(opsStable(right));
 function opsRuleChanges(before, after) {
   const oldRules = before.rules, newRules = after.rules;
   const added = Object.keys(newRules).filter((name) => !Object.hasOwn(oldRules, name));
   const removed = Object.keys(oldRules).filter((name) => !Object.hasOwn(newRules, name));
   const changed = Object.keys(newRules).filter((name) => Object.hasOwn(oldRules, name) &&
-    JSON.stringify(newRules[name]) !== JSON.stringify(oldRules[name]));
+    !opsSameConfig(newRules[name], oldRules[name]));
   return [`추가: ${added.join(', ') || '없음'}`, `수정: ${changed.join(', ') || '없음'}`,
     `삭제: ${removed.join(', ') || '없음'}`,
     `기준값·변수·구간 설정: ${['limits', 'event_variables', 'derived_metrics', 'window_seconds', 'min_normal_windows']
-      .some((key) => JSON.stringify(before[key]) !== JSON.stringify(after[key])) ? '변경' : '동일'}`].join(' · ');
+      .some((key) => !opsSameConfig(before[key], after[key])) ? '변경' : '동일'}`].join(' · ');
 }
 
 const opsMetricNames = {requests: '요청 수', distinct_ids: '서로 다른 객체 수', distinct_ratio: '서로 다른 객체 비율',
-  median_gap_seconds: '요청 간격 중앙값', error_ratio: '오류 응답 비율'};
+  median_gap_seconds: '요청 간격 중앙값', error_ratio: '오류 응답 비율',
+  fixed_status_401_count: '401 응답 수', fixed_status_403_count: '403 응답 수',
+  fixed_status_404_count: '404 응답 수', fixed_status_5xx_count: '5xx 서버 오류 수',
+  fixed_missing_object_id_count: '객체 ID 없는 요청 수', fixed_distinct_status_count: '상태 코드 종류 수',
+  fixed_request_span_seconds: '첫 요청~마지막 요청 간격(초)', fixed_avg_status: '평균 상태 코드',
+  fixed_min_status: '최소 상태 코드', fixed_max_status: '최대 상태 코드'};
 const opsRuleNames = {many_objects: '여러 객체 조회', burst: '요청 급증', denials: '거부 응답 증가'};
 const opsComparisons = {lt: '<', lte: '≤', eq: '=', gte: '≥', gt: '>'};
 const opsMetrics = (config) => [...Object.keys(opsMetricNames), ...Object.keys(config.event_variables), ...Object.keys(config.derived_metrics)];
@@ -226,10 +248,11 @@ function opsVariableName(config, name, section) {
   if (!Object.hasOwn(config[section], name) && Object.keys(config[section]).length >= 64)
     throw new Error('변수는 종류별 최대 64개입니다');
 }
+
 function opsEventVariableUpdate(config, name, spec) {
   opsVariableName(config, name, 'event_variables');
   const mode = `${spec.aggregate}${spec.field ? ':' + spec.field : ''}`;
-  if (!opsEventModes.some(([key]) => key === mode)) throw new Error('집계 방식이나 필드를 확인하세요');
+  if (!opsEventModes.some(([key]) => key === mode)) throw new Error('집계 방식이나 필드를 확인해야 합니다');
   if (Object.keys(spec).sort().join(',') !== (spec.aggregate === 'count_if' ? 'aggregate,compare,field,value' :
       spec.aggregate === 'count' ? 'aggregate' : 'aggregate,field'))
     throw new Error('집계 방식에 맞지 않는 필드가 있습니다');
@@ -239,25 +262,92 @@ function opsEventVariableUpdate(config, name, spec) {
       throw new Error('이 필드에서 사용할 수 없는 비교입니다');
     if (numeric ? (typeof spec.value !== 'number' || !Number.isFinite(spec.value)) :
         spec.field === 'record_id' ? (spec.value !== null && typeof spec.value !== 'string' && !Number.isInteger(spec.value)) :
-        (typeof spec.value !== 'string' || !spec.value.trim())) throw new Error('비교할 값을 확인하세요');
+        (typeof spec.value !== 'string' || !spec.value.trim())) throw new Error('비교할 값을 확인해야 합니다');
     if (spec.field === 'timestamp' && !/[zZ]|[+-]\d\d:\d\d$/.test(spec.value))
-      throw new Error('요청 시각에는 시간대를 넣으세요');
+      throw new Error('요청 시각에는 시간대를 입력해야 합니다');
   }
   const copy = JSON.parse(JSON.stringify(config));
   copy.event_variables[name] = spec;
   return copy;
 }
+function opsParseFormula(text, config, name) {
+  if (typeof text !== 'string' || text.length > 512) throw new Error('수식은 512자 이내로 입력해야 합니다');
+  const tokens = [];
+  let rest = text.replaceAll('×', '*').replaceAll('÷', '/').replaceAll('−', '-').trim();
+  while (rest) {
+    const match = rest.match(/^(?:([a-z_][a-z0-9_]*)|((?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)|([()+*/-]))/);
+    if (!match || tokens.length >= 128) throw new Error('수식에 사용할 수 없는 문자나 항이 너무 많습니다');
+    tokens.push(match[1] || match[2] || match[3]);
+    rest = rest.slice(match[0].length).trimStart();
+  }
+  let index = 0;
+  const factor = (depth) => {
+    if (depth > 16) throw new Error('수식 괄호가 너무 깊습니다');
+    const token = tokens[index++];
+    if (token === '(') {
+      const node = sum(depth + 1);
+      if (tokens[index++] !== ')') throw new Error('수식 괄호를 닫아야 합니다');
+      return node;
+    }
+    if (token === '+' || token === '-') {
+      const node = factor(depth + 1);
+      return token === '+' ? node : 'const' in node ? {const: -node.const} : {op:'sub', args:[{const:0}, node]};
+    }
+    if (token && /^(?:\d|\.)/.test(token)) {
+      const value = Number(token);
+      if (!Number.isFinite(value) || Math.abs(value) > 1e12) throw new Error('숫자는 유한한 1조 이하로 입력해야 합니다');
+      return {const:value};
+    }
+    if (token && /^[a-z_]/.test(token)) {
+      if (token === name) throw new Error('계산 변수가 자기 자신을 참조하는 순환 정의입니다');
+      if (!opsMetrics(config).includes(token)) throw new Error(`알 수 없는 지표: ${token}`);
+      return {metric:token};
+    }
+    throw new Error('수식을 확인해야 합니다. 지표·숫자·괄호를 사용합니다');
+  };
+  const product = (depth) => {
+    let left = factor(depth);
+    while (tokens[index] === '*' || tokens[index] === '/') {
+      const op = tokens[index++] === '*' ? 'mul' : 'div';
+      left = {op, args:[left, factor(depth)]};
+    }
+    return left;
+  };
+  const sum = (depth) => {
+    let left = product(depth);
+    while (tokens[index] === '+' || tokens[index] === '-') {
+      const op = tokens[index++] === '+' ? 'add' : 'sub';
+      left = {op, args:[left, product(depth)]};
+    }
+    return left;
+  };
+  const parsed = sum(1);
+  if (index !== tokens.length) throw new Error('수식에 빠진 연산자나 남은 문자가 있습니다');
+  return parsed;
+}
+function opsFormulaText(node) {
+  if ('metric' in node) return node.metric;
+  if ('const' in node) return String(node.const);
+  return `(${opsFormulaText(node.args[0])} ${{add:'+',sub:'−',mul:'×',div:'÷'}[node.op]} ${opsFormulaText(node.args[1])})`;
+}
 function opsDerivedMetricUpdate(config, name, expression) {
   opsVariableName(config, name, 'derived_metrics');
-  if (!['add', 'sub', 'mul', 'div'].includes(expression.op) || !Array.isArray(expression.args) || expression.args.length !== 2)
-    throw new Error('계산 방식을 확인하세요');
-  for (const operand of expression.args) {
-    if ('const' in operand) {
-      if (Object.keys(operand).length !== 1 || typeof operand.const !== 'number' || !Number.isFinite(operand.const) || Math.abs(operand.const) > 1e12)
-        throw new Error('계산할 고정값을 확인하세요');
-    } else if (Object.keys(operand).length !== 1 || !opsMetrics(config).includes(operand.metric) && operand.metric !== name)
-      throw new Error('계산할 지표를 확인하세요');
-  }
+  let nodes = 0;
+  const validate = (node, depth) => {
+    if (++nodes > 128 || depth > 16 || !node || typeof node !== 'object' || Array.isArray(node))
+      throw new Error('계산식이 너무 길거나 깊습니다');
+    if (Object.keys(node).join(',') === 'const') {
+      if (typeof node.const !== 'number' || !Number.isFinite(node.const) || Math.abs(node.const) > 1e12)
+        throw new Error('계산할 고정값을 확인해야 합니다');
+    } else if (Object.keys(node).join(',') === 'metric') {
+      if (typeof node.metric !== 'string' || !opsMetrics(config).includes(node.metric) && node.metric !== name)
+        throw new Error('계산할 지표를 확인해야 합니다');
+    } else if (Object.keys(node).sort().join(',') === 'args,op' && ['add', 'sub', 'mul', 'div'].includes(node.op) &&
+               Array.isArray(node.args) && node.args.length === 2) {
+      node.args.forEach((arg) => validate(arg, depth + 1));
+    } else throw new Error('계산 방식을 확인해야 합니다');
+  };
+  validate(expression, 1);
   const copy = JSON.parse(JSON.stringify(config));
   copy.derived_metrics[name] = expression;
   const visiting = new Set(), checked = new Set();
@@ -286,39 +376,55 @@ function opsVariableDelete(config, section, name) {
   delete copy[section][name];
   return copy;
 }
+function opsEventVariablePreview(name, spec) {
+  const field = opsEventFields[spec.field] || '요청';
+  let meaning;
+  if (spec.aggregate === 'count') meaning = '모든 요청을 세어';
+  else if (spec.aggregate === 'count_if') {
+    const suffix = {eq:'인', ne:'이 아닌', gt:'보다 큰', gte:' 이상인', lt:'보다 작은', lte:' 이하인'}[spec.compare] || '과 비교한';
+    meaning = spec.field === 'record_id' && spec.value === null
+      ? `객체 ID가 ${spec.compare === 'ne' ? '있는' : '없는'} 요청을 세어`
+      : `${field}가 ${spec.value === '' || spec.value === undefined ? '입력한 값' : spec.value}${suffix} 요청을 세어`;
+  } else if (spec.aggregate === 'distinct') meaning = `${field}의 서로 다른 값 개수를 세어`;
+  else if (spec.aggregate === 'span_seconds') meaning = '첫 요청부터 마지막 요청까지 걸린 시간을 초 단위로 계산해';
+  else meaning = `${field}의 ${{sum:'합계',avg:'평균',min:'최솟값',max:'최댓값'}[spec.aggregate] || '집계값'}을 계산해`;
+  return `${safe(meaning)} <strong>${safe(name || '변수 이름')}</strong>(으)로 사용합니다.`;
+}
+function opsDerivedVariablePreview(config, name, spec) {
+  const operand = (arg) => 'metric' in arg ? (opsMetricNames[arg.metric] || arg.metric || '지표') : String(arg.const ?? '숫자');
+  if ('metric' in spec || 'const' in spec) return `<strong>${safe(name || '계산 변수')}</strong> = ${safe(operand(spec))}`;
+  const symbol = {add:'+',sub:'−',mul:'×',div:'÷'}[spec.op] || '+';
+  const args = spec.args || [{metric:'requests'}, {const:1}];
+  if (args.some((arg) => 'op' in arg)) return `<strong>${safe(name || '계산 변수')}</strong> · 중첩 계산식: ${safe(opsFormulaText(spec))}${opsFormulaText(spec).includes('÷') ? '<br><small>나누는 값이 0이면 평가를 유보합니다.</small>' : ''}`;
+  const formula = `${operand(args[0])} ${symbol} ${operand(args[1])}`;
+  return `<strong>${safe(name || '계산 변수')}</strong> = ${safe(formula)}${spec.op === 'div' ? '<br><small>나누는 값이 0이면 평가를 유보합니다.</small>' : ''}`;
+}
 function opsVariableList(config, editRules) {
   const rows = (section) => Object.entries(config[section]).map(([name, spec]) =>
-    `<div class="variable-row"><strong>${safe(name)}</strong><span>${safe(section === 'event_variables' ?
-      `${opsEventModes.find(([key]) => key === `${spec.aggregate}${spec.field ? ':' + spec.field : ''}`)?.[1] || spec.aggregate}${spec.aggregate === 'count_if' ? ` · ${opsComparisons[spec.compare] || (spec.compare === 'ne' ? '≠' : spec.compare)} ${spec.value === null ? '값 없음' : spec.value}` : ''}` :
-      `${{add:'더하기',sub:'빼기',mul:'곱하기',div:'나누기'}[spec.op] || '계산'} · ${spec.args?.map((arg) => arg.metric || arg.const).join(', ') || '중첩 계산식'}`)}</span>${editRules ? `<button type="button" data-variable-edit="${section}" data-name="${safe(name)}">편집</button><button type="button" data-variable-delete="${section}" data-name="${safe(name)}">삭제</button>` : ''}</div>`).join('');
-  return `<div id="ops-variable-list"><p class="hint">기본 지표: ${Object.values(opsMetricNames).join(' · ')}. 추가한 변수는 규칙의 관찰 지표로 사용할 수 있어요.</p>
-    ${rows('event_variables')}${rows('derived_metrics')}</div>`;
-}
-function opsEventVariableForm(config, name = '') {
-  const spec = config.event_variables[name] || {aggregate: 'count'};
-  const mode = `${spec.aggregate}${spec.field ? ':' + spec.field : ''}`;
-  return `<form id="ops-variable-form" class="ops-form rule-edit-form" data-kind="event_variables"><h3>집계 변수 정의</h3>
-    <label>변수 이름<input name="variable_name" required ${name ? 'readonly' : ''} value="${safe(name)}" placeholder="not_found_count"></label>
-    <label>집계 방식<select name="mode">${opsEventModes.map(([key, label]) => `<option value="${key}"${key === mode ? ' selected' : ''}>${safe(label)}</option>`).join('')}</select></label>
-    <div data-event-filter ${spec.aggregate === 'count_if' ? '' : 'hidden'}><label>비교<select name="compare">${Object.entries({eq:'=', ne:'≠', gt:'>', gte:'≥', lt:'<', lte:'≤'}).map(([op, label]) => `<option value="${op}"${spec.compare === op ? ' selected' : ''}>${label}</option>`).join('')}</select></label>
-    <label>비교할 값<input name="filter_value" ${spec.field === 'status' ? 'type="number"' : ''} value="${safe(spec.value ?? '')}" placeholder="예: 404"></label><label ${spec.field === 'record_id' ? '' : 'hidden'}><input name="missing" type="checkbox" ${spec.value === null && spec.aggregate === 'count_if' ? 'checked' : ''}> 객체 ID가 없는 요청</label></div>
-    <p class="hint">집계 가능한 입력은 요청 시각·API·가명 요청자·객체 ID·상태 코드로 제한됩니다. 비밀값·본문은 사용할 수 없어요.</p>
-    <div class="rule-edit-actions"><button type="submit">변수 반영</button><button type="button" data-variable-cancel>취소</button></div><p role="status"></p></form>`;
+    `<div class="variable-row"><div class="variable-identity"><span class="variable-type">${section === 'event_variables' ? '기존 집계 지표' : '지표로 계산'}</span><strong>${safe(name)}</strong></div>
+    <span class="variable-meaning">${section === 'event_variables' ? opsEventVariablePreview(name, spec) : opsDerivedVariablePreview(config, name, spec)}</span>
+    ${editRules && section === 'derived_metrics' ? `<div class="variable-row-actions"><button type="button" data-variable-edit="${section}" data-name="${safe(name)}">편집</button><button type="button" data-variable-delete="${section}" data-name="${safe(name)}">삭제</button></div>` : ''}</div>`).join('');
+  return `<div id="ops-variable-list"><p class="variable-intro">아래 고정 지표는 별도 설정 없이 규칙과 계산식에서 바로 사용할 수 있습니다.</p>
+    <div class="variable-builtins">${Object.entries(opsMetricNames).map(([name, label]) => `<span title="${safe(name)}">${safe(label)} <small>${safe(name)}</small></span>`).join('')}</div>
+    ${Object.keys(config.event_variables).length ? '<p class="variable-help">이전에 저장한 집계 지표는 기존 이름과 참조를 유지합니다.</p>' : ''}${rows('event_variables')}${rows('derived_metrics')}${!Object.keys(config.event_variables).length && !Object.keys(config.derived_metrics).length ? '<p class="variable-empty">추가한 계산 지표가 없습니다.</p>' : ''}</div>`;
 }
 function opsDerivedMetricForm(config, name = '') {
   const expr = config.derived_metrics[name];
-  if (expr && (!Array.isArray(expr.args) || expr.args.some((arg) => !('metric' in arg || 'const' in arg))))
-    return '<p class="hint">중첩 계산식은 이 화면에서 수정할 수 없어요. 기존 정의는 유지됩니다.</p><button type="button" data-variable-cancel>닫기</button>';
-  const options = opsMetrics(config).filter((key) => key !== name).map((key) => `<option value="${safe(key)}">${safe(opsMetricNames[key] || key)}</option>`).join('');
-  const operand = (side, arg) => `<label>${side === 'left' ? '왼쪽' : '오른쪽'} 값<select name="${side}_kind"><option value="metric"${arg?.metric ? ' selected' : ''}>관찰 지표</option><option value="const"${'const' in (arg || {}) ? ' selected' : ''}>고정 숫자</option></select></label>
-    <label>지표<select name="${side}_metric">${options.replace(`value="${safe(arg?.metric)}"`, `value="${safe(arg?.metric)}" selected`)}</select></label>
-    <label>숫자<input name="${side}_const" type="number" step="any" value="${safe(arg?.const ?? 0)}"></label>`;
-  return `<form id="ops-variable-form" class="ops-form rule-edit-form" data-kind="derived_metrics"><h3>계산 변수 정의</h3>
-    <label>변수 이름<input name="variable_name" required ${name ? 'readonly' : ''} value="${safe(name)}" placeholder="not_found_rate"></label>
-    ${operand('left', expr?.args[0] || {metric:'requests'})}
-    <label>계산<select name="operation">${Object.entries({add:'+', sub:'−', mul:'×', div:'÷'}).map(([op, label]) => `<option value="${op}"${expr?.op === op ? ' selected' : ''}>${label}</option>`).join('')}</select></label>
-    ${operand('right', expr?.args[1] || {const:1})}
-    <div class="rule-edit-actions"><button type="submit">변수 반영</button><button type="button" data-variable-cancel>취소</button></div><p role="status"></p></form>`;
+  const metrics = opsMetrics(config).filter((key) => key !== name);
+  const keys = ['7', '8', '9', '÷', '4', '5', '6', '×', '1', '2', '3', '−', '0', '.', '+'];
+  return `<form id="ops-variable-form" class="ops-form rule-edit-form variable-form" data-kind="derived_metrics" data-name="${safe(name)}">
+    <div class="variable-form-heading"><span class="variable-type">지표로 계산하기</span><h3>여러 지표를 계산식으로 조합하기</h3><p>지표 버튼과 숫자·연산자를 차례로 선택합니다. 괄호로 계산 순서를 지정할 수 있습니다.</p></div>
+    <div class="variable-form-grid"><section class="variable-step-card"><span class="variable-step">1 · 계산식</span><h4>계산에 사용할 값</h4>
+    <label>계산식<input name="formula" data-formula type="text" required spellcheck="false" autocomplete="off" value="${safe(expr ? opsFormulaText(expr) : '')}" placeholder="예: (fixed_status_404_count + requests × 2) ÷ requests"></label>
+    <p class="variable-help">지표끼리 직접 계산할 수 있습니다. 곱하기·나누기와 괄호를 우선합니다.</p>
+    <p class="variable-subheading">지표 넣기</p><div class="variable-metric-keys">${metrics.map((key) => `<button type="button" data-insert-metric="${safe(key)}"><strong>${safe(opsMetricNames[key] || key)}</strong><small>${safe(key)}</small></button>`).join('')}</div>
+    <p class="variable-subheading">계산기</p><div class="variable-keypad"><button type="button" data-formula-key="(">(</button><button type="button" data-formula-key=")">)</button><button type="button" data-formula-backspace aria-label="마지막 문자 지우기">⌫</button><button type="button" data-formula-clear>전체 지우기</button>${keys.map((key) => `<button type="button" data-formula-key="${safe(key)}">${safe(key)}</button>`).join('')}</div>
+    <p data-formula-feedback role="status"></p></section>
+    <section class="variable-step-card"><span class="variable-step">2 · 이름 정하기</span><h4>규칙에서 선택할 계산 지표</h4>
+    <label>계산 지표 이름<input name="variable_name" type="text" required maxlength="64" pattern="[a-z][a-z0-9_]*" value="${safe(name)}" placeholder="예: not_found_rate" ${name ? 'readonly' : ''}></label>
+    <p class="variable-help">이름에는 영문 소문자·숫자·밑줄을 사용합니다.${name ? ' 참조 무결성을 위해 기존 이름은 변경할 수 없습니다.' : ''} 나누는 값이 0이면 평가를 유보합니다.</p></section></div>
+    <div class="variable-preview"><span>계산 결과 미리보기</span><p data-variable-preview aria-live="polite">${expr ? opsDerivedVariablePreview(config, name, expr) : '지표와 숫자로 계산식을 구성합니다.'}</p></div>
+    <div class="rule-edit-actions"><button type="submit">지표 추가하기</button><button type="button" data-variable-cancel>취소</button></div><p role="status"></p></form>`;
 }
 function opsRuleCondition(config, condition) {
   const metric = opsMetricNames[condition.metric] || condition.metric;
@@ -326,12 +432,54 @@ function opsRuleCondition(config, condition) {
     : `${condition.value}`;
   return `${metric} ${opsComparisons[condition.op]} ${target}`;
 }
+// Comparisons over one metric and one fixed value or matching baseline are editable.
+function opsEditableComparison(config, node) {
+  if (!node || Object.keys(node).sort().join() !== 'args,op' || !Object.hasOwn(opsComparisons, node.op) || !Array.isArray(node.args) || node.args.length !== 2) return null;
+  const [left, right] = node.args;
+  if (!left || Object.keys(left).join() !== 'metric' || !opsMetrics(config).includes(left.metric) || !right) return null;
+  if (Object.keys(right).join() === 'limit' && config.limits[right.limit]?.metric === left.metric)
+    return {metric: left.metric, op: node.op, limit: right.limit};
+  if (Object.keys(right).join() === 'const' && typeof right.const === 'number' && Number.isFinite(right.const))
+    return {metric: left.metric, op: node.op, value: right.const};
+  return null;
+}
+function opsRuleConditionTree(config, rule) {
+  if ('all' in rule) return {join: 'and', children: rule.all};
+  let count = 0;
+  const parse = (node, depth = 1) => {
+    if (!node || depth > 15) return null;
+    if (Object.keys(node).sort().join() === 'args,op' && ['and', 'or'].includes(node.op) && Array.isArray(node.args) && node.args.length >= 2 && node.args.length <= 16) {
+      const children = node.args.map((child) => parse(child, depth + 1));
+      return children.every(Boolean) ? {join: node.op, children} : null;
+    }
+    count++;
+    return count <= 16 ? opsEditableComparison(config, node) : null;
+  };
+  const tree = parse(rule.when);
+  return tree?.children ? tree : tree ? {join: 'and', children: [tree]} : null;
+}
+function opsRuleTreeSummary(config, node) {
+  if (!node.children) return opsRuleCondition(config, node);
+  let text = opsRuleTreeSummary(config, node.children[0]);
+  let previous = null;
+  for (const child of node.children.slice(1)) {
+    const link = child.link || node.join;
+    if (previous && previous !== link) text = `(${text})`;
+    text += `${link === 'and' ? ' 그리고 (AND) ' : ' 또는 (OR) '}${opsRuleTreeSummary(config, child)}`;
+    previous = link;
+  }
+  return `(${text})`;
+}
 function opsRuleList(config, editRules, active = true) {
-  return `<div ${active ? 'id="ops-rule-list" ' : ''}class="rule-list">${Object.entries(config.rules).map(([name, rule]) =>
-    `<div class="rule-row"><div><strong>${safe(rule.description || opsRuleNames[name] || name)}</strong> <span class="rule-id">${safe(name)}</span>
-      <p>${safe('all' in rule ? rule.all.map((item) => opsRuleCondition(config, item)).join(' 그리고 ') : '복합 조건 · 설정은 별도 검토 필요')}</p></div>
+  return `<div ${active ? 'id="ops-rule-list" ' : ''}class="rule-list">${Object.entries(config.rules).map(([name, rule]) => {
+    const tree = opsRuleConditionTree(config, rule);
+    const summary = tree && opsRuleTreeSummary(config, tree).slice(1, -1)
+      || `복합 조건${['and', 'or'].includes(rule.when?.op) ? ` (상위 ${rule.when.op.toUpperCase()})` : ''} · 설정은 별도 검토 필요`;
+    return `<div class="rule-row"><div><strong>${safe(rule.description || opsRuleNames[name] || name)}</strong> <span class="rule-id">${safe(name)}</span>
+      <p>${safe(summary)}</p></div>
       <span>${rule.enabled ? '사용 중' : '꺼짐'}</span><span>${rule.alert ? '이상 알림' : '관찰만'}</span>
-      ${editRules ? `<button type="button" data-rule-edit="${safe(name)}">편집</button>` : ''}</div>`).join('')}</div>`;
+      ${editRules ? `<div class="rule-row-actions"><button type="button" data-rule-edit="${safe(name)}">편집</button><button type="button" data-rule-delete="${safe(name)}">삭제</button></div>` : ''}</div>`;
+  }).join('')}</div>`;
 }
 function opsRuleReplayResult(result) {
   const verdict = result.alert === true ? '이상 징후' : result.alert === false ? '알림 없음' : '평가 유보';
@@ -342,27 +490,41 @@ function opsRuleReplayResult(result) {
 }
 function opsRuleConditionEditor(config, condition) {
   const metric = condition.metric || config.limits[condition.limit]?.metric || opsMetrics(config)[0];
-  const source = 'value' in condition ? 'fixed' : 'normal';
   const limits = Object.entries(config.limits).filter(([, value]) => value.metric === metric);
+  const source = 'value' in condition || !limits.length ? 'fixed' : 'normal';
   const selected = condition.limit && limits.some(([key]) => key === condition.limit) ? condition.limit : limits[0]?.[0];
   return `<div class="rule-condition" data-condition><label>관찰 지표<select data-rule-metric>${opsMetrics(config).map((key) =>
-    `<option value="${safe(key)}"${key === metric ? ' selected' : ''}>${safe(opsMetricNames[key] || key)}</option>`).join('')}</select></label>
+    `<option value="${safe(key)}"${key === metric ? ' selected' : ''}>${safe(opsMetricNames[key] || key)} (${safe(key)})</option>`).join('')}</select></label>
     <label>비교<select data-rule-op>${Object.entries(opsComparisons).map(([op, symbol]) =>
       `<option value="${op}"${op === condition.op ? ' selected' : ''}>${symbol}</option>`).join('')}</select></label>
-    <label>비교 대상<select data-rule-source><option value="normal"${source === 'normal' ? ' selected' : ''}>평소 기준</option><option value="fixed"${source === 'fixed' ? ' selected' : ''}>고정 숫자</option></select></label>
-    <label data-normal ${source === 'fixed' ? 'hidden' : ''}>평소 기준<select data-rule-limit>${limits.map(([key]) =>
-      `<option value="${safe(key)}" data-limit="${safe(key)}"${key === selected ? ' selected' : ''}>${safe(key)}</option>`).join('')}<option value="__new__"${!selected ? ' selected' : ''}>새 기준 만들기</option></select></label>
+    <label>비교 대상<select data-rule-source><option value="normal"${source === 'normal' ? ' selected' : ''}${!limits.length ? ' disabled' : ''}>평소 기준</option><option value="fixed"${source === 'fixed' ? ' selected' : ''}>고정 숫자</option></select></label>
+    <label data-normal ${source === 'fixed' ? 'hidden' : ''}>평소 기준<select data-rule-limit>${limits.map(([key, spec]) =>
+      `<option value="${safe(key)}" data-limit="${safe(key)}"${key === selected ? ' selected' : ''}>${safe(opsMetricNames[metric] || metric)} (${safe(metric)}) · ${safe(spec.quantile * 100)}백분위 · ${safe(key)}</option>`).join('')}</select></label>
     <label data-normal ${source === 'fixed' ? 'hidden' : ''}>기준 백분위 (%)<input data-quantile type="number" min="0.1" max="99.9" step="any" value="${safe((config.limits[selected]?.quantile || .95) * 100)}"></label>
-    <label data-fixed ${source === 'normal' ? 'hidden' : ''}>고정값<input data-rule-value type="number" step="any" value="${safe(condition.value ?? 0)}"></label>
+    <label data-fixed ${source === 'normal' ? 'hidden' : ''}>고정값<input data-rule-value type="number" step="any" value="${safe(condition.value == null ? '' : condition.value)}"></label>
     <button type="button" data-remove-condition aria-label="조건 삭제">삭제</button></div>`;
 }
-function opsRuleEditForm(config, name) {
+function opsRuleBlockEditor(config, child, join = 'and', first = false) {
+  const link = child.link || join;
+  return `<div class="rule-block" data-rule-block>
+    ${first ? '' : `<label class="rule-link">앞 블록과 연결<select data-rule-link><option value="and"${link === 'and' ? ' selected' : ''}>그리고 (AND)</option><option value="or"${link === 'or' ? ' selected' : ''}>또는 (OR)</option></select></label>`}
+    ${child.children ? opsRuleGroupEditor(config, child) : opsRuleConditionEditor(config, child)}</div>`;
+}
+function opsRuleGroupEditor(config, tree, root = false) {
+  return `<div ${root ? 'id="ops-condition-list" ' : ''}class="rule-group${root ? ' rule-group-root' : ''}" data-rule-group data-join="${tree.join}">
+    <div class="rule-group-heading"><strong>${root ? '규칙의 조건' : '조건 묶음 (괄호)'}</strong>${root ? '' : '<button type="button" data-remove-group>묶음 삭제</button>'}</div>
+    <div class="rule-group-children" data-group-children>${tree.children.map((child, index) => opsRuleBlockEditor(config, child, tree.join, index === 0)).join('')}</div>
+    <div class="rule-group-actions"><button type="button" data-add-condition>조건 추가</button><button type="button" data-add-group>조건 묶음 추가</button></div>
+  </div>`;
+}
+function opsRuleEditForm(config, name, template = '') {
   const rule = config.rules[name];
-  return `<form id="ops-rule-edit-form" class="ops-form rule-edit-form" data-name="${safe(name)}"><h3>${safe(name)} 규칙 편집</h3>
-    <label>규칙 설명<input name="description" maxlength="200" required value="${safe(rule.description || opsRuleNames[name] || name)}"></label>
+  const tree = opsRuleConditionTree(config, rule);
+  return `<form id="ops-rule-edit-form" class="ops-form rule-edit-form" data-name="${safe(name)}"${template ? ` data-new-rule="true" data-template="${safe(template)}"` : ''}><h3>${safe(name)} 규칙 ${template ? '새로 만들기' : '편집'}</h3>
+    <label>규칙 설명<input name="description" maxlength="200" required value="${safe(template ? '' : rule.description || opsRuleNames[name] || name)}" placeholder="감시할 요청을 설명합니다"></label>
     <label><input name="enabled" type="checkbox"${rule.enabled ? ' checked' : ''}> 이 규칙 사용</label>
     <label>일치했을 때<select name="alert"><option value="true"${rule.alert ? ' selected' : ''}>이상 알림</option><option value="false"${!rule.alert ? ' selected' : ''}>관찰만 (알림 없음)</option></select></label>
-    ${'all' in rule ? `<p class="hint">아래 조건이 모두 맞으면 규칙이 일치합니다. 평소 기준을 바꾸면 같은 기준을 쓰는 다른 규칙에도 반영돼요.</p><div id="ops-condition-list">${rule.all.map((item) => opsRuleConditionEditor(config, item)).join('')}</div><button type="button" data-add-condition>조건 추가</button>`
+    ${tree ? `<p class="hint">각 블록의 AND/OR는 바로 앞 블록과의 연결에만 적용됩니다. 왼쪽부터 계산하며, 조건 묶음은 괄호처럼 우선합니다. 하위 묶음에는 조건이 2개 이상 필요합니다. 평소 기준을 바꾸면 같은 기준을 쓰는 다른 규칙에도 반영됩니다.</p>${opsRuleGroupEditor(config, tree, true)}`
       : '<p class="hint">이 규칙은 복합 조건입니다. 현재 화면에서는 설명·사용·알림만 수정할 수 있고 조건식은 유지됩니다.</p>'}
     <div class="rule-edit-actions"><button type="submit">변경사항 반영</button><button type="button" data-cancel-rule>취소</button></div>
     <p class="save-status" role="status"></p></form>`;
@@ -370,39 +532,31 @@ function opsRuleEditForm(config, name) {
 function opsRuleEditorUpdate(config, name, values) {
   if (!Object.hasOwn(config.rules, name)) throw new Error('규칙을 찾을 수 없습니다');
   const description = values.description.trim();
-  if (!description || description.length > 200) throw new Error('규칙 설명은 1~200자로 입력하세요');
-  if (typeof values.enabled !== 'boolean' || typeof values.alert !== 'boolean') throw new Error('사용·알림 설정을 확인하세요');
+  if (!description || description.length > 200) throw new Error('규칙 설명은 1~200자로 입력해야 합니다');
+  if (typeof values.enabled !== 'boolean' || typeof values.alert !== 'boolean') throw new Error('사용·알림 설정을 확인해야 합니다');
   const copy = JSON.parse(JSON.stringify(config));
   const rule = copy.rules[name];
   rule.description = description;
   rule.enabled = values.enabled;
   rule.alert = values.alert;
-  if ('all' in rule) {
-    if (!Array.isArray(values.conditions) || !values.conditions.length || values.conditions.length > 16)
-      throw new Error('조건을 1~16개 선택하세요');
+  if (opsRuleConditionTree(copy, rule)) {
+    const join = values.join === undefined ? ('all' in rule ? 'and' : 'or') : values.join;
+    const tree = values.tree || {join, children: values.conditions};
     const touched = new Map();
-    rule.all = values.conditions.map(({metric, source, limit, op, quantile, value}) => {
-      if (!Object.hasOwn(opsComparisons, op)) throw new Error('조건 비교를 확인하세요');
+    const condition = ({metric, source, limit, op, quantile, value}) => {
+      if (!Object.hasOwn(opsComparisons, op)) throw new Error('조건 비교를 확인해야 합니다');
       metric = metric || copy.limits[limit]?.metric;
-      if (!opsMetrics(copy).includes(metric)) throw new Error('조건 지표를 확인하세요');
+      if (!opsMetrics(copy).includes(metric)) throw new Error('조건 지표를 확인해야 합니다');
       source = source || ('limit' in {limit} && limit ? 'normal' : 'fixed');
       if (source === 'fixed') {
         if (typeof value !== 'number' || !Number.isFinite(value) || Math.abs(value) > 1e12)
-          throw new Error('고정값은 유효한 숫자로 입력하세요');
+          throw new Error('고정값은 유효한 숫자로 입력해야 합니다');
         return {metric, op, value};
       }
-      if (source !== 'normal') throw new Error('조건 비교 대상을 확인하세요');
-      const newLimit = limit === '__new__';
-      if (newLimit) limit = undefined;
-      if (!limit && !newLimit) limit = Object.keys(copy.limits).find((key) => copy.limits[key].metric === metric);
-      if (!limit) {
-        if (Object.keys(copy.limits).length >= 64) throw new Error('평소 기준은 최대 64개입니다');
-        const base = `${metric.slice(0, 48)}_normal`;
-        limit = base; let suffix = 2;
-        while (Object.hasOwn(copy.limits, limit)) limit = `${base}_${suffix++}`;
-        copy.limits[limit] = {metric, quantile: .95};
-      }
-      if (copy.limits[limit]?.metric !== metric) throw new Error('지표와 평소 기준이 일치하지 않습니다');
+      if (source !== 'normal') throw new Error('조건 비교 대상을 확인해야 합니다');
+      if (!limit) limit = Object.keys(copy.limits).find((key) => copy.limits[key].metric === metric);
+      if (!Object.hasOwn(copy.limits, limit)) throw new Error('이 지표에 사용할 기존 평소 기준이 없습니다. 고정 숫자를 선택해야 합니다');
+      if (copy.limits[limit].metric !== metric) throw new Error('지표와 평소 기준이 일치하지 않습니다');
       if (quantile !== undefined) {
         if (typeof quantile !== 'number' || !Number.isFinite(quantile) || quantile <= 0 || quantile >= 100)
           throw new Error('백분위는 0보다 크고 100보다 작은 숫자여야 합니다');
@@ -411,7 +565,47 @@ function opsRuleEditorUpdate(config, name, values) {
         copy.limits[limit].quantile = quantile / 100;
       }
       return {metric, op, limit};
-    });
+    };
+    let leaves = 0;
+    const convert = (group, depth = 1, root = false) => {
+      if (!group || !['and', 'or'].includes(group.join)) throw new Error('조건 결합 방식을 확인해야 합니다');
+      if (depth > 15) throw new Error('연결이 너무 깊습니다. 조건을 묶음으로 나눠야 합니다');
+      if (!Array.isArray(group.children) || group.children.length < (root ? 1 : 2)
+          || group.children.length > 16) throw new Error('묶음에는 조건이 2개 이상 필요합니다');
+      if (!values.tree && root && group.join === 'or' && group.children.length < 2)
+        throw new Error('OR는 조건이 2개 이상이어야 합니다');
+      const children = group.children.map((child) => {
+        if (child?.children !== undefined) return convert(child, depth + 1);
+        if (++leaves > 16) throw new Error('조건은 최대 16개입니다');
+        const item = condition(child || {});
+        return {op: item.op, args: [{metric: item.metric}, 'limit' in item ? {limit: item.limit} : {const: item.value}]};
+      });
+      let expression = children[0];
+      let builtHere = false;
+      for (let index = 1; index < children.length; index++) {
+        const link = group.children[index].link ?? group.join;
+        if (!['and', 'or'].includes(link)) throw new Error('블록 연결 방식을 확인해야 합니다');
+        if (builtHere && expression.op === link && expression.args.length < 16) expression.args.push(children[index]);
+        else { expression = {op: link, args: [expression, children[index]]}; builtHere = true; }
+      }
+      return expression;
+    };
+    const expression = convert(tree, 1, true);
+    const booleanDepth = (node) => ['and', 'or'].includes(node.op)
+      ? 1 + Math.max(...node.args.map(booleanDepth)) : 1;
+    if (booleanDepth(expression) > 15) throw new Error('연결이 너무 깊습니다. 조건을 묶음으로 나눠야 합니다');
+    // Keep the compact legacy representation for a plain AND of comparisons.
+    if (tree.children.every((child, index) => child?.children === undefined && (!index || (child.link ?? tree.join) === 'and'))) {
+      const comparisons = ['and', 'or'].includes(expression.op) ? expression.args : [expression];
+      rule.all = comparisons.map(({op, args}) => ({metric: args[0].metric, op,
+        ...('limit' in args[1] ? {limit: args[1].limit} : {value: args[1].const})}));
+      delete rule.when;
+    } else {
+      rule.when = expression;
+      delete rule.all;
+    }
+  } else if (values.tree || values.conditions) {
+    throw new Error('이 조건식은 화면에서 편집할 수 없습니다');
   }
   return copy;
 }
@@ -419,14 +613,26 @@ function opsRuleEditorUpdate(config, name, values) {
 function opsReplayForm(user, data, editRules) {
   if (user.role === 'viewer') return '';
   if (!data.groups.length && !editRules) return card('실제 분석 입력 미연결', '<p>실제 API의 사용자별 요청 로그가 없습니다. 실제 로그를 연결한 뒤 분석할 수 있습니다.</p>');
-  const editor = editRules ? `<p class="hint">현재 적용 규칙: ${safe(data.rules_revision || '출고 기본값')}. 규칙을 고친 뒤 실제 입력으로 검증하고 저장하세요.</p><div class="inventory-tools"><label>새 규칙 ID<input id="ops-rule-name" placeholder="new_rule"></label><label>복사할 규칙<select id="ops-rule-template">${Object.keys(data.rules.rules).map((name) => `<option value="${safe(name)}">${safe(name)}</option>`).join('')}</select></label><button type="button" id="ops-add-rule">규칙 추가</button></div><p id="ops-rule-changes" class="hint" role="status">변경 없음</p>` : '';
-  return card(editRules ? '규칙 설정과 검증' : '현재 규칙 검증', `${editor}${opsRuleList(data.rules, editRules)}<div id="ops-rule-editor"></div><details class="ops-variable-panel"><summary>변수 정의 · 집계·계산 지표</summary>${opsVariableList(data.rules, editRules)}${editRules ? '<div class="rule-edit-actions"><button type="button" id="ops-add-event-variable">집계 변수 추가</button><button type="button" id="ops-add-derived-variable">계산 변수 추가</button></div><div id="ops-variable-editor"></div><p id="ops-variable-status" role="status"></p>' : ''}</details><form id="ops-replay" class="ops-form"><label>API·요청자<select name="group" required><option value="">선택하세요</option>${data.groups.map((group, index) => `<option value="${index}">${safe(group.api_id)} · ${safe(group.actor)} · ${group.requests}회</option>`).join('')}</select></label><p class="hint">요청자는 가명 ID입니다. 비로그인 요청은 사용자별 분석에서 제외합니다. 정상 기준은 자동으로 선정하지 않습니다.</p><label>확인된 과거 정상 구간 시작 시각, 한 줄에 하나<textarea name="normal" rows="5" required placeholder="2026-10-30T00:00:00+09:00"></textarea></label><label>평가할 구간 시작 시각<input name="observed" required placeholder="2026-10-30T01:00:00+09:00"></label><input type="hidden" name="config">${!data.groups.length ? '<p class="hint">실제 로그를 연결하면 검증·저장할 수 있어요. 규칙 편집은 지금도 가능합니다.</p>' : ''}<p class="hint">시간대가 포함된 시각을 입력하세요. 이 작업은 저장된 로그를 수동 검증하며 실시간 감시를 시작하지 않습니다.</p><button type="submit" ${!data.groups.length ? 'disabled' : ''}>규칙 검증</button>${editRules ? '<button type="button" id="ops-save-rules" disabled>검증한 규칙 저장</button>' : ''}<p id="ops-replay-status" class="save-status" role="status"></p><div id="ops-replay-result"></div></form>`);
+  const editor = editRules ? `<p class="hint">현재 적용 규칙: ${safe(data.rules_revision || '출고 기본값')}. 규칙을 수정한 뒤 실제 입력으로 검증하고 저장해야 합니다.</p><div class="inventory-tools"><label>새 규칙 ID<input id="ops-rule-name" placeholder="new_rule"></label><label>만드는 방식<select id="ops-rule-template"><option value="__blank__">처음부터 만들기</option>${Object.keys(data.rules.rules).map((name) => `<option value="${safe(name)}">${safe(name)} 복사</option>`).join('')}</select></label><button type="button" id="ops-add-rule">규칙 추가</button></div><p id="ops-rule-changes" class="hint" role="status">변경 없음</p>` : '';
+  return card(editRules ? '규칙 설정과 검증' : '현재 규칙 검증', `${editor}${opsRuleList(data.rules, editRules)}<div id="ops-rule-editor"></div>
+    <details class="ops-variable-panel"><summary>규칙에 쓸 지표 <span>고정 지표를 선택하거나 이름을 지정한 계산 지표를 만들 수 있습니다</span></summary>
+      ${opsVariableList(data.rules, editRules)}${editRules ? '<div class="variable-choice"><button type="button" id="ops-add-derived-variable"><strong>지표로 계산하기</strong><span>예: 404 응답 수 ÷ 전체 요청 수</span></button></div><div id="ops-variable-editor"></div><p id="ops-variable-status" role="status"></p>' : ''}</details>
+    <form id="ops-replay" class="ops-form"><label>API·요청자<select name="group" required><option value="">선택</option>${data.groups.map((group, index) => `<option value="${index}">${safe(group.api_id)} · ${safe(group.actor)} · ${group.requests}회</option>`).join('')}</select></label>
+      <p class="hint">요청자는 가명 ID입니다. 비로그인 요청은 사용자별 분석에서 제외합니다.</p>
+      <label>평소 트래픽 기준<textarea name="normal" rows="5" required aria-describedby="ops-normal-help" placeholder="2026-10-30T00:00:00+09:00"></textarea></label>
+      <p id="ops-normal-help" class="hint">정상으로 확인한 과거 로그의 구간 시작 시각을 한 줄에 하나씩 입력합니다. 최소 ${safe(data.rules.min_normal_windows)}개가 필요하며, 기준 구간은 자동으로 선택되지 않습니다.</p>
+      <label>검증할 트래픽<input name="observed" required aria-describedby="ops-observed-help" placeholder="2026-10-30T01:00:00+09:00"></label>
+      <p id="ops-observed-help" class="hint">규칙을 시험할 구간의 시작 시각을 입력합니다. 평소 기준보다 이후여야 합니다.</p>
+      <input type="hidden" name="config">${!data.groups.length ? '<p class="hint">실제 로그를 연결하면 검증·저장할 수 있습니다. 규칙 편집은 지금도 가능합니다.</p>' : ''}
+      <p class="hint">시각에는 시간대를 포함해야 합니다(예: +09:00). 저장된 로그만 검증하며 실시간 감시는 시작되지 않습니다.</p>
+      <button type="submit" ${!data.groups.length ? 'disabled' : ''}>규칙 검증</button>${editRules ? '<button type="button" id="ops-save-rules" disabled>검증한 규칙 저장</button>' : ''}
+      <p id="ops-replay-status" class="save-status" role="status"></p><div id="ops-replay-result"></div></form>`);
 }
 
-function opsBindReplay(data, editRules) {
+function opsBindReplay(data, editRules, draft = null, activeRules = null) {
   const form = $('#ops-replay'); if (!form) return;
   const fields = form.elements;
-  fields.config.value = JSON.stringify(data.rules);
+  fields.config.value = JSON.stringify(draft || data.rules);
   let verification = null;
   const status = $('#ops-replay-status');
   const editor = editRules ? $('#ops-rule-editor') : null;
@@ -435,97 +641,132 @@ function opsBindReplay(data, editRules) {
   form.addEventListener('change', invalidate);
   if (editRules) {
     const changes = $('#ops-rule-changes');
+    if (draft) {
+      changes.textContent = opsRuleChanges(activeRules || data.rules, draft);
+      status.textContent = '백업을 검토용으로 불러왔습니다. 아직 적용되지 않았습니다. 실제 로그로 검증한 뒤 저장해야 합니다.';
+    }
     const current = () => JSON.parse(fields.config.value);
     const variableEditor = $('#ops-variable-editor');
     const variableStatus = $('#ops-variable-status');
 
     const applyDraft = (next) => {
       fields.config.value = JSON.stringify(next);
-      changes.textContent = opsRuleChanges(data.rules, next);
+      changes.textContent = opsRuleChanges(activeRules || data.rules, next);
       $('#ops-rule-list').innerHTML = opsRuleList(next, true).replace(/^<div[^>]*>|<\/div>$/g, '');
       $('#ops-variable-list').innerHTML = opsVariableList(next, true).replace(/^<div[^>]*>|<\/div>$/g, '');
-      $('#ops-rule-template').innerHTML = Object.keys(next.rules).map((key) => `<option value="${safe(key)}">${safe(key)}</option>`).join('');
+      const template = $('#ops-rule-template'); const selected = template.value;
+      template.innerHTML = `<option value="__blank__">처음부터 만들기</option>${Object.keys(next.rules).map((key) => `<option value="${safe(key)}">${safe(key)} 복사</option>`).join('')}`;
+      if ([...template.options].some((option) => option.value === selected)) template.value = selected;
       invalidate();
       $('#ops-replay-result').innerHTML = '';
     };
     $('#ops-rule-list').addEventListener('click', (event) => {
       const button = event.target.closest('[data-rule-edit]');
-      if (!button) return;
-      if (variableEditor.querySelector('form')) { variableStatus.textContent = '편집 중인 변수를 먼저 반영하거나 취소하세요'; return; }
+      const remove = event.target.closest('[data-rule-delete]');
+      if (!button && !remove) return;
+      if (variableEditor.querySelector('form')) { variableStatus.textContent = '편집 중인 변수를 먼저 반영하거나 취소해야 합니다'; return; }
+      if (remove) {
+        if (editor.querySelector('form')) { status.textContent = '편집 중인 규칙을 먼저 반영하거나 취소해야 합니다'; return; }
+        if (remove.dataset.confirmDelete !== 'true') {
+          $('#ops-rule-list').querySelectorAll('[data-confirm-delete]').forEach((item) => { delete item.dataset.confirmDelete; item.textContent = '삭제'; });
+          remove.dataset.confirmDelete = 'true'; remove.textContent = '삭제 확인';
+          status.textContent = '다시 누르면 검토 중인 규칙에서 삭제됩니다. 실제 적용에는 검증과 저장이 필요합니다.';
+          return;
+        }
+        try { applyDraft(opsRuleEditorDelete(current(), remove.dataset.ruleDelete)); status.textContent = '규칙 삭제를 변경사항에 반영했습니다. 검증 후 저장해야 적용됩니다.'; }
+        catch (error) { status.textContent = error.message; }
+        return;
+      }
+      $('#ops-rule-list').querySelectorAll('[data-confirm-delete]').forEach((item) => { delete item.dataset.confirmDelete; item.textContent = '삭제'; });
       editor.innerHTML = opsRuleEditForm(current(), button.dataset.ruleEdit);
       editor.scrollIntoView({block: 'nearest'});
     });
-    const openVariable = (kind, name = '') => {
-      if (editor.querySelector('form')) { status.textContent = '편집 중인 규칙을 먼저 반영하거나 취소하세요'; return; }
-      variableEditor.innerHTML = kind === 'event_variables' ? opsEventVariableForm(current(), name) : opsDerivedMetricForm(current(), name);
+    const openVariable = (name = '') => {
+      if (editor.querySelector('form')) { status.textContent = '편집 중인 규칙을 먼저 반영하거나 취소해야 합니다'; return; }
+      if (variableEditor.querySelector('form')) { variableStatus.textContent = '편집 중인 지표를 먼저 반영하거나 취소해야 합니다'; return; }
+      variableEditor.innerHTML = opsDerivedMetricForm(current(), name);
       variableStatus.textContent = '';
       variableEditor.scrollIntoView({block: 'nearest'});
     };
-    $('#ops-add-event-variable').addEventListener('click', () => openVariable('event_variables'));
-    $('#ops-add-derived-variable').addEventListener('click', () => openVariable('derived_metrics'));
+    $('#ops-add-derived-variable').addEventListener('click', () => openVariable());
     $('#ops-variable-list').addEventListener('click', (event) => {
       const edit = event.target.closest('[data-variable-edit]');
       const remove = event.target.closest('[data-variable-delete]');
-      if (edit) openVariable(edit.dataset.variableEdit, edit.dataset.name);
+      if (edit) openVariable(edit.dataset.name);
       if (remove) {
-        try { applyDraft(opsVariableDelete(current(), remove.dataset.variableDelete, remove.dataset.name)); variableStatus.textContent = '변수 삭제를 변경사항에 반영했어요. 검증 후 저장해야 적용돼요.'; }
+        try { applyDraft(opsVariableDelete(current(), remove.dataset.variableDelete, remove.dataset.name)); variableStatus.textContent = '변수 삭제를 변경사항에 반영했습니다. 검증 후 저장해야 적용됩니다.'; }
         catch (error) { variableStatus.textContent = error.message; }
       }
     });
-    variableEditor.addEventListener('input', invalidate);
-    variableEditor.addEventListener('click', (event) => {
-      if (event.target.matches('[data-variable-cancel]')) variableEditor.innerHTML = '';
-    });
-    variableEditor.addEventListener('change', (event) => {
-      invalidate();
+    const updateVariablePreview = () => {
       const variableForm = variableEditor.querySelector('form');
       if (!variableForm) return;
-      if (event.target.name === 'mode') {
-        const [aggregate, field] = variableForm.elements.mode.value.split(':');
-        variableForm.querySelector('[data-event-filter]').hidden = aggregate !== 'count_if';
-        variableForm.elements.filter_value.type = field === 'status' ? 'number' : 'text';
-        variableForm.elements.missing.parentElement.hidden = field !== 'record_id';
-        if (field !== 'record_id') variableForm.elements.missing.checked = false;
-        if (field !== 'status' && !['eq', 'ne'].includes(variableForm.elements.compare.value))
-          variableForm.elements.compare.value = 'eq';
+      const value = variableForm.elements;
+      const name = variableForm.dataset.name || value.variable_name.value.trim();
+      const feedback = variableForm.querySelector('[data-formula-feedback]');
+      if (!value.formula.value.trim()) {
+        feedback.textContent = ''; feedback.dataset.invalid = 'false';
+        variableForm.querySelector('[data-variable-preview]').textContent = '지표와 숫자로 계산식을 구성합니다.';
+        return;
       }
+      try {
+        if (!variableForm.dataset.name && name && Object.hasOwn(current().derived_metrics, name))
+          throw new Error('이미 사용 중인 계산 지표 이름입니다');
+        const expression = opsParseFormula(value.formula.value, current(), name);
+        if (name) opsDerivedMetricUpdate(current(), name, expression);
+        feedback.textContent = name ? '계산식이 완성됐습니다. 실제 값은 재생 검증에서 확인할 수 있습니다.' : '계산식이 완성됐습니다. 변수 이름을 입력해야 합니다.';
+        feedback.dataset.invalid = 'false';
+        variableForm.querySelector('[data-variable-preview]').innerHTML = opsDerivedVariablePreview(current(), name, expression);
+      } catch (error) {
+        feedback.textContent = error.message;
+        feedback.dataset.invalid = 'true';
+        variableForm.querySelector('[data-variable-preview]').textContent = '계산식을 완성하면 여기에서 확인할 수 있습니다.';
+      }
+    };
+    variableEditor.addEventListener('input', () => { invalidate(); updateVariablePreview(); });
+    variableEditor.addEventListener('click', (event) => {
+      if (event.target.matches('[data-variable-cancel]')) variableEditor.innerHTML = '';
+      const key = event.target.closest('[data-insert-metric], [data-formula-key], [data-formula-backspace], [data-formula-clear]');
+      if (!key) return;
+      const input = variableEditor.querySelector('[data-formula]');
+      if (!input) return;
+      const start = input.selectionStart, end = input.selectionEnd;
+      if (key.hasAttribute('data-formula-clear')) input.value = '';
+      else if (key.hasAttribute('data-formula-backspace')) input.setRangeText('', start === end ? Math.max(0, start - 1) : start, end, 'end');
+      else {
+        const metric = key.dataset.insertMetric;
+        const character = key.dataset.formulaKey;
+        const value = metric ? `${metric} ` : ['+', '−', '×', '÷'].includes(character) ? ` ${character} ` : character;
+        input.setRangeText(value, start, end, 'end');
+      }
+      input.focus(); input.dispatchEvent(new Event('input', {bubbles:true}));
     });
+
     variableEditor.addEventListener('submit', (event) => {
       event.preventDefault();
       const variableForm = event.target;
       try {
-        const name = variableForm.elements.variable_name.value.trim();
-        let next;
-        if (variableForm.dataset.kind === 'event_variables') {
-          const [aggregate, field] = variableForm.elements.mode.value.split(':');
-          const spec = {aggregate};
-          if (field) spec.field = field;
-          if (aggregate === 'count_if') {
-            spec.compare = variableForm.elements.compare.value;
-            const input = variableForm.elements.filter_value.value.trim();
-            spec.value = field === 'record_id' && variableForm.elements.missing.checked ? null :
-              field === 'status' ? (input ? Number(input) : NaN) : input;
-          }
-          next = opsEventVariableUpdate(current(), name, spec);
-        } else {
-          const operand = (side) => variableForm.elements[`${side}_kind`].value === 'metric' ?
-            {metric: variableForm.elements[`${side}_metric`].value} :
-            {const: variableForm.elements[`${side}_const`].value.trim() ? Number(variableForm.elements[`${side}_const`].value) : NaN};
-          next = opsDerivedMetricUpdate(current(), name, {op: variableForm.elements.operation.value,
-            args: [operand('left'), operand('right')]});
-        }
+        const name = variableForm.dataset.name || variableForm.elements.variable_name.value.trim();
+        if (!variableForm.dataset.name && Object.hasOwn(current().derived_metrics, name))
+          throw new Error('이미 사용 중인 계산 지표 이름입니다');
+        const next = opsDerivedMetricUpdate(current(), name,
+          opsParseFormula(variableForm.elements.formula.value, current(), name));
         applyDraft(next); variableEditor.innerHTML = '';
-        variableStatus.textContent = '변수를 변경사항에 반영했어요. 실제 입력으로 검증한 뒤 저장해야 적용돼요.';
-      } catch (error) { variableForm.querySelector('[role=status]').textContent = error.message; }
+        variableStatus.textContent = '변수를 변경사항에 반영했습니다. 실제 입력으로 검증한 뒤 저장해야 적용됩니다.';
+      } catch (error) { variableForm.querySelector('.rule-edit-actions + [role=status]').textContent = error.message; }
     });
-    editor.addEventListener('input', invalidate);
+    editor.addEventListener('input', () => { invalidate(); const message = editor.querySelector('[role=status]'); if (message) message.textContent = ''; });
     editor.addEventListener('change', (event) => {
       invalidate();
+
       if (event.target.matches('[data-rule-metric]')) {
         const row = event.target.closest('[data-condition]');
         const source = row.querySelector('[data-rule-source]').value;
         const condition = {metric: event.target.value, op: row.querySelector('[data-rule-op]').value};
-        if (source === 'fixed') condition.value = Number(row.querySelector('[data-rule-value]').value);
+        if (source === 'fixed') {
+          const value = row.querySelector('[data-rule-value]').value.trim();
+          condition.value = value ? Number(value) : null;
+        }
         row.outerHTML = opsRuleConditionEditor(current(), condition);
       }
       if (event.target.matches('[data-rule-source]')) {
@@ -541,44 +782,73 @@ function opsBindReplay(data, editRules) {
     editor.addEventListener('click', (event) => {
       if (event.target.matches('[data-cancel-rule]')) editor.innerHTML = '';
       if (event.target.matches('[data-add-condition]')) {
-        const list = editor.querySelector('#ops-condition-list');
-        if (list.children.length >= 16) { editor.querySelector('[role=status]').textContent = '조건은 최대 16개입니다'; return; }
+        const list = event.target.closest('[data-rule-group]').querySelector(':scope > [data-group-children]');
+        if (editor.querySelectorAll('[data-condition]').length >= 16) { editor.querySelector('[role=status]').textContent = '조건은 최대 16개입니다'; return; }
         const config = current(); const key = Object.keys(config.limits)[0];
-        list.insertAdjacentHTML('beforeend', opsRuleConditionEditor(config, {limit: key, op: 'gt'}));
-        invalidate();
+        list.insertAdjacentHTML('beforeend', opsRuleBlockEditor(config, {limit: key, op: 'gt', link: 'and'}, 'and', !list.children.length));
+        invalidate(); editor.querySelector('[role=status]').textContent = '';
+      }
+      if (event.target.matches('[data-add-group]')) {
+        if (editor.querySelectorAll('[data-condition]').length >= 16) { editor.querySelector('[role=status]').textContent = '조건은 최대 16개입니다'; return; }
+        const group = event.target.closest('[data-rule-group]');
+        let depth = 0;
+        for (let parent = group; parent; parent = parent.parentElement.closest('[data-rule-group]')) depth++;
+        if (depth >= 8) { editor.querySelector('[role=status]').textContent = '묶음은 8단계 이하로 구성해야 합니다'; return; }
+        const config = current(); const key = Object.keys(config.limits)[0];
+        const list = group.querySelector(':scope > [data-group-children]');
+        list.insertAdjacentHTML('beforeend', opsRuleBlockEditor(config,
+          {join: 'and', link: 'and', children: [{limit: key, op: 'gt'}]}, 'and', !list.children.length));
+        invalidate(); editor.querySelector('[role=status]').textContent = '';
       }
       if (event.target.matches('[data-remove-condition]')) {
-        event.target.closest('[data-condition]').remove(); invalidate();
+        const block = event.target.closest('[data-rule-block]');
+        const list = block.parentElement;
+        block.remove(); list.firstElementChild?.querySelector(':scope > .rule-link')?.remove(); invalidate();
+      }
+      if (event.target.matches('[data-remove-group]')) {
+        const block = event.target.closest('[data-rule-block]');
+        const list = block.parentElement;
+        block.remove(); list.firstElementChild?.querySelector(':scope > .rule-link')?.remove(); invalidate();
       }
     });
     editor.addEventListener('submit', (event) => {
       event.preventDefault();
       const editForm = event.target;
       try {
-        const config = current(); const rule = config.rules[editForm.dataset.name];
-        const conditions = 'all' in rule ? [...editForm.querySelectorAll('[data-condition]')].map((row) => ({
+        const config = editForm.dataset.newRule === 'true'
+          ? opsRuleEditorAdd(current(), editForm.dataset.name, editForm.dataset.template) : current();
+        const rule = config.rules[editForm.dataset.name];
+        const readCondition = (row) => ({
           metric: row.querySelector('[data-rule-metric]').value,
           source: row.querySelector('[data-rule-source]').value,
           limit: row.querySelector('[data-rule-limit]').value, op: row.querySelector('[data-rule-op]').value,
           quantile: row.querySelector('[data-quantile]').value.trim() ? Number(row.querySelector('[data-quantile]').value) : NaN,
           value: row.querySelector('[data-rule-value]').value.trim() ? Number(row.querySelector('[data-rule-value]').value) : NaN
-        })) : undefined;
+        });
+        const readGroup = (group) => ({join: group.dataset.join,
+          children: [...group.querySelector(':scope > [data-group-children]').children].map((block, index) => {
+            const nested = block.querySelector(':scope > [data-rule-group]');
+            const value = nested ? readGroup(nested) : readCondition(block.querySelector(':scope > [data-condition]'));
+            if (index) value.link = block.querySelector(':scope > .rule-link [data-rule-link]').value;
+            return value;
+          })});
+        const root = editForm.querySelector('#ops-condition-list');
         const next = opsRuleEditorUpdate(config, editForm.dataset.name, {
           description: editForm.elements.description.value, enabled: editForm.elements.enabled.checked,
-          alert: editForm.elements.alert.value === 'true', conditions
+          alert: editForm.elements.alert.value === 'true', tree: root ? readGroup(root) : undefined
         });
         applyDraft(next); editor.innerHTML = '';
-        status.textContent = '화면에 변경사항을 반영했어. 실제 입력으로 검증한 뒤 저장해야 적용돼요.';
+        status.textContent = '화면에 변경사항을 반영했습니다. 실제 입력으로 검증한 뒤 저장해야 적용됩니다.';
       } catch (error) { editForm.querySelector('[role=status]').textContent = error.message; }
     });
     $('#ops-add-rule').addEventListener('click', () => {
       try {
-        const next = opsRuleEditorAdd(current(),
-          $('#ops-rule-name').value.trim(), $('#ops-rule-template').value);
+        if (editor.querySelector('form') || variableEditor.querySelector('form')) throw new Error('편집 중인 규칙·변수를 먼저 반영하거나 취소해야 합니다');
         const name = $('#ops-rule-name').value.trim();
-        applyDraft(next);
-        editor.innerHTML = opsRuleEditForm(next, name);
-        status.textContent = '새 규칙은 꺼진 상태로 추가했어. 설명과 조건을 고치고 검증하세요.';
+        const template = $('#ops-rule-template').value;
+        const next = opsRuleEditorAdd(current(), name, template);
+        editor.innerHTML = opsRuleEditForm(next, name, template);
+        status.textContent = '새 규칙의 설명과 조건을 입력해야 합니다. 검증·저장하기 전까지 적용되지 않습니다.';
       } catch (error) { status.textContent = error.message; }
     });
   }
@@ -587,9 +857,9 @@ function opsBindReplay(data, editRules) {
     const button = form.querySelector('[type=submit]'); button.disabled = true;
     try {
       if (editRules && (editor.querySelector('#ops-rule-edit-form') || $('#ops-variable-editor').querySelector('form')))
-        throw new Error('편집 중인 규칙·변수를 먼저 반영하거나 취소하세요');
+        throw new Error('편집 중인 규칙·변수를 먼저 반영하거나 취소해야 합니다');
       const group = data.groups[fields.group.value];
-      if (!group) throw new Error('분석 대상을 선택하세요');
+      if (!group) throw new Error('분석 대상을 선택해야 합니다');
       const result = await opsPost('/api/analyzers/replay', { api_id: group.api_id, actor: group.actor, config: JSON.parse(fields.config.value), rules_revision: data.rules_revision, normal_starts: fields.normal.value.split('\n').map((value) => value.trim()).filter(Boolean), observed_start: fields.observed.value.trim() });
       verification = result.verification_id;
       status.textContent = `${opsStatus[result.result.status]} · ${result.result.alert === true ? '이상 징후' : result.result.alert === false ? '알림 없음' : '정상으로 판정하지 않음'}. 저장된 결과는 새로고침 후 조회할 수 있습니다.`;
@@ -603,8 +873,8 @@ function opsBindReplay(data, editRules) {
     try {
       const saved = await opsPost('/api/analyzers/rules', { verification_id: verification });
       const fresh = await api('/api/operations');
-      if (fresh.rules_revision !== saved.id) throw new Error('저장 후 버전을 확인하지 못했습니다. 새로고침해 확인하세요');
-      status.textContent = '규칙을 적용하고 감사 이력에 기록했습니다. 변경 이력을 보려면 새로고침하세요.';
+      if (fresh.rules_revision !== saved.id) throw new Error('저장 후 버전을 확인하지 못했습니다. 새로고침하여 확인해야 합니다');
+      status.textContent = '규칙을 적용하고 감사 이력에 기록했습니다. 변경 이력은 새로고침 후 확인할 수 있습니다.';
     }
     catch (error) { status.textContent = error.message; }
   });
@@ -644,6 +914,136 @@ function opsBindScan() {
   });
 }
 
+function opsBackupRows(backups) {
+  if (!backups.length) return '<p class="hint">서버에 저장된 규칙 백업이 없어요.</p>';
+  return `<div class="rule-list">${backups.map((row) => `<div class="rule-row backup-row"><div><strong>${safe(row.filename)}</strong><p>${safe(kst(row.at))} · ${safe(row.username)} · 적용본 ${safe(row.source_revision || '출고 기본값')}</p></div><div class="rule-row-actions"><a href="/api/analyzers/backups/${encodeURIComponent(row.id)}/download" download="${safe(row.filename)}">파일 다운로드</a><button type="button" data-backup-load="${safe(row.id)}" data-backup-filename="${safe(row.filename)}">백업 불러오기</button><button type="button" data-backup-delete="${safe(row.id)}">삭제</button></div></div>`).join('')}</div>`;
+}
+
+async function renderRuleBackups(user) {
+  if (user.role !== 'admin') { $('#page').textContent = '관리자만 규칙 백업을 관리할 수 있어요.'; return; }
+  const [data, backups] = await Promise.all([api('/api/operations'), api('/api/analyzers/backups')]);
+  $('#page-title').textContent = '규칙 백업 관리';
+  $('#page').innerHTML = card('규칙 백업 관리', `<p class="hint">백업 하기는 현재 적용된 규칙을 서버에 저장해요. 파일 다운로드는 저장된 백업의 파일을 받아요. 불러온 규칙은 바로 적용되지 않고, 트래픽 규칙에서 검증·저장해야 해요.</p>
+    <div class="backup-actions"><button type="button" id="ops-create-backup">백업 하기</button><button type="button" id="ops-open-restore" aria-expanded="false" aria-controls="ops-backup-restore">백업 불러오기</button></div>
+    <p id="ops-backup-status" role="status"></p>
+    <section id="ops-backup-confirm" class="backup-warning" role="alert" hidden><strong>이 백업을 불러올까요?</strong><p id="ops-backup-confirm-name"></p><p>현재 적용 중인 규칙은 바뀌지 않지만, 저장하지 않은 편집 내용은 사라질 수 있어요. 불러온 뒤 실제 로그로 검증하고 저장해야 적용됩니다.</p><div class="backup-confirm-actions"><button type="button" id="ops-confirm-backup-load">불러오기 확인</button><button type="button" id="ops-cancel-backup-load">취소</button></div></section>
+    <section id="ops-backup-restore" hidden aria-label="백업 불러오기"><h3>서버에 보관된 백업</h3><p class="hint">백업 하기에서 서버에 저장한 규칙입니다. 원하는 백업을 불러오거나 파일 다운로드를 누르세요.</p>
+      <div id="ops-backups-list">${opsBackupRows(backups.backups)}</div>
+      <h3>내 파일에서 불러오기</h3><div id="ops-backup-dropzone" class="backup-dropzone"><strong>백업 파일을 여기에 끌어다 놓기</strong><span>또는</span><button type="button" id="ops-select-backup-file">파일 선택하기</button><input type="file" id="ops-backup-file" class="sr-only" accept=".json,application/json"><span id="ops-backup-file-name" role="status">선택한 파일 없음</span></div>
+      <button type="button" id="ops-import-backup" disabled>선택한 파일 불러오기</button><p class="hint">파일은 서버에서 유효성을 검사하며, 적용 중인 규칙은 바뀌지 않습니다. 최대 1MB.</p>
+    </section>`, {wide: true});
+  const status = $('#ops-backup-status');
+  const restore = $('#ops-backup-restore');
+  const confirmation = $('#ops-backup-confirm');
+  let pendingLoad = null;
+  const cancelLoad = () => { pendingLoad = null; confirmation.hidden = true; };
+  const askLoad = (source) => {
+    pendingLoad = source;
+    $('#ops-backup-confirm-name').textContent = source.name;
+    confirmation.hidden = false;
+    status.textContent = '';
+    confirmation.scrollIntoView({block: 'center'});
+  };
+  $('#ops-cancel-backup-load').addEventListener('click', cancelLoad);
+  $('#ops-open-restore').addEventListener('click', (event) => {
+    restore.hidden = !restore.hidden;
+    if (restore.hidden) cancelLoad();
+    event.target.setAttribute('aria-expanded', String(!restore.hidden));
+  });
+  let selectedFile = null;
+  const fileInput = $('#ops-backup-file');
+  const dropzone = $('#ops-backup-dropzone');
+  const selectFile = (file) => {
+    cancelLoad();
+    selectedFile = file || null;
+    $('#ops-backup-file-name').textContent = selectedFile ? selectedFile.name : '선택한 파일 없음';
+    $('#ops-import-backup').disabled = !selectedFile;
+    status.textContent = selectedFile && selectedFile.size > 1_000_000 ? '1MB 이하의 백업 파일을 선택하세요' : '';
+  };
+  $('#ops-select-backup-file').addEventListener('click', () => fileInput.click());
+  fileInput.addEventListener('change', () => selectFile(fileInput.files[0]));
+  for (const name of ['dragenter', 'dragover']) dropzone.addEventListener(name, (event) => {
+    event.preventDefault(); dropzone.classList.add('is-dragging');
+  });
+  dropzone.addEventListener('dragleave', (event) => {
+    if (!dropzone.contains(event.relatedTarget)) dropzone.classList.remove('is-dragging');
+  });
+  dropzone.addEventListener('drop', (event) => {
+    event.preventDefault(); dropzone.classList.remove('is-dragging');
+    selectFile(event.dataTransfer?.files?.[0]);
+  });
+  const stage = async (config, name) => {
+    const checked = await opsPost('/api/analyzers/backups/validate', {config});
+    sessionStorage.setItem('ops-rule-backup-draft', JSON.stringify({...checked, source_name: name}));
+    location.assign('/analyzers');
+  };
+  $('#ops-create-backup').addEventListener('click', async (event) => {
+    event.target.disabled = true;
+    try {
+      const saved = await opsPost('/api/analyzers/backups', {rules_revision: data.rules_revision});
+      $('#ops-backups-list').innerHTML = opsBackupRows((await api('/api/analyzers/backups')).backups);
+      status.textContent = `${saved.filename} 백업을 서버에 저장했어요. 목록에서 파일을 받을 수 있어요.`;
+    } catch (error) { status.textContent = error.message; }
+    finally { event.target.disabled = false; }
+  });
+  $('#ops-import-backup').addEventListener('click', async (event) => {
+    if (selectedFile) askLoad({kind: 'file', name: selectedFile.name, file: selectedFile});
+  });
+  $('#ops-confirm-backup-load').addEventListener('click', async (event) => {
+    if (!pendingLoad) return;
+    const source = pendingLoad;
+    event.target.disabled = true;
+    try {
+      let config;
+      if (source.kind === 'file') {
+        if (source.file.size > 1_000_000) throw new Error('1MB 이하의 백업 파일을 선택하세요');
+        try { config = JSON.parse(await source.file.text()); }
+        catch { throw new Error('백업 파일을 읽을 수 없어요'); }
+      } else config = (await api(`/api/analyzers/backups/${encodeURIComponent(source.id)}`)).config;
+      await stage(config, source.name);
+    } catch (error) { status.textContent = error.message; }
+    finally { event.target.disabled = false; cancelLoad(); }
+  });
+  $('#ops-backups-list').addEventListener('click', async (event) => {
+    const load = event.target.closest('[data-backup-load]');
+    const remove = event.target.closest('[data-backup-delete]');
+    if (!load && !remove) return;
+    const button = load || remove;
+    if (load) { askLoad({kind: 'stored', name: load.dataset.backupFilename, id: load.dataset.backupLoad}); return; }
+    cancelLoad();
+    if (remove && remove.dataset.confirmBackup !== 'true') {
+      remove.dataset.confirmBackup = 'true'; remove.textContent = '삭제 확인';
+      status.textContent = '다시 누르면 이 백업만 삭제돼요. 적용 중인 규칙은 바뀌지 않아요.';
+      return;
+    }
+    button.disabled = true;
+    try {
+      const url = `/api/analyzers/backups/${encodeURIComponent(button.dataset.backupDelete)}`;
+      const response = await fetch(url, {method:'DELETE'});
+      if (response.status === 401) { location.assign('/login'); return; }
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error);
+      $('#ops-backups-list').innerHTML = opsBackupRows((await api('/api/analyzers/backups')).backups);
+      status.textContent = '백업을 삭제했어요. 적용 중인 규칙은 유지됩니다.';
+    } catch (error) { status.textContent = error.message; button.disabled = false; }
+  });
+}
+
+function opsTakeBackupDraft(data) {
+  const raw = sessionStorage.getItem('ops-rule-backup-draft');
+  if (!raw) return {draft: null, notice: '', sourceName: '', activeRules: null};
+  sessionStorage.removeItem('ops-rule-backup-draft');
+  try {
+    const imported = JSON.parse(raw);
+    if (imported.rules_revision !== data.rules_revision)
+      return {draft: null, notice: '규칙 버전이 바뀌어 백업을 불러오지 않았습니다. 백업 관리에서 다시 선택해야 합니다.'};
+    if (!imported.config || !imported.config.rules || !imported.config.limits)
+      throw new Error('invalid draft');
+    return {draft: imported.config, notice: '', sourceName: imported.source_name || '선택한 백업',
+      activeRules: imported.active_config || data.rules};
+  } catch { return {draft: null, notice: '백업을 읽지 못했습니다. 백업 관리에서 다시 선택해야 합니다.'}; }
+}
+
 async function renderOps(user, path) {
   const data = await api('/api/operations');
   if (path === '/traffic') {
@@ -665,11 +1065,18 @@ async function renderOps(user, path) {
     drawResults(); bindTrafficChart();
   } else if (path === '/analyzers') {
     $('#page-title').textContent = '트래픽 규칙';
+    const {draft, notice, sourceName, activeRules} = user.role === 'admin' ? opsTakeBackupDraft(data) : {draft: null, notice: ''};
+    const changeSummary = draft ? opsRuleChanges(activeRules || data.rules, draft) : '';
+    const sameRules = draft && opsSameConfig(activeRules || data.rules, draft);
+    const otherChanges = changeSummary === '추가: 없음 · 수정: 없음 · 삭제: 없음 · 기준값·변수·구간 설정: 동일';
     $('#page').innerHTML = '<div class="analysis-notice"><strong>규칙 설정·검증</strong><span>규칙별 조건과 평소 기준을 설정하고 저장된 로그로 검증합니다. 규칙 저장은 관리자만 가능하며, 저장해도 자동 감시는 시작되지 않습니다.</span></div>'
-      + (user.role === 'viewer' ? card('현재 규칙', opsRuleList(data.rules, false)) : opsReplayForm(user, data, user.role === 'admin'))
+      + (draft ? `<div id="ops-loaded-backup" class="backup-loaded" role="status"><strong>백업 불러옴 · ${safe(sourceName)}</strong><p>현재 적용본과 비교한 ${sameRules ? '변경 없음' : `변경 사항: ${otherChanges ? '기타 설정이 다릅니다' : safe(changeSummary)}`}</p><span>아직 적용되지 않았습니다. 실제 로그로 검증한 뒤 ‘검증한 규칙 저장’을 눌러야 적용됩니다.</span></div>` : '')
+      + (user.role === 'admin' ? `<p class="backup-shortcut"><a href="/analyzers/backups">규칙 백업 관리 · 파일 불러오기</a></p>` : '')
+      + (notice ? `<p class="form-error" role="status">${safe(notice)}</p>` : '')
+      + (user.role === 'viewer' ? card('현재 규칙', opsRuleList(data.rules, false)) : opsReplayForm(user, draft ? {...data, rules: draft} : data, user.role === 'admin'))
       + card('규칙 변경 이력', data.rule_history.map((row) => `<details><summary>${safe(kst(row.at))} · ${safe(row.username)}</summary>${opsRuleList(row.payload.config, false, false)}</details>`).join('') || '<p class="hint">기본 규칙을 사용 중입니다. 저장한 변경 이력이 없습니다.</p>')
       + '<details class="analyzer-connections"><summary>추가 분석기 연결 상태</summary>' + data.analyzers.filter((item) => item.name !== 'baseline-rules').map((item) => `<p>${safe(item.name)} · ${safe(item.meaning)}</p>`).join('') + '</details>';
-    opsBindReplay(data, user.role === 'admin');
+    opsBindReplay(data, user.role === 'admin', draft, activeRules);
   } else {
     $('#page-title').textContent = '능동 검사';
     $('#page').innerHTML = card('허용 범위 확인과 검사 승인', opsScanForm(user)) + card('읽기 검사 결과와 근거', '<p class="hint">정상·보류·BOLA는 두 계정 응답과 별도 접근 정책에 따른 판정입니다. 분석 알림이 검사를 자동 실행하지 않습니다. 최근 50개 실행을 표시합니다.</p>' + opsResults(data.scans, 'scan', user));

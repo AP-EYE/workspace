@@ -8,7 +8,19 @@ from math import isfinite
 from pathlib import Path
 
 DEFAULT_RULES = Path(__file__).with_name("rules.json")
-METRICS = {"requests", "distinct_ids", "distinct_ratio", "median_gap_seconds", "error_ratio"}
+FIXED_EVENT_METRICS = {
+    "fixed_status_401_count": {"aggregate": "count_if", "field": "status", "compare": "eq", "value": 401},
+    "fixed_status_403_count": {"aggregate": "count_if", "field": "status", "compare": "eq", "value": 403},
+    "fixed_status_404_count": {"aggregate": "count_if", "field": "status", "compare": "eq", "value": 404},
+    "fixed_status_5xx_count": {"aggregate": "count_if", "field": "status", "compare": "gte", "value": 500},
+    "fixed_missing_object_id_count": {"aggregate": "count_if", "field": "record_id", "compare": "eq", "value": None},
+    "fixed_distinct_status_count": {"aggregate": "distinct", "field": "status"},
+    "fixed_request_span_seconds": {"aggregate": "span_seconds", "field": "timestamp"},
+    "fixed_avg_status": {"aggregate": "avg", "field": "status"},
+    "fixed_min_status": {"aggregate": "min", "field": "status"},
+    "fixed_max_status": {"aggregate": "max", "field": "status"},
+}
+METRICS = {"requests", "distinct_ids", "distinct_ratio", "median_gap_seconds", "error_ratio"} | FIXED_EVENT_METRICS.keys()
 RESERVED_WINDOW_FIELDS = METRICS | {"api_id", "actor", "start", "end", "duration_seconds", "identified_requests"}
 IDENTIFIER = re.compile(r"[a-z][a-z0-9_]{0,63}\Z")
 ARITHMETIC = {"add", "sub", "mul", "div"}

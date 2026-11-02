@@ -113,6 +113,141 @@ class OpsIntegrationTests(unittest.TestCase):
             **payload, 'rules_revision': saved['rules_revision']})
         self.assertEqual(stale_page.status_code, 409, stale_page.text)
 
+    def test_new_rule_and_deleted_rule_survive_replay_save_and_readback(self):
+        admin, payload = self.prepare()
+        changed = deepcopy(payload['config'])
+        del changed['rules']['burst']
+        changed['rules']['fresh_watch'] = {
+            'description': '처음부터 만든 요청 감시', 'enabled': False, 'alert': False,
+            'all': [{'metric': 'requests', 'op': 'gt', 'value': 5}]}
+        preview = admin.post('/api/analyzers/replay', json={**payload, 'config': changed})
+        self.assertEqual(preview.status_code, 200, preview.text)
+        self.assertEqual(preview.json()['result']['status'], 'ok')
+        saved = admin.post('/api/analyzers/rules', json={
+            'verification_id': preview.json()['verification_id']})
+        self.assertEqual(saved.status_code, 200, saved.text)
+        active = admin.get('/api/operations').json()['rules']['rules']
+        self.assertNotIn('burst', active)
+        self.assertEqual(active['fresh_watch'], changed['rules']['fresh_watch'])
+
+    def test_named_formula_over_fixed_metric_survives_replay_save_and_readback(self):
+        admin, payload = self.prepare()
+        config = deepcopy(payload['config'])
+        config['derived_metrics']['not_found_rate'] = {
+            'op': 'div', 'args': [{'metric': 'fixed_status_404_count'}, {'metric': 'requests'}]}
+        config['rules']['many_objects']['all'] = [
+            {'metric': 'not_found_rate', 'op': 'gt', 'value': 0}]
+        preview = admin.post('/api/analyzers/replay', json={**payload, 'config': config})
+        self.assertEqual(preview.status_code, 200, preview.text)
+        self.assertEqual(preview.json()['result']['status'], 'ok')
+        saved = admin.post('/api/analyzers/rules', json={
+            'verification_id': preview.json()['verification_id']})
+        self.assertEqual(saved.status_code, 200, saved.text)
+        current = admin.get('/api/operations').json()['rules']
+        self.assertEqual(current['derived_metrics']['not_found_rate'], config['derived_metrics']['not_found_rate'])
+        self.assertEqual(current['event_variables'], config['event_variables'])
+
+    def test_or_conditions_replay_and_save_with_revision(self):
+        admin, payload = self.prepare()
+        config = deepcopy(payload['config'])
+        rule = config['rules']['burst']
+        rule.pop('all')
+        rule['when'] = {'op': 'or', 'args': [
+            {'op': 'gte', 'args': [{'metric': 'requests'}, {'const': 1}]},
+            {'op': 'lt', 'args': [{'metric': 'requests'}, {'const': 0}]}]}
+        matched = admin.post('/api/analyzers/replay', json={**payload, 'config': config})
+        self.assertEqual(matched.status_code, 200, matched.text)
+        self.assertEqual(matched.json()['result']['status'], 'ok')
+        self.assertTrue(matched.json()['result']['signals']['burst']['matched'])
+        second = deepcopy(config)
+        second['rules']['burst']['when']['args'][0]['args'][1]['const'] = 1000
+        second['rules']['burst']['when']['args'][1]['op'] = 'gte'
+        second['rules']['burst']['when']['args'][1]['args'][1]['const'] = 1
+        matched_second = admin.post('/api/analyzers/replay', json={**payload, 'config': second})
+        self.assertEqual(matched_second.status_code, 200, matched_second.text)
+        self.assertTrue(matched_second.json()['result']['signals']['burst']['matched'])
+        second['rules']['burst']['when']['args'][1]['op'] = 'lt'
+        second['rules']['burst']['when']['args'][1]['args'][1]['const'] = 0
+        missed = admin.post('/api/analyzers/replay', json={**payload, 'config': second})
+        self.assertEqual(missed.status_code, 200, missed.text)
+        self.assertFalse(missed.json()['result']['signals']['burst']['matched'])
+        saved = admin.post('/api/analyzers/rules', json={
+            'verification_id': matched.json()['verification_id']})
+        self.assertEqual(saved.status_code, 200, saved.text)
+        active = admin.get('/api/operations').json()
+        self.assertEqual(active['rules']['rules']['burst'], rule)
+        self.assertEqual(active['rules_revision'], saved.json()['id'])
+
+    def test_nested_and_or_rule_replay_and_revision_save(self):
+        admin, payload = self.prepare()
+        config = deepcopy(payload['config'])
+        rule = config['rules']['burst']
+        rule.pop('all')
+        rule['when'] = {'op': 'and', 'args': [
+            {'op': 'or', 'args': [
+                {'op': 'gte', 'args': [{'metric': 'requests'}, {'const': 1}]},
+                {'op': 'lt', 'args': [{'metric': 'requests'}, {'const': 0}]}]},
+            {'op': 'lt', 'args': [{'metric': 'requests'}, {'const': 1000}]}]}
+        matched = admin.post('/api/analyzers/replay', json={**payload, 'config': config})
+        self.assertEqual(matched.status_code, 200, matched.text)
+        self.assertEqual(matched.json()['result']['status'], 'ok')
+        self.assertTrue(matched.json()['result']['signals']['burst']['matched'])
+        unmatched_config = deepcopy(config)
+        unmatched_config['rules']['burst']['when']['args'][1]['args'][1]['const'] = 0
+        unmatched = admin.post('/api/analyzers/replay', json={**payload, 'config': unmatched_config})
+        self.assertEqual(unmatched.status_code, 200, unmatched.text)
+        self.assertFalse(unmatched.json()['result']['signals']['burst']['matched'])
+        saved = admin.post('/api/analyzers/rules', json={'verification_id': matched.json()['verification_id']})
+        self.assertEqual(saved.status_code, 200, saved.text)
+        self.assertEqual(admin.get('/api/operations').json()['rules']['rules']['burst'], rule)
+        stale = admin.post('/api/analyzers/rules', json={'verification_id': unmatched.json()['verification_id']})
+        self.assertEqual(stale.status_code, 409)
+
+    def test_rule_backup_download_import_restore_and_delete(self):
+        admin, payload = self.prepare()
+        original = deepcopy(payload['config'])
+        self.assertEqual(self.login('view').get('/api/analyzers/backups').status_code, 403)
+        self.assertEqual(self.login('ana').post('/api/analyzers/backups', json={'rules_revision': None}).status_code, 403)
+        self.assertEqual(admin.get('/api/analyzers/backups').json()['backups'], [])
+        backup = admin.post('/api/analyzers/backups', json={'rules_revision': None})
+        self.assertEqual(backup.status_code, 200, backup.text)
+        meta = backup.json()
+        self.assertRegex(meta['filename'], r'^rules_\d{4}-\d{2}-\d{2}_\d{6}_[a-f0-9]{8}\.json$')
+        self.assertEqual(meta['source_revision'], None)
+        self.assertEqual(admin.get('/api/analyzers/backups').json()['backups'][0]['id'], meta['id'])
+        downloaded = admin.get(f"/api/analyzers/backups/{meta['id']}/download")
+        self.assertEqual(downloaded.status_code, 200, downloaded.text)
+        self.assertIn('attachment', downloaded.headers['content-disposition'])
+        self.assertIn(meta['filename'], downloaded.headers['content-disposition'])
+        self.assertEqual(downloaded.json(), original)
+        self.assertEqual(self.login('view').get(f"/api/analyzers/backups/{meta['id']}/download").status_code, 403)
+        self.assertEqual(admin.post('/api/analyzers/backups/validate', json={'config': {'version': 1}}).status_code, 400)
+        imported = admin.post('/api/analyzers/backups/validate', json={'config': downloaded.json()})
+        self.assertEqual(imported.status_code, 200, imported.text)
+        self.assertEqual(imported.json()['config'], original)
+        self.assertIsNone(imported.json()['rules_revision'])
+        changed = deepcopy(original)
+        changed['rules']['burst']['alert'] = True
+        preview = admin.post('/api/analyzers/replay', json={**payload, 'config': changed})
+        self.assertEqual(preview.status_code, 200, preview.text)
+        saved = admin.post('/api/analyzers/rules', json={'verification_id': preview.json()['verification_id']})
+        self.assertEqual(saved.status_code, 200, saved.text)
+        self.assertEqual(admin.post('/api/analyzers/backups', json={'rules_revision': None}).status_code, 409)
+        newest_backup = admin.post('/api/analyzers/backups', json={'rules_revision': saved.json()['id']})
+        self.assertEqual(newest_backup.status_code, 200, newest_backup.text)
+        self.assertEqual(admin.get(f"/api/analyzers/backups/{newest_backup.json()['id']}/download").json(), changed)
+        restored = admin.post('/api/analyzers/replay', json={**payload, 'config': imported.json()['config'],
+                                                             'rules_revision': saved.json()['id']})
+        self.assertEqual(restored.status_code, 200, restored.text)
+        applied = admin.post('/api/analyzers/rules', json={'verification_id': restored.json()['verification_id']})
+        self.assertEqual(applied.status_code, 200, applied.text)
+        self.assertEqual(admin.get('/api/operations').json()['rules'], original)
+        self.assertEqual(len(admin.get('/api/analyzers/backups').json()['backups']), 2)
+        self.assertEqual(admin.delete(f"/api/analyzers/backups/{meta['id']}").status_code, 200)
+        self.assertEqual(admin.delete(f"/api/analyzers/backups/{newest_backup.json()['id']}").status_code, 200)
+        self.assertEqual(admin.get('/api/analyzers/backups').json()['backups'], [])
+        self.assertEqual(admin.get(f"/api/analyzers/backups/{meta['id']}/download").status_code, 404)
+
     def test_rule_editor_rejects_invalid_rule_and_non_admin_save(self):
         admin, payload = self.prepare()
         invalid = deepcopy(payload['config'])

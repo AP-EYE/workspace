@@ -29,7 +29,7 @@ from .operations import mount
 WEB = Path(__file__).resolve().parent / "web"
 LOGO = Path(__file__).resolve().parent.parent / "dashboard" / "web" / "logo.png"
 COOKIE = "ap_eye_session"
-PAGES = ("/", "/inventory", "/traffic", "/scan", "/analyzers", "/audit")
+PAGES = ("/", "/inventory", "/traffic", "/scan", "/analyzers", "/analyzers/backups", "/audit")
 ASSETS = {"/app.css": WEB / "app.css", "/app.js": WEB / "app.js", "/login.js": WEB / "login.js", "/logo.png": LOGO}
 ASSETS["/operations.js"] = WEB / "operations.js"
 ASSETS['/environment.js'] = WEB / 'environment.js'
