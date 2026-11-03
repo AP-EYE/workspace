@@ -41,7 +41,7 @@ class VerdictTests(unittest.TestCase):
     def test_response_error_is_hold(self) -> None:
         # 응답 오류(해석 실패)는 접근 근거가 부족하므로 보류.
         # body는 정상으로 두어, 에러 검사가 없으면 BOLA가 나오는 입력으로 에러 검사만 검증한다.
-        other = {**self.other, "error": "parse failed"}
+        other = {**self.other, "error": "adapter_transport_error"}  # 실제 경로의 고정 코드
         verdict, _ = judge_read(2, self.owner, other, self.private)
         self.assertEqual(verdict, "보류")
 
@@ -65,7 +65,7 @@ class VerdictTests(unittest.TestCase):
 
     def test_owner_side_error_is_hold(self) -> None:
         # 소유자 계정 응답이 오류면 기준 응답을 못 세우므로 보류 (body는 정상으로 두어 에러 검사만 검증)
-        owner = {**self.owner, "error": "timeout"}
+        owner = {**self.owner, "error": "adapter_timeout"}  # 실제 경로의 고정 코드
         verdict, _ = judge_read(2, owner, self.other, self.private)
         self.assertEqual(verdict, "보류")
 

@@ -1,6 +1,10 @@
 # 읽기 BOLA 판정 사례별 검증 (#96)
 
-기존 판정 코드 `src/ap_eye/verdict/read_bola.py`의 `judge_read`가 **비공개 접근·공개·정상 공유·근거 부족** 네 종류를 각각 어떻게 처리하는지 확인한다. 판정 규칙을 새로 설계하지 않고(범위 밖), 현재 동작을 사례로 고정하고 틀리거나 부족한 부분을 기록한다. 사례는 `src/ap_eye/tests/test_verdict.py`에 테스트로 고정했다(기존 6건 + 신규 10건 = 16건). 판정 코드는 수정하지 않았다.
+기존 판정 코드 `src/ap_eye/verdict/read_bola.py`의 `judge_read`가 **비공개 접근·공개·정상 공유·근거 부족** 네 종류를 각각 어떻게 처리하는지 확인한다. 판정 규칙을 새로 설계하지 않고(범위 밖), 현재 동작을 사례로 고정하고 틀리거나 부족한 부분을 기록한다. 판정 코드는 수정하지 않았다. 확인은 세 층으로 했다.
+
+1. **판정 함수**: `judge_read`에 입력을 직접 넣어 분기를 하나씩 확인했다. `src/ap_eye/tests/test_verdict.py` 16건(기존 6 + 신규 10)과 변이 확인.
+2. **실제 경로**: 실제 검사에서 판정 함수에 들어가는 입력은 응답 해석(`evidence.interpret_response`) 결과다. 이 경로는 기존 테스트 `test_evidence.py`·`test_configured_scan.py`가 다루며, 4종에 어떻게 대응되는지 정리했다.
+3. **실제 앱**: 수정하지 않은 Memos 0.9.0에 실제 GET 요청을 보낸 기존 검사 결과에서 4종이 어떻게 판정됐는지 확인했다.
 
 ## 판정 입력
 
@@ -38,8 +42,8 @@
 | 7 | 근거 부족: 정책 없음 | policy=None | 보류 | 보류 | 객체의 소유·공개·공유 정책이 확인되지 않음 | `test_missing_policy_does_not_establish_bola` |
 | 8 | 근거 부족: 정책 소유자 다름 | 정책 owner=carol (소유자 계정은 bob) | 보류 | 보류 | 객체의 소유·공개·공유 정책이 확인되지 않음 | `test_policy_owned_by_someone_else_is_hold` |
 | 9 | 근거 부족: 정책 불완전 | 허용 목록에 소유자 bob이 없음 | 보류 | 보류 | 허용 계정 정책이 확인되지 않음 | `test_policy_without_owner_as_reader_is_hold` |
-| 10 | 근거 부족: 다른 계정 응답 오류 | 다른 계정 응답에 `error` (body는 정상) | 보류 | 보류 | 요청 또는 응답 해석 실패로 접근 근거가 충분하지 않음 | `test_response_error_is_hold` |
-| 11 | 근거 부족: 소유자 응답 오류 | 소유자 응답에 `error` (body는 정상) | 보류 | 보류 | 요청 또는 응답 해석 실패로 접근 근거가 충분하지 않음 | `test_owner_side_error_is_hold` |
+| 10 | 근거 부족: 다른 계정 응답 오류 | 다른 계정 응답에 에러 코드 `adapter_transport_error` (body는 정상) | 보류 | 보류 | 요청 또는 응답 해석 실패로 접근 근거가 충분하지 않음 | `test_response_error_is_hold` |
+| 11 | 근거 부족: 소유자 응답 오류 | 소유자 응답에 에러 코드 `adapter_timeout` (body는 정상) | 보류 | 보류 | 요청 또는 응답 해석 실패로 접근 근거가 충분하지 않음 | `test_owner_side_error_is_hold` |
 | 12 | 근거 부족: 소유자 응답 실패 | 소유자 응답 **500** (body는 정상) | 보류 | 보류 | 소유자 계정의 응답 객체가 요청·정책과 일치하지 않음 | `test_owner_non_200_is_hold` |
 | 13 | 근거 부족: 소유자 응답이 다른 객체 | 소유자 응답 id 불일치, 다른 계정 403 | 보류 | 보류 | 소유자 계정의 응답 객체가 요청·정책과 일치하지 않음 | `test_different_owner_object_does_not_establish_normal` |
 | 14 | 근거 부족: 다른 계정 응답이 다른 객체 | 다른 계정 응답 id 불일치 | 보류 | 보류 | 다른 계정의 응답 객체가 요청·정책과 일치하지 않음 | `test_different_returned_object_does_not_establish_bola` |
@@ -49,6 +53,55 @@
 ※ 판정은 맞지만 이유 문구가 공유(shared) 객체를 "비공개"로 표시한다. 아래 한계 3 참고.
 
 → **16개 사례 모두 기대와 실제가 같다.** 근거가 불완전하면 `정상`이나 `BOLA`로 단정하지 않고 보류로 남긴다. 사례 13은 다른 계정이 차단됐더라도 소유자 응답이 요청 객체와 다르면 정상으로 단정하지 않는다는 점을 보여준다.
+
+## 실제 경로에서의 처리 (응답 해석 → 판정)
+
+실제 검사(`scan.py`)에서는 다음 순서로 판정한다.
+
+```
+두 계정의 실제 GET 응답 → evidence.interpret_response(해석) → verdict.judge_read(판정)
+```
+
+해석 단계는 응답에서 요청 객체 하나와 소유자만 남긴다. 확인할 수 없으면 **판정 전에** 고정 에러 코드를 붙이고, 판정 함수는 에러가 있으면 보류한다. 그래서 실제 경로의 근거 부족은 대부분 해석 단계에서 정해진다.
+
+| 해석 단계 결과 | 언제 생기나 | 판정 |
+|---|---|---|
+| `object_missing` | 200 응답(목록 포함)에 요청 객체가 없음 | 보류 |
+| `ambiguous_object` | 같은 ID의 객체가 둘 이상 | 보류 |
+| `response_mapping_failed` | 응답 구조에서 id·소유자를 꺼낼 수 없음(소유자 필드 없음, null·bool·float ID 포함) | 보류 |
+| `adapter_…` / `guard_…` | 통신 실패·시간 초과, 승인·범위·한도 밖 요청 등으로 대상 응답이 없음 | 보류 |
+| 상태 코드 | 다른 계정 403·404는 차단, 401·500은 실패, 소유자 쪽 200 아님도 실패 | 차단 → 정상, 실패 → 보류 |
+
+- **다른 계정이 목록을 200으로 받았는데 요청 객체가 없으면 정상이 아니라 보류다.** 목록은 페이지 나눔·필터로 일부만 올 수 있어 차단의 증거가 아니다(`interpret_response` 설명). 반대로 목록에 요청 객체가 있으면 단건과 같이 판정한다.
+- 판정 함수 단위 표의 사례 15(owner 필드 없음)는 실제 경로에서는 해석 단계에서 `response_mapping_failed`로 먼저 걸린다. 결과는 같은 보류다.
+
+이 경로를 다루는 기존 테스트(로컬 대상에 실제 HTTP 요청을 보내거나 실제 해석 함수를 거친다)와 4종의 대응은 다음과 같다.
+
+| 분류 | 기존 테스트 | 확인 내용 |
+|---|---|---|
+| 공개·정상 공유·공유 대상 아님·정책 없음 | `test_configured_scan` `test_public_shared_and_unknown_policy` | public → 정상, shared 허용 → 정상, shared 미허용 → BOLA, 정책 없음 → 보류 |
+| 비공개 접근(차단)과 실패 구분 | `test_configured_scan` `test_denied_other_is_normal_but_failed_owner_and_401_are_hold` | 다른 계정 403·404 → 정상, 401·500 → 보류, 소유자도 403 → 보류 |
+| 비공개 접근(목록 유출) | `test_configured_scan` `test_list_query_and_missing_paginated_object` | 목록에 요청 객체 있음 → BOLA, 없음·중복 → 보류 |
+| 근거 부족(응답 이상) | `test_configured_scan` `test_invalid_large_or_mismatched_responses_are_hold`, `test_redirect_is_not_followed_even_to_same_origin` | JSON 아님·크기 초과·다른 객체·다른 소유자·owner 없음·리다이렉트 → 보류 |
+| 근거 부족(해석 실패) | `test_evidence` `test_missing_ambiguous_and_unmappable_objects_never_invent_ids` | `object_missing`·`ambiguous_object`·`response_mapping_failed` → 보류 |
+| 근거 부족(통신·경계 실패) | `test_evidence` `test_adapter_and_guard_failures_are_hold_without_a_target_status` | `adapter_…`·`guard_…` 10종 → 보류 |
+| 차단도 근거가 있어야 정상 | `test_evidence` `test_actual_target_denial_requires_confirmed_owner_and_policy` | 403·404여도 소유자 응답이 확인되지 않거나 정책이 없으면 보류 |
+| 정책·응답 소유자 불일치 | `test_evidence` `test_policy_and_response_owner_are_not_inferred_from_each_other` | 응답 소유자가 정책 소유자와 다르면 보류 |
+
+## 실제 앱에서의 처리 (Memos 0.9.0)
+
+수정하지 않은 Memos 0.9.0 일회용 컨테이너에 스캐너가 GET 10회를 보낸 기존 검사 결과다. 출처: [`docs/target-connection/2026-11-02-memos-issue103/`](target-connection/2026-11-02-memos-issue103/README.md)(`report.json`). 계정은 alice=1, bob=2이고, bob의 공개·공유·비공개 메모가 각각 4·5·6이다. 10/30 실행(`docs/target-connection/2026-10-30-memos/`)도 판정이 같다.
+
+| 분류 | 요청 | 정책 | bob / alice | 판정 |
+|---|---|---|---|---|
+| 비공개 접근(유출) | `GET /api/memo?creatorId=2&visibility=PRIVATE` (목록) | private, 허용 [2] | 200 / 200, 목록에 메모 6 | BOLA |
+| 비공개 접근(차단) | `GET /api/memo/6` | private, 허용 [2] | 200 / 403 | 정상 |
+| 공개 | `GET /api/memo/4` | public | 200 / 200 | 정상 |
+| 정상 공유 | `GET /api/memo/5` | shared, 허용 [2, 1] | 200 / 200 | 정상 |
+| 근거 부족 | `GET /api/memo/6` | 정책 생략 | 200 / 403 | 보류 |
+
+- 실제 앱에서도 4종이 기대와 같이 판정됐다. 실제 BOLA는 단건이 아니라 **목록 조회**에서 나왔다.
+- 실제 앱 결과에는 "공유 대상이 아닌 계정(BOLA)"과 해석 단계 보류(`object_missing` 등)가 없다. 이 둘은 위의 판정 함수·실제 경로 테스트로만 확인했다.
 
 ## 실행 방법·결과
 
@@ -77,6 +130,18 @@ test_verdict_is_only_verdict_and_reason ... ok
 
 ----------------------------------------------------------------------
 Ran 16 tests in 0.001s
+
+OK
+```
+
+실제 경로 테스트도 함께 확인했다.
+
+```
+python -m unittest ap_eye.tests.test_evidence ap_eye.tests.test_configured_scan
+```
+
+```
+Ran 35 tests
 
 OK
 ```
@@ -115,9 +180,10 @@ python -m ap_eye.tests.mutate_verdict
 
 ## LLM 설명과 판정의 분리 (완료조건 4)
 
-- **이 브랜치에서 확인한 것:** `judge_read`는 `(판정, 이유)` 두 값만 돌려주고 LLM 텍스트를 받거나 내지 않는다(`test_verdict_is_only_verdict_and_reason`).
-- **#95와 맞춘 것:** LLM 설명은 공통 모델 연결부(`ap_eye/model/analyze_anomaly`)의 `explanation` 필드로 나오며 `verdict` 키가 없다. 한 레코드에 같이 둘 때는 `separate_fields`가 `anomaly` / `ai_explanation` / `verdict`를 다른 키에 담는다. 이 코드는 PR #109(리뷰 중)에 있고 아직 develop에 없어, 이 브랜치에서는 함께 실행해 확인하지 못했다.
-- **남은 확인:** 실제 결과 저장·화면에서 두 필드가 따로 남는지는 통합(#99)에서 확인한다.
+- **판정 함수:** `judge_read`는 `(판정, 이유)` 두 값만 돌려주고 LLM 텍스트를 받거나 내지 않는다(`test_verdict_is_only_verdict_and_reason`).
+- **실제 검사 결과:** Memos 검사 결과(`report.json`)에는 `engine: "deterministic evidence check; no LLM was invoked"`와 `execution.llm_used: false`가 기록되고, 각 판정 항목은 식별 정보(`api_id`·`api_key`·`path`·`record_id`)와 `verdict`·`reason`·`access_policy`·계정별 `evidence`로만 이뤄진다. 판정 기록에 LLM 설명 필드가 없다.
+- **#95와 맞춘 것:** LLM 설명은 공통 모델 연결부(`ap_eye/model/analyze_anomaly`)의 `explanation` 필드로 나오며 `verdict` 키가 없다. 한 레코드에 같이 둘 때는 `separate_fields`가 `anomaly` / `ai_explanation` / `verdict`를 다른 키에 담는다. 이 코드는 PR #109(리뷰 중)에 있어 아직 develop에 없고, 이 브랜치에서 함께 실행해 확인하지는 못했다.
+- **남은 확인:** 판정과 LLM 설명을 한 화면·결과에 같이 저장하는 부분은 통합(#99)에서 확인한다.
 
 ## 범위 밖
 
