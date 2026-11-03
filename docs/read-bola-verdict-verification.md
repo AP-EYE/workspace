@@ -29,6 +29,35 @@
 
 → **기대 = 실제가 모든 사례에서 일치.** 네 분류를 의도대로 처리하며, 특히 근거가 불완전하면 `정상`·`BOLA`로 단정하지 않고 **보류**로 남긴다.
 
+## 실행 방법·결과
+
+```
+cd src
+python -m unittest ap_eye.tests.test_verdict -v
+```
+
+```
+test_denied_access_is_normal ... ok
+test_different_owner_object_does_not_establish_normal ... ok
+test_different_returned_object_does_not_establish_bola ... ok
+test_explicit_public_or_shared_access_is_normal ... ok
+test_missing_policy_does_not_establish_bola ... ok
+test_owner_field_missing_is_hold ... ok
+test_owner_side_error_is_hold ... ok
+test_policy_owner_differs_from_response_owner_is_hold ... ok
+test_private_object_returned_to_other_account_is_bola ... ok
+test_response_error_is_hold ... ok
+test_shared_but_account_not_a_reader_is_bola ... ok
+test_verdict_is_only_verdict_and_reason ... ok
+
+----------------------------------------------------------------------
+Ran 12 tests in 0.001s
+
+OK
+```
+
+기존 6개 + 신규 6개 = **12개 전부 통과.** 즉 위 표의 "실제 판정"이 코드 실행으로 재현된다. (전체 플랫폼 테스트도 271개 통과)
+
 ## 확인된 점 / 한계 (코드 수정 없음)
 
 판정이 틀린 사례는 발견하지 못했다. 다만 다음 두 가지를 기록한다. 둘 다 버그가 아니라 **의도된 보수성·방어 코드**라 별도 수정 이슈는 만들지 않는다.
