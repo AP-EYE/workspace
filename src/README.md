@@ -384,10 +384,31 @@ python -m ap_eye.ops                           # http://127.0.0.1:52180
 - 능동 검사는 admin만 설정 JSON 미리보기와 별도 승인 후 실행한다. #54의 공통 경계를 사용하며 운영 화면에서는 로컬 GET 최대 200회·60초로 제한한다. 인증값은 서버 프로세스의 `AP_EYE_TARGET_` 접두사 환경변수로만 전달한다. 기존 CLI 예제의 인증 환경변수 이름은 운영 화면용으로 변경해야 한다. 미리보기는 10분 유효하고 한 번만 실행할 수 있다. 페이지 조회·새로고침·이상 알림은 검사를 시작하지 않는다
 - 분석·검사 결과와 조치 상태, 입력 반영, 규칙 변경, 검사 시작·완료·실패를 DB와 감사 이력에 남긴다. 결과의 조치 상태는 analyst·admin이 변경한다. 대시보드 건수는 최근 50회 실행 기준이며 입력·실행이 없으면 미실행으로 표시한다
 - 대시보드의 API 트래픽 그래프는 설정한 실제 로그만 읽어 15초마다 갱신한다. 출처와 실제 여부를 확인해 반영한 로그로 전환할 수도 있다. 과거 출처 미확인 입력과 그 분석 결과는 삭제하지 않고 운영 집계에서 제외한다. 실제 입력이 없으면 트래픽 미연결로 표시한다. 시간별 요청량·4xx/5xx, API별 상위 10개 요청량과 구간별 수치를 보여준다. 비로그인 요청도 포함하며, 범위는 최근 관측 시각 기준 1/6/24시간 또는 읽은 로그 전체다. 최대 5000줄·2MB 범위이며 자료가 없는 구간은 0건으로 만들지 않는다. 그래프 조회는 DB 반영·분석·능동 검사를 실행하지 않는다
-- 실제 조직 ML 분석기·Akto·ARTEX·LLM 연결은 없으며 미연결로 표시한다. 기존 합성 모의 분석기를 실제 분석기로 사용하지 않는다. 실환경 탐지율·오경보율은 미측정이다
+- 운영 화면에는 실제 조직 ML 분석기·Akto·ARTEX·LLM이 연결되지 않았으며 미연결로 표시한다. 기존 합성 모의 분석기를 실제 분석기로 사용하지 않는다. 실환경 탐지율·오경보율은 미측정이다
 - FastAPI의 자동 문서(`/docs`, `/openapi.json`)는 로그인 없이 API 목록을 보여주므로 껐다
 - 127.0.0.1에서만 열고 HTTPS가 아니다. 다른 PC에서 접속하려면 TLS를 앞에 두는 일이 먼저다
 - 이전 프로젝트와 다른 점: 외부 CDN·폰트를 쓰지 않는다(데이터를 밖으로 보내지 않는 조직에서도 화면이 뜨게). Jinja2 서버 렌더링과 Tailwind는 아직 안 쓴다
+
+## ScopeWeaver 버전 고정과 네트워크 격리 (#105)
+
+[`scopeweaver_lab/`](scopeweaver_lab/README.md)은 ScopeWeaver v0.9.0의 실행 파일과
+커밋 `a89795a98f9817d9ee50fdb152230ecac397a523`, Python/PostgreSQL/Memos 이미지 digest를
+고정한 임시 로컬 연구 환경이다. Worker는 `network=none`이며 어댑터·DB·모델용 고정 채널만
+사용한다. 대상 쿠키는 AP-EYE 실행 경계 측에 보관하고, 대상 loopback 제한을 유지한다.
+
+```powershell
+# src/에서 실행. 새 출력 경로를 사용한다. Windows WSL 엔진은 --docker-wsl 추가.
+python -B -m scopeweaver_lab.lab check --output .runtime/issue105-run1 --approve-local
+```
+
+실제 ScopeWeaver HTTP/Bash/Python/기록 프록시 경로를 검사하고, #104 어댑터를 통한 Memos
+GET 10회의 근거를 #103 결과와 비교한다. 종료 시 이 실행이 만든 컨테이너·볼륨만 정리한다.
+DB는 제한 역할과 loopback SCRAM 인증을 사용한다. 모델 채널은 `not_prepared` probe이며,
+실제 LLM Worker 도구 선택·호출은 #106에서 검증한다.
+
+[설치·시작·종료 안내](scopeweaver_lab/README.md),
+[통신 경로](../arch/2026-11-02-scopeweaver-isolation.md),
+[검증 기록](../docs/target-connection/2026-11-02-scopeweaver-issue105/README.md).
 
 ## 파일명 규칙
 

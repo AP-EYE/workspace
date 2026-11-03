@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "platform": "linux/amd64",
+  "scopeweaver": {
+    "repository": "https://github.com/cskwork/scopeweaver",
+    "version": "v0.9.0",
+    "commit": "a89795a98f9817d9ee50fdb152230ecac397a523",
+    "archive_url": "https://github.com/cskwork/scopeweaver/releases/download/v0.9.0/scopeweaver-0.9.0-linux-amd64.zip",
+    "archive_bytes": 16422945,
+    "archive_sha256": "c993164f0d882a12194b0abc3f3a520eb77fa91437c3dfee1921a9a8bf509888",
+    "binary_path": "scopeweaver-0.9.0-linux-amd64/scopeweaver",
+    "binary_bytes": 43073662,
+    "binary_sha256": "a9d23cf111bd17d3c32f714a24bf218a8c2d648c4003631900784465dd5f9285"
+  },
+  "images": {
+    "python": "python@sha256:d98cc29d3266e535dd9da1099688d9cb3ca4753813571e071763d17725460962",
+    "postgres": "postgres@sha256:57c72fd2a128e416c7fcc499958864df5301e940bca0a56f58fddf30ffc07777",
+    "memos": "neosmemo/memos@sha256:e603733905dc4d8bf625ac143b8da87f0d5a8c11c8d9d5bc9cebc41b127400f7"
+  },
+  "model": {
+    "status": "not_prepared",
+    "provider": "ollama",
+    "base_url": "http://127.0.0.1:11434",
+    "model": null,
+    "image": null,
+    "weights_sha256": null
+  }
+}
