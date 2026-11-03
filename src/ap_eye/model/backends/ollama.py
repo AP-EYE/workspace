@@ -11,7 +11,12 @@ import json
 import urllib.error
 import urllib.request
 
-from ..connector import ModelUnavailable
+from ..connector import ModelUnavailable, validate_local_endpoint
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, request, response, code, message, headers, new_url):
+        return None
 
 
 class OllamaBackend:
@@ -21,13 +26,15 @@ class OllamaBackend:
                  timeout_seconds: float = 60, temperature: float = 0.2,
                  max_output_tokens: int = 300) -> None:
         self.model = model
-        self.endpoint = endpoint.rstrip("/")
+        self.endpoint = validate_local_endpoint(endpoint)
         self.timeout_seconds = timeout_seconds
         self.temperature = temperature
         self.max_output_tokens = max_output_tokens
         self.name = f"ollama:{model}"
 
     def generate(self, system: str, user: str) -> str:
+        # Validate at the network boundary too, including directly supplied configs.
+        endpoint = validate_local_endpoint(self.endpoint)
         payload = {
             "model": self.model,
             "stream": False,
@@ -36,13 +43,15 @@ class OllamaBackend:
             "options": {"temperature": self.temperature, "num_predict": self.max_output_tokens},
         }
         request = urllib.request.Request(
-            f"{self.endpoint}/api/chat",
+            f"{endpoint}/api/chat",
             data=json.dumps(payload).encode("utf-8"),
             headers={"Content-Type": "application/json"},
             method="POST",
         )
+        # Never inherit environment/system proxies or follow a model-server redirect.
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect())
         try:
-            with urllib.request.urlopen(request, timeout=self.timeout_seconds) as response:
+            with opener.open(request, timeout=self.timeout_seconds) as response:
                 body = json.loads(response.read().decode("utf-8"))
         except (urllib.error.URLError, TimeoutError, OSError) as error:
             raise ModelUnavailable(f"Ollama unreachable at {self.endpoint}: {error}") from error

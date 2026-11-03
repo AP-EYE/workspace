@@ -15,7 +15,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 from typing import Callable, Protocol
-from urllib.parse import urlparse
+from urllib.parse import urlsplit, urlunsplit
 
 from .contract import build_summary, make_result, render_prompt
 
@@ -24,6 +24,24 @@ _CONFIG_PATH = Path(__file__).with_name("config.json")
 #: Only loopback endpoints are allowed, so the summary cannot leave this machine via a misconfigured
 #: address or proxy (데이터 외부 반출 방지). An external backend would be a different `backend` type.
 _LOOPBACK_HOSTS = {"localhost", "127.0.0.1", "::1"}
+
+
+def validate_local_endpoint(endpoint: str) -> str:
+    """Allow only HTTP(S) loopback origins, pinning localhost without DNS."""
+    if (not isinstance(endpoint, str) or not endpoint
+            or any(character.isspace() or ord(character) < 32 or character == "\\" for character in endpoint)):
+        raise ValueError("endpoint must be a local HTTP(S) origin")
+    parsed = urlsplit(endpoint)
+    if (parsed.scheme not in {"http", "https"} or parsed.hostname not in _LOOPBACK_HOSTS
+            or parsed.username is not None or parsed.password is not None
+            or parsed.path not in {"", "/"} or parsed.query or parsed.fragment):
+        raise ValueError("endpoint must be an HTTP(S) loopback origin without credentials, path or query")
+    port = parsed.port
+    if (port is not None and not 1 <= port <= 65535) or parsed.netloc.endswith(":"):
+        raise ValueError("endpoint has an invalid port")
+    host = "[::1]" if parsed.hostname == "::1" else "127.0.0.1"
+    authority = host + (f":{port}" if port is not None else "")
+    return urlunsplit((parsed.scheme, authority, "", "", ""))
 
 
 class ModelUnavailable(Exception):
@@ -48,8 +66,7 @@ def load_config(path: str | Path | None = None) -> dict:
     for key in ("model", "endpoint"):
         if not isinstance(config.get(key), str) or not config[key]:
             raise ValueError(f"config.{key} must be a non-empty string")
-    if urlparse(config["endpoint"]).hostname not in _LOOPBACK_HOSTS:
-        raise ValueError("config.endpoint must be a local loopback address (localhost/127.0.0.1)")
+    validate_local_endpoint(config["endpoint"])
     timeout = config.get("timeout_seconds")
     if not isinstance(timeout, (int, float)) or isinstance(timeout, bool) or timeout <= 0:
         raise ValueError("config.timeout_seconds must be a positive number")
