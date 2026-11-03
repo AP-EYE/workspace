@@ -207,4 +207,4 @@ AP-EYE의 문제 설정은 타당하지만, **“권한표 없이 토큰을 바�
 
 자료별 확인 범위는 [검증 기록](VERIFICATION.md)에 있다. [킥오프 검토](KICKOFF-REVIEW.md)는 원본을 보존하면서 발표 표현을 수정할 근거를 제공한다. 최신 연구는 [최근 연구·공백](RECENT-RESEARCH-GAPS.md), 과거 흐름은 [연대기](LITERATURE-HISTORY.md), 공개 사건은 [사고 원장](INCIDENTS.md)에서 각각 확인할 수 있다.
 
-현재 저장소의 구현 경계는 [아키텍처 문서](../../데모코드/docs/architecture.md)를 기준으로 확인했다. 운영 배포나 외부 대상 공격은 하지 않았다. 기존 로컬 실험 수치를 새로운 독립 평가로 바꾸어 보고하지 않았으며, 제안 가설의 성능은 모두 후속 실험이 필요하다.
+조사 당시 저장소의 구현 경계는 [아키텍처 문서](https://github.com/AP-EYE/workspace/blob/2eb35c49a5d803a28ddb1da28f0dae502e71207a/notes/%EC%96%91%EC%9C%A0%EC%83%81/%EB%8D%B0%EB%AA%A8%EC%BD%94%EB%93%9C/docs/architecture.md)를 기준으로 확인했다. 운영 배포나 외부 대상 공격은 하지 않았다. 기존 로컬 실험 수치를 새로운 독립 평가로 바꾸어 보고하지 않았으며, 제안 가설의 성능은 모두 후속 실험이 필요하다.

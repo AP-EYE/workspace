@@ -223,7 +223,7 @@ AP-EYE가 연구 가치를 주장하려면 이 중 **어느 문제의 어떤 오
 | 명세·관측 가용성 | OpenAPI 누락/오래된 버전, 링크 누락, 응답 누락, 발견되지 않은 경로 | H12–H16, Links2CPN |
 | 외적 타당성 | 합성 개발 사례와 독립 평가 분리; 미관측 앱/스키마/업무 단위 분할 | H08–H10, H16의 평가 범위; AuthProbe의 합성 평가 범위 |
 
-프로젝트의 [현재 구조 문서](../../데모코드/docs/architecture.md)는 로컬 합성 API와 검토된 업무 정책, 요청자–데이터 주체 구별, 실제 응답 증거, `confirmed/allowed/blocked/needs_review` 상태를 설명한다. 이 구조는 위 연구 질문을 실험할 출발점이지만, 운영 서비스 탐지 정확도·사고 예방 효과·학문적 기여가 이미 입증됐다는 증거는 아니다.
+프로젝트의 [조사 당시 구조 문서](https://github.com/AP-EYE/workspace/blob/2eb35c49a5d803a28ddb1da28f0dae502e71207a/notes/%EC%96%91%EC%9C%A0%EC%83%81/%EB%8D%B0%EB%AA%A8%EC%BD%94%EB%93%9C/docs/architecture.md)는 로컬 합성 API와 검토된 업무 정책, 요청자–데이터 주체 구별, 실제 응답 증거, `confirmed/allowed/blocked/needs_review` 상태를 설명한다. 이 구조는 위 연구 질문을 실험할 출발점이지만, 운영 서비스 탐지 정확도·사고 예방 효과·학문적 기여가 이미 입증됐다는 증거는 아니다.
 
 ## 10. 서지 검증 메모
 

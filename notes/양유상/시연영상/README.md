@@ -1,8 +1,8 @@
 # 킥오프 데모 촬영 자료
 
-이 폴더에는 데모 촬영 시 지킬 설명 범위와 근거 문서를 둡니다. **완성 영상은 아직 없습니다.** 촬영 후 MP4와 최종 자막을 이 폴더에 추가하면 됩니다.
+이 폴더에는 예전 킥오프 데모의 촬영 계획과 근거 문서를 보존합니다. **완성 영상은 없습니다. 데모는 2026-11-03 사용 종료로 제거했습니다.**
 
-녹화 전에는 [합성 데모 실행 안내](../데모코드/README.md)에서 서버와 로컬 분류 작업자 상태를 확인합니다.
+당시 [합성 데모 실행 안내](https://github.com/AP-EYE/workspace/blob/2eb35c49a5d803a28ddb1da28f0dae502e71207a/notes/%EC%96%91%EC%9C%A0%EC%83%81/%EB%8D%B0%EB%AA%A8%EC%BD%94%EB%93%9C/README.md)는 Git 이력에서 확인할 수 있습니다. 아래 내용은 당시 촬영 계획입니다.
 
 ## 촬영 시 지킬 설명 범위
 
@@ -15,6 +15,6 @@
 ## 근거 문서
 
 - [기본 데모 해석 및 구현 범위](../데모-해석-상세.md)
-- [저장 로그 사후 조사 절차](../데모코드/docs/incident-demo.md)
-- [한국어 분류 실험 결과와 한계](../데모코드/docs/korean-jev-results.md)
-- [한국어 분류 실험 절차](../데모코드/docs/korean-jev-demo.md)
+- [저장 로그 사후 조사 절차](https://github.com/AP-EYE/workspace/blob/2eb35c49a5d803a28ddb1da28f0dae502e71207a/notes/%EC%96%91%EC%9C%A0%EC%83%81/%EB%8D%B0%EB%AA%A8%EC%BD%94%EB%93%9C/docs/incident-demo.md)
+- [한국어 분류 실험 결과와 한계](https://github.com/AP-EYE/workspace/blob/2eb35c49a5d803a28ddb1da28f0dae502e71207a/notes/%EC%96%91%EC%9C%A0%EC%83%81/%EB%8D%B0%EB%AA%A8%EC%BD%94%EB%93%9C/docs/korean-jev-results.md)
+- [한국어 분류 실험 절차](https://github.com/AP-EYE/workspace/blob/2eb35c49a5d803a28ddb1da28f0dae502e71207a/notes/%EC%96%91%EC%9C%A0%EC%83%81/%EB%8D%B0%EB%AA%A8%EC%BD%94%EB%93%9C/docs/korean-jev-demo.md)
