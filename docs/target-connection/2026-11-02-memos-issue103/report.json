@@ -1,0 +1,224 @@
+{
+  "mode": "configured_scan",
+  "run_enabled": false,
+  "generated_at": "2026-11-01T18:31:35.522365+00:00",
+  "input": {
+    "target": "memos-090-local"
+  },
+  "inventory": [
+    {
+      "api_id": "GET /api/memo",
+      "observed": false
+    },
+    {
+      "api_id": "GET /api/memo/{id}",
+      "observed": false
+    }
+  ],
+  "anomaly": null,
+  "analyzers": [],
+  "active_scan": {
+    "api_id": "configured read APIs",
+    "target": "memos-090-local",
+    "authorized_scope": "대상: http://127.0.0.1:49680; 허용 API: GET /api/memo, GET /api/memo/{id}, GET /api/memo/{id}; 계정: bob, alice; 한도: GET 최대 10회, 60초",
+    "scope_lines": [
+      "대상: http://127.0.0.1:49680",
+      "허용 API: GET /api/memo, GET /api/memo/{id}, GET /api/memo/{id}",
+      "계정: bob, alice",
+      "한도: GET 최대 10회, 60초"
+    ],
+    "requests_sent": 10,
+    "engine": "deterministic evidence check; no LLM was invoked",
+    "findings": [
+      {
+        "api_id": "GET /api/memo",
+        "api_key": "private-list",
+        "path": "/api/memo?creatorId=2&visibility=PRIVATE",
+        "record_id": 6,
+        "reason": "비공개 bob 소유 객체를 허용되지 않은 alice도 조회함",
+        "access_policy": {
+          "owner": "2",
+          "visibility": "private",
+          "allowed_readers": [
+            "2"
+          ]
+        },
+        "verdict": "BOLA",
+        "evidence": [
+          {
+            "account": "bob",
+            "status": 200,
+            "record_id": 6,
+            "owner": "2",
+            "error": null
+          },
+          {
+            "account": "alice",
+            "status": 200,
+            "record_id": 6,
+            "owner": "2",
+            "error": null
+          }
+        ]
+      },
+      {
+        "api_id": "GET /api/memo/{id}",
+        "api_key": "detail",
+        "path": "/api/memo/6",
+        "record_id": 6,
+        "reason": "소유자는 조회하고 다른 계정의 조회는 차단됨",
+        "access_policy": {
+          "owner": "2",
+          "visibility": "private",
+          "allowed_readers": [
+            "2"
+          ]
+        },
+        "verdict": "정상",
+        "evidence": [
+          {
+            "account": "bob",
+            "status": 200,
+            "record_id": 6,
+            "owner": "2",
+            "error": null
+          },
+          {
+            "account": "alice",
+            "status": 403,
+            "record_id": null,
+            "owner": null,
+            "error": null
+          }
+        ]
+      },
+      {
+        "api_id": "GET /api/memo/{id}",
+        "api_key": "detail",
+        "path": "/api/memo/4",
+        "record_id": 4,
+        "reason": "공개·공유 정책에서 alice의 조회를 허용함",
+        "access_policy": {
+          "owner": "2",
+          "visibility": "public",
+          "allowed_readers": [
+            "2"
+          ]
+        },
+        "verdict": "정상",
+        "evidence": [
+          {
+            "account": "bob",
+            "status": 200,
+            "record_id": 4,
+            "owner": "2",
+            "error": null
+          },
+          {
+            "account": "alice",
+            "status": 200,
+            "record_id": 4,
+            "owner": "2",
+            "error": null
+          }
+        ]
+      },
+      {
+        "api_id": "GET /api/memo/{id}",
+        "api_key": "detail",
+        "path": "/api/memo/5",
+        "record_id": 5,
+        "reason": "공개·공유 정책에서 alice의 조회를 허용함",
+        "access_policy": {
+          "owner": "2",
+          "visibility": "shared",
+          "allowed_readers": [
+            "2",
+            "1"
+          ]
+        },
+        "verdict": "정상",
+        "evidence": [
+          {
+            "account": "bob",
+            "status": 200,
+            "record_id": 5,
+            "owner": "2",
+            "error": null
+          },
+          {
+            "account": "alice",
+            "status": 200,
+            "record_id": 5,
+            "owner": "2",
+            "error": null
+          }
+        ]
+      },
+      {
+        "api_id": "GET /api/memo/{id}",
+        "api_key": "unknown-policy",
+        "path": "/api/memo/6",
+        "record_id": 6,
+        "reason": "객체의 소유·공개·공유 정책이 확인되지 않음",
+        "access_policy": null,
+        "verdict": "보류",
+        "evidence": [
+          {
+            "account": "bob",
+            "status": 200,
+            "record_id": 6,
+            "owner": "2",
+            "error": null
+          },
+          {
+            "account": "alice",
+            "status": 403,
+            "record_id": null,
+            "owner": null,
+            "error": null
+          }
+        ]
+      }
+    ],
+    "execution": {
+      "evidence_version": 1,
+      "scanner": "configured",
+      "adapter_version": null,
+      "llm_used": false
+    }
+  },
+  "flow": [
+    {
+      "stage": 1,
+      "name": "대상 설정",
+      "api_id": "configured read APIs"
+    },
+    {
+      "stage": 2,
+      "name": "허용 범위",
+      "api_id": "configured read APIs"
+    },
+    {
+      "stage": 3,
+      "name": "계정별 요청",
+      "api_id": "configured read APIs"
+    },
+    {
+      "stage": 4,
+      "name": "판정",
+      "api_id": "configured read APIs"
+    },
+    {
+      "stage": 5,
+      "name": "근거·보고서",
+      "api_id": "configured read APIs"
+    }
+  ],
+  "limitations": [
+    "local test target only",
+    "operator-provided identity and access policy",
+    "no traffic collection or anomaly analysis",
+    "no LLM invocation"
+  ]
+}

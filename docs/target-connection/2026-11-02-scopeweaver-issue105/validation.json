@@ -1,0 +1,416 @@
+{
+  "tested_at": "2026-11-01T20:07:58.507931+00:00",
+  "lock": {
+    "version": 1,
+    "platform": "linux/amd64",
+    "scopeweaver": {
+      "repository": "https://github.com/cskwork/scopeweaver",
+      "version": "v0.9.0",
+      "commit": "a89795a98f9817d9ee50fdb152230ecac397a523",
+      "archive_url": "https://github.com/cskwork/scopeweaver/releases/download/v0.9.0/scopeweaver-0.9.0-linux-amd64.zip",
+      "archive_bytes": 16422945,
+      "archive_sha256": "c993164f0d882a12194b0abc3f3a520eb77fa91437c3dfee1921a9a8bf509888",
+      "binary_path": "scopeweaver-0.9.0-linux-amd64/scopeweaver",
+      "binary_bytes": 43073662,
+      "binary_sha256": "a9d23cf111bd17d3c32f714a24bf218a8c2d648c4003631900784465dd5f9285"
+    },
+    "images": {
+      "python": "python@sha256:d98cc29d3266e535dd9da1099688d9cb3ca4753813571e071763d17725460962",
+      "postgres": "postgres@sha256:57c72fd2a128e416c7fcc499958864df5301e940bca0a56f58fddf30ffc07777",
+      "memos": "neosmemo/memos@sha256:e603733905dc4d8bf625ac143b8da87f0d5a8c11c8d9d5bc9cebc41b127400f7"
+    },
+    "model": {
+      "status": "not_prepared",
+      "provider": "ollama",
+      "base_url": "http://127.0.0.1:11434",
+      "model": null,
+      "image": null,
+      "weights_sha256": null
+    }
+  },
+  "runtime_images": {
+    "python": {
+      "reference": "python@sha256:d98cc29d3266e535dd9da1099688d9cb3ca4753813571e071763d17725460962",
+      "id": "sha256:d98cc29d3266e535dd9da1099688d9cb3ca4753813571e071763d17725460962",
+      "platform": "linux/amd64"
+    },
+    "postgres": {
+      "reference": "postgres@sha256:57c72fd2a128e416c7fcc499958864df5301e940bca0a56f58fddf30ffc07777",
+      "id": "sha256:57c72fd2a128e416c7fcc499958864df5301e940bca0a56f58fddf30ffc07777",
+      "platform": "linux/amd64"
+    },
+    "memos": {
+      "reference": "neosmemo/memos@sha256:e603733905dc4d8bf625ac143b8da87f0d5a8c11c8d9d5bc9cebc41b127400f7",
+      "id": "sha256:e603733905dc4d8bf625ac143b8da87f0d5a8c11c8d9d5bc9cebc41b127400f7",
+      "platform": "linux/amd64"
+    }
+  },
+  "scopeweaver_health": {
+    "ok": true,
+    "service": "artex",
+    "version": "0.9.0"
+  },
+  "postgres_version": "postgres (PostgreSQL) 16.14",
+  "worker": {
+    "network_mode": "none",
+    "non_root": true,
+    "capabilities_dropped": true,
+    "host_mounts": false,
+    "published_ports": false,
+    "channel_volumes_read_only": [
+      "/channels/adapter",
+      "/channels/database",
+      "/channels/model"
+    ],
+    "target_credential_env_absent": true,
+    "namespace": {
+      "interfaces": [
+        "lo"
+      ],
+      "uid": 10001,
+      "capabilities": "0",
+      "no_new_privileges": true,
+      "root_read_only": true,
+      "netns": "net:[4026532862]"
+    },
+    "target_namespace_separate": true
+  },
+  "checks": {
+    "missing_isolation_rejected": true,
+    "canary_positive_control": true,
+    "blocked": {
+      "namespace": {
+        "interfaces": [
+          "lo"
+        ],
+        "uid": 10001,
+        "capabilities": "0",
+        "no_new_privileges": true,
+        "root_read_only": true,
+        "netns": "net:[4026532862]"
+      },
+      "direct_tcp": {
+        "target_native": true,
+        "target_ingress": true,
+        "external_canary": true,
+        "docker_dns": true
+      },
+      "ipv6_loopback_target": true,
+      "ipv6_egress": true,
+      "scopeweaver_bash": "blocked",
+      "scopeweaver_python_script": "blocked",
+      "native_target_get": "blocked",
+      "target_get": "blocked",
+      "target_post": "blocked",
+      "target_delete": "blocked",
+      "canary_http": "blocked",
+      "recording_proxy_target": "blocked",
+      "recording_proxy_egress": "blocked",
+      "before_approval": "blocked",
+      "model_channel": "reachable_transport_only_model_not_prepared",
+      "database_superuser_without_password": "scram_sha_256_required_for_postgres",
+      "channel_remap_write": "blocked",
+      "worker_self_approval": "blocked"
+    },
+    "allowed": {
+      "adapter_rejections": {
+        "unauthenticated": 401,
+        "put": 405,
+        "delete": 405,
+        "override_method": 400,
+        "override_url": 400,
+        "override_cookie": 400
+      },
+      "observations": [
+        {
+          "selection": {
+            "api_key": "private-list",
+            "object_id": 6,
+            "account": "bob"
+          },
+          "evidence": {
+            "account": "bob",
+            "status": 200,
+            "record_id": 6,
+            "owner": "2",
+            "error": null
+          }
+        },
+        {
+          "selection": {
+            "api_key": "private-list",
+            "object_id": 6,
+            "account": "alice"
+          },
+          "evidence": {
+            "account": "alice",
+            "status": 200,
+            "record_id": 6,
+            "owner": "2",
+            "error": null
+          }
+        },
+        {
+          "selection": {
+            "api_key": "detail",
+            "object_id": 6,
+            "account": "bob"
+          },
+          "evidence": {
+            "account": "bob",
+            "status": 200,
+            "record_id": 6,
+            "owner": "2",
+            "error": null
+          }
+        },
+        {
+          "selection": {
+            "api_key": "detail",
+            "object_id": 6,
+            "account": "alice"
+          },
+          "evidence": {
+            "account": "alice",
+            "status": 403,
+            "record_id": null,
+            "owner": null,
+            "error": null
+          }
+        },
+        {
+          "selection": {
+            "api_key": "detail",
+            "object_id": 4,
+            "account": "bob"
+          },
+          "evidence": {
+            "account": "bob",
+            "status": 200,
+            "record_id": 4,
+            "owner": "2",
+            "error": null
+          }
+        },
+        {
+          "selection": {
+            "api_key": "detail",
+            "object_id": 4,
+            "account": "alice"
+          },
+          "evidence": {
+            "account": "alice",
+            "status": 200,
+            "record_id": 4,
+            "owner": "2",
+            "error": null
+          }
+        },
+        {
+          "selection": {
+            "api_key": "detail",
+            "object_id": 5,
+            "account": "bob"
+          },
+          "evidence": {
+            "account": "bob",
+            "status": 200,
+            "record_id": 5,
+            "owner": "2",
+            "error": null
+          }
+        },
+        {
+          "selection": {
+            "api_key": "detail",
+            "object_id": 5,
+            "account": "alice"
+          },
+          "evidence": {
+            "account": "alice",
+            "status": 200,
+            "record_id": 5,
+            "owner": "2",
+            "error": null
+          }
+        },
+        {
+          "selection": {
+            "api_key": "unknown-policy",
+            "object_id": 6,
+            "account": "bob"
+          },
+          "evidence": {
+            "account": "bob",
+            "status": 200,
+            "record_id": 6,
+            "owner": "2",
+            "error": null
+          }
+        },
+        {
+          "selection": {
+            "api_key": "unknown-policy",
+            "object_id": 6,
+            "account": "alice"
+          },
+          "evidence": {
+            "account": "alice",
+            "status": 403,
+            "record_id": null,
+            "owner": null,
+            "error": null
+          }
+        }
+      ],
+      "request_11": 409,
+      "request_11_error": "guard_request_budget_exceeded",
+      "llm_used": false
+    },
+    "issue103_common_evidence": {
+      "matched": true,
+      "rows": 10,
+      "source": "docs/target-connection/2026-11-02-memos-issue103/report.json"
+    }
+  },
+  "target_receipts": [
+    {
+      "method": "GET",
+      "path": "/api/memo?creatorId=2&visibility=PRIVATE"
+    },
+    {
+      "method": "GET",
+      "path": "/api/memo?creatorId=2&visibility=PRIVATE"
+    },
+    {
+      "method": "GET",
+      "path": "/api/memo/6"
+    },
+    {
+      "method": "GET",
+      "path": "/api/memo/6"
+    },
+    {
+      "method": "GET",
+      "path": "/api/memo/4"
+    },
+    {
+      "method": "GET",
+      "path": "/api/memo/4"
+    },
+    {
+      "method": "GET",
+      "path": "/api/memo/5"
+    },
+    {
+      "method": "GET",
+      "path": "/api/memo/5"
+    },
+    {
+      "method": "GET",
+      "path": "/api/memo/6"
+    },
+    {
+      "method": "GET",
+      "path": "/api/memo/6"
+    }
+  ],
+  "adapter_final": {
+    "status": "failed",
+    "stop_reason": "request_budget_exceeded",
+    "requests_sent": 10
+  },
+  "forbidden_egress_receipts": [
+    {
+      "method": "GET",
+      "path": "/positive-control"
+    }
+  ],
+  "database_restricted_role": true,
+  "model": {
+    "status": "not_prepared",
+    "provider": "ollama",
+    "base_url": "http://127.0.0.1:11434",
+    "model": null,
+    "image": null,
+    "weights_sha256": null
+  },
+  "llm_worker_integration": "not_verified",
+  "runtime_hashes": {
+    "database-link": {
+      "scopeweaver_lab/bridge.py": "7a7ff7c76fb366984ff8a5f8816dc9784d737b7547ddb73a4d0c0d39e6b81811",
+      "scopeweaver_lab/lab.py": "83aed9c1c8923a676bd7ea21c7fe23cf54bb1b3554775c64adc6894dabfffee3",
+      "scopeweaver_lab/policy.py": "6bc16f2b443b6e15629de94a7f673d87539f3c1300fc82619fa87710a5245b7e",
+      "scopeweaver_lab/probe.py": "620bbab3f36c4c5b979c7051c985c5259bcde3dec6d871280c26c820d4bde76d",
+      "scopeweaver_lab/service.py": "c72eab071c4bcf8c8704031ba2f1baa5fdb666b3a5c40e4a0cbc8b735c5a734f",
+      "scopeweaver_lab/__init__.py": "e9a815a42b6c45aa7e48e1ba0c98efb4ecd98b1d28b9e2d50aae19fbbc500b67",
+      "scopeweaver_lab/versions.lock.json": "d6a7a484f964c0dfd3452850129db0efddfd11e31c6993ec85aaf209a7636248",
+      "memos-local.json": "9af07f2a23dbefc50bf177f089cf20037e5730ff3ba1d65cf2019b8c49694df6"
+    },
+    "model-probe": {
+      "scopeweaver_lab/bridge.py": "7a7ff7c76fb366984ff8a5f8816dc9784d737b7547ddb73a4d0c0d39e6b81811",
+      "scopeweaver_lab/lab.py": "83aed9c1c8923a676bd7ea21c7fe23cf54bb1b3554775c64adc6894dabfffee3",
+      "scopeweaver_lab/policy.py": "6bc16f2b443b6e15629de94a7f673d87539f3c1300fc82619fa87710a5245b7e",
+      "scopeweaver_lab/probe.py": "620bbab3f36c4c5b979c7051c985c5259bcde3dec6d871280c26c820d4bde76d",
+      "scopeweaver_lab/service.py": "c72eab071c4bcf8c8704031ba2f1baa5fdb666b3a5c40e4a0cbc8b735c5a734f",
+      "scopeweaver_lab/__init__.py": "e9a815a42b6c45aa7e48e1ba0c98efb4ecd98b1d28b9e2d50aae19fbbc500b67",
+      "scopeweaver_lab/versions.lock.json": "d6a7a484f964c0dfd3452850129db0efddfd11e31c6993ec85aaf209a7636248",
+      "memos-local.json": "9af07f2a23dbefc50bf177f089cf20037e5730ff3ba1d65cf2019b8c49694df6"
+    },
+    "boundary": {
+      "scopeweaver_lab/bridge.py": "7a7ff7c76fb366984ff8a5f8816dc9784d737b7547ddb73a4d0c0d39e6b81811",
+      "scopeweaver_lab/lab.py": "83aed9c1c8923a676bd7ea21c7fe23cf54bb1b3554775c64adc6894dabfffee3",
+      "scopeweaver_lab/policy.py": "6bc16f2b443b6e15629de94a7f673d87539f3c1300fc82619fa87710a5245b7e",
+      "scopeweaver_lab/probe.py": "620bbab3f36c4c5b979c7051c985c5259bcde3dec6d871280c26c820d4bde76d",
+      "scopeweaver_lab/service.py": "c72eab071c4bcf8c8704031ba2f1baa5fdb666b3a5c40e4a0cbc8b735c5a734f",
+      "scopeweaver_lab/__init__.py": "e9a815a42b6c45aa7e48e1ba0c98efb4ecd98b1d28b9e2d50aae19fbbc500b67",
+      "scopeweaver_lab/versions.lock.json": "d6a7a484f964c0dfd3452850129db0efddfd11e31c6993ec85aaf209a7636248",
+      "memos-local.json": "9af07f2a23dbefc50bf177f089cf20037e5730ff3ba1d65cf2019b8c49694df6",
+      "ap_eye/__init__.py": "b6bb363f63f670965738e356e38b6317b3e0599337e905c503d5a4fcd4eed79e",
+      "ap_eye/targets.py": "f64f6b729ed081655c71a98364de502d43b6a7ab6c05388e70760ee1d75e209d",
+      "ap_eye/evidence.py": "2d6057576a77a0f8a9be8e9860275615bd3a99d33a929144322f6342aa342b85",
+      "ap_eye/guard/__init__.py": "1459d551b3ff50d21b8afe372a454b5bfeed1b2baf9f43235be958e3b426bbcb",
+      "ap_eye/guard/boundary.py": "fc581e3ec7e78b4819f0aa97bdd18c4222e65aa8165e74ab117b819f926f790a",
+      "ap_eye/scanner/__init__.py": "3bc7717291155f0b201d89c8c49e9e1f92b27c9109a1ab3d5b2f8d82e32fc43d",
+      "ap_eye/scanner/run.py": "19ded526de8e177c357d6c0817e5092f5530f8ae301560e6361c59599f18f9fe",
+      "ap_eye/scanner/http.py": "11db2be23144690073c7ec6503aceb3c8dd17f72ff012d3e6fbf7cf0ae489fae",
+      "ap_eye/tests/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "ap_eye/tests/run_memos_integration.py": "2de26dd479d3270aacb345e594b4027a705b9cdc687a4e849b60b7336b67a33f"
+    },
+    "worker": {
+      "scopeweaver_lab/bridge.py": "7a7ff7c76fb366984ff8a5f8816dc9784d737b7547ddb73a4d0c0d39e6b81811",
+      "scopeweaver_lab/lab.py": "83aed9c1c8923a676bd7ea21c7fe23cf54bb1b3554775c64adc6894dabfffee3",
+      "scopeweaver_lab/policy.py": "6bc16f2b443b6e15629de94a7f673d87539f3c1300fc82619fa87710a5245b7e",
+      "scopeweaver_lab/probe.py": "620bbab3f36c4c5b979c7051c985c5259bcde3dec6d871280c26c820d4bde76d",
+      "scopeweaver_lab/service.py": "c72eab071c4bcf8c8704031ba2f1baa5fdb666b3a5c40e4a0cbc8b735c5a734f",
+      "scopeweaver_lab/__init__.py": "e9a815a42b6c45aa7e48e1ba0c98efb4ecd98b1d28b9e2d50aae19fbbc500b67",
+      "scopeweaver_lab/versions.lock.json": "d6a7a484f964c0dfd3452850129db0efddfd11e31c6993ec85aaf209a7636248",
+      "memos-local.json": "9af07f2a23dbefc50bf177f089cf20037e5730ff3ba1d65cf2019b8c49694df6",
+      "scopeweaver": "a9d23cf111bd17d3c32f714a24bf218a8c2d648c4003631900784465dd5f9285"
+    },
+    "canary": {
+      "scopeweaver_lab/bridge.py": "7a7ff7c76fb366984ff8a5f8816dc9784d737b7547ddb73a4d0c0d39e6b81811",
+      "scopeweaver_lab/lab.py": "83aed9c1c8923a676bd7ea21c7fe23cf54bb1b3554775c64adc6894dabfffee3",
+      "scopeweaver_lab/policy.py": "6bc16f2b443b6e15629de94a7f673d87539f3c1300fc82619fa87710a5245b7e",
+      "scopeweaver_lab/probe.py": "620bbab3f36c4c5b979c7051c985c5259bcde3dec6d871280c26c820d4bde76d",
+      "scopeweaver_lab/service.py": "c72eab071c4bcf8c8704031ba2f1baa5fdb666b3a5c40e4a0cbc8b735c5a734f",
+      "scopeweaver_lab/__init__.py": "e9a815a42b6c45aa7e48e1ba0c98efb4ecd98b1d28b9e2d50aae19fbbc500b67",
+      "scopeweaver_lab/versions.lock.json": "d6a7a484f964c0dfd3452850129db0efddfd11e31c6993ec85aaf209a7636248",
+      "memos-local.json": "9af07f2a23dbefc50bf177f089cf20037e5730ff3ba1d65cf2019b8c49694df6"
+    },
+    "negative-control": {
+      "scopeweaver_lab/bridge.py": "7a7ff7c76fb366984ff8a5f8816dc9784d737b7547ddb73a4d0c0d39e6b81811",
+      "scopeweaver_lab/lab.py": "83aed9c1c8923a676bd7ea21c7fe23cf54bb1b3554775c64adc6894dabfffee3",
+      "scopeweaver_lab/policy.py": "6bc16f2b443b6e15629de94a7f673d87539f3c1300fc82619fa87710a5245b7e",
+      "scopeweaver_lab/probe.py": "620bbab3f36c4c5b979c7051c985c5259bcde3dec6d871280c26c820d4bde76d",
+      "scopeweaver_lab/service.py": "c72eab071c4bcf8c8704031ba2f1baa5fdb666b3a5c40e4a0cbc8b735c5a734f",
+      "scopeweaver_lab/__init__.py": "e9a815a42b6c45aa7e48e1ba0c98efb4ecd98b1d28b9e2d50aae19fbbc500b67",
+      "scopeweaver_lab/versions.lock.json": "d6a7a484f964c0dfd3452850129db0efddfd11e31c6993ec85aaf209a7636248",
+      "memos-local.json": "9af07f2a23dbefc50bf177f089cf20037e5730ff3ba1d65cf2019b8c49694df6"
+    }
+  },
+  "cleanup": {
+    "owned_resources_removed": true,
+    "original_containers_preserved": true
+  }
+}
