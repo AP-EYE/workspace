@@ -29,6 +29,12 @@ src/ap_eye/                   플랫폼 코드 (개발)
     boundary.py               요청 직전 허용 범위·계정·한도 확인 (ScanBoundary)
   verdict/                    판정: AP-EYE가 직접 판정
     read_bola.py              읽기 BOLA 정상·보류·BOLA (judge_read)
+  model/                      공통 모델 연결부 (#95): 이상 징후 → LLM 상세 설명
+    contract.py               전송 요약(데이터 범위 강제)·결과 형식·설명/판정 분리
+    connector.py              백엔드 선택·호출, 실패 시 "분석 불가" (analyze_anomaly)
+    backends/ollama.py        로컬 Ollama 백엔드 (stdlib urllib)
+    config.json               백엔드·모델·엔드포인트·전송 범위 설정
+    README.md                 모델 연결부 매뉴얼
   scanner/                    승인된 GET 어댑터·HTTP/CLI (#104), 외부 스캐너 연결부
   targets.py                  비밀값 없는 로컬 대상 설정 검증
   evidence.py                 응답 해석·계정별 공개 근거·실패 코드 공통 계약 (#103)
@@ -356,6 +362,40 @@ result = record_traffic(conn, events)   # 명세는 import_spec(#68)으로 먼�
 - 서버 API: `GET /api/inventory`(목록과 이력), `POST /api/inventory/annotate`(운영자 입력). 쓰기는 `Content-Type: application/json`만 받는다. 다른 사이트가 사용자의 브라우저로 JSON을 보내려면 CORS 사전 요청이 필요한데, 이 서버는 답하지 않으므로 막힌다
 - 데모 명세에 호출되지 않는 `GET /api/records`를 넣어 `명세에만 있음`을 볼 수 있게 했다
 - 운영자 입력의 변경 이력(누가 언제 바꿨는지)은 아직 남기지 않는다
+
+## 모델 연결부 (#95)
+
+이상 징후가 뜬 구간을 모델에게 **말로 설명**하게 한다. 설명은 보조 자료일 뿐이고 **BOLA 판정이 아니다**. 판정은 `verdict/read_bola.py`가 요청 근거로 따로 한다. 매뉴얼은 [`ap_eye/model/README.md`](ap_eye/model/README.md), 로컬 환경 셋팅·명령어·모델 비교는 [`../docs/model-local-setup.md`](../docs/model-local-setup.md).
+
+- **쓰는 법:** `analyze_anomaly(anomaly)` 하나. `anomaly`는 `behavior_rules.evaluate`의 결과(또는 파이프라인 `anomaly` dict)다. 네트워크 예외를 던지지 않고 항상 결과 dict를 돌려준다.
+
+```python
+from ap_eye.model import analyze_anomaly, separate_fields
+explanation = analyze_anomaly(anomaly)          # 기본 백엔드 = 로컬 Ollama
+record = separate_fields(anomaly, explanation, verdict)  # 설명과 판정을 다른 필드로 저장
+```
+
+- **입력(모델로 보내는 범위):** `config.json`의 `data_scope: "summary"`가 기본이자 유일값. 보내는 건 **허용 목록으로 다시 만든 요약뿐**이다. 코드가 요약을 새로 구성하므로, 호출자가 더 많은 필드를 넘겨도 그 값은 모델에 닿지 않는다.
+
+| 보내는 것 | 안 보내는 것 |
+|---|---|
+| `api_id`(메서드+경로 템플릿), 구간 길이, 발동한 규칙 이름, 규칙별 **관측값·기준값(유한 숫자만)** | 요청·응답 본문, 인증값·토큰·헤더, 원시 객체 ID, `actor` 등 그 밖의 모든 필드 |
+
+- **출력(결과 형식):**
+
+| 키 | 내용 |
+|---|---|
+| `status` | `ok` / `unavailable`(모델 미연결·연결 실패·시간 초과·설정 오류) / `error`(입력 오류·빈 응답·잘린 응답) / `skipped`(1차 자료 부족·이상 아님이라 설명 생략) |
+| `explanation` | LLM 의심 설명 문자열. `status`가 `ok`일 때만 값이 있고 그 외에는 `null` |
+| `model` | 사용한 모델 이름 (예: `ollama:exaone3.5:2.4b`) |
+| `sent` | 실제로 보낸 요약(감사용). 위 "보내는 것"만 들어 있다 |
+| `error` | `status`가 `ok`가 아닐 때 사유 |
+| `meaning` | 항상 `"LLM 보조 설명이며 BOLA 판정이 아님"` |
+
+- **설명 ≠ 판정:** 결과에는 `verdict` 키가 없다. 한 레코드에 같이 둘 때는 `separate_fields`로 `anomaly` / `ai_explanation` / `verdict`를 **다른 키**에 담는다.
+- **로컬 전용·전송 제한:** `endpoint`는 루프백(`localhost`/`127.0.0.1`)만 허용해 데이터가 원격으로 못 나간다. `api_id`는 메서드+경로만 보내고 쿼리스트링(`?token=...`)은 떼며, 규칙·지표 이름은 안전한 식별자만 보낸다.
+- **모델을 못 써도 동작:** 백엔드 구성 실패·연결 실패·시간 초과·**설정 오류**는 예외가 아니라 `unavailable` 결과로, **잘린(중간에 끊긴) 응답**은 `error`로 내려온다(`explanation=null`). 1차 분석과 능동 검사는 그대로 진행된다. **1차가 자료 부족이거나 이상이 아니면 모델을 부르지 않고 `skipped`** 로 남긴다. 회귀 테스트 `ap_eye/tests/test_model_connector.py`가 네트워크 없이 이 경로들을 고정한다.
+- **백엔드 교체:** 지금은 로컬 Ollama 1종. 무료 외부 API 등 다른 백엔드는 `backends/`에 추가하고 `config.json`의 `backend`만 바꾸면 되며, 호출자(`analyze_anomaly`)는 바뀌지 않는다. 외부 전송 백엔드는 데이터 외부 반출 제약을 먼저 확인한다.
 
 ## 운영 화면 (#80, 1단계: 틀과 로그인)
 

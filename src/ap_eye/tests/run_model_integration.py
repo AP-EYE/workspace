@@ -1,0 +1,45 @@
+"""Manual check (#95): run the model connector against a real local Ollama.
+
+Not a unit test — it needs Ollama running and the configured model pulled. The unit tests
+(``test_model_connector``) cover behaviour without a network. Run from ``src``:
+
+    python -m ap_eye.tests.run_model_integration
+
+It feeds one synthetic anomaly summary and prints the connector result. If Ollama is down the
+connector returns status ``unavailable`` (not an exception), which is the intended degraded path.
+"""
+
+import json
+
+from ap_eye.model import analyze_anomaly, load_config
+
+ANOMALY = {
+    "api_id": "GET /api/records/{id}", "duration_seconds": 300, "alert": True,
+    "signals": {
+        "many_objects": {"matched": True,
+                         "observed": {"distinct_ids": 20, "distinct_ratio": 1.0},
+                         "limits": {"distinct_ids_high": 6, "distinct_ratio_high": 0.4}},
+        "denials": {"matched": True,
+                    "observed": {"distinct_ids": 20, "error_ratio": 0.25},
+                    "limits": {"distinct_ids_high": 6, "error_ratio_high": 0.1}},
+    },
+}
+
+
+def main() -> None:
+    config = load_config()
+    print(f"backend={config['backend']} model={config['model']} endpoint={config['endpoint']}")
+    result = analyze_anomaly(ANOMALY, config=config)
+    print("sent (data scope = summary only):")
+    print(json.dumps(result["sent"], ensure_ascii=False, indent=2))
+    print(f"\nstatus: {result['status']}  model: {result['model']}")
+    print(f"meaning: {result['meaning']}")
+    if result["status"] == "ok":
+        print("\nexplanation (LLM 의심 설명, 판정 아님):")
+        print(result["explanation"])
+    else:
+        print(f"error: {result['error']}")
+
+
+if __name__ == "__main__":
+    main()
