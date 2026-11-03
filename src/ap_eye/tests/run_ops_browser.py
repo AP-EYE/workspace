@@ -76,7 +76,7 @@ def main():
                     raise RuntimeError('Browser test server did not start')
                 time.sleep(.05)
             with sync_playwright() as p:
-                browser = p.chromium.launch()
+                browser = p.chromium.launch(channel='chrome', headless=True)
 
                 def session(username):
                     context = browser.new_context(viewport={'width': 1920, 'height': 1080})
@@ -89,14 +89,20 @@ def main():
                 context, page = session('root')
                 page.goto(base + '/analyzers')
                 expect(page.locator('#ops-replay')).to_be_visible()
-                page.locator('#ops-replay [name=group]').select_option('0')
-                page.locator('#ops-replay [name=normal]').fill('\n'.join(replay['normal_starts']))
-                page.locator('#ops-replay [name=observed]').fill(replay['observed_start'])
-                page.locator('#ops-replay [type=submit]').click()
-                expect(page.locator('#ops-replay-status')).to_contain_text('이상 징후')
+                expect(page.locator('#ops-replay [name=group], #ops-replay [name=normal], #ops-replay [name=observed]')).to_have_count(0)
                 page.locator('#ops-save-rules').click()
+                expect(page.locator('#ops-rule-apply-confirm')).to_be_visible()
+                expect(page.locator('#ops-replay-status')).to_be_empty()
+                page.locator('#ops-cancel-rule-apply').click()
+                expect(page.locator('#ops-rule-apply-confirm')).to_be_hidden()
+                page.locator('#ops-save-rules').click()
+                page.locator('#ops-confirm-rule-apply').click()
                 expect(page.locator('#ops-replay-status')).to_contain_text('감사 이력')
+                saved_revision = context.request.get(base + '/api/operations').json()['rules_revision']
+                expect(page.locator('#ops-rule-current-revision')).to_have_text(saved_revision)
+                expect(page.locator('#ops-rule-history')).to_contain_text('root')
                 page.screenshot(path=str(args.output / 'rules.png'), full_page=True)
+                assert context.request.post(base + '/api/analyzers/replay', data=replay).ok
                 hold = {**replay, 'normal_starts': replay['normal_starts'][:1]}
                 assert context.request.post(base + '/api/analyzers/replay', data=hold).ok
 
@@ -200,7 +206,9 @@ def main():
                 for route in ['/', '/traffic', '/inventory', '/analyzers', '/scan']:
                     page.goto(base + route)
                     expect(page.locator('#page')).not_to_be_empty()
-                    assert not page.evaluate('document.documentElement.scrollWidth > innerWidth'), route
+                    overflow = page.evaluate('''() => ({width: innerWidth, scroll: document.documentElement.scrollWidth, containers: ['html', 'body', '.topbar', '.topbar nav', '.page'].map(s => {const e=document.querySelector(s); const r=e.getBoundingClientRect();return [s, r.x,r.width,r.right,e.scrollWidth,getComputedStyle(e).overflowX]}),
+                      offenders: [...document.querySelectorAll('body *')].filter(e => e.getBoundingClientRect().right > innerWidth + 1 && getComputedStyle(e).position !== 'fixed').slice(0, 20).map(e => [e.outerHTML.slice(0, 150), Math.round(e.getBoundingClientRect().right), e.scrollWidth]), wide: [...document.querySelectorAll('.page *')].filter(e => e.scrollWidth > e.clientWidth + 2).slice(0, 20).map(e => [e.tagName, e.className, e.clientWidth, e.scrollWidth, getComputedStyle(e).overflowX])})''')
+                    assert overflow['scroll'] <= overflow['width'], (route, overflow)
                 page.screenshot(path=str(args.output / 'mobile.png'), full_page=True)
                 context.close()
 
@@ -218,15 +226,12 @@ def main():
                     if username == 'view':
                         assert role_page.locator('[data-input-kind]').count() == 0
                     role_page.goto(base + '/analyzers')
-                    if username == 'view':
-                        assert role_page.locator('#ops-replay').count() == 0
-                    else:
-                        expect(role_page.locator('#ops-replay [name=config]')).to_have_attribute('readonly', '')
-                        assert role_page.locator('#ops-save-rules').count() == 0
+                    assert role_page.locator('#ops-replay').count() == 0
+                    assert role_page.locator('#ops-save-rules').count() == 0
                     role_context.close()
                 browser.close()
             assert not errors, errors
-            print('Browser OK: admin/analyst/viewer, rule replay/save, result filter/state, inventory edit,')
+            print('Browser OK: admin/analyst/viewer, direct rule apply, API replay, result filter/state, inventory edit,')
             print('approved local GET x2/no refresh rerun, chart/range, KST clock, mobile 390px; no JS errors.')
             print('Screenshots use the separate test DB and synthetic local fixtures:', args.output)
         finally:

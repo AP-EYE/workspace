@@ -9,8 +9,9 @@ import secrets
 import threading
 from datetime import datetime, timezone
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Response
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -46,10 +47,21 @@ class ReplayInput(Body):
     normal_starts: list[str] = Field(min_length=1, max_length=100)
     observed_start: str = Field(min_length=1, max_length=80)
     config: dict
+    rules_revision: str | None = None
 
 
 class RuleSave(Body):
     verification_id: str
+
+class RuleApply(Body):
+    config: dict
+    rules_revision: str | None
+
+class RuleBackupRequest(Body):
+    rules_revision: str | None
+
+class RuleImport(Body):
+    config: dict
 
 
 class ScanPlan(Body):
@@ -194,11 +206,15 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
                 key = (event["api_id"], event["actor"])
                 group = groups.setdefault(key, {"api_id": key[0], "actor": key[1], "requests": 0})
                 group["requests"] += 1
+        rule_history = records(conn, "rules")
+        active_rule = rule_history[0] if rule_history else None
         return {"environment": context['environment'], "source_name": test_source,
                 "local_gateway_available": gateway_path is not None and gateway_path.is_file(),
                 "input": {"spec": latest(conn, "spec"),
                            "traffic": {**batch, "payload": {k: v for k, v in batch["payload"].items() if k not in {"events", "chart_events"}}, "stale": stale} if batch else None},
-                "groups": list(groups.values()), "rules": rule_config(conn), "rule_history": records(conn, "rules"),
+                "groups": list(groups.values()), "rules": active_rule['payload']['config'] if active_rule else load_rules(),
+                "rules_revision": active_rule['id'] if active_rule else None,
+                "rule_history": rule_history,
                 "analyses": real_analyses(conn, test_source=test_source), "scans": records(conn, "scan"),
                 "analyzers": [{"name": "baseline-rules", "status": "available", "meaning": "정규화 이벤트 규칙 분석"},
                               {"name": "조직 ML 분석기", "status": "unavailable", "meaning": "연결된 실제 분석기 없음"}]}
@@ -263,9 +279,12 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
     def replay(body: ReplayInput, user=Depends(require("analyst")), conn=Depends(db)):
         batch = current_traffic(conn)
         if not batch:
-            raise HTTPException(409, "먼저 게이트웨이 로그를 반영하세요")
+            raise HTTPException(409, "게이트웨이 로그를 먼저 반영해야 합니다")
+        revision = (latest(conn, "rules") or {}).get("id")
+        if "rules_revision" in body.model_fields_set and body.rules_revision != revision:
+            raise HTTPException(409, "규칙이 변경됐습니다. 최신 규칙을 다시 불러와 검증해야 합니다")
         if batch["payload"].get("inventory_signature") != inventory_signature(conn):
-            raise HTTPException(409, "명세 경로가 바뀌었습니다. 게이트웨이 로그를 다시 반영하세요")
+            raise HTTPException(409, "명세 경로가 바뀌었습니다. 게이트웨이 로그를 다시 반영해야 합니다")
         try:
             config = validate_rules(body.config)
             data = build_event_input(batch["payload"]["events"], api_id=body.api_id, actor=body.actor,
@@ -274,12 +293,15 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
             result = run_replay(data["events"], api_id=body.api_id, actor=body.actor,
                                 normal_starts=body.normal_starts, observed_start=body.observed_start, config=config)
         except (ValueError, TypeError, KeyError, OverflowError, RecursionError):
-            raise HTTPException(400, "규칙·구간을 확인하세요. 정상 구간은 겹치지 않는 과거 구간이어야 합니다") from None
+            raise HTTPException(400, "규칙·구간을 확인해야 합니다. 정상 구간은 겹치지 않는 과거 구간이어야 합니다") from None
         with conn.transaction():
-            key = save(conn, "analysis", user, {"result": result, "batch_id": batch["id"], "state": "open"})
-            verification = save(conn, "rule_preview", user, {"config": config, "batch_id": batch["id"], "status": result["status"]})
+            key = save(conn, "analysis", user, {"result": result, "batch_id": batch["id"], "state": "open",
+                                                "rules_revision": revision,
+                                                "rules_digest": hashlib.sha256(json.dumps(config, sort_keys=True).encode()).hexdigest()})
+            verification = save(conn, "rule_preview", user, {"config": config, "batch_id": batch["id"],
+                                                             "status": result["status"], "rules_revision": revision})
             auth.audit(conn, user["username"], "analysis.replay", "ok", key, {"status": result["status"], "alert": result["alert"]})
-        return {"id": key, "verification_id": verification, "result": result}
+        return {"id": key, "verification_id": verification, "result": result, "rules_revision": revision}
 
     @app.post("/api/analyzers/rules")
     def save_rules(body: RuleSave, user=Depends(require("admin")), conn=Depends(db)):
@@ -289,9 +311,98 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
                 or batch["payload"].get("inventory_signature") != inventory_signature(conn)):
             raise HTTPException(409, "현재 로그에서 평가 가능한 재생 확인이 필요합니다")
         with conn.transaction():
+            # Serialize concurrent writers before checking the preview's parent version.
+            conn.execute("SELECT pg_advisory_xact_lock(41108)")
+            if preview.get("rules_revision") != (latest(conn, "rules") or {}).get("id"):
+                raise HTTPException(409, "규칙이 변경됐습니다. 최신 규칙을 다시 불러와 검증해야 합니다")
             key = save(conn, "rules", user, {"config": preview["config"], "verification_id": body.verification_id})
             auth.audit(conn, user["username"], "rules.save", "ok", key)
         return {"id": key}
+
+    @app.post('/api/analyzers/rules/apply')
+    def apply_rules(body: RuleApply, user=Depends(require('admin')), conn=Depends(db)):
+        try:
+            config = validate_rules(body.config)
+        except (ValueError, TypeError, KeyError, OverflowError, RecursionError):
+            raise HTTPException(400, '규칙 설정을 확인해야 합니다') from None
+        with conn.transaction():
+            conn.execute('SELECT pg_advisory_xact_lock(41108)')
+            if body.rules_revision != (latest(conn, 'rules') or {}).get('id'):
+                raise HTTPException(409, '규칙이 변경됐습니다. 최신 규칙을 다시 불러와 수정해야 합니다')
+            key = save(conn, 'rules', user, {'config': config})
+            auth.audit(conn, user['username'], 'rules.save', 'ok', key)
+        return {'id': key}
+
+    def backup_scope():
+        if test_source:
+            return "payload->>'environment'='test' AND payload->>'source_name'=%s", (test_source,)
+        return "payload->>'environment'='observed'", ()
+
+    def backup_row(conn, key):
+        scope, params = backup_scope()
+        row = conn.execute("SELECT id, username, payload, at FROM ops_records "
+                           f"WHERE id=%s AND kind='rules_backup' AND {scope}", (key, *params)).fetchone()
+        if not row:
+            raise HTTPException(404, '없는 규칙 백업입니다')
+        return row
+
+    @app.get('/api/analyzers/backups')
+    def list_rule_backups(_user=Depends(require('admin')), conn=Depends(db)):
+        scope, params = backup_scope()
+        rows = conn.execute("SELECT id, username, at, payload->>'filename' AS filename, "
+                            "payload->>'source_revision' AS source_revision FROM ops_records "
+                            f"WHERE kind='rules_backup' AND {scope} ORDER BY at DESC, id DESC LIMIT 200", params)
+        return {'backups': [{**row, 'at': row['at'].astimezone(timezone.utc).isoformat()} for row in rows]}
+
+    @app.post('/api/analyzers/backups')
+    def create_rule_backup(body: RuleBackupRequest, user=Depends(require('admin')), conn=Depends(db)):
+        if 'rules_revision' not in body.model_fields_set:
+            raise HTTPException(400, '현재 규칙 버전을 확인하세요')
+        with conn.transaction():
+            conn.execute('SELECT pg_advisory_xact_lock(41108)')
+            revision = (latest(conn, 'rules') or {}).get('id')
+            if revision != body.rules_revision:
+                raise HTTPException(409, '규칙이 변경됐습니다. 새로고침 후 다시 백업하세요')
+            config = validate_rules(rule_config(conn))
+            key = secrets.token_hex(16)
+            stamp = datetime.now(ZoneInfo('Asia/Seoul')).strftime('%Y-%m-%d_%H%M%S')
+            filename = f'rules_{stamp}_{key[:8]}.json'
+            put(conn, 'rules_backup', user, {'config': config, 'filename': filename,
+                                              'source_revision': revision, **context}, record_id=key)
+            auth.audit(conn, user['username'], 'rules.backup', 'ok', key)
+        return {'id': key, 'filename': filename, 'source_revision': revision}
+
+    @app.get('/api/analyzers/backups/{key}/download')
+    def download_rule_backup(key: str, _user=Depends(require('admin')), conn=Depends(db)):
+        payload = backup_row(conn, key)['payload']
+        return Response(json.dumps(payload['config'], ensure_ascii=False, indent=2) + '\n',
+                        media_type='application/json', headers={
+                            'Content-Disposition': f'attachment; filename="{payload["filename"]}"'})
+
+    @app.get('/api/analyzers/backups/{key}')
+    def get_rule_backup(key: str, _user=Depends(require('admin')), conn=Depends(db)):
+        row = backup_row(conn, key)
+        return {'config': row['payload']['config'], 'filename': row['payload']['filename'],
+                'source_revision': row['payload']['source_revision']}
+
+    @app.post('/api/analyzers/backups/validate')
+    def validate_rule_import(body: RuleImport, _user=Depends(require('admin')), conn=Depends(db)):
+        try:
+            config = validate_rules(body.config)
+        except (ValueError, TypeError, KeyError, OverflowError, RecursionError):
+            raise HTTPException(400, '규칙 백업 파일의 설정을 확인하세요') from None
+        active_rule = latest(conn, 'rules')
+        return {'config': config,
+                'active_config': validate_rules(active_rule['payload']['config'] if active_rule else load_rules()),
+                'rules_revision': active_rule['id'] if active_rule else None}
+
+    @app.delete('/api/analyzers/backups/{key}')
+    def delete_rule_backup(key: str, user=Depends(require('admin')), conn=Depends(db)):
+        backup_row(conn, key)
+        with conn.transaction():
+            conn.execute("DELETE FROM ops_records WHERE id=%s AND kind='rules_backup'", (key,))
+            auth.audit(conn, user['username'], 'rules.backup.delete', 'ok', key)
+        return {'deleted': key}
 
     @app.post("/api/scans/preview")
     def preview_scan(body: ScanPlan, user=Depends(require("admin")), conn=Depends(db)):

@@ -4,6 +4,7 @@ import unittest
 from datetime import datetime, timezone
 
 from ap_eye.analyzers.behavior_rules import aggregate_window, calibrate, evaluate, run_replay
+from ap_eye.analyzers.rule_config import load_rules, validate_rules
 
 API = "GET /api/records/{recordId}"
 START = "2026-10-01T00:00:00+00:00"
@@ -15,6 +16,21 @@ def event(second, record_id, *, actor="alice", api_id=API, status=200):
 
 
 class WindowTests(unittest.TestCase):
+    def test_fixed_request_aggregates_available_without_user_definition(self):
+        config = load_rules()
+        config['rules']['many_objects']['all'] = [
+            {'metric': 'fixed_status_404_count', 'op': 'gt', 'value': 0}]
+        validate_rules(config)
+        window = aggregate_window([event(1, None, status=404), event(2, 3, status=403),
+                                   event(4, 4, status=200)], API, 'alice', START, config=config)
+        self.assertEqual(window['fixed_status_404_count'], 1)
+        self.assertEqual(window['fixed_missing_object_id_count'], 1)
+        self.assertEqual(window['fixed_distinct_status_count'], 3)
+        self.assertEqual(window['fixed_request_span_seconds'], 3)
+        with self.assertRaises(ValueError):
+            config['event_variables']['fixed_status_404_count'] = {'aggregate': 'count'}
+            validate_rules(config)
+
     def test_groups_only_matching_actor_api_and_interval(self):
         events = [event(12, 1), event(2, 1), event(8, 2, status=404),
                   event(7, 3, actor="bob"), event(7, 3, api_id="GET /else"), event(300, 4)]

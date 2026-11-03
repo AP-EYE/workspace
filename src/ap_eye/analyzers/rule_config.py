@@ -8,7 +8,19 @@ from math import isfinite
 from pathlib import Path
 
 DEFAULT_RULES = Path(__file__).with_name("rules.json")
-METRICS = {"requests", "distinct_ids", "distinct_ratio", "median_gap_seconds", "error_ratio"}
+FIXED_EVENT_METRICS = {
+    "fixed_status_401_count": {"aggregate": "count_if", "field": "status", "compare": "eq", "value": 401},
+    "fixed_status_403_count": {"aggregate": "count_if", "field": "status", "compare": "eq", "value": 403},
+    "fixed_status_404_count": {"aggregate": "count_if", "field": "status", "compare": "eq", "value": 404},
+    "fixed_status_5xx_count": {"aggregate": "count_if", "field": "status", "compare": "gte", "value": 500},
+    "fixed_missing_object_id_count": {"aggregate": "count_if", "field": "record_id", "compare": "eq", "value": None},
+    "fixed_distinct_status_count": {"aggregate": "distinct", "field": "status"},
+    "fixed_request_span_seconds": {"aggregate": "span_seconds", "field": "timestamp"},
+    "fixed_avg_status": {"aggregate": "avg", "field": "status"},
+    "fixed_min_status": {"aggregate": "min", "field": "status"},
+    "fixed_max_status": {"aggregate": "max", "field": "status"},
+}
+METRICS = {"requests", "distinct_ids", "distinct_ratio", "median_gap_seconds", "error_ratio"} | FIXED_EVENT_METRICS.keys()
 RESERVED_WINDOW_FIELDS = METRICS | {"api_id", "actor", "start", "end", "duration_seconds", "identified_requests"}
 IDENTIFIER = re.compile(r"[a-z][a-z0-9_]{0,63}\Z")
 ARITHMETIC = {"add", "sub", "mul", "div"}
@@ -201,8 +213,10 @@ def validate_rules(config: dict) -> dict:
         raise ValueError("invalid rule names")
     for name, rule in rules.items():
         if (not isinstance(name, str) or not IDENTIFIER.fullmatch(name)
-                or not isinstance(rule, dict) or set(rule) not in ({"enabled", "alert", "all"},
-                                                                    {"enabled", "alert", "when"})
+                or not isinstance(rule, dict) or set(rule) - {"description"} not in ({"enabled", "alert", "all"},
+                                                                                     {"enabled", "alert", "when"})
+                or ("description" in rule and (not isinstance(rule["description"], str)
+                                               or not 1 <= len(rule["description"].strip()) <= 200))
                 or type(rule["enabled"]) is not bool or type(rule["alert"]) is not bool):
             raise ValueError(f"invalid rule {name}")
         if "when" in rule:
@@ -211,11 +225,16 @@ def validate_rules(config: dict) -> dict:
         if not isinstance(rule["all"], list) or not 1 <= len(rule["all"]) <= 16:
             raise ValueError(f"invalid rule {name}")
         for condition in rule["all"]:
-            if (not isinstance(condition, dict) or set(condition) != {"metric", "op", "limit"}
+            if (not isinstance(condition, dict) or set(condition) not in ({"metric", "op", "limit"},
+                                                                          {"metric", "op", "value"})
                     or not isinstance(condition["metric"], str) or condition["metric"] not in metrics
-                    or condition["op"] not in ("gt", "lt")
-                    or not isinstance(condition["limit"], str) or condition["limit"] not in limits
-                    or limits[condition["limit"]]["metric"] != condition["metric"]):
+                    or condition["op"] not in ("gt", "gte", "eq", "lte", "lt")
+                    or ("limit" in condition and (
+                        not isinstance(condition["limit"], str) or condition["limit"] not in limits
+                        or limits[condition["limit"]]["metric"] != condition["metric"]))
+                    or ("value" in condition and (
+                        type(condition["value"]) not in (int, float)
+                        or not isfinite(condition["value"]) or abs(condition["value"]) > 1e12))):
                 raise ValueError(f"invalid condition in {name}")
     return config
 

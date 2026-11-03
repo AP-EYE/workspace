@@ -36,7 +36,7 @@ async function renderHome(user) {
     card('트래픽 수집', seen, { period: '누적', href: '/traffic' }),
     card('이상 징후 알림', `<p>자동 분석 미연결</p><p class="hint">수동 규칙 검증 ${evaluated.length}회 · 알림 조건 충족 ${evaluated.filter((row) => row.alert === true).length}회. 실시간 알림과 구분합니다.</p>`, { period: '검증 결과', href: '/traffic' }),
     card('읽기 검사 결과', `<p>${['BOLA', '정상', '보류'].map((label) => `${label} <strong>${findings.filter((row) => row.verdict === label).length}</strong>`).join(' · ')}</p><p class="hint">${operations.scans.length ? `저장된 실행 ${operations.scans.length}회 · 실패 ${operations.scans.filter((row) => row.payload.status === 'failed').length}회` : '아직 검사하지 않았습니다'}. 이상 알림이 검사를 자동 실행하지 않습니다.</p>`, { period: '최근 50회 검사', href: '/scan' }),
-    card('트래픽 규칙', `<p>JSON 규칙 설정·검증·변경 이력</p><p class="hint">규칙은 저장 후 수동 검증에 사용합니다. 수집 중인 요청의 주기적 자동 평가는 아직 연결되지 않았습니다.</p>`, { href: '/analyzers' }),
+    card('트래픽 규칙', `<p>규칙 설정·적용·변경 이력</p><p class="hint">규칙 적용은 설정만 저장합니다. 별도 수동 재생 API에서 사용할 수 있지만, 수집 중인 요청의 주기적 자동 평가는 아직 연결되지 않았습니다.</p>`, { href: '/analyzers' }),
   ];
   if (user.role === 'admin') {
     const rows = (await api('/api/audit')).slice(0, 6);
@@ -151,12 +151,13 @@ async function main() {
   $('#user-name').textContent = user.username;
   $('#user-role').textContent = roleLabel[user.role] || user.role;
   document.querySelectorAll('[data-role="admin"]').forEach((link) => { link.hidden = user.role !== 'admin'; });
-  document.querySelectorAll('[data-nav]').forEach((link) => link.classList.toggle('active', link.dataset.nav === path));
+  document.querySelectorAll('[data-nav]').forEach((link) => link.classList.toggle('active', link.dataset.nav === path || (path === '/analyzers/backups' && link.dataset.nav === '/analyzers')));
   const tick = () => { $('#now').textContent = kst(new Date().toISOString()); };
   tick();
   setInterval(tick, 1000);  // 시계는 1초마다 갱신
   if (path === '/') return renderHome(user);
   if (path === '/inventory') return renderInventory(user);
+  if (path === '/analyzers/backups') return renderRuleBackups(user);
   if (['/traffic', '/scan', '/analyzers'].includes(path)) return renderOps(user, path);
   if (path === '/audit') {
     $('#page-title').textContent = '감사 이력';
