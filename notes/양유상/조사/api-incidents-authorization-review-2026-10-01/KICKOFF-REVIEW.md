@@ -41,6 +41,6 @@
 
 ## 4. 현재 코드와 발표 목표의 관계
 
-[현재 아키텍처](../../데모코드/docs/architecture.md)는 FastAPI/HTTPX 로컬 프록시, 합성 업무 API, 검토된 정책·필드 매핑, PostgreSQL, 로컬 분류기를 설명한다. 인가 위반 확정은 정책과 실제 응답 증거를 요구하고 LLM은 확정 주체가 아니다. 공개·공유 반례와 `needs_review`가 이미 존재한다.
+[조사 당시 아키텍처](https://github.com/AP-EYE/workspace/blob/2eb35c49a5d803a28ddb1da28f0dae502e71207a/notes/%EC%96%91%EC%9C%A0%EC%83%81/%EB%8D%B0%EB%AA%A8%EC%BD%94%EB%93%9C/docs/architecture.md)는 FastAPI/HTTPX 로컬 프록시, 합성 업무 API, 검토된 정책·필드 매핑, PostgreSQL, 로컬 분류기를 설명한다. 인가 위반 확정은 정책과 실제 응답 증거를 요구하고 LLM은 확정 주체가 아니다. 공개·공유 반례와 `needs_review`가 이미 존재한다.
 
 이번 조사로 확인한 것은 설계·코드 문서의 범위와 문헌·사건 근거다. 이번에 새로 운영 배포, 외부 API 공격, 모델 추론, 정확도 실험, 법적 분류 검증을 실행한 것은 아니다. 제안은 [통합 보고서](RESEARCH-REPORT.md)의 반증 가능한 실험으로 다음 검증을 진행해야 한다.

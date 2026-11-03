@@ -3,7 +3,7 @@
 팀 자체 코드를 둔다. BOLA 판정 로직 실험, 평가 하네스 등.
 
 - akto 기여용 코드는 여기가 아니라 fork 레포(예정, `AP-EYE/akto`)에서 작업한다. fork는 기여 지점이 정해지면 만든다.
-- 킥오프 데모 코드는 [`../notes/양유상/데모코드/`](../notes/양유상/데모코드/)에 있다.
+- 예전 킥오프 데모는 2026-11-03 사용 종료로 제거했다. [삭제 전 코드·실험 기록](https://github.com/AP-EYE/workspace/tree/2eb35c49a5d803a28ddb1da28f0dae502e71207a/notes/%EC%96%91%EC%9C%A0%EC%83%81/%EB%8D%B0%EB%AA%A8%EC%BD%94%EB%93%9C)은 Git 이력에서 확인할 수 있다.
 
 ## 폴더 구조 (#55)
 

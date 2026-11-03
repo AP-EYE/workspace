@@ -63,7 +63,7 @@ R7의 [관련 JSS 레코드](https://www.sciencedirect.com/science/article/pii/S
 
 ## 4. 현재 AP-EYE에서 이미 하고 있는 것
 
-현재 [아키텍처](../../데모코드/docs/architecture.md)는 합성 FastAPI 업무 API, HTTPX 기반 로컬 프록시, 검토된 정책과 실제 응답의 대조, 필드 매핑, PostgreSQL 결합, `confirmed/allowed/blocked/needs_review` 분리다. actor·data_subject·resource.owner를 분리하고 같은 실행·요청자·테넌트·회원 체계의 증거만 연결한다. 현재 자동 시험 범위는 GET 16개이며 LLM은 인가 위반을 확정하지 않는다.
+조사 당시 [아키텍처](https://github.com/AP-EYE/workspace/blob/2eb35c49a5d803a28ddb1da28f0dae502e71207a/notes/%EC%96%91%EC%9C%A0%EC%83%81/%EB%8D%B0%EB%AA%A8%EC%BD%94%EB%93%9C/docs/architecture.md)는 합성 FastAPI 업무 API, HTTPX 기반 로컬 프록시, 검토된 정책과 실제 응답의 대조, 필드 매핑, PostgreSQL 결합, `confirmed/allowed/blocked/needs_review` 분리다. actor·data_subject·resource.owner를 분리하고 같은 실행·요청자·테넌트·회원 체계의 증거만 연결한다. 현재 자동 시험 범위는 GET 16개이며 LLM은 인가 위반을 확정하지 않는다.
 
 로컬에서 읽은 한국어 필드 선택적 분류 가설(`notes/양유상/조사/research-hypothesis-2026-10-01/RESEARCH-HYPOTHESIS.md`)은 정보 부족·오래된 문맥·모델 오판을 나누는 연구이며, 인가 위반 판정과는 구별된다. 로컬 권한 회수 가설(`notes/양유상/조사/authorization-revocation-hypothesis-2026-10-01/RESEARCH-HYPOTHESIS.md`)은 이미 기한·세션·대조군을 제안한다. 두 파일은 이번 조사 때 읽은 로컬 참고자료이며 이 문서와 함께 원격 저장소에 게시됐다고 전제하지 않는다. 이번 H3은 기존 회수 가설의 최신 선행연구 검토를 강화한 것이며 새 발견으로 다시 세지 않는다.
 
