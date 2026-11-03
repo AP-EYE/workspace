@@ -5,11 +5,12 @@ pipeline ``anomaly`` dict) and asks a model to explain, in words, why the window
 
 Two rules this module enforces in code, not just by convention:
 
-1. **Data scope.** Only an allowlisted *summary* leaves the machine: the API id, the window
-   length, and, per suspected rule, the numeric observed metrics and their calibrated limits.
-   Raw request/response bodies, auth values, headers and raw object ids are never built into the
-   summary, so they cannot be sent even if a caller passes a richer anomaly dict. Every observed
-   and limit value must be a finite number; anything else is dropped.
+1. **Data scope.** Only an allowlisted *summary* leaves the machine: per suspected rule, the
+   rule name (the reason), its numeric observed metrics and their calibrated limits. The API id,
+   window, actor, raw request/response bodies, auth values, headers and raw object ids are never
+   built into the summary, so they cannot be sent even if a caller passes a richer anomaly dict.
+   Every observed and limit value must be a finite number; anything else is dropped. The result
+   records which scope was used (``transfer_policy``), not a copy of what was sent.
 2. **Explanation is not a verdict.** The result carries an ``explanation`` (the model's words) and
    never a ``verdict`` field. The BOLA verdict (정상 / 보류 / BOLA) is made elsewhere
    (``ap_eye/verdict/read_bola.py``) from request evidence, and callers keep the two in separate
@@ -45,12 +46,6 @@ def _numbers_only(values: Any) -> dict:
             and isinstance(value, (int, float)) and not isinstance(value, bool) and isfinite(value)}
 
 
-def _route_only(api_id: str) -> str:
-    """Keep only the method + path template; drop any query string or fragment that could carry
-    a real id or token (e.g. ``?token=...``). The analyzer/inventory already templates the path."""
-    return api_id.split("?", 1)[0].split("#", 1)[0].strip()
-
-
 def build_summary(anomaly: dict, *, data_scope: str = "summary") -> dict:
     """Reduce an anomaly result to the allowlisted summary that may be sent to a model.
 
@@ -59,10 +54,8 @@ def build_summary(anomaly: dict, *, data_scope: str = "summary") -> dict:
     """
     if data_scope not in DATA_SCOPES:
         raise ValueError(f"unsupported data scope {data_scope!r}")
-    api_id = anomaly.get("api_id")
-    if not isinstance(api_id, str) or not _route_only(api_id):
-        raise ValueError("anomaly needs a string api_id")
-    api_id = _route_only(api_id)
+    if not isinstance(anomaly, dict):
+        raise ValueError("anomaly must be an object")
     signals = anomaly.get("signals")
     if not isinstance(signals, dict):
         signals = {}
@@ -77,12 +70,8 @@ def build_summary(anomaly: dict, *, data_scope: str = "summary") -> dict:
             "observed": _numbers_only(signal.get("observed")),
             "limits": _numbers_only(signal.get("limits")),
         })
-    window_seconds = anomaly.get("duration_seconds")
-    summary = {"api_id": api_id,
-               "window_seconds": window_seconds if isinstance(window_seconds, int) else None,
-               "anomaly": bool(anomaly.get("alert") or anomaly.get("anomalous")),
-               "suspected_rules": suspected}
-    return summary
+    # 관측값·기준값·사유(발동 규칙)만 보낸다. API 이름·구간·이상 여부 표시는 넣지 않는다.
+    return {"suspected_rules": suspected}
 
 
 def render_prompt(summary: dict) -> tuple[str, str]:
@@ -92,9 +81,7 @@ def render_prompt(summary: dict) -> tuple[str, str]:
         "주어진 요약 수치(관측값과 기준값)만 근거로 2~4문장으로 왜 의심스러운지 설명한다. "
         "정상/보류/BOLA 같은 인가 판정을 내리지 말고, 수치에 없는 내용을 지어내지 마라."
     )
-    lines = [f"대상 API: {summary['api_id']}"]
-    if summary.get("window_seconds"):
-        lines.append(f"관측 구간 길이: {summary['window_seconds']}초")
+    lines = []
     if not summary["suspected_rules"]:
         lines.append("발동한 규칙 없음(관측값과 기준값 요약만 제공됨).")
     for item in summary["suspected_rules"]:
@@ -106,14 +93,14 @@ def render_prompt(summary: dict) -> tuple[str, str]:
 
 
 def make_result(status: str, *, model: str | None = None, explanation: str | None = None,
-                sent: dict | None = None, error: str | None = None) -> dict:
+                transfer_policy: str | None = None, error: str | None = None) -> dict:
     """Build a connector result. ``explanation`` is the model's words, never a verdict."""
     if status not in STATUSES:
         raise ValueError(f"unknown status {status!r}")
     if status != "ok" and not error:
         raise ValueError(f"{status} result needs an error reason")
     return {"status": status, "model": model, "explanation": explanation if status == "ok" else None,
-            "sent": sent or {}, "error": error, "meaning": MEANING}
+            "transfer_policy": transfer_policy, "error": error, "meaning": MEANING}
 
 
 def separate_fields(anomaly: dict | None, model_result: dict | None, verdict: dict | None) -> dict:

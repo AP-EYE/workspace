@@ -11,7 +11,7 @@ connector returns status ``unavailable`` (not an exception), which is the intend
 
 import json
 
-from ap_eye.model import analyze_anomaly, load_config
+from ap_eye.model import analyze_anomaly, build_summary, load_config
 
 ANOMALY = {
     "api_id": "GET /api/records/{id}", "duration_seconds": 300, "alert": True,
@@ -30,8 +30,9 @@ def main() -> None:
     config = load_config()
     print(f"backend={config['backend']} model={config['model']} endpoint={config['endpoint']}")
     result = analyze_anomaly(ANOMALY, config=config)
-    print("sent (data scope = summary only):")
-    print(json.dumps(result["sent"], ensure_ascii=False, indent=2))
+    print(f"transfer_policy: {result['transfer_policy']}")
+    print("summary sent to the model (관측값·기준값·사유만):")
+    print(json.dumps(build_summary(ANOMALY), ensure_ascii=False, indent=2))
     print(f"\nstatus: {result['status']}  model: {result['model']}")
     print(f"meaning: {result['meaning']}")
     if result["status"] == "ok":

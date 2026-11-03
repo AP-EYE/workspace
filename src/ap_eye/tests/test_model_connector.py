@@ -62,8 +62,8 @@ class SummaryScopeTest(unittest.TestCase):
                         "quiet": {"matched": False, "observed": {"requests": 3}, "limits": {}}},
         }
         summary = build_summary(leaky)
-        self.assertEqual(set(summary), {"api_id", "window_seconds", "anomaly", "suspected_rules"})
-        self.assertNotIn("actor", summary)
+        # 관측값·기준값·사유(발동 규칙)만 남는다. API 이름·구간·이상 여부·요청자는 없다.
+        self.assertEqual(set(summary), {"suspected_rules"})
         self.assertEqual([item["rule"] for item in summary["suspected_rules"]], ["r"])
         self.assertEqual(summary["suspected_rules"][0]["observed"], {"distinct_ids": 20})
 
@@ -74,15 +74,18 @@ class SummaryScopeTest(unittest.TestCase):
         self.assertIn("distinct_ids=20", user)
         self.assertNotIn("Bearer", user)
 
-    def test_api_id_required(self):
-        with self.assertRaises(ValueError):
-            build_summary({"signals": {}})
+    def test_api_id_and_window_are_not_sent(self):
+        # #107 계약·#95 완료조건: 요약값(관측값·기준값·사유)만 보낸다
+        anomaly = {**ANOMALY, "api_id": "GET /api/records?token=secret", "actor": "user-7"}
+        summary = build_summary(anomaly)
+        system, user = render_prompt(summary)
+        for text in ("/api/records", "token", "secret", "user-7", "300"):
+            self.assertNotIn(text, user)
+        self.assertNotIn("api_id", summary)
 
-    def test_api_id_query_string_stripped(self):
-        summary = build_summary({"api_id": "GET /api/records?token=secret&id=42",
-                                 "alert": True, "signals": {}})
-        self.assertEqual(summary["api_id"], "GET /api/records")
-        self.assertNotIn("token", summary["api_id"])
+    def test_non_object_anomaly_rejected(self):
+        with self.assertRaises(ValueError):
+            build_summary("not an object")
 
     def test_unsafe_rule_name_dropped(self):
         summary = build_summary({
@@ -98,13 +101,16 @@ class SummaryScopeTest(unittest.TestCase):
 
 
 class ConnectorResultTest(unittest.TestCase):
-    def test_ok_returns_explanation_and_sent_summary(self):
+    def test_ok_returns_explanation_and_transfer_policy(self):
         backend = FakeBackend()
         result = analyze_anomaly(ANOMALY, backend=backend, config=CONFIG)
         self.assertEqual(result["status"], "ok")
         self.assertEqual(result["model"], "fake:test")
         self.assertTrue(result["explanation"])
-        self.assertEqual([r["rule"] for r in result["sent"]["suspected_rules"]], ["many_objects"])
+        # 보낸 내용 사본(sent) 대신 적용한 전송 범위만 남긴다 (#107 계약)
+        self.assertEqual(result["transfer_policy"], "summary")
+        self.assertNotIn("sent", result)
+        self.assertIn("many_objects", backend.calls[0][1])
         self.assertEqual(len(backend.calls), 1)
 
     def test_unavailable_backend_degrades_without_explanation(self):
@@ -132,7 +138,7 @@ class ConnectorResultTest(unittest.TestCase):
         self.assertIsNone(result["explanation"])
 
     def test_invalid_anomaly_is_error(self):
-        result = analyze_anomaly({"signals": {}}, backend=FakeBackend(), config=CONFIG)
+        result = analyze_anomaly("not an object", backend=FakeBackend(), config=CONFIG)
         self.assertEqual(result["status"], "error")
 
 

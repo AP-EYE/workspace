@@ -93,33 +93,35 @@ def analyze_anomaly(anomaly: dict, *, backend: ModelBackend | None = None,
             config = load_config()
         except Exception as failure:  # noqa: BLE001 - a bad config must not crash the pipeline
             return make_result("unavailable", error=f"설정을 읽을 수 없음: {type(failure).__name__}: {failure}")
+    scope = config.get("data_scope", "summary")
     # 자료 부족/비활성 구간은 설명하지 않음 — 실제 이상 징후와 구분 (point 5)
     first_pass = anomaly.get("status") if isinstance(anomaly, dict) else None
     if first_pass in ("insufficient_baseline", "insufficient_data", "disabled"):
-        return make_result("skipped", error=f"1차 분석 {first_pass}: 자료 부족/비활성이라 설명 생략")
+        return make_result("skipped", transfer_policy=scope,
+                           error=f"1차 분석 {first_pass}: 자료 부족/비활성이라 설명 생략")
     try:
-        summary = build_summary(anomaly, data_scope=config.get("data_scope", "summary"))
+        summary = build_summary(anomaly, data_scope=scope)
     except ValueError as error:
-        return make_result("error", error=f"invalid anomaly: {error}")
+        return make_result("error", transfer_policy=scope, error=f"invalid anomaly: {error}")
     # 이상도 아니고 발동 규칙도 없으면 설명할 것이 없음 (point 5)
-    if not summary["anomaly"] and not summary["suspected_rules"]:
-        return make_result("skipped", sent=summary, error="이상 징후 아님(발동 규칙 없음) — 설명 생략")
+    if not (anomaly.get("alert") or anomaly.get("anomalous")) and not summary["suspected_rules"]:
+        return make_result("skipped", transfer_policy=scope, error="이상 징후 아님(발동 규칙 없음) — 설명 생략")
     try:
         backend = backend or backend_factory(config)
     except ModelUnavailable as reason:
-        return make_result("unavailable", sent=summary, error=str(reason) or "model not connected")
+        return make_result("unavailable", transfer_policy=scope, error=str(reason) or "model not connected")
     except Exception as failure:  # noqa: BLE001 - backend construction must not crash the pipeline
-        return make_result("error", sent=summary, error=f"{type(failure).__name__}: {failure}")
+        return make_result("error", transfer_policy=scope, error=f"{type(failure).__name__}: {failure}")
     system, user = render_prompt(summary)
     try:
         text = backend.generate(system, user)
     except ModelUnavailable as reason:
-        return make_result("unavailable", model=backend.name, sent=summary,
+        return make_result("unavailable", model=backend.name, transfer_policy=scope,
                            error=str(reason) or "model unreachable")
     except Exception as failure:  # noqa: BLE001 - any model failure becomes an error result
-        return make_result("error", model=backend.name, sent=summary,
+        return make_result("error", model=backend.name, transfer_policy=scope,
                            error=f"{type(failure).__name__}: {failure}")
     if not isinstance(text, str) or not text.strip():
-        return make_result("error", model=backend.name, sent=summary,
+        return make_result("error", model=backend.name, transfer_policy=scope,
                            error="model returned an empty response")
-    return make_result("ok", model=backend.name, explanation=text.strip(), sent=summary)
+    return make_result("ok", model=backend.name, explanation=text.strip(), transfer_policy=scope)

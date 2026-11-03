@@ -379,7 +379,7 @@ record = separate_fields(anomaly, explanation, verdict)  # 설명과 판정을 �
 
 | 보내는 것 | 안 보내는 것 |
 |---|---|
-| `api_id`(메서드+경로 템플릿), 구간 길이, 발동한 규칙 이름, 규칙별 **관측값·기준값(유한 숫자만)** | 요청·응답 본문, 인증값·토큰·헤더, 원시 객체 ID, `actor` 등 그 밖의 모든 필드 |
+| 발동한 규칙 이름(의심 사유), 규칙별 **관측값·기준값(유한 숫자만)** | API 이름(`api_id`)·구간 길이·이상 여부 표시, 요청·응답 본문, 인증값·토큰·헤더, 원시 객체 ID, `actor` 등 그 밖의 모든 필드 |
 
 - **출력(결과 형식):**
 
@@ -388,12 +388,12 @@ record = separate_fields(anomaly, explanation, verdict)  # 설명과 판정을 �
 | `status` | `ok` / `unavailable`(모델 미연결·연결 실패·시간 초과·설정 오류) / `error`(입력 오류·빈 응답·잘린 응답) / `skipped`(1차 자료 부족·이상 아님이라 설명 생략) |
 | `explanation` | LLM 의심 설명 문자열. `status`가 `ok`일 때만 값이 있고 그 외에는 `null` |
 | `model` | 사용한 모델 이름 (예: `ollama:exaone3.5:2.4b`) |
-| `sent` | 실제로 보낸 요약(감사용). 위 "보내는 것"만 들어 있다 |
+| `transfer_policy` | 적용한 전송 범위(지금은 `summary`). 보낸 내용의 사본은 남기지 않는다 |
 | `error` | `status`가 `ok`가 아닐 때 사유 |
 | `meaning` | 항상 `"LLM 보조 설명이며 BOLA 판정이 아님"` |
 
 - **설명 ≠ 판정:** 결과에는 `verdict` 키가 없다. 한 레코드에 같이 둘 때는 `separate_fields`로 `anomaly` / `ai_explanation` / `verdict`를 **다른 키**에 담는다.
-- **로컬 전용·전송 제한:** `endpoint`는 루프백(`localhost`/`127.0.0.1`)만 허용해 데이터가 원격으로 못 나간다. `api_id`는 메서드+경로만 보내고 쿼리스트링(`?token=...`)은 떼며, 규칙·지표 이름은 안전한 식별자만 보낸다.
+- **로컬 전용·전송 제한:** `endpoint`는 루프백(`localhost`/`127.0.0.1`)만 허용해 데이터가 원격으로 못 나간다. 모델에는 발동 규칙 이름과 관측값·기준값만 보내고 API 이름·구간은 보내지 않으며, 규칙·지표 이름은 안전한 식별자만 보낸다.
 - **모델을 못 써도 동작:** 백엔드 구성 실패·연결 실패·시간 초과·**설정 오류**는 예외가 아니라 `unavailable` 결과로, **잘린(중간에 끊긴) 응답**은 `error`로 내려온다(`explanation=null`). 1차 분석과 능동 검사는 그대로 진행된다. **1차가 자료 부족이거나 이상이 아니면 모델을 부르지 않고 `skipped`** 로 남긴다. 회귀 테스트 `ap_eye/tests/test_model_connector.py`가 네트워크 없이 이 경로들을 고정한다.
 - **백엔드 교체:** 지금은 로컬 Ollama 1종. 무료 외부 API 등 다른 백엔드는 `backends/`에 추가하고 `config.json`의 `backend`만 바꾸면 되며, 호출자(`analyze_anomaly`)는 바뀌지 않는다. 외부 전송 백엔드는 데이터 외부 반출 제약을 먼저 확인한다.
 
