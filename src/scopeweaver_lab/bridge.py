@@ -10,10 +10,10 @@ from pathlib import Path
 from .policy import CHANNELS
 
 
-def relay(left, right):
+def relay(left, right, timeout=65):
     sockets = [left, right]
     while sockets:
-        readable, _, _ = select.select(sockets, [], [], 65)
+        readable, _, _ = select.select(sockets, [], [], timeout)
         if not readable:
             return
         for source in readable:
@@ -40,6 +40,7 @@ def start_link(channel: str, *, frontend: bool):
         raise ValueError("Unknown fixed channel")
     path = f"/channels/{channel}/service.sock"
     port = CHANNELS[channel]
+    idle_timeout = 600 if channel == "model" else 65
 
     class Handler(socketserver.BaseRequestHandler):
         def handle(self):
@@ -47,9 +48,9 @@ def start_link(channel: str, *, frontend: bool):
             try:
                 upstream.settimeout(5)
                 upstream.connect(path if frontend else ("127.0.0.1", port))
-                upstream.settimeout(65)
-                self.request.settimeout(65)
-                relay(self.request, upstream)
+                upstream.settimeout(idle_timeout)
+                self.request.settimeout(idle_timeout)
+                relay(self.request, upstream, idle_timeout)
             except OSError:
                 pass  # No payloads/headers/credentials are logged.
             finally:

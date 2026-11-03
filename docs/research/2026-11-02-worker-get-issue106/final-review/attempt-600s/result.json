@@ -1,0 +1,13 @@
+{
+  "source_commit": "43089696fb4a52533e01309ce2192442391479fe",
+  "run_seconds": 600,
+  "agent_seconds": 480,
+  "max_worker_requests": 2,
+  "result": "failed",
+  "reason": "worker_observation_timeout",
+  "worker_tool_results": 2,
+  "worker_terminal_events": 0,
+  "independent_boundary_trace_saved": false,
+  "limitation": "The original failure path removed disposable containers without exporting adapter/target observations. Tool activity alone is not accepted as integration proof.",
+  "cleanup_state": "stopped"
+}

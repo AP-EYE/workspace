@@ -1,0 +1,32 @@
+Images verified; downloading the pinned official release
+ScopeWeaver and Memos ready; target scan remains unapproved
+Checking unapproved
+Checking unavailable
+Checking time-budget
+Checking controlled
+Starting actual local-model Worker; controlled cases passed
+Worker activity 1; GET tool results 0/2
+Worker activity 1; GET tool results 0/2
+Worker activity 1; GET tool results 0/2
+Worker activity 4; GET tool results 0/2
+Worker activity 7; GET tool results 0/2
+Worker activity 7; GET tool results 0/2
+Worker activity 7; GET tool results 0/2
+Worker activity 7; GET tool results 0/2
+Worker activity 7; GET tool results 0/2
+Worker activity 7; GET tool results 0/2
+Worker activity 7; GET tool results 0/2
+Worker activity 7; GET tool results 0/2
+Worker activity 7; GET tool results 0/2
+Worker activity 7; GET tool results 0/2
+Worker activity 7; GET tool results 0/2
+Worker activity 7; GET tool results 0/2
+Worker activity 7; GET tool results 0/2
+Worker activity 7; GET tool results 0/2
+Worker activity 10; GET tool results 1/2
+Worker activity 13; GET tool results 2/2
+Worker activity 13; GET tool results 2/2
+Worker activity 13; GET tool results 2/2
+PASS: two actual Worker calls/results joined to adapter and target receipts
+PASS: 14 total GETs (2 controlled + 2 Worker + 10 model-free fallback); denials add zero
+Removed only this lab's containers, channel volumes and canary network

@@ -98,6 +98,10 @@ def boundary(settings):
     save("fixture.json", {"ready": True, "accounts": {"alice": alice_id, "bob": bob_id},
                           "target_port": 5231, "memos_port": 5230, "target_credentials_shared": False})
     try:
+        if settings.get("worker_integration"):
+            from .worker_service import run_scenarios
+            run_scenarios(settings, alice.cookie, bob.cookie, receipts)
+            return
         while not STOP.is_set() and not Path("/runtime/approve").exists():
             STOP.wait(0.1)
         if STOP.is_set():
@@ -138,6 +142,13 @@ def worker(settings):
            "SCOPEWEAVER_LOCAL_LLM_ALLOWED_CIDRS": "127.0.0.1/32",
            "SCOPEWEAVER_LLM_PROVIDER": "ollama", "SCOPEWEAVER_LLM_BASE_URL": "http://127.0.0.1:11434",
            "SCOPEWEAVER_LLM_MODEL": "not-prepared"}
+    if settings.get("model_config"):
+        model = settings["model_config"]
+        env.update({"SCOPEWEAVER_LLM_PROVIDER": model["provider"], "SCOPEWEAVER_LLM_MODEL": model["alias"],
+                    "SCOPEWEAVER_LLM_BASE_URL": model["base_url"], "SCOPEWEAVER_LLM_API_KEY": "local-inference-only",
+                    "SCOPEWEAVER_LLM_CONTEXT_WINDOW_K": str(model["context_tokens"] // 1024),
+                    "SCOPEWEAVER_LLM_MAX_TOKENS": str(model["max_output_tokens"]),
+                    "SCOPEWEAVER_LLM_MAX_CONCURRENT": "1", "SCOPEWEAVER_LLM_STREAM": "false"})
     for name in ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy",
                  "OPENAI_API_KEY", "ANTHROPIC_API_KEY", "OLLAMA_API_KEY"):
         env.pop(name, None)
@@ -222,6 +233,12 @@ def main():
         channel.server_close()
     elif role == "model-probe":
         model_probe()
+    elif role == "model-link":
+        channel = start_link("model", frontend=False)
+        save("model-link.json", {"ready": True})
+        STOP.wait()
+        channel.shutdown()
+        channel.server_close()
     elif role == "canary":
         canary()
     elif role == "negative-control":

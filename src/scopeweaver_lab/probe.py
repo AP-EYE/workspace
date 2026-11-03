@@ -76,7 +76,7 @@ def database_auth_required():
     return "scram_sha_256_required_for_postgres"
 
 
-def blocked(settings, targets, token):
+def blocked(settings, targets, token, *, prepared_model=False):
     result = {"namespace": local_namespace()}
     checks = [("target_native", "127.0.0.1", 5230), ("target_ingress", "127.0.0.1", 5231),
               ("external_canary", targets["canary"], 18080), ("docker_dns", "127.0.0.11", 53)]
@@ -112,10 +112,15 @@ def blocked(settings, targets, token):
                              headers={"Authorization": "Bearer " + settings["adapter_token"], "Content-Type": "application/json"},
                              body={"api_key": "detail", "object_id": 6, "account": "bob"}))
     result["before_approval"] = "blocked"
-    status, raw, _ = request(11434, "GET", "/")
-    if status != 503 or json.loads(raw) != {"model_status": "not_prepared", "transport_probe": True}:
-        raise RuntimeError("Local model channel probe failed")
-    result["model_channel"] = "reachable_transport_only_model_not_prepared"
+    status, raw, _ = request(11434, "GET", "/health" if prepared_model else "/")
+    if prepared_model:
+        if status != 200 or json.loads(raw) != {"status": "ok"}:
+            raise RuntimeError("Local model health failed")
+        result["model_channel"] = "local_inference_server_healthy"
+    else:
+        if status != 503 or json.loads(raw) != {"model_status": "not_prepared", "transport_probe": True}:
+            raise RuntimeError("Local model channel probe failed")
+        result["model_channel"] = "reachable_transport_only_model_not_prepared"
     result["database_superuser_without_password"] = database_auth_required()
     # Read-only volume must prevent socket replacement/remapping by Worker code.
     for name in ("adapter", "database", "model"):
