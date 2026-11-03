@@ -39,8 +39,9 @@ class VerdictTests(unittest.TestCase):
     # --- #96 검증: 기존 6개에 없던 경계 사례 ---
 
     def test_response_error_is_hold(self) -> None:
-        # 응답 오류(해석 실패)는 접근 근거가 부족하므로 보류
-        other = {"status": 200, "body": None, "error": "parse failed"}
+        # 응답 오류(해석 실패)는 접근 근거가 부족하므로 보류.
+        # body는 정상으로 두어, 에러 검사가 없으면 BOLA가 나오는 입력으로 에러 검사만 검증한다.
+        other = {**self.other, "error": "parse failed"}
         verdict, _ = judge_read(2, self.owner, other, self.private)
         self.assertEqual(verdict, "보류")
 
@@ -63,8 +64,33 @@ class VerdictTests(unittest.TestCase):
         self.assertEqual(verdict, "보류")
 
     def test_owner_side_error_is_hold(self) -> None:
-        # 소유자 계정 응답이 오류면 기준 응답을 못 세우므로 보류
-        owner = {"status": 200, "body": None, "error": "timeout"}
+        # 소유자 계정 응답이 오류면 기준 응답을 못 세우므로 보류 (body는 정상으로 두어 에러 검사만 검증)
+        owner = {**self.owner, "error": "timeout"}
+        verdict, _ = judge_read(2, owner, self.other, self.private)
+        self.assertEqual(verdict, "보류")
+
+    def test_policy_owned_by_someone_else_is_hold(self) -> None:
+        # 정책의 소유자가 소유자 계정과 다르면 정책을 신뢰할 수 없어 보류.
+        # bob을 허용 목록에 넣어, 다른 검사가 아니라 정책 소유자 비교만으로 보류가 나오게 한다.
+        policy = {**self.private, "owner": "carol", "allowed_readers": ["carol", "bob"]}
+        verdict, _ = judge_read(2, self.owner, self.other, policy)
+        self.assertEqual(verdict, "보류")
+
+    def test_policy_without_owner_as_reader_is_hold(self) -> None:
+        # 허용 목록에 소유자 자신이 없으면 정책이 불완전하므로 보류
+        policy = {**self.private, "allowed_readers": ["dave"]}
+        verdict, _ = judge_read(2, self.owner, self.other, policy)
+        self.assertEqual(verdict, "보류")
+
+    def test_not_found_for_other_account_is_normal(self) -> None:
+        # 다른 계정의 404도 403과 같이 차단으로 본다
+        other = {"status": 404, "body": None}
+        verdict, _ = judge_read(2, self.owner, other, self.private)
+        self.assertEqual(verdict, "정상")
+
+    def test_owner_non_200_is_hold(self) -> None:
+        # 소유자 응답이 200이 아니면 body가 맞아도 기준 응답으로 쓰지 않는다
+        owner = {**self.owner, "status": 500}
         verdict, _ = judge_read(2, owner, self.other, self.private)
         self.assertEqual(verdict, "보류")
 
