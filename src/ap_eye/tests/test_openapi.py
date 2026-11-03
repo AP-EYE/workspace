@@ -6,7 +6,7 @@ import unittest
 
 from ap_eye.inventory import endpoint_inventory
 from ap_eye.inventory.openapi import import_spec, parse_spec, read_spec
-from ap_eye.inventory.store import connect, get_api, list_apis
+from ap_eye.inventory.store import connect, get_api, list_apis, list_changes
 from ap_eye.tests.test_inventory_store import DSN, database_up
 
 DATA = os.path.join(os.path.dirname(__file__), "data")
@@ -157,8 +157,84 @@ class VersionAndDemoTests(unittest.TestCase):
         ])
 
 
+class DescriptionTests(unittest.TestCase):
+    """operation의 summary·description을 schema 안에 문자열 그대로 보존한다. 없으면 기존 schema 형식이다."""
+
+    def schemas(self, doc: dict) -> dict:
+        return {key: op["schema"] for key, op in by_key(read_spec(doc)[0]).items()}
+
+    def test_openapi3_keeps_string_summary_and_description_as_plain_text(self) -> None:
+        doc = {"openapi": "3.0.0", "paths": {
+            "/a": {"get": {"summary": "목록 조회", "description": "<b>전체</b> 목록\n두 번째 줄"}},
+            "/b": {"get": {"summary": "요약만"}}}}
+        schemas = self.schemas(doc)
+        self.assertEqual(schemas[("GET", "/a")], {"parameters": [], "request_body": None,
+                                                  "summary": "목록 조회", "description": "<b>전체</b> 목록\n두 번째 줄"})  # HTML도 해석하지 않는다
+        self.assertEqual(schemas[("GET", "/b")], {"parameters": [], "request_body": None, "summary": "요약만"})
+
+    def test_swagger2_keeps_summary_and_description(self) -> None:
+        doc = {"swagger": "2.0", "basePath": "/v2", "paths": {"/p": {"put": {"summary": "수정", "description": "상세 설명"}}}}
+        self.assertEqual(self.schemas(doc)[("PUT", "/v2/p")],
+                         {"parameters": [], "request_body": None, "summary": "수정", "description": "상세 설명"})
+
+    def test_missing_blank_or_non_string_values_keep_the_old_schema_shape(self) -> None:
+        doc = {"openapi": "3.0.0", "paths": {
+            "/a": {"get": {"summary": 5, "description": None}}, "/b": {"get": {"summary": "   ", "description": ""}},
+            "/c": {"get": {"description": ["목록"]}}, "/d": {"get": {}}}}
+        schemas = self.schemas(doc)
+        self.assertEqual(len(schemas), 4)
+        for schema in schemas.values():
+            self.assertEqual(schema, {"parameters": [], "request_body": None})
+
+    def test_parameter_and_response_descriptions_are_not_taken_for_the_operation(self) -> None:
+        doc = {"openapi": "3.0.0", "paths": {"/a": {"get": {
+            "parameters": [{"name": "q", "in": "query", "description": "검색어"}],
+            "responses": {"200": {"description": "성공"}}}}}}
+        self.assertEqual(self.schemas(doc)[("GET", "/a")],
+                         {"parameters": [{"name": "q", "in": "query", "description": "검색어"}], "request_body": None})
+
+    def test_description_survives_a_path_item_reference(self) -> None:
+        doc = {"openapi": "3.0.0", "x": {"Item": {"get": {"summary": "참조", "description": "참조된 경로 항목"}}},
+               "paths": {"/a": {"$ref": "#/x/Item"}}}
+        schema = self.schemas(doc)[("GET", "/a")]
+        self.assertEqual((schema["summary"], schema["description"]), ("참조", "참조된 경로 항목"))
+
+    def test_yaml_description_stays_plain_text(self) -> None:
+        text = ("openapi: 3.0.0\npaths:\n  /a:\n    get:\n      summary: 목록\n      description: |\n"
+                "        첫 줄\n        <script>alert(1)</script>\n")
+        schema = self.schemas(parse_spec(text))[("GET", "/a")]
+        self.assertEqual((schema["summary"], schema["description"]), ("목록", "첫 줄\n<script>alert(1)</script>\n"))
+
+
 @unittest.skipUnless(database_up(), f"PostgreSQL not reachable at {DSN}; run docker compose up -d --wait in src/")
 class ImportTests(unittest.TestCase):
+    def test_description_is_stored_and_its_change_is_recorded_in_history(self) -> None:
+        def spec(summary: str = "", description: str = "") -> dict:
+            operation = {key: value for key, value in (("summary", summary), ("description", description)) if value}
+            return {"openapi": "3.0.0", "paths": {"/a": {"get": operation}}}
+
+        with connect(DSN) as conn:
+            conn.execute("TRUNCATE apis, api_changes")
+            import_spec(conn, spec())                        # 설명이 없는 기존 형식
+            import_spec(conn, spec("목록", "처음 설명"))        # 설명이 새로 생김
+            import_spec(conn, spec("목록", "처음 설명"))        # 같은 명세를 다시 가져옴: 이력 없음
+            import_spec(conn, spec("목록", "바뀐 설명"))        # 설명만 바뀜
+            history = list_changes(conn, "GET /a")
+            self.assertEqual([change["change"] for change in history], ["added", "changed", "changed"])
+            self.assertEqual(history[-1]["detail"]["before"]["description"], "처음 설명")
+            self.assertEqual(history[-1]["detail"]["after"]["description"], "바뀐 설명")
+            self.assertNotIn("description", history[1]["detail"]["before"])  # 설명이 생기기 전 schema는 기존 형식
+            schema = get_api(conn, "GET /a")["schema"]
+            self.assertEqual((schema["summary"], schema["description"]), ("목록", "바뀐 설명"))
+
+    def test_yaml_description_is_stored(self) -> None:
+        text = "openapi: 3.0.0\npaths:\n  /a:\n    get:\n      summary: 목록\n      description: 전체 목록\n"
+        with connect(DSN) as conn:
+            conn.execute("TRUNCATE apis, api_changes")
+            import_spec(conn, parse_spec(text))
+            schema = get_api(conn, "GET /a")["schema"]
+            self.assertEqual((schema["summary"], schema["description"]), ("목록", "전체 목록"))
+
     def test_import_writes_rows_and_returns_failures(self) -> None:
         with connect(DSN) as conn:
             conn.execute("TRUNCATE apis")
