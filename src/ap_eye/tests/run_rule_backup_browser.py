@@ -84,7 +84,8 @@ try:
         expect(page.locator('#ops-loaded-backup')).to_contain_text(download.suggested_filename)
         expect(page.locator('#ops-loaded-backup')).to_contain_text('변경 없음')
         page.screenshot(path=str(Path(__file__).resolve().parents[2] / '.runtime/rule-backup-loaded.png'))
-        expect(page.locator('#ops-save-rules')).to_be_disabled()
+        expect(page.locator('#ops-save-rules')).to_be_enabled()
+        assert client.get('/api/operations').json()['rules_revision'] is None
         expect(page.locator('.backup-shortcut a')).to_be_visible()
         assert page.locator('.backup-shortcut a').evaluate(
             '(el) => getComputedStyle(el).backgroundImage') != 'none'
@@ -117,7 +118,8 @@ try:
         expect(page.locator('#ops-loaded-backup')).to_contain_text('변경 사항')
         expect(page.locator('#ops-rule-changes')).to_contain_text('burst')
         assert page.evaluate('JSON.parse(document.querySelector("[name=config]").value).rules.burst.alert') == changed['rules']['burst']['alert']
-        expect(page.locator('#ops-save-rules')).to_be_disabled()
+        expect(page.locator('#ops-save-rules')).to_be_enabled()
+        assert client.get('/api/operations').json()['rules_revision'] is None
         page.goto(origin + '/analyzers/backups')
         page.set_viewport_size({'width': 390, 'height': 844})
         page.locator('#ops-open-restore').click()

@@ -51,6 +51,57 @@ class OpsIntegrationTests(unittest.TestCase):
                    "actor": data['groups'][0]['actor'], "config": data['rules']}
         return client, payload
 
+    def test_direct_rule_apply_without_traffic_requires_admin_validation_and_current_revision(self):
+        admin = self.login('root')
+        original = admin.get('/api/operations').json()
+        changed = deepcopy(original['rules'])
+        changed['rules']['burst']['description'] = '로그 없이 직접 적용한 규칙'
+        body = {'config': changed, 'rules_revision': original['rules_revision']}
+        route = '/api/analyzers/rules/apply'
+        self.assertEqual(self.client().post(route, json=body).status_code, 401)
+        self.assertEqual(self.login('ana').post(route, json=body).status_code, 403)
+        self.assertEqual(admin.post(route, json={'config': changed}).status_code, 422)
+        invalid = deepcopy(changed)
+        invalid['rules'] = {}
+        self.assertEqual(admin.post(route, json={**body, 'config': invalid}).status_code, 400)
+        self.assertIsNone(admin.get('/api/operations').json()['rules_revision'])
+
+        applied = admin.post(route, json=body)
+        self.assertEqual(applied.status_code, 200, applied.text)
+        revision = applied.json()['id']
+        current = admin.get('/api/operations').json()
+        self.assertEqual(current['rules_revision'], revision)
+        self.assertEqual(current['rules']['rules']['burst']['description'], '로그 없이 직접 적용한 규칙')
+        self.assertEqual(len(current['rule_history']), 1)
+        self.assertEqual(current['analyses'], [])
+        self.assertIsNone(current['input']['traffic'])
+        self.assertEqual(admin.post(route, json=body).status_code, 409)
+        self.assertEqual(len(admin.get('/api/operations').json()['rule_history']), 1)
+
+    def test_overview_rule_config_and_revision_share_one_record_during_concurrent_save(self):
+        from ap_eye.ops import operations
+        admin = self.login('root')
+        old_config = admin.get('/api/operations').json()['rules']
+        new_config = deepcopy(old_config)
+        new_config['rules']['burst']['description'] = '다른 관리자가 적용한 규칙'
+        old = {'id': 'old-rule', 'payload': {'config': old_config}, 'username': 'root', 'at': '2026-11-03T00:00:00Z'}
+        new = {'id': 'new-rule', 'payload': {'config': new_config}, 'username': 'root', 'at': '2026-11-03T00:01:00Z'}
+        original_records = operations.records
+        reads = []
+
+        def concurrent_write(conn, kind):
+            if kind != 'rules':
+                return original_records(conn, kind)
+            reads.append(kind)
+            return [old] if len(reads) == 1 else [new, old]
+
+        with patch.object(operations, 'records', side_effect=concurrent_write):
+            overview = admin.get('/api/operations')
+        self.assertEqual(overview.status_code, 200, overview.text)
+        self.assertEqual(overview.json()['rules_revision'], 'old-rule')
+        self.assertEqual(overview.json()['rules'], old_config)
+        self.assertEqual(len(reads), 1)
+
     def test_input_to_inventory_rules_result_state_and_persistence(self):
         client, payload = self.prepare()
         overview = client.get('/api/operations').json()
@@ -112,6 +163,33 @@ class OpsIntegrationTests(unittest.TestCase):
         stale_page = admin.post('/api/analyzers/replay', json={
             **payload, 'rules_revision': saved['rules_revision']})
         self.assertEqual(stale_page.status_code, 409, stale_page.text)
+
+    def test_replay_keeps_starting_revision_when_another_admin_saves_during_evaluation(self):
+        admin, payload = self.prepare()
+        other = self.login('root')
+        winning = deepcopy(payload['config'])
+        winning['rules']['burst']['description'] = '다른 관리자가 먼저 저장한 규칙'
+        ready = other.post('/api/analyzers/replay', json={**payload, 'config': winning})
+        self.assertEqual(ready.status_code, 200, ready.text)
+
+        from ap_eye.analyzers.behavior_rules import run_replay as actual_replay
+
+        def concurrent_save(*args, **kwargs):
+            saved = other.post('/api/analyzers/rules', json={
+                'verification_id': ready.json()['verification_id']})
+            self.assertEqual(saved.status_code, 200, saved.text)
+            return actual_replay(*args, **kwargs)
+
+        with patch('ap_eye.ops.operations.run_replay', side_effect=concurrent_save):
+            late = admin.post('/api/analyzers/replay', json={**payload, 'rules_revision': None})
+        self.assertEqual(late.status_code, 200, late.text)
+        self.assertIsNone(late.json()['rules_revision'])
+        rejected = admin.post('/api/analyzers/rules', json={
+            'verification_id': late.json()['verification_id']})
+        self.assertEqual(rejected.status_code, 409, rejected.text)
+        overview = admin.get('/api/operations').json()
+        self.assertEqual(overview['rules']['rules']['burst']['description'], '다른 관리자가 먼저 저장한 규칙')
+        self.assertEqual(len(overview['rule_history']), 1)
 
     def test_new_rule_and_deleted_rule_survive_replay_save_and_readback(self):
         admin, payload = self.prepare()
@@ -202,6 +280,30 @@ class OpsIntegrationTests(unittest.TestCase):
         self.assertEqual(admin.get('/api/operations').json()['rules']['rules']['burst'], rule)
         stale = admin.post('/api/analyzers/rules', json={'verification_id': unmatched.json()['verification_id']})
         self.assertEqual(stale.status_code, 409)
+
+    def test_rule_backup_validation_uses_one_active_revision_snapshot(self):
+        from ap_eye.ops import operations
+        admin = self.login('root')
+        old_config = admin.get('/api/operations').json()['rules']
+        new_config = deepcopy(old_config)
+        new_config['rules']['burst']['description'] = '다른 관리자의 새 버전'
+        old = {'id': 'old-rule', 'payload': {'config': old_config}}
+        new = {'id': 'new-rule', 'payload': {'config': new_config}}
+        original_records = operations.records
+        reads = []
+
+        def concurrent_write(conn, kind):
+            if kind != 'rules':
+                return original_records(conn, kind)
+            reads.append(kind)
+            return [old] if len(reads) == 1 else [new, old]
+
+        with patch.object(operations, 'records', side_effect=concurrent_write):
+            response = admin.post('/api/analyzers/backups/validate', json={'config': old_config})
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json()['active_config'], old_config)
+        self.assertEqual(response.json()['rules_revision'], 'old-rule')
+        self.assertEqual(len(reads), 1)
 
     def test_rule_backup_download_import_restore_and_delete(self):
         admin, payload = self.prepare()

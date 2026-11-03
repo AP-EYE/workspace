@@ -61,6 +61,7 @@ td { border-bottom: 1px solid #f0f2f5; padding: 7px 8px; white-space: nowrap; }
 .inventory-tools, .inventory-form, .inventory-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .inventory-tools { margin-bottom: 16px; }
 .inventory-row { padding: 16px 0; border-top: 1px solid var(--line); }
+.inventory-row .hint { overflow-wrap: anywhere; }
 .inventory-heading code { overflow-wrap: anywhere; }
 .inventory-form { margin-top: 12px; }
 .inventory-form label, .inventory-tools label { display: grid; gap: 4px; color: var(--sub); }
@@ -221,7 +222,7 @@ td { border-bottom: 1px solid #f0f2f5; padding: 7px 8px; white-space: nowrap; }
 #ops-backup-confirm-name { font-weight: 700; color: #7c2d12; }
 .backup-confirm-actions { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 15px; }
 .backup-confirm-actions button { border: 1px solid #b45309; border-radius: 6px; padding: 8px 13px; background: #b45309; color: #fff; font-weight: 700; cursor: pointer; }
-.backup-confirm-actions #ops-cancel-backup-load { border-color: #d3b39c; background: #fff; color: #713f12; }
+.backup-confirm-actions #ops-cancel-backup-load, .backup-confirm-actions #ops-cancel-rule-apply { border-color: #d3b39c; background: #fff; color: #713f12; }
 .backup-loaded { margin: 14px 0; padding: 15px 18px; border: 1px solid #89cfcc; border-left: 5px solid var(--teal); border-radius: 8px; background: #eaf8f7; color: #0a5e62; overflow-wrap: anywhere; }
 .backup-loaded strong { display: block; font-size: 16px; }
 .backup-loaded p { margin: 7px 0; font-weight: 700; }

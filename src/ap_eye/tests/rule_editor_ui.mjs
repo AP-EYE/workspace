@@ -51,10 +51,12 @@ assert.match(html, /value="__blank__"/);
 assert.match(html, /id="ops-rule-changes"/);
 assert.match(html, /현재 적용 규칙/);
 assert.match(html, /id="ops-rule-list"/);
-assert.match(html, /평소 트래픽 기준/);
-assert.match(html, /검증할 트래픽/);
-assert.match(html, /정상으로 확인한 과거 로그/);
-assert.doesNotMatch(html, /확인된 과거 정상 구간 시작 시각, 한 줄에 하나/);
+assert.doesNotMatch(html, /평소 트래픽 기준|검증할 트래픽|name="normal"|name="observed"|name="group"/);
+assert.match(html, /id="ops-save-rules"[^>]*>규칙 적용/);
+assert.match(html, /id="ops-rule-apply-confirm"[^>]*hidden/);
+assert.match(html, /id="ops-confirm-rule-apply"[^>]*>적용 확인/);
+assert.match(html, /id="ops-cancel-rule-apply"[^>]*>취소/);
+assert.doesNotMatch(html, /id="ops-save-rules"[^>]*disabled/);
 assert.match(html, /data-rule-edit="old"/);
 assert.match(html, /요청 수/);
 assert.doesNotMatch(html, /JSON|<textarea name="config"/);
@@ -62,8 +64,8 @@ const navigation = fs.readFileSync(new URL('../ops/web/index.html', import.meta.
 assert.doesNotMatch(navigation, /href="\/analyzers\/backups"/);
 assert.match(fs.readFileSync(new URL('../ops/web/operations.js', import.meta.url), 'utf8'), /backup-shortcut/);
 const emptyHtml = context.opsReplayForm({role: 'admin'}, {groups: [], rules: initial, rules_revision: null}, true);
-assert.match(emptyHtml, /로그를 연결하면 검증/);
-assert.match(emptyHtml, /type="submit" disabled/);
+assert.match(emptyHtml, /id="ops-save-rules"[^>]*>규칙 적용/);
+assert.doesNotMatch(emptyHtml, /type="submit" disabled/);
 assert.doesNotMatch(context.opsRuleList(initial, false, false), /id="ops-rule-list"/);
 const backupRows = context.opsBackupRows([{id: 'abc', filename: 'rules_2026-11-02_153000_abcd1234.json',
   at: '2026-11-02T06:30:00Z', username: '<admin>', source_revision: null}]);

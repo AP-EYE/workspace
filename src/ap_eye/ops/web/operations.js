@@ -610,22 +610,21 @@ function opsRuleEditorUpdate(config, name, values) {
   return copy;
 }
 
+function opsRuleHistory(history) {
+  return card('규칙 변경 이력', history.map((row) => `<details><summary>${safe(kst(row.at))} · ${safe(row.username)}</summary>${opsRuleList(row.payload.config, false, false)}</details>`).join('') || '<p class="hint">기본 규칙을 사용 중입니다. 저장한 변경 이력이 없습니다.</p>');
+}
+
 function opsReplayForm(user, data, editRules) {
   if (user.role === 'viewer') return '';
-  if (!data.groups.length && !editRules) return card('실제 분석 입력 미연결', '<p>실제 API의 사용자별 요청 로그가 없습니다. 실제 로그를 연결한 뒤 분석할 수 있습니다.</p>');
-  const editor = editRules ? `<p class="hint">현재 적용 규칙: ${safe(data.rules_revision || '출고 기본값')}. 규칙을 수정한 뒤 실제 입력으로 검증하고 저장해야 합니다.</p><div class="inventory-tools"><label>새 규칙 ID<input id="ops-rule-name" placeholder="new_rule"></label><label>만드는 방식<select id="ops-rule-template"><option value="__blank__">처음부터 만들기</option>${Object.keys(data.rules.rules).map((name) => `<option value="${safe(name)}">${safe(name)} 복사</option>`).join('')}</select></label><button type="button" id="ops-add-rule">규칙 추가</button></div><p id="ops-rule-changes" class="hint" role="status">변경 없음</p>` : '';
-  return card(editRules ? '규칙 설정과 검증' : '현재 규칙 검증', `${editor}${opsRuleList(data.rules, editRules)}<div id="ops-rule-editor"></div>
+  if (!editRules) return card('현재 규칙', opsRuleList(data.rules, false));
+  const editor = `<p class="hint">현재 적용 규칙: <span id="ops-rule-current-revision">${safe(data.rules_revision || '출고 기본값')}</span>. 관리자만 규칙을 적용할 수 있습니다.</p><div class="inventory-tools"><label>새 규칙 ID<input id="ops-rule-name" placeholder="new_rule"></label><label>만드는 방식<select id="ops-rule-template"><option value="__blank__">처음부터 만들기</option>${Object.keys(data.rules.rules).map((name) => `<option value="${safe(name)}">${safe(name)} 복사</option>`).join('')}</select></label><button type="button" id="ops-add-rule">규칙 추가</button></div><p id="ops-rule-changes" class="hint" role="status">변경 없음</p>`;
+  return card('규칙 설정', `${editor}${opsRuleList(data.rules, true)}<div id="ops-rule-editor"></div>
     <details class="ops-variable-panel"><summary>규칙에 쓸 지표 <span>고정 지표를 선택하거나 이름을 지정한 계산 지표를 만들 수 있습니다</span></summary>
-      ${opsVariableList(data.rules, editRules)}${editRules ? '<div class="variable-choice"><button type="button" id="ops-add-derived-variable"><strong>지표로 계산하기</strong><span>예: 404 응답 수 ÷ 전체 요청 수</span></button></div><div id="ops-variable-editor"></div><p id="ops-variable-status" role="status"></p>' : ''}</details>
-    <form id="ops-replay" class="ops-form"><label>API·요청자<select name="group" required><option value="">선택</option>${data.groups.map((group, index) => `<option value="${index}">${safe(group.api_id)} · ${safe(group.actor)} · ${group.requests}회</option>`).join('')}</select></label>
-      <p class="hint">요청자는 가명 ID입니다. 비로그인 요청은 사용자별 분석에서 제외합니다.</p>
-      <label>평소 트래픽 기준<textarea name="normal" rows="5" required aria-describedby="ops-normal-help" placeholder="2026-10-30T00:00:00+09:00"></textarea></label>
-      <p id="ops-normal-help" class="hint">정상으로 확인한 과거 로그의 구간 시작 시각을 한 줄에 하나씩 입력합니다. 최소 ${safe(data.rules.min_normal_windows)}개가 필요하며, 기준 구간은 자동으로 선택되지 않습니다.</p>
-      <label>검증할 트래픽<input name="observed" required aria-describedby="ops-observed-help" placeholder="2026-10-30T01:00:00+09:00"></label>
-      <p id="ops-observed-help" class="hint">규칙을 시험할 구간의 시작 시각을 입력합니다. 평소 기준보다 이후여야 합니다.</p>
-      <input type="hidden" name="config">${!data.groups.length ? '<p class="hint">실제 로그를 연결하면 검증·저장할 수 있습니다. 규칙 편집은 지금도 가능합니다.</p>' : ''}
-      <p class="hint">시각에는 시간대를 포함해야 합니다(예: +09:00). 저장된 로그만 검증하며 실시간 감시는 시작되지 않습니다.</p>
-      <button type="submit" ${!data.groups.length ? 'disabled' : ''}>규칙 검증</button>${editRules ? '<button type="button" id="ops-save-rules" disabled>검증한 규칙 저장</button>' : ''}
+      ${opsVariableList(data.rules, true)}<div class="variable-choice"><button type="button" id="ops-add-derived-variable"><strong>지표로 계산하기</strong><span>예: 404 응답 수 ÷ 전체 요청 수</span></button></div><div id="ops-variable-editor"></div><p id="ops-variable-status" role="status"></p></details>
+    <form id="ops-replay" class="ops-form"><input type="hidden" name="config">
+      <p class="hint">로그나 시간대 선택 없이 규칙 설정을 저장합니다. 적용만으로 기존 로그를 분석하거나 실시간 감시를 시작하지 않습니다. 평소 기준이 필요한 조건은 기준이 없으면 판정을 유보합니다.</p>
+      <button type="submit" id="ops-save-rules">규칙 적용</button>
+      <section id="ops-rule-apply-confirm" class="backup-warning" role="alert" hidden><strong>이 규칙을 적용할까요?</strong><p id="ops-rule-apply-changes"></p><p>확인하면 현재 적용 중인 규칙이 새 버전으로 바뀝니다. 취소하면 변경 사항은 화면에만 남습니다. 적용해도 과거 로그를 재분석하거나 실시간 감시를 시작하지 않습니다.</p><div class="backup-confirm-actions"><button type="button" id="ops-confirm-rule-apply">적용 확인</button><button type="button" id="ops-cancel-rule-apply">취소</button></div></section>
       <p id="ops-replay-status" class="save-status" role="status"></p><div id="ops-replay-result"></div></form>`);
 }
 
@@ -633,17 +632,22 @@ function opsBindReplay(data, editRules, draft = null, activeRules = null) {
   const form = $('#ops-replay'); if (!form) return;
   const fields = form.elements;
   fields.config.value = JSON.stringify(draft || data.rules);
-  let verification = null;
   const status = $('#ops-replay-status');
   const editor = editRules ? $('#ops-rule-editor') : null;
-  const invalidate = () => { verification = null; if (editRules) $('#ops-save-rules').disabled = true; };
+  let appliedRules = activeRules || data.rules;
+  let syncSavedRules;
+  const confirmation = $('#ops-rule-apply-confirm');
+  let pending = null;
+  let applying = false;
+  const dismiss = () => { pending = null; confirmation.hidden = true; };
+  const invalidate = () => { dismiss(); status.textContent = ''; };
   form.addEventListener('input', invalidate);
   form.addEventListener('change', invalidate);
   if (editRules) {
     const changes = $('#ops-rule-changes');
     if (draft) {
-      changes.textContent = opsRuleChanges(activeRules || data.rules, draft);
-      status.textContent = '백업을 검토용으로 불러왔습니다. 아직 적용되지 않았습니다. 실제 로그로 검증한 뒤 저장해야 합니다.';
+      changes.textContent = opsRuleChanges(appliedRules, draft);
+      status.textContent = '백업을 검토용으로 불러왔습니다. 아직 적용되지 않았습니다. 내용을 확인한 뒤 규칙을 적용해야 합니다.';
     }
     const current = () => JSON.parse(fields.config.value);
     const variableEditor = $('#ops-variable-editor');
@@ -651,7 +655,7 @@ function opsBindReplay(data, editRules, draft = null, activeRules = null) {
 
     const applyDraft = (next) => {
       fields.config.value = JSON.stringify(next);
-      changes.textContent = opsRuleChanges(activeRules || data.rules, next);
+      changes.textContent = opsRuleChanges(appliedRules, next);
       $('#ops-rule-list').innerHTML = opsRuleList(next, true).replace(/^<div[^>]*>|<\/div>$/g, '');
       $('#ops-variable-list').innerHTML = opsVariableList(next, true).replace(/^<div[^>]*>|<\/div>$/g, '');
       const template = $('#ops-rule-template'); const selected = template.value;
@@ -659,6 +663,17 @@ function opsBindReplay(data, editRules, draft = null, activeRules = null) {
       if ([...template.options].some((option) => option.value === selected)) template.value = selected;
       invalidate();
       $('#ops-replay-result').innerHTML = '';
+    };
+    syncSavedRules = (fresh) => {
+      data.rules = fresh.rules;
+      data.rules_revision = fresh.rules_revision;
+      data.rule_history = fresh.rule_history;
+      appliedRules = fresh.rules;
+      applyDraft(fresh.rules);
+      $('#ops-rule-current-revision').textContent = fresh.rules_revision || '출고 기본값';
+      const history = $('#ops-rule-history');
+      if (history) history.innerHTML = opsRuleHistory(fresh.rule_history);
+      $('#ops-loaded-backup')?.remove();
     };
     $('#ops-rule-list').addEventListener('click', (event) => {
       const button = event.target.closest('[data-rule-edit]');
@@ -670,10 +685,10 @@ function opsBindReplay(data, editRules, draft = null, activeRules = null) {
         if (remove.dataset.confirmDelete !== 'true') {
           $('#ops-rule-list').querySelectorAll('[data-confirm-delete]').forEach((item) => { delete item.dataset.confirmDelete; item.textContent = '삭제'; });
           remove.dataset.confirmDelete = 'true'; remove.textContent = '삭제 확인';
-          status.textContent = '다시 누르면 검토 중인 규칙에서 삭제됩니다. 실제 적용에는 검증과 저장이 필요합니다.';
+          status.textContent = '다시 누르면 검토 중인 규칙에서 삭제됩니다. 규칙 적용을 확인해야 저장됩니다.';
           return;
         }
-        try { applyDraft(opsRuleEditorDelete(current(), remove.dataset.ruleDelete)); status.textContent = '규칙 삭제를 변경사항에 반영했습니다. 검증 후 저장해야 적용됩니다.'; }
+        try { applyDraft(opsRuleEditorDelete(current(), remove.dataset.ruleDelete)); status.textContent = '규칙 삭제를 변경사항에 반영했습니다. 규칙 적용을 확인해야 저장됩니다.'; }
         catch (error) { status.textContent = error.message; }
         return;
       }
@@ -694,7 +709,7 @@ function opsBindReplay(data, editRules, draft = null, activeRules = null) {
       const remove = event.target.closest('[data-variable-delete]');
       if (edit) openVariable(edit.dataset.name);
       if (remove) {
-        try { applyDraft(opsVariableDelete(current(), remove.dataset.variableDelete, remove.dataset.name)); variableStatus.textContent = '변수 삭제를 변경사항에 반영했습니다. 검증 후 저장해야 적용됩니다.'; }
+        try { applyDraft(opsVariableDelete(current(), remove.dataset.variableDelete, remove.dataset.name)); variableStatus.textContent = '변수 삭제를 변경사항에 반영했습니다. 규칙 적용을 확인해야 저장됩니다.'; }
         catch (error) { variableStatus.textContent = error.message; }
       }
     });
@@ -714,7 +729,7 @@ function opsBindReplay(data, editRules, draft = null, activeRules = null) {
           throw new Error('이미 사용 중인 계산 지표 이름입니다');
         const expression = opsParseFormula(value.formula.value, current(), name);
         if (name) opsDerivedMetricUpdate(current(), name, expression);
-        feedback.textContent = name ? '계산식이 완성됐습니다. 실제 값은 재생 검증에서 확인할 수 있습니다.' : '계산식이 완성됐습니다. 변수 이름을 입력해야 합니다.';
+        feedback.textContent = name ? '계산식이 완성됐습니다. 실제 지표 값은 로그 평가 시 계산됩니다.' : '계산식이 완성됐습니다. 변수 이름을 입력해야 합니다.';
         feedback.dataset.invalid = 'false';
         variableForm.querySelector('[data-variable-preview]').innerHTML = opsDerivedVariablePreview(current(), name, expression);
       } catch (error) {
@@ -752,7 +767,7 @@ function opsBindReplay(data, editRules, draft = null, activeRules = null) {
         const next = opsDerivedMetricUpdate(current(), name,
           opsParseFormula(variableForm.elements.formula.value, current(), name));
         applyDraft(next); variableEditor.innerHTML = '';
-        variableStatus.textContent = '변수를 변경사항에 반영했습니다. 실제 입력으로 검증한 뒤 저장해야 적용됩니다.';
+        variableStatus.textContent = '변수를 변경사항에 반영했습니다. 규칙 적용을 확인해야 저장됩니다.';
       } catch (error) { variableForm.querySelector('.rule-edit-actions + [role=status]').textContent = error.message; }
     });
     editor.addEventListener('input', () => { invalidate(); const message = editor.querySelector('[role=status]'); if (message) message.textContent = ''; });
@@ -838,7 +853,7 @@ function opsBindReplay(data, editRules, draft = null, activeRules = null) {
           alert: editForm.elements.alert.value === 'true', tree: root ? readGroup(root) : undefined
         });
         applyDraft(next); editor.innerHTML = '';
-        status.textContent = '화면에 변경사항을 반영했습니다. 실제 입력으로 검증한 뒤 저장해야 적용됩니다.';
+        status.textContent = '화면에 변경사항을 반영했습니다. 규칙 적용을 확인해야 저장됩니다.';
       } catch (error) { editForm.querySelector('[role=status]').textContent = error.message; }
     });
     $('#ops-add-rule').addEventListener('click', () => {
@@ -848,35 +863,53 @@ function opsBindReplay(data, editRules, draft = null, activeRules = null) {
         const template = $('#ops-rule-template').value;
         const next = opsRuleEditorAdd(current(), name, template);
         editor.innerHTML = opsRuleEditForm(next, name, template);
-        status.textContent = '새 규칙의 설명과 조건을 입력해야 합니다. 검증·저장하기 전까지 적용되지 않습니다.';
+        status.textContent = '새 규칙의 설명과 조건을 입력해야 합니다. 규칙을 적용하기 전까지 저장되지 않습니다.';
       } catch (error) { status.textContent = error.message; }
     });
   }
-  form.addEventListener('submit', async (event) => {
-    event.preventDefault(); invalidate();
-    const button = form.querySelector('[type=submit]'); button.disabled = true;
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    if (applying) return;
     try {
-      if (editRules && (editor.querySelector('#ops-rule-edit-form') || $('#ops-variable-editor').querySelector('form')))
+      if (editor.querySelector('#ops-rule-edit-form') || $('#ops-variable-editor').querySelector('form'))
         throw new Error('편집 중인 규칙·변수를 먼저 반영하거나 취소해야 합니다');
-      const group = data.groups[fields.group.value];
-      if (!group) throw new Error('분석 대상을 선택해야 합니다');
-      const result = await opsPost('/api/analyzers/replay', { api_id: group.api_id, actor: group.actor, config: JSON.parse(fields.config.value), rules_revision: data.rules_revision, normal_starts: fields.normal.value.split('\n').map((value) => value.trim()).filter(Boolean), observed_start: fields.observed.value.trim() });
-      verification = result.verification_id;
-      status.textContent = `${opsStatus[result.result.status]} · ${result.result.alert === true ? '이상 징후' : result.result.alert === false ? '알림 없음' : '정상으로 판정하지 않음'}. 저장된 결과는 새로고침 후 조회할 수 있습니다.`;
-      $('#ops-replay-result').innerHTML = opsRuleReplayResult(result.result);
-      if (editRules) $('#ops-save-rules').disabled = result.result.status !== 'ok';
-    } catch (error) { status.textContent = error.message; }
-    finally { button.disabled = false; }
+      const config = JSON.parse(fields.config.value);
+      pending = {config, rules_revision: data.rules_revision, raw: fields.config.value};
+      $('#ops-rule-apply-changes').textContent = opsRuleChanges(appliedRules, config);
+      confirmation.hidden = false;
+      confirmation.scrollIntoView({block: 'nearest'});
+    } catch (error) { dismiss(); status.textContent = error.message; }
   });
-  if (editRules) $('#ops-save-rules').addEventListener('click', async () => {
-    const button = $('#ops-save-rules'); button.disabled = true;
+  $('#ops-cancel-rule-apply').addEventListener('click', () => { if (!applying) dismiss(); });
+  $('#ops-confirm-rule-apply').addEventListener('click', async () => {
+    if (!pending || applying) return;
+    if (fields.config.value !== pending.raw || data.rules_revision !== pending.rules_revision ||
+        editor.querySelector('form') || $('#ops-variable-editor').querySelector('form')) {
+      invalidate(); status.textContent = '편집 내용이 바뀌었습니다. 다시 확인한 뒤 적용해야 합니다.';
+      return;
+    }
+    const body = {config: pending.config, rules_revision: pending.rules_revision};
+    const button = $('#ops-save-rules');
+    const confirmButton = $('#ops-confirm-rule-apply');
+    const cancelButton = $('#ops-cancel-rule-apply');
+    const editing = ['#ops-rule-list', '#ops-rule-editor', '#ops-variable-list', '#ops-variable-editor', '#ops-add-rule', '#ops-add-derived-variable']
+      .map((selector) => $(selector)).filter(Boolean);
+    applying = true;
+    button.disabled = true; confirmButton.disabled = true; cancelButton.disabled = true;
+    editing.forEach((element) => { element.inert = true; });
     try {
-      const saved = await opsPost('/api/analyzers/rules', { verification_id: verification });
+      const saved = await opsPost('/api/analyzers/rules/apply', body);
       const fresh = await api('/api/operations');
       if (fresh.rules_revision !== saved.id) throw new Error('저장 후 버전을 확인하지 못했습니다. 새로고침하여 확인해야 합니다');
-      status.textContent = '규칙을 적용하고 감사 이력에 기록했습니다. 변경 이력은 새로고침 후 확인할 수 있습니다.';
+      dismiss();
+      syncSavedRules(fresh);
+      status.textContent = '규칙을 적용하고 감사 이력에 기록했습니다. 저장만 수행했으며 트래픽 분석은 시작하지 않았습니다.';
+    } catch (error) { dismiss(); status.textContent = error.message; }
+    finally {
+      applying = false;
+      button.disabled = false; confirmButton.disabled = false; cancelButton.disabled = false;
+      editing.forEach((element) => { element.inert = false; });
     }
-    catch (error) { status.textContent = error.message; }
   });
 }
 
@@ -923,10 +956,10 @@ async function renderRuleBackups(user) {
   if (user.role !== 'admin') { $('#page').textContent = '관리자만 규칙 백업을 관리할 수 있어요.'; return; }
   const [data, backups] = await Promise.all([api('/api/operations'), api('/api/analyzers/backups')]);
   $('#page-title').textContent = '규칙 백업 관리';
-  $('#page').innerHTML = card('규칙 백업 관리', `<p class="hint">백업 하기는 현재 적용된 규칙을 서버에 저장해요. 파일 다운로드는 저장된 백업의 파일을 받아요. 불러온 규칙은 바로 적용되지 않고, 트래픽 규칙에서 검증·저장해야 해요.</p>
+  $('#page').innerHTML = card('규칙 백업 관리', `<p class="hint">백업 하기는 현재 적용된 규칙을 서버에 저장해요. 파일 다운로드는 저장된 백업의 파일을 받아요. 불러온 규칙은 바로 적용되지 않습니다. 트래픽 규칙에서 변경 사항을 확인하고 규칙 적용을 확정해야 해요.</p>
     <div class="backup-actions"><button type="button" id="ops-create-backup">백업 하기</button><button type="button" id="ops-open-restore" aria-expanded="false" aria-controls="ops-backup-restore">백업 불러오기</button></div>
     <p id="ops-backup-status" role="status"></p>
-    <section id="ops-backup-confirm" class="backup-warning" role="alert" hidden><strong>이 백업을 불러올까요?</strong><p id="ops-backup-confirm-name"></p><p>현재 적용 중인 규칙은 바뀌지 않지만, 저장하지 않은 편집 내용은 사라질 수 있어요. 불러온 뒤 실제 로그로 검증하고 저장해야 적용됩니다.</p><div class="backup-confirm-actions"><button type="button" id="ops-confirm-backup-load">불러오기 확인</button><button type="button" id="ops-cancel-backup-load">취소</button></div></section>
+    <section id="ops-backup-confirm" class="backup-warning" role="alert" hidden><strong>이 백업을 불러올까요?</strong><p id="ops-backup-confirm-name"></p><p>현재 적용 중인 규칙은 바뀌지 않지만, 저장하지 않은 편집 내용은 사라질 수 있어요. 불러온 뒤 트래픽 규칙 화면에서 변경 사항을 확인하고 규칙 적용을 확정해야 합니다.</p><div class="backup-confirm-actions"><button type="button" id="ops-confirm-backup-load">불러오기 확인</button><button type="button" id="ops-cancel-backup-load">취소</button></div></section>
     <section id="ops-backup-restore" hidden aria-label="백업 불러오기"><h3>서버에 보관된 백업</h3><p class="hint">백업 하기에서 서버에 저장한 규칙입니다. 원하는 백업을 불러오거나 파일 다운로드를 누르세요.</p>
       <div id="ops-backups-list">${opsBackupRows(backups.backups)}</div>
       <h3>내 파일에서 불러오기</h3><div id="ops-backup-dropzone" class="backup-dropzone"><strong>백업 파일을 여기에 끌어다 놓기</strong><span>또는</span><button type="button" id="ops-select-backup-file">파일 선택하기</button><input type="file" id="ops-backup-file" class="sr-only" accept=".json,application/json"><span id="ops-backup-file-name" role="status">선택한 파일 없음</span></div>
@@ -1050,14 +1083,14 @@ async function renderOps(user, path) {
     $('#page-title').textContent = '트래픽 분석';
     const apis = [...new Set(data.analyses.map((row) => row.payload.result?.api_id).filter(Boolean))];
     const filters = `<div class="inventory-tools"><label>API<select id="analysis-api"><option value="all">전체</option>${apis.map((name) => `<option value="${safe(name)}">${safe(name)}</option>`).join('')}</select></label><label>검증 결과<select id="analysis-outcome"><option value="all">전체</option><option value="alert">알림 조건 충족</option><option value="clear">알림 조건 미충족</option><option value="hold">평가 유보</option></select></label><span id="analysis-count" role="status"></span></div>`;
-    $('#page').innerHTML = '<div class="analysis-notice"><strong>자동 분석 미연결</strong><span>현재는 트래픽 규칙에서 실행한 수동 검증 결과를 조회합니다. 실시간 요청 그래프와 규칙 분석 결과는 별개입니다.</span></div>'
+    $('#page').innerHTML = '<div class="analysis-notice"><strong>자동 분석 미연결</strong><span>별도 수동 재생 API로 실행한 결과만 조회합니다. 규칙 적용은 과거 로그를 재분석하지 않으며, 실시간 요청 그래프와 규칙 분석 결과는 별개입니다.</span></div>'
       + card('API 요청 추이', trafficChartPanel())
-      + card('수동 규칙 검증 결과와 조치 상태', '<p class="hint">최근 50회 검증 기준입니다. 알림 조건을 만족해도 BOLA 확정 판정은 아닙니다.</p>' + filters + '<div id="analysis-results"></div>', { period: '트래픽 규칙', href: '/analyzers' });
+      + card('수동 규칙 검증 결과와 조치 상태', '<p class="hint">최근 50회 검증 기준입니다. 알림 조건을 만족해도 BOLA 확정 판정은 아닙니다.</p>' + filters + '<div id="analysis-results"></div>', { period: '수동 재생 결과' });
     const drawResults = () => {
       const rows = data.analyses.filter((row) => ($('#analysis-api').value === 'all' || row.payload.result?.api_id === $('#analysis-api').value)
         && ($('#analysis-outcome').value === 'all' || (row.payload.result?.alert === true ? 'alert' : row.payload.result?.alert === false ? 'clear' : 'hold') === $('#analysis-outcome').value));
       $('#analysis-count').textContent = `${rows.length} / ${data.analyses.length}회`;
-      $('#analysis-results').innerHTML = rows.length ? opsResults(rows, 'analysis', user) : '<p class="hint">표시할 수동 검증 결과가 없습니다. 트래픽 규칙에서 먼저 검증하세요.</p>';
+      $('#analysis-results').innerHTML = rows.length ? opsResults(rows, 'analysis', user) : '<p class="hint">표시할 수동 재생 결과가 없습니다. 규칙 적용만으로는 분석 결과가 생성되지 않습니다.</p>';
       opsBindStates();
     };
     $('#analysis-api').addEventListener('change', drawResults);
@@ -1069,12 +1102,12 @@ async function renderOps(user, path) {
     const changeSummary = draft ? opsRuleChanges(activeRules || data.rules, draft) : '';
     const sameRules = draft && opsSameConfig(activeRules || data.rules, draft);
     const otherChanges = changeSummary === '추가: 없음 · 수정: 없음 · 삭제: 없음 · 기준값·변수·구간 설정: 동일';
-    $('#page').innerHTML = '<div class="analysis-notice"><strong>규칙 설정·검증</strong><span>규칙별 조건과 평소 기준을 설정하고 저장된 로그로 검증합니다. 규칙 저장은 관리자만 가능하며, 저장해도 자동 감시는 시작되지 않습니다.</span></div>'
-      + (draft ? `<div id="ops-loaded-backup" class="backup-loaded" role="status"><strong>백업 불러옴 · ${safe(sourceName)}</strong><p>현재 적용본과 비교한 ${sameRules ? '변경 없음' : `변경 사항: ${otherChanges ? '기타 설정이 다릅니다' : safe(changeSummary)}`}</p><span>아직 적용되지 않았습니다. 실제 로그로 검증한 뒤 ‘검증한 규칙 저장’을 눌러야 적용됩니다.</span></div>` : '')
+    $('#page').innerHTML = '<div class="analysis-notice"><strong>규칙 설정</strong><span>관리자는 조건을 수정하고 바로 적용할 수 있습니다. 저장만으로 과거 로그 분석이나 실시간 감시는 시작되지 않습니다.</span></div>'
+      + (draft ? `<div id="ops-loaded-backup" class="backup-loaded" role="status"><strong>백업 불러옴 · ${safe(sourceName)}</strong><p>현재 적용본과 비교한 ${sameRules ? '변경 없음' : `변경 사항: ${otherChanges ? '기타 설정이 다릅니다' : safe(changeSummary)}`}</p><span>아직 적용되지 않았습니다. 내용을 확인한 뒤 ‘규칙 적용’을 누르고 경고를 확인해야 적용됩니다.</span></div>` : '')
       + (user.role === 'admin' ? `<p class="backup-shortcut"><a href="/analyzers/backups">규칙 백업 관리 · 파일 불러오기</a></p>` : '')
       + (notice ? `<p class="form-error" role="status">${safe(notice)}</p>` : '')
       + (user.role === 'viewer' ? card('현재 규칙', opsRuleList(data.rules, false)) : opsReplayForm(user, draft ? {...data, rules: draft} : data, user.role === 'admin'))
-      + card('규칙 변경 이력', data.rule_history.map((row) => `<details><summary>${safe(kst(row.at))} · ${safe(row.username)}</summary>${opsRuleList(row.payload.config, false, false)}</details>`).join('') || '<p class="hint">기본 규칙을 사용 중입니다. 저장한 변경 이력이 없습니다.</p>')
+      + `<div id="ops-rule-history">${opsRuleHistory(data.rule_history)}</div>`
       + '<details class="analyzer-connections"><summary>추가 분석기 연결 상태</summary>' + data.analyzers.filter((item) => item.name !== 'baseline-rules').map((item) => `<p>${safe(item.name)} · ${safe(item.meaning)}</p>`).join('') + '</details>';
     opsBindReplay(data, user.role === 'admin', draft, activeRules);
   } else {

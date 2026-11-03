@@ -39,9 +39,8 @@ with sync_playwright() as playwright:
       opsBindReplay(data, true);
     }''', data)
     expect(page.locator('#ops-rule-list .rule-row')).to_have_count(3)
-    expect(page.locator('#ops-replay label:has([name=normal])')).to_contain_text('평소 트래픽 기준')
-    expect(page.locator('#ops-normal-help')).to_contain_text('최소 8개')
-    expect(page.locator('#ops-replay label:has([name=observed])')).to_contain_text('검증할 트래픽')
+    expect(page.locator('#ops-replay [name=normal], #ops-replay [name=observed], #ops-replay [name=group]')).to_have_count(0)
+    expect(page.locator('#ops-save-rules')).to_be_enabled()
     informal = re.compile(r'(?:해요|돼요|있어요|없어요|바꿔요|만들어요|눌러요|드려요|좋아요|주세요|하세요|선택하세요|입력하세요|확인하세요|보세요|않아요|거예요|이에요|예요|했어|않아\.)')
     def assert_product_tone():
         text = page.locator('#page').inner_text()
@@ -235,5 +234,75 @@ with sync_playwright() as playwright:
     page.locator('[data-variable-cancel]').click()
     page.screenshot(path=str(SRC / '.runtime/rule-editor-check.png'), full_page=True)
     assert not errors, errors
+
+    saved_page = browser.new_page(viewport={'width': 1280, 'height': 900})
+    saved_errors = []
+    saved_page.on('pageerror', lambda error: saved_errors.append(str(error)))
+    saved_page.set_content('<main id="page" class="page"></main>')
+    saved_page.add_script_tag(content=r'''
+      const $ = (selector) => document.querySelector(selector);
+      const safe = (value) => String(value ?? '').replace(/[&<>"']/g, (char) =>
+        ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+      const card = (_title, content) => content;
+      const kst = String;
+      const api = async () => window.freshRules;
+      window.applyRequests = [];
+      window.deferApply = false;
+      window.mockPost = async (path, body) => {
+        if (path === '/api/analyzers/rules/apply') {
+          window.applyRequests.push(body);
+          if (window.deferApply) await new Promise(resolve => { window.releaseApply = resolve; });
+          const id = 'saved-revision-' + window.applyRequests.length;
+          window.freshRules = {rules_revision: id, rules: body.config,
+            rule_history: [{at: '2026-11-03T00:00:00Z', username: 'root', payload: {config: body.config}}]};
+          return {id};
+        }
+        throw new Error('unexpected path ' + path);
+      };
+    ''')
+    saved_page.add_script_tag(path=str(JS))
+    saved_page.evaluate('(() => { opsPost = window.mockPost; })()')
+    saved_page.evaluate('''(rules) => {
+      window.ruleData = {rules, rules_revision: 'initial-revision', groups: []};
+      document.querySelector('#page').innerHTML = '<div id="ops-loaded-backup">아직 적용되지 않았습니다</div>'
+        + opsReplayForm({role: 'admin'}, ruleData, true) + '<div id="ops-rule-history"></div>';
+      opsBindReplay(ruleData, true);
+    }''', RULES)
+    saved_page.locator('[data-rule-edit="burst"]').click()
+    saved_page.locator('#ops-rule-edit-form [name=description]').fill('저장한 급증 규칙')
+    saved_page.locator('#ops-rule-edit-form button[type=submit]').click()
+    expect(saved_page.locator('#ops-save-rules')).to_be_enabled()
+    saved_page.locator('#ops-save-rules').click()
+    expect(saved_page.locator('#ops-save-rules')).to_have_text('규칙 적용')
+    expect(saved_page.locator('#ops-rule-apply-confirm')).to_be_visible()
+    expect(saved_page.locator('#ops-rule-apply-confirm')).to_contain_text('수정: burst')
+    assert saved_page.evaluate('applyRequests.length') == 0
+    saved_page.locator('#ops-cancel-rule-apply').click()
+    expect(saved_page.locator('#ops-rule-apply-confirm')).to_be_hidden()
+    assert saved_page.evaluate('applyRequests.length') == 0
+    saved_page.locator('#ops-save-rules').click()
+    saved_page.locator('#ops-confirm-rule-apply').click()
+    expect(saved_page.locator('#ops-replay-status')).to_contain_text('규칙을 적용')
+    expect(saved_page.locator('#ops-rule-list')).to_contain_text('저장한 급증 규칙')
+    expect(saved_page.locator('#ops-rule-changes')).not_to_contain_text('수정: burst')
+    expect(saved_page.locator('#ops-rule-current-revision')).to_have_text('saved-revision-1')
+    expect(saved_page.locator('#ops-rule-history')).to_contain_text('저장한 급증 규칙')
+    expect(saved_page.locator('#ops-loaded-backup')).to_have_count(0)
+    assert saved_page.evaluate('ruleData.rules_revision') == 'saved-revision-1'
+    assert saved_page.evaluate('applyRequests[0].rules_revision') == 'initial-revision'
+    assert saved_page.evaluate('applyRequests[0].normal_starts') is None
+    saved_page.locator('#ops-save-rules').click()
+    assert saved_page.evaluate('applyRequests.length') == 1
+    saved_page.evaluate('window.deferApply = true')
+    saved_page.locator('#ops-confirm-rule-apply').click()
+    expect(saved_page.locator('#ops-cancel-rule-apply')).to_be_disabled()
+    expect(saved_page.locator('#ops-save-rules')).to_be_disabled()
+    assert saved_page.evaluate('applyRequests.length') == 2
+    saved_page.evaluate('window.releaseApply()')
+    expect(saved_page.locator('#ops-replay-status')).to_contain_text('규칙을 적용')
+    assert saved_page.evaluate('applyRequests.length') == 2
+    assert saved_page.evaluate('applyRequests[1].rules_revision') == 'saved-revision-1'
+    assert saved_page.evaluate('applyRequests[1].config.rules.burst.description') == '저장한 급증 규칙'
+    assert not saved_errors, saved_errors
     browser.close()
 print('browser rule editor passed')
