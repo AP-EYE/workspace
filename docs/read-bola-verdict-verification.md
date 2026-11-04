@@ -2,7 +2,7 @@
 
 기존 판정 코드 `src/ap_eye/verdict/read_bola.py`의 `judge_read`가 **비공개 접근·공개·정상 공유·근거 부족** 네 종류를 각각 어떻게 처리하는지 확인한다. 판정 규칙을 새로 설계하지 않고(범위 밖), 현재 동작을 사례로 고정하고 틀리거나 부족한 부분을 기록한다. 판정 코드는 수정하지 않았다. 확인은 세 층으로 했다.
 
-1. **판정 함수**: `judge_read`에 입력을 직접 넣어 분기를 하나씩 확인했다. `src/ap_eye/tests/test_verdict.py` 16건(기존 6 + 신규 10)과 변이 확인.
+1. **판정 함수**: `judge_read`에 입력을 직접 넣어 분기를 하나씩 확인했다. `src/ap_eye/tests/test_verdict.py` 17건(기존 6 + 신규 11)과 변이 확인.
 2. **실제 경로**: 실제 검사에서 판정 함수에 들어가는 입력은 응답 해석(`evidence.interpret_response`) 결과다. 이 경로는 기존 테스트 `test_evidence.py`·`test_configured_scan.py`가 다루며, 4종에 어떻게 대응되는지 정리했다.
 3. **실제 앱**: 수정하지 않은 Memos 0.9.0에 실제 GET 요청을 보낸 기존 검사 결과에서 4종이 어떻게 판정됐는지 확인했다.
 
@@ -114,6 +114,7 @@ python -m unittest ap_eye.tests.test_verdict -v
 test_denied_access_is_normal ... ok
 test_different_owner_object_does_not_establish_normal ... ok
 test_different_returned_object_does_not_establish_bola ... ok
+test_explanation_and_verdict_stay_in_separate_fields ... ok
 test_explicit_public_or_shared_access_is_normal ... ok
 test_missing_policy_does_not_establish_bola ... ok
 test_not_found_for_other_account_is_normal ... ok
@@ -129,7 +130,7 @@ test_shared_but_account_not_a_reader_is_bola ... ok
 test_verdict_is_only_verdict_and_reason ... ok
 
 ----------------------------------------------------------------------
-Ran 16 tests in 0.001s
+Ran 17 tests
 
 OK
 ```
@@ -182,8 +183,8 @@ python -m ap_eye.tests.mutate_verdict
 
 - **판정 함수:** `judge_read`는 `(판정, 이유)` 두 값만 돌려주고 LLM 텍스트를 받거나 내지 않는다(`test_verdict_is_only_verdict_and_reason`).
 - **실제 검사 결과:** Memos 검사 결과(`report.json`)에는 `engine: "deterministic evidence check; no LLM was invoked"`와 `execution.llm_used: false`가 기록되고, 각 판정 항목은 식별 정보(`api_id`·`api_key`·`path`·`record_id`)와 `verdict`·`reason`·`access_policy`·계정별 `evidence`로만 이뤄진다. 판정 기록에 LLM 설명 필드가 없다.
-- **#95와 맞춘 것:** LLM 설명은 공통 모델 연결부(`ap_eye/model/analyze_anomaly`)의 `explanation` 필드로 나오며 `verdict` 키가 없다. 한 레코드에 같이 둘 때는 `separate_fields`가 `anomaly` / `ai_explanation` / `verdict`를 다른 키에 담는다. 이 코드는 PR #109(리뷰 중)에 있어 아직 develop에 없고, 이 브랜치에서 함께 실행해 확인하지는 못했다.
-- **남은 확인:** 판정과 LLM 설명을 한 화면·결과에 같이 저장하는 부분은 통합(#99)에서 확인한다.
+- **#95와 함께 실행해 확인:** #95(PR #109)가 develop에 머지되어, 실제 판정 결과와 실제 모델 연결부 결과를 `separate_fields`로 한 기록에 담아 확인했다(`test_explanation_and_verdict_stay_in_separate_fields`). 모델 대신 "BOLA로 보이는 대량 조회입니다"라는 설명을 돌려주게 해도, 설명은 `ai_explanation`에만 들어가고 `verdict` 필드는 요청 근거에 따른 판정(이 사례는 차단이라 `정상`)으로 남는다. LLM 결과에는 `verdict` 키가 없다. 이 테스트는 결과 형식이 바뀌는 PR #121 기준으로도 통과한다.
+- **남은 확인:** 실제 저장소(DB)와 운영 화면에서 두 필드가 따로 저장·표시되는지는 통합(#99) 범위라 여기서 확인하지 않았다.
 
 ## 범위 밖
 

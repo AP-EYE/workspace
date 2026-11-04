@@ -101,6 +101,31 @@ class VerdictTests(unittest.TestCase):
         self.assertIn(result[0], {"정상", "보류", "BOLA"})
         self.assertIsInstance(result[1], str)
 
+    def test_explanation_and_verdict_stay_in_separate_fields(self) -> None:
+        # 완료조건 4: 실제 판정과 실제 LLM 연결부 결과를 한 기록에 담아도 서로 다른 필드에 남는다
+        from ap_eye.model import analyze_anomaly, separate_fields
+
+        class Explainer:  # 모델 대신 "BOLA"라는 말이 든 설명을 돌려준다. 그래도 판정이 되면 안 된다.
+            name = "fake:explainer"
+
+            def generate(self, system, user):
+                return "BOLA로 보이는 대량 조회입니다"
+
+        anomaly = {"api_id": "GET /api/memo/{id}", "alert": True,
+                   "signals": {"many_objects": {"matched": True, "observed": {"distinct_ids": 20},
+                                                "limits": {"distinct_ids_high": 6}}}}
+        config = {"backend": "ollama", "model": "fake", "endpoint": "http://127.0.0.1:11434",
+                  "timeout_seconds": 5, "data_scope": "summary"}
+        explanation = analyze_anomaly(anomaly, backend=Explainer(), config=config)
+        verdict, reason = judge_read(2, self.owner, {"status": 403, "body": None}, self.private)
+        record = separate_fields(anomaly, explanation, {"verdict": verdict, "reason": reason})
+
+        self.assertEqual(explanation["status"], "ok")
+        self.assertNotIn("verdict", explanation)  # LLM 결과에는 판정 필드가 없다
+        self.assertEqual(record["verdict"], {"verdict": "정상", "reason": reason})  # 판정은 요청 근거대로
+        self.assertIn("BOLA", record["ai_explanation"]["explanation"])  # 설명이 BOLA라고 해도
+        self.assertEqual(record["verdict"]["verdict"], "정상")  # 판정 필드는 바뀌지 않는다
+
 
 if __name__ == "__main__":
     unittest.main()
