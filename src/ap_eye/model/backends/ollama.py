@@ -58,6 +58,10 @@ class OllamaBackend:
         try:
             with opener.open(request, timeout=timeout) as response:
                 return json.loads(response.read().decode("utf-8"))
+        except urllib.error.HTTPError as error:
+            # 서버는 떠 있고 HTTP로 거절함(예: 모델 미설치 404, 내부 오류 500). 리다이렉트는 따르지 않는다
+            code = "model_unreachable" if 300 <= error.code < 400 else "model_error"
+            raise ModelUnavailable(f"Ollama HTTP {error.code}", code=code) from error
         except TimeoutError as error:
             raise ModelUnavailable("Ollama timed out", code="model_timeout") from error
         except urllib.error.URLError as error:

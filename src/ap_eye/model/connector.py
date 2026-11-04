@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Callable, Protocol
 from urllib.parse import urlsplit, urlunsplit
 
-from .contract import build_summary, make_result, render_prompt
+from .contract import DATA_SCOPES, ERROR_CODES, build_summary, make_result, render_prompt
 
 _CONFIG_PATH = Path(__file__).with_name("config.json")
 
@@ -103,13 +103,21 @@ def _model_identity(backend: object | None, config: dict | None) -> tuple[str | 
 
     The version is never looked up over the network (the model server gets exactly one request
     per explanation). An operator may record it in ``config.model_version`` (e.g. the ID shown by
-    ``ollama list``); otherwise it is ``unknown``.
+    ``ollama list``). It is used only when the backend runs that same configured model, so an
+    injected backend for another model never inherits it.
     """
-    name = getattr(backend, "model", None) or getattr(backend, "name", None)
-    if name is None and config:
-        name = config.get("model")
-    version = config.get("model_version") if config else None
-    return name, version if isinstance(version, str) and version else None
+    config = config or {}
+    name = getattr(backend, "model", None) or getattr(backend, "name", None) or config.get("model")
+    version = config.get("model_version")
+    if not isinstance(version, str) or not version or name != config.get("model"):
+        version = None
+    return name, version
+
+
+def _code(reason: Exception, status: str, default: str) -> str:
+    """Use the exception's code only if it is a documented code for this status."""
+    code = getattr(reason, "code", None)
+    return code if code in ERROR_CODES[status] else default
 
 
 def analyze_anomaly(anomaly: dict, *, analysis_id: str | int | None = None,
@@ -120,62 +128,57 @@ def analyze_anomaly(anomaly: dict, *, analysis_id: str | int | None = None,
     ``analysis_id`` is the evaluation record ID (#107 3절); it is echoed back unchanged so the
     caller can attach the explanation to that evaluation.
     """
-    def result(status: str, **fields) -> dict:
-        return make_result(status, analysis_id=analysis_id, **fields)
+    valid_id = analysis_id is None or (isinstance(analysis_id, (str, int)) and not isinstance(analysis_id, bool))
+    # 결과마다 같은 값(모델·버전·전송 범위)을 한곳에서 채운다
+    context = {"model": None, "model_version": None, "transfer_policy": None}
 
-    if analysis_id is not None and (isinstance(analysis_id, bool) or not isinstance(analysis_id, (str, int))):
-        analysis_id = None
-        return result("error", error_code="invalid_input")
+    def result(status: str, error_code: str | None = None, explanation: str | None = None) -> dict:
+        return make_result(status, analysis_id=analysis_id if valid_id else None,
+                           explanation=explanation, error_code=error_code, **context)
+
     # 설정 오류(파일 없음·필수 항목 누락·원격 endpoint)도 예외가 아니라 "분석 불가"로 (point 3)
     if config is None:
         try:
             config = load_config()
         except Exception:  # noqa: BLE001 - a bad config must not crash the pipeline
-            return result("unavailable", error_code="config_invalid")
+            return result("unavailable", "config_invalid")
+    context["model"], context["model_version"] = _model_identity(backend, config)
+    if not valid_id:
+        return result("error", "invalid_input")
     scope = config.get("data_scope", "summary")
-    model_name, model_version = _model_identity(None, config)
+    if scope not in DATA_SCOPES:  # 직접 넘긴 설정의 범위 오류. 적용하지 않은 범위는 기록하지 않는다
+        return result("error", "config_invalid")
+    context["transfer_policy"] = scope
     # 자료 부족/비활성 구간은 설명하지 않음 — 실제 이상 징후와 구분 (point 5)
     first_pass = anomaly.get("status") if isinstance(anomaly, dict) else None
     if first_pass in ("insufficient_baseline", "insufficient_data", "disabled"):
-        return result("skipped", error_code=f"skipped_{first_pass}", model=model_name, model_version=model_version,
-                      transfer_policy=scope)
+        return result("skipped", f"skipped_{first_pass}")
     try:
         summary = build_summary(anomaly, data_scope=scope)
     except ValueError:
-        return result("error", error_code="invalid_input", model=model_name, model_version=model_version,
-                      transfer_policy=scope)
-    # 이상도 아니고 발동 규칙도 없으면 설명할 것이 없음 (point 5)
-    if not (anomaly.get("alert") or anomaly.get("anomalous")) and not summary["suspected_rules"]:
-        return result("skipped", error_code="skipped_no_alert", model=model_name, model_version=model_version,
-                      transfer_policy=scope)
+        return result("error", "invalid_input")
+    # 보낼 관측값·기준값이 없으면 모델이 근거 없이 지어내므로 부르지 않는다
+    if not summary["suspected_rules"]:
+        alert = anomaly.get("alert") or anomaly.get("anomalous")
+        return result("skipped", "skipped_no_signals" if alert else "skipped_no_alert")
     try:
         backend = backend or backend_factory(config)
     except ModelUnavailable as reason:
-        return result("unavailable", error_code=reason.code, model=model_name, model_version=model_version,
-                      transfer_policy=scope)
+        return result("unavailable", _code(reason, "unavailable", "model_unreachable"))
     except ValueError:  # e.g. a directly supplied config with a non-loopback endpoint
-        return result("error", error_code="config_invalid", model=model_name, model_version=model_version,
-                      transfer_policy=scope)
+        return result("error", "config_invalid")
     except Exception:  # noqa: BLE001 - backend construction must not crash the pipeline
-        return result("error", error_code="backend_error", model=model_name, model_version=model_version,
-                      transfer_policy=scope)
+        return result("error", "backend_error")
+    context["model"], context["model_version"] = _model_identity(backend, config)
     system, user = render_prompt(summary)
     try:
         text = backend.generate(system, user)
     except ModelUnavailable as reason:
-        name, version = _model_identity(backend, config)
-        return result("unavailable", error_code=reason.code, model=name, model_version=version,
-                      transfer_policy=scope)
+        return result("unavailable", _code(reason, "unavailable", "model_unreachable"))
     except ModelResponseError as reason:
-        name, version = _model_identity(backend, config)
-        return result("error", error_code=reason.code, model=name, model_version=version,
-                      transfer_policy=scope)
+        return result("error", _code(reason, "error", "backend_error"))
     except Exception:  # noqa: BLE001 - any model failure becomes an error result
-        name, version = _model_identity(backend, config)
-        return result("error", error_code="backend_error", model=name, model_version=version,
-                      transfer_policy=scope)
-    name, version = _model_identity(backend, config)
+        return result("error", "backend_error")
     if not isinstance(text, str) or not text.strip():
-        return result("error", error_code="empty_response", model=name, model_version=version,
-                      transfer_policy=scope)
-    return result("ok", explanation=text.strip(), model=name, model_version=version, transfer_policy=scope)
+        return result("error", "empty_response")
+    return result("ok", explanation=text.strip())

@@ -45,7 +45,7 @@ ERROR_CODES = {
     "error": ("invalid_input", "config_invalid", "response_truncated", "empty_response",
               "backend_error"),
     "skipped": ("skipped_insufficient_baseline", "skipped_insufficient_data", "skipped_disabled",
-                "skipped_no_alert"),
+                "skipped_no_alert", "skipped_no_signals"),
 }
 UNKNOWN = "unknown"
 

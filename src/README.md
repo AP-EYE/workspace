@@ -391,8 +391,8 @@ record = separate_fields(anomaly, explanation, verdict)  # 설명과 판정을 �
 | `suggested_checks` | 추가 확인 항목 목록. 지금은 설명만 만들므로 항상 `[]` |
 | `error_code` | `ok`이면 `null`, 그 외에는 아래 고정 코드 하나 |
 | `model` | 모델 이름 (예: `exaone3.5:2.4b`). 모르면 `unknown` |
-| `model_version` | 모델 버전. 네트워크로 조회하지 않고 `config.json`의 `model_version`(예: `ollama list`의 ID)을 쓴다. 없으면 `unknown` |
-| `transfer_policy` | 적용한 전송 범위(지금은 `summary`). 보낸 내용의 사본은 남기지 않는다. 설정을 못 읽었으면 `null` |
+| `model_version` | 모델 버전. 네트워크로 조회하지 않고 `config.json`의 `model_version`(예: `ollama list`의 ID)을 쓴다. 설정과 같은 모델로 실행했을 때만 붙이고, 없거나 다른 모델이면 `unknown` |
+| `transfer_policy` | 적용한 전송 범위(지금은 `summary`). 보낸 내용의 사본은 남기지 않는다. 설정을 못 읽었거나 범위가 잘못됐으면 `null` |
 | `created_at` | 연결부가 결과를 만든 UTC 시각(`2026-11-04T05:12:00Z` 형식). 저장 시각과는 별개 |
 | `meaning` | 항상 `"LLM 보조 설명이며 BOLA 판정이 아님"` |
 
@@ -403,15 +403,16 @@ record = separate_fields(anomaly, explanation, verdict)  # 설명과 판정을 �
 | `unavailable` | `config_invalid` | 설정 파일이 없거나 항목이 빠짐·endpoint가 루프백이 아님 |
 | `unavailable` | `model_unreachable` | 모델 서버에 연결할 수 없음(꺼짐·리다이렉트 거부 포함) |
 | `unavailable` | `model_timeout` | 제한 시간 안에 응답이 없음 |
-| `unavailable` | `model_error` | 모델 서버가 오류를 돌려줌(예: 모델이 설치되지 않음) |
+| `unavailable` | `model_error` | 모델 서버가 HTTP 오류나 오류 응답을 돌려줌(예: 모델 미설치 404, 내부 오류 500) |
 | `unavailable` | `invalid_model_response` | 모델 서버 응답을 해석할 수 없음 |
 | `error` | `invalid_input` | 평가 결과나 `analysis_id` 형식이 잘못됨 |
-| `error` | `config_invalid` | 직접 넘긴 설정으로 백엔드를 만들 수 없음(예: 루프백이 아닌 endpoint) |
+| `error` | `config_invalid` | 직접 넘긴 설정이 잘못됨(예: 루프백이 아닌 endpoint, 지원하지 않는 `data_scope`) |
 | `error` | `response_truncated` | 설명이 토큰 한도에서 잘림 |
 | `error` | `empty_response` | 설명이 비어 있음 |
 | `error` | `backend_error` | 그 밖의 백엔드 예외 |
 | `skipped` | `skipped_insufficient_baseline` · `skipped_insufficient_data` · `skipped_disabled` | 1차 평가 `status`가 각각 그 값이라 설명 생략 |
 | `skipped` | `skipped_no_alert` | 알림도 발동 규칙도 없어 설명할 것이 없음 |
+| `skipped` | `skipped_no_signals` | 알림은 있지만 보낼 관측값·기준값(발동 규칙)이 없어, 모델이 근거 없이 지어내지 않도록 생략 |
 
 - **설명 ≠ 판정:** 결과에는 `verdict` 키가 없다. 한 레코드에 같이 둘 때는 `separate_fields`로 `anomaly` / `ai_explanation` / `verdict`를 **다른 키**에 담는다.
 - **로컬 전용·전송 제한:** `endpoint`는 루프백(`localhost`/`127.0.0.1`)만 허용해 데이터가 원격으로 못 나간다. 모델에는 발동 규칙 이름과 관측값·기준값만 보내고 API 이름·구간은 보내지 않으며, 규칙·지표 이름은 안전한 식별자만 보낸다.
