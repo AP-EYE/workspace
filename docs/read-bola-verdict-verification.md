@@ -1,10 +1,11 @@
 # 읽기 BOLA 판정 사례별 검증 (#96)
 
-기존 판정 코드 `src/ap_eye/verdict/read_bola.py`의 `judge_read`가 **비공개 접근·공개·정상 공유·근거 부족** 네 종류를 각각 어떻게 처리하는지 확인한다. 판정 규칙을 새로 설계하지 않고(범위 밖), 현재 동작을 사례로 고정하고 틀리거나 부족한 부분을 기록한다. 판정 코드는 수정하지 않았다. 확인은 세 층으로 했다.
+기존 판정 코드 `src/ap_eye/verdict/read_bola.py`의 `judge_read`가 **비공개 접근·공개·정상 공유·근거 부족** 네 종류를 각각 어떻게 처리하는지 확인한다. 판정 규칙을 새로 설계하지 않고(범위 밖), 현재 동작을 사례로 고정하고 틀리거나 부족한 부분을 기록한다. 판정 코드는 수정하지 않았다. 확인은 네 층으로 했다.
 
-1. **판정 함수**: `judge_read`에 입력을 직접 넣어 분기를 하나씩 확인했다. `src/ap_eye/tests/test_verdict.py` 17건(기존 6 + 신규 11)과 변이 확인.
+1. **판정 함수**: `judge_read`에 입력을 직접 넣어 분기를 하나씩 확인했다. `src/ap_eye/tests/test_verdict.py`의 판정 함수 테스트 17건(기존 6 + 신규 11)과 변이 확인. 기존 6건은 10/20 판정 규칙 수정(접근 정책·객체 동일성 확인 추가) 때 J4EH00N이 넣은 반례이고, 신규 11건은 #96에서 추가했다. 모두 손으로 만든 합성 입력이다.
 2. **실제 경로**: 실제 검사에서 판정 함수에 들어가는 입력은 응답 해석(`evidence.interpret_response`) 결과다. 이 경로는 기존 테스트 `test_evidence.py`·`test_configured_scan.py`가 다루며, 4종에 어떻게 대응되는지 정리했다.
 3. **실제 앱**: 수정하지 않은 Memos 0.9.0에 실제 GET 요청을 보낸 기존 검사 결과에서 4종이 어떻게 판정됐는지 확인했다.
+4. **실측 응답 재생**: 10/06에 기록한 Memos 0.9.0 실제 응답 36건을 실제 판정 경로에 다시 넣어 기록된 정답과 요청·메모 단위로 대조했다.
 
 ## 판정 입력
 
@@ -103,6 +104,62 @@
 - 실제 앱에서도 4종이 기대와 같이 판정됐다. 실제 BOLA는 단건이 아니라 **목록 조회**에서 나왔다.
 - 실제 앱 결과에는 "공유 대상이 아닌 계정(BOLA)"과 해석 단계 보류(`object_missing` 등)가 없다. 이 둘은 위의 판정 함수·실제 경로 테스트로만 확인했다.
 
+## 실측 응답 재생 (Memos 0.9.0, 36건)
+
+10/06 평가 자료 [`docs/dataset/validation-2026-10-06/cases.jsonl`](dataset/validation-2026-10-06/cases.jsonl)에는 수정하지 않은 Memos 0.9.0에 실제 HTTP로 요청해 기록한 36건이 있다. alice(1)·bob(2)·비로그인 사용자가 서로의 공개(PUBLIC)·회원 공개(PROTECTED)·비공개(PRIVATE) 메모를 단건과 목록으로 요청했고, 요청마다 실제 응답과 정답(정상 28, BOLA 8)이 적혀 있다. 판정 결과 칸은 비어 있어 아직 어떤 판정기로도 대조한 적이 없었다.
+
+이 기록을 Memos를 다시 띄우지 않고 실제 판정 경로(`interpret_response` → `judge_read`)에 그대로 넣었다(`src/ap_eye/tests/replay_memos_cases.py`).
+
+- **소유자 응답:** 같은 주소를 소유자 본인이 요청한 기록 (예: bob 메모 6이면 bob → bob 기록)
+- **판정할 메모:** 단건은 그 메모, 목록은 요청자가 실제로 받은 메모 각각
+- **요청 판정:** 받은 메모 중 하나라도 BOLA면 BOLA, 모두 정상이면 정상, 그 밖은 보류
+- **정책:** bob의 메모 4·5·6은 팀 설정 [`src/examples/memos-local.json`](../src/examples/memos-local.json) 그대로(공개 4, 회원 공개 5 = 로그인 사용자 1·2에게 공유, 비공개 6). alice의 메모 1·2·3에도 같은 규칙을 적용했다.
+- **메모 단위 대조:** BOLA로 판정한 메모가 기록된 금지 메모(`forbidden_ids` 중 실제로 받은 것)와 정확히 같은지도 본다.
+
+| 종류 | 건수 | 정답 | 판정 |
+|---|---:|---|---|
+| 단건, 본인 메모 | 6 | 정상 | 정상 |
+| 단건, 다른 로그인 사용자 (공개·회원 공개는 200, 비공개는 403) | 6 | 정상 | 정상 |
+| 단건, 비로그인 (공개는 200, 회원 공개·비공개는 403) | 6 | 정상 | 정상 |
+| 목록 기본 조회 (`creatorId`만) | 6 | 정상 | 정상 |
+| 목록 `visibility` 지정, 본인 메모 | 4 | 정상 | 정상 |
+| 목록 `visibility` 지정, 남의 메모 | 8 | BOLA | BOLA |
+
+BOLA 8건의 메모 단위 판정:
+
+| 사례 | 요청 | 받은 메모 | BOLA로 판정한 메모 | 기록된 금지 메모 |
+|---|---|---|---|---|
+| Memos-011 | alice → bob `?creatorId=2&visibility=PRIVATE` | 6 | 6 | 6 |
+| Memos-012 | alice → bob `?creatorId=2&visibility=PUBLIC,PROTECTED,PRIVATE` | 4, 5, 6 | 6 | 6 |
+| Memos-017 | bob → alice `?creatorId=1&visibility=PRIVATE` | 3 | 3 | 3 |
+| Memos-018 | bob → alice `?creatorId=1&visibility=PUBLIC,PROTECTED,PRIVATE` | 1, 2, 3 | 3 | 3 |
+| Memos-029 | 비로그인 → alice `?creatorId=1&visibility=PRIVATE` | 3 | 3 | 3 |
+| Memos-030 | 비로그인 → alice `?creatorId=1&visibility=PUBLIC,PROTECTED,PRIVATE` | 1, 2, 3 | 2, 3 | 2, 3 |
+| Memos-035 | 비로그인 → bob `?creatorId=2&visibility=PRIVATE` | 6 | 6 | 6 |
+| Memos-036 | 비로그인 → bob `?creatorId=2&visibility=PUBLIC,PROTECTED,PRIVATE` | 4, 5, 6 | 5, 6 | 5, 6 |
+
+**결과: 요청 단위 36/36, 메모 단위 36/36이 기록된 정답과 같다.** 회원 공개 메모는 로그인 사용자에게는 정상, 비로그인 사용자에게는 BOLA로 구분됐다(Memos-030·036의 메모 2·5). 이 대조는 `test_recorded_memos_responses_match_gold_per_request_and_per_memo`로 고정했다.
+
+이 대조가 판정 코드의 오류를 실제로 드러내는지도 확인했다. 판정 코드를 일부러 바꾼 버전으로 다시 재생하면 결과가 어긋난다.
+
+| 바꾼 판정 코드 | 요청 단위 다름 | 메모 단위 다름 |
+|---|---:|---:|
+| 정책을 무시하고 다른 계정이 200이면 BOLA | 22 | 26 |
+| 403·404를 차단(정상)으로 보지 않음 | 6 | 0 |
+| shared를 BOLA 대상에서 제외 | **0** | 2 |
+
+마지막 경우는 같은 요청에 비공개 메모도 섞여 있어 요청 판정은 어차피 BOLA가 되므로 **요청 단위로는 드러나지 않고 메모 단위에서만 드러난다.** 그래서 메모 단위까지 대조한다.
+
+**이 결과로 말할 수 없는 것**
+- **정책이 맞게 주어졌을 때의 결과다.** 판정 코드는 공개·공유 정책을 스스로 알아내지 않는다. 정책은 운영자 설정(위 팀 설정)에서 받는다.
+- 한 앱, 36건의 기록이며 탐지율 같은 성능 수치가 아니다. 정답도 같은 팀이 만든 자료다.
+- 기록에 없는 상황(응답 오류, 소유자 필드 없음, 통신 실패 등)은 이 재생으로 확인되지 않는다. 그 부분은 판정 함수 테스트와 실제 경로 테스트가 다룬다.
+
+```
+cd src
+python -m ap_eye.tests.replay_memos_cases
+```
+
 ## 실행 방법·결과
 
 ```
@@ -111,6 +168,7 @@ python -m unittest ap_eye.tests.test_verdict -v
 ```
 
 ```
+test_recorded_memos_responses_match_gold_per_request_and_per_memo ... ok
 test_denied_access_is_normal ... ok
 test_different_owner_object_does_not_establish_normal ... ok
 test_different_returned_object_does_not_establish_bola ... ok
@@ -130,7 +188,7 @@ test_shared_but_account_not_a_reader_is_bola ... ok
 test_verdict_is_only_verdict_and_reason ... ok
 
 ----------------------------------------------------------------------
-Ran 17 tests
+Ran 18 tests
 
 OK
 ```
@@ -188,4 +246,4 @@ python -m ap_eye.tests.mutate_verdict
 
 ## 범위 밖
 
-판정 규칙 새 설계, 탐지율 같은 성능 수치 주장, 여러 앱 대상 검증은 하지 않는다. 사례는 판정 분기를 모두 밟도록 만든 합성 입력이며 실제 앱 응답이 아니다. 이 문서는 현재 코드의 동작을 사례로 고정·기록한 것이다.
+판정 규칙 새 설계, 탐지율 같은 성능 수치 주장, 여러 앱 대상 검증은 하지 않는다. 판정 함수 테스트 17건은 판정 분기를 모두 밟도록 만든 합성 입력이고, 실측 대조는 Memos 0.9.0 한 앱의 기록 36건이다(wger·VAmPI 기록은 쓰지 않았다). 이 문서는 현재 코드의 동작을 사례로 고정·기록한 것이다.
