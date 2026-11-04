@@ -20,6 +20,7 @@ Two rules this module enforces in code, not just by convention:
 from __future__ import annotations
 
 import re
+from datetime import datetime, timezone
 from math import isfinite
 from typing import Any
 
@@ -35,6 +36,18 @@ DATA_SCOPES = ("summary",)
 _SAFE_NAME = re.compile(r"^[A-Za-z0-9_]{1,64}$")
 
 MEANING = "LLM 보조 설명이며 BOLA 판정이 아님"
+
+#: Fixed error codes (#107 계약 4절). Status says how to treat the result, the code says why.
+#: The same list is documented in ``src/README.md`` for the screen (#99).
+ERROR_CODES = {
+    "unavailable": ("config_invalid", "model_unreachable", "model_timeout", "model_error",
+                    "invalid_model_response"),
+    "error": ("invalid_input", "config_invalid", "response_truncated", "empty_response",
+              "backend_error"),
+    "skipped": ("skipped_insufficient_baseline", "skipped_insufficient_data", "skipped_disabled",
+                "skipped_no_alert"),
+}
+UNKNOWN = "unknown"
 
 
 def _numbers_only(values: Any) -> dict:
@@ -92,15 +105,27 @@ def render_prompt(summary: dict) -> tuple[str, str]:
     return system, "\n".join(lines)
 
 
-def make_result(status: str, *, model: str | None = None, explanation: str | None = None,
-                transfer_policy: str | None = None, error: str | None = None) -> dict:
-    """Build a connector result. ``explanation`` is the model's words, never a verdict."""
+def make_result(status: str, *, analysis_id: str | int | None = None, explanation: str | None = None,
+                error_code: str | None = None, model: str | None = None, model_version: str | None = None,
+                transfer_policy: str | None = None) -> dict:
+    """Build a connector result in the #107 contract shape. ``explanation`` is never a verdict.
+
+    ``suggested_checks`` is always ``[]`` for now: the connector only writes an explanation.
+    """
     if status not in STATUSES:
         raise ValueError(f"unknown status {status!r}")
-    if status != "ok" and not error:
-        raise ValueError(f"{status} result needs an error reason")
-    return {"status": status, "model": model, "explanation": explanation if status == "ok" else None,
-            "transfer_policy": transfer_policy, "error": error, "meaning": MEANING}
+    if status == "ok":
+        if error_code is not None:
+            raise ValueError("ok result must not carry an error_code")
+    elif error_code not in ERROR_CODES[status]:
+        raise ValueError(f"{status} result needs a fixed error_code, got {error_code!r}")
+    return {"analysis_id": analysis_id, "status": status,
+            "explanation": explanation if status == "ok" else None,
+            "suggested_checks": [], "error_code": error_code,
+            "model": model or UNKNOWN, "model_version": model_version or UNKNOWN,
+            "transfer_policy": transfer_policy,
+            "created_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "meaning": MEANING}
 
 
 def separate_fields(anomaly: dict | None, model_result: dict | None, verdict: dict | None) -> dict:
