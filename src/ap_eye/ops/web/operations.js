@@ -119,7 +119,7 @@ function opsInputStatus(data) {
   const spec = data.input.spec;
   const traffic = data.input.traffic;
   const batch = traffic?.payload;
-  const source = `${batch?.source_name || '미반영'}${data.environment === 'test' ? ' · 시험 요청' : ''}`;
+  const source = `${batch?.source_name || '미반영'}${batch?.environment === 'test' ? ' · 시험 요청' : ''}`;
   const count = (value, unit) => Number.isInteger(value) && value >= 0 ? `${safe(value)}${unit}` : '미집계';
   const gatewayState = traffic?.stale ? '재반영 필요' : traffic ? '반영됨' : data.local_gateway_available ? '파일 확인·반영 대기' : '반영 기록 없음';
   return `<div class="input-status-grid"><section class="input-status-card" aria-label="명세 입력 상태"><header><h3>OpenAPI·Swagger 명세</h3><span class="input-state">${spec ? '반영됨' : '반영 기록 없음'}</span></header><dl><dt>최근 반영 API</dt><dd data-input-count="apis">${count(spec?.payload?.apis, '개')}</dd><dt>마지막 반영</dt><dd>${safe(opsTime(spec))}</dd></dl><p class="hint">검증을 통과한 명세만 반영합니다. 기존 CLI로 넣은 API는 이 반영 기록에 포함되지 않습니다.</p></section>`
@@ -1159,7 +1159,7 @@ function opsBaselineForm(user, data) {
   if (user.role === 'viewer') return '';
   if (!data.groups.length) return card('정상 기준 선택',
     '<p class="hint">먼저 API 인벤토리에서 게이트웨이 로그를 반영해야 과거 정상 구간을 선택할 수 있습니다.</p>');
-  return card('정상 기준 선택', `<form id="ops-baseline" class="ops-form"><p class="hint">수집된 요청 중 정상으로 확인한 과거 구간을 직접 지정합니다. 규칙 적용과 별개이며, 저장만으로 과거 결과를 다시 평가하지 않습니다.</p><label>API·요청자<select name="group" required><option value="">선택하세요</option>${data.groups.map((group, index) => `<option value="${index}">${safe(group.api_id)} · ${safe(group.actor)} · ${group.requests}회</option>`).join('')}</select></label><label>확인된 정상 구간 시작 시각 (한 줄에 하나)<textarea name="normal" rows="5" required placeholder="2026-10-30T00:00:00+09:00"></textarea></label><p class="hint">시간대가 포함된 시각을 입력하세요. 필요한 구간 수와 길이는 현재 규칙을 따릅니다. 다른 API·요청자나 자료가 부족한 구간은 정상 판정하지 않습니다.</p><button type="submit">정상 기준 저장</button><p id="ops-baseline-status" class="save-status" role="status"></p></form>`);
+  return card('정상 기준 선택', `<form id="ops-baseline" class="ops-form"><p class="hint">수집된 요청 중 정상으로 확인한 과거 구간을 직접 지정합니다. 규칙 적용과 별개이며, 저장만으로 과거 결과를 다시 평가하지 않습니다.</p><label>API·요청자<select name="group" required><option value="">선택하세요</option>${data.groups.map((group, index) => `<option value="${index}">${safe(group.api_id)} · ${safe(group.actor)} · ${group.requests}회</option>`).join('')}</select></label><label>확인된 정상 구간 시작 시각 (한 줄에 하나)<textarea name="normal" rows="5" required placeholder="2026-10-30T00:00:00+09:00"></textarea></label><p class="hint">시간대가 포함된 시각을 입력하세요. 필요한 구간 수와 길이는 현재 규칙을 따릅니다. 다른 API·요청자나 자료가 부족한 구간은 정상 판정하지 않습니다.</p><label><input name="complete_windows_confirmed" type="checkbox" required> 선택한 모든 정상 구간에 빠진 요청이 없는지 직접 확인했습니다. 자동으로 완전성을 증명하지는 않습니다.</label><button type="submit">정상 기준 저장</button><p id="ops-baseline-status" class="save-status" role="status"></p></form>`);
 }
 
 function opsBindBaseline(data) {
@@ -1178,7 +1178,8 @@ function opsBindBaseline(data) {
       const normal_starts = fields.normal.value.split('\n').map((value) => value.trim()).filter(Boolean);
       if (!normal_starts.length) throw new Error('확인된 정상 구간을 입력하세요');
       const selected = await opsPost('/api/analyzers/baseline',
-        {api_id: group.api_id, actor: group.actor, normal_starts});
+        {api_id: group.api_id, actor: group.actor, normal_starts,
+         complete_windows_confirmed: fields.complete_windows_confirmed.checked});
       status.textContent = `정상 기준 ${selected.normal_starts.length}구간 저장됐습니다. 다음 게이트웨이 로그 반영 시 완료된 구간을 평가합니다.`;
     } catch (error) { status.textContent = error.message; }
     finally { button.disabled = false; }

@@ -55,6 +55,7 @@ class BaselineInput(Body):
     api_id: str = Field(min_length=1, max_length=2048)
     actor: str = Field(min_length=1, max_length=128)
     normal_starts: list[str] = Field(min_length=1, max_length=100)
+    complete_windows_confirmed: bool = False
 
 
 class RuleSave(Body):
@@ -249,6 +250,12 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
 
     @app.post("/api/inputs/gateway")
     def gateway(body: GatewayInput, user=Depends(require("analyst")), conn=Depends(db)):
+        # Uploads have no authenticated source identity; identical bytes can be
+        # re-imported idempotently, but an edited upload is a separate source.
+        source_id = 'upload:' + hashlib.sha256(body.text.encode('utf-8')).hexdigest()
+        return import_gateway(body, user, conn, source_id)
+
+    def import_gateway(body: GatewayInput, user: dict, conn, source_id: str):
         if test_source and body.confirmed_real:
             raise HTTPException(400, "시험 출처를 운영 트래픽으로 바꿀 수 없습니다")
         if not test_source and (not body.confirmed_real or not body.source_name.strip()):
@@ -260,7 +267,8 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
             normalized, anonymous = normalize_events(conn, events)
             record_traffic(conn, events)
             payload = {**counts, "anonymous": anonymous, "analyzable": len(normalized), "events": normalized,
-                       "source_name": test_source or body.source_name.strip(), "confirmed_real": not bool(test_source),
+                       "source_name": test_source or body.source_name.strip(), "source_id": source_id,
+                       "confirmed_real": not bool(test_source),
                        "last_seen": max(event['time'] for event in events),
                        "chart_events": chart_events(conn, events),
                        "inventory_signature": inventory_signature(conn)}
@@ -279,18 +287,23 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
         try:
             # Keep import behavior separate from the read-only chart route.
             with gateway_path.open('rb') as source:
+                file_stat = os.fstat(source.fileno())
                 source.seek(0, 2)
                 size = source.tell()
                 source.seek(max(0, size - 2_000_000))
                 raw = source.read(2_000_000)
             lines = raw.splitlines()[1:] if size > 2_000_000 else raw.splitlines()
-            return gateway(GatewayInput(text=b'\n'.join(lines[-5000:]).decode('utf-8'), confirmed_real=not bool(test_source),
-                                        source_name=os.environ.get('AP_EYE_TRAFFIC_SOURCE', '서버에 설정한 실제 API 로그')), user, conn)
+            return import_gateway(GatewayInput(text=b'\n'.join(lines[-5000:]).decode('utf-8'), confirmed_real=not bool(test_source),
+                                               source_name=os.environ.get('AP_EYE_TRAFFIC_SOURCE', '서버에 설정한 실제 API 로그')),
+                                  user, conn, 'local:' + hashlib.sha256(
+                                      f'{gateway_path.resolve()}:{file_stat.st_dev}:{file_stat.st_ino}'.encode('utf-8')).hexdigest())
         except (OSError, UnicodeError, ValueError):
             raise HTTPException(400, "로컬 게이트웨이 로그를 읽을 수 없습니다. 게이트웨이와 로그 경로를 확인하세요") from None
 
     @app.post('/api/analyzers/baseline')
     def baseline(body: BaselineInput, user=Depends(require('analyst')), conn=Depends(db)):
+        if not body.complete_windows_confirmed:
+            raise HTTPException(400, '선택한 정상 구간의 로그가 빠짐없이 수집됐는지 운영자가 확인해야 합니다')
         batch = current_traffic(conn)
         if not batch:
             raise HTTPException(409, '먼저 게이트웨이 로그를 반영하세요')

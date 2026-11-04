@@ -36,9 +36,9 @@ def _digest(value: object) -> str:
 
 def _baseline(conn, batch: dict, api_id: str, actor: str) -> dict | None:
     row = conn.execute("SELECT payload FROM ops_records WHERE kind='normal_baseline' AND "
-                       "payload->>'environment'=%s AND payload->>'source_name'=%s AND "
+                       "payload->>'environment'=%s AND payload->>'source_id'=%s AND "
                        "payload->>'api_id'=%s AND payload->>'actor'=%s ORDER BY at DESC, id DESC LIMIT 1",
-                       (batch['environment'], batch['source_name'], api_id, actor)).fetchone()
+                       (batch['environment'], batch['source_id'], api_id, actor)).fetchone()
     return row['payload'] if row else None
 
 
@@ -68,8 +68,10 @@ def select_baseline(conn, batch: dict, user: dict, api_id: str, actor: str,
     if starts[-1] + timedelta(seconds=seconds) > latest:
         raise ValueError('normal windows must precede observed traffic')
     payload = {'environment': batch['environment'], 'source_name': batch['source_name'],
+               'source_id': batch['source_id'],
                'api_id': api_id, 'actor': actor, 'normal_starts': [_stamp(start) for start in starts],
                'normal_windows': windows, 'rules': rules, 'rules_revision': rules_revision,
+               'coverage_confirmed_by': user['username'],
                'duration_seconds': seconds,
                'latest_normal_end': _stamp(starts[-1] + timedelta(seconds=seconds))}
     key = secrets.token_hex(16)
@@ -128,7 +130,7 @@ def evaluate_import(conn, batch_id: str, batch: dict, username: str, default_rul
                     _utc(start) + timedelta(seconds=seconds)]
             # One review record per source/window. New evidence revises the same record,
             # rather than creating a second open alert beside a reviewed one.
-            scope = {'environment': batch['environment'], 'source_name': batch['source_name'],
+            scope = {'environment': batch['environment'], 'source_id': batch['source_id'],
                      'api_id': api_id, 'actor': actor, 'start': start, 'seconds': seconds}
             key = _digest(scope)
             input_digest = _digest(sorted(used, key=lambda event: json.dumps(event, sort_keys=True)))
@@ -137,7 +139,8 @@ def evaluate_import(conn, batch_id: str, batch: dict, username: str, default_rul
                 result = {**result, 'status': 'insufficient_data', 'alert': None,
                           'reason': 'import has no verified complete-window watermark'}
             payload = {'origin': origin, 'environment': batch['environment'],
-                       'source_name': batch['source_name'], 'api_id': api_id, 'actor': actor,
+                       'source_name': batch['source_name'], 'source_id': batch['source_id'],
+                       'api_id': api_id, 'actor': actor,
                        'start': start, 'duration_seconds': seconds, 'batch_id': batch_id,
                        'rules_digest': _digest(config),
                        'rules_revision': active_revision,

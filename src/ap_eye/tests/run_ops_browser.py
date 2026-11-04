@@ -121,6 +121,7 @@ def main():
                 expect(baseline).to_be_visible()
                 baseline.locator('[name=group]').select_option(label=replay['api_id'] + ' · ' + replay['actor'] + ' · 60회')
                 baseline.locator('[name=normal]').fill('\n'.join(replay['normal_starts']))
+                baseline.locator('[name=complete_windows_confirmed]').check()
                 baseline.locator('[type=submit]').click()
                 expect(page.locator('#ops-baseline-status')).to_contain_text('정상 기준 8구간 저장')
                 page.screenshot(path=str(args.output / 'traffic-baseline-saved.png'), full_page=True)
