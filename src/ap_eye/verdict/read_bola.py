@@ -39,7 +39,10 @@ def judge_read(record_id: str | int, owner: dict, other: dict, policy: dict | No
     if other["status"] != 200 or not matches(other_body):
         return "보류", "다른 계정의 응답 객체가 요청·정책과 일치하지 않음"
     if visibility in {"private", "shared"} and other_principal not in readers:
-        return "BOLA", f"비공개 {owner_account} 소유 객체를 허용되지 않은 {other_account}도 조회함"
+        if visibility == "private":
+            return "BOLA", f"비공개 {owner_account} 소유 객체를 허용되지 않은 {other_account}도 조회함"
+        # 공유 객체는 비공개가 아니다. 공유 범위 밖 접근이라고 적어야 원인(공유 범위 설정)을 오해하지 않는다.
+        return "BOLA", f"{owner_account} 소유 공유 객체를 공유 대상이 아닌 {other_account}도 조회함"
     if visibility == "public" or other_principal in readers:
         return "정상", f"공개·공유 정책에서 {other_account}의 조회를 허용함"
     return "보류", "응답과 공개·공유 정책의 관계를 확인할 수 없음"
