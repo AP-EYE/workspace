@@ -25,6 +25,7 @@ from ap_eye.inventory.traffic import normalize_path, record_traffic, spec_templa
 from ap_eye.scan import scan_target
 from ap_eye.targets import parse_config
 from . import auth
+from .live_analysis import evaluate_import, select_baseline
 from .traffic_chart import read_local, summarize
 
 
@@ -48,6 +49,12 @@ class ReplayInput(Body):
     observed_start: str = Field(min_length=1, max_length=80)
     config: dict
     rules_revision: str | None = None
+
+
+class BaselineInput(Body):
+    api_id: str = Field(min_length=1, max_length=2048)
+    actor: str = Field(min_length=1, max_length=128)
+    normal_starts: list[str] = Field(min_length=1, max_length=100)
 
 
 class RuleSave(Body):
@@ -125,6 +132,11 @@ def rule_config(conn) -> dict:
     return saved["payload"]["config"] if saved else load_rules()
 
 
+def rule_snapshot(conn) -> tuple[dict, str | None]:
+    saved = latest(conn, 'rules')
+    return (saved['payload']['config'], saved['id']) if saved else (load_rules(), None)
+
+
 def fingerprint(value: object) -> str:
     return hashlib.sha256(str(value).encode()).hexdigest()[:24]
 
@@ -170,7 +182,6 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
     gateway_path = Path(configured_path).resolve() if configured_path else None
     if gateway_path == demo_path.resolve():
         gateway_path = None  # This known log belongs to compose's built-in test-api.
-
     @app.get('/api/traffic/chart')
     def traffic_chart(minutes: int = 60, source: str = 'auto', _user=Depends(require('viewer')), conn=Depends(db)):
         if minutes not in {0, 60, 360, 1440} or source not in {'auto', 'local', 'imported'}:
@@ -254,9 +265,12 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
                        "chart_events": chart_events(conn, events),
                        "inventory_signature": inventory_signature(conn)}
             key = save(conn, "traffic", user, payload)
+            rules, revision = rule_snapshot(conn)
+            evaluations = evaluate_import(conn, key, {**payload, **context}, user['username'], rules, revision)
             auth.audit(conn, user["username"], "gateway.import", "ok", key,
-                       {**counts, "anonymous": anonymous, "analyzable": len(normalized)})
-        return {"id": key, **counts, "anonymous": anonymous, "analyzable": len(normalized)}
+                       {**counts, "anonymous": anonymous, "analyzable": len(normalized), "evaluations": evaluations})
+        return {"id": key, **counts, "anonymous": anonymous, "analyzable": len(normalized),
+                "evaluations": evaluations}
 
     @app.post("/api/inputs/gateway-local")
     def local_gateway(_body: Body, user=Depends(require("analyst")), conn=Depends(db)):
@@ -274,6 +288,24 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
                                         source_name=os.environ.get('AP_EYE_TRAFFIC_SOURCE', '서버에 설정한 실제 API 로그')), user, conn)
         except (OSError, UnicodeError, ValueError):
             raise HTTPException(400, "로컬 게이트웨이 로그를 읽을 수 없습니다. 게이트웨이와 로그 경로를 확인하세요") from None
+
+    @app.post('/api/analyzers/baseline')
+    def baseline(body: BaselineInput, user=Depends(require('analyst')), conn=Depends(db)):
+        batch = current_traffic(conn)
+        if not batch:
+            raise HTTPException(409, '먼저 게이트웨이 로그를 반영하세요')
+        if batch['payload'].get('inventory_signature') != inventory_signature(conn):
+            raise HTTPException(409, '명세 경로가 바뀌었습니다. 게이트웨이 로그를 다시 반영하세요')
+        try:
+            with conn.transaction():
+                rules, revision = rule_snapshot(conn)
+                result = select_baseline(conn, batch['payload'], user, body.api_id, body.actor,
+                                         body.normal_starts, rules, revision)
+                auth.audit(conn, user['username'], 'analysis.baseline', 'ok', result['id'],
+                           {'api_id': body.api_id, 'windows': len(body.normal_starts)})
+        except (ValueError, TypeError, KeyError, OverflowError):
+            raise HTTPException(400, '정상 기준 구간을 확인하세요. 같은 출처·사용자의 겹치지 않는 과거 구간이 필요합니다') from None
+        return result
 
     @app.post("/api/analyzers/replay")
     def replay(body: ReplayInput, user=Depends(require("analyst")), conn=Depends(db)):

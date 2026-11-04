@@ -6,9 +6,38 @@ const safe = (value) => String(value ?? '').replace(/[&<>"']/g, (char) =>
   ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const context = vm.createContext({safe, kst: String, card: (_title, html) => html});
 vm.runInContext(code, context);
+
 const initial = {version: 1, window_seconds: 300, min_normal_windows: 8,
   event_variables: {}, derived_metrics: {}, limits: {requests_high: {metric: 'requests', quantile: .95}},
   rules: {old: {enabled: true, alert: false, all: [{metric: 'requests', op: 'gt', limit: 'requests_high'}]}}};
+const builtins = ['requests', 'distinct_ids', 'distinct_ratio', 'median_gap_seconds', 'error_ratio',
+  'fixed_status_401_count', 'fixed_status_403_count', 'fixed_status_404_count', 'fixed_status_5xx_count',
+  'fixed_missing_object_id_count', 'fixed_distinct_status_count', 'fixed_request_span_seconds',
+  'fixed_avg_status', 'fixed_min_status', 'fixed_max_status'];
+assert.deepEqual([...vm.runInContext('Object.keys(opsMetricNames)', context)].sort(), [...builtins].sort());
+assert.deepEqual([...vm.runInContext('Object.keys(opsBuiltinHelp)', context)].sort(), [...builtins].sort());
+for (const name of builtins) {
+  const help = context.opsMetricHelp(initial, name);
+  assert.match(help, /계산|집계/);
+  assert.match(help, /단위/);
+  assert.match(help, /자료 부족/);
+  assert.match(help, /API|요청자/);
+}
+assert.match(context.opsMetricHelp(initial, 'error_ratio'), /403·404.*÷.*요청 수/);
+assert.match(context.opsMetricHelp(initial, 'distinct_ids'), /객체 ID.*식별되지 않으면.*유보/);
+assert.match(context.opsMetricHelp(initial, 'median_gap_seconds'), /요청.*1건.*유보/);
+assert.match(context.opsMetricHelp(initial, 'fixed_missing_object_id_count'), /객체 ID.*없는 요청/);
+const withCustomHelp = JSON.parse(JSON.stringify(initial));
+withCustomHelp.event_variables.missing_ids = {aggregate:'count_if', field:'record_id', compare:'eq', value:null};
+withCustomHelp.derived_metrics.missing_rate = {op:'div', args:[{metric:'missing_ids'}, {metric:'requests'}]};
+assert.match(context.opsMetricHelp(withCustomHelp, 'missing_ids'), /객체 ID가 없는 요청/);
+assert.match(context.opsMetricHelp(withCustomHelp, 'missing_rate'), /missing_ids.*÷.*requests/);
+assert.match(context.opsMetricHelp(withCustomHelp, 'missing_rate'), /0.*유보/);
+withCustomHelp.event_variables.hostile = {aggregate:'count_if', field:'actor', compare:'eq', value:'<img src=x onerror=alert(1)>'};
+assert.doesNotMatch(context.opsMetricHelp(withCustomHelp, 'hostile'), /<img/);
+assert.match(context.opsMetricHelp(withCustomHelp, 'hostile'), /&lt;img/);
+assert.match(context.opsVariableList(initial, true), /data-metric-help="error_ratio"/);
+assert.match(context.opsVariableList(withCustomHelp, true), /data-metric-help="missing_rate"/);
 const added = context.opsRuleEditorAdd(initial, 'new_burst', 'old');
 assert.deepEqual(Object.keys(added.rules), ['old', 'new_burst']);
 assert.notEqual(added.rules.old, added.rules.new_burst);
@@ -60,6 +89,12 @@ assert.doesNotMatch(html, /id="ops-save-rules"[^>]*disabled/);
 assert.match(html, /data-rule-edit="old"/);
 assert.match(html, /요청 수/);
 assert.doesNotMatch(html, /JSON|<textarea name="config"/);
+const importedResult = context.opsResults([{id: 'window-1', at: '2026-11-02T00:00:00Z', username: 'analyst', payload: {
+  origin: 'import_window', source_name: 'actual-api', start: '2026-11-02T00:00:00Z',
+  state: 'open', result: {api_id: 'GET /records/{id}', status: 'ok', alert: true, signals: {}}
+}}], 'analysis', {role: 'viewer'});
+assert.match(importedResult, /수집 반영 시 평가/);
+assert.match(importedResult, /actual-api/);
 const navigation = fs.readFileSync(new URL('../ops/web/index.html', import.meta.url), 'utf8');
 assert.doesNotMatch(navigation, /href="\/analyzers\/backups"/);
 assert.match(fs.readFileSync(new URL('../ops/web/operations.js', import.meta.url), 'utf8'), /backup-shortcut/);
@@ -112,6 +147,7 @@ assert.match(editHtml, /요청 수 \(requests\).*95백분위/);
 assert.doesNotMatch(editHtml, /새 기준 만들기|__new__/);
 assert.match(editHtml, /data-quantile/);
 assert.match(editHtml, /data-add-condition/);
+assert.match(editHtml, /data-metric-help-current/);
 assert.doesNotMatch(editHtml, /전체 조건 결합|name="join"/);
 const orConditions = [
   {metric: 'requests', op: 'gt', source: 'normal', limit: 'requests_high', quantile: 95},

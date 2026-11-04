@@ -90,7 +90,7 @@ function opsResults(rows, kind, user) {
     const state = data.state || 'open';
     const control = user.role === 'viewer' ? `<span>${opsState[state]}</span>` : `<select aria-label="조치 상태" data-result-state="${safe(row.id)}">${Object.entries(opsState).map(([key, name]) => `<option value="${key}"${state === key ? ' selected' : ''}>${name}</option>`).join('')}</select>`;
     const evidence = kind === 'scan' && result ? result.findings.map((finding) => `<article class="inventory-row"><strong>${safe(finding.verdict)}</strong> <code>${safe(finding.path)}</code><p>${safe(finding.reason)}</p>${opsJson({ policy: finding.access_policy, evidence: finding.evidence })}</article>`).join('') : opsJson(result || { error: data.error });
-    return `<article class="inventory-row"><div class="inventory-heading"><strong>${safe(title)}</strong><span>${safe(opsStatus[result?.status || data.status] || '')}</span>${control}<span class="save-status" role="status"></span></div><p class="hint">${safe(kst(row.at))} · 실행자 ${safe(row.username)}${data.batch_id ? ' · 입력 배치 ' + safe(data.batch_id) : ''}${kind === 'analysis' && data.rules_digest ? ' · 검증 규칙 해시 ' + safe(data.rules_digest) : ''}${kind === 'analysis' && data.rules_revision ? ' · 검증 당시 적용본 ' + safe(data.rules_revision) : ''}</p><details><summary>근거 보기</summary>${kind === 'scan' && result ? `<p>${safe(result.authorized_scope)} · 실제 GET ${safe(result.requests_sent)}회</p>` : ''}${evidence}</details></article>`;
+    return `<article class="inventory-row"><div class="inventory-heading"><strong>${safe(title)}</strong><span>${safe(opsStatus[result?.status || data.status] || '')}</span>${control}<span class="save-status" role="status"></span></div><p class="hint">${safe(kst(row.at))} · ${kind === 'analysis' ? (data.origin === 'import_window' ? '수집 반영 시 평가' : '수동 검증') : '실행'}${data.source_name ? ' · 출처 ' + safe(data.source_name) : ''}${data.start ? ' · 구간 ' + safe(kst(data.start)) : ''}${data.revised ? ' · 새 입력으로 재평가됨(조치 상태 재확인 필요)' : ''} · 실행자 ${safe(row.username)}${data.batch_id ? ' · 입력 배치 ' + safe(data.batch_id) : ''}${kind === 'analysis' && data.rules_digest ? ' · 규칙 해시 ' + safe(data.rules_digest) : ''}${kind === 'analysis' && data.rules_revision ? ' · 평가 당시 적용본 ' + safe(data.rules_revision) : ''}</p><details><summary>근거 보기</summary>${kind === 'scan' && result ? `<p>${safe(result.authorized_scope)} · 실제 GET ${safe(result.requests_sent)}회</p>` : ''}${evidence}</details></article>`;
   }).join('');
 }
 
@@ -119,7 +119,7 @@ function opsInputStatus(data) {
   const spec = data.input.spec;
   const traffic = data.input.traffic;
   const batch = traffic?.payload;
-  const source = `${batch?.source_name || '미반영'}${batch?.environment === 'test' ? ' · 시험 요청' : ''}`;
+  const source = `${batch?.source_name || '미반영'}${data.environment === 'test' ? ' · 시험 요청' : ''}`;
   const count = (value, unit) => Number.isInteger(value) && value >= 0 ? `${safe(value)}${unit}` : '미집계';
   const gatewayState = traffic?.stale ? '재반영 필요' : traffic ? '반영됨' : data.local_gateway_available ? '파일 확인·반영 대기' : '반영 기록 없음';
   return `<div class="input-status-grid"><section class="input-status-card" aria-label="명세 입력 상태"><header><h3>OpenAPI·Swagger 명세</h3><span class="input-state">${spec ? '반영됨' : '반영 기록 없음'}</span></header><dl><dt>최근 반영 API</dt><dd data-input-count="apis">${count(spec?.payload?.apis, '개')}</dd><dt>마지막 반영</dt><dd>${safe(opsTime(spec))}</dd></dl><p class="hint">검증을 통과한 명세만 반영합니다. 기존 CLI로 넣은 API는 이 반영 기록에 포함되지 않습니다.</p></section>`
@@ -232,6 +232,59 @@ const opsRuleNames = {many_objects: '여러 객체 조회', burst: '요청 급�
 const opsComparisons = {lt: '<', lte: '≤', eq: '=', gte: '≥', gt: '>'};
 const opsMetrics = (config) => [...Object.keys(opsMetricNames), ...Object.keys(config.event_variables), ...Object.keys(config.derived_metrics)];
 const opsEventFields = {status: '응답 상태 코드', record_id: '객체 ID', actor: '요청자 ID', api_id: 'API ID', timestamp: '요청 시각'};
+// Keep the definitions aligned with aggregate_window and FIXED_EVENT_METRICS.
+const opsBuiltinHelp = {
+  requests: ['구간에 포함된 요청 건수를 셉니다.', '건', '요청이 0건이면 규칙 평가를 유보합니다.'],
+  distinct_ids: ['record_id(객체 ID)의 서로 다른 값 개수를 셉니다.', '개', '요청 중 객체 ID가 식별되지 않으면 이 지표를 사용하는 평가를 유보합니다.'],
+  distinct_ratio: ['서로 다른 객체 ID 수 ÷ 구간 요청 수입니다. 퍼센트가 아닌 0~1의 비율입니다.', '비율(0~1)', '요청이 0건이거나 객체 ID가 식별되지 않으면 이 지표를 사용하는 평가를 유보합니다.'],
+  median_gap_seconds: ['시간순으로 이웃한 요청의 시각 차이(초)들을 구해 중앙값을 취합니다.', '초', '요청이 1건 이하이면 간격을 구할 수 없어 이 지표를 사용하는 평가를 유보합니다.'],
+  error_ratio: ['HTTP 응답 상태가 403·404인 요청 수 ÷ 구간 요청 수입니다. 401·5xx 등 다른 오류는 포함하지 않습니다.', '비율(0~1)', '요청이 0건이면 분모가 없어 평가를 유보합니다.'],
+  fixed_status_401_count: ['HTTP 응답 상태가 401인 요청 수를 셉니다.', '건', '요청이 0건이면 평가를 유보합니다. 해당 코드가 없으면 0건입니다.'],
+  fixed_status_403_count: ['HTTP 응답 상태가 403인 요청 수를 셉니다.', '건', '요청이 0건이면 평가를 유보합니다. 해당 코드가 없으면 0건입니다.'],
+  fixed_status_404_count: ['HTTP 응답 상태가 404인 요청 수를 셉니다.', '건', '요청이 0건이면 평가를 유보합니다. 해당 코드가 없으면 0건입니다.'],
+  fixed_status_5xx_count: ['HTTP 응답 상태가 500 이상인 요청 수를 셉니다(유효 상태 범위 100~599).', '건', '요청이 0건이면 평가를 유보합니다. 해당 코드가 없으면 0건입니다.'],
+  fixed_missing_object_id_count: ['record_id(객체 ID)가 없는 요청을 셉니다. 식별된 ID가 없다는 사실 자체를 측정합니다.', '건', '요청이 0건이면 평가를 유보합니다. ID가 모두 있으면 0건입니다.'],
+  fixed_distinct_status_count: ['서로 다른 HTTP 응답 상태 코드의 개수를 셉니다.', '개', '요청이 0건이면 평가를 유보합니다.'],
+  fixed_request_span_seconds: ['마지막 요청 시각 − 첫 요청 시각입니다. 요청을 시간순으로 정렬합니다.', '초', '요청이 1건 이하이면 구간 내 경과 시간을 구할 수 없어 이 지표를 사용하는 평가를 유보합니다.'],
+  fixed_avg_status: ['구간의 응답 상태 코드 합계 ÷ 요청 수입니다. 성공률이 아닌 코드의 산술평균입니다.', '상태 코드 평균값', '요청이 0건이면 평균을 구할 수 없어 평가를 유보합니다.'],
+  fixed_min_status: ['구간에서 관측된 응답 상태 코드 중 최솟값입니다.', 'HTTP 상태 코드', '요청이 0건이면 최솟값을 구할 수 없어 평가를 유보합니다.'],
+  fixed_max_status: ['구간에서 관측된 응답 상태 코드 중 최댓값입니다.', 'HTTP 상태 코드', '요청이 0건이면 최댓값을 구할 수 없어 평가를 유보합니다.']
+};
+function opsMetricHelp(config, name) {
+  let info = opsBuiltinHelp[name];
+  if (!info && Object.hasOwn(config.event_variables, name)) {
+    const spec = config.event_variables[name];
+    const field = opsEventFields[spec.field] || spec.field;
+    const compare = {eq: '=', ne: '≠', gt: '>', gte: '≥', lt: '<', lte: '≤'}[spec.compare];
+    let calculation, unit = '건';
+    if (spec.aggregate === 'count') calculation = '구간에 포함된 모든 요청을 셉니다.';
+    else if (spec.aggregate === 'count_if') calculation = spec.field === 'record_id' && spec.value === null
+      ? `객체 ID가 ${spec.compare === 'eq' ? '없는' : '있는'} 요청을 셉니다.`
+      : `${field} ${compare} ${String(spec.value)} 조건을 만족하는 요청을 셉니다.`;
+    else if (spec.aggregate === 'distinct') { calculation = `${field}에서 빈 값(null)을 제외한 서로 다른 값의 개수를 셉니다.`; unit = '개'; }
+    else if (spec.aggregate === 'span_seconds') { calculation = '마지막 요청 시각 − 첫 요청 시각입니다.'; unit = '초'; }
+    else { calculation = `${field}의 ${{sum:'합계',avg:'산술평균',min:'최솟값',max:'최댓값'}[spec.aggregate]}을 계산합니다.`; unit = '상태 코드 값'; }
+    const needsIds = spec.field === 'record_id' && (spec.aggregate === 'distinct' ||
+      spec.aggregate === 'count_if' && !(spec.compare === 'eq' && spec.value === null));
+    const missing = needsIds ? '객체 ID를 식별하지 못한 요청이 있으면 이 지표를 사용하는 평가를 유보합니다.'
+      : ['span_seconds', 'avg', 'min', 'max'].includes(spec.aggregate) ? `요청이 ${spec.aggregate === 'span_seconds' ? '1건 이하' : '0건'}이면 계산할 수 없어 평가를 유보합니다.`
+      : '요청이 0건이면 평가를 유보합니다. 조건에 맞는 요청이 없으면 0입니다.';
+    info = [calculation, unit, missing];
+  }
+  if (!info && Object.hasOwn(config.derived_metrics, name)) {
+    info = [`설정한 계산식: ${opsFormulaText(config.derived_metrics[name])}. 같은 구간의 지표와 숫자로 계산합니다.`,
+      '피연산자의 단위와 수식에 따라 달라집니다.',
+      '참조한 지표가 없거나 나누는 값이 0 또는 결과가 유한하지 않으면 이 지표를 사용하는 평가를 유보합니다.'];
+  }
+  if (!info) return '';
+  return `<h3>${safe(opsMetricNames[name] || name)} <small>${safe(name)}</small></h3>
+    <p><strong>계산·집계</strong> ${safe(info[0])}</p><p><strong>단위</strong> ${safe(info[1])}</p>
+    <p><strong>집계 범위</strong> 선택한 API·가명 요청자의 같은 시간 구간(시작 포함, 끝 제외) 안에 있는 게이트웨이 로그입니다. 평소 기준은 각 정상 구간의 집계값에서 설정한 백분위수를 취합니다.</p>
+    <p><strong>자료 부족</strong> ${safe(info[2])}</p>`;
+}
+function opsMetricHelpButton(name, label) {
+  return `<button type="button" class="metric-help-trigger" data-metric-help="${safe(name)}" aria-label="${safe(label)} 설명 보기" title="${safe(label)} 설명 보기">?</button>`;
+}
 const opsEventModes = [
   ['count', '전체 요청 수'], ['distinct:status', '상태 코드 종류 수'],
   ['distinct:record_id', '서로 다른 객체 ID 수'], ['distinct:actor', '서로 다른 요청자 수'],
@@ -401,11 +454,11 @@ function opsDerivedVariablePreview(config, name, spec) {
 }
 function opsVariableList(config, editRules) {
   const rows = (section) => Object.entries(config[section]).map(([name, spec]) =>
-    `<div class="variable-row"><div class="variable-identity"><span class="variable-type">${section === 'event_variables' ? '기존 집계 지표' : '지표로 계산'}</span><strong>${safe(name)}</strong></div>
+    `<div class="variable-row"><div class="variable-identity"><span class="variable-type">${section === 'event_variables' ? '기존 집계 지표' : '지표로 계산'}</span><div class="metric-help-label"><strong>${safe(name)}</strong>${opsMetricHelpButton(name, name)}</div></div>
     <span class="variable-meaning">${section === 'event_variables' ? opsEventVariablePreview(name, spec) : opsDerivedVariablePreview(config, name, spec)}</span>
     ${editRules && section === 'derived_metrics' ? `<div class="variable-row-actions"><button type="button" data-variable-edit="${section}" data-name="${safe(name)}">편집</button><button type="button" data-variable-delete="${section}" data-name="${safe(name)}">삭제</button></div>` : ''}</div>`).join('');
   return `<div id="ops-variable-list"><p class="variable-intro">아래 고정 지표는 별도 설정 없이 규칙과 계산식에서 바로 사용할 수 있습니다.</p>
-    <div class="variable-builtins">${Object.entries(opsMetricNames).map(([name, label]) => `<span title="${safe(name)}">${safe(label)} <small>${safe(name)}</small></span>`).join('')}</div>
+    <div class="variable-builtins">${Object.entries(opsMetricNames).map(([name, label]) => `<span title="${safe(name)}">${safe(label)} <small>${safe(name)}</small>${opsMetricHelpButton(name, label)}</span>`).join('')}</div>
     ${Object.keys(config.event_variables).length ? '<p class="variable-help">이전에 저장한 집계 지표는 기존 이름과 참조를 유지합니다.</p>' : ''}${rows('event_variables')}${rows('derived_metrics')}${!Object.keys(config.event_variables).length && !Object.keys(config.derived_metrics).length ? '<p class="variable-empty">추가한 계산 지표가 없습니다.</p>' : ''}</div>`;
 }
 function opsDerivedMetricForm(config, name = '') {
@@ -417,7 +470,7 @@ function opsDerivedMetricForm(config, name = '') {
     <div class="variable-form-grid"><section class="variable-step-card"><span class="variable-step">1 · 계산식</span><h4>계산에 사용할 값</h4>
     <label>계산식<input name="formula" data-formula type="text" required spellcheck="false" autocomplete="off" value="${safe(expr ? opsFormulaText(expr) : '')}" placeholder="예: (fixed_status_404_count + requests × 2) ÷ requests"></label>
     <p class="variable-help">지표끼리 직접 계산할 수 있습니다. 곱하기·나누기와 괄호를 우선합니다.</p>
-    <p class="variable-subheading">지표 넣기</p><div class="variable-metric-keys">${metrics.map((key) => `<button type="button" data-insert-metric="${safe(key)}"><strong>${safe(opsMetricNames[key] || key)}</strong><small>${safe(key)}</small></button>`).join('')}</div>
+    <p class="variable-subheading">지표 넣기</p><div class="variable-metric-keys">${metrics.map((key) => `<div class="metric-key"><button type="button" data-insert-metric="${safe(key)}"><strong>${safe(opsMetricNames[key] || key)}</strong><small>${safe(key)}</small></button>${opsMetricHelpButton(key, opsMetricNames[key] || key)}</div>`).join('')}</div>
     <p class="variable-subheading">계산기</p><div class="variable-keypad"><button type="button" data-formula-key="(">(</button><button type="button" data-formula-key=")">)</button><button type="button" data-formula-backspace aria-label="마지막 문자 지우기">⌫</button><button type="button" data-formula-clear>전체 지우기</button>${keys.map((key) => `<button type="button" data-formula-key="${safe(key)}">${safe(key)}</button>`).join('')}</div>
     <p data-formula-feedback role="status"></p></section>
     <section class="variable-step-card"><span class="variable-step">2 · 이름 정하기</span><h4>규칙에서 선택할 계산 지표</h4>
@@ -493,8 +546,8 @@ function opsRuleConditionEditor(config, condition) {
   const limits = Object.entries(config.limits).filter(([, value]) => value.metric === metric);
   const source = 'value' in condition || !limits.length ? 'fixed' : 'normal';
   const selected = condition.limit && limits.some(([key]) => key === condition.limit) ? condition.limit : limits[0]?.[0];
-  return `<div class="rule-condition" data-condition><label>관찰 지표<select data-rule-metric>${opsMetrics(config).map((key) =>
-    `<option value="${safe(key)}"${key === metric ? ' selected' : ''}>${safe(opsMetricNames[key] || key)} (${safe(key)})</option>`).join('')}</select></label>
+  return `<div class="rule-condition" data-condition><div class="metric-select"><label>관찰 지표<select data-rule-metric>${opsMetrics(config).map((key) =>
+    `<option value="${safe(key)}"${key === metric ? ' selected' : ''}>${safe(opsMetricNames[key] || key)} (${safe(key)})</option>`).join('')}</select></label><button type="button" class="metric-help-trigger" data-metric-help-current aria-label="선택한 관찰 지표 설명 보기" title="선택한 관찰 지표 설명 보기">?</button></div>
     <label>비교<select data-rule-op>${Object.entries(opsComparisons).map(([op, symbol]) =>
       `<option value="${op}"${op === condition.op ? ' selected' : ''}>${symbol}</option>`).join('')}</select></label>
     <label>비교 대상<select data-rule-source><option value="normal"${source === 'normal' ? ' selected' : ''}${!limits.length ? ' disabled' : ''}>평소 기준</option><option value="fixed"${source === 'fixed' ? ' selected' : ''}>고정 숫자</option></select></label>
@@ -621,6 +674,7 @@ function opsReplayForm(user, data, editRules) {
   return card('규칙 설정', `${editor}${opsRuleList(data.rules, true)}<div id="ops-rule-editor"></div>
     <details class="ops-variable-panel"><summary>규칙에 쓸 지표 <span>고정 지표를 선택하거나 이름을 지정한 계산 지표를 만들 수 있습니다</span></summary>
       ${opsVariableList(data.rules, true)}<div class="variable-choice"><button type="button" id="ops-add-derived-variable"><strong>지표로 계산하기</strong><span>예: 404 응답 수 ÷ 전체 요청 수</span></button></div><div id="ops-variable-editor"></div><p id="ops-variable-status" role="status"></p></details>
+    <dialog id="ops-metric-dialog" class="metric-help-dialog" aria-label="지표 계산 도움말"><div id="ops-metric-dialog-content"></div><form method="dialog"><button type="submit">닫기</button></form></dialog>
     <form id="ops-replay" class="ops-form"><input type="hidden" name="config">
       <p class="hint">로그나 시간대 선택 없이 규칙 설정을 저장합니다. 적용만으로 기존 로그를 분석하거나 실시간 감시를 시작하지 않습니다. 평소 기준이 필요한 조건은 기준이 없으면 판정을 유보합니다.</p>
       <button type="submit" id="ops-save-rules">규칙 적용</button>
@@ -632,6 +686,17 @@ function opsBindReplay(data, editRules, draft = null, activeRules = null) {
   const form = $('#ops-replay'); if (!form) return;
   const fields = form.elements;
   fields.config.value = JSON.stringify(draft || data.rules);
+  const metricDialog = $('#ops-metric-dialog');
+  $('#page').addEventListener('click', (event) => {
+    const help = event.target.closest('[data-metric-help], [data-metric-help-current]');
+    if (!help) return;
+    const name = help.hasAttribute('data-metric-help-current')
+      ? help.closest('[data-condition]')?.querySelector('[data-rule-metric]')?.value : help.dataset.metricHelp;
+    const content = opsMetricHelp(JSON.parse(fields.config.value), name);
+    if (!content) return;
+    $('#ops-metric-dialog-content').innerHTML = content;
+    metricDialog.showModal();
+  });
   const status = $('#ops-replay-status');
   const editor = editRules ? $('#ops-rule-editor') : null;
   let appliedRules = activeRules || data.rules;
@@ -960,6 +1025,7 @@ async function renderRuleBackups(user) {
     <div class="backup-actions"><button type="button" id="ops-create-backup">백업 하기</button><button type="button" id="ops-open-restore" aria-expanded="false" aria-controls="ops-backup-restore">백업 불러오기</button></div>
     <p id="ops-backup-status" role="status"></p>
     <section id="ops-backup-confirm" class="backup-warning" role="alert" hidden><strong>이 백업을 불러올까요?</strong><p id="ops-backup-confirm-name"></p><p>현재 적용 중인 규칙은 바뀌지 않지만, 저장하지 않은 편집 내용은 사라질 수 있어요. 불러온 뒤 트래픽 규칙 화면에서 변경 사항을 확인하고 규칙 적용을 확정해야 합니다.</p><div class="backup-confirm-actions"><button type="button" id="ops-confirm-backup-load">불러오기 확인</button><button type="button" id="ops-cancel-backup-load">취소</button></div></section>
+    <section id="ops-backup-delete-confirm" class="backup-warning" role="alert" hidden><strong>이 백업을 삭제할까요?</strong><p id="ops-backup-delete-name"></p><p>서버에 저장된 이 백업 파일이 삭제되며 되돌릴 수 없습니다. 현재 적용 중인 규칙은 바뀌지 않습니다.</p><div class="backup-confirm-actions"><button type="button" id="ops-confirm-backup-delete">삭제 확인</button><button type="button" id="ops-cancel-backup-delete">취소</button></div></section>
     <section id="ops-backup-restore" hidden aria-label="백업 불러오기"><h3>서버에 보관된 백업</h3><p class="hint">백업 하기에서 서버에 저장한 규칙입니다. 원하는 백업을 불러오거나 파일 다운로드를 누르세요.</p>
       <div id="ops-backups-list">${opsBackupRows(backups.backups)}</div>
       <h3>내 파일에서 불러오기</h3><div id="ops-backup-dropzone" class="backup-dropzone"><strong>백업 파일을 여기에 끌어다 놓기</strong><span>또는</span><button type="button" id="ops-select-backup-file">파일 선택하기</button><input type="file" id="ops-backup-file" class="sr-only" accept=".json,application/json"><span id="ops-backup-file-name" role="status">선택한 파일 없음</span></div>
@@ -968,9 +1034,13 @@ async function renderRuleBackups(user) {
   const status = $('#ops-backup-status');
   const restore = $('#ops-backup-restore');
   const confirmation = $('#ops-backup-confirm');
+  const deleteConfirmation = $('#ops-backup-delete-confirm');
   let pendingLoad = null;
+  let pendingDelete = null;
   const cancelLoad = () => { pendingLoad = null; confirmation.hidden = true; };
+  const cancelDelete = () => { pendingDelete = null; deleteConfirmation.hidden = true; };
   const askLoad = (source) => {
+    cancelDelete();
     pendingLoad = source;
     $('#ops-backup-confirm-name').textContent = source.name;
     confirmation.hidden = false;
@@ -978,9 +1048,10 @@ async function renderRuleBackups(user) {
     confirmation.scrollIntoView({block: 'center'});
   };
   $('#ops-cancel-backup-load').addEventListener('click', cancelLoad);
+  $('#ops-cancel-backup-delete').addEventListener('click', cancelDelete);
   $('#ops-open-restore').addEventListener('click', (event) => {
     restore.hidden = !restore.hidden;
-    if (restore.hidden) cancelLoad();
+    if (restore.hidden) { cancelLoad(); cancelDelete(); }
     event.target.setAttribute('aria-expanded', String(!restore.hidden));
   });
   let selectedFile = null;
@@ -988,6 +1059,7 @@ async function renderRuleBackups(user) {
   const dropzone = $('#ops-backup-dropzone');
   const selectFile = (file) => {
     cancelLoad();
+    cancelDelete();
     selectedFile = file || null;
     $('#ops-backup-file-name').textContent = selectedFile ? selectedFile.name : '선택한 파일 없음';
     $('#ops-import-backup').disabled = !selectedFile;
@@ -1014,6 +1086,7 @@ async function renderRuleBackups(user) {
     event.target.disabled = true;
     try {
       const saved = await opsPost('/api/analyzers/backups', {rules_revision: data.rules_revision});
+      cancelDelete();
       $('#ops-backups-list').innerHTML = opsBackupRows((await api('/api/analyzers/backups')).backups);
       status.textContent = `${saved.filename} 백업을 서버에 저장했어요. 목록에서 파일을 받을 수 있어요.`;
     } catch (error) { status.textContent = error.message; }
@@ -1044,21 +1117,26 @@ async function renderRuleBackups(user) {
     const button = load || remove;
     if (load) { askLoad({kind: 'stored', name: load.dataset.backupFilename, id: load.dataset.backupLoad}); return; }
     cancelLoad();
-    if (remove && remove.dataset.confirmBackup !== 'true') {
-      remove.dataset.confirmBackup = 'true'; remove.textContent = '삭제 확인';
-      status.textContent = '다시 누르면 이 백업만 삭제돼요. 적용 중인 규칙은 바뀌지 않아요.';
-      return;
-    }
-    button.disabled = true;
+    pendingDelete = {id: button.dataset.backupDelete, name: button.closest('.backup-row').querySelector('strong').textContent};
+    $('#ops-backup-delete-name').textContent = pendingDelete.name;
+    deleteConfirmation.hidden = false;
+    status.textContent = '';
+    deleteConfirmation.scrollIntoView({block: 'center'});
+  });
+  $('#ops-confirm-backup-delete').addEventListener('click', async (event) => {
+    if (!pendingDelete) return;
+    const source = pendingDelete;
+    event.target.disabled = true;
     try {
-      const url = `/api/analyzers/backups/${encodeURIComponent(button.dataset.backupDelete)}`;
+      const url = `/api/analyzers/backups/${encodeURIComponent(source.id)}`;
       const response = await fetch(url, {method:'DELETE'});
       if (response.status === 401) { location.assign('/login'); return; }
       const result = await response.json();
       if (!response.ok) throw new Error(result.error);
       $('#ops-backups-list').innerHTML = opsBackupRows((await api('/api/analyzers/backups')).backups);
       status.textContent = '백업을 삭제했어요. 적용 중인 규칙은 유지됩니다.';
-    } catch (error) { status.textContent = error.message; button.disabled = false; }
+    } catch (error) { status.textContent = error.message; }
+    finally { event.target.disabled = false; cancelDelete(); }
   });
 }
 
@@ -1077,25 +1155,56 @@ function opsTakeBackupDraft(data) {
   } catch { return {draft: null, notice: '백업을 읽지 못했습니다. 백업 관리에서 다시 선택해야 합니다.'}; }
 }
 
+function opsBaselineForm(user, data) {
+  if (user.role === 'viewer') return '';
+  if (!data.groups.length) return card('정상 기준 선택',
+    '<p class="hint">먼저 API 인벤토리에서 게이트웨이 로그를 반영해야 과거 정상 구간을 선택할 수 있습니다.</p>');
+  return card('정상 기준 선택', `<form id="ops-baseline" class="ops-form"><p class="hint">수집된 요청 중 정상으로 확인한 과거 구간을 직접 지정합니다. 규칙 적용과 별개이며, 저장만으로 과거 결과를 다시 평가하지 않습니다.</p><label>API·요청자<select name="group" required><option value="">선택하세요</option>${data.groups.map((group, index) => `<option value="${index}">${safe(group.api_id)} · ${safe(group.actor)} · ${group.requests}회</option>`).join('')}</select></label><label>확인된 정상 구간 시작 시각 (한 줄에 하나)<textarea name="normal" rows="5" required placeholder="2026-10-30T00:00:00+09:00"></textarea></label><p class="hint">시간대가 포함된 시각을 입력하세요. 필요한 구간 수와 길이는 현재 규칙을 따릅니다. 다른 API·요청자나 자료가 부족한 구간은 정상 판정하지 않습니다.</p><button type="submit">정상 기준 저장</button><p id="ops-baseline-status" class="save-status" role="status"></p></form>`);
+}
+
+function opsBindBaseline(data) {
+  const form = $('#ops-baseline');
+  if (!form) return;
+  const status = $('#ops-baseline-status');
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const button = form.querySelector('[type=submit]');
+    button.disabled = true;
+    status.textContent = '';
+    try {
+      const fields = form.elements;
+      const group = data.groups[fields.group.value];
+      if (!group) throw new Error('API·요청자를 선택하세요');
+      const normal_starts = fields.normal.value.split('\n').map((value) => value.trim()).filter(Boolean);
+      if (!normal_starts.length) throw new Error('확인된 정상 구간을 입력하세요');
+      const selected = await opsPost('/api/analyzers/baseline',
+        {api_id: group.api_id, actor: group.actor, normal_starts});
+      status.textContent = `정상 기준 ${selected.normal_starts.length}구간 저장됐습니다. 다음 게이트웨이 로그 반영 시 완료된 구간을 평가합니다.`;
+    } catch (error) { status.textContent = error.message; }
+    finally { button.disabled = false; }
+  });
+}
+
 async function renderOps(user, path) {
   const data = await api('/api/operations');
   if (path === '/traffic') {
     $('#page-title').textContent = '트래픽 분석';
     const apis = [...new Set(data.analyses.map((row) => row.payload.result?.api_id).filter(Boolean))];
     const filters = `<div class="inventory-tools"><label>API<select id="analysis-api"><option value="all">전체</option>${apis.map((name) => `<option value="${safe(name)}">${safe(name)}</option>`).join('')}</select></label><label>검증 결과<select id="analysis-outcome"><option value="all">전체</option><option value="alert">알림 조건 충족</option><option value="clear">알림 조건 미충족</option><option value="hold">평가 유보</option></select></label><span id="analysis-count" role="status"></span></div>`;
-    $('#page').innerHTML = '<div class="analysis-notice"><strong>자동 분석 미연결</strong><span>별도 수동 재생 API로 실행한 결과만 조회합니다. 규칙 적용은 과거 로그를 재분석하지 않으며, 실시간 요청 그래프와 규칙 분석 결과는 별개입니다.</span></div>'
+    $('#page').innerHTML = '<div class="analysis-notice"><strong>수집 반영 시 규칙 평가</strong><span>지정된 정상 기준으로 게이트웨이 로그를 반영할 때 완료된 구간을 평가합니다. 실시간 자동 수집은 연결되지 않았으며 BOLA 판정은 아닙니다.</span></div>'
       + card('API 요청 추이', trafficChartPanel())
-      + card('수동 규칙 검증 결과와 조치 상태', '<p class="hint">최근 50회 검증 기준입니다. 알림 조건을 만족해도 BOLA 확정 판정은 아닙니다.</p>' + filters + '<div id="analysis-results"></div>', { period: '수동 재생 결과' });
+      + opsBaselineForm(user, data)
+      + card('규칙 평가 결과와 조치 상태', '<p class="hint">최근 50개 평가 기준입니다. 평가 유보는 정상 판정이 아니며 알림도 BOLA 확정 판정이 아닙니다.</p>' + filters + '<div id="analysis-results"></div>', { period: '트래픽 규칙', href: '/analyzers' });
     const drawResults = () => {
       const rows = data.analyses.filter((row) => ($('#analysis-api').value === 'all' || row.payload.result?.api_id === $('#analysis-api').value)
         && ($('#analysis-outcome').value === 'all' || (row.payload.result?.alert === true ? 'alert' : row.payload.result?.alert === false ? 'clear' : 'hold') === $('#analysis-outcome').value));
       $('#analysis-count').textContent = `${rows.length} / ${data.analyses.length}회`;
-      $('#analysis-results').innerHTML = rows.length ? opsResults(rows, 'analysis', user) : '<p class="hint">표시할 수동 재생 결과가 없습니다. 규칙 적용만으로는 분석 결과가 생성되지 않습니다.</p>';
+      $('#analysis-results').innerHTML = rows.length ? opsResults(rows, 'analysis', user) : '<p class="hint">표시할 규칙 평가 결과가 없습니다. 먼저 게이트웨이 로그를 반영하세요.</p>';
       opsBindStates();
     };
     $('#analysis-api').addEventListener('change', drawResults);
     $('#analysis-outcome').addEventListener('change', drawResults);
-    drawResults(); bindTrafficChart();
+    drawResults(); bindTrafficChart(); opsBindBaseline(data);
   } else if (path === '/analyzers') {
     $('#page-title').textContent = '트래픽 규칙';
     const {draft, notice, sourceName, activeRules} = user.role === 'admin' ? opsTakeBackupDraft(data) : {draft: null, notice: ''};
