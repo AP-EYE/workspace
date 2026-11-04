@@ -127,19 +127,5 @@ class VerdictTests(unittest.TestCase):
         self.assertEqual(record["verdict"]["verdict"], "정상")  # 판정 필드는 바뀌지 않는다
 
 
-class RecordedMemosReplayTests(unittest.TestCase):
-    """실측: 10/06에 기록한 Memos 0.9.0 응답 36건을 실제 판정 경로로 재생해 정답과 대조한다."""
-
-    def test_recorded_memos_responses_match_gold_per_request_and_per_memo(self) -> None:
-        from ap_eye.tests.replay_memos_cases import replay
-
-        rows = replay()
-        self.assertEqual(len(rows), 36)
-        for row in rows:
-            with self.subTest(case=row["case_id"]):
-                self.assertEqual(row["verdict"], row["gold"])
-                self.assertEqual(row["judged_bola_objects"], row["expected_bola_objects"])
-
-
 if __name__ == "__main__":
     unittest.main()

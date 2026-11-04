@@ -15,8 +15,13 @@ How a request is judged
 - memo-level check: the memos judged BOLA must equal the recorded ``forbidden_ids`` the requester
   received. Some wrong rules only show up here (the request is BOLA anyway because of another memo).
 
-Policies: bob's memos 4·5·6 use ``src/examples/memos-local.json`` as written; alice's memos 1·2·3 use
-the same rule (PUBLIC → public, PROTECTED → shared with the logged-in users 1·2, PRIVATE → private).
+Policies: bob's memos 4·5·6 use ``src/examples/memos-local.json`` as written; alice's memos 1·2·3 are
+not in that file, so this replay gives them the same rule (PUBLIC → public, PROTECTED → shared with the
+two logged-in users 1·2, PRIVATE → private). Those three policies are chosen here, not measured.
+
+Pointers: detail requests use the config's ``detail`` API and list requests its ``private-list`` API, as
+the scanner would. ``replay(judge=...)`` takes the verdict function so ``mutate_verdict`` can replay a
+mutant.
 This is a case-by-case comparison on one app, not a detection-rate claim.
 """
 
@@ -54,25 +59,31 @@ def _envelope(case: dict) -> dict:
     return {"account": case["requester"], "status": case["status"], "body": case["response"], "error": None}
 
 
-def replay() -> list[dict]:
+def replay(judge=judge_read) -> list[dict]:
     config = parse_config(json.loads(CONFIG.read_text(encoding="utf-8")))
-    api = next(api for api in config.apis if api.key == "detail")  # same /data, /id, /creatorId pointers
+    apis = {api.key: api for api in config.apis}
     policies = _policies(config)
     cases = [json.loads(line) for line in CASES.read_text(encoding="utf-8").splitlines() if line.strip()]
     cases = [case for case in cases if case["app"] == "Memos"]
     own = {(case["requester"], case["path"]): case for case in cases if case["requester"] == case["owner"]}
     rows = []
     for case in cases:
-        owner_case = own[(case["owner"], case["path"])]
+        if case["gold_label"] not in GOLD:
+            raise ValueError(f"{case['case_id']}: unknown gold label {case['gold_label']!r}")
+        owner_case = own.get((case["owner"], case["path"]))
+        if owner_case is None:
+            raise ValueError(f"{case['case_id']}: no owner's own request for {case['path']} to compare with")
         if case.get("kind") == "detail control":
+            api = apis["detail"]
             objects = [int(case["path"].rsplit("/", 1)[1])]
         else:
+            api = apis["private-list"]
             objects = list(case.get("returned_ids") or [])
         verdicts = {}
         for object_id in objects:
             owner = interpret_response(_envelope(owner_case), api, object_id)
             other = interpret_response(_envelope(case), api, object_id)
-            verdicts[object_id] = judge_read(
+            verdicts[object_id] = judge(
                 object_id, owner, other, policies[object_id],
                 owner_account=case["owner"], other_account=case["requester"],
                 owner_principal=PRINCIPALS[case["owner"]], other_principal=PRINCIPALS[case["requester"]])

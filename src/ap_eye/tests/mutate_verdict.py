@@ -1,8 +1,10 @@
 """Manual check (#96): do the verdict tests catch a broken `judge_read`?
 
-Not a unit test. Each mutant removes or weakens one check in `judge_read`, then runs
-`test_verdict` against it in memory (the source file is not changed). A mutant the tests do
-not catch means that check is unverified. Run from ``src``:
+Not a unit test. Each mutant removes or weakens one check in `judge_read`, then runs the
+`test_verdict` unit tests against it in memory (the source file is not changed) and replays the
+36 recorded Memos responses with it (``replay_memos_cases``), counting request-level and
+memo-level differences from the gold labels. A mutant nothing catches means that check is
+unverified. Run from ``src``:
 
     python -m ap_eye.tests.mutate_verdict
 
@@ -16,6 +18,14 @@ import unittest
 
 import ap_eye.tests.test_verdict as tv
 import ap_eye.verdict.read_bola as rb
+from ap_eye.tests.replay_memos_cases import replay
+
+
+def _replay_differences(judge) -> tuple[int, int]:
+    rows = replay(judge=judge)
+    requests = sum(row["verdict"] != row["gold"] for row in rows)
+    memos = sum(row["judged_bola_objects"] != row["expected_bola_objects"] for row in rows)
+    return requests, memos
 
 MUTANTS = {
     "M1 응답 에러 검사 제거":
@@ -38,6 +48,10 @@ MUTANTS = {
          'if visibility == "private" and other_principal not in readers:'),
     "M8 공개·허용 조건 없이 정상 (원본과 동작 같음)":
         ('if visibility == "public" or other_principal in readers:', 'if True:'),
+    "M9 정책을 무시하고 다른 계정이 200이면 BOLA":
+        ('if visibility in {"private", "shared"} and other_principal not in readers:', 'if True:'),
+    "M10 403·404를 차단(정상)으로 보지 않음":
+        ('other["status"] in {403, 404}', 'other["status"] in set()'),
 }
 
 
@@ -55,7 +69,10 @@ def main() -> None:
             suite = unittest.defaultTestLoader.loadTestsFromTestCase(tv.VerdictTests)
             result = unittest.TextTestRunner(stream=io.StringIO(), verbosity=0).run(suite)
             failed = len(result.failures) + len(result.errors)
-            print(f"{'잡음  ' if failed else '못잡음'}  {name}  (실패 {failed}개)")
+            requests, memos = _replay_differences(namespace["judge_read"])
+            caught = failed or requests or memos
+            print(f"{'잡음  ' if caught else '못잡음'}  {name}  "
+                  f"(단위 테스트 실패 {failed}개 | 실측 재생: 요청 다름 {requests}, 메모 다름 {memos})")
     finally:
         tv.judge_read = original
 
