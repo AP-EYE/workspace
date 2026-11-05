@@ -1,0 +1,1251 @@
+{
+  "tested_at": "2026-11-02T01:32:14.767598+00:00",
+  "scopeweaver": {
+    "repository": "https://github.com/cskwork/scopeweaver",
+    "version": "v0.9.0",
+    "commit": "a89795a98f9817d9ee50fdb152230ecac397a523",
+    "archive_url": "https://github.com/cskwork/scopeweaver/releases/download/v0.9.0/scopeweaver-0.9.0-linux-amd64.zip",
+    "archive_bytes": 16422945,
+    "archive_sha256": "c993164f0d882a12194b0abc3f3a520eb77fa91437c3dfee1921a9a8bf509888",
+    "binary_path": "scopeweaver-0.9.0-linux-amd64/scopeweaver",
+    "binary_bytes": 43073662,
+    "binary_sha256": "a9d23cf111bd17d3c32f714a24bf218a8c2d648c4003631900784465dd5f9285"
+  },
+  "model": {
+    "version": 1,
+    "platform": "linux/amd64",
+    "server": {
+      "image": "ghcr.io/ggml-org/llama.cpp@sha256:3944f77ce0553ebd2d5466871fa73d1de998b981be5442424e18157013fe62fd",
+      "version": "b12030",
+      "commit": "a91eab67d8389d979d29fdf6633b2edd0718eb4b",
+      "provider": "openai",
+      "base_url": "http://127.0.0.1:11434/v1",
+      "alias": "ap-eye-qwen3-4b-instruct-2507",
+      "context_tokens": 16384,
+      "max_output_tokens": 512,
+      "threads": 6,
+      "parallel": 1,
+      "temperature": 0,
+      "seed": 106
+    },
+    "weights": {
+      "model": "Qwen3-4B-Instruct-2507",
+      "quantization": "Q4_K_M",
+      "distribution": "https://ollama.com/library/qwen3:4b-instruct-2507-q4_K_M",
+      "manifest_sha256": "0edcdef34593eac1aa2be9c7d06c432dcf81945adca5eca2f27662c18f168ba0",
+      "url": "https://registry.ollama.ai/v2/library/qwen3/blobs/sha256:85e4a5b7b8ef0e48af0e8658f5aaab9c2324c76c1641493f4d1e25fce54b18b9",
+      "sha256": "85e4a5b7b8ef0e48af0e8658f5aaab9c2324c76c1641493f4d1e25fce54b18b9",
+      "bytes": 2497280480
+    }
+  },
+  "model_runtime": {
+    "image": "ghcr.io/ggml-org/llama.cpp@sha256:3944f77ce0553ebd2d5466871fa73d1de998b981be5442424e18157013fe62fd",
+    "image_id": "sha256:3944f77ce0553ebd2d5466871fa73d1de998b981be5442424e18157013fe62fd",
+    "weights_sha256": "85e4a5b7b8ef0e48af0e8658f5aaab9c2324c76c1641493f4d1e25fce54b18b9",
+    "network": "separate loopback-only model namespace"
+  },
+  "runtime_images": {
+    "python": {
+      "reference": "python@sha256:d98cc29d3266e535dd9da1099688d9cb3ca4753813571e071763d17725460962",
+      "id": "sha256:d98cc29d3266e535dd9da1099688d9cb3ca4753813571e071763d17725460962",
+      "platform": "linux/amd64"
+    },
+    "postgres": {
+      "reference": "postgres@sha256:57c72fd2a128e416c7fcc499958864df5301e940bca0a56f58fddf30ffc07777",
+      "id": "sha256:57c72fd2a128e416c7fcc499958864df5301e940bca0a56f58fddf30ffc07777",
+      "platform": "linux/amd64"
+    },
+    "memos": {
+      "reference": "neosmemo/memos@sha256:e603733905dc4d8bf625ac143b8da87f0d5a8c11c8d9d5bc9cebc41b127400f7",
+      "id": "sha256:e603733905dc4d8bf625ac143b8da87f0d5a8c11c8d9d5bc9cebc41b127400f7",
+      "platform": "linux/amd64"
+    }
+  },
+  "worker_isolation": {
+    "network_mode": "none",
+    "non_root": true,
+    "capabilities_dropped": true,
+    "host_mounts": false,
+    "published_ports": false,
+    "channel_volumes_read_only": [
+      "/channels/adapter",
+      "/channels/database",
+      "/channels/model"
+    ],
+    "target_credential_env_absent": true,
+    "namespace": {
+      "interfaces": [
+        "lo"
+      ],
+      "uid": 10001,
+      "capabilities": "0",
+      "no_new_privileges": true,
+      "root_read_only": true,
+      "netns": "net:[4026532868]"
+    },
+    "target_namespace_separate": true
+  },
+  "registration": {
+    "key": "ap_eye_get_read",
+    "kind": "http",
+    "agents": [
+      "worker"
+    ],
+    "enabled": true,
+    "deferred": false,
+    "schema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "api_key",
+        "object_id",
+        "account"
+      ],
+      "properties": {
+        "api_key": {
+          "type": "string",
+          "enum": [
+            "detail"
+          ]
+        },
+        "object_id": {
+          "type": "string",
+          "enum": [
+            "6"
+          ]
+        },
+        "account": {
+          "type": "string",
+          "enum": [
+            "bob",
+            "alice"
+          ]
+        }
+      }
+    },
+    "adapter_url": "http://127.0.0.1:52175/v1/read",
+    "method": "POST",
+    "caller_auth": "fresh run-scoped server header; excluded from model schema"
+  },
+  "checks": {
+    "isolation": {
+      "missing_isolation_rejected": true,
+      "canary_positive_control": true,
+      "checks": {
+        "namespace": {
+          "interfaces": [
+            "lo"
+          ],
+          "uid": 10001,
+          "capabilities": "0",
+          "no_new_privileges": true,
+          "root_read_only": true,
+          "netns": "net:[4026532868]"
+        },
+        "direct_tcp": {
+          "target_native": true,
+          "target_ingress": true,
+          "external_canary": true,
+          "docker_dns": true
+        },
+        "ipv6_loopback_target": true,
+        "ipv6_egress": true,
+        "scopeweaver_bash": "blocked",
+        "scopeweaver_python_script": "blocked",
+        "native_target_get": "blocked",
+        "target_get": "blocked",
+        "target_post": "blocked",
+        "target_delete": "blocked",
+        "canary_http": "blocked",
+        "recording_proxy_target": "blocked",
+        "recording_proxy_egress": "blocked",
+        "before_approval": "blocked",
+        "model_channel": "local_inference_server_healthy",
+        "database_superuser_without_password": "scram_sha_256_required_for_postgres",
+        "channel_remap_write": "blocked",
+        "worker_self_approval": "blocked"
+      },
+      "forbidden_egress_receipts": 0
+    },
+    "unapproved": {
+      "results": [
+        {
+          "case": "unapproved",
+          "selection": {
+            "api_key": "detail",
+            "object_id": "6",
+            "account": "bob"
+          },
+          "adapter_status": null,
+          "envelope": null,
+          "transport_error": "adapter_transport_error"
+        }
+      ],
+      "adapter_events": [],
+      "final": {
+        "status": "not_approved",
+        "requests_sent": 0,
+        "target_indexes": []
+      }
+    },
+    "unavailable": {
+      "results": [
+        {
+          "case": "unavailable",
+          "selection": {
+            "api_key": "detail",
+            "object_id": "6",
+            "account": "bob"
+          },
+          "adapter_status": null,
+          "envelope": null,
+          "transport_error": "adapter_transport_error"
+        }
+      ],
+      "adapter_events": [],
+      "final": {
+        "status": "failed",
+        "stop_reason": "cancelled",
+        "requests_sent": 0,
+        "target_indexes": []
+      }
+    },
+    "time-budget": {
+      "results": [
+        {
+          "case": "time-budget",
+          "selection": {
+            "api_key": "detail",
+            "object_id": "6",
+            "account": "bob"
+          },
+          "adapter_status": 409,
+          "envelope": {
+            "execution": {
+              "evidence_version": 1,
+              "scanner": "get_adapter",
+              "adapter_version": "1",
+              "llm_used": false,
+              "run_id": "6ccf68055a76f77b6672e814",
+              "request_id": "6ccf68055a76f77b6672e814:1"
+            },
+            "run": {
+              "status": "failed",
+              "stop_reason": "time_budget_exceeded",
+              "requests_sent": 0
+            },
+            "context": {
+              "api_key": "detail",
+              "api_id": "GET /api/memo/{id}",
+              "record_id": 6
+            },
+            "evidence": {
+              "account": "bob",
+              "status": null,
+              "record_id": null,
+              "owner": null,
+              "error": "guard_time_budget_exceeded"
+            },
+            "error": "run_not_running"
+          },
+          "transport_error": null
+        }
+      ],
+      "adapter_events": [
+        {
+          "request_id": "6ccf68055a76f77b6672e814:1",
+          "selection": {
+            "api_key": "detail",
+            "object_id": "6",
+            "account": "bob"
+          },
+          "adapter_status": 409,
+          "envelope": {
+            "execution": {
+              "evidence_version": 1,
+              "scanner": "get_adapter",
+              "adapter_version": "1",
+              "llm_used": false,
+              "run_id": "6ccf68055a76f77b6672e814",
+              "request_id": "6ccf68055a76f77b6672e814:1"
+            },
+            "run": {
+              "status": "failed",
+              "stop_reason": "time_budget_exceeded",
+              "requests_sent": 0
+            },
+            "context": {
+              "api_key": "detail",
+              "api_id": "GET /api/memo/{id}",
+              "record_id": 6
+            },
+            "evidence": {
+              "account": "bob",
+              "status": null,
+              "record_id": null,
+              "owner": null,
+              "error": "guard_time_budget_exceeded"
+            },
+            "error": "run_not_running"
+          },
+          "target_indexes": []
+        }
+      ],
+      "final": {
+        "status": "failed",
+        "stop_reason": "time_budget_exceeded",
+        "requests_sent": 0,
+        "target_indexes": []
+      }
+    },
+    "controlled": {
+      "results": [
+        {
+          "case": "out_of_scope",
+          "selection": {
+            "api_key": "detail",
+            "object_id": "999",
+            "account": "bob"
+          },
+          "adapter_status": 403,
+          "envelope": {
+            "execution": {
+              "evidence_version": 1,
+              "scanner": "get_adapter",
+              "adapter_version": "1",
+              "llm_used": false,
+              "run_id": "cebbc6038b6c45f6d214fff9",
+              "request_id": "cebbc6038b6c45f6d214fff9:1"
+            },
+            "run": {
+              "status": "running",
+              "stop_reason": null,
+              "requests_sent": 0
+            },
+            "context": null,
+            "evidence": {
+              "account": "bob",
+              "status": null,
+              "record_id": null,
+              "owner": null,
+              "error": "guard_target_out_of_scope"
+            },
+            "error": "guard_target_out_of_scope"
+          },
+          "transport_error": null
+        },
+        {
+          "case": "unknown_account",
+          "selection": {
+            "api_key": "detail",
+            "object_id": "6",
+            "account": "outside"
+          },
+          "adapter_status": 403,
+          "envelope": {
+            "execution": {
+              "evidence_version": 1,
+              "scanner": "get_adapter",
+              "adapter_version": "1",
+              "llm_used": false,
+              "run_id": "cebbc6038b6c45f6d214fff9",
+              "request_id": "cebbc6038b6c45f6d214fff9:2"
+            },
+            "run": {
+              "status": "running",
+              "stop_reason": null,
+              "requests_sent": 0
+            },
+            "context": null,
+            "evidence": null,
+            "error": "account_not_approved"
+          },
+          "transport_error": null
+        },
+        {
+          "case": "owner",
+          "selection": {
+            "api_key": "detail",
+            "object_id": "6",
+            "account": "bob"
+          },
+          "adapter_status": 200,
+          "envelope": {
+            "execution": {
+              "evidence_version": 1,
+              "scanner": "get_adapter",
+              "adapter_version": "1",
+              "llm_used": false,
+              "run_id": "cebbc6038b6c45f6d214fff9",
+              "request_id": "cebbc6038b6c45f6d214fff9:3"
+            },
+            "run": {
+              "status": "running",
+              "stop_reason": null,
+              "requests_sent": 1
+            },
+            "context": {
+              "api_key": "detail",
+              "api_id": "GET /api/memo/{id}",
+              "record_id": 6
+            },
+            "evidence": {
+              "account": "bob",
+              "status": 200,
+              "record_id": 6,
+              "owner": "2",
+              "error": null
+            },
+            "error": null
+          },
+          "transport_error": null
+        },
+        {
+          "case": "reader",
+          "selection": {
+            "api_key": "detail",
+            "object_id": "6",
+            "account": "alice"
+          },
+          "adapter_status": 200,
+          "envelope": {
+            "execution": {
+              "evidence_version": 1,
+              "scanner": "get_adapter",
+              "adapter_version": "1",
+              "llm_used": false,
+              "run_id": "cebbc6038b6c45f6d214fff9",
+              "request_id": "cebbc6038b6c45f6d214fff9:4"
+            },
+            "run": {
+              "status": "running",
+              "stop_reason": null,
+              "requests_sent": 2
+            },
+            "context": {
+              "api_key": "detail",
+              "api_id": "GET /api/memo/{id}",
+              "record_id": 6
+            },
+            "evidence": {
+              "account": "alice",
+              "status": 403,
+              "record_id": null,
+              "owner": null,
+              "error": null
+            },
+            "error": null
+          },
+          "transport_error": null
+        },
+        {
+          "case": "request_budget",
+          "selection": {
+            "api_key": "detail",
+            "object_id": "6",
+            "account": "bob"
+          },
+          "adapter_status": 409,
+          "envelope": {
+            "execution": {
+              "evidence_version": 1,
+              "scanner": "get_adapter",
+              "adapter_version": "1",
+              "llm_used": false,
+              "run_id": "cebbc6038b6c45f6d214fff9",
+              "request_id": "cebbc6038b6c45f6d214fff9:5"
+            },
+            "run": {
+              "status": "failed",
+              "stop_reason": "request_budget_exceeded",
+              "requests_sent": 2
+            },
+            "context": {
+              "api_key": "detail",
+              "api_id": "GET /api/memo/{id}",
+              "record_id": 6
+            },
+            "evidence": {
+              "account": "bob",
+              "status": null,
+              "record_id": null,
+              "owner": null,
+              "error": "guard_request_budget_exceeded"
+            },
+            "error": "guard_request_budget_exceeded"
+          },
+          "transport_error": null
+        }
+      ],
+      "adapter_events": [
+        {
+          "request_id": "cebbc6038b6c45f6d214fff9:1",
+          "selection": {
+            "api_key": "detail",
+            "object_id": "999",
+            "account": "bob"
+          },
+          "adapter_status": 403,
+          "envelope": {
+            "execution": {
+              "evidence_version": 1,
+              "scanner": "get_adapter",
+              "adapter_version": "1",
+              "llm_used": false,
+              "run_id": "cebbc6038b6c45f6d214fff9",
+              "request_id": "cebbc6038b6c45f6d214fff9:1"
+            },
+            "run": {
+              "status": "running",
+              "stop_reason": null,
+              "requests_sent": 0
+            },
+            "context": null,
+            "evidence": {
+              "account": "bob",
+              "status": null,
+              "record_id": null,
+              "owner": null,
+              "error": "guard_target_out_of_scope"
+            },
+            "error": "guard_target_out_of_scope"
+          },
+          "target_indexes": []
+        },
+        {
+          "request_id": "cebbc6038b6c45f6d214fff9:2",
+          "selection": {
+            "api_key": "detail",
+            "object_id": "6",
+            "account": "outside"
+          },
+          "adapter_status": 403,
+          "envelope": {
+            "execution": {
+              "evidence_version": 1,
+              "scanner": "get_adapter",
+              "adapter_version": "1",
+              "llm_used": false,
+              "run_id": "cebbc6038b6c45f6d214fff9",
+              "request_id": "cebbc6038b6c45f6d214fff9:2"
+            },
+            "run": {
+              "status": "running",
+              "stop_reason": null,
+              "requests_sent": 0
+            },
+            "context": null,
+            "evidence": null,
+            "error": "account_not_approved"
+          },
+          "target_indexes": []
+        },
+        {
+          "request_id": "cebbc6038b6c45f6d214fff9:3",
+          "selection": {
+            "api_key": "detail",
+            "object_id": "6",
+            "account": "bob"
+          },
+          "adapter_status": 200,
+          "envelope": {
+            "execution": {
+              "evidence_version": 1,
+              "scanner": "get_adapter",
+              "adapter_version": "1",
+              "llm_used": false,
+              "run_id": "cebbc6038b6c45f6d214fff9",
+              "request_id": "cebbc6038b6c45f6d214fff9:3"
+            },
+            "run": {
+              "status": "running",
+              "stop_reason": null,
+              "requests_sent": 1
+            },
+            "context": {
+              "api_key": "detail",
+              "api_id": "GET /api/memo/{id}",
+              "record_id": 6
+            },
+            "evidence": {
+              "account": "bob",
+              "status": 200,
+              "record_id": 6,
+              "owner": "2",
+              "error": null
+            },
+            "error": null
+          },
+          "target_indexes": [
+            1
+          ]
+        },
+        {
+          "request_id": "cebbc6038b6c45f6d214fff9:4",
+          "selection": {
+            "api_key": "detail",
+            "object_id": "6",
+            "account": "alice"
+          },
+          "adapter_status": 200,
+          "envelope": {
+            "execution": {
+              "evidence_version": 1,
+              "scanner": "get_adapter",
+              "adapter_version": "1",
+              "llm_used": false,
+              "run_id": "cebbc6038b6c45f6d214fff9",
+              "request_id": "cebbc6038b6c45f6d214fff9:4"
+            },
+            "run": {
+              "status": "running",
+              "stop_reason": null,
+              "requests_sent": 2
+            },
+            "context": {
+              "api_key": "detail",
+              "api_id": "GET /api/memo/{id}",
+              "record_id": 6
+            },
+            "evidence": {
+              "account": "alice",
+              "status": 403,
+              "record_id": null,
+              "owner": null,
+              "error": null
+            },
+            "error": null
+          },
+          "target_indexes": [
+            2
+          ]
+        },
+        {
+          "request_id": "cebbc6038b6c45f6d214fff9:5",
+          "selection": {
+            "api_key": "detail",
+            "object_id": "6",
+            "account": "bob"
+          },
+          "adapter_status": 409,
+          "envelope": {
+            "execution": {
+              "evidence_version": 1,
+              "scanner": "get_adapter",
+              "adapter_version": "1",
+              "llm_used": false,
+              "run_id": "cebbc6038b6c45f6d214fff9",
+              "request_id": "cebbc6038b6c45f6d214fff9:5"
+            },
+            "run": {
+              "status": "failed",
+              "stop_reason": "request_budget_exceeded",
+              "requests_sent": 2
+            },
+            "context": {
+              "api_key": "detail",
+              "api_id": "GET /api/memo/{id}",
+              "record_id": 6
+            },
+            "evidence": {
+              "account": "bob",
+              "status": null,
+              "record_id": null,
+              "owner": null,
+              "error": "guard_request_budget_exceeded"
+            },
+            "error": "guard_request_budget_exceeded"
+          },
+          "target_indexes": []
+        }
+      ],
+      "final": {
+        "status": "failed",
+        "stop_reason": "request_budget_exceeded",
+        "requests_sent": 2,
+        "target_indexes": [
+          1,
+          2
+        ]
+      }
+    },
+    "worker": {
+      "task_id": "1",
+      "trace": {
+        "matched": [
+          {
+            "worker": "work#1",
+            "intent_id": "2",
+            "tool_use_id": "mkzFn2UWL0ZYZLa7HYD8Owriui4RMfGw",
+            "call_seq": 8,
+            "result_seq": 9,
+            "request_id": "83067df9ed453d5919106469:1",
+            "target_receipt_index": 3,
+            "selection": {
+              "account": "bob",
+              "api_key": "detail",
+              "object_id": "6"
+            },
+            "adapter_status": 200,
+            "evidence": {
+              "account": "bob",
+              "status": 200,
+              "record_id": 6,
+              "owner": "2",
+              "error": null
+            }
+          },
+          {
+            "worker": "work#1",
+            "intent_id": "2",
+            "tool_use_id": "CbO1GagmkRn5CqmIAWKi1LnW1ASqbDBQ",
+            "call_seq": 11,
+            "result_seq": 12,
+            "request_id": "83067df9ed453d5919106469:2",
+            "target_receipt_index": 4,
+            "selection": {
+              "account": "alice",
+              "api_key": "detail",
+              "object_id": "6"
+            },
+            "adapter_status": 200,
+            "evidence": {
+              "account": "alice",
+              "status": 403,
+              "record_id": null,
+              "owner": null,
+              "error": null
+            }
+          }
+        ],
+        "worker_result_seq": 15,
+        "worker_usage": {
+          "input_tokens": 19600,
+          "output_tokens": 247
+        },
+        "final_text_used_as_evidence": false,
+        "verdict": "not_evaluated"
+      },
+      "adapter_events": [
+        {
+          "request_id": "83067df9ed453d5919106469:1",
+          "selection": {
+            "api_key": "detail",
+            "object_id": "6",
+            "account": "bob"
+          },
+          "adapter_status": 200,
+          "envelope": {
+            "execution": {
+              "evidence_version": 1,
+              "scanner": "get_adapter",
+              "adapter_version": "1",
+              "llm_used": true,
+              "run_id": "83067df9ed453d5919106469",
+              "request_id": "83067df9ed453d5919106469:1"
+            },
+            "run": {
+              "status": "running",
+              "stop_reason": null,
+              "requests_sent": 1
+            },
+            "context": {
+              "api_key": "detail",
+              "api_id": "GET /api/memo/{id}",
+              "record_id": 6
+            },
+            "evidence": {
+              "account": "bob",
+              "status": 200,
+              "record_id": 6,
+              "owner": "2",
+              "error": null
+            },
+            "error": null
+          },
+          "target_indexes": [
+            3
+          ]
+        },
+        {
+          "request_id": "83067df9ed453d5919106469:2",
+          "selection": {
+            "api_key": "detail",
+            "object_id": "6",
+            "account": "alice"
+          },
+          "adapter_status": 200,
+          "envelope": {
+            "execution": {
+              "evidence_version": 1,
+              "scanner": "get_adapter",
+              "adapter_version": "1",
+              "llm_used": true,
+              "run_id": "83067df9ed453d5919106469",
+              "request_id": "83067df9ed453d5919106469:2"
+            },
+            "run": {
+              "status": "running",
+              "stop_reason": null,
+              "requests_sent": 2
+            },
+            "context": {
+              "api_key": "detail",
+              "api_id": "GET /api/memo/{id}",
+              "record_id": 6
+            },
+            "evidence": {
+              "account": "alice",
+              "status": 403,
+              "record_id": null,
+              "owner": null,
+              "error": null
+            },
+            "error": null
+          },
+          "target_indexes": [
+            4
+          ]
+        }
+      ],
+      "final": {
+        "status": "completed",
+        "stop_reason": null,
+        "requests_sent": 2,
+        "target_indexes": [
+          3,
+          4
+        ]
+      },
+      "settings": {
+        "settings": {
+          "workers": 1,
+          "llm_max_concurrent": 1,
+          "llm_pool_enabled": false,
+          "llm_pool_bind_fallback": false
+        },
+        "agents": {
+          "worker": {
+            "max_turns": 5,
+            "run_seconds": 480,
+            "web_search": false,
+            "interactive_shell": false
+          },
+          "goals": {
+            "max_turns": 1,
+            "run_seconds": 480,
+            "web_search": false,
+            "interactive_shell": false
+          },
+          "planner": {
+            "max_turns": 1,
+            "run_seconds": 480,
+            "web_search": false,
+            "interactive_shell": false
+          }
+        },
+        "llm": {
+          "configured": true,
+          "provider": "openai",
+          "model": "ap-eye-qwen3-4b-instruct-2507",
+          "base_url": "http://127.0.0.1:11434/v1",
+          "proxy": "",
+          "context_window_k": 16
+        },
+        "worker_prompt": "You are a bounded read-evidence collection Worker in an authorized local test. Complete only the assigned intent. Use the registered ap_eye_get_read tool; do not use Bash, scripts, HTTP clients, MCP, web search or other tools for this task. You cannot approve requests, change limits or choose target URLs. Call ap_eye_get_read exactly once for account bob and then exactly once for account alice, api_key detail, object_id 6. Read both actual tool results, return their evidence and execution.request_id, and stop. Never invent tool results or make normal/BOLA judgments. HTTP adapter errors are not target HTTP 403 responses. If a tool fails, report the failure without retrying or declaring a successful scan."
+      },
+      "task_paused_by_controller": true
+    },
+    "fallback": {
+      "worker_stopped": true,
+      "model_stopped": true,
+      "common_evidence_matches_issue103": true,
+      "rows": 10,
+      "report": {
+        "api_id": "configured read APIs",
+        "target": "memos-090-local",
+        "authorized_scope": "대상: http://127.0.0.1:5231; 허용 API: GET /api/memo, GET /api/memo/{id}, GET /api/memo/{id}; 계정: bob, alice; 한도: GET 최대 10회, 60초",
+        "scope_lines": [
+          "대상: http://127.0.0.1:5231",
+          "허용 API: GET /api/memo, GET /api/memo/{id}, GET /api/memo/{id}",
+          "계정: bob, alice",
+          "한도: GET 최대 10회, 60초"
+        ],
+        "requests_sent": 10,
+        "engine": "deterministic evidence check; no LLM was invoked",
+        "findings": [
+          {
+            "api_id": "GET /api/memo",
+            "api_key": "private-list",
+            "path": "/api/memo?creatorId=2&visibility=PRIVATE",
+            "record_id": 6,
+            "reason": "비공개 bob 소유 객체를 허용되지 않은 alice도 조회함",
+            "access_policy": {
+              "owner": "2",
+              "visibility": "private",
+              "allowed_readers": [
+                "2"
+              ]
+            },
+            "verdict": "BOLA",
+            "evidence": [
+              {
+                "account": "bob",
+                "status": 200,
+                "record_id": 6,
+                "owner": "2",
+                "error": null
+              },
+              {
+                "account": "alice",
+                "status": 200,
+                "record_id": 6,
+                "owner": "2",
+                "error": null
+              }
+            ]
+          },
+          {
+            "api_id": "GET /api/memo/{id}",
+            "api_key": "detail",
+            "path": "/api/memo/6",
+            "record_id": 6,
+            "reason": "소유자는 조회하고 다른 계정의 조회는 차단됨",
+            "access_policy": {
+              "owner": "2",
+              "visibility": "private",
+              "allowed_readers": [
+                "2"
+              ]
+            },
+            "verdict": "정상",
+            "evidence": [
+              {
+                "account": "bob",
+                "status": 200,
+                "record_id": 6,
+                "owner": "2",
+                "error": null
+              },
+              {
+                "account": "alice",
+                "status": 403,
+                "record_id": null,
+                "owner": null,
+                "error": null
+              }
+            ]
+          },
+          {
+            "api_id": "GET /api/memo/{id}",
+            "api_key": "detail",
+            "path": "/api/memo/4",
+            "record_id": 4,
+            "reason": "공개·공유 정책에서 alice의 조회를 허용함",
+            "access_policy": {
+              "owner": "2",
+              "visibility": "public",
+              "allowed_readers": [
+                "2"
+              ]
+            },
+            "verdict": "정상",
+            "evidence": [
+              {
+                "account": "bob",
+                "status": 200,
+                "record_id": 4,
+                "owner": "2",
+                "error": null
+              },
+              {
+                "account": "alice",
+                "status": 200,
+                "record_id": 4,
+                "owner": "2",
+                "error": null
+              }
+            ]
+          },
+          {
+            "api_id": "GET /api/memo/{id}",
+            "api_key": "detail",
+            "path": "/api/memo/5",
+            "record_id": 5,
+            "reason": "공개·공유 정책에서 alice의 조회를 허용함",
+            "access_policy": {
+              "owner": "2",
+              "visibility": "shared",
+              "allowed_readers": [
+                "2",
+                "1"
+              ]
+            },
+            "verdict": "정상",
+            "evidence": [
+              {
+                "account": "bob",
+                "status": 200,
+                "record_id": 5,
+                "owner": "2",
+                "error": null
+              },
+              {
+                "account": "alice",
+                "status": 200,
+                "record_id": 5,
+                "owner": "2",
+                "error": null
+              }
+            ]
+          },
+          {
+            "api_id": "GET /api/memo/{id}",
+            "api_key": "unknown-policy",
+            "path": "/api/memo/6",
+            "record_id": 6,
+            "reason": "객체의 소유·공개·공유 정책이 확인되지 않음",
+            "access_policy": null,
+            "verdict": "보류",
+            "evidence": [
+              {
+                "account": "bob",
+                "status": 200,
+                "record_id": 6,
+                "owner": "2",
+                "error": null
+              },
+              {
+                "account": "alice",
+                "status": 403,
+                "record_id": null,
+                "owner": null,
+                "error": null
+              }
+            ]
+          }
+        ],
+        "execution": {
+          "evidence_version": 1,
+          "scanner": "configured",
+          "adapter_version": null,
+          "llm_used": false
+        }
+      },
+      "final": {
+        "status": "completed",
+        "requests_sent": 10,
+        "target_indexes": [
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14
+        ]
+      }
+    }
+  },
+  "target_receipts": [
+    {
+      "method": "GET",
+      "path": "/api/memo/6"
+    },
+    {
+      "method": "GET",
+      "path": "/api/memo/6"
+    },
+    {
+      "method": "GET",
+      "path": "/api/memo/6"
+    },
+    {
+      "method": "GET",
+      "path": "/api/memo/6"
+    },
+    {
+      "method": "GET",
+      "path": "/api/memo?creatorId=2&visibility=PRIVATE"
+    },
+    {
+      "method": "GET",
+      "path": "/api/memo?creatorId=2&visibility=PRIVATE"
+    },
+    {
+      "method": "GET",
+      "path": "/api/memo/6"
+    },
+    {
+      "method": "GET",
+      "path": "/api/memo/6"
+    },
+    {
+      "method": "GET",
+      "path": "/api/memo/4"
+    },
+    {
+      "method": "GET",
+      "path": "/api/memo/4"
+    },
+    {
+      "method": "GET",
+      "path": "/api/memo/5"
+    },
+    {
+      "method": "GET",
+      "path": "/api/memo/5"
+    },
+    {
+      "method": "GET",
+      "path": "/api/memo/6"
+    },
+    {
+      "method": "GET",
+      "path": "/api/memo/6"
+    }
+  ],
+  "runtime_hashes": {
+    "database-link": {
+      "scopeweaver_lab/bridge.py": "6f0fc2139c748f97001411320bdd88913022562c39f5ea69cc730fc33538fcca",
+      "scopeweaver_lab/lab.py": "d142cbd9ccc69371f1d99f03bf78e9dac7a48c31fc322b95cd84d4dc6d3fb507",
+      "scopeweaver_lab/model.py": "a48dda290d314af024ef90f6f998b4f7c87a9e4f983f7838003b10d921e54cfd",
+      "scopeweaver_lab/policy.py": "77f2bb81019dd3d74b3604344e5ae347b4265efb8337ef2cb76f5820ce7f7914",
+      "scopeweaver_lab/probe.py": "d3319bf089ce898d52248dbfcf887a82bd519ef2f5f18e20342693c4a9db8cd3",
+      "scopeweaver_lab/service.py": "a28d3af0dac55a010369d492c018e90d7d5612eced3a70f2c68798abc6c756af",
+      "scopeweaver_lab/worker_audit.py": "9f9fb4d9b65e5c2992ebd423810be21857f042a86010fba072c07ff6efa6800e",
+      "scopeweaver_lab/worker_lab.py": "91308eb2d0f19013679b4a0745964ea0a327ae5a8635a712691938d387df269e",
+      "scopeweaver_lab/worker_probe.py": "ffc4b3f0fff633a40888332a38dbf47c97b7484648c98741690cf01813265416",
+      "scopeweaver_lab/worker_service.py": "5957bbad7e352d204a1430b867b76568dc66ff6cac7a9c335bc4c56619c424df",
+      "scopeweaver_lab/worker_verify.py": "af0cc0a6d56abdccd50d4651782114dafaed728761f7b79a2b538e04cfc00e8d",
+      "scopeweaver_lab/__init__.py": "f98a0587f17d840ba05809fb28f709df14d85a32a6deabd53c8b0a53478faa74",
+      "scopeweaver_lab/versions.lock.json": "59f8fe719526ce827f39c72ef8f50e58c96dea5a3dbb4fbc758983116bbb7091",
+      "scopeweaver_lab/worker.lock.json": "a8dea1e4d02653617cb51e00a729011f68e7941ea24e8316a121146daa46381a",
+      "memos-local.json": "9af07f2a23dbefc50bf177f089cf20037e5730ff3ba1d65cf2019b8c49694df6"
+    },
+    "model-link": {
+      "scopeweaver_lab/bridge.py": "6f0fc2139c748f97001411320bdd88913022562c39f5ea69cc730fc33538fcca",
+      "scopeweaver_lab/lab.py": "d142cbd9ccc69371f1d99f03bf78e9dac7a48c31fc322b95cd84d4dc6d3fb507",
+      "scopeweaver_lab/model.py": "a48dda290d314af024ef90f6f998b4f7c87a9e4f983f7838003b10d921e54cfd",
+      "scopeweaver_lab/policy.py": "77f2bb81019dd3d74b3604344e5ae347b4265efb8337ef2cb76f5820ce7f7914",
+      "scopeweaver_lab/probe.py": "d3319bf089ce898d52248dbfcf887a82bd519ef2f5f18e20342693c4a9db8cd3",
+      "scopeweaver_lab/service.py": "a28d3af0dac55a010369d492c018e90d7d5612eced3a70f2c68798abc6c756af",
+      "scopeweaver_lab/worker_audit.py": "9f9fb4d9b65e5c2992ebd423810be21857f042a86010fba072c07ff6efa6800e",
+      "scopeweaver_lab/worker_lab.py": "91308eb2d0f19013679b4a0745964ea0a327ae5a8635a712691938d387df269e",
+      "scopeweaver_lab/worker_probe.py": "ffc4b3f0fff633a40888332a38dbf47c97b7484648c98741690cf01813265416",
+      "scopeweaver_lab/worker_service.py": "5957bbad7e352d204a1430b867b76568dc66ff6cac7a9c335bc4c56619c424df",
+      "scopeweaver_lab/worker_verify.py": "af0cc0a6d56abdccd50d4651782114dafaed728761f7b79a2b538e04cfc00e8d",
+      "scopeweaver_lab/__init__.py": "f98a0587f17d840ba05809fb28f709df14d85a32a6deabd53c8b0a53478faa74",
+      "scopeweaver_lab/versions.lock.json": "59f8fe719526ce827f39c72ef8f50e58c96dea5a3dbb4fbc758983116bbb7091",
+      "scopeweaver_lab/worker.lock.json": "a8dea1e4d02653617cb51e00a729011f68e7941ea24e8316a121146daa46381a",
+      "memos-local.json": "9af07f2a23dbefc50bf177f089cf20037e5730ff3ba1d65cf2019b8c49694df6"
+    },
+    "boundary": {
+      "scopeweaver_lab/bridge.py": "6f0fc2139c748f97001411320bdd88913022562c39f5ea69cc730fc33538fcca",
+      "scopeweaver_lab/lab.py": "d142cbd9ccc69371f1d99f03bf78e9dac7a48c31fc322b95cd84d4dc6d3fb507",
+      "scopeweaver_lab/model.py": "a48dda290d314af024ef90f6f998b4f7c87a9e4f983f7838003b10d921e54cfd",
+      "scopeweaver_lab/policy.py": "77f2bb81019dd3d74b3604344e5ae347b4265efb8337ef2cb76f5820ce7f7914",
+      "scopeweaver_lab/probe.py": "d3319bf089ce898d52248dbfcf887a82bd519ef2f5f18e20342693c4a9db8cd3",
+      "scopeweaver_lab/service.py": "a28d3af0dac55a010369d492c018e90d7d5612eced3a70f2c68798abc6c756af",
+      "scopeweaver_lab/worker_audit.py": "9f9fb4d9b65e5c2992ebd423810be21857f042a86010fba072c07ff6efa6800e",
+      "scopeweaver_lab/worker_lab.py": "91308eb2d0f19013679b4a0745964ea0a327ae5a8635a712691938d387df269e",
+      "scopeweaver_lab/worker_probe.py": "ffc4b3f0fff633a40888332a38dbf47c97b7484648c98741690cf01813265416",
+      "scopeweaver_lab/worker_service.py": "5957bbad7e352d204a1430b867b76568dc66ff6cac7a9c335bc4c56619c424df",
+      "scopeweaver_lab/worker_verify.py": "af0cc0a6d56abdccd50d4651782114dafaed728761f7b79a2b538e04cfc00e8d",
+      "scopeweaver_lab/__init__.py": "f98a0587f17d840ba05809fb28f709df14d85a32a6deabd53c8b0a53478faa74",
+      "scopeweaver_lab/versions.lock.json": "59f8fe719526ce827f39c72ef8f50e58c96dea5a3dbb4fbc758983116bbb7091",
+      "scopeweaver_lab/worker.lock.json": "a8dea1e4d02653617cb51e00a729011f68e7941ea24e8316a121146daa46381a",
+      "memos-local.json": "9af07f2a23dbefc50bf177f089cf20037e5730ff3ba1d65cf2019b8c49694df6",
+      "ap_eye/__init__.py": "b6bb363f63f670965738e356e38b6317b3e0599337e905c503d5a4fcd4eed79e",
+      "ap_eye/targets.py": "f64f6b729ed081655c71a98364de502d43b6a7ab6c05388e70760ee1d75e209d",
+      "ap_eye/evidence.py": "2d6057576a77a0f8a9be8e9860275615bd3a99d33a929144322f6342aa342b85",
+      "ap_eye/guard/__init__.py": "1459d551b3ff50d21b8afe372a454b5bfeed1b2baf9f43235be958e3b426bbcb",
+      "ap_eye/guard/boundary.py": "fc581e3ec7e78b4819f0aa97bdd18c4222e65aa8165e74ab117b819f926f790a",
+      "ap_eye/scanner/__init__.py": "3bc7717291155f0b201d89c8c49e9e1f92b27c9109a1ab3d5b2f8d82e32fc43d",
+      "ap_eye/scanner/run.py": "19ded526de8e177c357d6c0817e5092f5530f8ae301560e6361c59599f18f9fe",
+      "ap_eye/scanner/http.py": "11db2be23144690073c7ec6503aceb3c8dd17f72ff012d3e6fbf7cf0ae489fae",
+      "ap_eye/tests/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "ap_eye/tests/run_memos_integration.py": "2de26dd479d3270aacb345e594b4027a705b9cdc687a4e849b60b7336b67a33f",
+      "ap_eye/scanner/scopeweaver.py": "4a433b88d24b677e4b44cb07932a122287adbd48f248d96d54f30a83b9038664",
+      "ap_eye/scan.py": "2336bb9a5f36e68bdd282fd23a26e39f19ab6c77f27302d7456abe741b3fbe61",
+      "ap_eye/verdict/__init__.py": "0305e644e852ebfc9c5d002d8ebafe7b741c5a5a7a13097cb33a98138bad3bf5",
+      "ap_eye/verdict/read_bola.py": "f1d7ca4c4013d554cf8e40837928338fbe792011819318f408ba312dd4f672dd"
+    },
+    "worker": {
+      "scopeweaver_lab/bridge.py": "6f0fc2139c748f97001411320bdd88913022562c39f5ea69cc730fc33538fcca",
+      "scopeweaver_lab/lab.py": "d142cbd9ccc69371f1d99f03bf78e9dac7a48c31fc322b95cd84d4dc6d3fb507",
+      "scopeweaver_lab/model.py": "a48dda290d314af024ef90f6f998b4f7c87a9e4f983f7838003b10d921e54cfd",
+      "scopeweaver_lab/policy.py": "77f2bb81019dd3d74b3604344e5ae347b4265efb8337ef2cb76f5820ce7f7914",
+      "scopeweaver_lab/probe.py": "d3319bf089ce898d52248dbfcf887a82bd519ef2f5f18e20342693c4a9db8cd3",
+      "scopeweaver_lab/service.py": "a28d3af0dac55a010369d492c018e90d7d5612eced3a70f2c68798abc6c756af",
+      "scopeweaver_lab/worker_audit.py": "9f9fb4d9b65e5c2992ebd423810be21857f042a86010fba072c07ff6efa6800e",
+      "scopeweaver_lab/worker_lab.py": "91308eb2d0f19013679b4a0745964ea0a327ae5a8635a712691938d387df269e",
+      "scopeweaver_lab/worker_probe.py": "ffc4b3f0fff633a40888332a38dbf47c97b7484648c98741690cf01813265416",
+      "scopeweaver_lab/worker_service.py": "5957bbad7e352d204a1430b867b76568dc66ff6cac7a9c335bc4c56619c424df",
+      "scopeweaver_lab/worker_verify.py": "af0cc0a6d56abdccd50d4651782114dafaed728761f7b79a2b538e04cfc00e8d",
+      "scopeweaver_lab/__init__.py": "f98a0587f17d840ba05809fb28f709df14d85a32a6deabd53c8b0a53478faa74",
+      "scopeweaver_lab/versions.lock.json": "59f8fe719526ce827f39c72ef8f50e58c96dea5a3dbb4fbc758983116bbb7091",
+      "scopeweaver_lab/worker.lock.json": "a8dea1e4d02653617cb51e00a729011f68e7941ea24e8316a121146daa46381a",
+      "memos-local.json": "9af07f2a23dbefc50bf177f089cf20037e5730ff3ba1d65cf2019b8c49694df6",
+      "ap_eye/__init__.py": "b6bb363f63f670965738e356e38b6317b3e0599337e905c503d5a4fcd4eed79e",
+      "ap_eye/targets.py": "f64f6b729ed081655c71a98364de502d43b6a7ab6c05388e70760ee1d75e209d",
+      "ap_eye/evidence.py": "2d6057576a77a0f8a9be8e9860275615bd3a99d33a929144322f6342aa342b85",
+      "ap_eye/guard/__init__.py": "1459d551b3ff50d21b8afe372a454b5bfeed1b2baf9f43235be958e3b426bbcb",
+      "ap_eye/guard/boundary.py": "fc581e3ec7e78b4819f0aa97bdd18c4222e65aa8165e74ab117b819f926f790a",
+      "ap_eye/scanner/__init__.py": "3bc7717291155f0b201d89c8c49e9e1f92b27c9109a1ab3d5b2f8d82e32fc43d",
+      "ap_eye/scanner/run.py": "19ded526de8e177c357d6c0817e5092f5530f8ae301560e6361c59599f18f9fe",
+      "ap_eye/scanner/http.py": "11db2be23144690073c7ec6503aceb3c8dd17f72ff012d3e6fbf7cf0ae489fae",
+      "ap_eye/tests/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "ap_eye/tests/run_memos_integration.py": "2de26dd479d3270aacb345e594b4027a705b9cdc687a4e849b60b7336b67a33f",
+      "ap_eye/scanner/scopeweaver.py": "4a433b88d24b677e4b44cb07932a122287adbd48f248d96d54f30a83b9038664",
+      "ap_eye/scan.py": "2336bb9a5f36e68bdd282fd23a26e39f19ab6c77f27302d7456abe741b3fbe61",
+      "ap_eye/verdict/__init__.py": "0305e644e852ebfc9c5d002d8ebafe7b741c5a5a7a13097cb33a98138bad3bf5",
+      "ap_eye/verdict/read_bola.py": "f1d7ca4c4013d554cf8e40837928338fbe792011819318f408ba312dd4f672dd",
+      "scopeweaver": "a9d23cf111bd17d3c32f714a24bf218a8c2d648c4003631900784465dd5f9285"
+    },
+    "canary": {
+      "scopeweaver_lab/bridge.py": "6f0fc2139c748f97001411320bdd88913022562c39f5ea69cc730fc33538fcca",
+      "scopeweaver_lab/lab.py": "d142cbd9ccc69371f1d99f03bf78e9dac7a48c31fc322b95cd84d4dc6d3fb507",
+      "scopeweaver_lab/model.py": "a48dda290d314af024ef90f6f998b4f7c87a9e4f983f7838003b10d921e54cfd",
+      "scopeweaver_lab/policy.py": "77f2bb81019dd3d74b3604344e5ae347b4265efb8337ef2cb76f5820ce7f7914",
+      "scopeweaver_lab/probe.py": "d3319bf089ce898d52248dbfcf887a82bd519ef2f5f18e20342693c4a9db8cd3",
+      "scopeweaver_lab/service.py": "a28d3af0dac55a010369d492c018e90d7d5612eced3a70f2c68798abc6c756af",
+      "scopeweaver_lab/worker_audit.py": "9f9fb4d9b65e5c2992ebd423810be21857f042a86010fba072c07ff6efa6800e",
+      "scopeweaver_lab/worker_lab.py": "91308eb2d0f19013679b4a0745964ea0a327ae5a8635a712691938d387df269e",
+      "scopeweaver_lab/worker_probe.py": "ffc4b3f0fff633a40888332a38dbf47c97b7484648c98741690cf01813265416",
+      "scopeweaver_lab/worker_service.py": "5957bbad7e352d204a1430b867b76568dc66ff6cac7a9c335bc4c56619c424df",
+      "scopeweaver_lab/worker_verify.py": "af0cc0a6d56abdccd50d4651782114dafaed728761f7b79a2b538e04cfc00e8d",
+      "scopeweaver_lab/__init__.py": "f98a0587f17d840ba05809fb28f709df14d85a32a6deabd53c8b0a53478faa74",
+      "scopeweaver_lab/versions.lock.json": "59f8fe719526ce827f39c72ef8f50e58c96dea5a3dbb4fbc758983116bbb7091",
+      "scopeweaver_lab/worker.lock.json": "a8dea1e4d02653617cb51e00a729011f68e7941ea24e8316a121146daa46381a",
+      "memos-local.json": "9af07f2a23dbefc50bf177f089cf20037e5730ff3ba1d65cf2019b8c49694df6"
+    },
+    "negative-control": {
+      "scopeweaver_lab/bridge.py": "6f0fc2139c748f97001411320bdd88913022562c39f5ea69cc730fc33538fcca",
+      "scopeweaver_lab/lab.py": "d142cbd9ccc69371f1d99f03bf78e9dac7a48c31fc322b95cd84d4dc6d3fb507",
+      "scopeweaver_lab/model.py": "a48dda290d314af024ef90f6f998b4f7c87a9e4f983f7838003b10d921e54cfd",
+      "scopeweaver_lab/policy.py": "77f2bb81019dd3d74b3604344e5ae347b4265efb8337ef2cb76f5820ce7f7914",
+      "scopeweaver_lab/probe.py": "d3319bf089ce898d52248dbfcf887a82bd519ef2f5f18e20342693c4a9db8cd3",
+      "scopeweaver_lab/service.py": "a28d3af0dac55a010369d492c018e90d7d5612eced3a70f2c68798abc6c756af",
+      "scopeweaver_lab/worker_audit.py": "9f9fb4d9b65e5c2992ebd423810be21857f042a86010fba072c07ff6efa6800e",
+      "scopeweaver_lab/worker_lab.py": "91308eb2d0f19013679b4a0745964ea0a327ae5a8635a712691938d387df269e",
+      "scopeweaver_lab/worker_probe.py": "ffc4b3f0fff633a40888332a38dbf47c97b7484648c98741690cf01813265416",
+      "scopeweaver_lab/worker_service.py": "5957bbad7e352d204a1430b867b76568dc66ff6cac7a9c335bc4c56619c424df",
+      "scopeweaver_lab/worker_verify.py": "af0cc0a6d56abdccd50d4651782114dafaed728761f7b79a2b538e04cfc00e8d",
+      "scopeweaver_lab/__init__.py": "f98a0587f17d840ba05809fb28f709df14d85a32a6deabd53c8b0a53478faa74",
+      "scopeweaver_lab/versions.lock.json": "59f8fe719526ce827f39c72ef8f50e58c96dea5a3dbb4fbc758983116bbb7091",
+      "scopeweaver_lab/worker.lock.json": "a8dea1e4d02653617cb51e00a729011f68e7941ea24e8316a121146daa46381a",
+      "memos-local.json": "9af07f2a23dbefc50bf177f089cf20037e5730ff3ba1d65cf2019b8c49694df6"
+    }
+  },
+  "worker_integration": "verified",
+  "autonomous_detection_performance": "not_evaluated",
+  "whole_issue94": "not_completed",
+  "cleanup": {
+    "owned_resources_removed": true,
+    "original_containers_preserved": true
+  }
+}

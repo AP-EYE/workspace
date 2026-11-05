@@ -3,7 +3,7 @@
 팀 자체 코드를 둔다. BOLA 판정 로직 실험, 평가 하네스 등.
 
 - akto 기여용 코드는 여기가 아니라 fork 레포(예정, `AP-EYE/akto`)에서 작업한다. fork는 기여 지점이 정해지면 만든다.
-- 킥오프 데모 코드는 [`../notes/양유상/데모코드/`](../notes/양유상/데모코드/)에 있다.
+- 예전 킥오프 데모는 2026-11-03 사용 종료로 제거했다. [삭제 전 코드·실험 기록](https://github.com/AP-EYE/workspace/tree/2eb35c49a5d803a28ddb1da28f0dae502e71207a/notes/%EC%96%91%EC%9C%A0%EC%83%81/%EB%8D%B0%EB%AA%A8%EC%BD%94%EB%93%9C)은 Git 이력에서 확인할 수 있다.
 
 ## 폴더 구조 (#55)
 
@@ -29,8 +29,15 @@ src/ap_eye/                   플랫폼 코드 (개발)
     boundary.py               요청 직전 허용 범위·계정·한도 확인 (ScanBoundary)
   verdict/                    판정: AP-EYE가 직접 판정
     read_bola.py              읽기 BOLA 정상·보류·BOLA (judge_read)
-  scanner/                    스캐너 어댑터 자리 (Akto, ARTEX). 아직 비어 있음
+  model/                      공통 모델 연결부 (#95): 이상 징후 → LLM 상세 설명
+    contract.py               전송 요약(데이터 범위 강제)·결과 형식·설명/판정 분리
+    connector.py              백엔드 선택·호출, 실패 시 "분석 불가" (analyze_anomaly)
+    backends/ollama.py        로컬 Ollama 백엔드 (stdlib urllib)
+    config.json               백엔드·모델·엔드포인트·전송 범위 설정
+    README.md                 모델 연결부 매뉴얼
+  scanner/                    승인된 GET 어댑터·HTTP/CLI (#104), 외부 스캐너 연결부
   targets.py                  비밀값 없는 로컬 대상 설정 검증
+  evidence.py                 응답 해석·계정별 공개 근거·실패 코드 공통 계약 (#103)
   scan.py                     설정 기반 읽기 검사와 CLI
   pipeline.py                 5단계 실행 (입력 → 인벤토리 → 이상 징후 → 능동 검사 → 근거·보고서)
   dashboard/                  대시보드 서버(server.py)와 화면(web/)
@@ -51,6 +58,174 @@ src/platform_demo/            데모 = 플랫폼을 쓰는 예시 설정
 - 패키지 이름은 `platform`이 아니라 `ap_eye`다. 최상위 `platform` 패키지는 Python 표준 모듈 `platform`을 가려서 scikit-learn 등 다른 라이브러리가 깨진다.
 - 의존 방향은 데모 → 플랫폼만 허용한다. `ap_eye`는 `platform_demo`를 import하지 않는다.
 - 검사 대상·계정·응답 해석·접근 정책은 설정으로 받는다. [로컬 API 대상 연결](target-connection.md)에 설정 계약, 실행 방법, Memos 실제 검증을 정리했다. 내장 데모도 같은 실행 경계와 판정을 사용한다.
+
+## 계정별 검사 근거 (#103)
+
+[`ap_eye/evidence.py`](ap_eye/evidence.py)는 설정 기반 검사와 후속 GET 어댑터(#104)가 함께 쓰는 모듈이다.
+[#107 연결 계약 초안의 5·6절](https://github.com/AP-EYE/workspace/blob/b660b8e0d499a50a3f99bd7c3d223a59dfa4c8bd/arch/2026-10-31-integration-contract.md)을 기준으로 구현했다.
+11/3 통합용 필드·실패 코드·실행 출처 제안이며, #98/#107의 팀 합의가 끝났다는 의미는 아니다.
+
+`findings[]` 하나는 `api_id, api_key, path`와 요청한 `record_id`, 별도 `access_policy`, 판정·사유를 묶는다.
+그 안의 `evidence[]`에는 소유자 계정과 비교 계정의 근거가 순서대로 들어간다. 비교 계정이 여러 개면
+각 쌍을 별도 finding으로 만들고 소유자 조회는 한 번만 실행한다. 공개 근거의 기존 5개 필드는 유지한다.
+
+| 필드 | 의미 |
+|---|---|
+| `account` | 승인된 `TargetConfig.accounts[].name` 별칭. 원본 응답이나 모델이 정한 신원이 아니다 |
+| `status` | 관측한 대상 API의 HTTP 상태(100~599 정수). 관측하지 못하면 `null`. 어댑터 서버의 HTTP 상태와 다르다 |
+| `record_id` | 응답에서 요청 객체와 유일하게 일치한 ID. 원래 문자열/정수 자료형을 유지하고, 비교만 `targets.identifier()`로 문자열 정규화한다 |
+| `owner` | 응답에서 확인한 소유자 ID를 문자열로 정규화한 값. 설정의 principal이나 정책에서 추정해 넣지 않는다 |
+| `error` | 성공·실제 대상 HTTP 응답이면 `null`, 전송·해석·어댑터·경계 실패면 아래 고정 코드. 예외 전문은 넣지 않는다 |
+
+확인되지 않은 `record_id, owner`는 `null`이다. 요청한 ID는 `findings[].record_id`에만 남는다.
+불리언·실수·빈 문자열·`null`은 확인된 ID로 인정하지 않는다. 누락·중복·해석 실패 시 요청 ID를 복사해 채우지 않는다.
+응답 전문·헤더·인증값은 근거 필드에 포함하지 않는다.
+
+성공 예시: 요청 ID가 `"6"`이고 응답 ID가 정수 `6`이어도 같은 객체로 비교하되 자료형은 보존한다.
+두 계정 모두 같은 객체를 받았다는 사실만으로 BOLA를 정하지 않고, 별도 접근 정책과 소유자 신원을 판정기가 함께 확인한다.
+
+```json
+{
+  "api_key": "private-list",
+  "record_id": "6",
+  "evidence": [
+    {"account": "bob", "status": 200, "record_id": 6, "owner": "2", "error": null},
+    {"account": "alice", "status": 200, "record_id": 6, "owner": "2", "error": null}
+  ]
+}
+```
+
+### 공통 함수와 신원 연결
+
+```python
+from ap_eye.evidence import failure_response, interpret_response, serialize_evidence
+
+# config, api, obj는 승인된 실행의 설정에서 선택한다.
+# boundary는 실행 전체가 공유하는 기존 ScanBoundary다. 요청마다 새로 만들지 않는다.
+account = config.account(obj.owner_account)
+raw = boundary.read(api.key, obj.object_id, account.name)
+interpreted = interpret_response(raw, api, obj.object_id)
+public = serialize_evidence(interpreted, account=account, redact=boundary.redact)
+
+# 후속 어댑터 통신이 실패했을 때의 표현. 실제 요청/예외 처리는 #104에서 구현한다.
+failed = failure_response(account, source="adapter", reason="transport_error")
+public_failure = serialize_evidence(failed, account=account, redact=boundary.redact)
+```
+
+`interpret_response()`는 기존 JSON Pointer 해석을 재사용하고 내부 결과의 `body`를 `{id, owner}` 또는 `null`로 줄인다.
+이 내부 결과에는 응답이 반사한 인증값이 남아 있을 수 있으므로 공개용이 아니다.
+`serialize_evidence()`는 선택한 계정과 응답의 계정이 같은지 확인하고, 계정·객체 ID·소유자 값에
+해당 실행의 `boundary.redact`를 반드시 적용한다. 쿠키의 개별 값도 가린다. HTTP 상태·검증된 고정 오류 코드는
+계약 값을 유지한다. 이미 공개용으로 마스킹한 근거는 다시 마스킹하지 않으며, 고정 판정·실행 출처도
+짧은 쿠키 값과 우연히 겹친다는 이유로 바꾸지 않는다. 잘못된 계정·상태·알 수 없는 오류 코드는
+입력을 되비추지 않는 `ValueError`로 중단한다. 계정에 사용할 인증값은 기존 경계에서만 환경변수로 해석한다.
+이 함수들이 승인을 대신하거나 계정의 실제 로그인 신원을 새로 검증하지는 않는다.
+
+보고서에는 직렬화한 근거를 사용한다. 모델로 보낼 경우에도 원본 응답을 보내지 않으며,
+외부 전송 허용 범위는 #95/#107의 별도 계약을 적용한다. 근거 생성 자체가 외부 전송을 허용하지 않는다.
+
+### 실패와 대상 응답 구분
+
+| 상황 | `status` | `error` | 기존 판정 처리 |
+|---|---|---|---|
+| 대상이 실제 403/404 응답 | 실제 403/404 | `null` | 정책 확인 + 소유자의 동일 객체 200이 확인된 경우만 정상 |
+| 대상 통신 실패 / 응답 읽기 중 실패 | 미관측이면 `null`, 이미 관측했으면 해당 상태 | `transport_error` | 보류 |
+| 대상 응답 제한·해석 실패 | 관측한 상태 | `redirect_blocked`, `response_too_large`, `invalid_json`, `time_budget_exceeded` | 보류 |
+| 객체 누락·중복·매핑 실패 | 200 | `object_missing`, `ambiguous_object`, `response_mapping_failed` | 보류. 목록 누락을 접근 차단으로 추정하지 않음 |
+| 어댑터 자체 통신·실행 실패 | `null` | `adapter_transport_error`, `adapter_timeout`, `adapter_unavailable`, `adapter_invalid_response` | 보류 |
+| 요청 전 경계 거부를 기록하는 경우 | `null` | `guard_approval_required`, `guard_method_not_allowed`, `guard_target_out_of_scope`, `guard_account_not_approved`, `guard_request_budget_exceeded`, `guard_time_budget_exceeded` | 보류. 대상에 요청한 것으로 세지 않음 |
+
+예를 들어 어댑터 통신 실패는 아래처럼 기록하며 대상 403으로 변환하지 않는다.
+
+```json
+{"account":"alice","status":null,"record_id":null,"owner":null,"error":"adapter_transport_error"}
+```
+
+`failure_response()`는 허용된 `source`와 `reason`만 받고 대상 상태·본문을 받지 않는다.
+어댑터/경계 오류 코드와 대상 HTTP 상태를 섞은 입력은 거부한다. 현재 configured 검사의 승인·경계 예외는
+기존대로 호출자에게 전파하며, 이 작업에서 예외를 잡아 정상 종료나 빈 정상 finding으로 바꾸지 않는다.
+실행 전체의 `running/completed/failed`와 계정별 HTTP 상태·판정은 별개다.
+
+### 실행 출처와 호환 범위
+
+공개 근거는 v1의 5개 필드를 유지하고 출처는 바깥 `active_scan.execution`에 추가한다.
+
+```json
+{"evidence_version":1,"scanner":"configured","adapter_version":null,"llm_used":false}
+```
+
+- `evidence_version`: 근거 계약 버전. `scanner`: 실제 요청 실행 경로의 기계 판독용 이름.
+- `adapter_version`: configured 경로는 `null`; 후속 ARTEX 경로는 실제 어댑터 버전/커밋을 기록한다.
+- `llm_used`: 그 검사 실행에서 실제 모델을 호출했는지 여부. ARTEX 경로에서 `false`를 그대로 복사하지 않는다.
+- 기존 `engine` 설명 문장은 configured 경로에서 그대로 유지한다. 기계 판독에 이 문장을 비교하지 않는다.
+- 기존 `findings`, 판정·사유, `evidence`, 요청 횟수, Markdown 보고서 형식은 유지한다. JSON에는 `execution`만 추가된다.
+  `ap_eye.scan.interpret_response` import도 계속 사용할 수 있다. `guard/`, `verdict/`의 로직은 변경하지 않았다.
+
+ARTEX 없이 `src/`에서 아래 테스트를 실행할 수 있다. 두 계정의 실제 loopback GET, 저장된 JSON/Markdown,
+ID 자료형·불일치·해석 실패, 어댑터/경계 실패 구분, 인증값 제거를 확인한다.
+
+```bash
+python -m unittest -v ap_eye.tests.test_evidence ap_eye.tests.test_configured_scan ap_eye.tests.test_verdict
+```
+
+공통 Memos 사례·계정은 기존 [`examples/memos-local.json`](examples/memos-local.json)과
+[`ap_eye/tests/run_memos_integration.py`](ap_eye/tests/run_memos_integration.py)를 유지한다.
+Docker가 준비되면 `python -m ap_eye.tests.run_memos_integration --output .runtime/issue103-memos`로
+변경하지 않은 Memos 0.9.0에서 4개 정답 사례 + 정책 미확인 대조군을 확인한다. ARTEX 연결·격리는 #104~#106의 후속 범위다.
+
+2026-11-02 최종 점검: 집중 테스트 41개 통과. 짧은 쿠키 값에 의한 이중 마스킹·고정 코드 변형 반례를
+추가하고 수정했다. `platform_demo/`의 `npm test`도 성공했다
+(플랫폼 168개 중 135개 통과·PostgreSQL/게이트웨이 미연결로 33개 건너뜀, 모의 분석기 10개 통과,
+범위 거부·보고서 마스킹 및 화면 테스트 통과). ARTEX 없이 기존 로컬 데모의 `BOLA, 정상, 보류`와
+공통 근거를 `platform_demo/output/report.json`에 생성했다. Docker 데몬 조회가 15초 안에 응답하지 않아
+Windows 경유 실행 대신 WSL 엔진 직접 연결과 일회용 loopback 중계로
+[Memos 0.9.0 재검증](../docs/target-connection/2026-11-02-memos-issue103/README.md)을 완료했다.
+정답 4/4 일치, 정책 미확인 대조군 보류, GET 10회, 인증값 미포함을 확인했고 기존 Memos 결과의
+근거·판정·보고서 호환성도 확인했다. Docker Desktop의 Windows 연결 문제를 복구한 것은 아니며,
+ARTEX 연동·전체 데이터셋 성능 평가와도 구분한다.
+
+## 승인과 한도를 공유하는 로컬 GET 어댑터 (#104)
+
+`ap_eye/scanner/`에 **HTTP 도구 → 실행별 어댑터 → 기존 ScanBoundary → 승인된 대상 API** 경로를 추가했다.
+대상 응답은 #103의 공통 함수로 해석·마스킹하며 판정기를 호출하지 않는다. 실제 ARTEX Worker 도구 등록은 #106,
+직접 통신 우회 차단과 버전 고정은 #105 범위다. 선행 구현은 미병합 PR #110이며, #98/#107의 계약 검토도 남아 있다.
+
+- 진입점은 `127.0.0.1:<port>`의 **`POST /v1/read`** 하나다. 내부 제어 POST와 대상 API의 GET을 구분한다.
+- 모델 입력은 `{"api_key":"detail","object_id":6,"account":"bob"}`처럼 정확히 3개 필드만 받는다.
+  URL·헤더·인증값·메서드·승인 여부·실행 ID·한도 변경 필드는 거부한다.
+- 신뢰된 실행자가 설정과 승인을 한 번 전달해 `ApprovedReadRun`을 만들고, 새 무작위 토큰을 해당 실행에 연결한다.
+  HTTP 실행기는 토큰을 정적 `Authorization: Bearer ...` 헤더에 둔다. 모델 인수·프롬프트·URL·로그에 넣지 않는다.
+- 모든 호출은 같은 `ScanBoundary`와 최초 마감 시간을 공유한다. 재시도·동시 호출·클라이언트 연결 끊김이 한도를 돌려주지 않는다.
+- `evidence`는 기존 5개 필드다. `context.record_id`는 요청 객체, `evidence.record_id`는 확인된 응답 객체다.
+  어댑터 HTTP 상태와 대상의 `evidence.status`는 별개다. 미확인 계정으로 근거를 만들지 않는다.
+- 실행 출처는 `scanner=get_adapter`, `adapter_version=1`이다. 호출자의 LLM 사용을 알 수 없으면 `llm_used=null`이며,
+  신뢰된 실행자만 실제 사용 여부를 지정한다. 기존 configured 경로의 `llm_used=false`는 바꾸지 않는다.
+
+로컬 CLI는 아래처럼 `src/`에서 실행한다. 실제 대상이 실행 중이고 설정의 포트·두 계정과 인증 환경변수가
+이번 승인 범위에 맞아야 한다. 예제 설정만으로 Memos가 생성되지는 않는다.
+
+```powershell
+# 신뢰된 실행기가 매 승인마다 새로 발급하고 서버·HTTP 실행기에만 전달한다.
+$env:AP_EYE_ADAPTER_TOKEN = python -c "import secrets; print(secrets.token_urlsafe(32))"
+python -B -m ap_eye.scanner --config examples/memos-local.json --approve --port 52175
+```
+
+CLI는 로컬 GET 최대 200회·60초로 제한하고, 토큰·설정·쿠키를 출력하지 않는다. 승인하지 않으면 리스너를 열지 않는다.
+시간/요청 한도 종료는 종료 코드 3, Ctrl+C는 130, 시작 설정 오류는 2다. CLI는 외부의 완료 여부를 추측하지 않는다.
+신뢰된 Python 제어기는 `ApprovedReadRun.finish()/cancel()/fail()`을 사용하고 `LocalReadAdapter` 컨텍스트를 닫는다.
+중단은 새 요청을 막고 이미 허용한 요청의 종료를 기다린다. 이미 전송된 GET을 취소했다고 주장하지 않는다.
+
+입출력·상태·승인 화면 연계·검증 범위는 [설계와 실행 기록](../docs/target-connection/2026-11-02-get-adapter/README.md)에 있다.
+
+```bash
+python -B -m unittest -v ap_eye.tests.test_get_adapter ap_eye.tests.test_evidence ap_eye.tests.test_configured_scan ap_eye.tests.test_verdict
+```
+
+2026-11-02 위 집중 테스트 **65개 통과**(신규 어댑터 24개). 실제 loopback 대상의 수신 기록으로
+동시 8회 호출에서 GET 2회만 전송, 범위 위반·미승인·종료 이후 추가 전송 0회, 응답·오류·민감값 제외를 확인했다.
+`platform_demo/`의 `npm test`도 성공했다(플랫폼 192개 중 **159개 통과·환경 미연결 33개 건너뜀**,
+모의 분석기 10개 및 범위·마스킹·대시보드 JS 검사 통과).
+이는 AP-EYE 어댑터와 로컬 HTTP 호출의 검증이며 실제 Worker 연동이나 네트워크 격리 성공은 아니다.
 
 ## 인벤토리 레코드 (#67)
 
@@ -188,6 +363,140 @@ result = record_traffic(conn, events)   # 명세는 import_spec(#68)으로 먼�
 - 데모 명세에 호출되지 않는 `GET /api/records`를 넣어 `명세에만 있음`을 볼 수 있게 했다
 - 운영자 입력의 변경 이력(누가 언제 바꿨는지)은 아직 남기지 않는다
 
+## 모델 연결부 (#95)
+
+이상 징후가 뜬 구간을 모델에게 **말로 설명**하게 한다. 설명은 보조 자료일 뿐이고 **BOLA 판정이 아니다**. 판정은 `verdict/read_bola.py`가 요청 근거로 따로 한다. 매뉴얼은 [`ap_eye/model/README.md`](ap_eye/model/README.md), 로컬 환경 셋팅·명령어·모델 비교는 [`../docs/model-local-setup.md`](../docs/model-local-setup.md).
+
+- **쓰는 법:** `analyze_anomaly(anomaly, analysis_id=...)` 하나. `anomaly`는 `behavior_rules.evaluate`의 결과(또는 파이프라인 `anomaly` dict), `analysis_id`는 그 평가 레코드의 ID(#107 3절)다. 네트워크 예외를 던지지 않고 항상 결과 dict를 돌려준다.
+
+```python
+from ap_eye.model import analyze_anomaly, separate_fields
+explanation = analyze_anomaly(anomaly, analysis_id=record["id"])  # 기본 백엔드 = 로컬 Ollama
+record = separate_fields(anomaly, explanation, verdict)  # 설명과 판정을 다른 필드로 저장
+```
+
+- **입력(모델로 보내는 범위):** `config.json`의 `data_scope: "summary"`가 기본이자 유일값. 보내는 건 **허용 목록으로 다시 만든 요약뿐**이다. 코드가 요약을 새로 구성하므로, 호출자가 더 많은 필드를 넘겨도 그 값은 모델에 닿지 않는다.
+
+| 보내는 것 | 안 보내는 것 |
+|---|---|
+| 발동한 규칙 이름(의심 사유), 규칙별 **관측값·기준값(유한 숫자만)** | API 이름(`api_id`)·구간 길이·이상 여부 표시, 요청·응답 본문, 인증값·토큰·헤더, 원시 객체 ID, `actor` 등 그 밖의 모든 필드 |
+
+- **출력(결과 형식):** #107 연결 계약 4절의 필드를 따른다.
+
+| 키 | 내용 |
+|---|---|
+| `analysis_id` | 입력으로 받은 평가 ID를 그대로 돌려준다. 주지 않았거나 형식이 잘못되면 `null` |
+| `status` | `ok` / `unavailable`(모델을 쓸 수 없음) / `error`(입력·응답 문제) / `skipped`(1차 자료 부족·이상 아님이라 설명 생략) |
+| `explanation` | LLM 의심 설명 문자열. `status`가 `ok`일 때만 값이 있고 그 외에는 `null` |
+| `suggested_checks` | 추가 확인 항목 목록. 지금은 설명만 만들므로 항상 `[]` |
+| `error_code` | `ok`이면 `null`, 그 외에는 아래 고정 코드 하나 |
+| `model` | 모델 이름 (예: `exaone3.5:2.4b`). 모르면 `unknown` |
+| `model_version` | 모델 버전. 네트워크로 조회하지 않고 `config.json`의 `model_version`(예: `ollama list`의 ID)을 쓴다. 설정과 같은 모델로 실행했을 때만 붙이고, 없거나 다른 모델이면 `unknown` |
+| `transfer_policy` | 적용한 전송 범위(지금은 `summary`). 보낸 내용의 사본은 남기지 않는다. 설정을 못 읽었거나 범위가 잘못됐으면 `null` |
+| `created_at` | 연결부가 결과를 만든 UTC 시각(`2026-11-04T05:12:00Z` 형식). 저장 시각과는 별개 |
+| `meaning` | 항상 `"LLM 보조 설명이며 BOLA 판정이 아님"` |
+
+- **`error_code` 목록:** 화면(#99)은 이 목록으로 문구를 보여주고, 목록에 없는 코드도 안전하게 표시한다. 상태는 결과를 어떻게 다룰지, 코드는 왜 그렇게 됐는지를 나타낸다.
+
+| `status` | `error_code` | 뜻 |
+|---|---|---|
+| `unavailable` | `config_invalid` | 설정 파일이 없거나 항목이 빠짐·endpoint가 루프백이 아님 |
+| `unavailable` | `model_unreachable` | 모델 서버에 연결할 수 없음(꺼짐·리다이렉트 거부 포함) |
+| `unavailable` | `model_timeout` | 제한 시간 안에 응답이 없음 |
+| `unavailable` | `model_error` | 모델 서버가 HTTP 오류나 오류 응답을 돌려줌(예: 모델 미설치 404, 내부 오류 500) |
+| `unavailable` | `invalid_model_response` | 모델 서버 응답을 해석할 수 없음 |
+| `error` | `invalid_input` | 평가 결과나 `analysis_id` 형식이 잘못됨 |
+| `error` | `config_invalid` | 직접 넘긴 설정이 잘못됨(예: 루프백이 아닌 endpoint, 지원하지 않는 `data_scope`) |
+| `error` | `response_truncated` | 설명이 토큰 한도에서 잘림 |
+| `error` | `empty_response` | 설명이 비어 있음 |
+| `error` | `backend_error` | 그 밖의 백엔드 예외 |
+| `skipped` | `skipped_insufficient_baseline` · `skipped_insufficient_data` · `skipped_disabled` | 1차 평가 `status`가 각각 그 값이라 설명 생략 |
+| `skipped` | `skipped_no_alert` | 알림도 발동 규칙도 없어 설명할 것이 없음 |
+| `skipped` | `skipped_no_signals` | 알림은 있지만 보낼 관측값·기준값(발동 규칙)이 없어, 모델이 근거 없이 지어내지 않도록 생략 |
+
+- **설명 ≠ 판정:** 결과에는 `verdict` 키가 없다. 한 레코드에 같이 둘 때는 `separate_fields`로 `anomaly` / `ai_explanation` / `verdict`를 **다른 키**에 담는다.
+- **로컬 전용·전송 제한:** `endpoint`는 루프백(`localhost`/`127.0.0.1`)만 허용해 데이터가 원격으로 못 나간다. 모델에는 발동 규칙 이름과 관측값·기준값만 보내고 API 이름·구간은 보내지 않으며, 규칙·지표 이름은 안전한 식별자만 보낸다.
+- **모델을 못 써도 동작:** 연결 실패·시간 초과·**설정 오류**는 예외가 아니라 `unavailable` 결과로, **잘린(중간에 끊긴) 응답**은 `error`로 내려온다(`explanation=null`, `suggested_checks=[]`, 사유는 `error_code`). 1차 분석과 능동 검사는 그대로 진행된다. **1차가 자료 부족이거나 이상이 아니면 모델을 부르지 않고 `skipped`** 로 남긴다. 회귀 테스트 `ap_eye/tests/test_model_connector.py`가 네트워크 없이 이 경로들을 고정한다.
+- **백엔드 교체:** 지금은 로컬 Ollama 1종. 무료 외부 API 등 다른 백엔드는 `backends/`에 추가하고 `config.json`의 `backend`만 바꾸면 되며, 호출자(`analyze_anomaly`)는 바뀌지 않는다. 외부 전송 백엔드는 데이터 외부 반출 제약을 먼저 확인한다.
+
+## 운영 화면 (#80, 1단계: 틀과 로그인)
+
+`ap_eye/ops/`. 합성 데모 대시보드(`ap_eye/dashboard/`)와 별개로, 로그인한 사용자에게 실제 저장소를 보여주는 운영 화면이다. 스택은 FastAPI + uvicorn에 정적 HTML·바닐라 JS를 얹었고, DB는 인벤토리와 같은 PostgreSQL(`psycopg`)이다. Node나 빌드 단계는 없다. 화면 예시: [`docs/research/assets/2026-10-30-ops-dashboard.png`](../docs/research/assets/2026-10-30-ops-dashboard.png)
+
+```bash
+cd src
+export AP_EYE_DATABASE_URL=postgresql://ap_eye:ap_eye_dev@127.0.0.1:55432/ap_eye
+python -m ap_eye.ops create-user admin admin   # 비밀번호는 실행할 때 입력 (10자 이상)
+python -m ap_eye.ops                           # http://127.0.0.1:52180
+```
+
+- 역할: `admin`(규칙 변경, 검사 승인·실행, 계정 관리), `analyst`(조회, 조치 상태 변경, 운영자 입력), `viewer`(읽기만). 서버가 경로마다 필요한 역할을 요청마다 확인한다(`ops/server.py`의 `require(역할)` 의존성). 화면에서 메뉴를 숨기는 것만으로 막지 않는다
+- 비밀번호는 표준 라이브러리 scrypt로 해시한다. 기본 계정·기본 비밀번호는 없다
+- 세션은 서버에 저장하고(토큰은 해시만) 12시간 뒤 만료된다. 쿠키는 `HttpOnly`, `SameSite=Strict`. 쓰기 요청은 JSON만 받는다
+- 같은 계정으로 15분 안에 5번 틀리면 15분 동안 로그인을 막는다(서버 메모리 기준, 다시 시작하면 풀린다)
+- 화면의 시각은 한국 시간(KST)으로 보여준다. 저장소와 API는 UTC(`...Z`)로 주고받는다
+- 로그인 성공·실패·잠김, 로그아웃, 권한 거부는 `audit_log`에 남는다. 관리자는 "감사 이력" 메뉴에서 본다
+- API 인벤토리에서 실제 DB의 목록·대조 결과·출처 필터와 최근 변경 이력을 조회한다. admin·analyst는 소유자·중요도·민감 데이터 정보를 저장하고, viewer는 조회만 한다. 저장은 서버에서 권한을 확인하고 감사 이력에 남긴다
+- 운영 인벤토리는 테이블에서 API·명세 설명·출처 대조·관측 시각·담당자·중요도를 보고 행별 상세·수정 버튼을 사용한다. Swagger/OpenAPI 작업의 `summary`·`description`은 명세를 다시 반영하면 표시된다. Shadow 후보·Zombie 후보·관측 기록 없음을 구분하며, 후보 조회는 검사를 실행하거나 DB 상태를 바꾸지 않는다. 자세한 근거는 [10/30 피드백 발췌](../review/2026-10-30-교수-인벤토리-피드백.md)와 [테이블 검증 기록](../docs/research/2026-10-31-inventory-table-validation.md)에 있다
+- 인벤토리 화면에서 OpenAPI/Swagger JSON·YAML과 실제 API의 게이트웨이 JSONL을 반영한다. 기존 명세는 전체 교체하며, 해석 실패가 있는 명세는 저장하지 않는다. 로그 반영 시 출처 이름과 실제 로그 확인이 필요하다. 실제 여부는 운영자 확인을 신뢰하며 자동으로 증명하지 않는다. `AP_EYE_GATEWAY_LOG`로 실제 로그 경로를 명시한 경우 최근 5000줄·2MB를 버튼으로 읽을 수도 있다. 기본 경로는 없고, 내장 test-api의 `.runtime/gateway/access.log`는 운영 입력으로 받지 않는다
+- 입력 연결 상태에서 최근 성공 반영의 API 수, 받은 로그 줄 수·해석 성공·실패·분석용 입력 수와 마지막 요청·반영 시각을 구분해 본다. 입력 전·과거 집계 누락은 0 대신 미집계로 표시하고, 거부된 입력은 이전 성공 배치를 바꾸지 않는다. 반영에 성공하면 상태가 즉시 갱신되며, 건수는 누적 수집량이나 수집기 정상 동작을 보증하지 않는다
+- 트래픽 분석은 마지막으로 반영한 최대 5000건의 입력 배치를 사용한다. API 경로를 명세와 대조하고, 경로의 객체 자리 하나를 ID로 추출한다(불명확하면 null). 요청자는 가명 해시로 보관하고 비로그인 요청은 사용자별 분석에서 제외한다. 요청·응답 본문·헤더·쿼리는 분석 입력으로 저장하지 않는다. 명세 경로가 바뀌면 로그를 다시 반영해야 한다
+- 트래픽 규칙(`/analyzers`)에서 관리자는 규칙을 편집하고 시간대·로그 선택 없이 바로 적용한다. 서버에서 설정 구조와 현재 적용본 버전을 검사하고 새 버전·감사 이력으로 저장한다. analyst·viewer는 규칙을 조회만 한다. 기존 `/api/analyzers/replay` 수동 검증 API는 별개로 유지하며, 이때 평소 기준 구간이 부족하면 정상으로 표시하지 않는다. 규칙 적용만으로 과거 트래픽을 재분석하거나 실시간 감시를 시작하지 않는다
+- 규칙 편집(#108): 관리자는 규칙별 목록에서 설명·사용 여부·알림 여부·조건(지표, `<`/`≤`/`=`/`≥`/`>`, 평소 기준 백분위 또는 고정 숫자)을 확인하고 행별로 수정·삭제한다. 새 규칙은 처음부터 만들거나 기존 규칙을 복사하며, 설명과 조건을 반영하기 전 취소하면 초안도 바뀌지 않는다. 각 조건·묶음 블록 위에서 바로 앞 블록과 연결할 `그리고 (AND)` 또는 `또는 (OR)`를 선택한다. 한 블록의 연결을 바꿔도 다른 블록은 바뀌지 않는다. 같은 묶음 안에서는 왼쪽부터 계산하고 중첩 묶음은 괄호처럼 먼저 계산하므로 `(A OR B) AND C`와 `(A AND B) OR C`를 모두 생성·재편집·복사할 수 있다. 조건 사이와 목록에 결합 관계를 표시한다. 하위 묶음에는 조건 2개 이상, 규칙 전체에는 최대 16개 조건·직접 추가하는 묶음 8단계 제한이 있으며 서버가 허용하는 표현식 깊이도 확인한다. 비교 대상이 지표·고정값/기존 기준이 아닌 고급 조건식은 조건을 덮어쓰지 않고 읽기 전용으로 유지한다. 마지막 규칙은 삭제할 수 없다. 관찰 지표와 평소 기준은 모두 한글 설명과 변수명을 함께 표시하며, 평소 기준은 선택한 지표에 이미 정의된 기준만 고른다. 규칙 편집 중 새 평소 기준을 만들지 않고 해당 지표의 기준이 없으면 고정 숫자로 비교한다. 정상 기준 구간 선택은 규칙 저장에 필요하지 않으며, 평소 기준이 필요한 조건은 별도 평가 시 기준 부족이면 판정을 유보한다. ‘규칙에 쓸 지표’에는 요청 수·서로 다른 객체 수 등 기존 지표와 401/403/404/5xx 응답 수, 객체 ID 없는 요청 수, 상태 코드 종류 수·최소/최대/평균, 요청 시간 범위를 읽기 전용 고정 지표로 제공한다. 별도 집계 지표 생성 화면은 없고 이전에 저장된 사용자 집계 지표는 이름과 참조를 유지해 읽을 수 있다. ‘지표로 계산하기’에서는 새 계산 지표 이름을 사용자가 영문 소문자·숫자·밑줄로 정하고, 생성 뒤에는 참조 보호를 위해 이름을 고정한다. 계산식은 고정·기존·계산 지표 버튼과 계산기 키 또는 직접 입력으로 만들며 사칙연산·괄호·우선순위를 지원한다. 입력 중 계산식을 미리 보여준다. 삭제하려는 변수가 규칙·기준·다른 변수에 쓰이면 거부한다. 새 규칙은 꺼진 상태로만 추가한다. 백분위 기준은 같은 기준을 쓰는 다른 규칙과 공유한다. 고급 표현식(`not`, 지표 간 산술 비교 등)은 설명·사용·알림만 수정하고 조건식은 유지한다. 이용자 화면에는 원문 규칙 형식이나 JSON 입력창을 노출하지 않는다. 변경 요약을 확인한 다음 **규칙 적용**을 눌러 경고를 검토하고 ‘적용 확인’을 눌러 저장한다. 취소하면 편집 내용은 화면에만 남는다. 로그가 없어도 관리자 권한과 유효한 설정이면 적용할 수 있다. 서버는 `validate_rules()`와 적용본 revision 일치를 요구한다. 잘못된 설정·권한 없는 저장은 적용하지 않는다. 저장은 `ops_records`의 새 `rules` 레코드와 감사 이력에 남으며 `analyzers/rules.json` 파일은 바뀌지 않는다. 다른 관리자가 먼저 저장했거나 페이지를 오래 열어둔 경우 409를 반환하므로 새로고침 후 다시 수정한다. 기존 수동 검증 API에서 남기는 `rules_revision`은 검증 당시 적용본 ID이고 `rules_digest`는 실제 검증한 설정의 해시이므로 둘을 동일한 의미로 보지 않는다. 규칙 적용은 트래픽 평가를 실행하지 않으며, 주기적 자동 분석은 #97 통합 전까지 미연결이다. 기존 정상 기준과 새 규칙 버전 사이의 재보정·표시는 아직 통합 검증되지 않았다
+- 규칙 백업 관리(`/analyzers/backups`): 전역 메뉴가 아닌 트래픽 규칙(`/analyzers`) 화면 안의 관리자 전용 링크로 진입한다. 관리자만 현재 **적용된** 규칙 설정을 시점별로 PostgreSQL에 보관하고 `rules_YYYY-MM-DD_HHMMSS_<식별자>.json` 파일로 내려받을 수 있다. 파일명의 날짜·시각은 한국 시간이며 같은 초의 백업도 서로 다른 파일명으로 저장된다. 백업 화면은 `백업 하기`(현재 적용본을 DB에 저장)와 `백업 불러오기`(서버 보관 목록·내 파일)로 나뉜다. 목록에서 `백업 불러오기` 또는 `파일 다운로드`를 누를 수 있고, 내 파일은 `파일 선택하기` 또는 드래그 앤 드롭으로 지정한다. 불러오기 전에 선택한 백업명을 경고 카드에서 다시 확인하고 확인·취소를 선택한다. 로컬 백업 파일(최대 1MB)도 같은 경고와 서버 설정 검증을 거쳐 임시 규칙으로 불러온다. 규칙 화면 상단에 불러온 파일명과 현재 적용본과의 변경 여부를 표시한다. 불러오기는 현재 적용본을 즉시 덮어쓰지 않으며, 트래픽 규칙 화면에서 변경 요약을 확인하고 revision 보호된 ‘규칙 적용’의 경고를 확정해야 적용된다. 가져오는 동안 적용본이 바뀌면 초안을 버리고 재선택을 요청한다. 백업은 규칙 설정만 포함하며 로그·검증 결과·DB 전체의 백업은 아니다
+- 트래픽 분석(`/traffic`)은 요청 추이와 수동 규칙 검증 결과·근거·조치 상태를 조회한다. API·결과별로 거를 수 있다. 명세·로그 입력은 인벤토리로, 규칙 설정은 트래픽 규칙으로 모았다. 수동 재생은 API에서 별도로 수행할 수 있다. 주기적 자동 분석은 미연결이며 화면에 이를 명시한다. 대시보드도 수동 검증 건수를 실시간 알림으로 표시하지 않는다
+- 능동 검사는 admin만 설정 JSON 미리보기와 별도 승인 후 실행한다. #54의 공통 경계를 사용하며 운영 화면에서는 로컬 GET 최대 200회·60초로 제한한다. 인증값은 서버 프로세스의 `AP_EYE_TARGET_` 접두사 환경변수로만 전달한다. 기존 CLI 예제의 인증 환경변수 이름은 운영 화면용으로 변경해야 한다. 미리보기는 10분 유효하고 한 번만 실행할 수 있다. 페이지 조회·새로고침·이상 알림은 검사를 시작하지 않는다
+- 분석·검사 결과와 조치 상태, 입력 반영, 규칙 변경, 검사 시작·완료·실패를 DB와 감사 이력에 남긴다. 결과의 조치 상태는 analyst·admin이 변경한다. 대시보드 건수는 최근 50회 실행 기준이며 입력·실행이 없으면 미실행으로 표시한다
+- 대시보드의 API 트래픽 그래프는 설정한 실제 로그만 읽어 15초마다 갱신한다. 출처와 실제 여부를 확인해 반영한 로그로 전환할 수도 있다. 과거 출처 미확인 입력과 그 분석 결과는 삭제하지 않고 운영 집계에서 제외한다. 실제 입력이 없으면 트래픽 미연결로 표시한다. 시간별 요청량·4xx/5xx, API별 상위 10개 요청량과 구간별 수치를 보여준다. 비로그인 요청도 포함하며, 범위는 최근 관측 시각 기준 1/6/24시간 또는 읽은 로그 전체다. 최대 5000줄·2MB 범위이며 자료가 없는 구간은 0건으로 만들지 않는다. 그래프 조회는 DB 반영·분석·능동 검사를 실행하지 않는다
+- 운영 화면에는 실제 조직 ML 분석기·Akto·ARTEX·LLM이 연결되지 않았으며 미연결로 표시한다. 기존 합성 모의 분석기를 실제 분석기로 사용하지 않는다. 실환경 탐지율·오경보율은 미측정이다
+- FastAPI의 자동 문서(`/docs`, `/openapi.json`)는 로그인 없이 API 목록을 보여주므로 껐다
+- 127.0.0.1에서만 열고 HTTPS가 아니다. 다른 PC에서 접속하려면 TLS를 앞에 두는 일이 먼저다
+- 이전 프로젝트와 다른 점: 외부 CDN·폰트를 쓰지 않는다(데이터를 밖으로 보내지 않는 조직에서도 화면이 뜨게). Jinja2 서버 렌더링과 Tailwind는 아직 안 쓴다
+
+## ScopeWeaver 버전 고정과 네트워크 격리 (#105)
+
+[`scopeweaver_lab/`](scopeweaver_lab/README.md)은 ScopeWeaver v0.9.0의 실행 파일과
+커밋 `a89795a98f9817d9ee50fdb152230ecac397a523`, Python/PostgreSQL/Memos 이미지 digest를
+고정한 임시 로컬 연구 환경이다. Worker는 `network=none`이며 어댑터·DB·모델용 고정 채널만
+사용한다. 대상 쿠키는 AP-EYE 실행 경계 측에 보관하고, 대상 loopback 제한을 유지한다.
+
+```powershell
+# src/에서 실행. 새 출력 경로를 사용한다. Windows WSL 엔진은 --docker-wsl 추가.
+python -B -m scopeweaver_lab.lab check --output .runtime/issue105-run1 --approve-local
+```
+
+실제 ScopeWeaver HTTP/Bash/Python/기록 프록시 경로를 검사하고, #104 어댑터를 통한 Memos
+GET 10회의 근거를 #103 결과와 비교한다. 종료 시 이 실행이 만든 컨테이너·볼륨만 정리한다.
+DB는 제한 역할과 loopback SCRAM 인증을 사용한다. 모델 채널은 `not_prepared` probe이며,
+실제 LLM Worker 도구 선택·호출은 #106에서 검증한다.
+
+[설치·시작·종료 안내](scopeweaver_lab/README.md),
+[통신 경로](../arch/2026-11-02-scopeweaver-isolation.md),
+[검증 기록](../docs/target-connection/2026-11-02-scopeweaver-issue105/README.md).
+
+## 로컬 모델의 Worker GET 도구 통합 (#106)
+
+#105의 기본 모델 미준비 검사는 유지한다. 실제 Worker 검증은 별도의
+[`worker_lab`](scopeweaver_lab/WORKER.md) 실행 경로를 사용한다. Qwen3-4B-Instruct-2507
+Q4_K_M 가중치와 llama.cpp CPU 서버를 SHA-256/digest로 고정하고, 같은 모델 전용 채널에서
+ScopeWeaver의 OpenAI 호환 프로토콜로 연결한다. 외부 OpenAI 서비스나 API 키를 사용하지 않는다.
+
+```powershell
+# src/에서 실행. 먼저 WORKER.md의 고정 이미지 준비 절차를 따른다.
+python -B -m scopeweaver_lab.model --docker-wsl
+python -B -m scopeweaver_lab.worker_lab check --docker-wsl --output .runtime/issue106-run1 --approve-local
+```
+
+`ap_eye_get_read` 하나를 `agents=["worker"], enabled=true, deferred=false`로 등록한다.
+모델 입력은 승인된 `api_key, object_id, account` 세 값이다. 대상 인증과 승인·한도는 #104에
+남는다. 검증기는 수동 HTTP 시험 2회와 실제 Worker GET 2회를 구분하고, tool-call/result ID,
+어댑터 실행/요청 ID, 대상 수신 기록, 반환된 공통 근거를 대조한다. 미승인·범위·한도·장애의
+추가 대상 요청은 0회여야 한다. Worker와 모델을 중지한 뒤 기존 `scan_target`의 10건을
+#103 근거와 비교한다. 합계는 대상 GET 14회다. 새 판정 규칙이나 탐지 성능 평가는 포함하지 않는다.
+
+[모델 준비·재현·제약](scopeweaver_lab/WORKER.md),
+[통합 검증 기록](../docs/research/2026-11-02-worker-get-issue106/README.md).
+
 ## 파일명 규칙
 
 - Python 모듈은 `snake_case.py`, 폴더는 역할 이름(명사)
@@ -206,3 +515,9 @@ npm test        # 플랫폼 테스트 + 데모 테스트 + 화면 테스트
 ```
 
 플랫폼 테스트만 돌릴 때는 `src/`에서 `python -m unittest discover -v -s ap_eye/tests -t .`를 실행한다.
+
+## 대상 앱 연결 템플릿
+
+팀 공통 대상으로 연결을 확인하려면 [Memos 지속 테스트 환경](memos-test-target.md)을 사용한다. 전용 포트·테스트 DB·별도 계정을 만들고 화면에 시험 출처를 표시한다. 일반 대상 앱 설정과 운영 트래픽 집계는 아래 템플릿을 따른다.
+
+[로컬 대상 앱 연결](target-gateway.md)에 upstream·API 접두사·게이트웨이 포트를 설정하는 방법을 정리했다. 특정 앱과 계정은 포함하지 않으며, 접속 정보와 키는 Git에서 제외되는 `.runtime/target-gateway/gateway.env`에 둔다.

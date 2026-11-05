@@ -1,0 +1,18 @@
+name: ap-eye-target
+services:
+  gateway:
+    image: nginx:1.31.5-alpine
+    ports:
+      - "127.0.0.1:${AP_EYE_GATEWAY_PORT:?Set AP_EYE_GATEWAY_PORT in the local env file}:8080"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      AP_EYE_LOG_KEY: ${AP_EYE_LOG_KEY:?Generate AP_EYE_LOG_KEY in the local env file}
+      AP_EYE_TARGET_UPSTREAM: ${AP_EYE_TARGET_UPSTREAM:?Set the target host and port in the local env file}
+      AP_EYE_API_PREFIX: ${AP_EYE_API_PREFIX:-/api/}
+      NGINX_ENVSUBST_OUTPUT_DIR: /etc/nginx
+      NGINX_ENVSUBST_FILTER: '^(AP_EYE_TARGET_UPSTREAM|AP_EYE_API_PREFIX)$'
+    volumes:
+      - ./ap_eye/gateway/target.conf.template:/etc/nginx/templates/nginx.conf.template:ro
+      - ./ap_eye/gateway/metadata.js:/etc/nginx/njs/metadata.js:ro
+      - ./.runtime/target-gateway/logs:/var/log/ap_eye

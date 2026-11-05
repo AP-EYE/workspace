@@ -139,6 +139,32 @@ class ScanHTTPTests(unittest.TestCase):
         self.assertEqual(self.calls[0][1]["Authorization"], "Bearer " + SECRETS["TEST_OWNER"])
         self.assertEqual(self.calls[1][1]["Authorization"], "Bearer " + SECRETS["TEST_READER"])
 
+    def test_shared_evidence_preserves_configured_report_contract(self):
+        # Requested ID remains a string; the target's observed ID remains an int.
+        self.data["apis"][0]["objects"][0]["id"] = "9"
+        with tempfile.TemporaryDirectory() as directory:
+            result = run_configured(parse_config(self.data), Path(directory), approved=True, environ=SECRETS)
+            persisted = json.loads((Path(directory) / "report.json").read_text(encoding="utf-8"))
+            markdown = (Path(directory) / "report.md").read_text(encoding="utf-8")
+        scan = result["active_scan"]
+        self.assertEqual(persisted, result)
+        self.assertEqual(scan["findings"], [{
+            "api_id": "GET /notes/{id}", "api_key": "notes", "path": "/notes/9", "record_id": "9",
+            "verdict": "BOLA", "reason": "비공개 writer 소유 객체를 허용되지 않은 reader도 조회함",
+            "access_policy": {"owner": "42", "visibility": "private", "allowed_readers": ["42"]},
+            "evidence": [
+                {"account": "writer", "status": 200, "record_id": 9, "owner": "42", "error": None},
+                {"account": "reader", "status": 200, "record_id": 9, "owner": "42", "error": None},
+            ],
+        }])
+        self.assertEqual(scan["requests_sent"], 2)
+        self.assertEqual(len(self.calls), 2)
+        self.assertEqual(scan["engine"], "deterministic evidence check; no LLM was invoked")
+        self.assertEqual(scan["execution"], {"evidence_version": 1, "scanner": "configured",
+                                              "adapter_version": None, "llm_used": False})
+        self.assertIn("writer: HTTP 200, 객체 9, 소유자 42, 오류 없음", markdown)
+        self.assertIn("reader: HTTP 200, 객체 9, 소유자 42, 오류 없음", markdown)
+
     def test_cookie_and_django_token_auth(self):
         for auth_type, header, prefix in (("cookie", "Cookie", ""), ("token", "Authorization", "Token ")):
             data = copy.deepcopy(self.data)
@@ -148,6 +174,42 @@ class ScanHTTPTests(unittest.TestCase):
             env = {"TEST_OWNER": "session=owner-value", "TEST_READER": "session=reader-value"}
             self.scan(data, env)
             self.assertEqual(self.calls[0][1][header], prefix + env["TEST_OWNER"])
+
+    def test_public_evidence_is_redacted_once_with_short_cookie_values(self):
+        for account in self.data["accounts"]:
+            account["auth"]["type"] = "cookie"
+        type(self).reply = lambda path, headers: (200, {"data": {"id": 9, "creatorId": "A"}}, {})
+        result = self.scan(environ={"TEST_OWNER": "session=owner-secret; flag=A",
+                                    "TEST_READER": "session=reader-secret"})
+        self.assertEqual(result["findings"][0]["verdict"], "보류")
+        self.assertEqual(result["findings"][0]["evidence"], [
+            {"account": "writer", "status": 200, "record_id": 9, "owner": "[REDACTED]", "error": None},
+            {"account": "reader", "status": 200, "record_id": 9, "owner": "[REDACTED]", "error": None},
+        ])
+
+    def test_execution_identifiers_do_not_change_when_cookie_values_overlap(self):
+        for account in self.data["accounts"]:
+            account["auth"]["type"] = "cookie"
+        result = self.scan(environ={"TEST_OWNER": "session=owner-secret; consent=on",
+                                    "TEST_READER": "session=reader-secret"})
+        self.assertEqual(result["execution"], {"evidence_version": 1, "scanner": "configured",
+                                               "adapter_version": None, "llm_used": False})
+        self.assertEqual(result["findings"][0]["verdict"], "BOLA")
+        self.assertEqual(result["requests_sent"], 2)
+
+    def test_fixed_verdict_and_error_codes_survive_cookie_value_collisions(self):
+        for account in self.data["accounts"]:
+            account["auth"]["type"] = "cookie"
+        environ = {"TEST_OWNER": "session=owner-secret; consent=on; flag=A",
+                   "TEST_READER": "session=reader-secret"}
+        self.assertEqual(self.scan(environ=environ)["findings"][0]["verdict"], "BOLA")
+        type(self).reply = lambda path, headers: (200, {"unexpected": []}, {})
+        finding = self.scan(environ=environ)["findings"][0]
+        self.assertEqual(finding["verdict"], "보류")
+        for evidence in finding["evidence"]:
+            self.assertEqual(evidence["error"], "response_mapping_failed")
+            self.assertIsNone(evidence["record_id"])
+            self.assertIsNone(evidence["owner"])
 
     def test_rejected_requests_and_exhausted_budget_do_not_reach_server(self):
         boundary = ScanBoundary(parse_config(self.data), approved=True, environ=SECRETS)
@@ -231,7 +293,12 @@ class ScanHTTPTests(unittest.TestCase):
                                               ("shared", ["42", "7"], "정상"),
                                               ("shared", ["42"], "BOLA")):
             self.data["apis"][0]["objects"][0]["policy"].update(visibility=visibility, allowed_readers=readers)
-            self.assertEqual(self.scan()["findings"][0]["verdict"], expected)
+            finding = self.scan()["findings"][0]
+            self.assertEqual(finding["verdict"], expected)
+            if expected == "BOLA":
+                # 공유 객체의 BOLA 이유를 "비공개"로 적지 않는다
+                self.assertNotIn("비공개", finding["reason"])
+                self.assertIn("공유 대상이 아닌", finding["reason"])
         self.data["apis"][0]["objects"][0].pop("policy")
         self.assertEqual(self.scan()["findings"][0]["verdict"], "보류")
 

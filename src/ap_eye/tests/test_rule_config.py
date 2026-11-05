@@ -12,6 +12,48 @@ from ap_eye.tests.test_behavior_rules import API, START, normal_windows
 
 
 class RuleConfigTests(unittest.TestCase):
+    def test_simple_rule_supports_five_operators_with_fixed_or_normal_reference(self):
+        current = {**normal_windows()[0], "start": START, "end": "2026-10-01T00:05:00+00:00",
+                   "requests": 20, "identified_requests": 20, "distinct_ids": 1,
+                   "distinct_ratio": .05, "median_gap_seconds": 1}
+        for op, value, expected in (("lt", 20, False), ("lte", 20, True),
+                                    ("eq", 20, True), ("gte", 20, True), ("gt", 20, False)):
+            with self.subTest(op=op, value=value):
+                config = deepcopy(load_rules())
+                for rule in config["rules"].values():
+                    rule["enabled"] = False
+                config["rules"]["fixed"] = {"enabled": True, "alert": True,
+                    "all": [{"metric": "requests", "op": op, "value": value}]}
+                profile = calibrate(normal_windows(), api_id=API, actor="alice", config=config)
+                result = evaluate(current, profile)
+                self.assertEqual((result["status"], result["signals"]["fixed"]["matched"]), ("ok", expected))
+                self.assertEqual(result["signals"]["fixed"]["limits"], {})
+        config["rules"]["fixed"]["all"] = [{"metric": "requests", "op": "gte", "limit": "requests_high"}]
+        self.assertEqual(evaluate(current, calibrate(normal_windows(), api_id=API, actor="alice", config=config))["status"], "ok")
+
+    def test_fixed_comparison_rejects_non_finite_or_extra_fields(self):
+        for condition in ({"metric": "requests", "op": "eq", "value": True},
+                          {"metric": "requests", "op": "eq", "value": float('nan')},
+                          {"metric": "requests", "op": "eq", "value": 1e13},
+                          {"metric": "requests", "op": "eq", "value": 1, "limit": "requests_high"},
+                          {"metric": "requests", "op": "ne", "value": 1}):
+            with self.subTest(condition=condition):
+                config = deepcopy(load_rules())
+                config["rules"]["many_objects"]["all"] = [condition]
+                with self.assertRaises(ValueError):
+                    validate_rules(config)
+
+    def test_fixed_object_id_condition_defers_when_ids_are_missing(self):
+        config = deepcopy(load_rules())
+        config['rules']['many_objects']['all'] = [
+            {'metric': 'distinct_ids', 'op': 'gte', 'value': 1}]
+        batch = event_batch()
+        for item in batch['events'][-19:]:
+            item['record_id'] = None
+        result = run_replay(batch['events'], api_id=API, actor='alice',
+                            normal_starts=batch['normal_starts'], observed_start=batch['observed_start'], config=config)
+        self.assertEqual((result['status'], result['alert']), ('insufficient_data', None))
+
     def test_custom_variables_cannot_overwrite_window_identity_or_id_completeness(self):
         for name in ("identified_requests", "api_id", "actor", "start", "end", "duration_seconds"):
             with self.subTest(name=name, kind="event"):

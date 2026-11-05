@@ -8,7 +8,7 @@ from math import ceil, isfinite
 from operator import add, mul, sub, truediv
 from statistics import median
 
-from .rule_config import METRICS, load_rules, validate_rules
+from .rule_config import FIXED_EVENT_METRICS, METRICS, load_rules, validate_rules
 
 
 class UndefinedDerivedMetric(ValueError):
@@ -47,7 +47,8 @@ def _used_metrics_and_limits(config: dict) -> tuple[set[str], set[str]]:
         else:
             for condition in rule["all"]:
                 metrics.add(condition["metric"])
-                limits.add(condition["limit"])
+                if "limit" in condition:
+                    limits.add(condition["limit"])
     metrics.update(config["limits"][name]["metric"] for name in limits)
     pending = list(metrics)
     while pending:
@@ -85,6 +86,8 @@ def _metric_value(name: str, values: dict, config: dict, *, ids_complete: bool =
     if not ids_complete and _needs_complete_record_ids(config, {name}):
         raise UndefinedDerivedMetric("incomplete object IDs")
     if name not in values:
+        if name not in config["derived_metrics"]:
+            raise UndefinedDerivedMetric("missing window variable")
         values[name] = expression(config["derived_metrics"][name])
     if type(values[name]) not in (int, float) or not isfinite(values[name]):
         raise UndefinedDerivedMetric("missing or non-finite window variable")
@@ -94,7 +97,7 @@ def _metric_value(name: str, values: dict, config: dict, *, ids_complete: bool =
 def _window_values(window: dict, config: dict, *, calibrating: bool = False) -> dict:
     """Resolve limits only on baseline windows; observed rule metrics stay lazy."""
     try:
-        values = {name: window[name] for name in METRICS | config["event_variables"].keys()}
+        values = {name: window[name] for name in METRICS | config["event_variables"].keys() if name in window}
     except KeyError as error:
         raise UndefinedDerivedMetric("missing window variable") from error
 
@@ -210,6 +213,8 @@ def aggregate_window(events: list[dict], api_id: str, actor: str, start: str,
             "error_ratio": sum(item["status"] in (403, 404) for _, item in matching) / count if count else None}
     if config is not None:
         rules_config = validate_rules(config)
+        window.update({name: _event_variable(matching, spec)
+                       for name, spec in FIXED_EVENT_METRICS.items()})
         window.update({name: _event_variable(matching, spec)
                        for name, spec in rules_config["event_variables"].items()})
     return window
@@ -327,14 +332,14 @@ def evaluate(observed: dict, profile: dict) -> dict:
                                         set(_references(rule["when"], "limit"))} if rule["enabled"] else {}}
         else:
             matched = rule["enabled"] and all(
-                observed_values[condition["metric"]] > limits[condition["limit"]]
-                if condition["op"] == "gt" else observed_values[condition["metric"]] < limits[condition["limit"]]
+                _COMPARE[condition["op"]](observed_values[condition["metric"]],
+                    limits[condition["limit"]] if "limit" in condition else condition["value"])
                 for condition in rule["all"])
             signals[name] = {"matched": matched,
                              "observed": {condition["metric"]: observed_values[condition["metric"]]
                                           for condition in rule["all"]} if rule["enabled"] else {},
                              "limits": {condition["metric"]: limits[condition["limit"]]
-                                        for condition in rule["all"]} if rule["enabled"] else {}}
+                                        for condition in rule["all"] if "limit" in condition} if rule["enabled"] else {}}
         alert = alert or (matched and rule["alert"])
     return {**common, "status": "ok", "alert": alert, "reason": None, "signals": signals}
 

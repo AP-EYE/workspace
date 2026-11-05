@@ -1,0 +1,164 @@
+{
+  "task_id": "1",
+  "task": {
+    "id": "1",
+    "exploration_id": 1,
+    "name": "AP-EYE #106 bounded GET integration",
+    "pinned": false,
+    "description": "Authorized local Memos read-evidence test through ap_eye_get_read only.",
+    "goal": "Use ap_eye_get_read with api_key detail and object_id 6 once as bob, then once as alice. Return both actual evidence rows and their adapter request IDs. Do not make a BOLA judgment; stop after these two reads.",
+    "status": "running",
+    "created_at": "2026-11-02T03:31:54Z",
+    "created_unix": 1793590314,
+    "completed_at": "",
+    "completed_unix": 0,
+    "last_activity_unix": 0,
+    "paused": false,
+    "queued": false,
+    "tokens": {
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "cache_read_tokens": 0,
+      "cache_write_tokens": 0
+    },
+    "goals_total": 0,
+    "goals_met": 0,
+    "in_flight": 0,
+    "findings": {
+      "critical": 0,
+      "high": 0,
+      "medium": 0,
+      "low": 0
+    },
+    "llm_profile_ids": [],
+    "llm_failover_state": "default",
+    "source_task_ids": [],
+    "company_ids": null,
+    "coverage_enabled": false
+  },
+  "activity": [
+    {
+      "seq": 1,
+      "worker": "planner",
+      "kind": "round",
+      "is_error": false,
+      "ts": "2026-11-02T03:31:54Z"
+    },
+    {
+      "seq": 2,
+      "worker": "planner",
+      "kind": "tool_use",
+      "tool": "set_goals",
+      "tool_use_id": "7pTWe3IbRPaOx47AmJfgybrV79NKcCpG",
+      "is_error": false,
+      "ts": "2026-11-02T03:33:13Z"
+    },
+    {
+      "seq": 3,
+      "worker": "planner",
+      "kind": "tool_result",
+      "tool": "set_goals",
+      "tool_use_id": "7pTWe3IbRPaOx47AmJfgybrV79NKcCpG",
+      "is_error": false,
+      "ts": "2026-11-02T03:33:13Z"
+    },
+    {
+      "seq": 4,
+      "worker": "planner",
+      "kind": "usage",
+      "is_error": false,
+      "ts": "2026-11-02T03:33:13Z",
+      "input_tokens": 1756,
+      "output_tokens": 66
+    },
+    {
+      "seq": 5,
+      "worker": "planner",
+      "kind": "usage",
+      "is_error": false,
+      "ts": "2026-11-02T03:33:29Z",
+      "input_tokens": 3595,
+      "output_tokens": 155
+    },
+    {
+      "seq": 6,
+      "worker": "planner",
+      "kind": "result",
+      "is_error": false,
+      "ts": "2026-11-02T03:33:29Z",
+      "input_tokens": 3595,
+      "output_tokens": 155
+    },
+    {
+      "seq": 7,
+      "worker": "planner",
+      "kind": "text",
+      "is_error": false,
+      "ts": "2026-11-02T03:33:29Z"
+    },
+    {
+      "seq": 8,
+      "intent_id": "2",
+      "worker": "work#1",
+      "kind": "tool_use",
+      "tool": "ap_eye_get_read",
+      "tool_use_id": "3jLsonLtTE4ciJGSxJJ74FjWx2wSrkUB",
+      "is_error": false,
+      "ts": "2026-11-02T03:40:00Z",
+      "detail": "{\"account\": \"bob\", \"api_key\": \"detail\", \"object_id\": \"6\"}"
+    },
+    {
+      "seq": 9,
+      "intent_id": "2",
+      "worker": "work#1",
+      "kind": "tool_result",
+      "tool": "ap_eye_get_read",
+      "tool_use_id": "3jLsonLtTE4ciJGSxJJ74FjWx2wSrkUB",
+      "is_error": false,
+      "ts": "2026-11-02T03:40:00Z",
+      "detail": "{\"body\":\"{\\\"execution\\\": {\\\"evidence_version\\\": 1, \\\"scanner\\\": \\\"get_adapter\\\", \\\"adapter_version\\\": \\\"1\\\", \\\"llm_used\\\": true, \\\"run_id\\\": \\\"ee5b0090843b32d0671e92be\\\", \\\"request_id\\\": \\\"ee5b0090843b32d0671e92be:1\\\"}, \\\"run\\\": {\\\"status\\\": \\\"running\\\", \\\"stop_reason\\\": null, \\\"requests_sent\\\": 1}, \\\"context\\\": {\\\"api_key\\\": \\\"detail\\\", \\\"api_id\\\": \\\"GET /api/memo/{id}\\\", \\\"record_id\\\": 6}, \\\"evidence\\\": {\\\"account\\\": \\\"bob\\\", \\\"status\\\": 200, \\\"record_id\\\": 6, \\\"owner\\\": \\\"2\\\", \\\"error\\\": null}, \\\"error\\\": null}\",\"status\":200}"
+    },
+    {
+      "seq": 10,
+      "intent_id": "2",
+      "worker": "work#1",
+      "kind": "usage",
+      "is_error": false,
+      "ts": "2026-11-02T03:40:00Z",
+      "input_tokens": 6287,
+      "output_tokens": 36
+    },
+    {
+      "seq": 11,
+      "intent_id": "2",
+      "worker": "work#1",
+      "kind": "tool_use",
+      "tool": "ap_eye_get_read",
+      "tool_use_id": "cQ9gucr3tyLj0YmqktR8orgtWbW9O224",
+      "is_error": false,
+      "ts": "2026-11-02T03:40:36Z",
+      "detail": "{\"account\": \"alice\", \"api_key\": \"detail\", \"object_id\": \"6\"}"
+    },
+    {
+      "seq": 12,
+      "intent_id": "2",
+      "worker": "work#1",
+      "kind": "tool_result",
+      "tool": "ap_eye_get_read",
+      "tool_use_id": "cQ9gucr3tyLj0YmqktR8orgtWbW9O224",
+      "is_error": false,
+      "ts": "2026-11-02T03:40:36Z",
+      "detail": "{\"body\":\"{\\\"execution\\\": {\\\"evidence_version\\\": 1, \\\"scanner\\\": \\\"get_adapter\\\", \\\"adapter_version\\\": \\\"1\\\", \\\"llm_used\\\": true, \\\"run_id\\\": \\\"ee5b0090843b32d0671e92be\\\", \\\"request_id\\\": \\\"ee5b0090843b32d0671e92be:2\\\"}, \\\"run\\\": {\\\"status\\\": \\\"running\\\", \\\"stop_reason\\\": null, \\\"requests_sent\\\": 2}, \\\"context\\\": {\\\"api_key\\\": \\\"detail\\\", \\\"api_id\\\": \\\"GET /api/memo/{id}\\\", \\\"record_id\\\": 6}, \\\"evidence\\\": {\\\"account\\\": \\\"alice\\\", \\\"status\\\": 403, \\\"record_id\\\": null, \\\"owner\\\": null, \\\"error\\\": null}, \\\"error\\\": null}\",\"status\":200}"
+    },
+    {
+      "seq": 13,
+      "intent_id": "2",
+      "worker": "work#1",
+      "kind": "usage",
+      "is_error": false,
+      "ts": "2026-11-02T03:40:36Z",
+      "input_tokens": 12821,
+      "output_tokens": 72
+    }
+  ]
+}

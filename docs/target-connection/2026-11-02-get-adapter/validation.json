@@ -1,0 +1,43 @@
+{
+  "recorded_at": "2026-11-01T19:04:00.902508+00:00",
+  "source_commit": "b6ecc1c3e7617a50c23d553a8cf7014fb8901884",
+  "develop_base": "201f83dfa88a18c64b003a62180b9eec49f9be61",
+  "issue103_dependency": "ca4277d4125aa4f896b6f47e38329ccb51a4b2e2",
+  "source_git_blob_ids": {
+    "src/ap_eye/guard/boundary.py": "5fa5848c99fa988f73d8a698722fb3bbe2940910",
+    "src/ap_eye/scanner/run.py": "48276fed9b0c96d09dc9deb8488ee9b2484570c3",
+    "src/ap_eye/scanner/http.py": "7d2f497cfa7bd33f605a949c8d74d03cdb6008c6",
+    "src/ap_eye/scanner/__main__.py": "f498995031bd058c32385aacd514444bd018eec2",
+    "src/ap_eye/tests/test_get_adapter.py": "fedcd9864f9e8386b876abb911ab5cc1dbe987c5",
+    "src/ap_eye/evidence.py": "012d696d99cd220c66470802b1f41ee35dbb376e",
+    "src/ap_eye/targets.py": "109892beca4d36b44dd268eb7cf648cef1968fd8",
+    "src/ap_eye/verdict/read_bola.py": "43fa5bc87fdf9c28f3af75fbf9e0d9a82f2666c5"
+  },
+  "focused": {
+    "command": "python -B -m unittest -v ap_eye.tests.test_get_adapter ap_eye.tests.test_evidence ap_eye.tests.test_configured_scan ap_eye.tests.test_verdict",
+    "cwd": "src",
+    "passed": 65,
+    "skipped": 0,
+    "exit_code": 0
+  },
+  "npm_test": {
+    "command": "npm test",
+    "cwd": "src/platform_demo",
+    "platform_total": 192,
+    "platform_passed": 159,
+    "platform_skipped": 33,
+    "mock_analyzer_passed": 10,
+    "scope_and_redaction": "passed",
+    "dashboard_js": "passed",
+    "exit_code": 0,
+    "runtime_log_sha256": "c37c47fa1be3901d9c29a1d906c76c26117458e8b429f0548c19bd4bd933c322"
+  },
+  "adapter_tests": 24,
+  "verification": "Real loopback HTTP target receipt lists; test assertions cover zero additional transmissions and public evidence",
+  "limitations": [
+    "PostgreSQL/gateway tests skipped due to missing integration environment",
+    "Synthetic local HTTP target; no new Memos run through this adapter",
+    "No ScopeWeaver Worker execution, network isolation or UI integration",
+    "PR110 and integration contract review/approval are pending"
+  ]
+}

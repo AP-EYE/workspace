@@ -1,0 +1,538 @@
+"""Ops integration uses reviewed modules and a separate PostgreSQL test database."""
+import json
+from copy import deepcopy
+import os
+import threading
+import tempfile
+from pathlib import Path
+import unittest
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from unittest.mock import patch
+
+from ap_eye.inventory.store import connect
+from ap_eye.ops import auth
+from ap_eye.ops.server import create_app
+from ap_eye.tests.test_inventory_store import DSN, database_up
+from ap_eye.tests import test_ops
+from ap_eye.tests.test_default_analyzer import event_batch
+from ap_eye.tests.test_configured_scan import configuration
+
+
+SPEC = {"openapi": "3.0.0", "info": {"title": "test", "version": "1"},
+        "paths": {"/api/records/{recordId}": {"get": {"responses": {"200": {"description": "ok"}}}}}}
+
+
+def real_gateway_body(text):
+    # Synthetic input is confined to the separate test database to exercise the operator contract.
+    return {"text": text, "source_name": "integration-test-fixture", "confirmed_real": True}
+
+
+def gateway_log():
+    batch = event_batch()
+    return '\n'.join(json.dumps({"time": event["timestamp"], "method": "GET",
+        "path": f"/api/records/{event['record_id']}", "status": event["status"],
+        "request": {"headers": {"authorization": "source-fingerprint"},
+                    "body": {"content": "private-body-never-store"}}}) for event in batch["events"])
+
+
+@unittest.skipUnless(database_up(), "separate PostgreSQL test database required")
+class OpsIntegrationTests(unittest.TestCase):
+    setUp = test_ops.OpsServerTests.setUp
+    client = test_ops.OpsServerTests.client
+    login = test_ops.OpsServerTests.login
+
+    def prepare(self):
+        client = self.login('root')
+        self.assertEqual(client.post('/api/inputs/spec', json={"text": json.dumps(SPEC)}).status_code, 200)
+        self.assertEqual(client.post('/api/inputs/gateway', json=real_gateway_body(gateway_log())).status_code, 200)
+        data = client.get('/api/operations').json()
+        batch = event_batch()
+        payload = {**{k: batch[k] for k in ('api_id','normal_starts','observed_start')},
+                   "actor": data['groups'][0]['actor'], "config": data['rules']}
+        return client, payload
+
+    def test_direct_rule_apply_without_traffic_requires_admin_validation_and_current_revision(self):
+        admin = self.login('root')
+        original = admin.get('/api/operations').json()
+        changed = deepcopy(original['rules'])
+        changed['rules']['burst']['description'] = '로그 없이 직접 적용한 규칙'
+        body = {'config': changed, 'rules_revision': original['rules_revision']}
+        route = '/api/analyzers/rules/apply'
+        self.assertEqual(self.client().post(route, json=body).status_code, 401)
+        self.assertEqual(self.login('ana').post(route, json=body).status_code, 403)
+        self.assertEqual(admin.post(route, json={'config': changed}).status_code, 422)
+        invalid = deepcopy(changed)
+        invalid['rules'] = {}
+        self.assertEqual(admin.post(route, json={**body, 'config': invalid}).status_code, 400)
+        self.assertIsNone(admin.get('/api/operations').json()['rules_revision'])
+
+        applied = admin.post(route, json=body)
+        self.assertEqual(applied.status_code, 200, applied.text)
+        revision = applied.json()['id']
+        current = admin.get('/api/operations').json()
+        self.assertEqual(current['rules_revision'], revision)
+        self.assertEqual(current['rules']['rules']['burst']['description'], '로그 없이 직접 적용한 규칙')
+        self.assertEqual(len(current['rule_history']), 1)
+        self.assertEqual(current['analyses'], [])
+        self.assertIsNone(current['input']['traffic'])
+        self.assertEqual(admin.post(route, json=body).status_code, 409)
+        self.assertEqual(len(admin.get('/api/operations').json()['rule_history']), 1)
+
+    def test_overview_rule_config_and_revision_share_one_record_during_concurrent_save(self):
+        from ap_eye.ops import operations
+        admin = self.login('root')
+        old_config = admin.get('/api/operations').json()['rules']
+        new_config = deepcopy(old_config)
+        new_config['rules']['burst']['description'] = '다른 관리자가 적용한 규칙'
+        old = {'id': 'old-rule', 'payload': {'config': old_config}, 'username': 'root', 'at': '2026-11-03T00:00:00Z'}
+        new = {'id': 'new-rule', 'payload': {'config': new_config}, 'username': 'root', 'at': '2026-11-03T00:01:00Z'}
+        original_records = operations.records
+        reads = []
+
+        def concurrent_write(conn, kind):
+            if kind != 'rules':
+                return original_records(conn, kind)
+            reads.append(kind)
+            return [old] if len(reads) == 1 else [new, old]
+
+        with patch.object(operations, 'records', side_effect=concurrent_write):
+            overview = admin.get('/api/operations')
+        self.assertEqual(overview.status_code, 200, overview.text)
+        self.assertEqual(overview.json()['rules_revision'], 'old-rule')
+        self.assertEqual(overview.json()['rules'], old_config)
+        self.assertEqual(len(reads), 1)
+
+    def test_input_to_inventory_rules_result_state_and_persistence(self):
+        client, payload = self.prepare()
+        overview = client.get('/api/operations').json()
+        self.assertEqual(len(overview['groups']), 1)
+        self.assertEqual(overview['groups'][0]['requests'], 60)
+        self.assertNotIn('source-fingerprint', json.dumps(overview))
+        inventory = client.get('/api/inventory').json()
+        self.assertEqual(inventory['apis'][1 if inventory['apis'][0]['api_id']=='POST /b' else 0]['status'], 'both')
+        result = client.post('/api/analyzers/replay', json=payload)
+        self.assertEqual(result.status_code, 200, result.text)
+        result = result.json()
+        self.assertTrue(result['result']['alert'])
+        self.assertEqual(client.post('/api/analyzers/rules', json={'verification_id': result['verification_id']}).status_code, 200)
+        self.assertEqual(client.post('/api/results/'+result['id']+'/state', json={'state':'reviewing'}).status_code, 200)
+        # Reloading the application still reads persisted results/settings, not process-local state.
+        from fastapi.testclient import TestClient
+        fresh = TestClient(create_app(DSN), base_url='http://127.0.0.1'); fresh.cookies.update(client.cookies)
+        data = fresh.get('/api/operations').json()
+        self.assertEqual(data['analyses'][0]['payload']['state'], 'reviewing')
+        self.assertEqual(len(data['rule_history']), 1)
+        with connect(DSN) as conn:
+            stored = json.dumps([row['payload'] for row in conn.execute('SELECT payload FROM ops_records')])
+        self.assertNotIn('private-body-never-store', stored)
+        self.assertNotIn('source-fingerprint', stored)
+
+    def test_rule_editor_adds_a_rule_and_rejects_stale_preview(self):
+        admin, payload = self.prepare()
+        first_config = deepcopy(payload['config'])
+        first_config['rules']['extra_burst'] = deepcopy(first_config['rules']['burst'])
+        first_config['rules']['extra_burst']['description'] = '별도 급증 규칙'
+        first = admin.post('/api/analyzers/replay', json={**payload, 'config': first_config})
+        self.assertEqual(first.status_code, 200, first.text)
+        self.assertEqual(first.json()['result']['status'], 'ok')
+        self.assertIsNone(first.json()['rules_revision'])
+        second_config = deepcopy(first_config)
+        second_config['rules']['extra_burst']['alert'] = True
+        second = admin.post('/api/analyzers/replay', json={**payload, 'config': second_config})
+        self.assertEqual(second.status_code, 200, second.text)
+        self.assertEqual(admin.post('/api/analyzers/rules', json={
+            'verification_id': first.json()['verification_id']}).status_code, 200)
+        stale = admin.post('/api/analyzers/rules', json={
+            'verification_id': second.json()['verification_id']})
+        self.assertEqual(stale.status_code, 409, stale.text)
+        saved = admin.get('/api/operations').json()
+        self.assertIn('extra_burst', saved['rules']['rules'])
+        self.assertEqual(saved['rules']['rules']['extra_burst']['description'], '별도 급증 규칙')
+        self.assertFalse(saved['rules']['rules']['extra_burst']['alert'])
+        self.assertEqual(len(saved['rule_history']), 1)
+        self.assertEqual(saved['rules_revision'], saved['rule_history'][0]['id'])
+        changed = deepcopy(first_config)
+        changed['rules']['extra_burst']['alert'] = True
+        latest = admin.post('/api/analyzers/replay', json={**payload, 'config': changed}).json()
+        self.assertEqual(latest['rules_revision'], saved['rules_revision'])
+        displayed = admin.get('/api/operations').json()['analyses'][0]['payload']
+        self.assertEqual(displayed['rules_revision'], saved['rules_revision'])
+        self.assertEqual(admin.post('/api/analyzers/rules', json={
+            'verification_id': latest['verification_id']}).status_code, 200)
+        self.assertTrue(admin.get('/api/operations').json()['rules']['rules']['extra_burst']['alert'])
+        stale_page = admin.post('/api/analyzers/replay', json={
+            **payload, 'rules_revision': saved['rules_revision']})
+        self.assertEqual(stale_page.status_code, 409, stale_page.text)
+
+    def test_replay_keeps_starting_revision_when_another_admin_saves_during_evaluation(self):
+        admin, payload = self.prepare()
+        other = self.login('root')
+        winning = deepcopy(payload['config'])
+        winning['rules']['burst']['description'] = '다른 관리자가 먼저 저장한 규칙'
+        ready = other.post('/api/analyzers/replay', json={**payload, 'config': winning})
+        self.assertEqual(ready.status_code, 200, ready.text)
+
+        from ap_eye.analyzers.behavior_rules import run_replay as actual_replay
+
+        def concurrent_save(*args, **kwargs):
+            saved = other.post('/api/analyzers/rules', json={
+                'verification_id': ready.json()['verification_id']})
+            self.assertEqual(saved.status_code, 200, saved.text)
+            return actual_replay(*args, **kwargs)
+
+        with patch('ap_eye.ops.operations.run_replay', side_effect=concurrent_save):
+            late = admin.post('/api/analyzers/replay', json={**payload, 'rules_revision': None})
+        self.assertEqual(late.status_code, 200, late.text)
+        self.assertIsNone(late.json()['rules_revision'])
+        rejected = admin.post('/api/analyzers/rules', json={
+            'verification_id': late.json()['verification_id']})
+        self.assertEqual(rejected.status_code, 409, rejected.text)
+        overview = admin.get('/api/operations').json()
+        self.assertEqual(overview['rules']['rules']['burst']['description'], '다른 관리자가 먼저 저장한 규칙')
+        self.assertEqual(len(overview['rule_history']), 1)
+
+    def test_new_rule_and_deleted_rule_survive_replay_save_and_readback(self):
+        admin, payload = self.prepare()
+        changed = deepcopy(payload['config'])
+        del changed['rules']['burst']
+        changed['rules']['fresh_watch'] = {
+            'description': '처음부터 만든 요청 감시', 'enabled': False, 'alert': False,
+            'all': [{'metric': 'requests', 'op': 'gt', 'value': 5}]}
+        preview = admin.post('/api/analyzers/replay', json={**payload, 'config': changed})
+        self.assertEqual(preview.status_code, 200, preview.text)
+        self.assertEqual(preview.json()['result']['status'], 'ok')
+        saved = admin.post('/api/analyzers/rules', json={
+            'verification_id': preview.json()['verification_id']})
+        self.assertEqual(saved.status_code, 200, saved.text)
+        active = admin.get('/api/operations').json()['rules']['rules']
+        self.assertNotIn('burst', active)
+        self.assertEqual(active['fresh_watch'], changed['rules']['fresh_watch'])
+
+    def test_named_formula_over_fixed_metric_survives_replay_save_and_readback(self):
+        admin, payload = self.prepare()
+        config = deepcopy(payload['config'])
+        config['derived_metrics']['not_found_rate'] = {
+            'op': 'div', 'args': [{'metric': 'fixed_status_404_count'}, {'metric': 'requests'}]}
+        config['rules']['many_objects']['all'] = [
+            {'metric': 'not_found_rate', 'op': 'gt', 'value': 0}]
+        preview = admin.post('/api/analyzers/replay', json={**payload, 'config': config})
+        self.assertEqual(preview.status_code, 200, preview.text)
+        self.assertEqual(preview.json()['result']['status'], 'ok')
+        saved = admin.post('/api/analyzers/rules', json={
+            'verification_id': preview.json()['verification_id']})
+        self.assertEqual(saved.status_code, 200, saved.text)
+        current = admin.get('/api/operations').json()['rules']
+        self.assertEqual(current['derived_metrics']['not_found_rate'], config['derived_metrics']['not_found_rate'])
+        self.assertEqual(current['event_variables'], config['event_variables'])
+
+    def test_or_conditions_replay_and_save_with_revision(self):
+        admin, payload = self.prepare()
+        config = deepcopy(payload['config'])
+        rule = config['rules']['burst']
+        rule.pop('all')
+        rule['when'] = {'op': 'or', 'args': [
+            {'op': 'gte', 'args': [{'metric': 'requests'}, {'const': 1}]},
+            {'op': 'lt', 'args': [{'metric': 'requests'}, {'const': 0}]}]}
+        matched = admin.post('/api/analyzers/replay', json={**payload, 'config': config})
+        self.assertEqual(matched.status_code, 200, matched.text)
+        self.assertEqual(matched.json()['result']['status'], 'ok')
+        self.assertTrue(matched.json()['result']['signals']['burst']['matched'])
+        second = deepcopy(config)
+        second['rules']['burst']['when']['args'][0]['args'][1]['const'] = 1000
+        second['rules']['burst']['when']['args'][1]['op'] = 'gte'
+        second['rules']['burst']['when']['args'][1]['args'][1]['const'] = 1
+        matched_second = admin.post('/api/analyzers/replay', json={**payload, 'config': second})
+        self.assertEqual(matched_second.status_code, 200, matched_second.text)
+        self.assertTrue(matched_second.json()['result']['signals']['burst']['matched'])
+        second['rules']['burst']['when']['args'][1]['op'] = 'lt'
+        second['rules']['burst']['when']['args'][1]['args'][1]['const'] = 0
+        missed = admin.post('/api/analyzers/replay', json={**payload, 'config': second})
+        self.assertEqual(missed.status_code, 200, missed.text)
+        self.assertFalse(missed.json()['result']['signals']['burst']['matched'])
+        saved = admin.post('/api/analyzers/rules', json={
+            'verification_id': matched.json()['verification_id']})
+        self.assertEqual(saved.status_code, 200, saved.text)
+        active = admin.get('/api/operations').json()
+        self.assertEqual(active['rules']['rules']['burst'], rule)
+        self.assertEqual(active['rules_revision'], saved.json()['id'])
+
+    def test_nested_and_or_rule_replay_and_revision_save(self):
+        admin, payload = self.prepare()
+        config = deepcopy(payload['config'])
+        rule = config['rules']['burst']
+        rule.pop('all')
+        rule['when'] = {'op': 'and', 'args': [
+            {'op': 'or', 'args': [
+                {'op': 'gte', 'args': [{'metric': 'requests'}, {'const': 1}]},
+                {'op': 'lt', 'args': [{'metric': 'requests'}, {'const': 0}]}]},
+            {'op': 'lt', 'args': [{'metric': 'requests'}, {'const': 1000}]}]}
+        matched = admin.post('/api/analyzers/replay', json={**payload, 'config': config})
+        self.assertEqual(matched.status_code, 200, matched.text)
+        self.assertEqual(matched.json()['result']['status'], 'ok')
+        self.assertTrue(matched.json()['result']['signals']['burst']['matched'])
+        unmatched_config = deepcopy(config)
+        unmatched_config['rules']['burst']['when']['args'][1]['args'][1]['const'] = 0
+        unmatched = admin.post('/api/analyzers/replay', json={**payload, 'config': unmatched_config})
+        self.assertEqual(unmatched.status_code, 200, unmatched.text)
+        self.assertFalse(unmatched.json()['result']['signals']['burst']['matched'])
+        saved = admin.post('/api/analyzers/rules', json={'verification_id': matched.json()['verification_id']})
+        self.assertEqual(saved.status_code, 200, saved.text)
+        self.assertEqual(admin.get('/api/operations').json()['rules']['rules']['burst'], rule)
+        stale = admin.post('/api/analyzers/rules', json={'verification_id': unmatched.json()['verification_id']})
+        self.assertEqual(stale.status_code, 409)
+
+    def test_rule_backup_validation_uses_one_active_revision_snapshot(self):
+        from ap_eye.ops import operations
+        admin = self.login('root')
+        old_config = admin.get('/api/operations').json()['rules']
+        new_config = deepcopy(old_config)
+        new_config['rules']['burst']['description'] = '다른 관리자의 새 버전'
+        old = {'id': 'old-rule', 'payload': {'config': old_config}}
+        new = {'id': 'new-rule', 'payload': {'config': new_config}}
+        original_records = operations.records
+        reads = []
+
+        def concurrent_write(conn, kind):
+            if kind != 'rules':
+                return original_records(conn, kind)
+            reads.append(kind)
+            return [old] if len(reads) == 1 else [new, old]
+
+        with patch.object(operations, 'records', side_effect=concurrent_write):
+            response = admin.post('/api/analyzers/backups/validate', json={'config': old_config})
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json()['active_config'], old_config)
+        self.assertEqual(response.json()['rules_revision'], 'old-rule')
+        self.assertEqual(len(reads), 1)
+
+    def test_rule_backup_download_import_restore_and_delete(self):
+        admin, payload = self.prepare()
+        original = deepcopy(payload['config'])
+        self.assertEqual(self.login('view').get('/api/analyzers/backups').status_code, 403)
+        self.assertEqual(self.login('ana').post('/api/analyzers/backups', json={'rules_revision': None}).status_code, 403)
+        self.assertEqual(admin.get('/api/analyzers/backups').json()['backups'], [])
+        backup = admin.post('/api/analyzers/backups', json={'rules_revision': None})
+        self.assertEqual(backup.status_code, 200, backup.text)
+        meta = backup.json()
+        self.assertRegex(meta['filename'], r'^rules_\d{4}-\d{2}-\d{2}_\d{6}_[a-f0-9]{8}\.json$')
+        self.assertEqual(meta['source_revision'], None)
+        self.assertEqual(admin.get('/api/analyzers/backups').json()['backups'][0]['id'], meta['id'])
+        downloaded = admin.get(f"/api/analyzers/backups/{meta['id']}/download")
+        self.assertEqual(downloaded.status_code, 200, downloaded.text)
+        self.assertIn('attachment', downloaded.headers['content-disposition'])
+        self.assertIn(meta['filename'], downloaded.headers['content-disposition'])
+        self.assertEqual(downloaded.json(), original)
+        self.assertEqual(self.login('view').get(f"/api/analyzers/backups/{meta['id']}/download").status_code, 403)
+        self.assertEqual(admin.post('/api/analyzers/backups/validate', json={'config': {'version': 1}}).status_code, 400)
+        imported = admin.post('/api/analyzers/backups/validate', json={'config': downloaded.json()})
+        self.assertEqual(imported.status_code, 200, imported.text)
+        self.assertEqual(imported.json()['config'], original)
+        self.assertIsNone(imported.json()['rules_revision'])
+        changed = deepcopy(original)
+        changed['rules']['burst']['alert'] = True
+        preview = admin.post('/api/analyzers/replay', json={**payload, 'config': changed})
+        self.assertEqual(preview.status_code, 200, preview.text)
+        saved = admin.post('/api/analyzers/rules', json={'verification_id': preview.json()['verification_id']})
+        self.assertEqual(saved.status_code, 200, saved.text)
+        self.assertEqual(admin.post('/api/analyzers/backups', json={'rules_revision': None}).status_code, 409)
+        newest_backup = admin.post('/api/analyzers/backups', json={'rules_revision': saved.json()['id']})
+        self.assertEqual(newest_backup.status_code, 200, newest_backup.text)
+        self.assertEqual(admin.get(f"/api/analyzers/backups/{newest_backup.json()['id']}/download").json(), changed)
+        restored = admin.post('/api/analyzers/replay', json={**payload, 'config': imported.json()['config'],
+                                                             'rules_revision': saved.json()['id']})
+        self.assertEqual(restored.status_code, 200, restored.text)
+        applied = admin.post('/api/analyzers/rules', json={'verification_id': restored.json()['verification_id']})
+        self.assertEqual(applied.status_code, 200, applied.text)
+        self.assertEqual(admin.get('/api/operations').json()['rules'], original)
+        self.assertEqual(len(admin.get('/api/analyzers/backups').json()['backups']), 2)
+        self.assertEqual(admin.delete(f"/api/analyzers/backups/{meta['id']}").status_code, 200)
+        self.assertEqual(admin.delete(f"/api/analyzers/backups/{newest_backup.json()['id']}").status_code, 200)
+        self.assertEqual(admin.get('/api/analyzers/backups').json()['backups'], [])
+        self.assertEqual(admin.get(f"/api/analyzers/backups/{meta['id']}/download").status_code, 404)
+
+    def test_rule_editor_rejects_invalid_rule_and_non_admin_save(self):
+        admin, payload = self.prepare()
+        invalid = deepcopy(payload['config'])
+        invalid['rules']['bad'] = {'enabled': True, 'alert': True,
+                                   'all': [{'metric': 'unknown', 'op': 'gt', 'limit': 'requests_high'}]}
+        self.assertEqual(admin.post('/api/analyzers/replay', json={**payload, 'config': invalid}).status_code, 400)
+        self.assertEqual(admin.get('/api/operations').json()['rule_history'], [])
+        valid = admin.post('/api/analyzers/replay', json=payload).json()
+        for client, expected in ((self.client(), 401), (self.login('view'), 403), (self.login('ana'), 403)):
+            self.assertEqual(client.post('/api/analyzers/rules', json={
+                'verification_id': valid['verification_id']}).status_code, expected)
+
+    def test_defined_variables_and_fixed_comparison_survive_replay_and_save(self):
+        admin, payload = self.prepare()
+        config = deepcopy(payload['config'])
+        config['event_variables']['successful'] = {
+            'aggregate': 'count_if', 'field': 'status', 'compare': 'eq', 'value': 200}
+        config['derived_metrics']['double_successful'] = {
+            'op': 'mul', 'args': [{'metric': 'successful'}, {'const': 2}]}
+        config['rules']['many_objects']['all'] = [
+            {'metric': 'double_successful', 'op': 'gte', 'value': 0}]
+        preview = admin.post('/api/analyzers/replay', json={**payload, 'config': config})
+        self.assertEqual(preview.status_code, 200, preview.text)
+        self.assertEqual(preview.json()['result']['status'], 'ok')
+        saved = admin.post('/api/analyzers/rules', json={
+            'verification_id': preview.json()['verification_id']})
+        self.assertEqual(saved.status_code, 200, saved.text)
+        current = admin.get('/api/operations').json()['rules']
+        self.assertEqual(current['event_variables']['successful']['value'], 200)
+        self.assertEqual(current['derived_metrics']['double_successful']['op'], 'mul')
+        self.assertEqual(current['rules']['many_objects']['all'][0],
+                         {'metric': 'double_successful', 'op': 'gte', 'value': 0})
+
+    def test_role_boundaries_and_unconfirmed_scan_never_sends(self):
+        for client, status in ((self.client(),401),(self.login('view'),403)):
+            for url, body in (('/api/inputs/spec',{'text':json.dumps(SPEC)}),('/api/inputs/gateway',{'text':gateway_log()})):
+                self.assertEqual(client.post(url,json=body).status_code,status)
+        analyst = self.login('ana')
+        config = configuration()
+        with patch('ap_eye.ops.operations.scan_target') as scan:
+            self.assertEqual(analyst.post('/api/scans/preview',json={'config':config}).status_code,403)
+            admin = self.login('root')
+            self.assertEqual(admin.post('/api/scans/run',json={'plan_id':'missing','approved':False}).status_code,400)
+            self.assertEqual(admin.post('/api/scans/preview',json={'config':config}).status_code,400)
+            scan.assert_not_called()
+        self.assertEqual(self.login('view').get('/api/operations').status_code,200)
+
+    def test_invalid_spec_is_atomic_and_failed_records_are_counted(self):
+        admin,_ = self.prepare()
+        before = admin.get('/api/inventory').json()['apis']
+        self.assertEqual(admin.post('/api/inputs/spec',json={'text':'{"openapi":"3.0.0","paths":{}}'}).status_code,400)
+        self.assertEqual(admin.get('/api/inventory').json()['apis'],before)
+        result = admin.post('/api/inputs/gateway',json=real_gateway_body(gateway_log()+'\nnot-json')).json()
+        self.assertEqual(result['failed'],1)
+        self.assertEqual(result['parsed'],60)
+
+    def test_insufficient_data_cannot_be_saved_as_verified_rules(self):
+        admin,payload = self.prepare()
+        payload['normal_starts'] = payload['normal_starts'][:1]
+        result = admin.post('/api/analyzers/replay',json=payload).json()
+        self.assertIsNone(result['result']['alert'])
+        self.assertEqual(admin.post('/api/analyzers/rules',json={'verification_id':result['verification_id']}).status_code,409)
+
+    def test_changed_spec_requires_gateway_remapping_before_analysis(self):
+        admin, payload = self.prepare()
+        spec = json.loads(json.dumps(SPEC))
+        spec['paths']['/other/{id}'] = spec['paths'].pop('/api/records/{recordId}')
+        self.assertEqual(admin.post('/api/inputs/spec',json={'text':json.dumps(spec)}).status_code,200)
+        self.assertTrue(admin.get('/api/operations').json()['input']['traffic']['stale'])
+        self.assertEqual(admin.post('/api/analyzers/replay',json=payload).status_code,409)
+
+    def test_local_log_reader_uses_server_path_and_never_stores_raw_content(self):
+        from fastapi.testclient import TestClient
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'access.log'
+            path.write_text(gateway_log(),encoding='utf-8')
+            with patch.dict(os.environ,{'AP_EYE_GATEWAY_LOG':str(path)}):
+                local = TestClient(create_app(DSN),base_url='http://127.0.0.1')
+            local.cookies.update(self.login('ana').cookies)
+            result = local.post('/api/inputs/gateway-local',json={})
+            self.assertEqual(result.status_code,200,result.text)
+            self.assertEqual(result.json()['parsed'],60)
+            self.assertEqual(local.post('/api/inputs/gateway-local',json={'path':'other'}).status_code,422)
+
+    def test_request_limit_and_fixed_asset_path(self):
+        client=self.client()
+        self.assertEqual(client.post('/api/inputs/gateway',content=b'x'*3_000_001).status_code,413)
+        with tempfile.TemporaryDirectory() as directory:
+            secret=Path(directory)/'secret.txt';secret.write_text('do-not-serve',encoding='utf-8')
+            response=client.get('/app.js',params={'file':str(secret)})
+            self.assertEqual(response.status_code,200)
+            self.assertNotIn('do-not-serve',response.text)
+
+    def test_imported_chart_counts_anonymous_requests_and_requires_login(self):
+        self.assertEqual(self.client().get('/api/traffic/chart').status_code,401)
+        admin, _ = self.prepare()
+        anonymous = json.dumps({'time':'2026-10-01T00:40:00Z','method':'GET','path':'/anonymous','status':503})
+        self.assertEqual(admin.post('/api/inputs/gateway',json=real_gateway_body(gateway_log()+'\n'+anonymous)).status_code,200)
+        viewer = self.login('view')
+        result = viewer.get('/api/traffic/chart?source=imported&minutes=0')
+        self.assertEqual(result.status_code,200)
+        self.assertEqual(result.json()['total'],61)
+        self.assertEqual(result.json()['statuses']['5xx'],1)
+        self.assertNotIn('source-fingerprint',result.text)
+        self.assertNotIn('private-body-never-store',result.text)
+        self.assertEqual(viewer.get('/api/traffic/chart?minutes=3').status_code,400)
+
+    def test_local_chart_reads_are_read_only(self):
+        from fastapi.testclient import TestClient
+        with tempfile.TemporaryDirectory() as directory:
+            path=Path(directory)/'access.log';path.write_text(gateway_log(),encoding='utf-8')
+            with patch.dict(os.environ,{'AP_EYE_GATEWAY_LOG':str(path)}):
+                client=TestClient(create_app(DSN),base_url='http://127.0.0.1')
+            client.cookies.update(self.login('view').cookies)
+            with connect(DSN) as conn:
+                before=conn.execute('SELECT count(*) AS n FROM ops_records').fetchone()['n']
+            for _ in range(2):
+                result=client.get('/api/traffic/chart?source=local&minutes=0')
+                self.assertEqual(result.status_code,200)
+                self.assertEqual(result.json()['total'],60)
+            with connect(DSN) as conn:
+                self.assertEqual(conn.execute('SELECT count(*) AS n FROM ops_records').fetchone()['n'],before)
+
+    def test_unverified_history_is_preserved_but_hidden_from_operations(self):
+        from fastapi.testclient import TestClient
+        from ap_eye.ops.operations import put
+        with patch.dict(os.environ,{'AP_EYE_GATEWAY_LOG':''}):
+            client=TestClient(create_app(DSN),base_url='http://127.0.0.1')
+        client.cookies.update(self.login('root').cookies)
+        with connect(DSN) as conn:
+            key=put(conn,'traffic',{'username':'root'},{'events':[], 'chart_events':[], 'parsed':10})
+            put(conn,'analysis',{'username':'root'},{'batch_id':key,'result':{'status':'ok','alert':True}})
+        chart=client.get('/api/traffic/chart').json()
+        self.assertFalse(chart['available'])
+        overview=client.get('/api/operations').json()
+        self.assertIsNone(overview['input']['traffic'])
+        self.assertEqual(overview['analyses'],[])
+        self.assertEqual(overview['groups'],[])
+        self.assertFalse(overview['local_gateway_available'])
+        self.assertEqual(client.post('/api/inputs/gateway',json={'text':gateway_log()}).status_code,400)
+        self.assertEqual(client.post('/api/inputs/gateway-local',json={}).status_code,409)
+        with connect(DSN) as conn:
+            self.assertEqual(conn.execute('SELECT count(*) AS n FROM ops_records').fetchone()['n'],2)
+
+    def test_builtin_demo_log_cannot_be_configured_as_actual_traffic(self):
+        from fastapi.testclient import TestClient
+        path=Path(__file__).resolve().parents[2]/'.runtime/gateway/access.log'
+        with patch.dict(os.environ,{'AP_EYE_GATEWAY_LOG':str(path)}):
+            client=TestClient(create_app(DSN),base_url='http://127.0.0.1')
+        client.cookies.update(self.login('root').cookies)
+        self.assertFalse(client.get('/api/operations').json()['local_gateway_available'])
+        self.assertFalse(client.get('/api/traffic/chart?source=local').json()['available'])
+
+    def test_approved_scan_sends_exact_gets_and_does_not_repeat_on_refresh(self):
+        calls = []
+        class Target(BaseHTTPRequestHandler):
+            def do_GET(self):
+                calls.append(self.path)
+                body=json.dumps({'data':{'id':9,'creatorId':'42','content':'private-body-never-store'}}).encode()
+                self.send_response(200); self.send_header('Content-Length',str(len(body))); self.end_headers(); self.wfile.write(body)
+            def log_message(self,*args): pass
+        server=ThreadingHTTPServer(('127.0.0.1',0),Target)
+        worker=threading.Thread(target=server.serve_forever,daemon=True);worker.start()
+        try:
+            config=configuration(server.server_port)
+            for account in config['accounts']: account['auth']['env']='AP_EYE_TARGET_'+account['name'].upper()
+            admin=self.login('root')
+            with patch.dict(os.environ,{'AP_EYE_TARGET_WRITER':'owner-secret-123','AP_EYE_TARGET_READER':'reader-secret-456'}):
+                plan=admin.post('/api/scans/preview',json={'config':config}).json()
+                self.assertEqual(calls,[])
+                run={'plan_id':plan['plan_id'],'approved':True}
+                result=admin.post('/api/scans/run',json=run)
+                self.assertEqual(result.status_code,200,result.text)
+                self.assertEqual(result.json()['result']['findings'][0]['verdict'],'BOLA')
+                self.assertEqual(len(calls),2)
+                self.assertEqual(admin.post('/api/scans/run',json=run).status_code,409)
+                data=admin.get('/api/operations').json()
+                self.assertEqual(len(calls),2)
+                self.assertEqual(data['scans'][0]['payload']['status'],'completed')
+                self.assertNotIn('owner-secret-123',json.dumps(data))
+                self.assertNotIn('private-body-never-store',json.dumps(data))
+        finally:
+            server.shutdown();server.server_close();worker.join()
+
+
+if __name__ == '__main__': unittest.main()

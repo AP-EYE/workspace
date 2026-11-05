@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "platform": "linux/amd64",
+  "server": {
+    "image": "ghcr.io/ggml-org/llama.cpp@sha256:3944f77ce0553ebd2d5466871fa73d1de998b981be5442424e18157013fe62fd",
+    "version": "b12030",
+    "commit": "a91eab67d8389d979d29fdf6633b2edd0718eb4b",
+    "provider": "openai",
+    "base_url": "http://127.0.0.1:11434/v1",
+    "alias": "ap-eye-qwen3-4b-instruct-2507",
+    "context_tokens": 16384,
+    "max_output_tokens": 512,
+    "threads": 6,
+    "parallel": 1,
+    "temperature": 0,
+    "seed": 106
+  },
+  "weights": {
+    "model": "Qwen3-4B-Instruct-2507",
+    "quantization": "Q4_K_M",
+    "distribution": "https://ollama.com/library/qwen3:4b-instruct-2507-q4_K_M",
+    "manifest_sha256": "0edcdef34593eac1aa2be9c7d06c432dcf81945adca5eca2f27662c18f168ba0",
+    "url": "https://registry.ollama.ai/v2/library/qwen3/blobs/sha256:85e4a5b7b8ef0e48af0e8658f5aaab9c2324c76c1641493f4d1e25fce54b18b9",
+    "sha256": "85e4a5b7b8ef0e48af0e8658f5aaab9c2324c76c1641493f4d1e25fce54b18b9",
+    "bytes": 2497280480
+  }
+}

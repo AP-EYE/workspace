@@ -1,0 +1,111 @@
+{
+  "adapter_events": [
+    {
+      "request_id": "4c53a50eed9966dddb486caa:1",
+      "selection": {
+        "api_key": "detail",
+        "object_id": "6",
+        "account": "bob"
+      },
+      "adapter_status": 200,
+      "envelope": {
+        "execution": {
+          "evidence_version": 1,
+          "scanner": "get_adapter",
+          "adapter_version": "1",
+          "llm_used": true,
+          "run_id": "4c53a50eed9966dddb486caa",
+          "request_id": "4c53a50eed9966dddb486caa:1"
+        },
+        "run": {
+          "status": "running",
+          "stop_reason": null,
+          "requests_sent": 1
+        },
+        "context": {
+          "api_key": "detail",
+          "api_id": "GET /api/memo/{id}",
+          "record_id": 6
+        },
+        "evidence": {
+          "account": "bob",
+          "status": 200,
+          "record_id": 6,
+          "owner": "2",
+          "error": null
+        },
+        "error": null
+      },
+      "target_indexes": [
+        3
+      ]
+    },
+    {
+      "request_id": "4c53a50eed9966dddb486caa:2",
+      "selection": {
+        "api_key": "detail",
+        "object_id": "6",
+        "account": "alice"
+      },
+      "adapter_status": 200,
+      "envelope": {
+        "execution": {
+          "evidence_version": 1,
+          "scanner": "get_adapter",
+          "adapter_version": "1",
+          "llm_used": true,
+          "run_id": "4c53a50eed9966dddb486caa",
+          "request_id": "4c53a50eed9966dddb486caa:2"
+        },
+        "run": {
+          "status": "running",
+          "stop_reason": null,
+          "requests_sent": 2
+        },
+        "context": {
+          "api_key": "detail",
+          "api_id": "GET /api/memo/{id}",
+          "record_id": 6
+        },
+        "evidence": {
+          "account": "alice",
+          "status": 403,
+          "record_id": null,
+          "owner": null,
+          "error": null
+        },
+        "error": null
+      },
+      "target_indexes": [
+        4
+      ]
+    }
+  ],
+  "target_receipts": [
+    {
+      "method": "GET",
+      "path": "/api/memo/6"
+    },
+    {
+      "method": "GET",
+      "path": "/api/memo/6"
+    },
+    {
+      "method": "GET",
+      "path": "/api/memo/6"
+    },
+    {
+      "method": "GET",
+      "path": "/api/memo/6"
+    }
+  ],
+  "final": {
+    "status": "completed",
+    "stop_reason": null,
+    "requests_sent": 2,
+    "target_indexes": [
+      3,
+      4
+    ]
+  }
+}
