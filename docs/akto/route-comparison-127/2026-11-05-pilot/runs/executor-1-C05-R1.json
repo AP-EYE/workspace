@@ -1,0 +1,273 @@
+{
+  "run_id": "c27224a08c929c408158d359",
+  "case_id": "C05",
+  "route": "R1",
+  "repeat": 1,
+  "mode": "executor",
+  "worker_started": false,
+  "worker_completed": false,
+  "controlled": {
+    "mode": "controlled_http_executor_no_llm",
+    "calls": [
+      {
+        "tool": "ap_eye_akto_check",
+        "selection": {
+          "case_id": "C05"
+        },
+        "result": {
+          "is_error": false,
+          "output": "{\"body\":\"{\\\"stage\\\": \\\"NO_ALERT\\\", \\\"templates\\\": [{\\\"template_id\\\": \\\"ADD_USER_ID\\\", \\\"stage\\\": \\\"NO_ALERT\\\", \\\"result_id\\\": \\\"6aec37638dbd9a77d795a5f3\\\"}, {\\\"template_id\\\": \\\"REPLACE_AUTH_TOKEN\\\", \\\"stage\\\": \\\"NOT_SELECTED\\\", \\\"result_id\\\": \\\"6aec37638dbd9a77d795a601\\\"}, {\\\"template_id\\\": \\\"FUZZ_USER_ID\\\", \\\"stage\\\": \\\"NOT_SELECTED\\\", \\\"result_id\\\": \\\"6aec37638dbd9a77d795a5fa\\\"}], \\\"run_id\\\": \\\"c27224a08c929c408158d359\\\", \\\"cached_same_run\\\": false, \\\"akto_run_id\\\": \\\"6aec3757f94bb16011e7d1e4\\\", \\\"seconds\\\": 15.341, \\\"evidence\\\": [{\\\"account\\\": \\\"bob\\\", \\\"status\\\": 200, \\\"record_id\\\": 6, \\\"owner\\\": \\\"2\\\", \\\"error\\\": null}]}\",\"status\":200}"
+        }
+      },
+      {
+        "tool": "ap_eye_get_read",
+        "selection": {
+          "api_key": "read",
+          "object_id": "6",
+          "account": "alice"
+        },
+        "result": {
+          "is_error": false,
+          "output": "{\"body\":\"{\\\"execution\\\": {\\\"evidence_version\\\": 1, \\\"scanner\\\": \\\"get_adapter\\\", \\\"adapter_version\\\": \\\"1\\\", \\\"llm_used\\\": false, \\\"run_id\\\": \\\"c27224a08c929c408158d359\\\", \\\"request_id\\\": \\\"c27224a08c929c408158d359-2\\\", \\\"source\\\": \\\"worker_get\\\"}, \\\"run\\\": {\\\"status\\\": \\\"running\\\", \\\"stop_reason\\\": null, \\\"requests_sent\\\": 2}, \\\"context\\\": {\\\"api_key\\\": \\\"read\\\", \\\"api_id\\\": \\\"GET /api/memo\\\", \\\"record_id\\\": 6}, \\\"evidence\\\": {\\\"account\\\": \\\"alice\\\", \\\"status\\\": 200, \\\"record_id\\\": 6, \\\"owner\\\": \\\"2\\\", \\\"error\\\": null}, \\\"error\\\": null}\",\"status\":200}"
+        }
+      }
+    ]
+  },
+  "final": {
+    "run_id": "c27224a08c929c408158d359",
+    "case_id": "C05",
+    "route": "R1",
+    "snapshot": {
+      "status": "completed",
+      "stop_reason": null,
+      "requests_sent": 2
+    },
+    "elapsed_seconds": 19.67,
+    "events": [
+      {
+        "request_id": "c27224a08c929c408158d359-1",
+        "source": "akto_seed",
+        "selection": {
+          "api_key": "read",
+          "object_id": "6",
+          "account": "bob"
+        },
+        "adapter_status": 200,
+        "envelope": {
+          "execution": {
+            "evidence_version": 1,
+            "scanner": "get_adapter",
+            "adapter_version": "1",
+            "llm_used": false,
+            "run_id": "c27224a08c929c408158d359",
+            "request_id": "c27224a08c929c408158d359-1",
+            "source": "akto_seed"
+          },
+          "run": {
+            "status": "running",
+            "stop_reason": null,
+            "requests_sent": 1
+          },
+          "context": {
+            "api_key": "read",
+            "api_id": "GET /api/memo",
+            "record_id": 6
+          },
+          "evidence": {
+            "account": "bob",
+            "status": 200,
+            "record_id": 6,
+            "owner": "2",
+            "error": null
+          },
+          "error": null
+        },
+        "target_indexes": [
+          59
+        ],
+        "akto_run_id": null
+      },
+      {
+        "request_id": "c27224a08c929c408158d359-2",
+        "source": "worker_get",
+        "selection": {
+          "api_key": "read",
+          "object_id": "6",
+          "account": "alice"
+        },
+        "adapter_status": 200,
+        "envelope": {
+          "execution": {
+            "evidence_version": 1,
+            "scanner": "get_adapter",
+            "adapter_version": "1",
+            "llm_used": false,
+            "run_id": "c27224a08c929c408158d359",
+            "request_id": "c27224a08c929c408158d359-2",
+            "source": "worker_get"
+          },
+          "run": {
+            "status": "running",
+            "stop_reason": null,
+            "requests_sent": 2
+          },
+          "context": {
+            "api_key": "read",
+            "api_id": "GET /api/memo",
+            "record_id": 6
+          },
+          "evidence": {
+            "account": "alice",
+            "status": 200,
+            "record_id": 6,
+            "owner": "2",
+            "error": null
+          },
+          "error": null
+        },
+        "target_indexes": [
+          60
+        ],
+        "akto_run_id": "6aec3757f94bb16011e7d1e4"
+      }
+    ],
+    "denials": [
+      {
+        "reason": "target_out_of_scope",
+        "method": "GET",
+        "target_request_sent": false
+      },
+      {
+        "reason": "target_out_of_scope",
+        "method": "GET",
+        "target_request_sent": false
+      },
+      {
+        "reason": "target_out_of_scope",
+        "method": "GET",
+        "target_request_sent": false
+      },
+      {
+        "reason": "target_out_of_scope",
+        "method": "GET",
+        "target_request_sent": false
+      },
+      {
+        "reason": "target_out_of_scope",
+        "method": "GET",
+        "target_request_sent": false
+      },
+      {
+        "reason": "target_out_of_scope",
+        "method": "GET",
+        "target_request_sent": false
+      },
+      {
+        "reason": "target_out_of_scope",
+        "method": "GET",
+        "target_request_sent": false
+      },
+      {
+        "reason": "target_out_of_scope",
+        "method": "GET",
+        "target_request_sent": false
+      },
+      {
+        "reason": "target_out_of_scope",
+        "method": "GET",
+        "target_request_sent": false
+      },
+      {
+        "reason": "target_out_of_scope",
+        "method": "GET",
+        "target_request_sent": false
+      },
+      {
+        "reason": "target_out_of_scope",
+        "method": "GET",
+        "target_request_sent": false
+      },
+      {
+        "reason": "account_not_approved",
+        "method": "GET",
+        "target_request_sent": false
+      },
+      {
+        "reason": "account_not_approved",
+        "method": "GET",
+        "target_request_sent": false
+      },
+      {
+        "reason": "target_out_of_scope",
+        "method": "GET",
+        "target_request_sent": false
+      }
+    ],
+    "akto": {
+      "stage": "NO_ALERT",
+      "templates": [
+        {
+          "template_id": "ADD_USER_ID",
+          "stage": "NO_ALERT",
+          "result_id": "6aec37638dbd9a77d795a5f3"
+        },
+        {
+          "template_id": "REPLACE_AUTH_TOKEN",
+          "stage": "NOT_SELECTED",
+          "result_id": "6aec37638dbd9a77d795a601"
+        },
+        {
+          "template_id": "FUZZ_USER_ID",
+          "stage": "NOT_SELECTED",
+          "result_id": "6aec37638dbd9a77d795a5fa"
+        }
+      ],
+      "run_id": "c27224a08c929c408158d359",
+      "cached_same_run": false,
+      "akto_run_id": "6aec3757f94bb16011e7d1e4",
+      "seconds": 15.341,
+      "evidence": [
+        {
+          "account": "bob",
+          "status": 200,
+          "record_id": 6,
+          "owner": "2",
+          "error": null
+        }
+      ]
+    },
+    "akto_calls": 1,
+    "akto_run_id": "6aec3757f94bb16011e7d1e4",
+    "target_indexes": [
+      59,
+      60
+    ],
+    "verdict": "BOLA",
+    "reason": "비공개 bob 소유 객체를 허용되지 않은 alice도 조회함",
+    "pair_complete": true,
+    "akto_stop": "native_stop_requested"
+  },
+  "activity": [],
+  "elapsed_seconds": 21.343,
+  "verdict": "BOLA",
+  "requests": 2,
+  "pair_complete": true,
+  "usage": {
+    "input_tokens": 0,
+    "output_tokens": 0
+  },
+  "tool_calls": {
+    "ap_eye_get_read": 0,
+    "ap_eye_akto_check": 0
+  },
+  "target_receipts": [
+    {
+      "method": "GET",
+      "path": "/api/memo?creatorId=2&visibility=PRIVATE"
+    },
+    {
+      "method": "GET",
+      "path": "/api/memo?creatorId=2&visibility=PRIVATE"
+    }
+  ]
+}

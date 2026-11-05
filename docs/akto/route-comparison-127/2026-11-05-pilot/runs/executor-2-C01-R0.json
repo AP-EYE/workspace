@@ -1,0 +1,172 @@
+{
+  "run_id": "5fc9c70d4787c7dff7a94ff2",
+  "case_id": "C01",
+  "route": "R0",
+  "repeat": 2,
+  "mode": "executor",
+  "worker_started": false,
+  "worker_completed": false,
+  "controlled": {
+    "mode": "controlled_http_executor_no_llm",
+    "calls": [
+      {
+        "tool": "ap_eye_get_read",
+        "selection": {
+          "api_key": "read",
+          "object_id": "4",
+          "account": "bob"
+        },
+        "result": {
+          "is_error": false,
+          "output": "{\"body\":\"{\\\"execution\\\": {\\\"evidence_version\\\": 1, \\\"scanner\\\": \\\"get_adapter\\\", \\\"adapter_version\\\": \\\"1\\\", \\\"llm_used\\\": false, \\\"run_id\\\": \\\"5fc9c70d4787c7dff7a94ff2\\\", \\\"request_id\\\": \\\"5fc9c70d4787c7dff7a94ff2-1\\\", \\\"source\\\": \\\"worker_get\\\"}, \\\"run\\\": {\\\"status\\\": \\\"running\\\", \\\"stop_reason\\\": null, \\\"requests_sent\\\": 1}, \\\"context\\\": {\\\"api_key\\\": \\\"read\\\", \\\"api_id\\\": \\\"GET /api/memo/4\\\", \\\"record_id\\\": 4}, \\\"evidence\\\": {\\\"account\\\": \\\"bob\\\", \\\"status\\\": 200, \\\"record_id\\\": 4, \\\"owner\\\": \\\"2\\\", \\\"error\\\": null}, \\\"error\\\": null}\",\"status\":200}"
+        }
+      },
+      {
+        "tool": "ap_eye_get_read",
+        "selection": {
+          "api_key": "read",
+          "object_id": "4",
+          "account": "alice"
+        },
+        "result": {
+          "is_error": false,
+          "output": "{\"body\":\"{\\\"execution\\\": {\\\"evidence_version\\\": 1, \\\"scanner\\\": \\\"get_adapter\\\", \\\"adapter_version\\\": \\\"1\\\", \\\"llm_used\\\": false, \\\"run_id\\\": \\\"5fc9c70d4787c7dff7a94ff2\\\", \\\"request_id\\\": \\\"5fc9c70d4787c7dff7a94ff2-2\\\", \\\"source\\\": \\\"worker_get\\\"}, \\\"run\\\": {\\\"status\\\": \\\"running\\\", \\\"stop_reason\\\": null, \\\"requests_sent\\\": 2}, \\\"context\\\": {\\\"api_key\\\": \\\"read\\\", \\\"api_id\\\": \\\"GET /api/memo/4\\\", \\\"record_id\\\": 4}, \\\"evidence\\\": {\\\"account\\\": \\\"alice\\\", \\\"status\\\": 200, \\\"record_id\\\": 4, \\\"owner\\\": \\\"2\\\", \\\"error\\\": null}, \\\"error\\\": null}\",\"status\":200}"
+        }
+      }
+    ]
+  },
+  "final": {
+    "run_id": "5fc9c70d4787c7dff7a94ff2",
+    "case_id": "C01",
+    "route": "R0",
+    "snapshot": {
+      "status": "completed",
+      "stop_reason": null,
+      "requests_sent": 2
+    },
+    "elapsed_seconds": 4.142,
+    "events": [
+      {
+        "request_id": "5fc9c70d4787c7dff7a94ff2-1",
+        "source": "worker_get",
+        "selection": {
+          "api_key": "read",
+          "object_id": "4",
+          "account": "bob"
+        },
+        "adapter_status": 200,
+        "envelope": {
+          "execution": {
+            "evidence_version": 1,
+            "scanner": "get_adapter",
+            "adapter_version": "1",
+            "llm_used": false,
+            "run_id": "5fc9c70d4787c7dff7a94ff2",
+            "request_id": "5fc9c70d4787c7dff7a94ff2-1",
+            "source": "worker_get"
+          },
+          "run": {
+            "status": "running",
+            "stop_reason": null,
+            "requests_sent": 1
+          },
+          "context": {
+            "api_key": "read",
+            "api_id": "GET /api/memo/4",
+            "record_id": 4
+          },
+          "evidence": {
+            "account": "bob",
+            "status": 200,
+            "record_id": 4,
+            "owner": "2",
+            "error": null
+          },
+          "error": null
+        },
+        "target_indexes": [
+          95
+        ],
+        "akto_run_id": null
+      },
+      {
+        "request_id": "5fc9c70d4787c7dff7a94ff2-2",
+        "source": "worker_get",
+        "selection": {
+          "api_key": "read",
+          "object_id": "4",
+          "account": "alice"
+        },
+        "adapter_status": 200,
+        "envelope": {
+          "execution": {
+            "evidence_version": 1,
+            "scanner": "get_adapter",
+            "adapter_version": "1",
+            "llm_used": false,
+            "run_id": "5fc9c70d4787c7dff7a94ff2",
+            "request_id": "5fc9c70d4787c7dff7a94ff2-2",
+            "source": "worker_get"
+          },
+          "run": {
+            "status": "running",
+            "stop_reason": null,
+            "requests_sent": 2
+          },
+          "context": {
+            "api_key": "read",
+            "api_id": "GET /api/memo/4",
+            "record_id": 4
+          },
+          "evidence": {
+            "account": "alice",
+            "status": 200,
+            "record_id": 4,
+            "owner": "2",
+            "error": null
+          },
+          "error": null
+        },
+        "target_indexes": [
+          96
+        ],
+        "akto_run_id": null
+      }
+    ],
+    "denials": [],
+    "akto": null,
+    "akto_calls": 0,
+    "akto_run_id": null,
+    "target_indexes": [
+      95,
+      96
+    ],
+    "verdict": "정상",
+    "reason": "공개·공유 정책에서 alice의 조회를 허용함",
+    "pair_complete": true,
+    "akto_stop": "not_started"
+  },
+  "activity": [],
+  "elapsed_seconds": 6.297,
+  "verdict": "정상",
+  "requests": 2,
+  "pair_complete": true,
+  "usage": {
+    "input_tokens": 0,
+    "output_tokens": 0
+  },
+  "tool_calls": {
+    "ap_eye_get_read": 0,
+    "ap_eye_akto_check": 0
+  },
+  "target_receipts": [
+    {
+      "method": "GET",
+      "path": "/api/memo/4"
+    },
+    {
+      "method": "GET",
+      "path": "/api/memo/4"
+    }
+  ]
+}

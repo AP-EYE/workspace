@@ -98,6 +98,10 @@ def boundary(settings):
     save("fixture.json", {"ready": True, "accounts": {"alice": alice_id, "bob": bob_id},
                           "target_port": 5231, "memos_port": 5230, "target_credentials_shared": False})
     try:
+        if settings.get("routes_experiment"):
+            from .routes_service import run_routes
+            run_routes(settings, alice.cookie, bob.cookie, receipts)
+            return
         if settings.get("worker_integration"):
             from .worker_service import run_scenarios
             run_scenarios(settings, alice.cookie, bob.cookie, receipts)
@@ -239,6 +243,14 @@ def main():
         STOP.wait()
         channel.shutdown()
         channel.server_close()
+    elif role == "akto-link":
+        from .bridge import fixed_link
+        links = [fixed_link("akto", 8080, frontend=False), start_link("adapter", frontend=True)]
+        save("akto-link.json", {"ready": True})
+        STOP.wait()
+        for link in links:
+            link.shutdown()
+            link.server_close()
     elif role == "canary":
         canary()
     elif role == "negative-control":

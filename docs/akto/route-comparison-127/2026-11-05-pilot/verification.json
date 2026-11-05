@@ -1,0 +1,42 @@
+{
+  "unit_tests": {
+    "passed": 96,
+    "seconds": 19.137,
+    "suites": [
+      "test_evidence",
+      "test_configured_scan",
+      "test_verdict",
+      "test_get_adapter",
+      "test_scopeweaver_isolation",
+      "test_worker_integration",
+      "test_route_comparison"
+    ],
+    "log_sha256": "77a0b83af8c8bde73b1772a88bcd50f59dc11a14ec4c9647ebf4f817663f0afd"
+  },
+  "report_negative_controls": [
+    {
+      "mutation": "receipt_method",
+      "rejected": true,
+      "reason": "target_receipt_count_or_method"
+    },
+    {
+      "mutation": "receipt_index",
+      "rejected": true,
+      "reason": "target_receipt_count_or_method"
+    },
+    {
+      "mutation": "run_identity",
+      "rejected": true,
+      "reason": "run_identity"
+    },
+    {
+      "mutation": "tool_result",
+      "rejected": true,
+      "reason": "get_result_event_join"
+    }
+  ],
+  "limitations": [
+    "Local tests are not hosted CI",
+    "Report checks verify recorded joins, not an independent packet capture of raw credentials/responses"
+  ]
+}

@@ -129,6 +129,7 @@ class Lab:
         if binary is not None:
             files["scopeweaver"] = binary
             files["jwt.key"] = secrets.token_urlsafe(48).encode()
+        files = self.runtime_files(role, files)
         manifest = {path: hashlib.sha256(data).hexdigest() for path, data in files.items()
                     if path not in {"settings.json", "jwt.key"}}
         self.state.setdefault("runtime_hashes", {})[role] = manifest
@@ -144,6 +145,9 @@ class Lab:
         if release:
             self.docker.write(name, "/runtime/ready")
         return name
+
+    def runtime_files(self, role, files):
+        return files
 
     def up(self):
         if self.state is not None:

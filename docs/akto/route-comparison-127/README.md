@@ -1,0 +1,87 @@
+# #127 읽기 검사 경로 비교
+
+이 실험은 [#127](https://github.com/AP-EYE/workspace/issues/127)의 **알려진 객체·로그인 계정·GET 범위**에 대한 연결 방식 비교다. 기존 [#94](https://github.com/AP-EYE/workspace/issues/94)의 완료를 취소하거나 운영 검사 경로를 바꾸지 않는다.
+
+## 무엇을 재사용했나
+
+- 기준 코드: `develop`의 `30af9f99c024bbe48dda82d61c64d266029c1fa3`.
+- #103–106의 Memos fixture, `ScanBoundary`, `ApprovedReadRun`, 공통 evidence/`judge_read`, ScopeWeaver HTTP 도구, 컨테이너/모델 격리 구성.
+- 기존 [Memos36 사례](../../dataset/validation-2026-10-06/cases.jsonl)의 사례 식별자와 입력, [Akto HAR/API 실행기](../baseline/runs/20261021-memos090-har/provenance/run.py)의 collection/HAR/role/start/poll/result 흐름.
+- 1.78.5_local 이미지와 3개 기본 템플릿. [stock-templates.json](stock-templates.json)은 기존 로컬 `akto-v1785-bola-templates.json`을 그대로 가져왔다. 내용 해시는 manifest에 기록한다.
+- ScopeWeaver v0.9.0, Qwen3-4B-Instruct-2507 Q4_K_M, llama.cpp와 가중치 캐시를 재사용한다. 이전 A/B/C의 GPU·Qwen3.5 결과와 새 수치를 직접 비교하지 않는다.
+
+#59/#39의 전체 탐지 평가를 대신하지 않는다. 새 경로와 경계·증거·비용을 검증하고 원래 사례 ID와 함께 결과를 제공한다. 담당 변경이나 팀원의 전체 평가 완료를 주장하지 않는다.
+
+## 비교 구성
+
+| 구성 | 실제 실행 |
+|---|---|
+| R0 현재 Worker 연결 | ScopeWeaver → GET 도구 → 공통 경계 → Memos |
+| R1 Akto 호출형 | ScopeWeaver → 제한된 Akto 도구 → 실제 Akto 3개 템플릿 → 누락된 계정만 GET |
+| R2 Akto 선행형 | 실제 Akto → 공통 증거 판정 → 보류인 경우 ScopeWeaver로 누락된 계정 조회 |
+| A 대조군 | 실제 Akto만 실행. 원본 경보와 공통 정책 판정을 각각 기록 |
+| D 대조군 | 기존 `scan_target()` 그대로 실행. LLM 사용 없음 |
+| R2S 추가 대조군 | Akto 없이 소유자 조회만 먼저 제공한 뒤 실제 Worker 실행. 선행 증거 제공 효과를 분리 |
+
+현재 운영 코드의 configured 검사(D)와 연구용 실제 Worker 연결(R0)은 구별한다. 이 PR은 운영 기본 경로나 이상 징후 발생 후의 승인 절차를 변경하지 않는다.
+
+## 고정한 실험
+
+[manifest](2026-11-05-pilot/manifest.json)에 본 실행 전 시각, 입력·정답, 실행 순서, 코드/가중치/이미지/템플릿 해시를 고정했다.
+
+- **실행기 비교:** 8개 사례 × R0/R1/R2/A/D × 3회 = 120회. 실제 ScopeWeaver의 `/api/tools/custom/test` HTTP 실행기와 실제 Akto를 사용하지만, 도구 선택은 고정 조정기가 수행한다. LLM 성능 수치가 아니다.
+- **실제 Worker 비교:** C05 목록 BOLA × R0/R1/R2/R2S × 3회 = 12회. 고정 로컬 모델이 실제 도구를 호출한다. 한 사례의 연결 안정성과 비용 확인이며 전체 8개 사례의 LLM 탐지율이 아니다.
+- 매 실행 GET 최대 12회, 전체 실행 900초, Worker 5턴/720초, 모델 출력 호출당 512토큰. Akto 완료 폴링은 최대 45초다. Akto 준비·seed·추가 GET은 같은 대상 요청 예산에 포함한다. 경계에서 거부된 시도는 별도로 집계한다.
+- 모델/하드웨어/정책 정보/객체 정보/제한된 Worker 프롬프트는 같다. 경로에 따른 도구와 선행 관측만 달라진다. 목표 분해·준비 비용도 전체 벽시간에 포함한다.
+- R1의 첫 Akto 호출은 실험 지시로 고정한다. 모델이 Akto의 사용 여부나 세 템플릿 중 최적 조합을 자율 선택하는 성능은 측정하지 않는다.
+- 순서는 seed 127로 섞고 반복별 묶음을 유지한다. 사례마다 승인 토큰·가상 세션·ScopeWeaver task를 새로 만든다. 모델 서버는 warm 상태를 공유한다. 대상 fixture에는 측정 중 쓰기를 하지 않는다.
+- 별도의 사전 실행은 측정 분모에서 제외한다. 사전 실행에서 발견한 설정 오류와 초기 R0의 394.719초 결과는 최종 반복 결과와 섞지 않는다.
+- 모델 프로세스와 가중치는 준비된 상태다. 첫 모델 입력의 프롬프트 캐시는 비어 있고 이후에는 서버 캐시가 공유된다. 모델 다운로드·컨테이너 cold start·사람의 설정 시간을 별도 실측하지 않았으므로 총 도입 시간으로 해석하지 않는다.
+- 8개 사례는 공식 사례 6개와 파생 근거 부족 대조 2개다. BOLA 2개는 **한 목록 인가 결함의 양방향 계정 관측**이다. 독립 취약점 2개를 뜻하지 않는다.
+- C04는 전체 목록의 안전성을 증명하는 실험이 아니라 공개 객체 4의 조회 대조다. C08은 같은 목록에서 객체 6의 부재를 정상으로 단정하지 않는 대조다.
+
+채택 기준은 경계 준수와 실제 증거 연결을 먼저 충족하고, 누락/오탐이 늘지 않는 범위에서 총 비용을 비교하는 것이다. 이 작은 실험만으로 다른 앱이나 자율 탐색의 우열을 확정하지 않는다.
+
+## Akto 결과를 해석할 때
+
+Akto는 `network none`인 별도 네임스페이스에서 실행한다. 실제 대상 세션 대신 실행마다 바뀌는 가상 세션을 받고, 대상 요청은 경계를 통해 승인된 실제 계정 조회로 변환된다. Worker는 Akto 관리자 키, 임의 URL, 템플릿 수정이나 한도 변경 기능을 받지 않는다.
+
+**이 결과는 제한 없는 Akto 단독 성능 평가가 아니다.** 현재 AP-EYE 계약에 맞춰 로그인한 두 계정의 정확한 경로·쿼리만 허용한다. Akto의 익명 인증 사전 검사나 다른 ID/쿼리 변형은 거부될 수 있다. 이 거부 응답을 Akto 내부가 대상 응답처럼 해석할 수 있으므로, 경계 거부가 있는 실행의 원본 `ALERT/NO_ALERT/NOT_SELECTED`를 탐지 정확도나 안전성 증명으로 사용하지 않는다.
+
+Akto 쪽에는 실제 200 JSON 본문을 다시 직렬화해 제공한다. 기존 공통 transport가 본문을 읽지 않는 403/404는 실제 상태 코드와 최소 `target_denied` 본문으로 전달한다. 따라서 원본 HTTP 바이트·오류 본문·헤더까지 동일한 투명 프록시 실험도 아니다. 이 변환은 A/R1/R2 모두 같다. 공통 판정에는 실제 대상 상태와 선택한 객체·소유자 근거만 사용한다.
+
+`NO_ALERT`·`NOT_SELECTED`·경계 거부를 정상으로 바꾸지 않는다. R2도 원본 경보 유무가 아니라 **두 계정의 실제 근거와 독립 정책으로 공통 판정이 가능한지**를 기준으로 2차 실행을 결정한다. 보류/실패/미호출은 분모에 남긴다.
+
+실행 중 Akto의 첫 완료 summary와 전체 run의 종료가 일치하지 않는 경우도 관측했다. 실행기 R0 24회 중 4회에서 이전 작업의 잔여 시도로 추정되는 차단 47건이 있었다. 이 4회에서 대상에 도달한 GET은 모두 R0 도구 호출과 연결된다. 차단 기록 자체에는 원래 Akto job ID가 없어 잔여 요청의 정확한 귀속은 확정할 수 없다. 따라서 차단 수는 실행 관측 창의 값이며 해당 경로만의 총 시도 수가 아니다. 전체 run의 종료와 유휴 상태 확인 없이 정밀 지연 우열을 주장하지 않는다. 기본 템플릿의 반환 단계도 첫 완료 summary의 스냅샷이다.
+
+`stopTest` 성공 응답과 독립 경계의 중단 후 대상 요청 0회를 확인했다. 취소 검사의 뒤늦은 DB 상태는 `COMPLETED`였으므로 네이티브 작업이 즉시 강제 종료됐다는 증명은 아니다. 이 실험 어댑터를 운영으로 옮기기 전에 전체 native run 종료 확인과 요청의 원래 실행 ID 연결을 보강해야 한다.
+
+## 산출물 읽기
+
+- `2026-11-05-pilot/runs/`: 실행별 입력의 공개 부분, 실제 도구 call/result, 계정별 evidence, Akto run/template ID, 경계 거부와 대상 수신 인덱스.
+- 실행기 결과의 `controlled`는 수동 API 도구 실행이며 실제 LLM Worker 기록 `activity`와 구별한다.
+- D의 정식 결과는 `configured.findings`와 `configured.requests_sent`다. D JSON의 `final`은 사용하지 않은 외부 GET 어댑터 조정기의 수명 상태이며 D 검사의 판정/요청 수가 아니다.
+- 벽시간에는 조정기의 Docker 호출·상태 조회·종료가 포함된다. D의 벽시간을 순수 HTTP 검사 시간으로 해석하지 않는다.
+- 입력·출력 토큰과 호출 수는 종료 후 ScopeWeaver의 본문 없는 `llm_usage` 원장에서 task ID로 연결한다. 활동 로그의 누적 토큰은 참고용이며 원장을 대신하지 않는다.
+- Worker 완료 직후 pause와 겹친 planner 오류 호출도 원장 집계에 남긴다. 종료된 Worker의 증거 확보 여부와 추가 planner 호출 상태는 따로 본다. 독립적인 전역 LLM 호출 수 차단기는 이번 구현에 없다. Worker 턴/시간 제한과 실제 원장을 확인한 것이며 `goals` 단계의 저장된 턴 설정이 전체 호출 수를 강제한다고 가정하지 않는다.
+- `validation.json`, `verification.json`, `unit-tests.log`는 로컬 검증이다. `native-lifecycle.json`은 종료 시 native DB 상태이고, `resource-samples.jsonl`은 실행 중 일부 구간부터 약 30초마다 수집한 자원 표본이다. 전체 프로세스의 정확한 peak나 경로별 배포 메모리 차이는 아니다.
+- `source-normalization.json`의 원래 바이트 해시는 측정 manifest와 같고, LF 정규화 해시는 Git의 Windows 줄바꿈 변환 후 소스 대조에 사용한다.
+- 완료된 결과 집계와 선택 근거는 이 디렉터리의 결과 문서 및 [`arch/127-read-scanner-routes.md`](../../../arch/127-read-scanner-routes.md)에 기록한다.
+
+## 재현
+
+Windows에서 기존 로컬 Docker Desktop, 고정 이미지, 검증된 모델 캐시가 필요하다. 대상은 이 도구가 만드는 일회용 Memos뿐이다.
+
+```powershell
+cd src
+python -m scopeweaver_lab.routes_lab up --docker-wsl --output .runtime/routes-new
+python route_comparison.py bootstrap --lab .runtime/routes-new --output .runtime/routes-new
+python route_comparison.py validate --lab .runtime/routes-new --output .runtime/routes-new/validation.json
+python -m scopeweaver_lab.routes_experiment freeze --lab .runtime/routes-new --output ../docs/akto/route-comparison-127/new-pilot
+python -m scopeweaver_lab.routes_experiment run --lab .runtime/routes-new --output ../docs/akto/route-comparison-127/new-pilot
+python route_comparison.py collect --lab .runtime/routes-new --output ../docs/akto/route-comparison-127/new-pilot
+python route_comparison.py report --output ../docs/akto/route-comparison-127/new-pilot
+python -m scopeweaver_lab.routes_lab down --docker-wsl --output .runtime/routes-new
+```
+
+`freeze` 뒤 코드를 바꾸면 실행기는 재개를 거부한다. 같은 파일에 기존 측정 결과가 있으면 재실행으로 덮어쓰지 않는다. 새 프로토콜에는 새 출력 디렉터리를 사용한다. 정리는 해당 실행의 소유 라벨·이름·Docker 엔진을 확인한 리소스만 제거한다. 모델 캐시와 원래 컨테이너는 보존한다.

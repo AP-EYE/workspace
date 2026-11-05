@@ -1,0 +1,108 @@
+{
+  "run_id": "bb46d06ed2ea21dd40ede449",
+  "case_id": "C08",
+  "route": "D",
+  "repeat": 3,
+  "mode": "executor",
+  "worker_started": false,
+  "worker_completed": false,
+  "configured": {
+    "api_id": "GET /api/memo",
+    "target": "memos-090-local",
+    "authorized_scope": "대상: http://127.0.0.1:5231; 허용 API: GET /api/memo; 계정: bob, alice; 한도: GET 최대 12회, 900초",
+    "scope_lines": [
+      "대상: http://127.0.0.1:5231",
+      "허용 API: GET /api/memo",
+      "계정: bob, alice",
+      "한도: GET 최대 12회, 900초"
+    ],
+    "requests_sent": 2,
+    "engine": "deterministic evidence check; no LLM was invoked",
+    "findings": [
+      {
+        "api_id": "GET /api/memo",
+        "api_key": "read",
+        "path": "/api/memo?creatorId=2",
+        "record_id": 6,
+        "reason": "요청 또는 응답 해석 실패로 접근 근거가 충분하지 않음",
+        "access_policy": {
+          "owner": "2",
+          "visibility": "private",
+          "allowed_readers": [
+            "2"
+          ]
+        },
+        "verdict": "보류",
+        "evidence": [
+          {
+            "account": "bob",
+            "status": 200,
+            "record_id": null,
+            "owner": null,
+            "error": "object_missing"
+          },
+          {
+            "account": "alice",
+            "status": 200,
+            "record_id": null,
+            "owner": null,
+            "error": "object_missing"
+          }
+        ]
+      }
+    ],
+    "execution": {
+      "evidence_version": 1,
+      "scanner": "configured",
+      "adapter_version": null,
+      "llm_used": false
+    }
+  },
+  "final": {
+    "run_id": "bb46d06ed2ea21dd40ede449",
+    "case_id": "C08",
+    "route": "D",
+    "snapshot": {
+      "status": "completed",
+      "stop_reason": null,
+      "requests_sent": 0
+    },
+    "elapsed_seconds": 2.838,
+    "events": [],
+    "denials": [],
+    "akto": null,
+    "akto_calls": 0,
+    "akto_run_id": null,
+    "target_indexes": [
+      177,
+      178
+    ],
+    "verdict": "보류",
+    "reason": "계정 대조 근거 부족",
+    "pair_complete": false,
+    "akto_stop": "not_started"
+  },
+  "activity": [],
+  "elapsed_seconds": 4.672,
+  "verdict": "보류",
+  "requests": 2,
+  "pair_complete": true,
+  "usage": {
+    "input_tokens": 0,
+    "output_tokens": 0
+  },
+  "tool_calls": {
+    "ap_eye_get_read": 0,
+    "ap_eye_akto_check": 0
+  },
+  "target_receipts": [
+    {
+      "method": "GET",
+      "path": "/api/memo?creatorId=2"
+    },
+    {
+      "method": "GET",
+      "path": "/api/memo?creatorId=2"
+    }
+  ]
+}

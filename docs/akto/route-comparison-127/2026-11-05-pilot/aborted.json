@@ -1,0 +1,39 @@
+{
+  "aborted_at": "2026-11-05T08:59:01.439929+00:00",
+  "completed_runs": 124,
+  "planned_runs": 132,
+  "reason": "A planner LLM call attributed to paused task 1 completed during task 4 (538129 ms). Native first-summary completion also did not guarantee job quiescence. Warm shared services violate intended independent-run timing. Preserve this as diagnostic data and replace the timing comparison with fresh per-run services.",
+  "interrupted_task_id": "5",
+  "interrupted_activity": [
+    {
+      "seq": 72,
+      "worker": "planner",
+      "kind": "round",
+      "is_error": false,
+      "ts": "2026-11-05T08:57:04Z"
+    }
+  ],
+  "interrupted_final": {
+    "run_id": "65c5429cf348c4cb994902b1",
+    "case_id": "C05",
+    "route": "R1",
+    "snapshot": {
+      "status": "completed",
+      "stop_reason": null,
+      "requests_sent": 0
+    },
+    "elapsed_seconds": 113.101,
+    "events": [],
+    "denials": [],
+    "akto": null,
+    "akto_calls": 0,
+    "akto_run_id": null,
+    "target_indexes": [],
+    "verdict": "보류",
+    "reason": "계정 대조 근거 부족",
+    "pair_complete": false,
+    "akto_stop": "not_started"
+  },
+  "usage_ledger_is_partial": true,
+  "not_a_confirmatory_latency_comparison": true
+}
