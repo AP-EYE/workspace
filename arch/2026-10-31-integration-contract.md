@@ -1,8 +1,8 @@
 # 모듈 연결 계약과 공통 테스트 대상 (#98)
 
-심재훈 작성, 2026-10-31. 상태: **연결 계약 초안, 담당자 검토 전**.
+심재훈 작성, 2026-10-31. 상태: **연결 계약 초안, 담당자 검토 반영 중(2026-11-05)**. 양유상·임성빈·곽민경 리뷰를 반영했다.
 
-기준 코드는 `develop`이다. 운영 화면과 지속 Memos 테스트 환경은 아직 병합되지 않은 [PR #102](https://github.com/AP-EYE/workspace/pull/102) 코드를 따로 확인했다. 아래에서 **현재**는 해당 코드에 있는 형식이고, **제안**은 #94~#100에서 구현·합의할 계약이다. 이 문서만으로 자동 분석이나 LLM 연결이 완료되지는 않는다.
+기준 코드는 `develop`이다. 운영 화면과 지속 Memos 테스트 환경은 [PR #102](https://github.com/AP-EYE/workspace/pull/102)로 11/2에 `develop`에 병합됐다. 아래에서 **현재**는 `develop`에 있는 형식이고, **제안**은 #94~#100에서 구현·합의할 계약이다. 이 문서만으로 자동 분석이나 LLM 연결이 완료되지는 않는다.
 
 ## 1. 누가 무엇을 주고받는가
 
@@ -10,31 +10,31 @@
 |---|---|---|---|
 | 게이트웨이 → 수집기 | JSONL의 `time, method, path, status`, 선택 `host, request_id, request.headers` | `source, request_id, time, host, method, path, query, status, actor, duration_ms, request, response`; 별도 `received, parsed, failed, failures` 집계 | 심재훈, 현재 `collector/gateway.py` |
 | 수집기 → 인벤토리 | 수집 이벤트와 OpenAPI 경로 템플릿 | `api_id, host, method, path, sources, first_seen, last_seen, status`; `spec_only/traffic_only/both` 대조와 변경 이력 | 심재훈, 현재 `inventory/` |
-| 수집기 → 분석 입력 | 시각·메서드·경로·가명 요청자·HTTP 상태, 명세 템플릿 | 이벤트는 `timestamp, api_id, actor, record_id, status`만 전달. API·요청자별 `normal_starts, observed_start`와 규칙 스냅샷을 별도로 전달 | 임성빈 #97, 운영 화면의 수동 변환만 현재 PR #102에 있음 |
+| 수집기 → 분석 입력 | 시각·메서드·경로·가명 요청자·HTTP 상태, 명세 템플릿 | 이벤트는 `timestamp, api_id, actor, record_id, status`만 전달. API·요청자별 `normal_starts, observed_start`와 규칙 스냅샷을 별도로 전달 | 임성빈 #97, 운영 화면의 수동 변환만 현재 `develop`(#102)에 있음 |
 | 구간 → 규칙 분석기 | `input_kind=http-events-v1`, `api_id, actor, events, normal_starts, observed_start` | `run_replay()`의 `status, alert, reason, signals, observed, normal_request_counts`와 API·요청자·시작 시각·구간 길이 | 임성빈, 분석 함수 현재 구현, 자동 호출·저장은 #97 |
 | 규칙 분석 → 저장·화면 | 위 결과와 입력·규칙·정상 기준의 식별 정보 | 3.의 평가 레코드. `alert=true` 의심 구간뿐 아니라 평가 불가도 저장 | 임성빈 #97 → 심재훈 #99, 제안 |
 | 의심 구간 → LLM | 평가 ID, 규칙별 관측값·기준값, 의심 사유 | 4.의 설명 레코드. BOLA 판정은 포함하지 않음 | 곽민경 #95 → 심재훈 #99, 제안 |
 | 운영자 승인 → 검사 | `TargetConfig`, 서버 측 승인·실행 한도, 인증 환경변수 참조 | 같은 실행의 모든 요청을 `ScanBoundary.read()`로 전송 | 양유상 #94/#104, 현재 설정 기반 `scan_target()` 재사용 |
-| 검사 → 근거·판정 | 계정별 응답에서 확인한 객체 ID·소유자와 별도 접근 정책 | `findings[].api_id, api_key, path, record_id, evidence, access_policy, verdict, reason`; `evidence`는 5. 참고 | 양유상 #103, 공통 추출 전 형식은 현재 `scan.py`; 판정 사례 검증은 곽민경 #96 |
-| 결과 → 운영 화면 | 평가·설명·검사 레코드와 각각의 ID | API·근거·실행 상태·조치 상태를 분리해서 표시 | 심재훈 #99; 수동 평가·검사 조회와 조치 변경은 PR #102에 있음 |
+| 검사 → 근거·판정 | 계정별 응답에서 확인한 객체 ID·소유자와 별도 접근 정책 | `findings[].api_id, api_key, path, record_id, evidence, access_policy, verdict, reason`; `evidence`는 5. 참고 | 양유상 #103, 공통 추출은 `evidence.py`(#103, 병합됨); 판정 사례 검증은 곽민경 #96 |
+| 결과 → 운영 화면 | 평가·설명·검사 레코드와 각각의 ID | API·근거·실행 상태·조치 상태를 분리해서 표시 | 심재훈 #99; 수동 평가·검사 조회와 조치 변경은 `develop`(#102, 병합됨)에 있음 |
 
-현재 코드: [수집기](../src/ap_eye/collector/gateway.py), [인벤토리](../src/ap_eye/inventory/store.py), [분석기 계약](../src/ap_eye/analyzers/contract.py), [규칙 평가](../src/ap_eye/analyzers/behavior_rules.py), [검사](../src/ap_eye/scan.py), [판정](../src/ap_eye/verdict/read_bola.py). PR #102 참고: [운영 연결 코드](https://github.com/AP-EYE/workspace/blob/feature/101-ops-dashboard/src/ap_eye/ops/operations.py).
+현재 코드: [수집기](../src/ap_eye/collector/gateway.py), [인벤토리](../src/ap_eye/inventory/store.py), [분석기 계약](../src/ap_eye/analyzers/contract.py), [규칙 평가](../src/ap_eye/analyzers/behavior_rules.py), [검사](../src/ap_eye/scan.py), [판정](../src/ap_eye/verdict/read_bola.py). 운영 연결 코드(#102): [operations.py](../src/ap_eye/ops/operations.py).
 
 ## 2. API·요청자·시간을 연결하는 기준
 
 ### API
 
 - 기존 `api_id`는 바꾸지 않는다. 단일 대상은 `GET /api/memo/{id}`처럼 메서드와 정규화 경로를 사용한다. 인벤토리 `api_id(method, path, host)`는 호스트를 넘겼을 때 호스트까지 포함한다.
-- PR #102의 분석 입력과 현재 스캐너는 호스트 없는 ID를 쓴다. 호스트가 다른 같은 경로를 자동으로 합치지 않는다.
+- 운영 화면(#102)의 분석 입력과 현재 스캐너는 호스트 없는 ID를 쓴다. 호스트가 다른 같은 경로를 자동으로 합치지 않는다.
 - 제안 평가 레코드는 `target_id`와 `api_id`를 함께 사용한다. 공통 검사 대상의 `target_id`는 `memos-090-local`이다. 인벤토리에 연결할 때는 호스트·메서드·경로를 대조한 `inventory_api_id`를 별도로 둔다. 연결하지 못하면 `null`로 남기고 UI에 연결 불가를 표시한다. #99가 연결을 구현한다.
 - 쿼리 값은 분석 입력에 넣지 않는다. 스캐너의 고정 쿼리는 승인 설정의 일부다. 같은 경로라도 검사 목적이 다른 `private-list`, `detail`, `unknown-policy`는 기존 `api_key`로 구분한다.
 
 ### 요청자와 객체
 
-- 공통 대상 게이트웨이는 PR #102의 메타데이터 템플릿을 사용한다. `AP_EYE_LOG_KEY`로 인증 헤더 또는 쿠키의 HMAC 지문을 만들고, 수집기는 인증 헤더 지문을 우선 선택한다. 키나 인증값이 없으면 이 템플릿은 `actor=null`을 남긴다.
-- 현재 `develop`의 내장 게이트웨이는 HMAC 앞 16자리, 키가 없을 때 `***`를 쓰는 다른 규격이다. PR #102 템플릿은 앞 24자리·인증값 없을 때 `null`을 쓴다. 두 규격의 출처·기준 구간을 섞지 않으며, PR 병합 전에는 기존 게이트웨이가 새 템플릿으로 바뀌었다고 안내하지 않는다.
-- 분석용 `actor`는 PR #102와 맞춰 수집된 지문 문자열을 UTF-8 SHA-256으로 변환한 소문자 16진수 앞 24자리로 정한다. #97의 공통 변환부에서 한 번만 변환하고 #99는 다시 해시하지 않는다. 아직 이 공통 변환부는 없다.
-- 인증값 없음, 마스킹 표식 `***`, 출처가 불명확한 지문을 동일 사용자로 묶지 않는다. 사용자별 평가에서 제외하고 이유·건수를 남긴다. PR #102는 `actor` 없음만 제외하므로 표식 검증은 #97에서 보완한다.
+- 공통 대상 게이트웨이는 대상 앱용 메타데이터 템플릿(`src/ap_eye/gateway/metadata.js`, #102)을 사용한다. `AP_EYE_LOG_KEY`로 인증 헤더 또는 쿠키의 HMAC 지문을 만들고, 수집기는 인증 헤더 지문을 우선 선택한다. 키나 인증값이 없으면 이 템플릿은 `actor=null`을 남긴다.
+- `develop`에는 두 규격이 함께 있다. 내장 게이트웨이(`src/ap_eye/gateway/log.js`)는 HMAC 앞 16자리, 키가 없을 때 `***`를 쓴다. 대상 앱용 템플릿(`metadata.js`)은 앞 24자리·인증값 없을 때 `null`을 쓴다. 두 규격의 출처·기준 구간을 섞지 않으며, 기존 내장 게이트웨이가 새 템플릿으로 바뀌었다고 안내하지 않는다.
+- 분석용 `actor`는 운영 화면(#102)과 맞춰 수집된 지문 문자열을 UTF-8 SHA-256으로 변환한 소문자 16진수 앞 24자리로 정한다. #97의 공통 변환부에서 한 번만 변환하고 #99는 다시 해시하지 않는다. 아직 이 공통 변환부는 없다.
+- 인증값 없음, 마스킹 표식 `***`, 출처가 불명확한 지문을 동일 사용자로 묶지 않는다. 사용자별 평가에서 제외하고 이유·건수를 남긴다. 운영 화면(#102)은 `actor` 없음만 제외하므로 표식 검증은 #97에서 보완한다.
 - 지문은 실제 사용자 신원을 증명하지 않는다. 키 변경·세션 쿠키 갱신으로 지문이 바뀔 수 있다. 같은 `source_id` 안에서만 기준 구간을 공유하고 키 교체 시 새 출처 식별자를 사용한다.
 - 분석의 가명 `actor`와 검사의 `account/principal`은 별개다. 운영자가 검증한 매핑 없이 이름이 같다는 이유로 연결하지 않는다.
 - 객체 자리 하나가 명확한 경로만 `record_id`를 추출한다. 여러 자리이거나 불명확하면 `null`로 남긴다. 목록 GET에서 응답 본문을 읽어 객체 ID를 채우는 기능은 현재 트래픽 경로에 없다.
@@ -64,19 +64,23 @@
 
 digest는 해당 JSON을 키 순서 정렬, UTF-8, 불필요한 공백 없이 직렬화한 SHA-256 전체 64자리다. 비유한 수는 거부한다. 시각은 먼저 UTC로 통일하고, 정상 시작 목록은 정렬한다. 평가 이벤트는 `timestamp, api_id, actor, record_id, status`를 담은 각각의 정규 JSON 문자열 순으로 정렬하며 중복 이벤트 자체를 제거하지 않는다. 문자열·정수·null ID를 직접 섞어 비교하지 않고 원래 자료형은 보존한다. 규칙은 실제 적용한 전체 스냅샷, 기준은 `normal_starts`와 지정된 구간의 입력을 포함한다. 같은 의미의 순서 변경으로 다른 평가가 생기지 않도록 #97에서 검증한다.
 
-현재 PR #102는 `ops_records(kind='analysis')`에 `{result, batch_id, state}`와 `environment`, `source_name`을 저장하며 재생마다 새 ID를 만든다. `real_analyses()`는 확인된 트래픽 배치와 조인하므로 `batch_id=null`인 자동 결과를 그대로 넣으면 화면에서 빠진다. #99는 #97 저장 모듈을 읽는 연결부를 만들고 기존 수동 결과는 `origin=manual_replay`로 호환한다. 새 레코드의 조치 변경도 `analyst` 이상, 서버 권한 검사·감사 이력을 유지한다.
+현재 `develop`의 운영 화면(#102)은 `ops_records(kind='analysis')`에 `{result, batch_id, state}`와 `environment`, `source_name`을 저장하며 재생마다 새 ID를 만든다. `real_analyses()`는 확인된 트래픽 배치와 조인하므로 `batch_id=null`인 자동 결과를 그대로 넣으면 화면에서 빠진다. #99는 #97 저장 모듈을 읽는 연결부를 만들고 기존 수동 결과는 `origin=manual_replay`로 호환한다. 새 레코드의 조치 변경도 `analyst` 이상, 서버 권한 검사·감사 이력을 유지한다.
 
 ## 4. LLM은 평가를 설명하고 검사 승인을 대신하지 않는다
 
 제안 입력은 `analysis_id`와 허용 목록으로 고른 `signals`의 관측값·기준값, 고정된 의심 사유다. 원본 이벤트·가명 요청자·객체 ID·요청 경로·쿼리·헤더·본문·인증값은 기본 전송 범위에 넣지 않는다. 외부 모델 사용과 전송 범위는 운영자 설정으로 명시한다. #95는 전체 평가 레코드를 그대로 모델에 넘기지 않는다.
 
-제안 출력은 `analysis_id, status, explanation, suggested_checks, error_code, model, model_version, transfer_policy, created_at`이다. `status`는 `ok/unavailable/error`, 성공 시 설명은 문자열, 추가 확인 항목은 문자열 목록, `error_code`는 `null`로 한다. `unavailable/error`에서는 `explanation=null, suggested_checks=[]`와 고정 오류 코드를 남긴다. 모델 이름·버전을 알 수 없으면 `unknown`으로 기록한다. 실제 모델·설정·저장 구현은 #95에서 결정한다.
+제안 출력은 `analysis_id, status, explanation, suggested_checks, error_code, model, model_version, transfer_policy, created_at`이다. `status`는 `ok/unavailable/error/skipped`다. 성공(`ok`) 시 설명은 문자열, 추가 확인 항목은 문자열 목록, `error_code`는 `null`로 한다. `unavailable/error`에서는 `explanation=null, suggested_checks=[]`와 고정 오류 코드를 남긴다. 모델 이름·버전을 알 수 없으면 `unknown`으로 기록한다. 실제 모델·설정·저장 구현은 #95에서 결정한다.
+
+- **`skipped`:** 연결부가 모델을 호출하지 않은 상태다. 모델 장애도, 정상·보류·BOLA 판정도 아니다. `explanation=null, suggested_checks=[]`로 두고, 생략 사유를 `error_code`에 남긴다. 사유는 연결된 1차 평가와 대조할 수 있어야 한다. 호출부(#99)는 1차 평가가 성공하고 의심 알림이 있는 구간만 모델에 넘기고, 연결부의 방어적 `skipped` 처리도 유지한다.
+- **`error_code`:** 고정 코드 목록은 모델 연결부가 정해 [`src/README.md`의 "모델 연결부"](../src/README.md)에 기록한다. 이 계약은 그 목록을 참조한다. 화면(#99)은 같은 목록을 쓰고, 목록에 없는 코드도 안전하게 표시해야 한다.
+- **`created_at`:** 연결부가 결과를 만든 UTC 시각이다. 저장 시각이 필요하면 저장 메타데이터에 별도 필드로 둬 두 의미를 섞지 않는다.
 
 연결키는 위 평가의 `id`인 `analysis_id` 하나다. 모델 연결 실패·시간 초과는 분석 불가로 표시하고 1차 결과·검사 실행을 막지 않는다. 정상·보류·BOLA를 반환 필드로 받지 않으며, 설명이나 추가 확인 항목이 API 요청을 자동 실행하지 않는다. 검사 설정·승인은 기존 경로를 별도로 거친다.
 
 ## 5. 계정별 검사 근거와 상태
 
-현재 `scan_target(config, approved=True, environ=...)`는 `target, findings, authorized_scope, scope_lines, requests_sent, engine` 등을 반환한다. 각 `evidence`는 아래 형식을 유지한다. #103은 기존 함수를 공통으로 추출하되 이 형식의 호환성을 보존한다.
+현재 `scan_target(config, approved=True, environ=...)`는 `target, findings, authorized_scope, scope_lines, requests_sent, engine` 등을 반환한다. 각 `evidence`는 아래 형식을 유지한다. #103(PR #110, 병합됨)은 기존 함수를 `ap_eye/evidence.py`로 추출했고 이 형식의 호환성을 보존한다. 바깥 JSON에는 `execution`(`evidence_version, scanner, adapter_version, llm_used`)이 추가됐다.
 
 ```json
 {"account":"bob","status":200,"record_id":6,"owner":"2","error":null}
@@ -84,7 +88,7 @@ digest는 해당 JSON을 키 순서 정렬, UTF-8, 불필요한 공백 없이 �
 
 `findings[].record_id`는 요청한 객체, `evidence[].record_id`는 응답에서 실제 확인한 객체다. 확인된 ID는 문자열 또는 정수이며, `null`·불리언·실수는 일치하는 ID로 취급하지 않는다. 객체를 확인하지 못한 근거의 `record_id, owner`는 `null`을 허용한다. 응답을 저장할 때 원래 ID 자료형은 보존하고 비교는 기존 `targets.identifier()`로 문자열로 정규화한다. 확인된 `owner`는 문자열로 정규화한 응답 소유자다. 운영자가 별도로 입력한 `access_policy`와 일치해야 판정에 사용한다. 응답 전문이나 인증값은 근거 형식에 추가하지 않는다.
 
-ARTEX 어댑터는 #104/#106에서 같은 근거를 반환하되 경계·승인·한도를 공유한다. 요청마다 경계를 새로 만들지 않는다. `engine`과 어댑터 버전 등 실행 출처는 바깥 실행 기록에 남긴다. 상세 출처 필드는 #103에서 확정한다. ARTEX가 준비되지 않으면 현재 설정 기반 검사로 통합하되 ARTEX 연동 성공으로 표시하지 않는다.
+ARTEX 어댑터는 #104/#106(병합됨)에서 같은 근거를 반환하되 경계·승인·한도를 공유한다. 요청마다 경계를 새로 만들지 않는다. `engine`과 어댑터 버전 등 실행 출처는 바깥 실행 기록의 `execution`에 남긴다(#103). ARTEX가 준비되지 않으면 현재 설정 기반 검사로 통합하되 ARTEX 연동 성공으로 표시하지 않는다.
 
 현재 `engine`은 `deterministic evidence check; no LLM was invoked`라는 고정 설명이다. ARTEX 경로는 이 문장을 재사용하지 않고 실제 실행 출처·모델 사용 여부를 별도로 남긴다. 기계 판독용 식별자로 이 설명 문장을 비교하지 않는다.
 
@@ -92,10 +96,10 @@ ARTEX 어댑터는 #104/#106에서 같은 근거를 반환하되 경계·승인�
 |---|---|
 | 규칙 평가 | `ok/insufficient_baseline/insufficient_data/disabled`. 평가 불가·비활성은 `alert=null` |
 | 플랫폼 분석기 계약 | `ok/unavailable/error`; 자료 부족은 `unavailable`, `anomalous=null`. 내부 규칙 상태·사유를 보존 |
-| 검사 실행 | PR #102의 `running/completed/failed`. 실행 실패·미실행을 정상 판정으로 채우지 않음 |
+| 검사 실행 | 운영 화면(#102)의 `running/completed/failed`. 실행 실패·미실행을 정상 판정으로 채우지 않음 |
 | 계정별 요청 | 대상 HTTP 상태와 `error`를 구분. 어댑터 실패·경계 거부는 대상 403으로 꾸미지 않음 |
 | BOLA 판정 | 정상·보류·BOLA. 정책 불명·객체 불일치·해석 실패는 보류 |
-| LLM 설명 | `ok/unavailable/error`; 검사 판정을 수정하지 않음 |
+| LLM 설명 | `ok/unavailable/error/skipped`; `skipped`는 모델을 호출하지 않았다는 뜻이며 모델 장애나 정상·BOLA 판정이 아님. 검사 판정을 수정하지 않음 |
 | 담당자 조치 | `open/reviewing/resolved`; 판정이나 분석 상태와 독립 |
 
 대상 403/404 자체는 취약점도 정상 판정도 확정하지 않는다. **현재 판정기에서는 정책을 확인하고 소유자 계정의 동일 객체 조회가 성공한 뒤 다른 계정이 403/404로 차단되면 정상이다.** 목록에서 객체를 못 찾은 경우는 차단 증거로 간주하지 않고 보류한다. 통신 오류나 경계 거부를 실제 차단 응답과 섞지 않는다.
@@ -109,7 +113,7 @@ ARTEX 어댑터는 #104/#106에서 같은 근거를 반환하되 경계·승인�
 | `bob` | `bobby` | `2` | `AP_EYE_MEMOS_BOB_COOKIE` | `AP_EYE_TARGET_MEMOS_BOB_COOKIE` |
 | `alice` | `alice` | `1` | `AP_EYE_MEMOS_ALICE_COOKIE` | `AP_EYE_TARGET_MEMOS_ALICE_COOKIE` |
 
-이 계정은 AP-EYE의 admin/analyst/viewer와 다르다. 쿠키는 서버 프로세스 환경변수로만 전달한다. 공통 운영 연결은 `AP_EYE_TARGET_` 이름을 기준으로 한다. 기존 CLI 예제와 일회용 검증 스크립트는 왼쪽 이름을 쓴다. PR #102의 지속 환경은 오른쪽 이름을 이미 쓴다. 이 문서는 기존 예제 파일을 바꾸지 않는다.
+이 계정은 AP-EYE의 admin/analyst/viewer와 다르다. 쿠키는 서버 프로세스 환경변수로만 전달한다. 공통 운영 연결은 `AP_EYE_TARGET_` 이름을 기준으로 한다. 기존 CLI 예제와 일회용 검증 스크립트는 왼쪽 이름을 쓴다. #102의 지속 환경은 오른쪽 이름을 이미 쓴다. 이 문서는 기존 예제 파일을 바꾸지 않는다.
 
 각 계정은 PUBLIC·PROTECTED·PRIVATE 메모를 하나씩 만든다. 새 DB에서 bob의 객체는 각각 4·5·6이며 소유자는 `2`다. PROTECTED는 이 시험 정책에서 두 로그인 계정 모두 허용하는 `shared`로 명시한다.
 
@@ -152,7 +156,7 @@ Set-Location platform_demo
 - 기존 분석 계약·규칙·설정 검사·판정 테스트 **57개 통과**. `src`에서 `python -m unittest ap_eye.tests.test_analyzers ap_eye.tests.test_default_analyzer ap_eye.tests.test_behavior_rules ap_eye.tests.test_configured_scan ap_eye.tests.test_verdict -q`로 확인했다.
 - 근거 파일은 로컬 `src/.runtime/integration98/memos/validation.json`, `report.json`, `report.md`, 비밀값 없는 `target.json`에 생성된다. `.runtime`은 Git 제외 대상이다.
 
-스크립트는 자신이 만든 컨테이너를 끝에 정지·삭제한다. 출력 `target.json`의 포트와 쿠키는 종료 후 재사용할 수 없으며, 서버가 계속 켜져 있는 것으로 안내하지 않는다. 팀원은 같은 스크립트를 각자 실행한다. 화면에서 계속 켜 두고 검사하는 환경은 PR #102의 [Memos 지속 테스트 환경](https://github.com/AP-EYE/workspace/blob/feature/101-ops-dashboard/src/memos-test-target.md)을 쓴다. 같은 계정·사례(정상 3·BOLA 1·보류 1)를 확인했고, 병합 전이다. 전체 시연 검증은 #100에서 한다. 이 문서는 탐지율·오경보율이나 전체 통합 성공을 주장하지 않는다.
+스크립트는 자신이 만든 컨테이너를 끝에 정지·삭제한다. 출력 `target.json`의 포트와 쿠키는 종료 후 재사용할 수 없으며, 서버가 계속 켜져 있는 것으로 안내하지 않는다. 팀원은 같은 스크립트를 각자 실행한다. 화면에서 계속 켜 두고 검사하는 환경은 #102의 [Memos 지속 테스트 환경](../src/memos-test-target.md)을 쓴다. 같은 계정·사례(정상 3·BOLA 1·보류 1)를 확인했고, 11/2에 병합됐다. 전체 시연 검증은 #100에서 한다. 이 문서는 탐지율·오경보율이나 전체 통합 성공을 주장하지 않는다.
 
 ## 7. 형식 변경과 팀 공유
 
