@@ -431,6 +431,8 @@ python -m ap_eye.ops.local                          # 운영 화면: http://127.
 - 트래픽 분석(`/traffic`)은 요청 추이, 수동 반영/설정된 자동 수집의 구간 평가 결과·근거·조치 상태를 조회한다. API·결과별로 거를 수 있다. 명세·로그 입력은 인벤토리로, 규칙 설정은 트래픽 규칙으로 모았다. 수동 재생은 API에서 별도로 수행할 수 있다. 자동 수집이 실행 중이 아니면 화면에 이를 명시한다. 대시보드도 수동 검증 건수를 실시간 알림으로 표시하지 않는다
 ### 수집 구간 평가 저장 형식 (#97)
 
+로컬 로그의 최근 5,000줄·2MB 제한으로 첫 구간이 잘리면 그 구간의 기존 결과와 조치 상태를 보존한다. 같은 출처의 이전 입력과 현재 입력을 요청별 건수까지 비교해 누락된 근거가 있는 구간의 경계를 유지한다. 경계 이후 온전히 남은 구간은 정상 기준 저장·규칙 재보정·동일 구간의 요청 추가 후 재평가할 수 있다. 이 보존 경계는 수집 완료를 증명하는 워터마크가 아니다.
+
 `POST /api/analyzers/baseline`은 현재 입력 배치에서 선택한 가명 사용자·API의 과거 정상 구간을 `ops_records(kind='normal_baseline')`에 저장한다. 서버는 `complete_windows_confirmed: true`로 운영자가 해당 구간의 로그 누락이 없음을 직접 확인해야 저장한다. 이는 **운영자 확인 기록**이지 수집기의 기술적 완전성 증명이 아니다. `payload`에는 `environment`, 표시용 `source_name`, 서버가 정한 `source_id`, `api_id`, `actor`(가명 해시), `normal_starts`, `normal_windows`, `coverage_confirmed_by`, `latest_normal_end`, `duration_seconds`, `rules`(당시 적용본), `rules_revision`이 담긴다. 기존 기준 레코드 중 `source_id`가 없는 것은 재사용하지 않고 다시 선택해야 한다.
 
 게이트웨이 로그를 **수동으로 반영할 때** 사용자·API별 완료 시각 구간을 평가해 `ops_records(kind='analysis')`에 저장한다. `payload.origin='import_window'`로 수동 규칙 검증 결과와 구분하며 `environment`, 표시용 `source_name`, `source_id`, `api_id`, `actor`, `start`, `duration_seconds`, `batch_id`, `result`, `state`, `revised`, `rules_revision`, `rules_digest`, `baseline_digest`, `input_digest`가 있다. `result`에는 `status`(`ok`/`insufficient_baseline`/`insufficient_data` 등), `alert`(참/거짓/평가 유보 시 null), `reason`, 규칙별 관측값·기준값·일치 여부인 `signals`, 관측 `requests`·`distinct_ids`가 들어간다. 기준 미설정·규칙 버전 변경·불완전한 관측은 정상으로 확정하지 않는다. 완전한 로그 구간임을 검증할 수 있는 워터마크가 없어 `alert=false`도 수집 반영 경로에서는 `insufficient_data`로 유보한다. 이 결과는 이상 징후이지 BOLA 판정이 아니다.
