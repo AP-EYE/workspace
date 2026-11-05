@@ -537,6 +537,99 @@ class OpsIntegrationTests(unittest.TestCase):
             self.assertEqual(updated['payload']['state'], 'reviewing')
             self.assertTrue(updated['payload']['revised'])
 
+    def _assert_local_retention_preserves_alert(self, boundary):
+        from fastapi.testclient import TestClient
+        admin = self.login('root')
+        self.assertEqual(admin.post('/api/inputs/spec', json={'text': json.dumps(SPEC)}).status_code, 200)
+        overview = admin.get('/api/operations').json()
+        config = deepcopy(overview['rules'])
+        config['rules'] = {'requests_over_15': {
+            'enabled': True, 'alert': True,
+            'all': [{'metric': 'requests', 'op': 'gt', 'value': 15}]}}
+        applied = admin.post('/api/analyzers/rules/apply', json={
+            'config': config, 'rules_revision': overview['rules_revision']})
+        self.assertEqual(applied.status_code, 200, applied.text)
+        with tempfile.TemporaryDirectory() as folder:
+            log = Path(folder) / 'gateway.jsonl'
+            original = gateway_log()
+            if boundary == 'out_of_order':
+                lines = original.splitlines()
+                # A late 00:35 request is written between 00:40 requests. After
+                # retention it is the first line, not a safe time watermark.
+                late = json.loads(lines[50])
+                late['time'] = '2026-10-01T00:35:01Z'
+                lines.insert(50, json.dumps(late))
+                original = '\n'.join(lines)
+            log.write_bytes(original.encode('utf-8'))
+            with patch.dict(os.environ, {'AP_EYE_GATEWAY_LOG': str(log)}):
+                local = TestClient(create_app(DSN), base_url='http://127.0.0.1')
+            local.cookies.update(admin.cookies)
+            self.assertEqual(local.post('/api/inputs/gateway-local', json={}).status_code, 200)
+            batch = event_batch()
+            actor = local.get('/api/operations').json()['groups'][0]['actor']
+            selected = local.post('/api/analyzers/baseline', json={
+                'api_id': batch['api_id'], 'actor': actor, 'normal_starts': batch['normal_starts'],
+                'complete_windows_confirmed': True})
+            self.assertEqual(selected.status_code, 200, selected.text)
+            self.assertEqual(local.post('/api/inputs/gateway-local', json={}).status_code, 200)
+            alert = next(row for row in local.get('/api/operations').json()['analyses']
+                         if row['payload'].get('origin') == 'import_window'
+                         and row['payload']['result']['status'] == 'ok')
+            self.assertEqual((alert['payload']['result']['observed']['requests'],
+                              alert['payload']['result']['alert']), (20, True))
+            self.assertEqual(local.post('/api/results/' + alert['id'] + '/state',
+                                        json={'state': 'reviewing'}).status_code, 200)
+            later = {'time': '2026-10-01T00:45:00Z', 'method': 'GET',
+                     'path': '/api/records/later', 'status': 200,
+                     'request': {'headers': {'authorization': 'source-fingerprint'}}}
+            if boundary in ('lines', 'out_of_order'):
+                additional = '\n'.join([json.dumps(later)] * (4989 if boundary == 'out_of_order' else 4990))
+            else:
+                # Put the two-megabyte cut inside the 11th observed event.
+                original_lines = original.splitlines()
+                cut = len(('\n'.join(original_lines[:50]) + '\n').encode()) + 20
+                padded = {**later, 'query': 'x' * 19000}
+                prefix = '\n'.join([json.dumps(padded)] * 99) + '\n'
+                last = {**later, 'query': ''}
+                overhead = len((original + '\n' + prefix + json.dumps(last)).encode())
+                last['query'] = 'x' * (2_000_000 + cut - overhead)
+                additional = prefix + json.dumps(last)
+            with log.open('ab') as output:
+                output.write(('\n' + additional).encode('utf-8'))
+            if boundary in ('lines', 'out_of_order'):
+                self.assertEqual(len(log.read_text(encoding='utf-8').splitlines()), 5050)
+                self.assertLess(log.stat().st_size, 2_000_000)
+            else:
+                self.assertEqual(len(log.read_text(encoding='utf-8').splitlines()), 160)
+                self.assertEqual(log.stat().st_size, 2_000_000 + cut)
+            result = local.post('/api/inputs/gateway-local', json={})
+            self.assertEqual(result.status_code, 200, result.text)
+            self.assertEqual(result.json()['parsed'], 5000 if boundary in ('lines', 'out_of_order') else 109)
+            overview = local.get('/api/operations').json()
+            self.assertGreater(overview['input']['traffic']['payload']['min_valid_start'],
+                               batch['observed_start'])
+            later_results = [row for row in overview['analyses']
+                             if row['payload'].get('origin') == 'import_window'
+                             and row['payload']['batch_id'] == result.json()['id']]
+            self.assertEqual(len(later_results), 1)
+            self.assertEqual(later_results[0]['payload']['result']['observed']['requests'],
+                             4989 if boundary == 'out_of_order' else 4990 if boundary == 'lines' else 100)
+            stored = next(row for row in overview['analyses']
+                          if row['id'] == alert['id'])
+            self.assertEqual(stored['payload']['state'], 'reviewing')
+            self.assertEqual((stored['payload']['result']['observed']['requests'],
+                              stored['payload']['result']['status'],
+                              stored['payload']['result']['alert']), (20, 'ok', True))
+
+    def test_local_5000_line_retention_preserves_prior_alert(self):
+        self._assert_local_retention_preserves_alert('lines')
+
+    def test_local_2mb_retention_preserves_prior_alert(self):
+        self._assert_local_retention_preserves_alert('bytes')
+
+    def test_local_retention_with_out_of_order_timestamps_preserves_prior_alert(self):
+        self._assert_local_retention_preserves_alert('out_of_order')
+
     def test_rule_revision_replaces_prior_alert_with_undecided_result(self):
         admin, replay = self.prepare()
         self.assertEqual(admin.post('/api/analyzers/baseline', json={

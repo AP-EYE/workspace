@@ -7,7 +7,7 @@ import os
 import re
 import secrets
 import threading
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -255,7 +255,7 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
         source_id = 'upload:' + hashlib.sha256(body.text.encode('utf-8')).hexdigest()
         return import_gateway(body, user, conn, source_id)
 
-    def import_gateway(body: GatewayInput, user: dict, conn, source_id: str):
+    def import_gateway(body: GatewayInput, user: dict, conn, source_id: str, *, truncated_start: bool = False):
         if test_source and body.confirmed_real:
             raise HTTPException(400, "시험 출처를 운영 트래픽으로 바꿀 수 없습니다")
         if not test_source and (not body.confirmed_real or not body.source_name.strip()):
@@ -272,6 +272,19 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
                        "last_seen": max(event['time'] for event in events),
                        "chart_events": chart_events(conn, events),
                        "inventory_signature": inventory_signature(conn)}
+            if truncated_start:
+                # The first retained window may have lost earlier requests. Never
+                # replace its previous alert with an evaluation of the partial tail.
+                # Append order need not match event time: a late request at the cut
+                # can predate a previously evaluated window.
+                cutoff = datetime.fromisoformat(events[0]['time'].replace('Z', '+00:00'))
+                previous = conn.execute(
+                    "SELECT payload->>'last_seen' AS last_seen FROM ops_records "
+                    "WHERE kind='traffic' AND payload->>'source_id'=%s "
+                    "ORDER BY at DESC, id DESC LIMIT 1", (source_id,)).fetchone()
+                if previous:
+                    cutoff = max(cutoff, datetime.fromisoformat(previous['last_seen'].replace('Z', '+00:00')))
+                payload['min_valid_start'] = (cutoff + timedelta(microseconds=1)).isoformat()
             key = save(conn, "traffic", user, payload)
             rules, revision = rule_snapshot(conn)
             evaluations = evaluate_import(conn, key, {**payload, **context}, user['username'], rules, revision)
@@ -296,7 +309,8 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
             return import_gateway(GatewayInput(text=b'\n'.join(lines[-5000:]).decode('utf-8'), confirmed_real=not bool(test_source),
                                                source_name=os.environ.get('AP_EYE_TRAFFIC_SOURCE', '서버에 설정한 실제 API 로그')),
                                   user, conn, 'local:' + hashlib.sha256(
-                                      f'{gateway_path.resolve()}:{file_stat.st_dev}:{file_stat.st_ino}'.encode('utf-8')).hexdigest())
+                                      f'{gateway_path.resolve()}:{file_stat.st_dev}:{file_stat.st_ino}'.encode('utf-8')).hexdigest(),
+                                  truncated_start=size > 2_000_000 or len(lines) > 5000)
         except (OSError, UnicodeError, ValueError):
             raise HTTPException(400, "로컬 게이트웨이 로그를 읽을 수 없습니다. 게이트웨이와 로그 경로를 확인하세요") from None
 
