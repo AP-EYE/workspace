@@ -6,6 +6,7 @@ import hashlib
 import json
 import random
 import secrets
+import subprocess
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -13,6 +14,7 @@ from pathlib import Path
 from .lab import Docker, save, wait_for
 from .routes_cases import cases, configuration
 from .routes_lab import RoutesLab
+from . import routes_isolation as isolation
 
 
 def freeze(output, repetitions=3, lab=None):
@@ -20,6 +22,9 @@ def freeze(output, repetitions=3, lab=None):
         raise ValueError("Manifest already frozen")
     output.mkdir(parents=True, exist_ok=True)
     source = Path(__file__).resolve().parents[1]
+    if subprocess.check_output(["git", "status", "--porcelain", "--", "src"], cwd=source.parent).strip():
+        raise ValueError("Commit the experiment source before freezing its schedule")
+    implementation_commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=source.parent).decode().strip()
     schedule = []
     rng = random.Random(127)
     for repeat in range(1, repetitions + 1):
@@ -33,6 +38,9 @@ def freeze(output, repetitions=3, lab=None):
         rng.shuffle(block)
         schedule.extend(block)
     value = {"status": "FROZEN_BEFORE_MEASUREMENT", "frozen_at": datetime.now(timezone.utc).isoformat(),
+             "protocol": "fresh-inference-and-native-executor-v2",
+             "implementation_commit": implementation_commit,
+             "lifecycle": "Every Worker run uses a fresh process, PostgreSQL database and model process. Native executor is fresh per Akto run and removed before tool/prefeed return. Preparation and forced teardown are timed separately and included in total wall time.",
              "base_commit": "30af9f99c024bbe48dda82d61c64d266029c1fa3", "cases": cases(),
              "gold": dict(zip([c["case_id"] for c in cases()], ["정상"] * 4 + ["BOLA"] * 2 + ["보류"] * 2)),
              "repetitions": repetitions, "schedule_seed": 127, "schedule": schedule,
@@ -85,16 +93,35 @@ def one(lab, case, route, repeat, output, mode="worker"):
     run_id = secrets.token_hex(12)
     command = {"run_id": run_id, "case_id": case["case_id"], "case": {k: v for k, v in case.items() if k != "source_case"},
                "route": route, "repeat": repeat, "mode": mode, "approved": True, "caller_token": secrets.token_urlsafe(48),
-               "config": configuration(case)}
+               "config": configuration(case), "require_native_drain": True}
     started = time.monotonic()
-    lab.docker.write(lab.name("boundary"), "/runtime/route-command-" + run_id + ".json", json.dumps(command).encode())
-    wait_for(lambda: lab.docker.read(lab.name("boundary"), "/work/route-ready-" + run_id + ".json"), "Run approval")
     result = {"run_id": run_id, "case_id": case["case_id"], "route": route, "repeat": repeat, "mode": mode,
               "worker_started": False, "worker_completed": False}
+    try:
+        preparation = isolation.prepare(lab, run_id, route, mode)
+    except Exception as error:
+        # No approval command has been submitted, so this attempted run sent no
+        # target request. Keep startup failures in the frozen denominator.
+        for role in (("akto-testing", "worker", "model") if mode == "worker" else ("akto-testing",)):
+            isolation.remove_role(lab, role)
+        result.update(failure=type(error).__name__, failure_stage="preparation", verdict="보류", requests=0,
+                      pair_complete=False, elapsed_seconds=round(time.monotonic() - started, 3),
+                      target_receipts=[], activity=[], tool_calls={}, usage={"input_tokens": 0, "output_tokens": 0},
+                      final={"run_id": run_id, "case_id": case["case_id"], "route": route,
+                             "snapshot": {"status": "failed", "requests_sent": 0}, "verdict": "보류", "pair_complete": False,
+                             "target_indexes": [], "events": [], "denials": [], "akto": None})
+        output.mkdir(parents=True, exist_ok=True)
+        save(output / f"{mode}-{repeat}-{case['case_id']}-{route}.json", result)
+        print(json.dumps({k: result[k] for k in ("case_id", "route", "repeat", "failure", "failure_stage")}), flush=True)
+        return result
+    preparation["seconds"] = round(time.monotonic() - started, 3)
+    lab.docker.write(lab.name("boundary"), "/runtime/route-command-" + run_id + ".json", json.dumps(command).encode())
+    wait_for(lambda: lab.docker.read(lab.name("boundary"), "/work/route-ready-" + run_id + ".json"), "Run approval")
+    result["preparation"] = preparation
     activity = {"activity": []}
     try:
         if route in {"R2", "R2S", "A"}:
-            prefeed = wait_for(lambda: lab.docker.read(lab.name("boundary"), "/work/route-prefeed-" + run_id + ".json"), "Akto first stage", seconds=90)
+            prefeed = isolation.wait_phase(lab, run_id, "/work/route-prefeed-" + run_id + ".json", "Akto first stage")
             result["prefeed"] = prefeed
             command["prefeed"] = prefeed
         if route == "D":
@@ -102,11 +129,12 @@ def one(lab, case, route, repeat, output, mode="worker"):
         elif route in {"R0", "R1"} or route in {"R2", "R2S"} and result["prefeed"]["verdict"] == "보류":
             lab.docker.write(lab.name("worker"), "/runtime/route-worker-" + run_id + ".json", json.dumps(command).encode())
             if mode == "executor":
-                result["controlled"] = worker(lab, "controlled", run_id)
+                result["controlled"] = isolation.controlled(lab, run_id, lambda: worker(lab, "controlled", run_id))
             else:
                 result["worker"] = worker(lab, "start", run_id)
                 result["worker_started"] = True
                 while time.monotonic() - started < command["config"]["max_duration_seconds"]:
+                    isolation.drain_native(lab, run_id)
                     activity = worker(lab, "activity")
                     terminal = [r for r in activity["activity"] if r.get("kind") == "result" and r.get("worker", "").startswith("work#")]
                     if terminal:
@@ -129,6 +157,9 @@ def one(lab, case, route, repeat, output, mode="worker"):
         lab.docker.write(lab.name("boundary"), "/runtime/route-stop-" + run_id)
     final = wait_for(lambda: lab.docker.read(lab.name("boundary"), "/work/route-final-" + run_id + ".json"), "Run stopped")
     result["final"], result["activity"] = final, activity["activity"]
+    teardown_started = time.monotonic()
+    result["isolation"] = isolation.finish(lab, run_id, mode)
+    result["isolation"]["seconds"] = round(time.monotonic() - teardown_started, 3)
     result["elapsed_seconds"] = round(time.monotonic() - started, 3)
     if route == "D" and "configured" in result:
         finding = result["configured"]["findings"][0]

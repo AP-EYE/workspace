@@ -18,19 +18,8 @@ class WorkerLab(Lab):
         if info.get("Labels", {}).get(MODEL_LABEL) != pin["weights"]["sha256"]:
             raise ValueError("Prepare the pinned model cache first")
         self.python_role("model-link", channels=["model"])
-        self.run_container("model", pin["server"]["image"], network="container:" + self.name("model-link"),
-                           volumes=[f"type=volume,src={volume},dst=/models,readonly"],
-                           extra=["--memory", "8g", "--cpus", "6", "--tmpfs", "/tmp:rw,nosuid,nodev,size=64m,mode=1777"],
-                           command=["--model", "/models/model.gguf", "--alias", server["alias"],
-                                    "--host", "127.0.0.1", "--port", "11434", "--ctx-size", str(server["context_tokens"]),
-                                    "--parallel", str(server["parallel"]), "--threads", str(server["threads"]),
-                                    "--threads-batch", str(server["threads"]), "--n-predict", str(server["max_output_tokens"]),
-                                    "--jinja", "--temp", str(server["temperature"]), "--seed", str(server["seed"]), "--no-webui"])
-        code = "from scopeweaver_lab.service import request; s,b,_=request(11434,'GET','/health'); assert s==200; print(b.decode())"
-        def healthy():
-            result = self.docker.execute(self.name("model-link"), code, check=False)
-            return json.loads(result.stdout) if result.returncode == 0 else None
-        self.state["model_health"] = wait_for(healthy, "Local model health", seconds=60)
+        self.start_model_process(pin, volume)
+        self.wait_model()
         actual = self.docker.text("exec", self.name("model"), "sha256sum", "/models/model.gguf").split()[0]
         if actual != pin["weights"]["sha256"]:
             raise ValueError("Runtime model weights changed")
@@ -39,6 +28,24 @@ class WorkerLab(Lab):
                                        "weights_sha256": actual, "network": "separate loopback-only model namespace"}
         self.state["model_pin"] = pin
         self.remember()
+
+    def start_model_process(self, pin, volume):
+        server = pin["server"]
+        self.run_container("model", pin["server"]["image"], network="container:" + self.name("model-link"),
+                           volumes=[f"type=volume,src={volume},dst=/models,readonly"],
+                           extra=["--memory", "8g", "--cpus", "6", "--tmpfs", "/tmp:rw,nosuid,nodev,size=64m,mode=1777"],
+                           command=["--model", "/models/model.gguf", "--alias", server["alias"],
+                                    "--host", "127.0.0.1", "--port", "11434", "--ctx-size", str(server["context_tokens"]),
+                                    "--parallel", str(server["parallel"]), "--threads", str(server["threads"]),
+                                    "--threads-batch", str(server["threads"]), "--n-predict", str(server["max_output_tokens"]),
+                                    "--jinja", "--temp", str(server["temperature"]), "--seed", str(server["seed"]), "--no-webui"])
+
+    def wait_model(self):
+        code = "from scopeweaver_lab.service import request; s,b,_=request(11434,'GET','/health'); assert s==200; print(b.decode())"
+        def healthy():
+            result = self.docker.execute(self.name("model-link"), code, check=False)
+            return json.loads(result.stdout) if result.returncode == 0 else None
+        self.state["model_health"] = wait_for(healthy, "Local model health", seconds=60)
 
     def boundary_settings(self):
         return {"worker_integration": True}

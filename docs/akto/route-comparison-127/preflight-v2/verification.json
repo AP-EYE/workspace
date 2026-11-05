@@ -1,0 +1,19 @@
+{
+  "measured_denominator": false,
+  "unit_tests": {
+    "initial": "95 passed, one existing finish/drain timing assertion failed (stopping vs failed)",
+    "isolated_rerun": "the failing test passed in 1.551 seconds",
+    "full_rerun": "96 passed in 19.070 seconds"
+  },
+  "live_checks": [
+    "shared target request budget",
+    "method/path/account/approval denial",
+    "independent worker and native namespaces",
+    "post-stop and expired admission have zero target receipts",
+    "R0/R1/R2 executor actual call-result-receipt joins",
+    "fresh R0 Worker completed both real GETs",
+    "worker/model containers absent and disposable database dropped after completion",
+    "native executor absent before native tool or prefeed return"
+  ],
+  "protocol_change": "Recreate inference state per Worker run and remove the native execution process before returning Akto evidence. Preserve first pilot as diagnostic data."
+}

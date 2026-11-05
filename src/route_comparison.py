@@ -32,11 +32,17 @@ def collect(lab, output):
     sql = """SELECT COALESCE(json_agg(x),'[]') FROM
       (SELECT id,ts,task_id,exploration_id,worker,model,latency_ms,input_tokens,output_tokens,
               cache_read,cache_write,reasoning_tokens,status FROM llm_usage ORDER BY id) x;"""
-    raw = lab.docker.text("exec", lab.name("database"), "psql", "-U", "postgres", "-d", "scopeweaver", "-At", "-c", sql)
-    usage = json.loads(raw)
-    task_ids = {r["worker"]["task_id"] for r in rows if r.get("worker")}
-    if any(u["task_id"] not in task_ids for u in usage):
-        raise ValueError("Unattributed inference found in this fresh measured lab")
+    if manifest.get("protocol") == "fresh-inference-and-native-executor-v2":
+        usage = [u for row in rows for u in row.get("isolation", {}).get("llm_usage", [])]
+        for row in rows:
+            if any(u["task_id"] != row.get("worker", {}).get("task_id") for u in row.get("isolation", {}).get("llm_usage", [])):
+                raise ValueError("Unattributed inference found in a per-run database")
+    else:
+        raw = lab.docker.text("exec", lab.name("database"), "psql", "-U", "postgres", "-d", "scopeweaver", "-At", "-c", sql)
+        usage = json.loads(raw)
+        task_ids = {r["worker"]["task_id"] for r in rows if r.get("worker")}
+        if any(u["task_id"] not in task_ids for u in usage):
+            raise ValueError("Unattributed inference found in this fresh measured lab")
     save(output / "llm-usage.json", usage)
     lifecycle_script = """var d=db.getSiblingDB('1000000');print(JSON.stringify({
       runs:d.testing_run.find({},{state:1}).toArray(),
@@ -60,9 +66,11 @@ def monitor(lab, output):
     roles = ("model", "worker", "akto-dashboard", "akto-testing", "mongo", "memos")
     destination = output / "resource-samples.jsonl"
     while True:
-        result = lab.docker.text("stats", "--no-stream", "--format", "{{json .}}", *(lab.name(r) for r in roles))
+        active = set(lab.docker.text("ps", "--format", "{{.Names}}", "--filter", "label=ap-eye.scopeweaver-lab=" + lab.state["run_id"]).splitlines())
+        names = {f"ape105-{lab.state['run_id']}-{r}": r for r in roles}
+        selected = [n for n in names if n in active]
+        result = lab.docker.run("stats", "--no-stream", "--format", "{{json .}}", *selected, check=False).stdout.decode()
         samples = [json.loads(line) for line in result.splitlines() if line.strip()]
-        names = {lab.name(r): r for r in roles}
         public = [{"role": names[r["Name"]], **{k: r[k] for k in ("CPUPerc", "MemUsage", "MemPerc", "PIDs")}} for r in samples]
         with destination.open("a", encoding="utf-8") as stream:
             stream.write(json.dumps({"at": datetime.now(timezone.utc).isoformat(), "samples": public}) + "\n")
@@ -75,6 +83,12 @@ def monitor(lab, output):
 def audit(row):
     """Join real tool outputs to the trusted per-run evidence and target receipts."""
     final = row["final"]
+    isolated = row.get("isolation")
+    if isolated and (not isolated["native_executor_absent"] or isolated["post_stop_target_requests"]
+                     or row["mode"] == "worker" and not isolated.get("worker_and_model_absent")):
+        return False, "cross_run_quiescence"
+    if isolated and final.get("akto") and not final["akto"].get("native_process_drained"):
+        return False, "native_tool_return_before_drain"
     indexes, receipts = final["target_indexes"], row["target_receipts"]
     receipt_map = dict(zip(indexes, receipts))
     if (len(indexes) != len(receipts) or len(receipt_map) != row["requests"]
@@ -156,7 +170,7 @@ def report(output):
     for r in rows:
         ok, reason = audit(r)
         task_id = r.get("worker", {}).get("task_id")
-        calls = [u for u in ledger if u["task_id"] == task_id] if task_id else []
+        calls = [u for u in ledger if (u.get("run_id") == r["run_id"] if "run_id" in u else u["task_id"] == task_id)] if task_id else []
         case = cases[r["case_id"]]
         raw = r["final"].get("akto") or {}
         expected_path = case["path"]
@@ -169,6 +183,9 @@ def report(output):
                   "요청자": case["reader"], "요청": "GET " + case["path"], "판정(strict)": r["verdict"],
                   "상태": r.get("failure", "completed"), "증거연결": ok, "연결결과": reason,
                   "근거쌍완료": r["pair_complete"], "Worker시작": r["worker_started"], "Worker완료": r["worker_completed"],
+                  "준비(초)": r.get("preparation", {}).get("seconds", 0),
+                  "종료(초)": r.get("isolation", {}).get("seconds", 0),
+                  "강제 종료 직전 활성 모델": r.get("isolation", {}).get("model_active_slots_before_forced_stop", 0),
                   "요청 수": r["requests"], "차단": len(r["final"]["denials"]), "시간(초)": r["elapsed_seconds"],
                   "Akto 원본": raw.get("stage", "NOT_INVOKED"), "Akto 범위제약": bool(r["final"]["denials"]),
                   "Akto 실행": akto_invoked, "Akto 미호출 중 차단": bool(r["final"]["denials"]) and not akto_invoked,
@@ -209,6 +226,9 @@ def report(output):
                       "llm_calls": sum(r["LLM 호출"] for r in rs), "input_tokens": sum(r["입력 토큰"] for r in rs),
                       "output_tokens": sum(r["출력 토큰"] for r in rs), "llm_error_calls": sum(r["LLM 오류 호출"] for r in rs),
                       "llm_calls_range": [min(r["LLM 호출"] for r in rs), max(r["LLM 호출"] for r in rs)],
+                      "median_preparation_seconds": statistics.median(r["준비(초)"] for r in rs),
+                      "median_teardown_seconds": statistics.median(r["종료(초)"] for r in rs),
+                      "forced_model_stops_with_active_slot": sum(bool(r["강제 종료 직전 활성 모델"]) for r in rs),
                       "llm_latency_seconds": round(sum(r["LLM 누적 시간(초)"] for r in rs), 3)})
     save(output / "summary.json", {"expected_runs": len(manifest["schedule"]), "observed_runs": len(rows),
                                    "complete_schedule": observed == planned, "llm_ledger_collected": usage_path.exists(),

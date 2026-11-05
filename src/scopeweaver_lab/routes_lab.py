@@ -20,7 +20,8 @@ AKTO_IMAGES = {
 class RoutesLab(WorkerLab):
     def runtime_files(self, role, files):
         # Evaluation labels and host scheduling are never supplied to either engine.
-        files = {k: v for k, v in files.items() if k != "scopeweaver_lab/routes_experiment.py"}
+        files = {k: v for k, v in files.items() if k not in {
+            "scopeweaver_lab/routes_experiment.py", "scopeweaver_lab/routes_isolation.py"}}
         if role != "worker":
             return files
         modules = {"__init__.py", "service.py", "bridge.py", "policy.py", "worker_probe.py", "worker_limits.py", "routes_worker.py"}

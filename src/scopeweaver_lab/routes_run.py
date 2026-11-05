@@ -143,6 +143,18 @@ class RouteRun(ApprovedReadRun):
             result["evidence"] = list(self.evidence().values())
             self.akto_result = result
             self.persist()
+            if self.command.get("require_native_drain"):
+                # Only the trusted host can acknowledge removal of this lab's
+                # native execution process. No Docker authority enters the lab.
+                ack = Path("/runtime/route-native-drained-" + self.run_id)
+                deadline = time.monotonic() + 45
+                while not ack.exists() and time.monotonic() < deadline and self.snapshot()["status"] == "running":
+                    time.sleep(.1)
+                result["native_process_drained"] = ack.exists()
+                if not ack.exists():
+                    result.update(stage="FAILED", error="native_process_drain_unconfirmed")
+                result["evidence"] = list(self.evidence().values())
+                self.persist()
             return result
 
     def _run_akto(self, result):
