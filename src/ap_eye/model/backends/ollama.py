@@ -11,7 +11,7 @@ import json
 import urllib.error
 import urllib.request
 
-from ..connector import ModelUnavailable, validate_local_endpoint
+from ..connector import ModelResponseError, ModelUnavailable, validate_local_endpoint
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -48,16 +48,29 @@ class OllamaBackend:
             headers={"Content-Type": "application/json"},
             method="POST",
         )
+        return self._content(self._open(request, self.timeout_seconds))
+
+    @staticmethod
+    def _open(request: urllib.request.Request, timeout: float) -> dict:
+        """Send one request without proxies or redirects; map failures to fixed codes."""
         # Never inherit environment/system proxies or follow a model-server redirect.
         opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect())
         try:
-            with opener.open(request, timeout=self.timeout_seconds) as response:
-                body = json.loads(response.read().decode("utf-8"))
-        except (urllib.error.URLError, TimeoutError, OSError) as error:
-            raise ModelUnavailable(f"Ollama unreachable at {self.endpoint}: {error}") from error
-        except json.JSONDecodeError as error:
-            raise ModelUnavailable(f"Ollama returned invalid JSON: {error}") from error
-        return self._content(body)
+            with opener.open(request, timeout=timeout) as response:
+                return json.loads(response.read().decode("utf-8"))
+        except urllib.error.HTTPError as error:
+            # 서버는 떠 있고 HTTP로 거절함(예: 모델 미설치 404, 내부 오류 500). 리다이렉트는 따르지 않는다
+            code = "model_unreachable" if 300 <= error.code < 400 else "model_error"
+            raise ModelUnavailable(f"Ollama HTTP {error.code}", code=code) from error
+        except TimeoutError as error:
+            raise ModelUnavailable("Ollama timed out", code="model_timeout") from error
+        except urllib.error.URLError as error:
+            code = "model_timeout" if isinstance(error.reason, TimeoutError) else "model_unreachable"
+            raise ModelUnavailable("Ollama unreachable", code=code) from error
+        except OSError as error:
+            raise ModelUnavailable("Ollama unreachable", code="model_unreachable") from error
+        except (json.JSONDecodeError, UnicodeDecodeError) as error:
+            raise ModelUnavailable("Ollama returned invalid JSON", code="invalid_model_response") from error
 
     @staticmethod
     def _content(body: dict) -> str:
@@ -66,9 +79,13 @@ class OllamaBackend:
         A reply cut off by the token limit (``done_reason == "length"``) or not finished
         (``done`` is False) is not a valid explanation, so it must not be returned as success.
         """
+        if not isinstance(body, dict):
+            raise ModelUnavailable("Ollama reply is not an object", code="invalid_model_response")
         if "error" in body:
-            raise ModelUnavailable(f"Ollama error: {body['error']}")
+            raise ModelUnavailable("Ollama returned an error", code="model_error")
         reason = body.get("done_reason")
         if body.get("done") is False or reason == "length":
-            raise ValueError(f"model response was truncated (done_reason={reason})")
-        return body.get("message", {}).get("content", "")
+            raise ModelResponseError(f"model response was truncated (done_reason={reason})",
+                                     code="response_truncated")
+        message = body.get("message")
+        return message.get("content", "") if isinstance(message, dict) else ""

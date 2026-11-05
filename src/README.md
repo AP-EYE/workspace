@@ -367,11 +367,11 @@ result = record_traffic(conn, events)   # 명세는 import_spec(#68)으로 먼�
 
 이상 징후가 뜬 구간을 모델에게 **말로 설명**하게 한다. 설명은 보조 자료일 뿐이고 **BOLA 판정이 아니다**. 판정은 `verdict/read_bola.py`가 요청 근거로 따로 한다. 매뉴얼은 [`ap_eye/model/README.md`](ap_eye/model/README.md), 로컬 환경 셋팅·명령어·모델 비교는 [`../docs/model-local-setup.md`](../docs/model-local-setup.md).
 
-- **쓰는 법:** `analyze_anomaly(anomaly)` 하나. `anomaly`는 `behavior_rules.evaluate`의 결과(또는 파이프라인 `anomaly` dict)다. 네트워크 예외를 던지지 않고 항상 결과 dict를 돌려준다.
+- **쓰는 법:** `analyze_anomaly(anomaly, analysis_id=...)` 하나. `anomaly`는 `behavior_rules.evaluate`의 결과(또는 파이프라인 `anomaly` dict), `analysis_id`는 그 평가 레코드의 ID(#107 3절)다. 네트워크 예외를 던지지 않고 항상 결과 dict를 돌려준다.
 
 ```python
 from ap_eye.model import analyze_anomaly, separate_fields
-explanation = analyze_anomaly(anomaly)          # 기본 백엔드 = 로컬 Ollama
+explanation = analyze_anomaly(anomaly, analysis_id=record["id"])  # 기본 백엔드 = 로컬 Ollama
 record = separate_fields(anomaly, explanation, verdict)  # 설명과 판정을 다른 필드로 저장
 ```
 
@@ -379,22 +379,44 @@ record = separate_fields(anomaly, explanation, verdict)  # 설명과 판정을 �
 
 | 보내는 것 | 안 보내는 것 |
 |---|---|
-| `api_id`(메서드+경로 템플릿), 구간 길이, 발동한 규칙 이름, 규칙별 **관측값·기준값(유한 숫자만)** | 요청·응답 본문, 인증값·토큰·헤더, 원시 객체 ID, `actor` 등 그 밖의 모든 필드 |
+| 발동한 규칙 이름(의심 사유), 규칙별 **관측값·기준값(유한 숫자만)** | API 이름(`api_id`)·구간 길이·이상 여부 표시, 요청·응답 본문, 인증값·토큰·헤더, 원시 객체 ID, `actor` 등 그 밖의 모든 필드 |
 
-- **출력(결과 형식):**
+- **출력(결과 형식):** #107 연결 계약 4절의 필드를 따른다.
 
 | 키 | 내용 |
 |---|---|
-| `status` | `ok` / `unavailable`(모델 미연결·연결 실패·시간 초과·설정 오류) / `error`(입력 오류·빈 응답·잘린 응답) / `skipped`(1차 자료 부족·이상 아님이라 설명 생략) |
+| `analysis_id` | 입력으로 받은 평가 ID를 그대로 돌려준다. 주지 않았거나 형식이 잘못되면 `null` |
+| `status` | `ok` / `unavailable`(모델을 쓸 수 없음) / `error`(입력·응답 문제) / `skipped`(1차 자료 부족·이상 아님이라 설명 생략) |
 | `explanation` | LLM 의심 설명 문자열. `status`가 `ok`일 때만 값이 있고 그 외에는 `null` |
-| `model` | 사용한 모델 이름 (예: `ollama:exaone3.5:2.4b`) |
-| `sent` | 실제로 보낸 요약(감사용). 위 "보내는 것"만 들어 있다 |
-| `error` | `status`가 `ok`가 아닐 때 사유 |
+| `suggested_checks` | 추가 확인 항목 목록. 지금은 설명만 만들므로 항상 `[]` |
+| `error_code` | `ok`이면 `null`, 그 외에는 아래 고정 코드 하나 |
+| `model` | 모델 이름 (예: `exaone3.5:2.4b`). 모르면 `unknown` |
+| `model_version` | 모델 버전. 네트워크로 조회하지 않고 `config.json`의 `model_version`(예: `ollama list`의 ID)을 쓴다. 설정과 같은 모델로 실행했을 때만 붙이고, 없거나 다른 모델이면 `unknown` |
+| `transfer_policy` | 적용한 전송 범위(지금은 `summary`). 보낸 내용의 사본은 남기지 않는다. 설정을 못 읽었거나 범위가 잘못됐으면 `null` |
+| `created_at` | 연결부가 결과를 만든 UTC 시각(`2026-11-04T05:12:00Z` 형식). 저장 시각과는 별개 |
 | `meaning` | 항상 `"LLM 보조 설명이며 BOLA 판정이 아님"` |
 
+- **`error_code` 목록:** 화면(#99)은 이 목록으로 문구를 보여주고, 목록에 없는 코드도 안전하게 표시한다. 상태는 결과를 어떻게 다룰지, 코드는 왜 그렇게 됐는지를 나타낸다.
+
+| `status` | `error_code` | 뜻 |
+|---|---|---|
+| `unavailable` | `config_invalid` | 설정 파일이 없거나 항목이 빠짐·endpoint가 루프백이 아님 |
+| `unavailable` | `model_unreachable` | 모델 서버에 연결할 수 없음(꺼짐·리다이렉트 거부 포함) |
+| `unavailable` | `model_timeout` | 제한 시간 안에 응답이 없음 |
+| `unavailable` | `model_error` | 모델 서버가 HTTP 오류나 오류 응답을 돌려줌(예: 모델 미설치 404, 내부 오류 500) |
+| `unavailable` | `invalid_model_response` | 모델 서버 응답을 해석할 수 없음 |
+| `error` | `invalid_input` | 평가 결과나 `analysis_id` 형식이 잘못됨 |
+| `error` | `config_invalid` | 직접 넘긴 설정이 잘못됨(예: 루프백이 아닌 endpoint, 지원하지 않는 `data_scope`) |
+| `error` | `response_truncated` | 설명이 토큰 한도에서 잘림 |
+| `error` | `empty_response` | 설명이 비어 있음 |
+| `error` | `backend_error` | 그 밖의 백엔드 예외 |
+| `skipped` | `skipped_insufficient_baseline` · `skipped_insufficient_data` · `skipped_disabled` | 1차 평가 `status`가 각각 그 값이라 설명 생략 |
+| `skipped` | `skipped_no_alert` | 알림도 발동 규칙도 없어 설명할 것이 없음 |
+| `skipped` | `skipped_no_signals` | 알림은 있지만 보낼 관측값·기준값(발동 규칙)이 없어, 모델이 근거 없이 지어내지 않도록 생략 |
+
 - **설명 ≠ 판정:** 결과에는 `verdict` 키가 없다. 한 레코드에 같이 둘 때는 `separate_fields`로 `anomaly` / `ai_explanation` / `verdict`를 **다른 키**에 담는다.
-- **로컬 전용·전송 제한:** `endpoint`는 루프백(`localhost`/`127.0.0.1`)만 허용해 데이터가 원격으로 못 나간다. `api_id`는 메서드+경로만 보내고 쿼리스트링(`?token=...`)은 떼며, 규칙·지표 이름은 안전한 식별자만 보낸다.
-- **모델을 못 써도 동작:** 백엔드 구성 실패·연결 실패·시간 초과·**설정 오류**는 예외가 아니라 `unavailable` 결과로, **잘린(중간에 끊긴) 응답**은 `error`로 내려온다(`explanation=null`). 1차 분석과 능동 검사는 그대로 진행된다. **1차가 자료 부족이거나 이상이 아니면 모델을 부르지 않고 `skipped`** 로 남긴다. 회귀 테스트 `ap_eye/tests/test_model_connector.py`가 네트워크 없이 이 경로들을 고정한다.
+- **로컬 전용·전송 제한:** `endpoint`는 루프백(`localhost`/`127.0.0.1`)만 허용해 데이터가 원격으로 못 나간다. 모델에는 발동 규칙 이름과 관측값·기준값만 보내고 API 이름·구간은 보내지 않으며, 규칙·지표 이름은 안전한 식별자만 보낸다.
+- **모델을 못 써도 동작:** 연결 실패·시간 초과·**설정 오류**는 예외가 아니라 `unavailable` 결과로, **잘린(중간에 끊긴) 응답**은 `error`로 내려온다(`explanation=null`, `suggested_checks=[]`, 사유는 `error_code`). 1차 분석과 능동 검사는 그대로 진행된다. **1차가 자료 부족이거나 이상이 아니면 모델을 부르지 않고 `skipped`** 로 남긴다. 회귀 테스트 `ap_eye/tests/test_model_connector.py`가 네트워크 없이 이 경로들을 고정한다.
 - **백엔드 교체:** 지금은 로컬 Ollama 1종. 무료 외부 API 등 다른 백엔드는 `backends/`에 추가하고 `config.json`의 `backend`만 바꾸면 되며, 호출자(`analyze_anomaly`)는 바뀌지 않는다. 외부 전송 백엔드는 데이터 외부 반출 제약을 먼저 확인한다.
 
 ## 운영 화면 (#80, 1단계: 틀과 로그인)

@@ -3,8 +3,8 @@
 import unittest
 from unittest.mock import patch
 
-from ap_eye.model import (analyze_anomaly, build_summary, load_config, render_prompt,
-                          separate_fields, ModelUnavailable)
+from ap_eye.model import (ERROR_CODES, analyze_anomaly, build_summary, load_config, render_prompt,
+                          separate_fields, ModelResponseError, ModelUnavailable)
 from ap_eye.model.backends.ollama import OllamaBackend
 
 CONFIG = {"backend": "ollama", "model": "test-model", "endpoint": "http://localhost:11434",
@@ -44,6 +44,20 @@ class BrokenBackend:
         raise RuntimeError("boom")
 
 
+class TruncatedBackend:
+    name = "fake:truncated"
+
+    def generate(self, system, user):
+        raise ModelResponseError("cut off", code="response_truncated")
+
+
+class TimeoutBackend:
+    name = "fake:slow"
+
+    def generate(self, system, user):
+        raise ModelUnavailable("timed out", code="model_timeout")
+
+
 class EmptyBackend:
     name = "fake:empty"
 
@@ -62,8 +76,8 @@ class SummaryScopeTest(unittest.TestCase):
                         "quiet": {"matched": False, "observed": {"requests": 3}, "limits": {}}},
         }
         summary = build_summary(leaky)
-        self.assertEqual(set(summary), {"api_id", "window_seconds", "anomaly", "suspected_rules"})
-        self.assertNotIn("actor", summary)
+        # 관측값·기준값·사유(발동 규칙)만 남는다. API 이름·구간·이상 여부·요청자는 없다.
+        self.assertEqual(set(summary), {"suspected_rules"})
         self.assertEqual([item["rule"] for item in summary["suspected_rules"]], ["r"])
         self.assertEqual(summary["suspected_rules"][0]["observed"], {"distinct_ids": 20})
 
@@ -74,15 +88,18 @@ class SummaryScopeTest(unittest.TestCase):
         self.assertIn("distinct_ids=20", user)
         self.assertNotIn("Bearer", user)
 
-    def test_api_id_required(self):
-        with self.assertRaises(ValueError):
-            build_summary({"signals": {}})
+    def test_api_id_and_window_are_not_sent(self):
+        # #107 계약·#95 완료조건: 요약값(관측값·기준값·사유)만 보낸다
+        anomaly = {**ANOMALY, "api_id": "GET /api/records?token=secret", "actor": "user-7"}
+        summary = build_summary(anomaly)
+        system, user = render_prompt(summary)
+        for text in ("/api/records", "token", "secret", "user-7", "300"):
+            self.assertNotIn(text, user)
+        self.assertNotIn("api_id", summary)
 
-    def test_api_id_query_string_stripped(self):
-        summary = build_summary({"api_id": "GET /api/records?token=secret&id=42",
-                                 "alert": True, "signals": {}})
-        self.assertEqual(summary["api_id"], "GET /api/records")
-        self.assertNotIn("token", summary["api_id"])
+    def test_non_object_anomaly_rejected(self):
+        with self.assertRaises(ValueError):
+            build_summary("not an object")
 
     def test_unsafe_rule_name_dropped(self):
         summary = build_summary({
@@ -98,26 +115,29 @@ class SummaryScopeTest(unittest.TestCase):
 
 
 class ConnectorResultTest(unittest.TestCase):
-    def test_ok_returns_explanation_and_sent_summary(self):
+    def test_ok_returns_explanation_and_transfer_policy(self):
         backend = FakeBackend()
         result = analyze_anomaly(ANOMALY, backend=backend, config=CONFIG)
         self.assertEqual(result["status"], "ok")
         self.assertEqual(result["model"], "fake:test")
         self.assertTrue(result["explanation"])
-        self.assertEqual([r["rule"] for r in result["sent"]["suspected_rules"]], ["many_objects"])
+        # 보낸 내용 사본(sent) 대신 적용한 전송 범위만 남긴다 (#107 계약)
+        self.assertEqual(result["transfer_policy"], "summary")
+        self.assertNotIn("sent", result)
+        self.assertIn("many_objects", backend.calls[0][1])
         self.assertEqual(len(backend.calls), 1)
 
     def test_unavailable_backend_degrades_without_explanation(self):
         result = analyze_anomaly(ANOMALY, backend=UnavailableBackend(), config=CONFIG)
         self.assertEqual(result["status"], "unavailable")
         self.assertIsNone(result["explanation"])
-        self.assertIn("connection refused", result["error"])
+        self.assertEqual(result["error_code"], "model_unreachable")
 
     def test_backend_exception_becomes_error_result(self):
         result = analyze_anomaly(ANOMALY, backend=BrokenBackend(), config=CONFIG)
         self.assertEqual(result["status"], "error")
         self.assertIsNone(result["explanation"])
-        self.assertIn("boom", result["error"])
+        self.assertEqual(result["error_code"], "backend_error")
 
     def test_empty_response_is_error(self):
         result = analyze_anomaly(ANOMALY, backend=EmptyBackend(), config=CONFIG)
@@ -132,7 +152,7 @@ class ConnectorResultTest(unittest.TestCase):
         self.assertIsNone(result["explanation"])
 
     def test_invalid_anomaly_is_error(self):
-        result = analyze_anomaly({"signals": {}}, backend=FakeBackend(), config=CONFIG)
+        result = analyze_anomaly("not an object", backend=FakeBackend(), config=CONFIG)
         self.assertEqual(result["status"], "error")
 
 
@@ -187,6 +207,7 @@ class ConfigFailureTest(unittest.TestCase):
         with patch("ap_eye.model.connector.load_config", side_effect=FileNotFoundError("no config")):
             result = analyze_anomaly(ANOMALY, backend=FakeBackend())
         self.assertEqual(result["status"], "unavailable")
+        self.assertEqual(result["error_code"], "config_invalid")
         self.assertIsNone(result["explanation"])
 
 
@@ -217,8 +238,143 @@ class OllamaParseTest(unittest.TestCase):
             OllamaBackend._content({"done_reason": "length", "message": {"content": "중간에..."}})
 
     def test_error_reply_is_unavailable(self):
-        with self.assertRaises(ModelUnavailable):
+        with self.assertRaises(ModelUnavailable) as caught:
             OllamaBackend._content({"error": "model not found"})
+        self.assertEqual(caught.exception.code, "model_error")
+
+
+CONTRACT_FIELDS = {"analysis_id", "status", "explanation", "suggested_checks", "error_code",
+                   "model", "model_version", "transfer_policy", "created_at"}
+
+
+class ContractFieldsTest(unittest.TestCase):
+    """#107 계약 4절의 결과 필드 (#122)."""
+
+    def test_ok_result_has_contract_fields(self):
+        result = analyze_anomaly(ANOMALY, analysis_id="eval-42", backend=FakeBackend(), config=CONFIG)
+        self.assertTrue(CONTRACT_FIELDS <= set(result))
+        self.assertEqual(result["analysis_id"], "eval-42")
+        self.assertEqual(result["suggested_checks"], [])
+        self.assertIsNone(result["error_code"])
+        self.assertRegex(result["created_at"], r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
+        self.assertNotIn("error", result)  # 문장 대신 고정 코드만 남긴다
+
+    def test_analysis_id_is_echoed_on_failure_and_skip(self):
+        for backend in (UnavailableBackend(), BrokenBackend()):
+            self.assertEqual(analyze_anomaly(ANOMALY, analysis_id=7, backend=backend, config=CONFIG)["analysis_id"], 7)
+        skipped = analyze_anomaly({"status": "insufficient_data"}, analysis_id=7, config=CONFIG)
+        self.assertEqual(skipped["analysis_id"], 7)
+
+    def test_invalid_analysis_id_is_rejected(self):
+        for bad in (True, 1.5, ["x"], {"id": 1}):
+            with self.subTest(bad=bad):
+                result = analyze_anomaly(ANOMALY, analysis_id=bad, backend=FakeBackend(), config=CONFIG)
+                self.assertEqual((result["status"], result["error_code"]), ("error", "invalid_input"))
+                self.assertIsNone(result["analysis_id"])
+
+    def test_model_name_and_version_are_split(self):
+        from ap_eye.model.backends.ollama import OllamaBackend
+        backend = OllamaBackend(model="exaone3.5:2.4b")
+        backend.generate = lambda system, user: "설명"
+        result = analyze_anomaly(ANOMALY, backend=backend, config=CONFIG)
+        self.assertEqual((result["model"], result["model_version"]), ("exaone3.5:2.4b", "unknown"))
+        config = {**CONFIG, "model": "exaone3.5:2.4b", "model_version": "13644fc3d28e"}
+        self.assertEqual(analyze_anomaly(ANOMALY, backend=backend, config=config)["model_version"], "13644fc3d28e")
+
+    def test_other_model_does_not_inherit_configured_version(self):
+        # 설정과 다른 모델을 주입하면(compare_models 등) 설정의 버전을 붙이지 않는다
+        from ap_eye.model.backends.ollama import OllamaBackend
+        backend = OllamaBackend(model="qwen2.5:3b")
+        backend.generate = lambda system, user: "설명"
+        config = {**CONFIG, "model": "exaone3.5:2.4b", "model_version": "13644fc3d28e"}
+        result = analyze_anomaly(ANOMALY, backend=backend, config=config)
+        self.assertEqual((result["model"], result["model_version"]), ("qwen2.5:3b", "unknown"))
+
+    def test_undocumented_backend_code_falls_back_without_raising(self):
+        class OddCode:
+            name = "fake:odd"
+            def __init__(self, error):
+                self.error = error
+            def generate(self, system, user):
+                raise self.error
+        cases = [(ModelUnavailable("x", code="rate_limited"), "unavailable", "model_unreachable"),
+                 (ModelUnavailable("x", code="response_truncated"), "unavailable", "model_unreachable"),
+                 (ModelResponseError("x", code="model_timeout"), "error", "backend_error")]
+        for error, status, code in cases:
+            with self.subTest(code=error.code):
+                result = analyze_anomaly(ANOMALY, backend=OddCode(error), config=CONFIG)
+                self.assertEqual((result["status"], result["error_code"]), (status, code))
+
+    def test_alert_without_rule_numbers_is_skipped(self):
+        # 알림은 있지만 보낼 관측값·기준값이 없으면 모델이 지어내므로 부르지 않는다
+        backend = FakeBackend()
+        result = analyze_anomaly({"anomalous": True, "signals": {}}, backend=backend, config=CONFIG)
+        self.assertEqual((result["status"], result["error_code"]), ("skipped", "skipped_no_signals"))
+        self.assertEqual(backend.calls, [])
+
+    def test_bad_scope_in_passed_config_is_config_error(self):
+        result = analyze_anomaly(ANOMALY, backend=FakeBackend(), config={**CONFIG, "data_scope": "full"})
+        self.assertEqual((result["status"], result["error_code"]), ("error", "config_invalid"))
+        self.assertIsNone(result["transfer_policy"])  # 적용하지 않은 범위는 기록하지 않는다
+
+    def test_http_errors_from_ollama_are_model_errors(self):
+        import urllib.error
+        from unittest.mock import MagicMock
+        from ap_eye.model.backends.ollama import OllamaBackend
+        for status, code in ((404, "model_error"), (500, "model_error"), (303, "model_unreachable")):
+            with self.subTest(status=status):
+                opener = MagicMock()
+                opener.open.side_effect = urllib.error.HTTPError("http://127.0.0.1:11434/api/chat", status,
+                                                                 "x", {}, None)
+                with patch("urllib.request.build_opener", return_value=opener):
+                    with self.assertRaises(ModelUnavailable) as caught:
+                        OllamaBackend(model="test").generate("s", "u")
+                self.assertEqual(caught.exception.code, code)
+
+    def test_each_failure_has_a_fixed_code(self):
+        cases = [
+            (UnavailableBackend(), "unavailable", "model_unreachable"),
+            (TimeoutBackend(), "unavailable", "model_timeout"),
+            (TruncatedBackend(), "error", "response_truncated"),
+            (EmptyBackend(), "error", "empty_response"),
+            (BrokenBackend(), "error", "backend_error"),
+        ]
+        for backend, status, code in cases:
+            with self.subTest(code=code):
+                result = analyze_anomaly(ANOMALY, backend=backend, config=CONFIG)
+                self.assertEqual((result["status"], result["error_code"]), (status, code))
+                self.assertIsNone(result["explanation"])
+                self.assertEqual(result["suggested_checks"], [])
+
+    def test_skip_reasons_are_codes_matching_first_pass_status(self):
+        for first_pass in ("insufficient_baseline", "insufficient_data", "disabled"):
+            result = analyze_anomaly({"status": first_pass}, config=CONFIG)
+            self.assertEqual((result["status"], result["error_code"]), ("skipped", f"skipped_{first_pass}"))
+        quiet = {"status": "ok", "alert": False, "signals": {}}
+        self.assertEqual(analyze_anomaly(quiet, config=CONFIG)["error_code"], "skipped_no_alert")
+
+    def test_every_listed_code_is_documented(self):
+        documented = {code for codes in ERROR_CODES.values() for code in codes}
+        readme = (__import__("pathlib").Path(__file__).resolve().parents[2] / "README.md").read_text(encoding="utf-8")
+        for code in documented:
+            self.assertIn(f"`{code}`", readme)
+
+    def test_every_code_written_in_the_source_is_listed(self):
+        # 코드에 직접 적힌 code="..."·"..." 반환값이 모두 ERROR_CODES에 있어야 한다
+        import re
+        from pathlib import Path
+        listed = {code for codes in ERROR_CODES.values() for code in codes}
+        model_dir = Path(__file__).resolve().parents[1] / "model"
+        written = set()
+        for path in (model_dir / "connector.py", model_dir / "backends" / "ollama.py"):
+            text = path.read_text(encoding="utf-8")
+            written |= set(re.findall(r'code="([a-z_]+)"', text))
+            written |= set(re.findall(r'result\("[a-z]+", "([a-z_]+)"', text))
+            written |= set(re.findall(r'"(skipped_[a-z_]+)"', text))
+            written |= set(re.findall(r'_code\(reason, "[a-z]+", "([a-z_]+)"\)', text))
+        written |= {f"skipped_{status}" for status in ("insufficient_baseline", "insufficient_data", "disabled")}
+        self.assertTrue(written)
+        self.assertEqual(written - listed, set())
 
 
 if __name__ == "__main__":
