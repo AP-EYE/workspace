@@ -73,7 +73,7 @@ Consider using it as one input before you decide; it does not replace your own c
 
 - BOLA 8건은 모두 목록 API `GET /api/memo?creatorId=...&visibility=...`다. 기본 템플릿의 선택 조건(`api_selection_filters`, 인증 검사)에 걸려 요청을 보내기 전에 빠졌다.
 - 로그인한 요청자 4건(011, 012, 017, 018)도 비로그인 4건(029, 030, 035, 036)과 똑같이 빠졌다. 그러니 로그인 여부가 원인은 아니다.
-- 선택 조건을 푼 별도 실험(E1)에서는 8건 모두 경보가 났다. 다만 정상 28건 중 20건에도 경보가 났다. 응답이 비슷하면 BOLA로 보는 판정 기준이 공개·PROTECTED 조회와 본인 조회를 구분하지 못하기 때문이다.
+- 인증 사전 검사·선택 조건을 완화하고 `creatorId` 후보 추출을 보완한 별도 실험(E1)에서는 8건 모두 경보가 났다. 다만 정상 28건 중 20건에도 경보가 났다. 응답이 비슷하면 BOLA로 보는 판정 기준이 공개·PROTECTED 조회와 본인 조회를 구분하지 못하기 때문이다.
 
 ## 사례별 결과
 

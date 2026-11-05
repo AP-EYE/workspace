@@ -1,15 +1,15 @@
-# 구성 E(선택 조건을 푼 Akto와 주인 확인 판정 단계) Memos 36건 실행 (2026-10-27)
+# 구성 E(조건을 완화한 Akto와 주인 확인 판정 단계) Memos 36건 실행 (2026-10-27)
 
-Akto가 Memos BOLA 8건을 놓친 원인을 가르고, 그 원인을 판정 단계로 막을 수 있는지 실제로 돌려 본 기록이다. LLM은 판정에 쓰지 않는다. 앱별 설정을 LLM이 초안으로 쓸 수 있는지는 따로 시험했다.
+Akto가 Memos BOLA 8건을 놓친 것이 템플릿의 인증 사전 검사·선택 조건 때문인지 보고, 그 조건을 완화해 늘어난 경보를 판정 단계로 거를 수 있는지 실제로 돌려 본 기록이다. 완화한 조건이 여러 개라서 어느 하나의 효과로 나누지 않는다. LLM은 판정에 쓰지 않는다. 앱별 설정을 LLM이 초안으로 쓸 수 있는지는 따로 시험했다.
 
-**선택 조건만 푼 Akto(E1)는 BOLA 8건을 모두 잡았지만 정상 28건 중 20건에도 경보를 냈다. 경보가 난 요청을 요청자 세션으로 다시 보내 응답 속 메모의 주인과 공개 범위를 확인하자 오탐이 20건에서 0건이 됐고 BOLA 8건은 그대로 남았다. 보류는 0건이다.**
+**인증 사전 검사와 선택 조건을 완화하고 `creatorId` 후보 추출을 보완한 Akto(E1, 바뀐 조건은 아래 1단계)는 BOLA 8건을 모두 잡았지만 정상 28건 중 20건에도 경보를 냈다. 경보가 난 요청을 요청자 세션으로 다시 보내 응답 속 메모의 주인과 공개 범위를 확인하자 오탐이 20건에서 0건이 됐고 BOLA 8건은 그대로 남았다. 보류는 0건이다.**
 
 ## 결과
 
 | | BOLA 탐지 (8건 중) | 오탐 (정상 28건 중) | 보류 |
 |---|---:|---:|---:|
 | A: 기본 템플릿 | 0 | 6 | - |
-| E1: 선택 조건 해제 | 8 | 20 | - |
+| E1: 인증 사전 검사·선택 조건 완화, `creatorId` 후보 추출 보완 | 8 | 20 | - |
 | E: E1 + 판정 단계 | 8 | 0 | 0 |
 
 - BOLA 8건의 경보는 모두 `E1_REPLACE_AUTH_TOKEN`에서 났고, 실제로 보낸 요청은 공식 사례와 같다(쿠키, 경로, 쿼리, 상태, 본문).
@@ -21,7 +21,12 @@ Akto가 Memos BOLA 8건을 놓친 원인을 가르고, 그 원인을 판정 단�
 
 ## 단계
 
-1. **E1 템플릿:** 기본 BOLA 템플릿 3개를 복사해 선택 조건(`api_selection_filters`)만 풀었다. 실행·검증 블록은 기본과 바이트 단위로 같고, 기본 템플릿은 건드리지 않았다([e1_templates.py](provenance/e1_templates.py), [e1-templates.json](provenance/e1-templates.json)).
+1. **E1 템플릿:** 기본 BOLA 템플릿 3개를 복사해 아래 조건을 바꿨다. 기본 템플릿은 건드리지 않았다([e1_templates.py](provenance/e1_templates.py), [e1-templates.json](provenance/e1-templates.json)).
+   - 3개 모두: 인증 사전 검사(`auth: authenticated: true`)를 제거했다. 이 검사는 인증 헤더가 없어도 2xx로 답하는 API를 실행 전에 건너뛰게 한다.
+   - `REPLACE_AUTH_TOKEN`: 선택 조건 `private_variable_context: gt 0`을 제거했다.
+   - `FUZZ_USER_ID`: 사용자 ID 키 정규식에 `^creatorId$`를 추가했다. 선택 조건(`api_selection_filters`)과 후보 추출(`wordLists.random_ids`)에 모두 들어가므로 요청에 쓰는 후보 값이 달라진다.
+   - `ADD_USER_ID`: `param_context`는 그대로 두었다. 인증 사전 검사만 제거했다.
+   - 실행(`execute`)·검증(`validate`) 블록은 기본과 바이트 단위로 같다. 다만 실행에 쓰는 입력 조건까지 같다는 뜻은 아니다. 후보 추출이 바뀌어 요청 생성에 영향을 줄 수 있다.
 2. **E1 실행:** A와 같은 방식으로 사례마다 컬렉션을 만들고 공식 요청자 세션을 공격자 역할에 넣어 돌렸다([run_e1.py](provenance/run_e1.py), [run-manifest.json](provenance/run-manifest.json)). 템플릿 하나라도 경보면 BOLA다.
 3. **판정 단계:** 경보가 난 사례만 요청을 요청자 세션으로 Akto가 시험한 Memos에 다시 보내고, 응답 속 객체마다 앱 설정([memos-authz.json](provenance/memos-authz.json))과 비교한다([e_live.py](provenance/e_live.py)).
    - 요청자가 읽으면 안 되는 객체가 하나라도 있으면 BOLA
