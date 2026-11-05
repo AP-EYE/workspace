@@ -7,7 +7,7 @@ import os
 import re
 import secrets
 import threading
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -25,7 +25,7 @@ from ap_eye.inventory.traffic import normalize_path, record_traffic, spec_templa
 from ap_eye.scan import scan_target
 from ap_eye.targets import parse_config
 from . import auth
-from .live_analysis import evaluate_import, select_baseline
+from .live_analysis import evaluate_import, retained_input_start, select_baseline
 from .traffic_chart import read_local, summarize
 
 
@@ -273,18 +273,12 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
                        "chart_events": chart_events(conn, events),
                        "inventory_signature": inventory_signature(conn)}
             if truncated_start:
-                # The first retained window may have lost earlier requests. Never
-                # replace its previous alert with an evaluation of the partial tail.
-                # Append order need not match event time: a late request at the cut
-                # can predate a previously evaluated window.
-                cutoff = datetime.fromisoformat(events[0]['time'].replace('Z', '+00:00'))
                 previous = conn.execute(
-                    "SELECT payload->>'last_seen' AS last_seen FROM ops_records "
+                    "SELECT payload FROM ops_records "
                     "WHERE kind='traffic' AND payload->>'source_id'=%s "
                     "ORDER BY at DESC, id DESC LIMIT 1", (source_id,)).fetchone()
-                if previous:
-                    cutoff = max(cutoff, datetime.fromisoformat(previous['last_seen'].replace('Z', '+00:00')))
-                payload['min_valid_start'] = (cutoff + timedelta(microseconds=1)).isoformat()
+                payload['min_valid_start'] = retained_input_start(
+                    events[0]['time'], normalized, previous['payload'] if previous else None)
             key = save(conn, "traffic", user, payload)
             rules, revision = rule_snapshot(conn)
             evaluations = evaluate_import(conn, key, {**payload, **context}, user['username'], rules, revision)

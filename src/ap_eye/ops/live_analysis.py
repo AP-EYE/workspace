@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import json
 import secrets
+from collections import Counter
 from datetime import datetime, timedelta, timezone
 
 from psycopg.types.json import Jsonb
@@ -32,6 +33,25 @@ def _stamp(moment: datetime) -> str:
 def _digest(value: object) -> str:
     return hashlib.sha256(json.dumps(value, sort_keys=True, ensure_ascii=False,
                                      separators=(',', ':'), allow_nan=False).encode('utf-8')).hexdigest()
+
+
+def retained_input_start(first_time: str, events: list[dict], previous: dict | None) -> str:
+    """Exclude the cut window and windows with lost evidence, not every prior window."""
+    cutoff = _utc(first_time) + timedelta(microseconds=1)
+    if previous:
+        # Keep a known loss boundary when an unchanged partial tail is read again.
+        if previous.get('min_valid_start'):
+            cutoff = max(cutoff, _utc(previous['min_valid_start']))
+        retained = Counter(_digest(event) for event in events)
+        for event in previous['events']:
+            key = _digest(event)
+            if retained[key]:
+                retained[key] -= 1
+            else:
+                # Event order can differ from append order, and duplicate requests
+                # count separately. Only missing evidence advances this boundary.
+                cutoff = max(cutoff, _utc(event['timestamp']) + timedelta(microseconds=1))
+    return _stamp(cutoff)
 
 
 def _baseline(conn, batch: dict, api_id: str, actor: str) -> dict | None:
@@ -144,7 +164,9 @@ def evaluate_import(conn, batch_id: str, batch: dict, username: str, default_rul
                        'start': start, 'duration_seconds': seconds, 'batch_id': batch_id,
                        'rules_digest': _digest(config),
                        'rules_revision': active_revision,
-                       'baseline_digest': _digest(baseline['normal_windows'] if baseline else None),
+                       'baseline_digest': _digest({name: baseline[name] for name in
+                                                   ('normal_windows', 'rules', 'rules_revision')}
+                                                  if baseline else None),
                        'input_digest': input_digest, 'result': result, 'state': 'open', 'revised': False}
             created = conn.execute("INSERT INTO ops_records(id,kind,username,payload) VALUES (%s,'analysis',%s,%s) "
                                    "ON CONFLICT (id) DO UPDATE SET payload = "
