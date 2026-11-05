@@ -73,10 +73,16 @@ class ModelBackend(Protocol):
 
 def load_config(path: str | Path | None = None) -> dict:
     """Read and validate the connector config (which backend, model, endpoint, data scope)."""
-    config = json.loads(Path(path or _CONFIG_PATH).read_text(encoding="utf-8"))
+    return validate_config(json.loads(Path(path or _CONFIG_PATH).read_text(encoding="utf-8")))
+
+
+def validate_config(config: dict) -> dict:
+    """Check a connector config. Used for the file and for configs callers pass in directly."""
+    if not isinstance(config, dict):
+        raise ValueError("config must be an object")
     if config.get("backend") not in ("ollama",):
         raise ValueError("config.backend must be 'ollama' for now")
-    if config.get("data_scope") not in ("summary",):
+    if config.get("data_scope") not in DATA_SCOPES:
         raise ValueError("config.data_scope must be 'summary'")
     for key in ("model", "endpoint"):
         if not isinstance(config.get(key), str) or not config[key]:
@@ -136,18 +142,16 @@ def analyze_anomaly(anomaly: dict, *, analysis_id: str | int | None = None,
         return make_result(status, analysis_id=analysis_id if valid_id else None,
                            explanation=explanation, error_code=error_code, **context)
 
-    # 설정 오류(파일 없음·필수 항목 누락·원격 endpoint)도 예외가 아니라 "분석 불가"로 (point 3)
-    if config is None:
-        try:
-            config = load_config()
-        except Exception:  # noqa: BLE001 - a bad config must not crash the pipeline
-            return result("unavailable", "config_invalid")
+    # 설정 오류(파일 없음·필수 항목 누락·원격 endpoint·잘못된 범위)는 파일로 읽든 직접 넘기든
+    # 같은 검사를 거쳐 "분석 불가"(unavailable/config_invalid)로 남긴다
+    try:
+        config = load_config() if config is None else validate_config(config)
+    except Exception:  # noqa: BLE001 - a bad config must not crash the pipeline
+        return result("unavailable", "config_invalid")
     context["model"], context["model_version"] = _model_identity(backend, config)
     if not valid_id:
         return result("error", "invalid_input")
-    scope = config.get("data_scope", "summary")
-    if scope not in DATA_SCOPES:  # 직접 넘긴 설정의 범위 오류. 적용하지 않은 범위는 기록하지 않는다
-        return result("error", "config_invalid")
+    scope = config["data_scope"]
     context["transfer_policy"] = scope
     # 자료 부족/비활성 구간은 설명하지 않음 — 실제 이상 징후와 구분 (point 5)
     first_pass = anomaly.get("status") if isinstance(anomaly, dict) else None
@@ -165,8 +169,6 @@ def analyze_anomaly(anomaly: dict, *, analysis_id: str | int | None = None,
         backend = backend or backend_factory(config)
     except ModelUnavailable as reason:
         return result("unavailable", _code(reason, "unavailable", "model_unreachable"))
-    except ValueError:  # e.g. a directly supplied config with a non-loopback endpoint
-        return result("error", "config_invalid")
     except Exception:  # noqa: BLE001 - backend construction must not crash the pipeline
         return result("error", "backend_error")
     context["model"], context["model_version"] = _model_identity(backend, config)
