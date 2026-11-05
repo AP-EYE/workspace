@@ -52,6 +52,21 @@ class OpsIntegrationTests(unittest.TestCase):
                    "actor": data['groups'][0]['actor'], "config": data['rules']}
         return client, payload
 
+    def test_replay_retains_rule_names_for_historical_evidence(self):
+        admin, payload = self.prepare()
+        config = deepcopy(payload['config'])
+        config['rules']['burst']['description'] = '요청 급증 감시'
+        replay = admin.post('/api/analyzers/replay', json={**payload, 'config': config})
+        self.assertEqual(replay.status_code, 200, replay.text)
+        record = next(row for row in admin.get('/api/operations').json()['analyses']
+                      if row['id'] == replay.json()['id'])
+        info = record['payload']['rule_info']['burst']
+        self.assertEqual({key: info[key] for key in ('name', 'enabled', 'alert')},
+                         {'name': '요청 급증 감시', 'enabled': True, 'alert': False})
+        self.assertEqual(info['all'], config['rules']['burst']['all'])
+        self.assertEqual(info['limit_definitions']['requests_high'], config['limits']['requests_high'])
+        self.assertNotIn('config', record['payload']['rule_info'])
+
     def test_direct_rule_apply_without_traffic_requires_admin_validation_and_current_revision(self):
         admin = self.login('root')
         original = admin.get('/api/operations').json()

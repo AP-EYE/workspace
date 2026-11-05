@@ -306,41 +306,41 @@ def evaluate(observed: dict, profile: dict) -> dict:
         return {**common, "status": "insufficient_data", "alert": None,
                 "reason": "undefined derived metric in observed window", "signals": {}}
     limits = profile["limits"]
-    try:
-        for rule in profile["rules_config"]["rules"].values():
-            if rule["enabled"] and "all" in rule:
-                for condition in rule["all"]:
-                    _metric_value(condition["metric"], observed_values, profile["rules_config"],
-                                  ids_complete=ids_complete)
-    except UndefinedDerivedMetric:
-        return {**common, "status": "insufficient_data", "alert": None,
-                "reason": "observed window lacks required rule metrics", "signals": {}}
     signals = {}
     alert = False
+    undecided_reason = None
     for name, rule in profile["rules_config"]["rules"].items():
-        if "when" in rule:
-            observed_refs: set[str] = set()
-            try:
-                matched = rule["enabled"] and _evaluate_when(
-                    rule["when"], observed_values, limits, profile["rules_config"], observed_refs, ids_complete)
-            except UndefinedDerivedMetric:
-                return {**common, "status": "insufficient_data", "alert": None,
-                        "reason": "undefined rule arithmetic in observed window", "signals": {}}
-            signals[name] = {"matched": matched,
-                             "observed": {metric: observed_values[metric] for metric in observed_refs},
-                             "limits": {limit: limits[limit] for limit in
-                                        set(_references(rule["when"], "limit"))} if rule["enabled"] else {}}
-        else:
-            matched = rule["enabled"] and all(
-                _COMPARE[condition["op"]](observed_values[condition["metric"]],
+        if not rule["enabled"]:
+            signals[name] = {"matched": False, "observed": {}, "limits": {}}
+            continue
+        try:
+            if "when" in rule:
+                observed_refs: set[str] = set()
+                matched = _evaluate_when(rule["when"], observed_values, limits,
+                                         profile["rules_config"], observed_refs, ids_complete)
+                observed_metrics = {metric: observed_values[metric] for metric in observed_refs}
+                used_limits = {limit: limits[limit] for limit in set(_references(rule["when"], "limit"))}
+            else:
+                observed_metrics = {condition["metric"]: _metric_value(
+                    condition["metric"], observed_values, profile["rules_config"],
+                    ids_complete=ids_complete) for condition in rule["all"]}
+                used_limits = {condition["metric"]: limits[condition["limit"]]
+                               for condition in rule["all"] if "limit" in condition}
+                matched = all(_COMPARE[condition["op"]](
+                    observed_metrics[condition["metric"]],
                     limits[condition["limit"]] if "limit" in condition else condition["value"])
-                for condition in rule["all"])
-            signals[name] = {"matched": matched,
-                             "observed": {condition["metric"]: observed_values[condition["metric"]]
-                                          for condition in rule["all"]} if rule["enabled"] else {},
-                             "limits": {condition["metric"]: limits[condition["limit"]]
-                                        for condition in rule["all"] if "limit" in condition} if rule["enabled"] else {}}
+                    for condition in rule["all"])
+        except UndefinedDerivedMetric:
+            # An unrelated undefined rule cannot erase a conclusive positive alert.
+            signals[name] = {"matched": None, "observed": {}, "limits": {}}
+            undecided_reason = ("undefined rule arithmetic in observed window" if "when" in rule
+                                else "observed window lacks required rule metrics")
+            continue
+        signals[name] = {"matched": matched, "observed": observed_metrics, "limits": used_limits}
         alert = alert or (matched and rule["alert"])
+    if undecided_reason and not alert:
+        return {**common, "status": "insufficient_data", "alert": None,
+                "reason": undecided_reason, "signals": signals}
     return {**common, "status": "ok", "alert": alert, "reason": None, "signals": signals}
 
 

@@ -17,7 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from ap_eye.analyzers.behavior_rules import run_replay
 from ap_eye.analyzers.contract import build_event_input, validate_input
-from ap_eye.analyzers.rule_config import load_rules, validate_rules
+from ap_eye.analyzers.rule_config import load_rules, rule_info, validate_rules
 from ap_eye.collector.gateway import read_gateway_log
 from ap_eye.inventory.openapi import import_spec, parse_spec, read_spec
 from ap_eye.inventory.store import list_apis
@@ -56,6 +56,11 @@ class BaselineInput(Body):
     actor: str = Field(min_length=1, max_length=128)
     normal_starts: list[str] = Field(min_length=1, max_length=100)
     complete_windows_confirmed: bool = False
+
+
+class IngestRecover(Body):
+    recovery_token: str = Field(min_length=64, max_length=64)
+    acknowledge_lost_requests: bool = False
 
 
 class RuleSave(Body):
@@ -183,6 +188,55 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
     gateway_path = Path(configured_path).resolve() if configured_path else None
     if gateway_path == demo_path.resolve():
         gateway_path = None  # This known log belongs to compose's built-in test-api.
+    auto_enabled = os.environ.get('AP_EYE_AUTO_INGEST') == '1'
+    auto_source = os.environ.get('AP_EYE_TRAFFIC_SOURCE', '').strip() if auto_enabled else ''
+
+    def read_ingest_status(conn):
+        from .auto_ingest import _cursor_id
+        if auto_enabled and gateway_path is not None:
+            row = conn.execute("SELECT payload FROM ops_records WHERE kind='ingest_cursor' AND id=%s",
+                               (_cursor_id(gateway_path, context['environment']),)).fetchone()
+        else:
+            row = conn.execute("SELECT payload FROM ops_records WHERE kind='ingest_cursor' "
+                               "AND payload->>'environment'=%s ORDER BY at DESC, id DESC LIMIT 1",
+                               (context['environment'],)).fetchone()
+        if not row:
+            return {'state': 'unconfigured' if not auto_enabled else 'waiting',
+                    'received': 0, 'parsed': 0, 'failed': 0, 'last_seen': None}
+        payload = row['payload']
+        visible = {key: payload.get(key) for key in ('state', 'source_name', 'received', 'parsed',
+                   'failed', 'last_seen', 'checked_at', 'reason')}
+        if visible['state'] == 'gap' and auto_enabled and gateway_path is not None:
+            try:
+                from .auto_ingest import recovery_token
+                visible['recovery_token'] = recovery_token(gateway_path)
+            except OSError:
+                pass
+        if payload.get('state') in {'running', 'waiting'}:
+            checked = payload.get('checked_at')
+            if not auto_enabled or payload.get('source_name') != auto_source:
+                visible['state'] = 'stopped'
+            elif not checked or (datetime.now(timezone.utc) - datetime.fromisoformat(checked)).total_seconds() > 10:
+                visible['state'] = 'stalled'
+        return visible
+
+    @app.get('/api/traffic/ingest-status')
+    def ingest_status(_user=Depends(require('viewer')), conn=Depends(db)):
+        return read_ingest_status(conn)
+
+    @app.post('/api/traffic/ingest-recover')
+    def ingest_recover(body: IngestRecover, user=Depends(require('admin')), conn=Depends(db)):
+        if not auto_enabled or gateway_path is None or not body.acknowledge_lost_requests:
+            raise HTTPException(400, '누락 요청을 확인하고 운영 수집원을 설정해야 복구할 수 있습니다')
+        from .auto_ingest import recover_gap
+        try:
+            with conn.transaction():
+                result = recover_gap(conn, gateway_path, context['environment'], body.recovery_token)
+                auth.audit(conn, user['username'], 'gateway.ingest_recover', 'ok', detail={'state': result['state']})
+            return result
+        except (ValueError, OSError):
+            raise HTTPException(409, '로그가 바뀌었거나 완전한 줄에서 끝나지 않습니다. 확인 후 다시 시도하세요') from None
+
     @app.get('/api/traffic/chart')
     def traffic_chart(minutes: int = 60, source: str = 'auto', _user=Depends(require('viewer')), conn=Depends(db)):
         if minutes not in {0, 60, 360, 1440} or source not in {'auto', 'local', 'imported'}:
@@ -221,6 +275,7 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
         rule_history = records(conn, "rules")
         active_rule = rule_history[0] if rule_history else None
         return {"environment": context['environment'], "source_name": test_source,
+                "ingest": read_ingest_status(conn),
                 "local_gateway_available": gateway_path is not None and gateway_path.is_file(),
                 "input": {"spec": latest(conn, "spec"),
                            "traffic": {**batch, "payload": {k: v for k, v in batch["payload"].items() if k not in {"events", "chart_events"}}, "stale": stale} if batch else None},
@@ -341,6 +396,7 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
             raise HTTPException(400, "규칙·구간을 확인해야 합니다. 정상 구간은 겹치지 않는 과거 구간이어야 합니다") from None
         with conn.transaction():
             key = save(conn, "analysis", user, {"result": result, "batch_id": batch["id"], "state": "open",
+                                                "rule_info": rule_info(config),
                                                 "rules_revision": revision,
                                                 "rules_digest": hashlib.sha256(json.dumps(config, sort_keys=True).encode()).hexdigest()})
             verification = save(conn, "rule_preview", user, {"config": config, "batch_id": batch["id"],

@@ -108,10 +108,20 @@ def main():
 
                 page.goto(base + '/traffic')
                 expect(page.locator('#analysis-count')).to_have_text('3 / 3회')
+                page.locator('#analysis-results details').first.locator('summary').click()
+                expect(page.locator('#analysis-results details').first).to_contain_text('many_objects')
+                expect(page.locator('#analysis-results details').first).to_contain_text('여러 객체 조회')
+                expect(page.locator('#analysis-results details').first).not_to_contain_text('"signals"')
+                assert page.locator('#analysis-results details').first.locator('pre').count() == 0
+                page.screenshot(path=str(args.output / 'traffic-rule-evidence.png'), full_page=True)
                 assert page.locator('#ops-replay, [data-input-kind]').count() == 0
                 page.locator('#analysis-outcome').select_option('hold')
                 expect(page.locator('#analysis-count')).to_have_text('2 / 3회')
                 page.locator('#analysis-outcome').select_option('alert')
+                page.locator('#analysis-results details').first.locator('summary').click()
+                expect(page.locator('#analysis-results details').first).to_contain_text('서로 다른 객체 비율')
+                expect(page.locator('#analysis-results details').first).to_contain_text('정상 기준')
+                expect(page.locator('#analysis-results details').first).to_contain_text('%')
                 state = page.locator('[data-result-state]').first
                 state.select_option('reviewing')
                 expect(page.locator('#analysis-results .save-status').first).to_have_text('저장됨')
