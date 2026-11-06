@@ -357,3 +357,6 @@ button { font-size: inherit; }
 .notice-close:hover { background: #f2e6ca; }
 .notice-close:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 .login-body > .test-environment { flex-shrink: 0; }
+.llm-explain { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line, #d0d7de); }
+.llm-explain button { margin-left: 8px; }
+.llm-explain p { margin: 8px 0 0; }

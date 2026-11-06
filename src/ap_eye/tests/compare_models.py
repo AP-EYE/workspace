@@ -55,7 +55,7 @@ def main() -> None:
             elapsed = time.time() - start
             print(f"\n--- {model}  ({result['status']}, {elapsed:.1f}s) ---")
             if result["status"] != "ok":
-                print(f"  {result['error']}")
+                print(f"  {result['error_code']}")
                 continue
             text = result["explanation"]
             leaked = [word for word in VERDICT_WORDS if word in text]

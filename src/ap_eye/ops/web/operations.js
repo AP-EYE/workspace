@@ -82,7 +82,27 @@ function bindTrafficChart() {
   setInterval(() => { if (!document.hidden) refresh(); }, 15000);
 }
 
-function opsResults(rows, kind, user) {
+const opsExplainStatus = { ok: 'LLM 보조 설명', unavailable: '분석 불가', error: '분석 오류', skipped: '설명 생략' };
+
+function opsExplain(id, saved, user) {
+  const button = user.role === 'viewer' ? '' : `<button type="button" data-explain="${safe(id)}">${saved ? '다시 분석' : 'LLM 상세 분석'}</button>`;
+  const body = !saved ? '<p class="hint">아직 상세 분석을 요청하지 않았습니다.</p>'
+    : saved.status === 'ok' ? `<p>${safe(saved.explanation)}</p>`
+    : `<p class="hint">${safe(opsExplainStatus[saved.status] || saved.status)} · ${safe(saved.error_code)}</p>`;
+  const meta = saved ? `<p class="hint">${safe(saved.model)} ${safe(saved.model_version)} · ${safe(kst(saved.created_at))} · LLM 보조 설명이며 BOLA 판정이 아닙니다</p>` : '';
+  return `<section class="llm-explain" aria-label="LLM 상세 분석"><strong>LLM 상세 분석</strong> ${button}<span class="explain-status" role="status"></span>${body}${meta}</section>`;
+}
+
+function opsBindExplain(explanations, redraw) {
+  document.querySelectorAll('[data-explain]').forEach((button) => button.addEventListener('click', async () => {
+    const status = button.parentElement.querySelector('.explain-status');
+    button.disabled = true; status.textContent = '분석 중… (최대 60초)';
+    try { explanations[button.dataset.explain] = await opsPost(`/api/results/${encodeURIComponent(button.dataset.explain)}/explain`, {}); redraw(); }
+    catch (error) { status.textContent = error.message; button.disabled = false; }
+  }));
+}
+
+function opsResults(rows, kind, user, explanations = {}) {
   if (!rows.length) return '<p class="hint">아직 결과가 없습니다.</p>';
   return rows.map((row) => {
     const data = row.payload;
@@ -95,7 +115,7 @@ function opsResults(rows, kind, user) {
     const coverage = kind === 'analysis' && result?.status === 'insufficient_data' &&
       (data.origin === 'import_window' || data.origin === 'auto_window')
       ? '<p class="hint">구간 완결성 미확인 · 이상 징후 부재나 정상 판정이 아닌 평가 유보입니다.</p>' : '';
-    return `<article class="inventory-row"><div class="inventory-heading"><strong>${safe(title)}</strong><span>${safe(opsStatus[result?.status || data.status] || '')}</span>${control}<span class="save-status" role="status"></span></div><p class="hint">${safe(kst(row.at))} · ${kind === 'analysis' ? safe(origin) : '실행'}${data.source_name ? ' · 출처 ' + safe(data.source_name) : ''}${data.start ? ' · 구간 ' + safe(kst(data.start)) : ''}${data.revised ? ' · 새 입력으로 재평가됨(조치 상태 재확인 필요)' : ''} · 실행자 ${safe(row.username)}${data.batch_id ? ' · 입력 배치 ' + safe(data.batch_id) : ''}${kind === 'analysis' && data.rules_digest ? ' · 규칙 해시 ' + safe(data.rules_digest) : ''}${kind === 'analysis' && data.rules_revision ? ' · 평가 당시 적용본 ' + safe(data.rules_revision) : ''}</p>${coverage}<details><summary>근거 보기</summary>${kind === 'scan' && result ? `<p>${safe(result.authorized_scope)} · 실제 GET ${safe(result.requests_sent)}회</p>` : ''}${evidence}</details></article>`;
+    return `<article class="inventory-row"><div class="inventory-heading"><strong>${safe(title)}</strong><span>${safe(opsStatus[result?.status || data.status] || '')}</span>${control}<span class="save-status" role="status"></span></div><p class="hint">${safe(kst(row.at))} · ${kind === 'analysis' ? safe(origin) : '실행'}${data.source_name ? ' · 출처 ' + safe(data.source_name) : ''}${data.start ? ' · 구간 ' + safe(kst(data.start)) : ''}${data.revised ? ' · 새 입력으로 재평가됨(조치 상태 재확인 필요)' : ''} · 실행자 ${safe(row.username)}${data.batch_id ? ' · 입력 배치 ' + safe(data.batch_id) : ''}${kind === 'analysis' && data.rules_digest ? ' · 규칙 해시 ' + safe(data.rules_digest) : ''}${kind === 'analysis' && data.rules_revision ? ' · 평가 당시 적용본 ' + safe(data.rules_revision) : ''}</p>${coverage}<details><summary>근거 보기</summary>${kind === 'scan' && result ? `<p>${safe(result.authorized_scope)} · 실제 GET ${safe(result.requests_sent)}회</p>` : ''}${evidence}</details>${kind === 'analysis' ? opsExplain(row.id, explanations[row.id], user) : ''}</article>`;
   }).join('');
 }
 
@@ -1205,8 +1225,8 @@ async function renderOps(user, path) {
       const rows = data.analyses.filter((row) => ($('#analysis-api').value === 'all' || row.payload.result?.api_id === $('#analysis-api').value)
         && ($('#analysis-outcome').value === 'all' || (row.payload.result?.alert === true ? 'alert' : row.payload.result?.alert === false ? 'clear' : 'hold') === $('#analysis-outcome').value));
       $('#analysis-count').textContent = `${rows.length} / ${data.analyses.length}회`;
-      $('#analysis-results').innerHTML = rows.length ? opsResults(rows, 'analysis', user) : '<p class="hint">표시할 규칙 평가 결과가 없습니다. 먼저 게이트웨이 로그를 반영하세요.</p>';
-      opsBindStates();
+      $('#analysis-results').innerHTML = rows.length ? opsResults(rows, 'analysis', user, data.explanations) : '<p class="hint">표시할 규칙 평가 결과가 없습니다. 먼저 게이트웨이 로그를 반영하세요.</p>';
+      opsBindStates(); opsBindExplain(data.explanations, drawResults);
     };
     $('#analysis-api').addEventListener('change', drawResults);
     $('#analysis-outcome').addEventListener('change', drawResults);
