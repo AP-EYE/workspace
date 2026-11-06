@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import socket
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from .run import ApprovedReadRun
@@ -49,10 +50,28 @@ class _Server(ThreadingHTTPServer):
 
     def shutdown_request(self, request):
         try:
-            super().shutdown_request(request)
+            try:
+                request.shutdown(socket.SHUT_WR)
+            except OSError:
+                pass
+            # An early rejection can leave request bytes unread. Closing immediately
+            # after sending the response can reset the connection on Windows before
+            # the caller reads the status. Bound the graceful drain so a slow client
+            # cannot delay handler cleanup indefinitely.
+            deadline = time.monotonic() + 0.02
+            while time.monotonic() < deadline:
+                try:
+                    request.settimeout(max(0.001, deadline - time.monotonic()))
+                    if not request.recv(4096):
+                        break
+                except OSError:
+                    break
         finally:
-            with self._clients_lock:
-                self._clients.discard(request)
+            try:
+                self.close_request(request)
+            finally:
+                with self._clients_lock:
+                    self._clients.discard(request)
 
     def close_clients(self):
         # Stop accepting first; then interrupt input reads before joining handlers.
