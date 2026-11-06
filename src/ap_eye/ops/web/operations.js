@@ -81,7 +81,27 @@ function bindTrafficChart() {
   setInterval(() => { if (!document.hidden) refresh(); }, 15000);
 }
 
-function opsResults(rows, kind, user) {
+const opsExplainStatus = { ok: 'LLM 보조 설명', unavailable: '분석 불가', error: '분석 오류', skipped: '설명 생략' };
+
+function opsExplain(id, saved, user) {
+  const button = user.role === 'viewer' ? '' : `<button type="button" data-explain="${safe(id)}">${saved ? '다시 분석' : 'LLM 상세 분석'}</button>`;
+  const body = !saved ? '<p class="hint">아직 상세 분석을 요청하지 않았습니다.</p>'
+    : saved.status === 'ok' ? `<p>${safe(saved.explanation)}</p>`
+    : `<p class="hint">${safe(opsExplainStatus[saved.status] || saved.status)} · ${safe(saved.error_code)}</p>`;
+  const meta = saved ? `<p class="hint">${safe(saved.model)} ${safe(saved.model_version)} · ${safe(kst(saved.created_at))} · LLM 보조 설명이며 BOLA 판정이 아닙니다</p>` : '';
+  return `<section class="llm-explain" aria-label="LLM 상세 분석"><strong>LLM 상세 분석</strong> ${button}<span class="explain-status" role="status"></span>${body}${meta}</section>`;
+}
+
+function opsBindExplain(explanations, redraw) {
+  document.querySelectorAll('[data-explain]').forEach((button) => button.addEventListener('click', async () => {
+    const status = button.parentElement.querySelector('.explain-status');
+    button.disabled = true; status.textContent = '분석 중… (최대 60초)';
+    try { explanations[button.dataset.explain] = await opsPost(`/api/results/${encodeURIComponent(button.dataset.explain)}/explain`, {}); redraw(); }
+    catch (error) { status.textContent = error.message; button.disabled = false; }
+  }));
+}
+
+function opsResults(rows, kind, user, explanations = {}) {
   if (!rows.length) return '<p class="hint">아직 결과가 없습니다.</p>';
   return rows.map((row) => {
     const data = row.payload;
@@ -90,7 +110,7 @@ function opsResults(rows, kind, user) {
     const state = data.state || 'open';
     const control = user.role === 'viewer' ? `<span>${opsState[state]}</span>` : `<select aria-label="조치 상태" data-result-state="${safe(row.id)}">${Object.entries(opsState).map(([key, name]) => `<option value="${key}"${state === key ? ' selected' : ''}>${name}</option>`).join('')}</select>`;
     const evidence = kind === 'scan' && result ? result.findings.map((finding) => `<article class="inventory-row"><strong>${safe(finding.verdict)}</strong> <code>${safe(finding.path)}</code><p>${safe(finding.reason)}</p>${opsJson({ policy: finding.access_policy, evidence: finding.evidence })}</article>`).join('') : opsJson(result || { error: data.error });
-    return `<article class="inventory-row"><div class="inventory-heading"><strong>${safe(title)}</strong><span>${safe(opsStatus[result?.status || data.status] || '')}</span>${control}<span class="save-status" role="status"></span></div><p class="hint">${safe(kst(row.at))} · 실행자 ${safe(row.username)}${data.batch_id ? ' · 입력 배치 ' + safe(data.batch_id) : ''}${kind === 'analysis' && data.rules_digest ? ' · 검증 규칙 해시 ' + safe(data.rules_digest) : ''}${kind === 'analysis' && data.rules_revision ? ' · 검증 당시 적용본 ' + safe(data.rules_revision) : ''}</p><details><summary>근거 보기</summary>${kind === 'scan' && result ? `<p>${safe(result.authorized_scope)} · 실제 GET ${safe(result.requests_sent)}회</p>` : ''}${evidence}</details></article>`;
+    return `<article class="inventory-row"><div class="inventory-heading"><strong>${safe(title)}</strong><span>${safe(opsStatus[result?.status || data.status] || '')}</span>${control}<span class="save-status" role="status"></span></div><p class="hint">${safe(kst(row.at))} · 실행자 ${safe(row.username)}${data.batch_id ? ' · 입력 배치 ' + safe(data.batch_id) : ''}${kind === 'analysis' && data.rules_digest ? ' · 검증 규칙 해시 ' + safe(data.rules_digest) : ''}${kind === 'analysis' && data.rules_revision ? ' · 검증 당시 적용본 ' + safe(data.rules_revision) : ''}</p><details><summary>근거 보기</summary>${kind === 'scan' && result ? `<p>${safe(result.authorized_scope)} · 실제 GET ${safe(result.requests_sent)}회</p>` : ''}${evidence}</details>${kind === 'analysis' ? opsExplain(row.id, explanations[row.id], user) : ''}</article>`;
   }).join('');
 }
 
@@ -1090,8 +1110,8 @@ async function renderOps(user, path) {
       const rows = data.analyses.filter((row) => ($('#analysis-api').value === 'all' || row.payload.result?.api_id === $('#analysis-api').value)
         && ($('#analysis-outcome').value === 'all' || (row.payload.result?.alert === true ? 'alert' : row.payload.result?.alert === false ? 'clear' : 'hold') === $('#analysis-outcome').value));
       $('#analysis-count').textContent = `${rows.length} / ${data.analyses.length}회`;
-      $('#analysis-results').innerHTML = rows.length ? opsResults(rows, 'analysis', user) : '<p class="hint">표시할 수동 재생 결과가 없습니다. 규칙 적용만으로는 분석 결과가 생성되지 않습니다.</p>';
-      opsBindStates();
+      $('#analysis-results').innerHTML = rows.length ? opsResults(rows, 'analysis', user, data.explanations) : '<p class="hint">표시할 수동 재생 결과가 없습니다. 규칙 적용만으로는 분석 결과가 생성되지 않습니다.</p>';
+      opsBindStates(); opsBindExplain(data.explanations, drawResults);
     };
     $('#analysis-api').addEventListener('change', drawResults);
     $('#analysis-outcome').addEventListener('change', drawResults);
