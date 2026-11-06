@@ -5,13 +5,26 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from ap_eye.analyzers.rule_config import load_rules, validate_rules
+from ap_eye.analyzers.rule_config import load_rules, rule_info, validate_rules
 from ap_eye.analyzers.behavior_rules import aggregate_window, calibrate, evaluate, run_replay
 from ap_eye.tests.test_default_analyzer import event_batch
 from ap_eye.tests.test_behavior_rules import API, START, normal_windows
 
 
 class RuleConfigTests(unittest.TestCase):
+    def test_rule_evidence_retains_its_own_comparisons_and_quantiles(self):
+        config = deepcopy(load_rules())
+        config['rules']['many_objects']['all'].append(
+            {'metric': 'requests', 'op': 'gte', 'value': 10})
+        snapshot = rule_info(config)
+        self.assertEqual(snapshot['many_objects']['all'], config['rules']['many_objects']['all'])
+        self.assertEqual(snapshot['many_objects']['limit_definitions'], {
+            'distinct_ids_high': config['limits']['distinct_ids_high'],
+            'distinct_ratio_high': config['limits']['distinct_ratio_high']})
+        self.assertNotIn('config', snapshot['many_objects'])
+        config['rules']['many_objects']['all'][0]['op'] = 'lt'
+        self.assertEqual(snapshot['many_objects']['all'][0]['op'], 'gt')
+
     def test_simple_rule_supports_five_operators_with_fixed_or_normal_reference(self):
         current = {**normal_windows()[0], "start": START, "end": "2026-10-01T00:05:00+00:00",
                    "requests": 20, "identified_requests": 20, "distinct_ids": 1,
@@ -225,6 +238,32 @@ class RuleConfigTests(unittest.TestCase):
                             config=config)
         self.assertEqual((result["status"], result["alert"]), ("ok", True))
         self.assertEqual(result["signals"]["any_request"]["observed"], {"requests": 1})
+
+    def test_known_5xx_alert_survives_an_unrelated_undefined_rule(self):
+        batch = event_batch(observed_count=1)
+        batch['events'][-1]['status'] = 500
+        missing_gap = {'enabled': True, 'alert': True,
+                       'when': {'op': 'lt', 'args': [{'metric': 'median_gap_seconds'}, {'const': 1}]}}
+        for kind in ('flat', 'when'):
+            for error_first in (False, True):
+                with self.subTest(kind=kind, error_first=error_first):
+                    config = deepcopy(load_rules())
+                    for rule in config['rules'].values():
+                        rule['enabled'] = False
+                    error_rule = {'enabled': True, 'alert': True,
+                                  'all': [{'metric': 'fixed_status_5xx_count', 'op': 'gt', 'value': 0}]}
+                    if kind == 'flat':
+                        missing_gap = {'enabled': True, 'alert': True,
+                                       'all': [{'metric': 'median_gap_seconds', 'op': 'lt', 'value': 1}]}
+                    config['rules'].update(([('server_error', error_rule), ('gap_needed', missing_gap)]
+                                            if error_first else
+                                            [('gap_needed', missing_gap), ('server_error', error_rule)]))
+                    result = run_replay(batch['events'], api_id=API, actor='alice',
+                                        normal_starts=batch['normal_starts'],
+                                        observed_start=batch['observed_start'], config=config)
+                    self.assertEqual((result['status'], result['alert']), ('ok', True))
+                    self.assertIs(result['signals']['server_error']['matched'], True)
+                    self.assertIsNone(result['signals']['gap_needed']['matched'])
 
     def test_decisive_branch_does_not_require_missing_gap(self):
         config = deepcopy(load_rules())
@@ -475,7 +514,7 @@ class RuleConfigTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate_rules(config)
 
-    def test_division_by_zero_does_not_report_a_clean_window(self):
+    def test_division_by_zero_does_not_hide_an_independent_alert(self):
         config = deepcopy(load_rules())
         config["derived_metrics"]["repeat_factor"] = {"op": "div", "args": [
             {"metric": "requests"}, {"op": "sub", "args": [
@@ -488,8 +527,9 @@ class RuleConfigTests(unittest.TestCase):
                    "requests": 20, "identified_requests": 20, "distinct_ids": 20,
                    "distinct_ratio": 1, "median_gap_seconds": 1}
         result = evaluate(current, profile)
-        self.assertEqual(result["status"], "insufficient_data")
-        self.assertIsNone(result["alert"])
+        self.assertEqual((result["status"], result["alert"]), ("ok", True))
+        self.assertIsNone(result["signals"]["repeat"]["matched"])
+        self.assertIs(result["signals"]["many_objects"]["matched"], True)
 
     def test_undefined_normal_metric_defers_calibration(self):
         config = deepcopy(load_rules())

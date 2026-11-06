@@ -6,6 +6,7 @@ FastAPI + uvicorn 위에 정적 HTML·바닐라 JS를 얹었다.
 
 from __future__ import annotations
 
+from contextlib import asynccontextmanager
 import threading
 import time
 import os
@@ -80,8 +81,34 @@ def create_app(dsn: str, *, test_source: str | None = None) -> FastAPI:
     review_days = float(os.environ.get('AP_EYE_GONE_AFTER_DAYS', GONE_AFTER_DAYS))
     if not math.isfinite(review_days) or review_days <= 0:
         raise ValueError('AP_EYE_GONE_AFTER_DAYS must be a positive finite number')
+    enabled = os.environ.get('AP_EYE_AUTO_INGEST') == '1'
+    gateway_log = Path(os.environ['AP_EYE_GATEWAY_LOG']).resolve() if enabled and os.environ.get('AP_EYE_GATEWAY_LOG') else None
+    source_id = os.environ.get('AP_EYE_TRAFFIC_SOURCE', '').strip() if enabled else ''
+    demo_log = (Path(__file__).resolve().parents[2] / '.runtime/gateway/access.log').resolve()
+    is_demo_log = gateway_log is not None and (
+        gateway_log == demo_log or gateway_log.as_posix().endswith('/.runtime/gateway/access.log'))
+    if enabled and (gateway_log is None or not source_id or (not test_source and is_demo_log)):
+        raise ValueError('Automatic ingestion requires a configured real gateway log and stable source ID')
+
+    @asynccontextmanager
+    async def lifespan(_app):
+        stopped = threading.Event()
+        worker = None
+        if enabled:
+            from .auto_ingest import run_worker
+            worker = threading.Thread(target=run_worker,
+                                      args=(dsn, gateway_log, source_id, stopped),
+                                      kwargs={'test_source': test_source}, name='ap-eye-gateway-ingest', daemon=True)
+            worker.start()
+        try:
+            yield
+        finally:
+            stopped.set()
+            if worker is not None:
+                worker.join(timeout=10)
+
     # 자동 문서(/docs, /openapi.json)는 로그인 없이 API 목록을 보여주므로 끈다
-    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
     environment = {'kind': 'test' if test_source else 'observed', 'source': test_source}
     cookie_name = 'ap_eye_test_session' if test_source else COOKIE
     failures: dict[str, list[float]] = {}

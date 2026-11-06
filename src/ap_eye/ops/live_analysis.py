@@ -16,7 +16,7 @@ from psycopg.types.json import Jsonb
 
 from ap_eye.analyzers.behavior_rules import aggregate_window, calibrate, evaluate, run_replay
 from ap_eye.analyzers.contract import build_event_input, validate_input
-from ap_eye.analyzers.rule_config import validate_rules
+from ap_eye.analyzers.rule_config import rule_info, validate_rules
 
 
 def _utc(value: str) -> datetime:
@@ -162,7 +162,7 @@ def evaluate_import(conn, batch_id: str, batch: dict, username: str, default_rul
                        'source_name': batch['source_name'], 'source_id': batch['source_id'],
                        'api_id': api_id, 'actor': actor,
                        'start': start, 'duration_seconds': seconds, 'batch_id': batch_id,
-                       'rules_digest': _digest(config),
+                       'rules_digest': _digest(config), 'rule_info': rule_info(config),
                        'rules_revision': active_revision,
                        'baseline_digest': _digest({name: baseline[name] for name in
                                                    ('normal_windows', 'rules', 'rules_revision')}
@@ -176,6 +176,7 @@ def evaluate_import(conn, batch_id: str, batch: dict, username: str, default_rul
                                    "OR ops_records.payload->>'rules_digest' IS DISTINCT FROM EXCLUDED.payload->>'rules_digest' "
                                    "OR ops_records.payload->>'rules_revision' IS DISTINCT FROM EXCLUDED.payload->>'rules_revision' "
                                    "OR ops_records.payload->>'baseline_digest' IS DISTINCT FROM EXCLUDED.payload->>'baseline_digest' "
+                                   "OR ops_records.payload->'result' IS DISTINCT FROM EXCLUDED.payload->'result' "
                                    "RETURNING id",
                                    (key, username, Jsonb(payload))).fetchone()
             saved += int(created is not None)

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import re
+from copy import deepcopy
 from datetime import datetime
 from math import isfinite
 from pathlib import Path
@@ -26,6 +27,27 @@ IDENTIFIER = re.compile(r"[a-z][a-z0-9_]{0,63}\Z")
 ARITHMETIC = {"add", "sub", "mul", "div"}
 EVENT_FIELDS = {"timestamp": "time", "api_id": "text", "actor": "text",
                 "record_id": "identifier", "status": "number"}
+
+
+def rule_info(config: dict) -> dict:
+    """Snapshot evaluated rule labels and bounded comparison definitions, not raw events."""
+    def limit_ids(node: object) -> set[str]:
+        if isinstance(node, dict):
+            return ({node['limit']} if 'limit' in node else set()).union(
+                *(limit_ids(value) for value in node.values()))
+        if isinstance(node, list):
+            return set().union(*(limit_ids(value) for value in node))
+        return set()
+
+    result = {}
+    for rule_id, rule in config['rules'].items():
+        shape = 'all' if 'all' in rule else 'when'
+        conditions = deepcopy(rule[shape])
+        result[rule_id] = {'name': rule.get('description', ''), 'enabled': rule['enabled'],
+                           'alert': rule['alert'], shape: conditions,
+                           'limit_definitions': {key: deepcopy(config['limits'][key])
+                                                 for key in sorted(limit_ids(conditions))}}
+    return result
 
 
 def _validate_event_variables(definitions: dict) -> None:

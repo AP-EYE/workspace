@@ -1,0 +1,584 @@
+"""#117: unattended ingestion must not be driven by dashboard reads."""
+import json
+import tempfile
+from pathlib import Path
+
+from ap_eye.inventory.store import connect
+from ap_eye.ops.server import create_app
+from ap_eye.tests.test_inventory_store import DSN, database_up
+from ap_eye.tests import test_ops
+import unittest
+
+
+def line(at, record_id):
+    return (json.dumps({'time': at, 'method': 'GET', 'path': f'/api/records/{record_id}',
+                        'status': 200, 'request': {'headers': {'authorization': 'hmac:person'},
+                                                   'body': {'content': 'do-not-store-me'}}}) + '\n').encode()
+
+
+@unittest.skipUnless(database_up(), 'separate PostgreSQL test database required')
+class AutomaticIngestTests(unittest.TestCase):
+    setUp = test_ops.OpsServerTests.setUp
+    client = test_ops.OpsServerTests.client
+    login = test_ops.OpsServerTests.login
+    def test_incremental_ingest_survives_restart_and_partial_line(self):
+        from ap_eye.ops.auto_ingest import ingest_once
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'access.log'
+            first = line('2026-11-03T01:00:00Z', 1)
+            second = line('2026-11-03T01:06:00Z', 2)
+            path.write_bytes(first + second[:20])
+            one = ingest_once(DSN, path, 'trusted-gateway', test_source='auto-test')
+            self.assertEqual(one['parsed'], 1)
+            self.assertEqual(one['pending_bytes'], 20)
+            with connect(DSN) as conn:
+                row = conn.execute("SELECT payload FROM ops_records WHERE kind='traffic' ORDER BY at DESC LIMIT 1").fetchone()
+                self.assertEqual(len(row['payload']['events']), 1)
+                self.assertNotIn('do-not-store-me', str(row))
+            self.assertEqual(ingest_once(DSN, path, 'trusted-gateway', test_source='auto-test')['parsed'], 0)
+            with path.open('ab') as output:
+                output.write(second[20:])
+            two = ingest_once(DSN, path, 'trusted-gateway', test_source='auto-test')
+            self.assertEqual(two['parsed'], 1)
+            self.assertEqual(ingest_once(DSN, path, 'trusted-gateway', test_source='auto-test')['parsed'], 0)
+            with connect(DSN) as conn:
+                self.assertEqual(conn.execute("SELECT count(*) AS n FROM ops_records WHERE kind='traffic'").fetchone()['n'], 1)
+                latest = conn.execute("SELECT payload FROM ops_records WHERE kind='traffic' ORDER BY at DESC, id DESC LIMIT 1").fetchone()['payload']
+                self.assertEqual(len(latest['events']), 2)
+                self.assertEqual(latest['source_name'], 'trusted-gateway')
+                self.assertEqual(latest['environment'], 'test')
+                self.assertNotIn('hmac:person', str(latest))
+
+    def test_background_worker_ingests_without_any_dashboard_request(self):
+        from ap_eye.ops.auto_ingest import run_worker
+        from threading import Event, Thread
+        from time import monotonic, sleep
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'access.log'
+            path.write_bytes(line('2026-11-03T01:00:00Z', 1))
+            stopped = Event()
+            worker = Thread(target=run_worker, args=(DSN, path, 'trusted-gateway', stopped),
+                            kwargs={'test_source': 'auto-test', 'interval': 0.05})
+            worker.start()
+            try:
+                deadline = monotonic() + 5
+                count = 0
+                while monotonic() < deadline:
+                    with connect(DSN) as conn:
+                        count = conn.execute("SELECT count(*) AS n FROM ops_records WHERE kind='traffic'").fetchone()['n']
+                    if count:
+                        break
+                    sleep(0.05)
+                self.assertEqual(count, 1)
+                with path.open('ab') as output:
+                    output.write(line('2026-11-03T01:06:00Z', 2))
+                deadline = monotonic() + 5
+                while monotonic() < deadline:
+                    with connect(DSN) as conn:
+                        row = conn.execute("SELECT payload FROM ops_records WHERE kind='traffic'").fetchone()
+                        count = len(row['payload']['events']) if row else 0
+                    if count == 2:
+                        break
+                    sleep(0.05)
+                self.assertEqual(count, 2)
+            finally:
+                stopped.set()
+                worker.join(timeout=5)
+            self.assertFalse(worker.is_alive())
+
+    def test_server_lifespan_starts_worker_only_when_explicitly_configured(self):
+        from fastapi.testclient import TestClient
+        from unittest.mock import patch
+        from time import monotonic, sleep
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'access.log'
+            path.write_bytes(line('2026-11-03T01:00:00Z', 1))
+            with patch.dict('os.environ', {'AP_EYE_AUTO_INGEST': '1',
+                                         'AP_EYE_GATEWAY_LOG': str(path),
+                                         'AP_EYE_TRAFFIC_SOURCE': 'trusted-gateway'}):
+                with TestClient(create_app(DSN, test_source='auto-test')):
+                    deadline = monotonic() + 5
+                    while monotonic() < deadline:
+                        with connect(DSN) as conn:
+                            count = conn.execute("SELECT count(*) AS n FROM ops_records WHERE kind='traffic'").fetchone()['n']
+                        if count:
+                            break
+                        sleep(0.05)
+                    self.assertEqual(count, 1)
+
+    def test_idle_tick_evaluates_a_window_after_it_closes(self):
+        from ap_eye.ops.auto_ingest import ingest_once
+        from ap_eye.ops import live_analysis
+        from datetime import datetime, timezone
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'access.log'
+            start = int(datetime.now(timezone.utc).timestamp() // 300) * 300
+            path.write_bytes(line(datetime.fromtimestamp(start + 1, timezone.utc).isoformat(), 1))
+            class Clock(datetime):
+                current = start + 20
+                @classmethod
+                def now(cls, tz=None):
+                    return datetime.fromtimestamp(cls.current, tz or timezone.utc)
+            with patch.object(live_analysis, 'datetime', Clock):
+                ingest_once(DSN, path, 'trusted-gateway', test_source='auto-test')
+                with connect(DSN) as conn:
+                    self.assertEqual(conn.execute("SELECT count(*) AS n FROM ops_records WHERE kind='analysis'").fetchone()['n'], 0)
+                Clock.current = start + 301
+                ingest_once(DSN, path, 'trusted-gateway', test_source='auto-test')
+            with connect(DSN) as conn:
+                rows = conn.execute("SELECT payload FROM ops_records WHERE kind='analysis'").fetchall()
+            self.assertEqual(len(rows), 1)
+            self.assertIsNone(rows[0]['payload']['result']['alert'])
+
+    def test_auto_source_never_persists_raw_path_tokens(self):
+        from ap_eye.ops.auto_ingest import ingest_once
+        from ap_eye.tests.test_ops import PASSWORD
+        from fastapi.testclient import TestClient
+        token = 'PRIVATE-RESET-TOKEN-DO-NOT-STORE'
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'access.log'
+            client = TestClient(create_app(DSN, test_source='auto-test'), base_url='http://127.0.0.1')
+            self.assertEqual(client.post('/api/login', json={'username': 'root', 'password': PASSWORD}).status_code, 200)
+            spec = {'openapi': '3.0.0', 'info': {'title': 'routes', 'version': '1'},
+                    'paths': {'/api/reset/{token}': {'get': {'responses': {'200': {'description': 'ok'}}}}}}
+            self.assertEqual(client.post('/api/inputs/spec', json={'text': json.dumps(spec)}).status_code, 200)
+            events = [{'time':'2026-11-03T01:00:00Z', 'method':'GET', 'path':f'/api/reset/{token}',
+                       'status':200, 'request':{'headers':{'authorization':'hmac:person'}}},
+                      {'time':'2026-11-03T01:01:00Z', 'method':'GET', 'path':f'/unknown/{token}',
+                       'status':200, 'request':{'headers':{'authorization':'hmac:person'}}}]
+            path.write_bytes(b''.join((json.dumps(event) + '\n').encode() for event in events))
+            self.assertEqual(ingest_once(DSN, path, 'trusted-gateway', test_source='auto-test')['parsed'], 2)
+            with connect(DSN) as conn:
+                rows = conn.execute("SELECT kind, payload FROM ops_records WHERE kind IN ('traffic','ingest_cursor','analysis')").fetchall()
+                inventory = conn.execute('SELECT api_id FROM apis').fetchall()
+            self.assertNotIn(token, json.dumps(rows, default=str))
+            self.assertNotIn(token, json.dumps(inventory, default=str))
+            snapshot = next(row['payload'] for row in rows if row['kind'] == 'traffic')
+            self.assertEqual(snapshot['events'][0]['api_id'], 'GET /api/reset/{token}')
+            self.assertNotEqual(snapshot['events'][0]['record_id'], token)
+
+    def test_auto_ingested_gateway_events_evaluate_and_appear_in_authenticated_results(self):
+        from ap_eye.ops.auto_ingest import ingest_once
+        from ap_eye.tests.test_ops_integration import gateway_log, SPEC
+        from ap_eye.tests.test_default_analyzer import event_batch
+        from ap_eye.tests.test_ops import PASSWORD
+        from fastapi.testclient import TestClient
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'access.log'
+            client = TestClient(create_app(DSN, test_source='auto-test'), base_url='http://127.0.0.1')
+            self.assertEqual(client.post('/api/login', json={'username': 'root', 'password': PASSWORD}).status_code, 200)
+            self.assertEqual(client.post('/api/inputs/spec', json={'text': json.dumps(SPEC)}).status_code, 200)
+            current = client.get('/api/operations').json()
+            current['rules']['rules']['burst']['description'] = '요청 폭증 감시'
+            applied = client.post('/api/analyzers/rules/apply', json={
+                'config': current['rules'], 'rules_revision': current['rules_revision']})
+            self.assertEqual(applied.status_code, 200, applied.text)
+            path.write_bytes((gateway_log() + '\n').encode())
+            first = ingest_once(DSN, path, 'trusted-gateway', test_source='auto-test')
+            self.assertEqual(first['parsed'], 60)
+            overview = client.get('/api/operations').json()
+            self.assertEqual(len(overview['groups']), 1)
+            group = overview['groups'][0]
+            selected = client.post('/api/analyzers/baseline', json={
+                'api_id': group['api_id'], 'actor': group['actor'],
+                'normal_starts': event_batch()['normal_starts'],
+                'complete_windows_confirmed': True})
+            self.assertEqual(selected.status_code, 200, selected.text)
+            second = ingest_once(DSN, path, 'trusted-gateway', test_source='auto-test')
+            self.assertGreater(second['evaluations_changed'], 0)
+            result = client.get('/api/operations').json()['analyses']
+            self.assertTrue(any(row['payload']['result']['alert'] is True for row in result))
+            self.assertTrue(all(row['payload']['origin'] == 'auto_window' for row in result))
+            self.assertTrue(all(row['payload']['source_name'] == 'trusted-gateway' for row in result))
+            self.assertTrue(all({key: row['payload']['rule_info']['burst'][key]
+                                 for key in ('name', 'enabled', 'alert')} ==
+                                {'name': '요청 폭증 감시', 'enabled': True, 'alert': False}
+                                for row in result))
+            self.assertTrue(all(row['payload']['rule_info']['burst']['all'] == current['rules']['rules']['burst']['all']
+                                for row in result))
+            self.assertEqual(ingest_once(DSN, path, 'trusted-gateway', test_source='auto-test')['evaluations_changed'], 0)
+
+    def test_idle_recomputes_a_stale_decision_without_resetting_review_state(self):
+        from ap_eye.ops.auto_ingest import ingest_once
+        from ap_eye.tests.test_ops_integration import gateway_log, SPEC
+        from ap_eye.tests.test_default_analyzer import event_batch
+        from ap_eye.tests.test_ops import PASSWORD
+        from fastapi.testclient import TestClient
+        from psycopg.types.json import Jsonb
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'access.log'
+            client = TestClient(create_app(DSN, test_source='auto-test'), base_url='http://127.0.0.1')
+            self.assertEqual(client.post('/api/login', json={'username': 'root', 'password': PASSWORD}).status_code, 200)
+            self.assertEqual(client.post('/api/inputs/spec', json={'text': json.dumps(SPEC)}).status_code, 200)
+            path.write_bytes((gateway_log() + '\n').encode())
+            self.assertEqual(ingest_once(DSN, path, 'trusted-gateway', test_source='auto-test')['parsed'], 60)
+            group = client.get('/api/operations').json()['groups'][0]
+            selected = client.post('/api/analyzers/baseline', json={
+                'api_id': group['api_id'], 'actor': group['actor'],
+                'normal_starts': event_batch()['normal_starts'],
+                'complete_windows_confirmed': True})
+            self.assertEqual(selected.status_code, 200)
+            self.assertGreater(ingest_once(DSN, path, 'trusted-gateway', test_source='auto-test')['evaluations_changed'], 0)
+            with connect(DSN) as conn:
+                row = conn.execute("SELECT id,payload FROM ops_records WHERE kind='analysis' AND payload->'result'->>'alert'='true' LIMIT 1").fetchone()
+                self.assertIsNotNone(row)
+                stale = {**row['payload'], 'state': 'reviewing',
+                         'result': {**row['payload']['result'], 'status': 'insufficient_data',
+                                    'alert': None, 'reason': 'old evaluator dropped the known alert'}}
+                conn.execute('UPDATE ops_records SET payload=%s WHERE id=%s', (Jsonb(stale), row['id']))
+            self.assertGreater(ingest_once(DSN, path, 'trusted-gateway', test_source='auto-test')['evaluations_changed'], 0)
+            with connect(DSN) as conn:
+                corrected = conn.execute('SELECT payload FROM ops_records WHERE id=%s', (row['id'],)).fetchone()['payload']
+                self.assertEqual((corrected['result']['status'], corrected['result']['alert']), ('ok', True))
+                self.assertEqual(corrected['state'], 'reviewing')
+                self.assertTrue(corrected['revised'])
+            self.assertEqual(ingest_once(DSN, path, 'trusted-gateway', test_source='auto-test')['evaluations_changed'], 0)
+
+    def test_capacity_trims_old_windows_without_stopping_new_requests(self):
+        from ap_eye.ops.auto_ingest import ingest_once
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'access.log'
+            with patch('ap_eye.ops.auto_ingest.MAX_EVENTS', 2):
+                path.write_bytes(line('2026-11-03T01:00:00Z', 1) + line('2026-11-03T01:06:00Z', 2))
+                self.assertEqual(ingest_once(DSN, path, 'trusted-gateway', test_source='auto-test')['parsed'], 2)
+                with path.open('ab') as output:
+                    output.write(line('2026-11-03T01:12:00Z', 3))
+                latest = ingest_once(DSN, path, 'trusted-gateway', test_source='auto-test')
+                self.assertEqual(latest['parsed'], 1)
+                self.assertEqual(latest['state'], 'running')
+                self.assertEqual(ingest_once(DSN, path, 'trusted-gateway', test_source='auto-test')['parsed'], 0)
+            with connect(DSN) as conn:
+                state = conn.execute("SELECT payload FROM ops_records WHERE kind='ingest_cursor'").fetchone()['payload']
+                snapshots = conn.execute("SELECT payload FROM ops_records WHERE kind='traffic'").fetchall()
+            self.assertTrue(all(len(row['payload']['events']) <= 2 for row in snapshots))
+            self.assertEqual(len(state['events']), 2)
+            self.assertEqual(state['parsed'], 3)
+            self.assertIsNotNone(state['min_valid_start'])
+
+    def test_large_single_tick_retains_recent_events_and_advances_cursor(self):
+        from ap_eye.ops.auto_ingest import ingest_once
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'access.log'
+            path.write_bytes(b''.join(line(f'2026-11-03T01:{i * 6:02d}:00Z', i) for i in range(3)))
+            with patch('ap_eye.ops.auto_ingest.MAX_EVENTS', 2):
+                first = ingest_once(DSN, path, 'trusted-gateway', test_source='auto-test')
+                second = ingest_once(DSN, path, 'trusted-gateway', test_source='auto-test')
+            self.assertEqual(first['parsed'], 3)
+            self.assertEqual(second['parsed'], 0)
+            with connect(DSN) as conn:
+                cursor = conn.execute("SELECT payload FROM ops_records WHERE kind='ingest_cursor'").fetchone()['payload']
+                snapshot = conn.execute("SELECT payload FROM ops_records WHERE kind='traffic'").fetchone()['payload']
+                self.assertEqual(cursor['parsed'], 3)
+                self.assertEqual(len(snapshot['events']), 2)
+                self.assertEqual(snapshot['events_retained'], 2)
+                self.assertEqual(len(snapshot['chart_events']), 2)
+                self.assertIsNotNone(snapshot['min_valid_start'])
+                self.assertEqual(conn.execute("SELECT count(*) AS n FROM ops_records WHERE kind='analysis'").fetchone()['n'], 1)
+
+    def test_real_read_bound_handles_more_than_five_thousand_short_requests(self):
+        from ap_eye.ops.auto_ingest import ingest_once, MAX_READ, MAX_EVENTS
+        import datetime
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'access.log'
+            base = datetime.datetime(2026, 11, 3, 1, tzinfo=datetime.timezone.utc)
+            with path.open('wb') as output:
+                for i in range(MAX_EVENTS + 1):
+                    event = {'time': (base + datetime.timedelta(seconds=i)).isoformat(),
+                             'method': 'GET', 'path': '/api/records/1', 'status': 200,
+                             'request': {'headers': {'authorization': 'hmac:person'}}}
+                    output.write((json.dumps(event, separators=(',', ':')) + '\n').encode())
+            self.assertLess(path.stat().st_size, MAX_READ)
+            result = ingest_once(DSN, path, 'trusted-gateway', test_source='auto-test')
+            self.assertEqual(result['parsed'], MAX_EVENTS + 1)
+            with connect(DSN) as conn:
+                cursor = conn.execute("SELECT payload FROM ops_records WHERE kind='ingest_cursor'").fetchone()['payload']
+                self.assertEqual(cursor['parsed'], MAX_EVENTS + 1)
+                self.assertEqual(conn.execute("SELECT payload->>'events_retained' AS n FROM ops_records WHERE kind='traffic'").fetchone()['n'], str(MAX_EVENTS))
+            self.assertEqual(ingest_once(DSN, path, 'trusted-gateway', test_source='auto-test')['parsed'], 0)
+
+    def test_dropped_partial_window_is_not_evaluated_as_clean(self):
+        from ap_eye.ops.auto_ingest import ingest_once
+        from ap_eye.ops.live_analysis import evaluate_import
+        from ap_eye.ops.operations import rule_snapshot
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'access.log'
+            path.write_bytes(line('2026-11-03T01:00:00Z', 1))
+            ingest_once(DSN, path, 'trusted-gateway', test_source='auto-test')
+            with connect(DSN) as conn:
+                batch = conn.execute("SELECT id,payload FROM ops_records WHERE kind='traffic'").fetchone()
+                partial = {**batch['payload'], 'source_name': 'other-source',
+                           'min_valid_start': '2027-01-01T00:00:00+00:00'}
+                with conn.transaction():
+                    rules, revision = rule_snapshot(conn)
+                    self.assertEqual(evaluate_import(conn, batch['id'], partial,
+                                                     'gateway-worker', rules, revision), 0)
+
+    def test_chart_read_does_not_trigger_automatic_ingest(self):
+        from unittest.mock import patch
+        with patch('ap_eye.ops.auto_ingest.ingest_once') as ingest:
+            response = self.login('view').get('/api/traffic/chart')
+            self.assertEqual(response.status_code, 200)
+            ingest.assert_not_called()
+
+    def test_waiting_cursor_reports_stopped_or_stalled_when_worker_not_live(self):
+        from ap_eye.ops.auto_ingest import ingest_once
+        from ap_eye.tests.test_ops import PASSWORD
+        from fastapi.testclient import TestClient
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'access.log'
+            path.write_bytes(b'partial')
+            self.assertEqual(ingest_once(DSN, path, 'trusted-gateway', test_source='auto-test')['state'], 'waiting')
+            with patch.dict('os.environ', {'AP_EYE_AUTO_INGEST': '', 'AP_EYE_GATEWAY_LOG': str(path)}):
+                disabled = TestClient(create_app(DSN, test_source='auto-test'), base_url='http://127.0.0.1')
+            disabled.post('/api/login', json={'username': 'view', 'password': PASSWORD})
+            self.assertEqual(disabled.get('/api/traffic/ingest-status').json()['state'], 'stopped')
+            with connect(DSN) as conn:
+                from psycopg.types.json import Jsonb
+                conn.execute("UPDATE ops_records SET payload=jsonb_set(payload, '{checked_at}', %s) "
+                             "WHERE kind='ingest_cursor'", (Jsonb('2020-01-01T00:00:00Z'),))
+            with patch.dict('os.environ', {'AP_EYE_AUTO_INGEST': '1',
+                                         'AP_EYE_GATEWAY_LOG': str(path),
+                                         'AP_EYE_TRAFFIC_SOURCE': 'trusted-gateway'}):
+                enabled = TestClient(create_app(DSN, test_source='auto-test'), base_url='http://127.0.0.1')
+            enabled.post('/api/login', json={'username': 'view', 'password': PASSWORD})
+            self.assertEqual(enabled.get('/api/traffic/ingest-status').json()['state'], 'stalled')
+
+    def test_stopped_server_does_not_report_old_cursor_as_running(self):
+        from ap_eye.ops.auto_ingest import ingest_once
+        from unittest.mock import patch
+        from fastapi.testclient import TestClient
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'access.log'
+            path.write_bytes(line('2026-11-03T01:00:00Z', 1))
+            ingest_once(DSN, path, 'trusted-gateway', test_source='auto-test')
+            with patch.dict('os.environ', {'AP_EYE_AUTO_INGEST': ''}):
+                client = TestClient(create_app(DSN, test_source='auto-test'), base_url='http://127.0.0.1')
+            from ap_eye.tests.test_ops import PASSWORD
+            self.assertEqual(client.post('/api/login', json={'username': 'view', 'password': PASSWORD}).status_code, 200)
+            self.assertEqual(client.get('/api/traffic/ingest-status').json()['state'], 'stopped')
+
+    def test_authenticated_status_reads_cursor_without_exposing_path(self):
+        from ap_eye.ops.auto_ingest import ingest_once
+        from fastapi.testclient import TestClient
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'private-access.log'
+            path.write_bytes(line('2026-11-03T01:00:00Z', 1))
+            ingest_once(DSN, path, 'trusted-gateway', test_source='auto-test')
+            from unittest.mock import patch
+            with patch.dict('os.environ', {'AP_EYE_AUTO_INGEST': '1',
+                                        'AP_EYE_GATEWAY_LOG': str(path),
+                                        'AP_EYE_TRAFFIC_SOURCE': 'trusted-gateway'}):
+                client = TestClient(create_app(DSN, test_source='auto-test'), base_url='http://127.0.0.1')
+            self.assertEqual(client.get('/api/traffic/ingest-status').status_code, 401)
+            from ap_eye.tests.test_ops import PASSWORD
+            self.assertEqual(client.post('/api/login', json={'username': 'view', 'password': PASSWORD}).status_code, 200)
+            status = client.get('/api/traffic/ingest-status')
+            self.assertEqual(status.status_code, 200, status.text)
+            self.assertEqual(status.json()['state'], 'running')
+            self.assertEqual(status.json()['parsed'], 1)
+            overview = client.get('/api/operations')
+            self.assertEqual(overview.status_code, 200)
+            self.assertEqual(overview.json()['ingest']['state'], 'running')
+            self.assertEqual(overview.json()['ingest']['source_name'], 'trusted-gateway')
+            self.assertNotIn(str(path), status.text)
+            self.assertNotIn('hmac:person', status.text)
+
+    def test_truncate_reports_gap_instead_of_silent_clean(self):
+        from ap_eye.ops.auto_ingest import ingest_once
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'access.log'
+            path.write_bytes(line('2026-11-03T01:00:00Z', 1))
+            ingest_once(DSN, path, 'trusted-gateway', test_source='auto-test')
+            path.write_bytes(b'')
+            status = ingest_once(DSN, path, 'trusted-gateway', test_source='auto-test')
+            self.assertEqual(status['state'], 'gap')
+            self.assertEqual(status['parsed'], 0)
+
+    def test_missing_source_recovers_when_log_appears(self):
+        from ap_eye.ops.auto_ingest import run_worker
+        from threading import Event, Thread
+        from time import monotonic, sleep
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'access.log'
+            stopped = Event()
+            worker = Thread(target=run_worker, args=(DSN, path, 'trusted-gateway', stopped),
+                            kwargs={'test_source': 'auto-test', 'interval': 0.05})
+            worker.start()
+            try:
+                deadline = monotonic() + 5
+                while monotonic() < deadline:
+                    with connect(DSN) as conn:
+                        row = conn.execute("SELECT payload FROM ops_records WHERE kind='ingest_cursor'").fetchone()
+                    if row and row['payload']['state'] == 'error':
+                        break
+                    sleep(0.05)
+                self.assertIsNotNone(row)
+                path.write_bytes(line('2026-11-03T01:00:00Z', 1))
+                deadline = monotonic() + 5
+                while monotonic() < deadline:
+                    with connect(DSN) as conn:
+                        state = conn.execute("SELECT payload FROM ops_records WHERE kind='ingest_cursor'").fetchone()['payload']
+                    if state.get('parsed') == 1:
+                        break
+                    sleep(0.05)
+                self.assertEqual(state['parsed'], 1)
+                self.assertEqual(state['state'], 'running')
+            finally:
+                stopped.set()
+                worker.join(timeout=5)
+
+    def test_automatic_source_rename_keeps_cursor_and_no_duplicate_snapshot(self):
+        from ap_eye.ops.auto_ingest import ingest_once
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'access.log'
+            path.write_bytes(line('2026-11-03T01:00:00Z', 1))
+            self.assertEqual(ingest_once(DSN, path, 'old-label', test_source='auto-test')['parsed'], 1)
+            self.assertEqual(ingest_once(DSN, path, 'new-label', test_source='auto-test')['parsed'], 0)
+            with connect(DSN) as conn:
+                self.assertEqual(conn.execute("SELECT count(*) AS n FROM ops_records WHERE kind='ingest_cursor'").fetchone()['n'], 1)
+                self.assertEqual(conn.execute("SELECT count(*) AS n FROM ops_records WHERE kind='traffic'").fetchone()['n'], 1)
+
+    def test_successive_ticks_retain_one_bounded_traffic_snapshot(self):
+        from ap_eye.ops.auto_ingest import ingest_once
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'access.log'
+            path.write_bytes(line('2026-11-03T01:00:00Z', 1))
+            ingest_once(DSN, path, 'trusted-gateway', test_source='auto-test')
+            for value in range(2, 6):
+                with path.open('ab') as output:
+                    output.write(line('2026-11-03T01:06:00Z', value))
+                ingest_once(DSN, path, 'trusted-gateway', test_source='auto-test')
+            with connect(DSN) as conn:
+                self.assertEqual(conn.execute("SELECT count(*) AS n FROM ops_records WHERE kind='traffic'").fetchone()['n'], 1)
+                self.assertEqual(conn.execute("SELECT count(*) AS n FROM ops_records WHERE kind='ingest_cursor'").fetchone()['n'], 1)
+
+    def test_malformed_complete_line_halts_without_acknowledging_or_reporting_clean(self):
+        from ap_eye.ops.auto_ingest import ingest_once
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'access.log'
+            path.write_bytes(line('2026-11-03T01:00:00Z', 1) + b'{invalid-line}\n')
+            result = ingest_once(DSN, path, 'trusted-gateway', test_source='auto-test')
+            self.assertEqual(result['state'], 'gap')
+            with connect(DSN) as conn:
+                state = conn.execute("SELECT payload FROM ops_records WHERE kind='ingest_cursor'").fetchone()['payload']
+                self.assertEqual(state['offset'], 0)
+                self.assertEqual(state['failed'], 1)
+                self.assertEqual(conn.execute("SELECT count(*) AS n FROM ops_records WHERE kind='traffic'").fetchone()['n'], 0)
+                self.assertEqual(conn.execute("SELECT count(*) AS n FROM ops_records WHERE kind='analysis'").fetchone()['n'], 0)
+
+    def test_oversized_line_halts_as_recoverable_gap(self):
+        from ap_eye.ops.auto_ingest import ingest_once
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'access.log'
+            path.write_bytes(b'x' * 33)
+            with patch('ap_eye.ops.auto_ingest.MAX_READ', 32):
+                result = ingest_once(DSN, path, 'trusted-gateway', test_source='auto-test')
+            self.assertEqual(result['state'], 'gap')
+            with connect(DSN) as conn:
+                state = conn.execute("SELECT payload FROM ops_records WHERE kind='ingest_cursor'").fetchone()['payload']
+                self.assertEqual(state['offset'], 0)
+                self.assertEqual(conn.execute("SELECT count(*) AS n FROM ops_records WHERE kind='traffic'").fetchone()['n'], 0)
+
+    def test_invalid_utf8_halts_as_recoverable_gap(self):
+        from ap_eye.ops.auto_ingest import ingest_once
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'access.log'
+            path.write_bytes(line('2026-11-03T01:00:00Z', 1) + b'\xff\n')
+            result = ingest_once(DSN, path, 'trusted-gateway', test_source='auto-test')
+            self.assertEqual(result['state'], 'gap')
+            with connect(DSN) as conn:
+                state = conn.execute("SELECT payload FROM ops_records WHERE kind='ingest_cursor'").fetchone()['payload']
+                self.assertEqual(state['offset'], 0)
+                self.assertEqual(conn.execute("SELECT count(*) AS n FROM ops_records WHERE kind='traffic'").fetchone()['n'], 0)
+
+    def test_only_admin_can_acknowledge_gap_and_resume_at_checked_file_end(self):
+        from ap_eye.ops.auto_ingest import ingest_once
+        from ap_eye.tests.test_ops import PASSWORD
+        from fastapi.testclient import TestClient
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'access.log'
+            path.write_bytes(line('2026-11-03T01:00:00Z', 1))
+            ingest_once(DSN, path, 'trusted-gateway', test_source='auto-test')
+            with connect(DSN) as conn:
+                original = conn.execute("SELECT payload FROM ops_records WHERE kind='ingest_cursor'").fetchone()['payload']['source_id']
+            path.write_bytes(b'')
+            self.assertEqual(ingest_once(DSN, path, 'trusted-gateway', test_source='auto-test')['state'], 'gap')
+            with patch.dict('os.environ', {'AP_EYE_AUTO_INGEST': '1',
+                                         'AP_EYE_GATEWAY_LOG': str(path),
+                                         'AP_EYE_TRAFFIC_SOURCE': 'trusted-gateway'}):
+                client = TestClient(create_app(DSN, test_source='auto-test'), base_url='http://127.0.0.1')
+            self.assertEqual(client.post('/api/login', json={'username': 'view', 'password': PASSWORD}).status_code, 200)
+            status = client.get('/api/traffic/ingest-status').json()
+            self.assertEqual(status['state'], 'gap')
+            self.assertIsNotNone(status.get('recovery_token'))
+            body = {'recovery_token': status['recovery_token'], 'acknowledge_lost_requests': True}
+            self.assertEqual(client.post('/api/traffic/ingest-recover', json=body).status_code, 403)
+            client.post('/api/logout')
+            self.assertEqual(client.post('/api/login', json={'username': 'root', 'password': PASSWORD}).status_code, 200)
+            self.assertEqual(client.post('/api/traffic/ingest-recover', json={**body, 'acknowledge_lost_requests': False}).status_code, 400)
+            recovered = client.post('/api/traffic/ingest-recover', json=body)
+            self.assertEqual(recovered.status_code, 200, recovered.text)
+            with path.open('ab') as output:
+                output.write(line('2026-11-03T01:06:00Z', 2))
+            self.assertEqual(ingest_once(DSN, path, 'trusted-gateway', test_source='auto-test')['parsed'], 1)
+            with connect(DSN) as conn:
+                state = conn.execute("SELECT payload FROM ops_records WHERE kind='ingest_cursor'").fetchone()['payload']
+                self.assertNotEqual(state['source_id'], original)
+                self.assertEqual(state['parsed'], 2)
+                self.assertEqual(conn.execute("SELECT count(*) AS n FROM ops_records WHERE kind='traffic'").fetchone()['n'], 2)
+
+    def test_same_inode_rewrite_that_grows_is_detected_as_gap(self):
+        from ap_eye.ops.auto_ingest import ingest_once
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'access.log'
+            path.write_bytes(line('2026-11-03T01:00:00Z', 1))
+            ingest_once(DSN, path, 'trusted-gateway', test_source='auto-test')
+            with path.open('r+b') as output:
+                output.seek(0)
+                output.write(line('2026-11-03T01:00:00Z', 9) + line('2026-11-03T01:06:00Z', 10))
+                output.truncate()
+            result = ingest_once(DSN, path, 'trusted-gateway', test_source='auto-test')
+            self.assertEqual(result['state'], 'gap')
+            with connect(DSN) as conn:
+                self.assertEqual(conn.execute("SELECT payload->>'parsed' AS n FROM ops_records WHERE kind='ingest_cursor'").fetchone()['n'], '1')
+
+    def test_empty_or_partial_log_is_waiting_not_unconfigured(self):
+        from fastapi.testclient import TestClient
+        from ap_eye.ops.auto_ingest import ingest_once
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'access.log'
+            path.write_bytes(b'{"partial":')
+            result = ingest_once(DSN, path, 'trusted-gateway', test_source='auto-test')
+            self.assertEqual(result['state'], 'waiting')
+            self.assertEqual(result['pending_bytes'], len(path.read_bytes()))
+            with connect(DSN) as conn:
+                state = conn.execute("SELECT payload FROM ops_records WHERE kind='ingest_cursor'").fetchone()
+                self.assertIsNotNone(state)
+                self.assertEqual(state['payload']['state'], 'waiting')
+            with patch.dict('os.environ', {'AP_EYE_AUTO_INGEST': '1',
+                                         'AP_EYE_GATEWAY_LOG': str(path),
+                                         'AP_EYE_TRAFFIC_SOURCE': 'trusted-gateway'}):
+                client = TestClient(create_app(DSN, test_source='auto-test'), base_url='http://127.0.0.1')
+            from ap_eye.tests.test_ops import PASSWORD
+            client.post('/api/login', json={'username': 'view', 'password': PASSWORD})
+            self.assertEqual(client.get('/api/traffic/ingest-status').json()['state'], 'waiting')
+
+    def test_builtin_demo_log_from_another_checkout_cannot_be_observed_source(self):
+        from psycopg.conninfo import make_conninfo
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / '.runtime/gateway/access.log'
+            path.parent.mkdir(parents=True)
+            path.write_bytes(b'')
+            with patch.dict('os.environ', {'AP_EYE_AUTO_INGEST': '1',
+                                         'AP_EYE_GATEWAY_LOG': str(path),
+                                         'AP_EYE_TRAFFIC_SOURCE': 'mislabelled-live'}):
+                with self.assertRaises(ValueError):
+                    create_app(make_conninfo(DSN, dbname='ap_eye'))
