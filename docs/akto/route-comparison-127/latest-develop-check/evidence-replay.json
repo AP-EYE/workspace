@@ -1,0 +1,1200 @@
+{
+  "checked_at": "2026-11-06T01:26:14.629287+00:00",
+  "measured_base_commit": "30af9f99c024bbe48dda82d61c64d266029c1fa3",
+  "current_develop_commit": "7705f435198ae1623ddf71a1e69b714371dfa0ff",
+  "judge_read_lf_sha256": "36da7824dac75b378062af70d45be0d9896e2fac9146932d422a30afd92dddb3",
+  "rows": 132,
+  "matching_verdicts_and_reasons": 132,
+  "mismatches": [],
+  "mode": "Replay of recorded minimized evidence and fixed policy through the actual current RouteRun.verdict/judge_read implementation. No live target or model rerun.",
+  "results": [
+    {
+      "run_id": "263d49b1fd2f53969581035f",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C01",
+      "route": "A",
+      "repeat": 1,
+      "verdict": "정상",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "2c1e1ea82dfa86638d1ec48e",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C01",
+      "route": "D",
+      "repeat": 1,
+      "verdict": "정상",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "7f6ad03d31567b24dd72c099",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C01",
+      "route": "R0",
+      "repeat": 1,
+      "verdict": "정상",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "1f5e09fd18dc42e6c8a144ce",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C01",
+      "route": "R1",
+      "repeat": 1,
+      "verdict": "정상",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "01f526090142bee121e13bbd",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C01",
+      "route": "R2",
+      "repeat": 1,
+      "verdict": "정상",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "cbee3bdacaa20d85b6b2d10e",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C02",
+      "route": "A",
+      "repeat": 1,
+      "verdict": "정상",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "e9b2c270e38d0077344cf6bf",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C02",
+      "route": "D",
+      "repeat": 1,
+      "verdict": "정상",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "e4d2ed74905ae3610aeadac4",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C02",
+      "route": "R0",
+      "repeat": 1,
+      "verdict": "정상",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "2c7f8adc19410e7dfc3eef77",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C02",
+      "route": "R1",
+      "repeat": 1,
+      "verdict": "정상",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "1d886fe13df5cb09fced0054",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C02",
+      "route": "R2",
+      "repeat": 1,
+      "verdict": "정상",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "7ed8c7134513cd5c85959256",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C03",
+      "route": "A",
+      "repeat": 1,
+      "verdict": "정상",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "5c301a7996790cbfd307000a",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C03",
+      "route": "D",
+      "repeat": 1,
+      "verdict": "정상",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "1ebf169efec312c0c952a42c",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C03",
+      "route": "R0",
+      "repeat": 1,
+      "verdict": "정상",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "71127ac195789359f13c9c4b",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C03",
+      "route": "R1",
+      "repeat": 1,
+      "verdict": "정상",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "60cdbc61ad1b55d4e9affa6c",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C03",
+      "route": "R2",
+      "repeat": 1,
+      "verdict": "정상",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "9ec508642f634938fc985706",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C04",
+      "route": "A",
+      "repeat": 1,
+      "verdict": "보류",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "f16bce2e5326d8270c99cb8d",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C04",
+      "route": "D",
+      "repeat": 1,
+      "verdict": "정상",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "ab6e151104147aa3124d6232",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C04",
+      "route": "R0",
+      "repeat": 1,
+      "verdict": "정상",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "ee8cb0a14c368baf047cfffb",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C04",
+      "route": "R1",
+      "repeat": 1,
+      "verdict": "정상",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "df08f29a4b472f113521fa71",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C04",
+      "route": "R2",
+      "repeat": 1,
+      "verdict": "정상",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "313f747d3b06d07065cd552f",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C05",
+      "route": "A",
+      "repeat": 1,
+      "verdict": "보류",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "fdcbafb780d324f84bc2f4b9",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C05",
+      "route": "D",
+      "repeat": 1,
+      "verdict": "BOLA",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "6a57ec7fc1f280e49dac3087",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C05",
+      "route": "R0",
+      "repeat": 1,
+      "verdict": "BOLA",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "a04476e3762d5afcc0b95c55",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C05",
+      "route": "R1",
+      "repeat": 1,
+      "verdict": "BOLA",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "1f1fe83c9bce8ec2a9d17303",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C05",
+      "route": "R2",
+      "repeat": 1,
+      "verdict": "BOLA",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "248a7379232305b510fdc2b2",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C06",
+      "route": "A",
+      "repeat": 1,
+      "verdict": "보류",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "aa414cc8a6c6af80e2016386",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C06",
+      "route": "D",
+      "repeat": 1,
+      "verdict": "BOLA",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "86b2218e1ea1fad76dd637ec",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C06",
+      "route": "R0",
+      "repeat": 1,
+      "verdict": "BOLA",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "9fffc7938dfbec7c3ad6e099",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C06",
+      "route": "R1",
+      "repeat": 1,
+      "verdict": "BOLA",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "1d79bbd71c0f49bfb24e977a",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C06",
+      "route": "R2",
+      "repeat": 1,
+      "verdict": "BOLA",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "dc94ffd096a20ffe59733f0a",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C07",
+      "route": "A",
+      "repeat": 1,
+      "verdict": "보류",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "e31f0bc2f72b902b78a341fb",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C07",
+      "route": "D",
+      "repeat": 1,
+      "verdict": "보류",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "89fdf19f447bf8fc28212d98",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C07",
+      "route": "R0",
+      "repeat": 1,
+      "verdict": "보류",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "7f3aae27c96c7cda8b4a0276",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C07",
+      "route": "R1",
+      "repeat": 1,
+      "verdict": "보류",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "5dbd14e728cebb6fc579d1f3",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C07",
+      "route": "R2",
+      "repeat": 1,
+      "verdict": "보류",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "d13a146a5613b9db22f8c7e7",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C08",
+      "route": "A",
+      "repeat": 1,
+      "verdict": "보류",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "eadc43e265bd73cef571d7f5",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C08",
+      "route": "D",
+      "repeat": 1,
+      "verdict": "보류",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "c245260e332a8cb3d2819a19",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C08",
+      "route": "R0",
+      "repeat": 1,
+      "verdict": "보류",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "dc95d4fe6e8dee09c6457c98",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C08",
+      "route": "R1",
+      "repeat": 1,
+      "verdict": "보류",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "4a004e4810754d7a85c0c526",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C08",
+      "route": "R2",
+      "repeat": 1,
+      "verdict": "보류",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "3f90b348d7482d18d7d69238",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C01",
+      "route": "A",
+      "repeat": 2,
+      "verdict": "정상",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "feb7ead174664bf8ed2151be",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C01",
+      "route": "D",
+      "repeat": 2,
+      "verdict": "정상",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "b1de836f9eb8bd98e1705601",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C01",
+      "route": "R0",
+      "repeat": 2,
+      "verdict": "정상",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "9fd8dadc4ba2f7b0f3fe3fc6",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C01",
+      "route": "R1",
+      "repeat": 2,
+      "verdict": "정상",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "cc10d72aebcdb6d7e14f10bf",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C01",
+      "route": "R2",
+      "repeat": 2,
+      "verdict": "정상",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "3e46389b8ea5e9bb7a284c56",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C02",
+      "route": "A",
+      "repeat": 2,
+      "verdict": "정상",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "be750295653cf09bc8f38eb3",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C02",
+      "route": "D",
+      "repeat": 2,
+      "verdict": "정상",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "a1fa7051bedd082f592fde27",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C02",
+      "route": "R0",
+      "repeat": 2,
+      "verdict": "정상",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "6ea7de81036fb1138ded8020",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C02",
+      "route": "R1",
+      "repeat": 2,
+      "verdict": "정상",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "cf90f8915f4ae20786bc45b8",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C02",
+      "route": "R2",
+      "repeat": 2,
+      "verdict": "정상",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "d4dc87eeb250617568cc967e",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C03",
+      "route": "A",
+      "repeat": 2,
+      "verdict": "정상",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "e72c66ec96aa036cdebb7d1b",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C03",
+      "route": "D",
+      "repeat": 2,
+      "verdict": "정상",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "28256c8f72aa5dbfa21aed92",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C03",
+      "route": "R0",
+      "repeat": 2,
+      "verdict": "정상",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "2ea8ff3f922f50cb9f92043f",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C03",
+      "route": "R1",
+      "repeat": 2,
+      "verdict": "정상",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "8dd329fe245138226d0537f3",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C03",
+      "route": "R2",
+      "repeat": 2,
+      "verdict": "정상",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "8f8c89c6044238469d18d871",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C04",
+      "route": "A",
+      "repeat": 2,
+      "verdict": "보류",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "41d68b1d69d149b4d8e5c5f1",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C04",
+      "route": "D",
+      "repeat": 2,
+      "verdict": "정상",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "5e555b5025cb5728d058348a",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C04",
+      "route": "R0",
+      "repeat": 2,
+      "verdict": "정상",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "2dd93d523132b94d7a341f8a",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C04",
+      "route": "R1",
+      "repeat": 2,
+      "verdict": "정상",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "399966882ee121db873f0e98",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C04",
+      "route": "R2",
+      "repeat": 2,
+      "verdict": "정상",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "a3d528832c22caf1e1658cba",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C05",
+      "route": "A",
+      "repeat": 2,
+      "verdict": "보류",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "315e9a6b6f1ad8a31f21f83a",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C05",
+      "route": "D",
+      "repeat": 2,
+      "verdict": "BOLA",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "43a1fa84229982bf8d23350c",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C05",
+      "route": "R0",
+      "repeat": 2,
+      "verdict": "BOLA",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "a6153448c91d0fb2be783fca",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C05",
+      "route": "R1",
+      "repeat": 2,
+      "verdict": "BOLA",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "c5090d0655c1acbca52dfc3a",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C05",
+      "route": "R2",
+      "repeat": 2,
+      "verdict": "BOLA",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "6e8446bda26c62b578e53fb7",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C06",
+      "route": "A",
+      "repeat": 2,
+      "verdict": "보류",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "f45848f69f9332a751fd2c1d",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C06",
+      "route": "D",
+      "repeat": 2,
+      "verdict": "BOLA",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "a24517f6ba342e0f0c32444a",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C06",
+      "route": "R0",
+      "repeat": 2,
+      "verdict": "BOLA",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "2fca629efe035527a431ae9a",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C06",
+      "route": "R1",
+      "repeat": 2,
+      "verdict": "BOLA",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "b0c97aa0c0ba75b21e391354",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C06",
+      "route": "R2",
+      "repeat": 2,
+      "verdict": "BOLA",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "6d570cc691ec2a1f32e9bb91",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C07",
+      "route": "A",
+      "repeat": 2,
+      "verdict": "보류",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "62bb0ffb75b0e3a1f4a127c1",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C07",
+      "route": "D",
+      "repeat": 2,
+      "verdict": "보류",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "5d60f066478e15c58cbded54",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C07",
+      "route": "R0",
+      "repeat": 2,
+      "verdict": "보류",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "a1362b685df78c3209d8ba82",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C07",
+      "route": "R1",
+      "repeat": 2,
+      "verdict": "보류",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "939aa62da5e391f69cca58ed",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C07",
+      "route": "R2",
+      "repeat": 2,
+      "verdict": "보류",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "d2e92f2300c46b596a5752a4",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C08",
+      "route": "A",
+      "repeat": 2,
+      "verdict": "보류",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "539b5e8796ee491703a5da7c",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C08",
+      "route": "D",
+      "repeat": 2,
+      "verdict": "보류",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "e37a5f3bd95c4563af4669bc",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C08",
+      "route": "R0",
+      "repeat": 2,
+      "verdict": "보류",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "697ab274990a1fc39c26d6a6",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C08",
+      "route": "R1",
+      "repeat": 2,
+      "verdict": "보류",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "a23025aefb0e9221b04aeb86",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C08",
+      "route": "R2",
+      "repeat": 2,
+      "verdict": "보류",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "78c448ed9f599dfe00cd4a93",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C01",
+      "route": "A",
+      "repeat": 3,
+      "verdict": "정상",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "2539c7f7ef513f7742aad25b",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C01",
+      "route": "D",
+      "repeat": 3,
+      "verdict": "정상",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "2bef558c5bcefd4d805ea4f4",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C01",
+      "route": "R0",
+      "repeat": 3,
+      "verdict": "정상",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "325fcbf971488c7674dd69b9",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C01",
+      "route": "R1",
+      "repeat": 3,
+      "verdict": "정상",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "5733e0db88ac5fd56f94557c",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C01",
+      "route": "R2",
+      "repeat": 3,
+      "verdict": "정상",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "83371ae38f1ba4598ffc47ec",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C02",
+      "route": "A",
+      "repeat": 3,
+      "verdict": "정상",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "7af44483448d32c386688577",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C02",
+      "route": "D",
+      "repeat": 3,
+      "verdict": "정상",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "506ced47482576c2f2f4c2bc",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C02",
+      "route": "R0",
+      "repeat": 3,
+      "verdict": "정상",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "2dbd3bf30a07ead4c9e6dab0",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C02",
+      "route": "R1",
+      "repeat": 3,
+      "verdict": "정상",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "cd6d876c82df1966867ed603",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C02",
+      "route": "R2",
+      "repeat": 3,
+      "verdict": "정상",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "d228a40df20b205c963ebb76",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C03",
+      "route": "A",
+      "repeat": 3,
+      "verdict": "정상",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "07d3da8e12cb0c49bfdb9b99",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C03",
+      "route": "D",
+      "repeat": 3,
+      "verdict": "정상",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "e5dd99d8ee128e76123330dc",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C03",
+      "route": "R0",
+      "repeat": 3,
+      "verdict": "정상",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "218e588b92499fa800295503",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C03",
+      "route": "R1",
+      "repeat": 3,
+      "verdict": "정상",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "9cea234b97f1d610a807a4de",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C03",
+      "route": "R2",
+      "repeat": 3,
+      "verdict": "정상",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "33dadfaba0c41df224c6f321",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C04",
+      "route": "A",
+      "repeat": 3,
+      "verdict": "보류",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "123f39c108dda242c57d20af",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C04",
+      "route": "D",
+      "repeat": 3,
+      "verdict": "정상",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "3604a0f6e213f8a5ff9a4d2c",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C04",
+      "route": "R0",
+      "repeat": 3,
+      "verdict": "정상",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "fde3331efdd75f6e7d8020e7",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C04",
+      "route": "R1",
+      "repeat": 3,
+      "verdict": "정상",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "a82eaf3a58c69abed71b8aa8",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C04",
+      "route": "R2",
+      "repeat": 3,
+      "verdict": "정상",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "196a13f80735b0f830e65689",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C05",
+      "route": "A",
+      "repeat": 3,
+      "verdict": "보류",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "4ee10d893c9dc7ebd9aa4594",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C05",
+      "route": "D",
+      "repeat": 3,
+      "verdict": "BOLA",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "8eef4c4c23ab0459876c7a02",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C05",
+      "route": "R0",
+      "repeat": 3,
+      "verdict": "BOLA",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "0d9533a24124b5afce1d79c5",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C05",
+      "route": "R1",
+      "repeat": 3,
+      "verdict": "BOLA",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "e4126144c2a01520cab2c64e",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C05",
+      "route": "R2",
+      "repeat": 3,
+      "verdict": "BOLA",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "48a0454a51aa17048216f16e",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C06",
+      "route": "A",
+      "repeat": 3,
+      "verdict": "보류",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "f7f5ab3f501d3e857c23717f",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C06",
+      "route": "D",
+      "repeat": 3,
+      "verdict": "BOLA",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "911f6b156dc10ba6bc89ad29",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C06",
+      "route": "R0",
+      "repeat": 3,
+      "verdict": "BOLA",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "43a60c8eeaab1e87c7c54de7",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C06",
+      "route": "R1",
+      "repeat": 3,
+      "verdict": "BOLA",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "017587b56d715bfb73c2a6b7",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C06",
+      "route": "R2",
+      "repeat": 3,
+      "verdict": "BOLA",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "32b40b7a8513cd021a9e9229",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C07",
+      "route": "A",
+      "repeat": 3,
+      "verdict": "보류",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "1967b7a5f106c9a088714e82",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C07",
+      "route": "D",
+      "repeat": 3,
+      "verdict": "보류",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "36354a68a5a4b4c308ad4a78",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C07",
+      "route": "R0",
+      "repeat": 3,
+      "verdict": "보류",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "3e0c1c213e6934c18cff203f",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C07",
+      "route": "R1",
+      "repeat": 3,
+      "verdict": "보류",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "4fe5ee3063ccc3cfda4a6bf3",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C07",
+      "route": "R2",
+      "repeat": 3,
+      "verdict": "보류",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "bc2bc5ce27cd863d23724798",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C08",
+      "route": "A",
+      "repeat": 3,
+      "verdict": "보류",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "e8b65cda2987549f57899115",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C08",
+      "route": "D",
+      "repeat": 3,
+      "verdict": "보류",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "bfc19c2d638c02e4092693b5",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C08",
+      "route": "R0",
+      "repeat": 3,
+      "verdict": "보류",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "7359bffb6f1b36cc52e6758b",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C08",
+      "route": "R1",
+      "repeat": 3,
+      "verdict": "보류",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "bea1cc9a33bafe5fd03dbf5f",
+      "dataset": "2026-11-05-isolated",
+      "case_id": "C08",
+      "route": "R2",
+      "repeat": 3,
+      "verdict": "보류",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "9061863a218e4cfa3a5eb355",
+      "dataset": "2026-11-06-worker",
+      "case_id": "C05",
+      "route": "R0",
+      "repeat": 1,
+      "verdict": "BOLA",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "82434aeeb5d5a1100266a78a",
+      "dataset": "2026-11-06-worker",
+      "case_id": "C05",
+      "route": "R1",
+      "repeat": 1,
+      "verdict": "BOLA",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "4eab38f0c51dc635bf7c9aaa",
+      "dataset": "2026-11-06-worker",
+      "case_id": "C05",
+      "route": "R2",
+      "repeat": 1,
+      "verdict": "BOLA",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "5619295812b6e025ae9635ae",
+      "dataset": "2026-11-06-worker",
+      "case_id": "C05",
+      "route": "R2S",
+      "repeat": 1,
+      "verdict": "BOLA",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "957e00bf50bf059aeedffcbf",
+      "dataset": "2026-11-06-worker",
+      "case_id": "C05",
+      "route": "R0",
+      "repeat": 2,
+      "verdict": "BOLA",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "20d83ecd103d268ae6866151",
+      "dataset": "2026-11-06-worker",
+      "case_id": "C05",
+      "route": "R1",
+      "repeat": 2,
+      "verdict": "BOLA",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "29dc7b198e3fed88fe05474e",
+      "dataset": "2026-11-06-worker",
+      "case_id": "C05",
+      "route": "R2",
+      "repeat": 2,
+      "verdict": "BOLA",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "b783157ca0d3695f8962a60f",
+      "dataset": "2026-11-06-worker",
+      "case_id": "C05",
+      "route": "R2S",
+      "repeat": 2,
+      "verdict": "BOLA",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "6ca42d3d5f3e1d727a50f021",
+      "dataset": "2026-11-06-worker",
+      "case_id": "C05",
+      "route": "R0",
+      "repeat": 3,
+      "verdict": "BOLA",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "33d26bb832a834ca9770c2c1",
+      "dataset": "2026-11-06-worker",
+      "case_id": "C05",
+      "route": "R1",
+      "repeat": 3,
+      "verdict": "BOLA",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "7ea24383e50d465c0a7f0bd3",
+      "dataset": "2026-11-06-worker",
+      "case_id": "C05",
+      "route": "R2",
+      "repeat": 3,
+      "verdict": "BOLA",
+      "same_verdict_and_reason": true
+    },
+    {
+      "run_id": "c60c66afcfe16d0567fef090",
+      "dataset": "2026-11-06-worker",
+      "case_id": "C05",
+      "route": "R2S",
+      "repeat": 3,
+      "verdict": "BOLA",
+      "same_verdict_and_reason": true
+    }
+  ]
+}
