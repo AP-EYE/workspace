@@ -11,7 +11,8 @@
       "test_worker_integration",
       "test_route_comparison"
     ],
-    "log_sha256": "77a0b83af8c8bde73b1772a88bcd50f59dc11a14ec4c9647ebf4f817663f0afd"
+    "log_sha256": "77a0b83af8c8bde73b1772a88bcd50f59dc11a14ec4c9647ebf4f817663f0afd",
+    "log_lf_normalized_sha256": "0754c5291aff21bfe6af81935617f426298362a21da5aeb83ae6b51309da1830"
   },
   "report_negative_controls": [
     {

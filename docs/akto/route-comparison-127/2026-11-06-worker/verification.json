@@ -1,0 +1,18 @@
+{
+  "checked_at": "2026-11-06T01:19:17.355035+00:00",
+  "selected_runs": 132,
+  "executor_runs": 120,
+  "worker_runs": 12,
+  "target_gets": 254,
+  "trace_failures": 0,
+  "execution_failures_in_selected_blocks": 0,
+  "post_stop_target_requests": 0,
+  "distinct_worker_and_model_processes": 12,
+  "distinct_selected_native_processes": 78,
+  "llm_ledger_rows": 68,
+  "planner_error_rows_after_worker_terminal": 12,
+  "model_active_before_forced_stop_runs": 10,
+  "interrupted_attempts_retained_separately": true,
+  "report_controls": "../comparison-controls.json",
+  "not_hosted_ci": true
+}

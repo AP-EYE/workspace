@@ -1,0 +1,15 @@
+{
+  "checked_at": "2026-11-06T01:20:15.093305+00:00",
+  "owned_containers_removed": 12,
+  "owned_containers_remaining": 0,
+  "all_other_containers_preserved": true,
+  "other_containers_count": 33,
+  "original_containers_preserved": true,
+  "original_containers_count": 33,
+  "model_cache_volume_preserved": true,
+  "weights_verified_before_cleanup": true,
+  "cleanup_ownership_checks": "Docker engine ID, run label, expected owned names; Lab.down also checks channel volumes and canary network.",
+  "owned_channel_volumes_remaining": 0,
+  "owned_networks_remaining": 0,
+  "remaining_containers_across_task_lab_states": 0
+}

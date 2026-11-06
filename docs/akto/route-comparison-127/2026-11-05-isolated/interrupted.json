@@ -1,0 +1,21 @@
+{
+  "status": "WORKER_STRATUM_INTERRUPTED_BY_HOST_SLEEP",
+  "recorded_at": "2026-11-06T00:15:55.842987+00:00",
+  "planned_runs": 132,
+  "observed_runs": 123,
+  "executor": {
+    "planned": 120,
+    "observed": 120,
+    "retained_for_comparison": true
+  },
+  "worker": {
+    "planned": 12,
+    "observed": 3,
+    "retained_for_comparison": false,
+    "retained_as_diagnostics": true
+  },
+  "stop_checkpoint": "runs/worker-1-C05-R2S.json",
+  "host_sleep_evidence": "host-suspend.json",
+  "replacement_worker_output": "../2026-11-06-worker",
+  "reason": "The entire Worker block is remeasured after a confirmed Windows host sleep; no failed row is silently deleted or selectively retried."
+}

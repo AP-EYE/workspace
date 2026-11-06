@@ -4,6 +4,7 @@ import argparse
 import csv
 import hashlib
 import json
+import re
 import statistics
 import time
 from collections import Counter, defaultdict
@@ -14,7 +15,7 @@ from scopeweaver_lab.lab import Docker, save, wait_for
 from scopeweaver_lab.routes_lab import RoutesLab
 
 
-def collect(lab, output):
+def collect(lab, output, *, allow_incomplete=False):
     manifest = json.loads((output / "manifest.json").read_text(encoding="utf-8"))
     source = Path(__file__).resolve().parent
     normalized = {}
@@ -27,12 +28,39 @@ def collect(lab, output):
                                 "crlf_lines": raw.count(b"\r\n")}
     save(output / "source-normalization.json", normalized)
     rows = [json.loads(p.read_text(encoding="utf-8")) for p in (output / "runs").glob("*.json")]
-    if len(rows) != len(manifest["schedule"]):
+    identity = lambda r: (r["mode"], r["repeat"], r["case_id"], r["route"])
+    planned = Counter(identity(r) for r in manifest["schedule"])
+    observed = Counter(identity(r) for r in rows)
+    if observed - planned or len({r["run_id"] for r in rows}) != len(rows):
+        raise ValueError("Unexpected or duplicated measurement identity")
+    schedule_complete = observed == planned
+    if not schedule_complete and not allow_incomplete:
         raise ValueError("Collect final metadata only after the entire frozen schedule")
+    receipts = lab.docker.read(lab.name("boundary"), "/work/target-receipts.json")
+    used = []
+    for row in rows:
+        indexes = row["final"]["target_indexes"]
+        if [receipts[i - 1] for i in indexes] != row["target_receipts"]:
+            raise ValueError("Recorded evidence differs from the final target receipt ledger")
+        used.extend(indexes)
+    if used and set(used) != set(range(min(used), len(receipts) + 1)):
+        raise ValueError("Unattributed target receipt during or after the measured schedule")
+    save(output / "target-receipts.json", {"receipts": receipts, "measured_indexes": sorted(used),
+                                           "premeasurement_indexes": list(range(1, min(used))) if used else []})
+    if manifest.get("protocol") == "fresh-inference-and-native-executor-v2":
+        for role in ("worker", "model", "akto-testing"):
+            selected = [r for r in rows if role == "akto-testing" and r["route"] in {"A", "R1", "R2"}
+                        or role != "akto-testing" and r["mode"] == "worker"]
+            ids = [r["preparation"]["container_ids"][role] for r in selected if r.get("preparation")]
+            if len(set(ids)) != len(ids):
+                raise ValueError("Process identity reused across supposedly independent runs: " + role)
     sql = """SELECT COALESCE(json_agg(x),'[]') FROM
       (SELECT id,ts,task_id,exploration_id,worker,model,latency_ms,input_tokens,output_tokens,
               cache_read,cache_write,reasoning_tokens,status FROM llm_usage ORDER BY id) x;"""
     if manifest.get("protocol") == "fresh-inference-and-native-executor-v2":
+        executor_calls = int(lab.docker.text("exec", lab.name("database"), "psql", "-U", "postgres", "-d", "scopeweaver", "-At", "-c", "SELECT count(*) FROM llm_usage;"))
+        if executor_calls:
+            raise ValueError("Unexpected LLM calls in the no-LLM executor database")
         usage = [u for row in rows for u in row.get("isolation", {}).get("llm_usage", [])]
         for row in rows:
             if any(u["task_id"] != row.get("worker", {}).get("task_id") for u in row.get("isolation", {}).get("llm_usage", [])):
@@ -56,8 +84,21 @@ def collect(lab, output):
     hashes = {r["_id"]: hashlib.sha256(r["content"].encode()).hexdigest() for r in templates}
     if hashes != manifest["environment"]["templates"]:
         raise ValueError("Native templates drifted during measurement")
-    save(output / "completion.json", {"completed_at": datetime.now(timezone.utc).isoformat(), "runs": len(rows),
+    pin = manifest["environment"]["model_pin"]["weights"]["sha256"]
+    volume = "ape106-model-" + pin[:16]
+    lab.run_container("weights-final-check", lab.lock["images"]["python"],
+                      volumes=[f"type=volume,src={volume},dst=/models,readonly"],
+                      command=["python", "-c", "import hashlib;print(hashlib.file_digest(open('/models/model.gguf','rb'),'sha256').hexdigest())"])
+    if lab.docker.text("wait", lab.name("weights-final-check")) != "0" or lab.docker.text("logs", lab.name("weights-final-check")) != pin:
+        raise ValueError("Model cache changed during measurement")
+    from scopeweaver_lab.routes_isolation import remove_role
+    remove_role(lab, "weights-final-check")
+    save(output / ("completion.json" if schedule_complete else "partial-collection.json"),
+         {"collected_at": datetime.now(timezone.utc).isoformat(), "runs": len(rows),
+          "planned_runs": len(manifest["schedule"]), "complete_schedule": schedule_complete,
                                        "native_templates_unchanged": True, "frozen_sources_unchanged": True,
+                                       "model_weights_unchanged": True, "target_receipt_ledger_matched": True,
+                                       "executor_llm_ledger_rows": executor_calls if manifest.get("protocol") == "fresh-inference-and-native-executor-v2" else None,
                                        "llm_ledger_rows": len(usage)})
 
 
@@ -69,11 +110,15 @@ def monitor(lab, output):
         active = set(lab.docker.text("ps", "--format", "{{.Names}}", "--filter", "label=ap-eye.scopeweaver-lab=" + lab.state["run_id"]).splitlines())
         names = {f"ape105-{lab.state['run_id']}-{r}": r for r in roles}
         selected = [n for n in names if n in active]
-        result = lab.docker.run("stats", "--no-stream", "--format", "{{json .}}", *selected, check=False).stdout.decode()
+        if not selected:
+            raise ValueError("No owned experiment services remain to sample")
+        sampled = lab.docker.run("stats", "--no-stream", "--format", "{{json .}}", *selected, check=False)
+        result = sampled.stdout.decode()
         samples = [json.loads(line) for line in result.splitlines() if line.strip()]
         public = [{"role": names[r["Name"]], **{k: r[k] for k in ("CPUPerc", "MemUsage", "MemPerc", "PIDs")}} for r in samples]
         with destination.open("a", encoding="utf-8") as stream:
-            stream.write(json.dumps({"at": datetime.now(timezone.utc).isoformat(), "samples": public}) + "\n")
+            stream.write(json.dumps({"at": datetime.now(timezone.utc).isoformat(), "samples": public,
+                                     "stats_exit_code": sampled.returncode}) + "\n")
         if len(list((output / "runs").glob("*.json"))) >= expected:
             break
         time.sleep(30)
@@ -152,6 +197,34 @@ def audit(row):
     return True, "joined"
 
 
+def resource_summary(output):
+    path = output / "resource-samples.jsonl"
+    if not path.exists():
+        return
+    rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    grouped = defaultdict(list)
+    for row in rows:
+        for sample in row["samples"]:
+            grouped[sample["role"]].append(sample)
+    def memory_mib(text):
+        value, unit = re.fullmatch(r"([0-9.]+)([A-Za-z]+)", text.split(" / ")[0]).groups()
+        scale = {"B": 1, "KiB": 1024, "MiB": 1024 ** 2, "GiB": 1024 ** 3,
+                 "kB": 1000, "KB": 1000, "MB": 1000 ** 2, "GB": 1000 ** 3}
+        return float(value) * scale[unit] / 1024 ** 2
+    roles = {}
+    for role, samples in sorted(grouped.items()):
+        memory = [memory_mib(s["MemUsage"]) for s in samples]
+        roles[role] = {"samples": len(samples), "median_memory_mib": statistics.median(memory),
+                       "max_sampled_memory_mib": max(memory),
+                       "max_sampled_cpu_percent": max(float(s["CPUPerc"].rstrip("%")) for s in samples)}
+    times = [datetime.fromisoformat(r["at"]) for r in rows]
+    save(output / "resource-summary.json", {"samples": len(rows), "first_at": rows[0]["at"], "last_at": rows[-1]["at"],
+         "max_sample_gap_seconds": max(((b - a).total_seconds() for a, b in zip(times, times[1:])), default=0),
+         "missing_stats_exit_code": sum("stats_exit_code" not in r for r in rows),
+         "nonzero_stats_exit_code": sum(bool(r.get("stats_exit_code")) for r in rows), "roles": roles,
+         "limitations": "Rounded Docker stats samples of selected owned services, not continuous peak measurement or a controlled per-route memory delta. Multiple services remain resident across routes; do not sum separate maxima as a simultaneous peak."})
+
+
 def report(output):
     manifest = json.loads((output / "manifest.json").read_text(encoding="utf-8"))
     cases = {c["case_id"]: c for c in manifest["cases"]}
@@ -177,6 +250,10 @@ def report(output):
         if any(x["path"] != expected_path for x in r["target_receipts"]):
             ok, reason = False, "target_path_outside_case"
         akto_invoked = raw.get("akto_run_id") is not None
+        account_reads = [e["selection"]["account"] for e in r["final"]["events"] for _ in e["target_indexes"]]
+        if r["route"] == "D":
+            account_reads = [e["account"] for f in r.get("configured", {}).get("findings", []) for e in f["evidence"]]
+        duplicate_reads = len(account_reads) - len(set(account_reads))
         record = {"case_id": r["case_id"], "source_case_id": case["source_case"], "mode": r["mode"], "route": r["route"],
                   "repeat": r["repeat"], "정답": manifest["gold"][r["case_id"]],
                   "정답종류": "contract_hold_control" if r["case_id"] in {"C07", "C08"} else "application_label",
@@ -187,6 +264,8 @@ def report(output):
                   "종료(초)": r.get("isolation", {}).get("seconds", 0),
                   "강제 종료 직전 활성 모델": r.get("isolation", {}).get("model_active_slots_before_forced_stop", 0),
                   "요청 수": r["requests"], "차단": len(r["final"]["denials"]), "시간(초)": r["elapsed_seconds"],
+                  "동일 계정 중복 GET": duplicate_reads,
+                  "Akto 도구 진입": r["final"].get("akto_calls", 0),
                   "Akto 원본": raw.get("stage", "NOT_INVOKED"), "Akto 범위제약": bool(r["final"]["denials"]),
                   "Akto 실행": akto_invoked, "Akto 미호출 중 차단": bool(r["final"]["denials"]) and not akto_invoked,
                   "LLM 호출": len(calls), "입력 토큰": sum(x["input_tokens"] for x in calls),
@@ -213,6 +292,8 @@ def report(output):
                       "normal_denominator": sum(r["정답"] == "정상" for r in rs),
                       "median_seconds": statistics.median(times), "min_seconds": min(times), "max_seconds": max(times),
                       "requests_total": sum(r["요청 수"] for r in rs), "requests_range": [min(r["요청 수"] for r in rs), max(r["요청 수"] for r in rs)],
+                      "duplicate_account_reads": sum(r["동일 계정 중복 GET"] for r in rs),
+                      "akto_adapter_entries": sum(r["Akto 도구 진입"] for r in rs),
                       "blocked_attempts": sum(r["차단"] for r in rs), "trace_failures": sum(not r["증거연결"] for r in rs),
                       "denials_without_native_run": sum(r["차단"] for r in rs if r["Akto 미호출 중 차단"]),
                       "native_runs": sum(r["Akto 실행"] for r in rs),
@@ -230,21 +311,74 @@ def report(output):
                       "median_teardown_seconds": statistics.median(r["종료(초)"] for r in rs),
                       "forced_model_stops_with_active_slot": sum(bool(r["강제 종료 직전 활성 모델"]) for r in rs),
                       "llm_latency_seconds": round(sum(r["LLM 누적 시간(초)"] for r in rs), 3)})
+    strata = {mode: {"expected_runs": sum(v for k, v in planned.items() if k[0] == mode),
+                     "observed_runs": sum(v for k, v in observed.items() if k[0] == mode),
+                     "complete": Counter({k: v for k, v in observed.items() if k[0] == mode}) ==
+                                 Counter({k: v for k, v in planned.items() if k[0] == mode})}
+              for mode in {r["mode"] for r in manifest["schedule"]}}
     save(output / "summary.json", {"expected_runs": len(manifest["schedule"]), "observed_runs": len(rows),
                                    "complete_schedule": observed == planned, "llm_ledger_collected": usage_path.exists(),
+                                   "strata_completion": strata,
                                    "groups": stats})
+    resource_summary(output)
     print(json.dumps(stats, ensure_ascii=False, indent=2))
+
+
+def compare(output):
+    """Combine the complete executor stratum and the predeclared replacement Worker block."""
+    original, replacement = output / "2026-11-05-isolated", output / "2026-11-06-worker"
+    raw = (original / "manifest.json").read_bytes()
+    first = json.loads(raw)
+    second = json.loads((replacement / "manifest.json").read_text(encoding="utf-8"))
+    lf = raw.replace(b"\r\n", b"\n")
+    accepted_hashes = {hashlib.sha256(b).hexdigest() for b in (raw, lf, lf.replace(b"\n", b"\r\n"))}
+    if second["replacement"]["original_manifest_sha256"] not in accepted_hashes:
+        raise ValueError("Replacement block does not reference the original frozen protocol")
+    for key in ("source_hashes", "cases", "gold", "budgets", "model", "runtime", "r2_rule", "selection_rule", "protocol"):
+        if first[key] != second[key]:
+            raise ValueError("Comparison conditions differ: " + key)
+    for key in ("images", "akto_images", "model_pin", "templates"):
+        if first["environment"][key] != second["environment"][key]:
+            raise ValueError("Comparison environment differs: " + key)
+    if second["schedule"] != [r for r in first["schedule"] if r["mode"] == "worker"]:
+        raise ValueError("Replacement Worker order changed")
+    selected, excluded, groups, sources = [], [], [], []
+    for directory, mode in ((original, "executor"), (replacement, "worker")):
+        summary = json.loads((directory / "summary.json").read_text(encoding="utf-8"))
+        if not summary["strata_completion"][mode]["complete"] or not summary["llm_ledger_collected"]:
+            raise ValueError("Selected comparison stratum is incomplete: " + mode)
+        with (directory / "results.csv").open(encoding="utf-8-sig", newline="") as stream:
+            for r in csv.DictReader(stream):
+                tagged = {"dataset": directory.name, **r}
+                (selected if r["mode"] == mode else excluded).append(tagged)
+        groups.extend({"dataset": directory.name, **g} for g in summary["groups"] if g["mode"] == mode)
+        sources.append({"dataset": directory.name, "selected_mode": mode,
+                        "manifest_lf_sha256": hashlib.sha256((directory / "manifest.json").read_bytes().replace(b"\r\n", b"\n")).hexdigest(),
+                        "summary_lf_sha256": hashlib.sha256((directory / "summary.json").read_bytes().replace(b"\r\n", b"\n")).hexdigest()})
+    if len(selected) != 132 or len({r["run_id"] for r in selected}) != 132:
+        raise ValueError("Unexpected combined comparison denominator")
+    with (output / "comparison.csv").open("w", encoding="utf-8-sig", newline="") as stream:
+        writer = csv.DictWriter(stream, fieldnames=list(selected[0]))
+        writer.writeheader()
+        writer.writerows(selected)
+    save(output / "comparison.json", {"selected_runs": len(selected), "sources": sources, "groups": groups,
+         "excluded_interrupted_worker_runs": [{k: r[k] for k in ("dataset", "run_id", "route", "repeat", "상태", "시간(초)")} for r in excluded],
+         "exclusion_rule": "The entire original Worker stratum, including successful runs, was replaced before replacement measurement. Its failed and successful runs and remaining planned cases remain in the original artifacts.",
+         "limitation": "Executor and Worker strata were measured on separate dates after a host sleep. Thermal/power variation was not controlled; compare Worker routes within their matched replacement block."})
+    print(json.dumps({"selected_runs": len(selected), "excluded_interrupted_worker_runs": len(excluded), "groups": len(groups)}))
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["bootstrap", "validate", "collect", "monitor", "report"])
+    parser.add_argument("action", choices=["bootstrap", "validate", "collect", "monitor", "report", "compare"])
     parser.add_argument("--lab", type=Path)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--templates", type=Path, default=Path("../docs/akto/route-comparison-127/stock-templates.json"))
+    parser.add_argument("--allow-incomplete", action="store_true",
+                        help="Collect a stopped, interrupted schedule without claiming completion")
     args = parser.parse_args()
-    if args.action == "report":
-        report(args.output)
+    if args.action in {"report", "compare"}:
+        {"report": report, "compare": compare}[args.action](args.output)
         return
     lab = RoutesLab(Docker(True), args.lab)
     if args.action == "bootstrap":
@@ -254,8 +388,10 @@ def main():
     elif args.action == "validate":
         from scopeweaver_lab.routes_validate import validate
         validate(lab, args.output)
+    elif args.action == "collect":
+        collect(lab, args.output, allow_incomplete=args.allow_incomplete)
     else:
-        {"collect": collect, "monitor": monitor}[args.action](lab, args.output)
+        monitor(lab, args.output)
 
 
 if __name__ == "__main__":

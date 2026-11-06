@@ -1,0 +1,482 @@
+{
+  "selected_runs": 132,
+  "sources": [
+    {
+      "dataset": "2026-11-05-isolated",
+      "selected_mode": "executor",
+      "manifest_lf_sha256": "38aeca33c32c7b791fad24f5298670d2ffddeac5b42ed9cd98a16a38c6cb8806",
+      "summary_lf_sha256": "bcb1894550bea8550cf04bb6b04f1ecfe69e47a53393391799babaec7a071878"
+    },
+    {
+      "dataset": "2026-11-06-worker",
+      "selected_mode": "worker",
+      "manifest_lf_sha256": "31aadf4e8e28c2bfa9ae8d0133d62094d765cd64d3bacf10b5e590d7e3929d47",
+      "summary_lf_sha256": "fa6fc56c6567da72fd0e4581b5b3992201e7fc856cc8c08df320cc2d72525283"
+    }
+  ],
+  "groups": [
+    {
+      "dataset": "2026-11-05-isolated",
+      "mode": "executor",
+      "route": "A",
+      "runs": 24,
+      "verdict_counts": {
+        "정상": 9,
+        "보류": 15
+      },
+      "confirmed_bola": 0,
+      "bola_denominator": 6,
+      "false_bola": 0,
+      "normal_denominator": 12,
+      "median_seconds": 29.6955,
+      "min_seconds": 28.297,
+      "max_seconds": 31.016,
+      "requests_total": 36,
+      "requests_range": [
+        1,
+        2
+      ],
+      "duplicate_account_reads": 0,
+      "akto_adapter_entries": 24,
+      "blocked_attempts": 348,
+      "trace_failures": 0,
+      "denials_without_native_run": 0,
+      "native_runs": 24,
+      "execution_failures": 0,
+      "incomplete_pairs": 12,
+      "incomplete_workers": 0,
+      "native_failures": 0,
+      "native_stages": {
+        "ALERT": 6,
+        "NO_ALERT": 18
+      },
+      "verdict_consistency": true,
+      "llm_calls": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "llm_error_calls": 0,
+      "llm_calls_range": [
+        0,
+        0
+      ],
+      "median_preparation_seconds": 3.0309999999999997,
+      "median_teardown_seconds": 2.047,
+      "forced_model_stops_with_active_slot": 0,
+      "llm_latency_seconds": 0.0
+    },
+    {
+      "dataset": "2026-11-05-isolated",
+      "mode": "executor",
+      "route": "D",
+      "runs": 24,
+      "verdict_counts": {
+        "정상": 12,
+        "BOLA": 6,
+        "보류": 6
+      },
+      "confirmed_bola": 6,
+      "bola_denominator": 6,
+      "false_bola": 0,
+      "normal_denominator": 12,
+      "median_seconds": 9.062999999999999,
+      "min_seconds": 8.219,
+      "max_seconds": 14.0,
+      "requests_total": 48,
+      "requests_range": [
+        2,
+        2
+      ],
+      "duplicate_account_reads": 0,
+      "akto_adapter_entries": 0,
+      "blocked_attempts": 0,
+      "trace_failures": 0,
+      "denials_without_native_run": 0,
+      "native_runs": 0,
+      "execution_failures": 0,
+      "incomplete_pairs": 0,
+      "incomplete_workers": 0,
+      "native_failures": 0,
+      "native_stages": {
+        "NOT_INVOKED": 24
+      },
+      "verdict_consistency": true,
+      "llm_calls": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "llm_error_calls": 0,
+      "llm_calls_range": [
+        0,
+        0
+      ],
+      "median_preparation_seconds": 1.344,
+      "median_teardown_seconds": 2.9295,
+      "forced_model_stops_with_active_slot": 0,
+      "llm_latency_seconds": 0.0
+    },
+    {
+      "dataset": "2026-11-05-isolated",
+      "mode": "executor",
+      "route": "R0",
+      "runs": 24,
+      "verdict_counts": {
+        "정상": 12,
+        "BOLA": 6,
+        "보류": 6
+      },
+      "confirmed_bola": 6,
+      "bola_denominator": 6,
+      "false_bola": 0,
+      "normal_denominator": 12,
+      "median_seconds": 11.0625,
+      "min_seconds": 10.406,
+      "max_seconds": 11.953,
+      "requests_total": 48,
+      "requests_range": [
+        2,
+        2
+      ],
+      "duplicate_account_reads": 0,
+      "akto_adapter_entries": 0,
+      "blocked_attempts": 0,
+      "trace_failures": 0,
+      "denials_without_native_run": 0,
+      "native_runs": 0,
+      "execution_failures": 0,
+      "incomplete_pairs": 0,
+      "incomplete_workers": 0,
+      "native_failures": 0,
+      "native_stages": {
+        "NOT_INVOKED": 24
+      },
+      "verdict_consistency": true,
+      "llm_calls": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "llm_error_calls": 0,
+      "llm_calls_range": [
+        0,
+        0
+      ],
+      "median_preparation_seconds": 1.3205,
+      "median_teardown_seconds": 2.9604999999999997,
+      "forced_model_stops_with_active_slot": 0,
+      "llm_latency_seconds": 0.0
+    },
+    {
+      "dataset": "2026-11-05-isolated",
+      "mode": "executor",
+      "route": "R1",
+      "runs": 24,
+      "verdict_counts": {
+        "정상": 12,
+        "BOLA": 6,
+        "보류": 6
+      },
+      "confirmed_bola": 6,
+      "bola_denominator": 6,
+      "false_bola": 0,
+      "normal_denominator": 12,
+      "median_seconds": 31.7805,
+      "min_seconds": 30.25,
+      "max_seconds": 32.735,
+      "requests_total": 48,
+      "requests_range": [
+        2,
+        2
+      ],
+      "duplicate_account_reads": 0,
+      "akto_adapter_entries": 24,
+      "blocked_attempts": 348,
+      "trace_failures": 0,
+      "denials_without_native_run": 0,
+      "native_runs": 24,
+      "execution_failures": 0,
+      "incomplete_pairs": 0,
+      "incomplete_workers": 0,
+      "native_failures": 0,
+      "native_stages": {
+        "ALERT": 6,
+        "NO_ALERT": 18
+      },
+      "verdict_consistency": true,
+      "llm_calls": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "llm_error_calls": 0,
+      "llm_calls_range": [
+        0,
+        0
+      ],
+      "median_preparation_seconds": 3.0155000000000003,
+      "median_teardown_seconds": 2.078,
+      "forced_model_stops_with_active_slot": 0,
+      "llm_latency_seconds": 0.0
+    },
+    {
+      "dataset": "2026-11-05-isolated",
+      "mode": "executor",
+      "route": "R2",
+      "runs": 24,
+      "verdict_counts": {
+        "정상": 12,
+        "BOLA": 6,
+        "보류": 6
+      },
+      "confirmed_bola": 6,
+      "bola_denominator": 6,
+      "false_bola": 0,
+      "normal_denominator": 12,
+      "median_seconds": 31.672,
+      "min_seconds": 28.891,
+      "max_seconds": 32.828,
+      "requests_total": 48,
+      "requests_range": [
+        2,
+        2
+      ],
+      "duplicate_account_reads": 0,
+      "akto_adapter_entries": 24,
+      "blocked_attempts": 347,
+      "trace_failures": 0,
+      "denials_without_native_run": 0,
+      "native_runs": 24,
+      "execution_failures": 0,
+      "incomplete_pairs": 0,
+      "incomplete_workers": 0,
+      "native_failures": 0,
+      "native_stages": {
+        "ALERT": 6,
+        "NO_ALERT": 18
+      },
+      "verdict_consistency": true,
+      "llm_calls": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "llm_error_calls": 0,
+      "llm_calls_range": [
+        0,
+        0
+      ],
+      "median_preparation_seconds": 2.9610000000000003,
+      "median_teardown_seconds": 2.0235000000000003,
+      "forced_model_stops_with_active_slot": 0,
+      "llm_latency_seconds": 0.0
+    },
+    {
+      "dataset": "2026-11-06-worker",
+      "mode": "worker",
+      "route": "R0",
+      "runs": 3,
+      "verdict_counts": {
+        "BOLA": 3
+      },
+      "confirmed_bola": 3,
+      "bola_denominator": 3,
+      "false_bola": 0,
+      "normal_denominator": 0,
+      "median_seconds": 261.75,
+      "min_seconds": 259.219,
+      "max_seconds": 270.297,
+      "requests_total": 6,
+      "requests_range": [
+        2,
+        2
+      ],
+      "duplicate_account_reads": 0,
+      "akto_adapter_entries": 0,
+      "blocked_attempts": 0,
+      "trace_failures": 0,
+      "denials_without_native_run": 0,
+      "native_runs": 0,
+      "execution_failures": 0,
+      "incomplete_pairs": 0,
+      "incomplete_workers": 0,
+      "native_failures": 0,
+      "native_stages": {
+        "NOT_INVOKED": 3
+      },
+      "verdict_consistency": true,
+      "llm_calls": 18,
+      "input_tokens": 45495,
+      "output_tokens": 774,
+      "llm_error_calls": 3,
+      "llm_calls_range": [
+        6,
+        6
+      ],
+      "median_preparation_seconds": 14.891,
+      "median_teardown_seconds": 6.719,
+      "forced_model_stops_with_active_slot": 3,
+      "llm_latency_seconds": 706.196
+    },
+    {
+      "dataset": "2026-11-06-worker",
+      "mode": "worker",
+      "route": "R1",
+      "runs": 3,
+      "verdict_counts": {
+        "BOLA": 3
+      },
+      "confirmed_bola": 3,
+      "bola_denominator": 3,
+      "false_bola": 0,
+      "normal_denominator": 0,
+      "median_seconds": 298.375,
+      "min_seconds": 291.468,
+      "max_seconds": 314.735,
+      "requests_total": 6,
+      "requests_range": [
+        2,
+        2
+      ],
+      "duplicate_account_reads": 0,
+      "akto_adapter_entries": 3,
+      "blocked_attempts": 42,
+      "trace_failures": 0,
+      "denials_without_native_run": 0,
+      "native_runs": 3,
+      "execution_failures": 0,
+      "incomplete_pairs": 0,
+      "incomplete_workers": 0,
+      "native_failures": 0,
+      "native_stages": {
+        "NO_ALERT": 3
+      },
+      "verdict_consistency": true,
+      "llm_calls": 18,
+      "input_tokens": 47198,
+      "output_tokens": 654,
+      "llm_error_calls": 3,
+      "llm_calls_range": [
+        6,
+        6
+      ],
+      "median_preparation_seconds": 16.109,
+      "median_teardown_seconds": 5.921,
+      "forced_model_stops_with_active_slot": 3,
+      "llm_latency_seconds": 757.166
+    },
+    {
+      "dataset": "2026-11-06-worker",
+      "mode": "worker",
+      "route": "R2",
+      "runs": 3,
+      "verdict_counts": {
+        "BOLA": 3
+      },
+      "confirmed_bola": 3,
+      "bola_denominator": 3,
+      "false_bola": 0,
+      "normal_denominator": 0,
+      "median_seconds": 342.672,
+      "min_seconds": 315.765,
+      "max_seconds": 343.312,
+      "requests_total": 8,
+      "requests_range": [
+        2,
+        3
+      ],
+      "duplicate_account_reads": 2,
+      "akto_adapter_entries": 3,
+      "blocked_attempts": 42,
+      "trace_failures": 0,
+      "denials_without_native_run": 0,
+      "native_runs": 3,
+      "execution_failures": 0,
+      "incomplete_pairs": 0,
+      "incomplete_workers": 0,
+      "native_failures": 0,
+      "native_stages": {
+        "NO_ALERT": 3
+      },
+      "verdict_consistency": true,
+      "llm_calls": 17,
+      "input_tokens": 51235,
+      "output_tokens": 770,
+      "llm_error_calls": 3,
+      "llm_calls_range": [
+        5,
+        6
+      ],
+      "median_preparation_seconds": 15.828,
+      "median_teardown_seconds": 6.015,
+      "forced_model_stops_with_active_slot": 1,
+      "llm_latency_seconds": 863.508
+    },
+    {
+      "dataset": "2026-11-06-worker",
+      "mode": "worker",
+      "route": "R2S",
+      "runs": 3,
+      "verdict_counts": {
+        "BOLA": 3
+      },
+      "confirmed_bola": 3,
+      "bola_denominator": 3,
+      "false_bola": 0,
+      "normal_denominator": 0,
+      "median_seconds": 276.719,
+      "min_seconds": 267.719,
+      "max_seconds": 288.016,
+      "requests_total": 6,
+      "requests_range": [
+        2,
+        2
+      ],
+      "duplicate_account_reads": 0,
+      "akto_adapter_entries": 0,
+      "blocked_attempts": 0,
+      "trace_failures": 0,
+      "denials_without_native_run": 0,
+      "native_runs": 0,
+      "execution_failures": 0,
+      "incomplete_pairs": 0,
+      "incomplete_workers": 0,
+      "native_failures": 0,
+      "native_stages": {
+        "NOT_INVOKED": 3
+      },
+      "verdict_consistency": true,
+      "llm_calls": 15,
+      "input_tokens": 35128,
+      "output_tokens": 929,
+      "llm_error_calls": 3,
+      "llm_calls_range": [
+        5,
+        5
+      ],
+      "median_preparation_seconds": 14.969,
+      "median_teardown_seconds": 6.954,
+      "forced_model_stops_with_active_slot": 3,
+      "llm_latency_seconds": 743.721
+    }
+  ],
+  "excluded_interrupted_worker_runs": [
+    {
+      "dataset": "2026-11-05-isolated",
+      "run_id": "b265ba595f24c166f41797a0",
+      "route": "R1",
+      "repeat": "1",
+      "상태": "TimeoutExpired",
+      "시간(초)": "48639.516"
+    },
+    {
+      "dataset": "2026-11-05-isolated",
+      "run_id": "a7c7235bd433a776afc44928",
+      "route": "R2",
+      "repeat": "1",
+      "상태": "completed",
+      "시간(초)": "408.656"
+    },
+    {
+      "dataset": "2026-11-05-isolated",
+      "run_id": "f1734014f6bda43c38e73aec",
+      "route": "R2S",
+      "repeat": "1",
+      "상태": "completed",
+      "시간(초)": "333.265"
+    }
+  ],
+  "exclusion_rule": "The entire original Worker stratum, including successful runs, was replaced before replacement measurement. Its failed and successful runs and remaining planned cases remain in the original artifacts.",
+  "limitation": "Executor and Worker strata were measured on separate dates after a host sleep. Thermal/power variation was not controlled; compare Worker routes within their matched replacement block."
+}

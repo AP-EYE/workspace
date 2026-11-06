@@ -21,7 +21,7 @@ SCAN_GUARD_DENY reason=approval_required
 FAIL: test_finish_drains_inflight_timeout_without_claiming_completion (ap_eye.tests.test_get_adapter.AdapterHTTPTests.test_finish_drains_inflight_timeout_without_claiming_completion)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "C:\Users\andyw\Desktop\AP-EYE\.worktrees\127-scanner-routes\src\ap_eye\tests\test_get_adapter.py", line 331, in test_finish_drains_inflight_timeout_without_claiming_completion
+  File "<workspace>\src\ap_eye\tests\test_get_adapter.py", line 331, in test_finish_drains_inflight_timeout_without_claiming_completion
     self.assertEqual(value["run"]["status"], "failed")
     ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 AssertionError: 'stopping' != 'failed'
