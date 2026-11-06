@@ -348,7 +348,8 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
         except (ValueError, TypeError, KeyError, OverflowError, RecursionError):
             raise HTTPException(400, "규칙·구간을 확인해야 합니다. 정상 구간은 겹치지 않는 과거 구간이어야 합니다") from None
         with conn.transaction():
-            key = save(conn, "analysis", user, {"result": result, "batch_id": batch["id"], "state": "open",
+            key = save(conn, "analysis", user, {"origin": "manual_replay", "result": result,
+                                                "batch_id": batch["id"], "state": "open",
                                                 "rules_revision": revision,
                                                 "rules_digest": hashlib.sha256(json.dumps(config, sort_keys=True).encode()).hexdigest()})
             verification = save(conn, "rule_preview", user, {"config": config, "batch_id": batch["id"],

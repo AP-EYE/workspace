@@ -161,6 +161,11 @@ class OpsIntegrationTests(unittest.TestCase):
         self.assertEqual(result.status_code, 200, result.text)
         result = result.json()
         self.assertTrue(result['result']['alert'])
+        with connect(DSN) as conn:
+            saved_replay = conn.execute('SELECT payload FROM ops_records WHERE id=%s',
+                                        (result['id'],)).fetchone()['payload']
+        self.assertEqual(saved_replay['origin'], 'manual_replay')
+        self.assertEqual(saved_replay['result'], result['result'])
         self.assertEqual(client.post('/api/analyzers/rules', json={'verification_id': result['verification_id']}).status_code, 200)
         self.assertEqual(client.post('/api/results/'+result['id']+'/state', json={'state':'reviewing'}).status_code, 200)
         # Reloading the application still reads persisted results/settings, not process-local state.

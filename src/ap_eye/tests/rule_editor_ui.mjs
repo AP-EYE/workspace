@@ -95,6 +95,25 @@ const importedResult = context.opsResults([{id: 'window-1', at: '2026-11-02T00:0
 }}], 'analysis', {role: 'viewer'});
 assert.match(importedResult, /수집 반영 시 평가/);
 assert.match(importedResult, /actual-api/);
+const deferred = context.opsResults([{id: 'window-2', at: '2026-11-02T00:00:00Z', username: 'analyst', payload: {
+  origin: 'import_window', state: 'open', result: {api_id: 'GET /records/{id}', status: 'insufficient_data', alert: null, reason: 'window coverage unconfirmed'}
+}}], 'analysis', {role: 'viewer'});
+assert.match(deferred, /구간 완결성 미확인/);
+assert.doesNotMatch(deferred, /알림 없음/);
+const automatic = context.opsResults([{id: 'window-3', at: '2026-11-02T00:00:00Z', username: 'analyst', payload: {
+  origin: 'auto_window', state: 'open', result: {api_id: 'GET /records/{id}', status: 'insufficient_data', alert: null}
+}}], 'analysis', {role: 'viewer'});
+assert.match(automatic, /자동 수집 평가/);
+assert.doesNotMatch(automatic, /수동 검증/);
+const manual = context.opsResults([{id: 'replay-1', at: '2026-11-02T00:00:00Z', username: 'analyst', payload: {
+  origin: 'manual_replay', state: 'open', result: {api_id: 'GET /records/{id}', status: 'ok', alert: false}
+}}], 'analysis', {role: 'viewer'});
+assert.match(manual, /수동 재생 검증/);
+assert.match(manual, /알림 없음/);
+const unknownOrigin = context.opsResults([{id: 'legacy-1', at: '2026-11-02T00:00:00Z', username: 'analyst', payload: {
+  state: 'open', result: {api_id: 'GET /records/{id}', status: 'ok', alert: false}
+}}], 'analysis', {role: 'viewer'});
+assert.match(unknownOrigin, /출처 미기록/);
 const navigation = fs.readFileSync(new URL('../ops/web/index.html', import.meta.url), 'utf8');
 assert.doesNotMatch(navigation, /href="\/analyzers\/backups"/);
 assert.match(fs.readFileSync(new URL('../ops/web/operations.js', import.meta.url), 'utf8'), /backup-shortcut/);
