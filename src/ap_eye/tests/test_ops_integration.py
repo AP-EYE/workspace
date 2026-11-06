@@ -52,6 +52,53 @@ class OpsIntegrationTests(unittest.TestCase):
                    "actor": data['groups'][0]['actor'], "config": data['rules']}
         return client, payload
 
+    def test_import_applies_named_window_threshold_without_saved_baseline(self):
+        admin, replay = self.prepare()
+        overview = admin.get('/api/operations').json()
+        config = deepcopy(overview['rules'])
+        config['event_variables']['recent_reads'] = {'aggregate': 'count', 'window_seconds': 600}
+        config['rules'] = {'recent_burst': {'enabled': True, 'alert': True,
+                           'description': '최근 10분 요청 수',
+                           'all': [{'metric': 'recent_reads', 'op': 'gte', 'value': 20}]}}
+        saved = admin.post('/api/analyzers/rules/apply', json={
+            'config': config, 'rules_revision': overview['rules_revision']})
+        self.assertEqual(saved.status_code, 200, saved.text)
+        self.assertEqual(admin.get('/api/operations').json()['rules']['event_variables']['recent_reads']['window_seconds'], 600)
+        imported = admin.post('/api/inputs/gateway', json=real_gateway_body(gateway_log()))
+        self.assertEqual(imported.status_code, 200, imported.text)
+        rows = [row['payload'] for row in admin.get('/api/operations').json()['analyses']
+                if row['payload'].get('origin') == 'import_window'
+                and row['payload']['batch_id'] == imported.json()['id']]
+        self.assertEqual(len(rows), 1)
+        result = rows[0]['result']
+        self.assertEqual((result['status'], result['alert']), ('ok', True))
+        self.assertTrue(result['signals']['recent_burst']['matched'])
+        self.assertGreaterEqual(result['signals']['recent_burst']['observed']['recent_reads'], 20)
+
+    def test_changed_rules_keep_fixed_alert_when_saved_baseline_needs_recalibration(self):
+        admin, replay = self.prepare()
+        selected = admin.post('/api/analyzers/baseline', json={
+            'api_id': replay['api_id'], 'actor': replay['actor'],
+            'normal_starts': replay['normal_starts'], 'complete_windows_confirmed': True})
+        self.assertEqual(selected.status_code, 200, selected.text)
+        overview = admin.get('/api/operations').json()
+        config = deepcopy(overview['rules'])
+        config['event_variables']['recent_reads'] = {'aggregate': 'count', 'window_seconds': 600}
+        config['rules']['fixed_burst'] = {'enabled': True, 'alert': True, 'all': [
+            {'metric': 'recent_reads', 'op': 'gte', 'value': 20}]}
+        applied = admin.post('/api/analyzers/rules/apply', json={
+            'config': config, 'rules_revision': overview['rules_revision']})
+        self.assertEqual(applied.status_code, 200, applied.text)
+        imported = admin.post('/api/inputs/gateway', json=real_gateway_body(gateway_log()))
+        self.assertEqual(imported.status_code, 200, imported.text)
+        result = next(row['payload']['result'] for row in admin.get('/api/operations').json()['analyses']
+                      if row['payload'].get('origin') == 'import_window'
+                      and row['payload']['batch_id'] == imported.json()['id'])
+        self.assertEqual((result['status'], result['alert']), ('ok', True))
+        self.assertTrue(result['signals']['fixed_burst']['matched'])
+        self.assertIsNone(result['reason'])
+        self.assertIsNone(result['signals']['many_objects']['matched'])
+
     def test_replay_retains_rule_names_for_historical_evidence(self):
         admin, payload = self.prepare()
         config = deepcopy(payload['config'])
@@ -726,7 +773,7 @@ class OpsIntegrationTests(unittest.TestCase):
             self.assertEqual(local.post('/api/inputs/gateway-local', json={}).status_code, 200)
             overview = local.get('/api/operations').json()
             first = overview['analyses'][0]
-            self.assertEqual(first['payload']['result']['status'], 'insufficient_baseline')
+            self.assertEqual((first['payload']['result']['status'], first['payload']['result']['alert']), ('ok', True))
             boundary_start = overview['input']['traffic']['payload']['min_valid_start']
             batch = event_batch()
             baseline = {'api_id': batch['api_id'], 'actor': overview['groups'][0]['actor'],
@@ -765,8 +812,7 @@ class OpsIntegrationTests(unittest.TestCase):
             row = next(row for row in local.get('/api/operations').json()['analyses']
                        if row['id'] == alert['id'])
             self.assertEqual(row['payload']['rules_revision'], applied.json()['id'])
-            self.assertEqual(row['payload']['result']['status'], 'insufficient_baseline')
-            self.assertIsNone(row['payload']['result']['alert'])
+            self.assertEqual((row['payload']['result']['status'], row['payload']['result']['alert']), ('ok', True))
             self.assertEqual(row['payload']['state'], 'reviewing')
             self.assertEqual(local.post('/api/analyzers/baseline', json=baseline).status_code, 200)
             self.assertEqual(local.post('/api/inputs/gateway-local', json={}).json()['evaluations'], 1)
@@ -852,7 +898,7 @@ class OpsIntegrationTests(unittest.TestCase):
         self.assertEqual((observed[20]['status'], observed[20]['alert']), ('insufficient_baseline', None))
         undecided = [row['result'] for row in results if row['result']['observed']['requests'] == 1]
         self.assertEqual(len(undecided), 2)
-        self.assertTrue(all(result['status'] == 'insufficient_baseline' and result['alert'] is None
+        self.assertTrue(all(result['status'] in ('insufficient_baseline', 'insufficient_data') and result['alert'] is None
                             for result in undecided))
 
     def test_partial_import_never_claims_clear_without_window_coverage(self):
@@ -870,7 +916,7 @@ class OpsIntegrationTests(unittest.TestCase):
                      if row['payload'].get('origin') == 'import_window'
                      and row['payload']['batch_id'] == partial.json()['id']]
         self.assertEqual(len(automatic), 1)
-        self.assertEqual(automatic[0]['payload']['result']['status'], 'insufficient_baseline')
+        self.assertEqual(automatic[0]['payload']['result']['status'], 'insufficient_data')
         self.assertIsNone(automatic[0]['payload']['result']['alert'])
 
     def test_role_boundaries_and_unconfirmed_scan_never_sends(self):

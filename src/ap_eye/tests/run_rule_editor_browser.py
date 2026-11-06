@@ -196,7 +196,7 @@ with sync_playwright() as playwright:
     page.locator('.ops-variable-panel summary').click()
     expect(page.locator('.ops-variable-panel')).to_contain_text('404 응답 수')
     expect(page.locator('.ops-variable-panel')).to_contain_text('지표로 계산하기')
-    expect(page.locator('#ops-add-event-variable')).to_have_count(0)
+    expect(page.locator('#ops-add-event-variable')).to_have_count(1)
     event_name = 'fixed_status_404_count'
     page.locator('#ops-add-derived-variable').click()
     expect(page.locator('#ops-variable-form')).to_contain_text('계산에 사용할 값')
@@ -325,5 +325,48 @@ with sync_playwright() as playwright:
     assert saved_page.evaluate('applyRequests[1].rules_revision') == 'saved-revision-1'
     assert saved_page.evaluate('applyRequests[1].config.rules.burst.description') == '저장한 급증 규칙'
     assert not saved_errors, saved_errors
+    timed = browser.new_page(viewport={'width': 1280, 'height': 900})
+    timed_errors = []
+    timed.on('pageerror', lambda error: timed_errors.append(str(error)))
+    timed.set_content('<main id="page" class="page"></main>')
+    timed.add_style_tag(path=str(CSS))
+    timed.add_script_tag(content=r'''
+      const $ = (selector) => document.querySelector(selector);
+      const safe = (value) => String(value ?? '').replace(/[&<>"']/g, (char) =>
+        ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+      const card = (_title, content) => content;
+      const kst = String;
+      const api = async () => ({rules_revision: null});
+    ''')
+    timed.add_script_tag(path=str(JS))
+    timed.evaluate('''(rules) => {
+      const data = {rules, rules_revision:null, groups:[]};
+      document.querySelector('#page').innerHTML = opsReplayForm({role:'admin'}, data, true);
+      opsBindReplay(data, true);
+    }''', RULES)
+    timed.locator('.ops-variable-panel summary').click()
+    timed.locator('#ops-add-event-variable').click()
+    timed.locator('#ops-variable-form [name=variable_name]').fill('recent_reads')
+    timed.locator('#ops-variable-form [name=window_minutes]').fill('10')
+    timed.locator('#ops-variable-form button[type=submit]').click()
+    expect(timed.locator('#ops-variable-list')).to_contain_text('최근 10분')
+    assert timed.evaluate('JSON.parse(document.querySelector("[name=config]").value).event_variables.recent_reads.window_seconds') == 600
+    timed.locator('[data-variable-edit="event_variables"]').click()
+    expect(timed.locator('#ops-variable-form [name=window_minutes]')).to_have_value('10')
+    timed.locator('[data-variable-cancel]').click()
+    timed.locator('#ops-rule-name').fill('recent_burst')
+    timed.locator('#ops-add-rule').click()
+    timed.locator('#ops-rule-edit-form [name=description]').fill('최근 요청량 경보')
+    timed.locator('#ops-rule-edit-form [name=enabled]').check()
+    timed.locator('#ops-rule-edit-form [name=alert]').select_option('true')
+    timed.locator('#ops-rule-edit-form [data-rule-metric]').select_option('recent_reads')
+    timed.locator('#ops-rule-edit-form [data-rule-value]').fill('10')
+    timed.locator('#ops-rule-edit-form button[type=submit]').click()
+    configured = timed.evaluate('JSON.parse(document.querySelector("[name=config]").value)')
+    validate_rules(configured)
+    assert configured['rules']['recent_burst']['all'][0] == {'metric': 'recent_reads', 'op': 'gt', 'value': 10}
+    timed.set_viewport_size({'width': 390, 'height': 844})
+    assert timed.evaluate('document.documentElement.scrollWidth <= window.innerWidth + 1'), 'timed variable mobile overflow'
+    assert not timed_errors, timed_errors
     browser.close()
 print('browser rule editor passed')

@@ -38,6 +38,16 @@ assert.doesNotMatch(context.opsMetricHelp(withCustomHelp, 'hostile'), /<img/);
 assert.match(context.opsMetricHelp(withCustomHelp, 'hostile'), /&lt;img/);
 assert.match(context.opsVariableList(initial, true), /data-metric-help="error_ratio"/);
 assert.match(context.opsVariableList(withCustomHelp, true), /data-metric-help="missing_rate"/);
+const withTimedCount = context.opsEventVariableUpdate(initial, 'last_five_minutes',
+  {aggregate:'count', window_seconds:300});
+assert.equal(withTimedCount.event_variables.last_five_minutes.window_seconds, 300);
+assert.throws(() => context.opsEventVariableUpdate(initial, 'bad_window',
+  {aggregate:'count', window_seconds:0}), /관측 기간/);
+assert.match(context.opsVariableList(withTimedCount, true), /5분/);
+assert.match(context.opsMetricHelp(withTimedCount, 'last_five_minutes'), /최근 5분.*집계/);
+assert.match(context.opsReplayForm({role:'admin'}, {rules:initial, rules_revision:null}, true), /id="ops-add-event-variable"/);
+assert.match(context.opsEventMetricForm(initial), /name="window_minutes"/);
+assert.match(context.opsEventMetricForm(withTimedCount, 'last_five_minutes'), /value="5"/);
 const added = context.opsRuleEditorAdd(initial, 'new_burst', 'old');
 assert.deepEqual(Object.keys(added.rules), ['old', 'new_burst']);
 assert.notEqual(added.rules.old, added.rules.new_burst);
@@ -378,7 +388,7 @@ const removedDerived = context.opsVariableDelete(derivedDefined, 'derived_metric
 assert.equal(removedDerived.derived_metrics.not_found_rate, undefined);
 assert.match(context.opsReplayForm({role: 'admin'}, {groups: [], rules: initial}, true), /규칙에 쓸 지표/);
 assert.match(context.opsDerivedMetricForm(eventDefined), /계산 지표 이름/);
-assert.doesNotMatch(context.opsReplayForm({role: 'admin'}, {groups: [], rules: initial}, true), /요청에서 세기|ops-add-event-variable/);
+assert.match(context.opsReplayForm({role: 'admin'}, {groups: [], rules: initial}, true), /ops-add-event-variable/);
 assert.match(context.opsDerivedMetricForm(eventDefined), /name="variable_name"/);
 assert.match(context.opsDerivedMetricForm(eventDefined, 'not_found_rate'), /value="not_found_rate"/);
 assert.match(context.opsVariableList(initial, true), /fixed_status_404_count/);

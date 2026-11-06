@@ -14,7 +14,7 @@ from datetime import datetime, timedelta, timezone
 
 from psycopg.types.json import Jsonb
 
-from ap_eye.analyzers.behavior_rules import aggregate_window, calibrate, evaluate, run_replay
+from ap_eye.analyzers.behavior_rules import aggregate_window, calibrate, evaluate
 from ap_eye.analyzers.contract import build_event_input, validate_input
 from ap_eye.analyzers.rule_config import rule_info, validate_rules
 
@@ -132,11 +132,14 @@ def evaluate_import(conn, batch_id: str, batch: dict, username: str, default_rul
             validate_input(build_event_input(scoped, api_id=api_id, actor=actor,
                                              normal_starts=baseline['normal_starts'] if baseline else [],
                                              observed_start=start))
-            observed = aggregate_window(scoped, api_id, actor, start, seconds, config=config)
+            observed = aggregate_window(scoped, api_id, actor, start, seconds, config=config,
+                                        min_valid_start=batch.get('min_valid_start'))
             if stale_baseline:
-                result = run_replay(scoped, api_id=api_id, actor=actor, normal_starts=[],
-                                    observed_start=start, duration_seconds=seconds, config=rules)
-                result['reason'] = 'active rules changed; baseline recalibration required'
+                profile = calibrate([], api_id=api_id, actor=actor,
+                                    duration_seconds=seconds, config=config)
+                result = evaluate(observed, profile)
+                if result['status'] == 'insufficient_baseline':
+                    result['reason'] = 'active rules changed; baseline recalibration required'
             elif baseline:
                 profile = calibrate(baseline['normal_windows'], api_id=api_id, actor=actor,
                                     duration_seconds=seconds, config=config)
@@ -144,8 +147,12 @@ def evaluate_import(conn, batch_id: str, batch: dict, username: str, default_rul
                           'normal_request_counts': [w['requests'] for w in baseline['normal_windows']],
                           'observed': {'requests': observed['requests'], 'distinct_ids': observed['distinct_ids']}}
             else:
-                result = run_replay(scoped, api_id=api_id, actor=actor, normal_starts=[],
-                                    observed_start=start, duration_seconds=seconds, config=config)
+                profile = calibrate([], api_id=api_id, actor=actor,
+                                    duration_seconds=seconds, config=config)
+                result = evaluate(observed, profile)
+            if not baseline or stale_baseline:
+                result = {**result, 'normal_request_counts': [],
+                          'observed': {'requests': observed['requests'], 'distinct_ids': observed['distinct_ids']}}
             used = [event for event in scoped if _utc(start) <= _utc(event['timestamp']) <
                     _utc(start) + timedelta(seconds=seconds)]
             # One review record per source/window. New evidence revises the same record,

@@ -16,6 +16,49 @@ def event(second, record_id, *, actor="alice", api_id=API, status=200):
 
 
 class WindowTests(unittest.TestCase):
+    def test_named_variable_uses_own_lookback_at_shared_window_end(self):
+        config = load_rules()
+        config['event_variables']['last_minute'] = {'aggregate': 'count', 'window_seconds': 60}
+        config['event_variables']['last_ten_minutes'] = {'aggregate': 'count', 'window_seconds': 600}
+        events = [
+            {**event(1, 1), 'timestamp': '2026-09-30T23:56:00+00:00'},
+            event(1, 2), event(290, 3), event(299, 4),
+            event(299, 5, actor='bob'), event(299, 6, api_id='GET /other'),
+            event(300, 7),
+        ]
+        window = aggregate_window(events, API, 'alice', START, config=config)
+        self.assertEqual(window['requests'], 3)
+        self.assertEqual(window['last_minute'], 2)
+        self.assertEqual(window['last_ten_minutes'], 4)
+
+    def test_retention_gap_defers_longer_variable_but_keeps_shorter_one(self):
+        config = load_rules()
+        config['event_variables']['last_minute'] = {'aggregate': 'count', 'window_seconds': 60}
+        config['event_variables']['last_ten_minutes'] = {'aggregate': 'count', 'window_seconds': 600}
+        config['rules'] = {'short': {'enabled': True, 'alert': True, 'all': [
+            {'metric': 'last_minute', 'op': 'gte', 'value': 1}]},
+            'long': {'enabled': True, 'alert': True, 'all': [
+            {'metric': 'last_ten_minutes', 'op': 'gte', 'value': 1}]}}
+        window = aggregate_window([event(290, 1)], API, 'alice', START, config=config,
+                                  min_valid_start=START)
+        self.assertEqual(window['last_minute'], 1)
+        self.assertIsNone(window['last_ten_minutes'])
+        result = evaluate(window, calibrate([], api_id=API, actor='alice', config=config))
+        self.assertEqual((result['status'], result['alert']), ('ok', True))
+        self.assertIsNone(result['signals']['long']['matched'])
+
+    def test_extended_object_id_variable_does_not_ignore_missing_ids_before_base_window(self):
+        config = load_rules()
+        config['event_variables']['long_unique'] = {'aggregate': 'distinct', 'field': 'record_id',
+                                                      'window_seconds': 600}
+        config['rules'] = {'unique': {'enabled': True, 'alert': True, 'all': [
+            {'metric': 'long_unique', 'op': 'gte', 'value': 1}]}}
+        older = {**event(1, None), 'timestamp': '2026-09-30T23:56:00+00:00'}
+        window = aggregate_window([older, event(290, 3)], API, 'alice', START, config=config)
+        result = evaluate(window, calibrate([], api_id=API, actor='alice', config=config))
+        self.assertIsNone(result['signals']['unique']['matched'])
+        self.assertEqual((result['status'], result['alert']), ('insufficient_data', None))
+
     def test_fixed_request_aggregates_available_without_user_definition(self):
         config = load_rules()
         config['rules']['many_objects']['all'] = [
@@ -139,6 +182,50 @@ class RuleTests(unittest.TestCase):
         result = evaluate(self.current, profile)
         self.assertEqual(result["status"], "insufficient_baseline")
         self.assertIsNone(result["alert"])
+
+    def test_fixed_threshold_alert_works_without_baseline_while_calibrated_rule_waits(self):
+        config = load_rules()
+        config['rules']['fixed_burst'] = {'enabled': True, 'alert': True, 'all': [
+            {'metric': 'requests', 'op': 'gte', 'value': 10}]}
+        profile = calibrate([], api_id=API, actor='alice', config=config)
+        result = evaluate({**self.current, 'requests': 12}, profile)
+        self.assertEqual((result['status'], result['alert']), ('ok', True))
+        self.assertTrue(result['signals']['fixed_burst']['matched'])
+        self.assertIsNone(result['signals']['many_objects']['matched'])
+
+    def test_fixed_threshold_miss_without_baseline_is_not_clean_if_other_rules_wait(self):
+        config = load_rules()
+        config['rules']['fixed_burst'] = {'enabled': True, 'alert': True, 'all': [
+            {'metric': 'requests', 'op': 'gte', 'value': 10}]}
+        profile = calibrate([], api_id=API, actor='alice', config=config)
+        result = evaluate(self.current, profile)
+        self.assertEqual((result['status'], result['alert']), ('insufficient_baseline', None))
+        self.assertFalse(result['signals']['fixed_burst']['matched'])
+        self.assertIsNone(result['signals']['many_objects']['matched'])
+
+    def test_only_fixed_threshold_needs_no_baseline(self):
+        config = load_rules()
+        config['rules'] = {'fixed_burst': {'enabled': True, 'alert': True, 'all': [
+            {'metric': 'requests', 'op': 'gte', 'value': 10}]}}
+        result = run_replay([event(1, 1), event(2, 2)], api_id=API, actor='alice',
+                            normal_starts=[], observed_start=START, config=config)
+        self.assertEqual((result['status'], result['alert']), ('ok', False))
+        self.assertFalse(result['signals']['fixed_burst']['matched'])
+
+    def test_fixed_or_baseline_comparison_decides_true_in_either_operand_order(self):
+        for reverse in (False, True):
+            with self.subTest(reverse=reverse):
+                config = load_rules()
+                operands = [{'op': 'gte', 'args': [{'metric': 'requests'}, {'const': 10}]},
+                            {'op': 'gt', 'args': [{'metric': 'requests'}, {'limit': 'requests_high'}]}]
+                if reverse:
+                    operands.reverse()
+                config['rules'] = {'mixed': {'enabled': True, 'alert': True,
+                                            'when': {'op': 'or', 'args': operands}}}
+                profile = calibrate([], api_id=API, actor='alice', config=config)
+                result = evaluate({**self.current, 'requests': 12}, profile)
+                self.assertEqual((result['status'], result['alert']), ('ok', True))
+                self.assertTrue(result['signals']['mixed']['matched'])
 
     def test_refuses_future_or_same_time_calibration(self):
         current = {**self.current, "start": normal_windows()[-1]["start"]}

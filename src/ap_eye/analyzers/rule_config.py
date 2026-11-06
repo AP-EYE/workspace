@@ -59,21 +59,25 @@ def _validate_event_variables(definitions: dict) -> None:
                 or not isinstance(spec, dict)):
             raise ValueError("invalid event variable")
         aggregate = spec.get("aggregate")
-        if aggregate == "count" and set(spec) == {"aggregate"}:
+        seconds = spec.get("window_seconds")
+        if seconds is not None and (type(seconds) is not int or not 1 <= seconds <= 86400):
+            raise ValueError(f"invalid variable window for {name}")
+        fields = set(spec) - {"window_seconds"}
+        if aggregate == "count" and fields == {"aggregate"}:
             continue
         field = spec.get("field")
         if not isinstance(field, str) or field not in EVENT_FIELDS:
             raise ValueError(f"invalid event field for {name}")
         kind = EVENT_FIELDS[field]
-        if aggregate == "distinct" and set(spec) == {"aggregate", "field"}:
+        if aggregate == "distinct" and fields == {"aggregate", "field"}:
             continue
         if (aggregate == "span_seconds" and kind == "time"
-                and set(spec) == {"aggregate", "field"}):
+                and fields == {"aggregate", "field"}):
             continue
         if (aggregate in ("sum", "avg", "min", "max") and kind == "number"
-                and set(spec) == {"aggregate", "field"}):
+                and fields == {"aggregate", "field"}):
             continue
-        if aggregate == "count_if" and set(spec) == {"aggregate", "field", "compare", "value"}:
+        if aggregate == "count_if" and fields == {"aggregate", "field", "compare", "value"}:
             op, value = spec["compare"], spec["value"]
             if not isinstance(op, str) or op not in ({"eq", "ne", "gt", "gte", "lt", "lte"}
                                                      if kind == "number" else {"eq", "ne"}):
@@ -220,6 +224,18 @@ def validate_rules(config: dict) -> dict:
     derived = config["derived_metrics"]
     _validate_derived(derived, source_metrics)
     metrics = source_metrics | derived.keys()
+    # Longer lookbacks overlap adjacent baseline samples and extend beyond the
+    # operator-confirmed normal intervals. Do not calibrate them as independent windows.
+    longer = {name for name, spec in event_variables.items()
+              if spec.get("window_seconds", config["window_seconds"]) > config["window_seconds"]}
+    def uses_longer_window(metric: str) -> bool:
+        if metric in longer:
+            return True
+        def referenced(node: dict) -> bool:
+            if "metric" in node:
+                return uses_longer_window(node["metric"])
+            return any(referenced(arg) for arg in node.get("args", []))
+        return metric in derived and referenced(derived[metric])
     limits = config["limits"]
     if not isinstance(limits, dict) or not 1 <= len(limits) <= 64:
         raise ValueError("invalid baseline limit names")
@@ -230,6 +246,8 @@ def validate_rules(config: dict) -> dict:
                 or type(limit["quantile"]) not in (int, float)
                 or not 0 < limit["quantile"] < 1):
             raise ValueError(f"invalid baseline limit {name}")
+        if uses_longer_window(limit["metric"]):
+            raise ValueError(f"variable window exceeds confirmed baseline interval: {name}")
     rules = config["rules"]
     if not isinstance(rules, dict) or not 1 <= len(rules) <= 64:
         raise ValueError("invalid rule names")

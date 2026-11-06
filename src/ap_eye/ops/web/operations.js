@@ -381,9 +381,12 @@ function opsMetricHelp(config, name) {
       '참조한 지표가 없거나 나누는 값이 0 또는 결과가 유한하지 않으면 이 지표를 사용하는 평가를 유보합니다.'];
   }
   if (!info) return '';
+  const seconds = config.event_variables[name]?.window_seconds;
+  const range = seconds ? `최근 ${Number(seconds) / 60}분의 요청을 집계합니다. 평가 구간의 끝 시각에서 거슬러 계산합니다.`
+    : '평가 구간에 포함된 요청을 집계합니다.';
   return `<h3>${safe(opsMetricNames[name] || name)} <small>${safe(name)}</small></h3>
     <p><strong>계산·집계</strong> ${safe(info[0])}</p><p><strong>단위</strong> ${safe(info[1])}</p>
-    <p><strong>집계 범위</strong> 선택한 API·가명 요청자의 같은 시간 구간(시작 포함, 끝 제외) 안에 있는 게이트웨이 로그입니다. 평소 기준은 각 정상 구간의 집계값에서 설정한 백분위수를 취합니다.</p>
+    <p><strong>집계 범위</strong> 선택한 API·가명 요청자의 ${safe(range)} 시작 포함·끝 제외입니다. 평소 기준을 쓰는 규칙은 별도로 선택한 정상 구간에서 백분위수를 계산합니다.</p>
     <p><strong>자료 부족</strong> ${safe(info[2])}</p>`;
 }
 function opsMetricHelpButton(name, label) {
@@ -410,7 +413,10 @@ function opsEventVariableUpdate(config, name, spec) {
   opsVariableName(config, name, 'event_variables');
   const mode = `${spec.aggregate}${spec.field ? ':' + spec.field : ''}`;
   if (!opsEventModes.some(([key]) => key === mode)) throw new Error('집계 방식이나 필드를 확인해야 합니다');
-  if (Object.keys(spec).sort().join(',') !== (spec.aggregate === 'count_if' ? 'aggregate,compare,field,value' :
+  if (Object.hasOwn(spec, 'window_seconds') && (!Number.isInteger(spec.window_seconds) || spec.window_seconds < 1 || spec.window_seconds > 86400))
+    throw new Error('관측 기간은 1초~24시간 사이여야 합니다');
+  const keys = Object.keys(spec).filter((key) => key !== 'window_seconds').sort().join(',');
+  if (keys !== (spec.aggregate === 'count_if' ? 'aggregate,compare,field,value' :
       spec.aggregate === 'count' ? 'aggregate' : 'aggregate,field'))
     throw new Error('집계 방식에 맞지 않는 필드가 있습니다');
   if (spec.aggregate === 'count_if') {
@@ -545,7 +551,18 @@ function opsEventVariablePreview(name, spec) {
   } else if (spec.aggregate === 'distinct') meaning = `${field}의 서로 다른 값 개수를 세어`;
   else if (spec.aggregate === 'span_seconds') meaning = '첫 요청부터 마지막 요청까지 걸린 시간을 초 단위로 계산해';
   else meaning = `${field}의 ${{sum:'합계',avg:'평균',min:'최솟값',max:'최댓값'}[spec.aggregate] || '집계값'}을 계산해`;
-  return `${safe(meaning)} <strong>${safe(name || '변수 이름')}</strong>(으)로 사용합니다.`;
+  const interval = spec.window_seconds ? `최근 ${Number(spec.window_seconds) / 60}분 동안 ` : '';
+  return `${safe(interval + meaning)} <strong>${safe(name || '변수 이름')}</strong>(으)로 사용합니다.`;
+}
+function opsEventMetricForm(config, name = '') {
+  const spec = config.event_variables[name];
+  const minutes = (spec?.window_seconds ?? config.window_seconds) / 60;
+  return `<form id="ops-variable-form" class="ops-form rule-edit-form variable-form" data-kind="event_variables" data-name="${safe(name)}">
+    <h3>시간별 요청 수 변수</h3><p class="hint">규칙마다 시간이 아니라 이 변수의 관측 기간을 정합니다. 같은 API·가명 요청자에 대해 평가 구간의 끝 시각부터 거슬러 셉니다. 평소 기준 선택은 필요하지 않습니다.</p>
+    <label>변수 이름<input name="variable_name" required maxlength="64" pattern="[a-z][a-z0-9_]*" value="${safe(name)}" ${name ? 'readonly' : ''} placeholder="예: recent_reads"></label>
+    <label>관측 기간 (분)<input name="window_minutes" type="number" required min="1" max="1440" step="1" value="${safe(minutes)}"></label>
+    <p class="hint">기존 규칙의 평가 간격은 ${safe(config.window_seconds / 60)}분입니다. 이 변수는 설정한 기간의 요청을 그 평가 시점마다 집계합니다.</p>
+    <button type="submit">변수 반영</button><button type="button" data-variable-cancel>취소</button><p role="status"></p></form>`;
 }
 function opsDerivedVariablePreview(config, name, spec) {
   const operand = (arg) => 'metric' in arg ? (opsMetricNames[arg.metric] || arg.metric || '지표') : String(arg.const ?? '숫자');
@@ -560,10 +577,10 @@ function opsVariableList(config, editRules) {
   const rows = (section) => Object.entries(config[section]).map(([name, spec]) =>
     `<div class="variable-row"><div class="variable-identity"><span class="variable-type">${section === 'event_variables' ? '기존 집계 지표' : '지표로 계산'}</span><div class="metric-help-label"><strong>${safe(name)}</strong>${opsMetricHelpButton(name, name)}</div></div>
     <span class="variable-meaning">${section === 'event_variables' ? opsEventVariablePreview(name, spec) : opsDerivedVariablePreview(config, name, spec)}</span>
-    ${editRules && section === 'derived_metrics' ? `<div class="variable-row-actions"><button type="button" data-variable-edit="${section}" data-name="${safe(name)}">편집</button><button type="button" data-variable-delete="${section}" data-name="${safe(name)}">삭제</button></div>` : ''}</div>`).join('');
+    ${editRules && (section === 'derived_metrics' || (spec.aggregate === 'count' && spec.window_seconds)) ? `<div class="variable-row-actions"><button type="button" data-variable-edit="${section}" data-name="${safe(name)}">편집</button><button type="button" data-variable-delete="${section}" data-name="${safe(name)}">삭제</button></div>` : ''}</div>`).join('');
   return `<div id="ops-variable-list"><p class="variable-intro">아래 고정 지표는 별도 설정 없이 규칙과 계산식에서 바로 사용할 수 있습니다.</p>
     <div class="variable-builtins">${Object.entries(opsMetricNames).map(([name, label]) => `<span title="${safe(name)}">${safe(label)} <small>${safe(name)}</small>${opsMetricHelpButton(name, label)}</span>`).join('')}</div>
-    ${Object.keys(config.event_variables).length ? '<p class="variable-help">이전에 저장한 집계 지표는 기존 이름과 참조를 유지합니다.</p>' : ''}${rows('event_variables')}${rows('derived_metrics')}${!Object.keys(config.event_variables).length && !Object.keys(config.derived_metrics).length ? '<p class="variable-empty">추가한 계산 지표가 없습니다.</p>' : ''}</div>`;
+    ${Object.keys(config.event_variables).length ? '<p class="variable-help">기존 집계 지표의 이름과 참조를 유지합니다.</p>' : ''}${rows('event_variables')}${rows('derived_metrics')}${!Object.keys(config.event_variables).length && !Object.keys(config.derived_metrics).length ? '<p class="variable-empty">추가한 변수가 없습니다.</p>' : ''}</div>`;
 }
 function opsDerivedMetricForm(config, name = '') {
   const expr = config.derived_metrics[name];
@@ -777,7 +794,7 @@ function opsReplayForm(user, data, editRules) {
   const editor = `<p class="hint">현재 적용 규칙: <span id="ops-rule-current-revision">${safe(data.rules_revision || '출고 기본값')}</span>. 관리자만 규칙을 적용할 수 있습니다.</p><div class="inventory-tools"><label>새 규칙 ID<input id="ops-rule-name" placeholder="new_rule"></label><label>만드는 방식<select id="ops-rule-template"><option value="__blank__">처음부터 만들기</option>${Object.keys(data.rules.rules).map((name) => `<option value="${safe(name)}">${safe(name)} 복사</option>`).join('')}</select></label><button type="button" id="ops-add-rule">규칙 추가</button></div><p id="ops-rule-changes" class="hint" role="status">변경 없음</p>`;
   return card('규칙 설정', `${editor}${opsRuleList(data.rules, true)}<div id="ops-rule-editor"></div>
     <details class="ops-variable-panel"><summary>규칙에 쓸 지표 <span>고정 지표를 선택하거나 이름을 지정한 계산 지표를 만들 수 있습니다</span></summary>
-      ${opsVariableList(data.rules, true)}<div class="variable-choice"><button type="button" id="ops-add-derived-variable"><strong>지표로 계산하기</strong><span>예: 404 응답 수 ÷ 전체 요청 수</span></button></div><div id="ops-variable-editor"></div><p id="ops-variable-status" role="status"></p></details>
+      ${opsVariableList(data.rules, true)}<div class="variable-choice"><button type="button" id="ops-add-event-variable"><strong>시간별 요청 수</strong><span>예: 최근 5분 요청 수</span></button><button type="button" id="ops-add-derived-variable"><strong>지표로 계산하기</strong><span>예: 404 응답 수 ÷ 전체 요청 수</span></button></div><div id="ops-variable-editor"></div><p id="ops-variable-status" role="status"></p></details>
     <dialog id="ops-metric-dialog" class="metric-help-dialog" aria-label="지표 계산 도움말"><div id="ops-metric-dialog-content"></div><form method="dialog"><button type="submit">닫기</button></form></dialog>
     <form id="ops-replay" class="ops-form"><input type="hidden" name="config">
       <p class="hint">로그나 시간대 선택 없이 규칙 설정을 저장합니다. 적용만으로 기존 로그를 분석하거나 실시간 감시를 시작하지 않습니다. 평소 기준이 필요한 조건은 기준이 없으면 판정을 유보합니다.</p>
@@ -865,18 +882,19 @@ function opsBindReplay(data, editRules, draft = null, activeRules = null) {
       editor.innerHTML = opsRuleEditForm(current(), button.dataset.ruleEdit);
       editor.scrollIntoView({block: 'nearest'});
     });
-    const openVariable = (name = '') => {
+    const openVariable = (name = '', section = 'derived_metrics') => {
       if (editor.querySelector('form')) { status.textContent = '편집 중인 규칙을 먼저 반영하거나 취소해야 합니다'; return; }
       if (variableEditor.querySelector('form')) { variableStatus.textContent = '편집 중인 지표를 먼저 반영하거나 취소해야 합니다'; return; }
-      variableEditor.innerHTML = opsDerivedMetricForm(current(), name);
+      variableEditor.innerHTML = section === 'event_variables' ? opsEventMetricForm(current(), name) : opsDerivedMetricForm(current(), name);
       variableStatus.textContent = '';
       variableEditor.scrollIntoView({block: 'nearest'});
     };
     $('#ops-add-derived-variable').addEventListener('click', () => openVariable());
+    $('#ops-add-event-variable').addEventListener('click', () => openVariable('', 'event_variables'));
     $('#ops-variable-list').addEventListener('click', (event) => {
       const edit = event.target.closest('[data-variable-edit]');
       const remove = event.target.closest('[data-variable-delete]');
-      if (edit) openVariable(edit.dataset.name);
+      if (edit) openVariable(edit.dataset.name, edit.dataset.variableEdit);
       if (remove) {
         try { applyDraft(opsVariableDelete(current(), remove.dataset.variableDelete, remove.dataset.name)); variableStatus.textContent = '변수 삭제를 변경사항에 반영했습니다. 규칙 적용을 확인해야 저장됩니다.'; }
         catch (error) { variableStatus.textContent = error.message; }
@@ -885,6 +903,7 @@ function opsBindReplay(data, editRules, draft = null, activeRules = null) {
     const updateVariablePreview = () => {
       const variableForm = variableEditor.querySelector('form');
       if (!variableForm) return;
+      if (variableForm.dataset.kind === 'event_variables') return;
       const value = variableForm.elements;
       const name = variableForm.dataset.name || value.variable_name.value.trim();
       const feedback = variableForm.querySelector('[data-formula-feedback]');
@@ -931,6 +950,16 @@ function opsBindReplay(data, editRules, draft = null, activeRules = null) {
       const variableForm = event.target;
       try {
         const name = variableForm.dataset.name || variableForm.elements.variable_name.value.trim();
+        if (variableForm.dataset.kind === 'event_variables') {
+          if (!variableForm.dataset.name && Object.hasOwn(current().event_variables, name))
+            throw new Error('이미 사용 중인 집계 변수 이름입니다');
+          const minutes = Number(variableForm.elements.window_minutes.value);
+          if (!Number.isInteger(minutes) || minutes < 1 || minutes > 1440) throw new Error('관측 기간은 1~1440분이어야 합니다');
+          applyDraft(opsEventVariableUpdate(current(), name, {aggregate:'count', window_seconds:minutes * 60}));
+          variableEditor.innerHTML = '';
+          variableStatus.textContent = '변수를 변경사항에 반영했습니다. 규칙 적용을 확인해야 저장됩니다.';
+          return;
+        }
         if (!variableForm.dataset.name && Object.hasOwn(current().derived_metrics, name))
           throw new Error('이미 사용 중인 계산 지표 이름입니다');
         const next = opsDerivedMetricUpdate(current(), name,

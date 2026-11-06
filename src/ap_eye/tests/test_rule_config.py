@@ -392,6 +392,30 @@ class RuleConfigTests(unittest.TestCase):
         self.assertTrue(config["rules"]["many_objects"]["alert"])
         self.assertFalse(config["rules"]["burst"]["alert"])
 
+    def test_named_count_variable_accepts_bounded_lookback_and_legacy_shape(self):
+        config = deepcopy(load_rules())
+        config['event_variables']['last_five_minutes'] = {'aggregate': 'count', 'window_seconds': 300}
+        config['event_variables']['legacy_count'] = {'aggregate': 'count'}
+        self.assertEqual(validate_rules(config), config)
+        for invalid in (0, -1, True, 86401, 1.5, '300'):
+            with self.subTest(invalid=invalid):
+                config['event_variables']['last_five_minutes']['window_seconds'] = invalid
+                with self.assertRaises(ValueError):
+                    validate_rules(config)
+
+    def test_lookback_variable_cannot_be_calibrated_from_overlapping_normal_windows(self):
+        config = deepcopy(load_rules())
+        config['event_variables']['last_ten_minutes'] = {'aggregate': 'count', 'window_seconds': 600}
+        config['limits']['recent_high'] = {'metric': 'last_ten_minutes', 'quantile': .95}
+        with self.assertRaisesRegex(ValueError, 'variable window'):
+            validate_rules(config)
+        del config['limits']['recent_high']
+        config['derived_metrics']['adjusted_recent'] = {'op': 'add', 'args': [
+            {'metric': 'last_ten_minutes'}, {'const': 1}]}
+        config['limits']['recent_high'] = {'metric': 'adjusted_recent', 'quantile': .95}
+        with self.assertRaisesRegex(ValueError, 'variable window'):
+            validate_rules(config)
+
     def test_rejects_untrusted_expressions_and_unknown_metrics(self):
         for change in ({"op": "eval"}, {"metric": "__class__"}, {"metric": []}):
             config = deepcopy(load_rules())
