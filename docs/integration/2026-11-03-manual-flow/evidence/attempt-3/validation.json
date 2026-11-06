@@ -1,0 +1,18 @@
+{
+  "source_commit": "2eb35c49a5d803a28ddb1da28f0dae502e71207a",
+  "tested_at": "2026-11-03T10:21:51.201675+00:00",
+  "source_kind": "local Memos test requests recorded by the real gateway",
+  "automatic_analysis_issue97": "excluded",
+  "status": "failed",
+  "regression_reused_same_source_commit": true,
+  "no_traffic": "409; no analysis result manufactured",
+  "spec_import": {
+    "apis": 5,
+    "failures": 0
+  },
+  "failure_type": "AssertionError",
+  "cleanup": {
+    "owned_test_resources_removed": true,
+    "original_containers_preserved": true
+  }
+}

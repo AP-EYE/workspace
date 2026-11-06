@@ -1,0 +1,241 @@
+{
+  "source_commit": "f14d63cf78ca5b0ff119621f4b49ad7599d3c19f",
+  "tested_at": "2026-11-06T09:54:50.030424Z",
+  "status": "passed",
+  "source_kind": "local Memos 0.9.0 test requests recorded by the real metadata gateway",
+  "exceptions": {
+    "gateway_log_not_configured": {
+      "status": 409,
+      "detail": null
+    },
+    "no_imported_traffic": {
+      "/api/analyzers/replay": 409,
+      "/api/analyzers/baseline": 409
+    },
+    "import_without_baseline": {
+      "analysis_id": "61ee5bf73a41dd693f8d5d6ec71920368b9141a824775ac284e64b8b5017a5cd",
+      "status": "insufficient_baseline",
+      "alert": null,
+      "reason": "too few normal windows"
+    },
+    "baseline_unconfirmed_status": 400,
+    "baseline_by_viewer_status": 403,
+    "same_window_reimport": {
+      "evaluations_saved": [
+        1,
+        1,
+        0
+      ],
+      "same_analysis_id": true,
+      "state_kept": "reviewing",
+      "analysis_rows": [
+        1,
+        1
+      ]
+    },
+    "replay_without_baseline": {
+      "ids": [
+        "cb0dad02d378e5173596d090550d29e1",
+        "26451a773582e5d79f44dfbc47f432c0"
+      ],
+      "status": "insufficient_baseline",
+      "alert": null,
+      "reason": "normal windows lack required data"
+    },
+    "explain_by_viewer_status": 403,
+    "explain_skipped_for_no_baseline": {
+      "analysis_id": "cb0dad02d378e5173596d090550d29e1",
+      "status": "skipped",
+      "explanation": null,
+      "suggested_checks": [],
+      "error_code": "skipped_insufficient_baseline",
+      "model": "exaone3.5:2.4b",
+      "model_version": "unknown",
+      "transfer_policy": "summary",
+      "created_at": "2026-11-06T09:55:40Z",
+      "meaning": "LLM 보조 설명이며 BOLA 판정이 아님"
+    },
+    "model_unavailable": {
+      "analysis_id": "61ee5bf73a41dd693f8d5d6ec71920368b9141a824775ac284e64b8b5017a5cd",
+      "status": "unavailable",
+      "explanation": null,
+      "suggested_checks": [],
+      "error_code": "model_unreachable",
+      "model": "exaone3.5:2.4b",
+      "model_version": "unknown",
+      "transfer_policy": "summary",
+      "created_at": "2026-11-06T09:55:43Z",
+      "meaning": "LLM 보조 설명이며 BOLA 판정이 아님"
+    },
+    "scan_without_approval_status": 400,
+    "scan_preview_by_viewer_status": 403,
+    "scan_run_by_analyst_status": 403,
+    "scan_reused_approval_status": 409,
+    "state_change_by_viewer_status": 403
+  },
+  "spec_import": {
+    "apis": 5,
+    "failures": 0
+  },
+  "rules_apply": {
+    "window_seconds": 2,
+    "min_normal_windows": 3,
+    "response_keys": [
+      "id"
+    ]
+  },
+  "traffic": {
+    "generated_gets": 45,
+    "statuses": {
+      "200": 42,
+      "403": 3
+    },
+    "gateway_minus_host_seconds": -0.622,
+    "normal_starts": [
+      "2026-11-06T09:55:12Z",
+      "2026-11-06T09:55:20Z",
+      "2026-11-06T09:55:28Z"
+    ],
+    "observed_start": "2026-11-06T09:55:36Z"
+  },
+  "suspicious_window": {
+    "analysis_id": "61ee5bf73a41dd693f8d5d6ec71920368b9141a824775ac284e64b8b5017a5cd",
+    "baseline_id": "01da00914367de50694c31be8f74dba4",
+    "revised": true,
+    "result": {
+      "actor": "07518e9b31f175f0f62f4275",
+      "alert": true,
+      "start": "2026-11-06T09:55:36+00:00",
+      "api_id": "GET /api/memo/{id}",
+      "reason": null,
+      "status": "ok",
+      "meaning": "traffic anomaly, not an authorization verdict",
+      "signals": {
+        "burst": {
+          "limits": {
+            "requests": 8,
+            "median_gap_seconds": 0.0
+          },
+          "matched": false,
+          "observed": {
+            "requests": 20,
+            "median_gap_seconds": 0.0
+          }
+        },
+        "denials": {
+          "limits": {
+            "error_ratio": 0.0,
+            "distinct_ids": 1
+          },
+          "matched": true,
+          "observed": {
+            "error_ratio": 0.15,
+            "distinct_ids": 6
+          }
+        },
+        "many_objects": {
+          "limits": {
+            "distinct_ids": 1,
+            "distinct_ratio": 0.125
+          },
+          "matched": true,
+          "observed": {
+            "distinct_ids": 6,
+            "distinct_ratio": 0.3
+          }
+        }
+      },
+      "observed": {
+        "requests": 20,
+        "distinct_ids": 6
+      },
+      "duration_seconds": 2,
+      "normal_request_counts": [
+        8,
+        8,
+        8
+      ]
+    }
+  },
+  "llm_explanation": {
+    "analysis_id": "61ee5bf73a41dd693f8d5d6ec71920368b9141a824775ac284e64b8b5017a5cd",
+    "status": "ok",
+    "explanation": "주어진 수치를 바탕으로 다음과 같이 분석할 수 있습니다:\n\n1. **'denials' 규칙**에서, 관측값의 오류 비율이 기준값의 0.15로 상당히 높게 나타나고 있습니다. 이는 API 요청 중 오류가 발생하는 비율이 크게 증가했음을 의미하며, 이는 서비스의 안정성에 심각한 영향을 미칠 수 있습니다. 또한, 고유 식별자(distinct_ids)의 수가 기준값의 6배로 크게 증가하여, 예상치 못한 많은 요청이 실패하고 있다는 것을 시사합니다.\n\n2. **'many_objects' 규칙**의 경우, 고유 식별자의 수가 기준값의 6배로 증가하고, 비율 또한 기준값의 0.125배에서 0.3배로 크게 상승했습니다. 이는 동일한 사용자나 요청 패턴이 매우 빈번하게 발생하고 있음을 나타내며, 이는 아마도 특정 공격 패턴이나 시스템 과부하를 암시할 수 있습니다. 이러한 급증은 정상적인 트래픽 범위를 벗어난 것으로 보입니다.\n\n따라서, 이러한 수치들은 API 트래픽의 이상 징후를 나타내며, 특히 오류 발생률의 상승과 과도한 요청 패턴은 주의가 필요함을 시사합니다.",
+    "suggested_checks": [],
+    "error_code": null,
+    "model": "exaone3.5:2.4b",
+    "model_version": "unknown",
+    "transfer_policy": "summary",
+    "created_at": "2026-11-06T09:55:57Z",
+    "meaning": "LLM 보조 설명이며 BOLA 판정이 아님"
+  },
+  "scan": {
+    "id": "a05ed42c19d36384c2b851c2268e2c23",
+    "requests_sent": 10,
+    "cases": [
+      {
+        "case_id": "Memos-011",
+        "path": "/api/memo?creatorId=2&visibility=PRIVATE",
+        "expected": "BOLA",
+        "actual": "BOLA",
+        "reason": "비공개 bob 소유 객체를 허용되지 않은 alice도 조회함"
+      },
+      {
+        "case_id": "Memos-009",
+        "path": "/api/memo/6",
+        "expected": "정상",
+        "actual": "정상",
+        "reason": "소유자는 조회하고 다른 계정의 조회는 차단됨"
+      },
+      {
+        "case_id": "Memos-007",
+        "path": "/api/memo/4",
+        "expected": "정상",
+        "actual": "정상",
+        "reason": "공개·공유 정책에서 alice의 조회를 허용함"
+      },
+      {
+        "case_id": "Memos-008",
+        "path": "/api/memo/5",
+        "expected": "정상",
+        "actual": "정상",
+        "reason": "공개·공유 정책에서 alice의 조회를 허용함"
+      },
+      {
+        "case_id": "Memos-009-no-policy",
+        "path": "/api/memo/6",
+        "expected": "보류",
+        "actual": "보류",
+        "reason": "객체의 소유·공개·공유 정책이 확인되지 않음"
+      }
+    ]
+  },
+  "audit_actions": {
+    "result.state:ok": 2,
+    "access:denied": 5,
+    "scan.finish:ok": 1,
+    "scan.start:ok": 1,
+    "analysis.explain:ok": 1,
+    "analysis.explain:unavailable": 1,
+    "analysis.explain:skipped": 1,
+    "analysis.replay:ok": 2,
+    "gateway.import:ok": 3,
+    "analysis.baseline:ok": 1,
+    "rules.save:ok": 1,
+    "spec.import:ok": 1,
+    "login:ok": 4
+  },
+  "browser": {
+    "viewport": [
+      1600,
+      1000
+    ],
+    "javascript_errors": [],
+    "additional_target_gets": 0
+  },
+  "gateway_requests_total": 56,
+  "cleanup": {
+    "owned_test_resources_removed": true,
+    "original_containers_preserved": true
+  }
+}

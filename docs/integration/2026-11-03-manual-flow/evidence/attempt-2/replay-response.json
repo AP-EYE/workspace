@@ -1,0 +1,25 @@
+{
+  "id": "45da68ec08c62e5e3edfc0cc42f45c96",
+  "verification_id": "84e6ba7e3efc01debbb0d3a504aee7c2",
+  "result": {
+    "api_id": "GET /api/memo/{id}",
+    "actor": "1c84ca582d3b7f85aa9e4ea7",
+    "duration_seconds": 2,
+    "start": "2026-11-03T10:20:32+00:00",
+    "meaning": "traffic anomaly, not an authorization verdict",
+    "status": "insufficient_baseline",
+    "alert": null,
+    "reason": "normal windows lack required data",
+    "signals": {},
+    "normal_request_counts": [
+      8,
+      0,
+      8
+    ],
+    "observed": {
+      "requests": 20,
+      "distinct_ids": 6
+    }
+  },
+  "rules_revision": null
+}
