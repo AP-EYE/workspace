@@ -42,7 +42,7 @@ MEANING = "LLM 보조 설명이며 BOLA 판정이 아님"
 ERROR_CODES = {
     "unavailable": ("config_invalid", "model_unreachable", "model_timeout", "model_error",
                     "invalid_model_response"),
-    "error": ("invalid_input", "config_invalid", "response_truncated", "empty_response",
+    "error": ("invalid_input", "response_truncated", "empty_response",
               "backend_error"),
     "skipped": ("skipped_insufficient_baseline", "skipped_insufficient_data", "skipped_disabled",
                 "skipped_no_alert", "skipped_no_signals"),

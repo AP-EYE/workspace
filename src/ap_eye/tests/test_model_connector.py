@@ -312,9 +312,28 @@ class ContractFieldsTest(unittest.TestCase):
         self.assertEqual((result["status"], result["error_code"]), ("skipped", "skipped_no_signals"))
         self.assertEqual(backend.calls, [])
 
+    def test_config_errors_look_the_same_from_file_or_caller(self):
+        # 설정 오류는 파일로 읽든 호출부가 직접 넘기든 같은 상태·코드로 남는다 (#121 리뷰)
+        missing_model = {key: value for key, value in CONFIG.items() if key != "model"}
+        no_scope = {key: value for key, value in CONFIG.items() if key != "data_scope"}
+        broken = [missing_model, {**CONFIG, "endpoint": "http://model.example.invalid:11434"},
+                  {**CONFIG, "data_scope": "full"}, {**CONFIG, "timeout_seconds": 0}, "not a config",
+                  # 백엔드를 주입해도 설정은 다 갖춰야 한다 (#135 리뷰)
+                  {"data_scope": "summary"}, {}, no_scope, {**CONFIG, "backend": "other"}]
+        for config in broken:
+            with self.subTest(config=config):
+                backend = FakeBackend()
+                result = analyze_anomaly(ANOMALY, backend=backend, config=config)
+                self.assertEqual((result["status"], result["error_code"]), ("unavailable", "config_invalid"))
+                self.assertIsNone(result["transfer_policy"])
+                self.assertEqual(backend.calls, [])  # 모델을 부르지 않는다
+        with patch("ap_eye.model.connector.load_config", side_effect=ValueError("bad file")):
+            from_file = analyze_anomaly(ANOMALY, backend=FakeBackend())
+        self.assertEqual((from_file["status"], from_file["error_code"]), ("unavailable", "config_invalid"))
+
     def test_bad_scope_in_passed_config_is_config_error(self):
         result = analyze_anomaly(ANOMALY, backend=FakeBackend(), config={**CONFIG, "data_scope": "full"})
-        self.assertEqual((result["status"], result["error_code"]), ("error", "config_invalid"))
+        self.assertEqual((result["status"], result["error_code"]), ("unavailable", "config_invalid"))
         self.assertIsNone(result["transfer_policy"])  # 적용하지 않은 범위는 기록하지 않는다
 
     def test_http_errors_from_ollama_are_model_errors(self):
