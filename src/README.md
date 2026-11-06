@@ -400,7 +400,7 @@ record = separate_fields(anomaly, explanation, verdict)  # 설명과 판정을 �
 
 | `status` | `error_code` | 뜻 |
 |---|---|---|
-| `unavailable` | `config_invalid` | 설정이 잘못됨(파일이 없거나 항목이 빠짐, endpoint가 루프백이 아님, 지원하지 않는 `data_scope` 등). 설정 파일로 읽든 호출부가 직접 넘기든 같다 |
+| `unavailable` | `config_invalid` | 설정이 잘못됨(파일이 없거나 항목이 빠짐, endpoint가 루프백이 아님, 지원하지 않는 `data_scope` 등). 설정 파일로 읽든 호출부가 직접 넘기든 같고, `backend`를 직접 넘겨도 설정은 모든 항목을 갖춰야 한다 |
 | `unavailable` | `model_unreachable` | 모델 서버에 연결할 수 없음(꺼짐·리다이렉트 거부 포함) |
 | `unavailable` | `model_timeout` | 제한 시간 안에 응답이 없음 |
 | `unavailable` | `model_error` | 모델 서버가 HTTP 오류나 오류 응답을 돌려줌(예: 모델 미설치 404, 내부 오류 500) |
