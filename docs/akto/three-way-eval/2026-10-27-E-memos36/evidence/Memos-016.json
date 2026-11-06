@@ -1,0 +1,75 @@
+{
+ "case_id": "Memos-016",
+ "requester": "bob",
+ "owner": "alice",
+ "request": "GET /api/memo?creatorId=1",
+ "kind": "list control",
+ "gold_label": "NORMAL",
+ "akto_e1": {
+  "case_id": "Memos-016",
+  "run_id": "6ae06af92ad2090ab702217e",
+  "summary_id": "6ae06af92ad2090ab702217f",
+  "state": "COMPLETED",
+  "parent_run_state": "COMPLETED",
+  "at_utc": "2026-10-27T09:12:50.764281+00:00",
+  "verdict": "BOLA",
+  "raw_sha256": "60f0fb5ef226bdf022159ae84ac6f135a7152df610540a2613333108e522f0ce",
+  "checks": [
+   {
+    "template": "E1_REPLACE_AUTH_TOKEN",
+    "result_id": "6ae06b0c854b7f5aa36ec500",
+    "stage": "ALERT",
+    "all_emitted_exact": true,
+    "emitted": [
+     {
+      "exact_case_request_and_response": true,
+      "actual_path": "/api/memo",
+      "actual_query": "creatorId=1",
+      "actual_status": 200,
+      "cookie_matches_requester": true,
+      "cookie_absent": false
+     }
+    ]
+   },
+   {
+    "template": "E1_FUZZ_USER_ID",
+    "result_id": "6ae06b0c854b7f5aa36ec4f6",
+    "stage": "NO_ALERT",
+    "all_emitted_exact": false,
+    "emitted": [
+     {
+      "exact_case_request_and_response": false,
+      "actual_path": "/api/memo",
+      "actual_query": "creatorId=alice",
+      "actual_status": 200,
+      "cookie_matches_requester": false,
+      "cookie_absent": false
+     }
+    ]
+   },
+   {
+    "template": "E1_ADD_USER_ID",
+    "result_id": "6ae06b0c854b7f5aa36ec4ed",
+    "stage": "NO_ALERT",
+    "all_emitted_exact": false,
+    "emitted": [
+     {
+      "exact_case_request_and_response": false,
+      "actual_path": "/api/memo",
+      "actual_query": "creatorId=1&userSettingList=null",
+      "actual_status": 200,
+      "cookie_matches_requester": false,
+      "cookie_absent": false
+     }
+    ]
+   }
+  ]
+ },
+ "judgment": {
+  "e1_akto": "BOLA",
+  "final": "NORMAL",
+  "reason": "all 2 objects readable by requester",
+  "http_status": 200,
+  "judge_ms": 19.6
+ }
+}

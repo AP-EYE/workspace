@@ -1,0 +1,7 @@
+{
+ "app": "Memos 0.9.0",
+ "status": "drafted by hand for this offline test; stands in for an LLM draft confirmed by the operator",
+ "owner_field": "creatorId",
+ "visibility_field": "visibility",
+ "rules": {"PUBLIC": "anyone", "PROTECTED": "signed_in", "PRIVATE": "owner"}
+}

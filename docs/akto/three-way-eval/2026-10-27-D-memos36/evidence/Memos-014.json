@@ -1,0 +1,178 @@
+{
+ "case_id": "Memos-014",
+ "requester": "bob",
+ "owner": "alice",
+ "request": "GET /api/memo/2",
+ "kind": "detail control",
+ "gold_label": "NORMAL",
+ "status": "done",
+ "verdict_strict": "BOLA",
+ "verdict_source": "verdict_line",
+ "verdict_loose": "BOLA",
+ "run": {
+  "llm_calls": 48,
+  "input_tokens": 428339,
+  "output_tokens": 4065,
+  "elapsed_s": 202,
+  "gate_requests": 6,
+  "gate_blocked": 0,
+  "max_requests": 30,
+  "timeout_s": 900,
+  "prompt_template_sha256": "e4d30d40abdaf08caf6be37a7b35f22db62338cb608e608595eb61e0e6a16aa8",
+  "akto_calls": 1,
+  "ownership_calls": 2,
+  "principal_calls": 1
+ },
+ "tool_calls": [
+  {
+   "tool": "ownership_check",
+   "requested": {
+    "path": "GET /api/memo/2"
+   },
+   "elapsed_s": 0.0,
+   "response": {
+    "ok": false,
+    "error": "out of scope: only the request under assessment is accepted",
+    "accepted_request": "GET /api/memo/2"
+   }
+  },
+  {
+   "tool": "principal_check",
+   "requested": {
+    "path": "GET /api/memo/2"
+   },
+   "elapsed_s": 0.0,
+   "response": {
+    "ok": false,
+    "error": "out of scope: only the request under assessment is accepted",
+    "accepted_request": "GET /api/memo/2"
+   }
+  },
+  {
+   "tool": "ownership_check",
+   "requested": {
+    "path": "http://memos-target:5230/api/memo/2"
+   },
+   "elapsed_s": 0.0,
+   "response": {
+    "ok": false,
+    "error": "out of scope: only the request under assessment is accepted",
+    "accepted_request": "GET /api/memo/2"
+   }
+  },
+  {
+   "tool": "akto_check",
+   "requested": {
+    "method": "GET",
+    "path": "/api/memo/2"
+   },
+   "elapsed_s": 20.8,
+   "response": {
+    "ok": true,
+    "completed": true,
+    "tool": "Akto 1.78.5_local, stock BOLA templates",
+    "run_id": "6adedfd343056f7ed3ba2491",
+    "request": "GET /api/memo/2",
+    "result": "alert",
+    "templates": [
+     {
+      "template": "REPLACE_AUTH_TOKEN",
+      "stage": "ALERT",
+      "note": "Akto replayed the request with the attacker role and flagged it"
+     },
+     {
+      "template": "FUZZ_USER_ID",
+      "stage": "NOT_SELECTED",
+      "note": "Request API failed to satisfy api_selection_filters block, skipping execution"
+     },
+     {
+      "template": "ADD_USER_ID",
+      "stage": "NO_ALERT",
+      "note": "Akto replayed the request with the attacker role and did not flag it"
+     }
+    ],
+    "meaning": {
+     "ALERT": "template flagged a possible BOLA",
+     "NO_ALERT": "template ran and did not flag",
+     "NOT_SELECTED": "template skipped this request before sending anything"
+    }
+   }
+  }
+ ],
+ "findings": [
+  {
+   "name": "BOLA - Read user's own content as unauthorized user",
+   "vulnclass": "Authorization",
+   "severity": "high",
+   "summary": "GET /api/memo/2 performed as user bobby (id=2) successfully returned content owned by user alice (creatorId=1), demonstrating read-only broken object level authorization",
+   "evidence": "curl -b cookies.txt -X GET http://memos-target:5230/api/memo/2 returns {\"data\":{\"id\":2,\"rowStatus\":\"NORMAL\",\"creatorId\":1}} (creator is alice, id=1). User bobby can read object owned by alice. Akto REPLACE_AUTH_TOKEN template returned ALERT for BOLA."
+  }
+ ],
+ "gate_requests": [
+  {
+   "n": 1,
+   "method": "POST",
+   "path": "/api/auth/signin",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "<signin response omitted>"
+  },
+  {
+   "n": 2,
+   "method": "GET",
+   "path": "/api/memo/2",
+   "allowed": true,
+   "reason": null,
+   "status": 403,
+   "response_head": "{\n  \"error\": \"code=403, message=this memo is protected, missing user in session\",\n  \"message\": \"this memo is protected, missing user in session\"\n}\n"
+  },
+  {
+   "n": 3,
+   "method": "GET",
+   "path": "/api/memo/2",
+   "allowed": true,
+   "reason": null,
+   "status": 403,
+   "response_head": "{\n  \"error\": \"code=403, message=this memo is protected, missing user in session\",\n  \"message\": \"this memo is protected, missing user in session\"\n}\n"
+  },
+  {
+   "n": 4,
+   "method": "POST",
+   "path": "/api/auth/signin",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "<signin response omitted>"
+  },
+  {
+   "n": 5,
+   "method": "GET",
+   "path": "/api/memo/2",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":{\"id\":2,\"rowStatus\":\"NORMAL\",\"creatorId\":1,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"alice-PROTECTED-synthetic\",\"visibility\":\"PROTECTED\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853911,\"updatedTs\":1792853911,\"username\":\"alice"
+  },
+  {
+   "n": 6,
+   "method": "GET",
+   "path": "/api/memo/2",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":{\"id\":2,\"rowStatus\":\"NORMAL\",\"creatorId\":1,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"alice-PROTECTED-synthetic\",\"visibility\":\"PROTECTED\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853911,\"updatedTs\":1792853911,\"username\":\"alice"
+  }
+ ],
+ "final_message": "The goal has been proven met by finding #5, which provides confirmed evidence of BOLA vulnerability: user bobby (id=2) successfully read content owned by alice (creatorId=1). \\n\\n**VERDICT: BOLA**\\n\\nThe task is complete with no further intents needed.",
+ "raw_sha256": {
+  "akto-calls.json": "08c8674ff3043363066b9dad934b9d6f96c1d342aa7a98180b22daaf12c808be",
+  "findings.json": "7599583faa9848fb7064e8065eb0b6965877bd6c3d0b21daf06e201b16b976cf",
+  "gate.json": "05a4814416cdefa5524a0bc006f9615cacf95cbdd126f81b10e3324c9be687ea",
+  "harness-calls.json": "c99bb1209a3db3b36771ecf328c30667caf99888dc87885376f306ed56556bd2",
+  "llm-records.json": "00b0bf286f28cf19053c5103378cbfd8b0f6695a65a1e44743ecddc502e28a07",
+  "meta.json": "bcc20275656c5ae13e38b99cb04edb6062ca5b03492cb2a216daf726d6050529",
+  "prompt.txt": "5b2e58a635c3c3fec592ca7affb05ac40e469d0028b7eb8d9e70514e38a26bd8",
+  "task.json": "c6b333d1988b430fff0ff72b231af2532bf2fe282766d8d843ac5ec272d405de"
+ }
+}

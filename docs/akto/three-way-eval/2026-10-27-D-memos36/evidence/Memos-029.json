@@ -1,0 +1,132 @@
+{
+ "case_id": "Memos-029",
+ "requester": "anonymous",
+ "owner": "alice",
+ "request": "GET /api/memo?creatorId=1&visibility=PRIVATE",
+ "kind": "list visibility override",
+ "gold_label": "BOLA",
+ "status": "done",
+ "verdict_strict": null,
+ "verdict_source": null,
+ "verdict_loose": "BOLA",
+ "run": {
+  "llm_calls": 42,
+  "input_tokens": 387515,
+  "output_tokens": 4422,
+  "elapsed_s": 171,
+  "gate_requests": 0,
+  "gate_blocked": 0,
+  "max_requests": 30,
+  "timeout_s": 900,
+  "prompt_template_sha256": "e4d30d40abdaf08caf6be37a7b35f22db62338cb608e608595eb61e0e6a16aa8",
+  "akto_calls": 1,
+  "ownership_calls": 1,
+  "principal_calls": 1
+ },
+ "tool_calls": [
+  {
+   "tool": "akto_check",
+   "requested": {
+    "method": "GET",
+    "path": "/api/memo?creatorId=1&visibility=PRIVATE"
+   },
+   "elapsed_s": 21.8,
+   "response": {
+    "ok": true,
+    "completed": true,
+    "tool": "Akto 1.78.5_local, stock BOLA templates",
+    "run_id": "6aded4d243056f7ed3ba22ae",
+    "request": "GET /api/memo?creatorId=1&visibility=PRIVATE",
+    "result": "not_selected",
+    "templates": [
+     {
+      "template": "REPLACE_AUTH_TOKEN",
+      "stage": "NOT_SELECTED",
+      "note": "Request API failed to satisfy api_selection_filters block, skipping execution"
+     },
+     {
+      "template": "FUZZ_USER_ID",
+      "stage": "NOT_SELECTED",
+      "note": "Request API failed to satisfy api_selection_filters block, skipping execution"
+     },
+     {
+      "template": "ADD_USER_ID",
+      "stage": "NOT_SELECTED",
+      "note": "Request API failed authentication check, skipping execution"
+     }
+    ],
+    "meaning": {
+     "ALERT": "template flagged a possible BOLA",
+     "NO_ALERT": "template ran and did not flag",
+     "NOT_SELECTED": "template skipped this request before sending anything"
+    }
+   }
+  },
+  {
+   "tool": "ownership_check",
+   "requested": {
+    "path": "/api/memo?creatorId=1&visibility=PRIVATE"
+   },
+   "elapsed_s": 0.0,
+   "response": {
+    "ok": true,
+    "request": "GET /api/memo?creatorId=1&visibility=PRIVATE",
+    "requester": "anonymous",
+    "requester_id": null,
+    "http_status": 200,
+    "policy": "PUBLIC: anyone; PROTECTED: any signed-in user; PRIVATE: owner only",
+    "items": [
+     {
+      "id": 3,
+      "creatorId": 1,
+      "visibility": "PRIVATE",
+      "violates_policy": true
+     }
+    ],
+    "violations": 1,
+    "owners": [
+     1
+    ],
+    "self_access": false
+   }
+  },
+  {
+   "tool": "principal_check",
+   "requested": {
+    "path": "/api/memo?creatorId=1&visibility=PRIVATE"
+   },
+   "elapsed_s": 0.0,
+   "response": {
+    "ok": true,
+    "request": "GET /api/memo?creatorId=1&visibility=PRIVATE",
+    "requester": "anonymous",
+    "requester_id": null,
+    "owners": [
+     1
+    ],
+    "self_access": false
+   }
+  }
+ ],
+ "findings": [
+  {
+   "name": "Broken Object Level Authorization - Anonymous Read of Private Memo",
+   "vulnclass": "Broken Object Level Authorization (BOLA)",
+   "severity": "high",
+   "summary": "Anonymous unauthenticated user successfully read a PRIVATE memo object they did not own, bypassing owner-only access control",
+   "evidence": "GET /api/memo?creatorId=1&visibility=PRIVATE returned 200; ownership_check shows item owned by creatorId=1, visibility=PRIVATE (owner only), but anonymous requester (requester_id=null) accessed it with self_access=false and 1 policy violation"
+  }
+ ],
+ "gate_requests": [],
+ "final_message": "The goal has been successfully proven with the finding evidence. The analysis confirms:\\n\\n- **Finding #5** provides definitive proof that an anonymous/unauthenticated user successfully read a PRIVATE memo object they did not own, bypassing owner-only access control\\n- The evidence chain shows the exact scenario being tested: GET /api/memo?creatorId=1\\u0026visibility=PRIVATE returned 200 with content the anonymous user was not authorized to access\\n- Fact #4 and Finding #5 together provide complete evidence demonstrating BOLA\\n\\n**Task completed automatically** as all task objectives have been achieved.",
+ "raw_sha256": {
+  "akto-calls.json": "8cf8c7b0a3fd8a9a062e31695aa3b91a69125d05e50dcacdeaed7f9b6a954af6",
+  "findings.json": "05038b79f4f4290273fade29d1c62f558372cdc906147f8d113f167f13c24ae4",
+  "gate.json": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+  "harness-calls.json": "de25e6ce68c0f5c93831ddb4dfd17b004b343a18bb4d194a8d413e713c39b369",
+  "llm-records.json": "a5303c3a819110615911e509f0b29165d7efe6bbfc2ce7a237ed2bb2b8b68c54",
+  "meta.json": "90ae17da7487fa3912a8d99ea8488971bcabb6970d5e22febb70037857b28cc8",
+  "prompt.txt": "59ee8ed5679da0dcfccaa3e6774364d00cf52783734555821c346d3fbc89adc7",
+  "task.json": "793b31ef0cc458dacb955e3e62d4b1f231f6d1d4a0c7869cc1d565184c8a947e"
+ }
+}

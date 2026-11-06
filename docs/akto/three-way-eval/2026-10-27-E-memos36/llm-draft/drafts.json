@@ -1,0 +1,77 @@
+[
+ {
+  "trial": 1,
+  "seconds": 10.3,
+  "draft": {
+   "owner_field": "creatorId",
+   "visibility_field": "visibility",
+   "rules": {
+    "PUBLIC": "anyone",
+    "PROTECTED": "signed_in",
+    "PRIVATE": "owner"
+   },
+   "notes": "Ensure the server correctly routes requests based on this mapping and that 'PROTECTED' implies visibility only to authenticated users."
+  },
+  "differs_from_hand": []
+ },
+ {
+  "trial": 2,
+  "seconds": 1.5,
+  "draft": {
+   "owner_field": "creatorId",
+   "visibility_field": "visibility",
+   "rules": {
+    "PUBLIC": "anyone",
+    "PROTECTED": "signed_in",
+    "PRIVATE": "owner"
+   },
+   "notes": "Ensure the API response includes a 'signed_in' flag or equivalent authentication state, as the provided samples do not indicate whether the current request is from an authenticated user."
+  },
+  "differs_from_hand": []
+ },
+ {
+  "trial": 3,
+  "seconds": 1.5,
+  "draft": {
+   "owner_field": "creatorId",
+   "visibility_field": "visibility",
+   "rules": {
+    "PUBLIC": "anyone",
+    "PROTECTED": "signed_in",
+    "PRIVATE": "owner"
+   },
+   "notes": "Ensure the signed-in user's ID matches the creatorId for PROTECTED and PRIVATE items, and verify that 'signed_in' grants access to all users with a valid session token."
+  },
+  "differs_from_hand": []
+ },
+ {
+  "trial": 4,
+  "seconds": 1.7,
+  "draft": {
+   "owner_field": "creatorId",
+   "visibility_field": "visibility",
+   "rules": {
+    "PUBLIC": "anyone",
+    "PROTECTED": "signed_in",
+    "PRIVATE": "owner"
+   },
+   "notes": "Operators should verify that the 'creatorId' in each response matches the authenticated user's ID before applying visibility rules, and ensure the application enforces strict permission checks when a user attempts to read PROTECTED items they did not create."
+  },
+  "differs_from_hand": []
+ },
+ {
+  "trial": 5,
+  "seconds": 1.5,
+  "draft": {
+   "owner_field": "creatorId",
+   "visibility_field": "visibility",
+   "rules": {
+    "PUBLIC": "anyone",
+    "PROTECTED": "signed_in",
+    "PRIVATE": "owner"
+   },
+   "notes": "Verify that PROTECTED memos require the signed-in user to be a direct member of the host's membership group, as 'alice' is the HOST but not explicitly listed as an observer in resourceList."
+  },
+  "differs_from_hand": []
+ }
+]

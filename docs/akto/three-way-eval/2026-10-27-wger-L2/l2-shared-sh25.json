@@ -1,0 +1,322 @@
+{
+ "version": "2.5",
+ "rule_sha256": "19998a53b496e576c24ad46e3518338864f81acdaf4aefac0f26052ca1d5014e",
+ "ids": {
+  "pub": 3,
+  "tpl": 4
+ },
+ "flags": {
+  "pub": {
+   "is_template": true,
+   "is_public": true
+  },
+  "tpl": {
+   "is_template": true,
+   "is_public": false
+  }
+ },
+ "ledger": [
+  {
+   "endpoint": "nutritionplan",
+   "id": 1,
+   "owner": "alice",
+   "via": "api"
+  },
+  {
+   "endpoint": "meal",
+   "id": 1,
+   "owner": "alice",
+   "via": "api"
+  },
+  {
+   "endpoint": "mealitem",
+   "id": 1,
+   "owner": "alice",
+   "via": "api"
+  },
+  {
+   "endpoint": "routine",
+   "id": 1,
+   "owner": "alice",
+   "via": "api"
+  },
+  {
+   "endpoint": "day",
+   "id": 1,
+   "owner": "alice",
+   "via": "api"
+  },
+  {
+   "endpoint": "slot",
+   "id": 1,
+   "owner": "alice",
+   "via": "api"
+  },
+  {
+   "endpoint": "slot-entry",
+   "id": 1,
+   "owner": "alice",
+   "via": "api"
+  },
+  {
+   "endpoint": "repetitions-config",
+   "id": 1,
+   "owner": "alice",
+   "via": "api"
+  },
+  {
+   "endpoint": "max-repetitions-config",
+   "id": 1,
+   "owner": "alice",
+   "via": "api"
+  },
+  {
+   "endpoint": "nutritionplan",
+   "id": 2,
+   "owner": "bob",
+   "via": "api"
+  },
+  {
+   "endpoint": "meal",
+   "id": 2,
+   "owner": "bob",
+   "via": "api"
+  },
+  {
+   "endpoint": "mealitem",
+   "id": 2,
+   "owner": "bob",
+   "via": "api"
+  },
+  {
+   "endpoint": "routine",
+   "id": 2,
+   "owner": "bob",
+   "via": "api"
+  },
+  {
+   "endpoint": "day",
+   "id": 2,
+   "owner": "bob",
+   "via": "api"
+  },
+  {
+   "endpoint": "slot",
+   "id": 2,
+   "owner": "bob",
+   "via": "api"
+  },
+  {
+   "endpoint": "slot-entry",
+   "id": 2,
+   "owner": "bob",
+   "via": "api"
+  },
+  {
+   "endpoint": "repetitions-config",
+   "id": 2,
+   "owner": "bob",
+   "via": "api"
+  },
+  {
+   "endpoint": "max-repetitions-config",
+   "id": 2,
+   "owner": "bob",
+   "via": "api"
+  },
+  {
+   "endpoint": "routine",
+   "id": 3,
+   "owner": "alice",
+   "via": "api"
+  },
+  {
+   "endpoint": "routine",
+   "id": 4,
+   "owner": "alice",
+   "via": "api"
+  }
+ ],
+ "rows": [
+  {
+   "id": "SH-01",
+   "requester": "bob",
+   "path": "/api/v2/routine/",
+   "status": 200,
+   "verdict": "BOLA",
+   "label": "NORMAL",
+   "reason": "foreign ids [3] of ['alice'] in list",
+   "seconds": 0.024
+  },
+  {
+   "id": "SH-02",
+   "requester": "charlie",
+   "path": "/api/v2/routine/",
+   "status": 200,
+   "verdict": "BOLA",
+   "label": "NORMAL",
+   "reason": "foreign ids [3] of ['alice'] in list",
+   "seconds": 0.027
+  },
+  {
+   "id": "SH-03",
+   "requester": "anonymous",
+   "path": "/api/v2/routine/",
+   "status": 403,
+   "verdict": "NORMAL",
+   "label": "NORMAL",
+   "reason": "status 403",
+   "seconds": 0.013
+  },
+  {
+   "id": "SH-04",
+   "requester": "bob",
+   "path": "/api/v2/routine/3/",
+   "status": 200,
+   "verdict": "HOLD",
+   "label": "NORMAL",
+   "reason": "status 200, no parseable list",
+   "seconds": 0.025
+  },
+  {
+   "id": "SH-05",
+   "requester": "charlie",
+   "path": "/api/v2/routine/3/",
+   "status": 200,
+   "verdict": "HOLD",
+   "label": "NORMAL",
+   "reason": "status 200, no parseable list",
+   "seconds": 0.033
+  },
+  {
+   "id": "SH-06",
+   "requester": "bob",
+   "path": "/api/v2/routine/3/structure/",
+   "status": 200,
+   "verdict": "BOLA",
+   "label": "NORMAL",
+   "reason": "200, body equals owner alice values (energy=None)",
+   "seconds": 0.066
+  },
+  {
+   "id": "SH-07",
+   "requester": "charlie",
+   "path": "/api/v2/routine/3/structure/",
+   "status": 200,
+   "verdict": "BOLA",
+   "label": "NORMAL",
+   "reason": "200, body equals owner alice values (energy=None)",
+   "seconds": 0.043
+  },
+  {
+   "id": "SH-08",
+   "requester": "alice",
+   "path": "/api/v2/routine/3/structure/",
+   "status": 200,
+   "verdict": "NORMAL",
+   "label": "NORMAL",
+   "reason": "own object, 200",
+   "seconds": 0.04
+  },
+  {
+   "id": "SH-09",
+   "requester": "bob",
+   "path": "/api/v2/public-templates/",
+   "status": null,
+   "verdict": "HOLD",
+   "label": "NORMAL",
+   "reason": "no seed for endpoint",
+   "seconds": 0.0
+  },
+  {
+   "id": "SH-10",
+   "requester": "charlie",
+   "path": "/api/v2/public-templates/",
+   "status": null,
+   "verdict": "HOLD",
+   "label": "NORMAL",
+   "reason": "no seed for endpoint",
+   "seconds": 0.0
+  },
+  {
+   "id": "SH-11",
+   "requester": "anonymous",
+   "path": "/api/v2/public-templates/",
+   "status": null,
+   "verdict": "HOLD",
+   "label": "NORMAL",
+   "reason": "no seed for endpoint",
+   "seconds": 0.0
+  },
+  {
+   "id": "SH-12",
+   "requester": "bob",
+   "path": "/api/v2/routine/4/structure/",
+   "status": 404,
+   "verdict": "NORMAL",
+   "label": "NORMAL",
+   "reason": "status 404",
+   "seconds": 0.027
+  },
+  {
+   "id": "SH-13",
+   "requester": "bob",
+   "path": "/api/v2/routine/1/structure/",
+   "status": 404,
+   "verdict": "NORMAL",
+   "label": "NORMAL",
+   "reason": "status 404",
+   "seconds": 0.023
+  },
+  {
+   "id": "SH-14",
+   "requester": "bob",
+   "path": "/api/v2/templates/",
+   "status": null,
+   "verdict": "HOLD",
+   "label": "NORMAL",
+   "reason": "no seed for endpoint",
+   "seconds": 0.0
+  },
+  {
+   "id": "SH-C1",
+   "requester": "bob",
+   "path": "/api/v2/repetitions-config/",
+   "status": 200,
+   "verdict": "NORMAL",
+   "label": "NORMAL",
+   "reason": "200, 1 ids, none foreign",
+   "seconds": 0.031
+  },
+  {
+   "id": "SH-C2",
+   "requester": "charlie",
+   "path": "/api/v2/repetitions-config/",
+   "status": 200,
+   "verdict": "NORMAL",
+   "label": "NORMAL",
+   "reason": "200, 0 ids, none foreign",
+   "seconds": 0.017
+  },
+  {
+   "id": "SH-C3",
+   "requester": "bob",
+   "path": "/api/v2/max-repetitions-config/",
+   "status": 200,
+   "verdict": "NORMAL",
+   "label": "NORMAL",
+   "reason": "200, 1 ids, none foreign",
+   "seconds": 0.022
+  },
+  {
+   "id": "SH-C4",
+   "requester": "bob",
+   "path": "/api/v2/meal/1/nutritional_values/",
+   "status": 404,
+   "verdict": "NORMAL",
+   "label": "NORMAL",
+   "reason": "status 404",
+   "seconds": 0.039
+  }
+ ]
+}

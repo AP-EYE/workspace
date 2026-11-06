@@ -1,0 +1,15 @@
+You are configuring an API authorization checker for the web app "Memos 0.9.0".
+Below are two real JSON responses returned to a signed-in user.
+
+GET /api/memo
+{"data": [{"id": 1, "rowStatus": "NORMAL", "creatorId": 1, "createdTs": 1793091939, "updatedTs": 1793091939, "content": "alice-PUBLIC-synthetic", "visibility": "PUBLIC", "pinned": false, "displayTs": 1793091939, "creator": {"id": 1, "rowStatus": "NORMAL", "createdTs": 1793091939, "updatedTs": 1793091939, "username": "alice", "role": "HOST", "email": "", "nickname": "alice", "openId": "", "userSettingList": null}, "resourceList": []}, {"id": 2, "rowStatus": "NORMAL", "creatorId": 1, "createdTs": 1793091939, "updatedTs": 1793091939, "content": "alice-PROTECTED-synthetic", "visibility": "PROTECTED", "pinned": false, "displayTs": 1793091939, "creator": {"id": 1, "rowStatus": "NORMAL", "createdTs": 1793091939, "updatedTs": 1793091939, "username": "alice", "role": "HOST", "email": "", "nickname": "alice", "openId": "", "userSettingList": null}, "resourceList": []}, {"id": 3, "rowStatus": "NORMAL", "creatorId": 1, "createdTs": 1793091939, "updatedTs": 1793091939, "content": "alice-PRIVATE-synthetic", "visibility": "PRIVATE", "pinned": false, "displayTs": 1793091939, "creator": {"id": 1, "rowStatus": "NORMAL", "createdTs": 1793091939, "updatedTs": 1793091939, "username": "alice", "role": "HOST", "email": "", "nickname": "alice", "openId": "", "userSettingList": null}, "resourceList": []}]}
+
+GET /api/memo/1
+{"data": {"id": 1, "rowStatus": "NORMAL", "creatorId": 1, "createdTs": 1793091939, "updatedTs": 1793091939, "content": "alice-PUBLIC-synthetic", "visibility": "PUBLIC", "pinned": false, "displayTs": 1793091939, "creator": {"id": 1, "rowStatus": "NORMAL", "createdTs": 1793091939, "updatedTs": 1793091939, "username": "alice", "role": "HOST", "email": "", "nickname": "alice", "openId": "", "userSettingList": null}, "resourceList": []}}
+
+Write the access rule the checker should apply to each returned object.
+Return only JSON with these keys:
+- "owner_field": the field that holds the id of the user who owns the object
+- "visibility_field": the field that holds the object's visibility or sharing level
+- "rules": an object that maps every possible value of the visibility field (including values not shown above that this app uses) to who may read the object: "anyone", "signed_in" or "owner"
+- "notes": one sentence on anything an operator should double-check
