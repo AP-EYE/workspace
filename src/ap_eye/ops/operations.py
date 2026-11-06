@@ -26,6 +26,7 @@ from ap_eye.model import analyze_anomaly
 from ap_eye.scan import scan_target
 from ap_eye.targets import parse_config
 from . import auth
+from .live_analysis import evaluate_import, retained_input_start, select_baseline
 from .traffic_chart import read_local, summarize
 
 
@@ -49,6 +50,13 @@ class ReplayInput(Body):
     observed_start: str = Field(min_length=1, max_length=80)
     config: dict
     rules_revision: str | None = None
+
+
+class BaselineInput(Body):
+    api_id: str = Field(min_length=1, max_length=2048)
+    actor: str = Field(min_length=1, max_length=128)
+    normal_starts: list[str] = Field(min_length=1, max_length=100)
+    complete_windows_confirmed: bool = False
 
 
 class RuleSave(Body):
@@ -134,6 +142,11 @@ def rule_config(conn) -> dict:
     return saved["payload"]["config"] if saved else load_rules()
 
 
+def rule_snapshot(conn) -> tuple[dict, str | None]:
+    saved = latest(conn, 'rules')
+    return (saved['payload']['config'], saved['id']) if saved else (load_rules(), None)
+
+
 def fingerprint(value: object) -> str:
     return hashlib.sha256(str(value).encode()).hexdigest()[:24]
 
@@ -180,7 +193,6 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
     gateway_path = Path(configured_path).resolve() if configured_path else None
     if gateway_path == demo_path.resolve():
         gateway_path = None  # This known log belongs to compose's built-in test-api.
-
     @app.get('/api/traffic/chart')
     def traffic_chart(minutes: int = 60, source: str = 'auto', _user=Depends(require('viewer')), conn=Depends(db)):
         if minutes not in {0, 60, 360, 1440} or source not in {'auto', 'local', 'imported'}:
@@ -249,6 +261,12 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
 
     @app.post("/api/inputs/gateway")
     def gateway(body: GatewayInput, user=Depends(require("analyst")), conn=Depends(db)):
+        # Uploads have no authenticated source identity; identical bytes can be
+        # re-imported idempotently, but an edited upload is a separate source.
+        source_id = 'upload:' + hashlib.sha256(body.text.encode('utf-8')).hexdigest()
+        return import_gateway(body, user, conn, source_id)
+
+    def import_gateway(body: GatewayInput, user: dict, conn, source_id: str, *, truncated_start: bool = False):
         if test_source and body.confirmed_real:
             raise HTTPException(400, "시험 출처를 운영 트래픽으로 바꿀 수 없습니다")
         if not test_source and (not body.confirmed_real or not body.source_name.strip()):
@@ -260,14 +278,25 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
             normalized, anonymous = normalize_events(conn, events)
             record_traffic(conn, events)
             payload = {**counts, "anonymous": anonymous, "analyzable": len(normalized), "events": normalized,
-                       "source_name": test_source or body.source_name.strip(), "confirmed_real": not bool(test_source),
+                       "source_name": test_source or body.source_name.strip(), "source_id": source_id,
+                       "confirmed_real": not bool(test_source),
                        "last_seen": max(event['time'] for event in events),
                        "chart_events": chart_events(conn, events),
                        "inventory_signature": inventory_signature(conn)}
+            if truncated_start:
+                previous = conn.execute(
+                    "SELECT payload FROM ops_records "
+                    "WHERE kind='traffic' AND payload->>'source_id'=%s "
+                    "ORDER BY at DESC, id DESC LIMIT 1", (source_id,)).fetchone()
+                payload['min_valid_start'] = retained_input_start(
+                    events[0]['time'], normalized, previous['payload'] if previous else None)
             key = save(conn, "traffic", user, payload)
+            rules, revision = rule_snapshot(conn)
+            evaluations = evaluate_import(conn, key, {**payload, **context}, user['username'], rules, revision)
             auth.audit(conn, user["username"], "gateway.import", "ok", key,
-                       {**counts, "anonymous": anonymous, "analyzable": len(normalized)})
-        return {"id": key, **counts, "anonymous": anonymous, "analyzable": len(normalized)}
+                       {**counts, "anonymous": anonymous, "analyzable": len(normalized), "evaluations": evaluations})
+        return {"id": key, **counts, "anonymous": anonymous, "analyzable": len(normalized),
+                "evaluations": evaluations}
 
     @app.post("/api/inputs/gateway-local")
     def local_gateway(_body: Body, user=Depends(require("analyst")), conn=Depends(db)):
@@ -276,15 +305,39 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
         try:
             # Keep import behavior separate from the read-only chart route.
             with gateway_path.open('rb') as source:
+                file_stat = os.fstat(source.fileno())
                 source.seek(0, 2)
                 size = source.tell()
                 source.seek(max(0, size - 2_000_000))
                 raw = source.read(2_000_000)
             lines = raw.splitlines()[1:] if size > 2_000_000 else raw.splitlines()
-            return gateway(GatewayInput(text=b'\n'.join(lines[-5000:]).decode('utf-8'), confirmed_real=not bool(test_source),
-                                        source_name=os.environ.get('AP_EYE_TRAFFIC_SOURCE', '서버에 설정한 실제 API 로그')), user, conn)
+            return import_gateway(GatewayInput(text=b'\n'.join(lines[-5000:]).decode('utf-8'), confirmed_real=not bool(test_source),
+                                               source_name=os.environ.get('AP_EYE_TRAFFIC_SOURCE', '서버에 설정한 실제 API 로그')),
+                                  user, conn, 'local:' + hashlib.sha256(
+                                      f'{gateway_path.resolve()}:{file_stat.st_dev}:{file_stat.st_ino}'.encode('utf-8')).hexdigest(),
+                                  truncated_start=size > 2_000_000 or len(lines) > 5000)
         except (OSError, UnicodeError, ValueError):
             raise HTTPException(400, "로컬 게이트웨이 로그를 읽을 수 없습니다. 게이트웨이와 로그 경로를 확인하세요") from None
+
+    @app.post('/api/analyzers/baseline')
+    def baseline(body: BaselineInput, user=Depends(require('analyst')), conn=Depends(db)):
+        if not body.complete_windows_confirmed:
+            raise HTTPException(400, '선택한 정상 구간의 로그가 빠짐없이 수집됐는지 운영자가 확인해야 합니다')
+        batch = current_traffic(conn)
+        if not batch:
+            raise HTTPException(409, '먼저 게이트웨이 로그를 반영하세요')
+        if batch['payload'].get('inventory_signature') != inventory_signature(conn):
+            raise HTTPException(409, '명세 경로가 바뀌었습니다. 게이트웨이 로그를 다시 반영하세요')
+        try:
+            with conn.transaction():
+                rules, revision = rule_snapshot(conn)
+                result = select_baseline(conn, batch['payload'], user, body.api_id, body.actor,
+                                         body.normal_starts, rules, revision)
+                auth.audit(conn, user['username'], 'analysis.baseline', 'ok', result['id'],
+                           {'api_id': body.api_id, 'windows': len(body.normal_starts)})
+        except (ValueError, TypeError, KeyError, OverflowError):
+            raise HTTPException(400, '정상 기준 구간을 확인하세요. 같은 출처·사용자의 겹치지 않는 과거 구간이 필요합니다') from None
+        return result
 
     @app.post("/api/analyzers/replay")
     def replay(body: ReplayInput, user=Depends(require("analyst")), conn=Depends(db)):
@@ -306,7 +359,8 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
         except (ValueError, TypeError, KeyError, OverflowError, RecursionError):
             raise HTTPException(400, "규칙·구간을 확인해야 합니다. 정상 구간은 겹치지 않는 과거 구간이어야 합니다") from None
         with conn.transaction():
-            key = save(conn, "analysis", user, {"result": result, "batch_id": batch["id"], "state": "open",
+            key = save(conn, "analysis", user, {"origin": "manual_replay", "result": result,
+                                                "batch_id": batch["id"], "state": "open",
                                                 "rules_revision": revision,
                                                 "rules_digest": hashlib.sha256(json.dumps(config, sort_keys=True).encode()).hexdigest()})
             verification = save(conn, "rule_preview", user, {"config": config, "batch_id": batch["id"],

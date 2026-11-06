@@ -41,6 +41,7 @@ class OpsIntegrationTests(unittest.TestCase):
     client = test_ops.OpsServerTests.client
     login = test_ops.OpsServerTests.login
 
+
     def prepare(self):
         client = self.login('root')
         self.assertEqual(client.post('/api/inputs/spec', json={"text": json.dumps(SPEC)}).status_code, 200)
@@ -102,6 +103,52 @@ class OpsIntegrationTests(unittest.TestCase):
         self.assertEqual(overview.json()['rules'], old_config)
         self.assertEqual(len(reads), 1)
 
+    def test_import_uses_the_same_rule_record_for_config_and_revision(self):
+        from ap_eye.ops import operations
+        admin = self.login('root')
+        self.assertEqual(admin.post('/api/inputs/spec', json={'text': json.dumps(SPEC)}).status_code, 200)
+        config = admin.get('/api/operations').json()['rules']
+        record = {'id': 'pinned-revision', 'payload': {'config': config}}
+        original_latest = operations.latest
+        reads = []
+
+        def pinned(conn, kind):
+            if kind == 'rules':
+                reads.append(kind)
+                return record
+            return original_latest(conn, kind)
+
+        with patch.object(operations, 'latest', side_effect=pinned):
+            imported = admin.post('/api/inputs/gateway', json=real_gateway_body(gateway_log()))
+        self.assertEqual(imported.status_code, 200, imported.text)
+        self.assertEqual(reads, ['rules'])
+        analysis = admin.get('/api/operations').json()['analyses'][0]['payload']
+        self.assertEqual(analysis['rules_revision'], 'pinned-revision')
+
+    def test_baseline_uses_the_same_rule_record_for_config_and_revision(self):
+        from ap_eye.ops import operations
+        admin, replay = self.prepare()
+        record = {'id': 'pinned-baseline-revision', 'payload': {'config': replay['config']}}
+        original_latest = operations.latest
+        reads = []
+
+        def pinned(conn, kind):
+            if kind == 'rules':
+                reads.append(kind)
+                return record
+            return original_latest(conn, kind)
+
+        with patch.object(operations, 'latest', side_effect=pinned):
+            selected = admin.post('/api/analyzers/baseline', json={
+                'api_id': replay['api_id'], 'actor': replay['actor'],
+                'normal_starts': replay['normal_starts'], 'complete_windows_confirmed': True})
+        self.assertEqual(selected.status_code, 200, selected.text)
+        self.assertEqual(reads, ['rules'])
+        with connect(DSN) as conn:
+            saved = conn.execute('SELECT payload FROM ops_records WHERE id=%s',
+                                 (selected.json()['id'],)).fetchone()['payload']
+        self.assertEqual(saved['rules_revision'], 'pinned-baseline-revision')
+
     def test_input_to_inventory_rules_result_state_and_persistence(self):
         client, payload = self.prepare()
         overview = client.get('/api/operations').json()
@@ -114,6 +161,11 @@ class OpsIntegrationTests(unittest.TestCase):
         self.assertEqual(result.status_code, 200, result.text)
         result = result.json()
         self.assertTrue(result['result']['alert'])
+        with connect(DSN) as conn:
+            saved_replay = conn.execute('SELECT payload FROM ops_records WHERE id=%s',
+                                        (result['id'],)).fetchone()['payload']
+        self.assertEqual(saved_replay['origin'], 'manual_replay')
+        self.assertEqual(saved_replay['result'], result['result'])
         self.assertEqual(client.post('/api/analyzers/rules', json={'verification_id': result['verification_id']}).status_code, 200)
         self.assertEqual(client.post('/api/results/'+result['id']+'/state', json={'state':'reviewing'}).status_code, 200)
         # Reloading the application still reads persisted results/settings, not process-local state.
@@ -422,6 +474,389 @@ class OpsIntegrationTests(unittest.TestCase):
         self.assertEqual(current['derived_metrics']['double_successful']['op'], 'mul')
         self.assertEqual(current['rules']['many_objects']['all'][0],
                          {'metric': 'double_successful', 'op': 'gte', 'value': 0})
+
+    def test_saved_normal_windows_drive_imported_rule_alert_without_duplicates(self):
+        admin, replay = self.prepare()
+        missing = admin.get('/api/operations').json()['analyses']
+        self.assertEqual(len(missing), 1)
+        self.assertEqual(missing[0]['payload']['result']['status'], 'insufficient_baseline')
+        self.assertIsNone(missing[0]['payload']['result']['alert'])
+        self.assertEqual(self.client().post('/api/analyzers/baseline', json={}).status_code, 401)
+        self.assertEqual(self.login('view').post('/api/analyzers/baseline', json={}).status_code, 403)
+        bad = {'api_id': replay['api_id'], 'actor': replay['actor'],
+               'normal_starts': replay['normal_starts'][:1]}
+        self.assertEqual(admin.post('/api/analyzers/baseline', json=bad).status_code, 400)
+        self.assertEqual(admin.get('/api/operations').json()['analyses'][0]['payload']['result']['status'],
+                         'insufficient_baseline')
+        baseline = admin.post('/api/analyzers/baseline', json={
+            'api_id': replay['api_id'], 'actor': replay['actor'],
+            'normal_starts': replay['normal_starts'], 'complete_windows_confirmed': True})
+        self.assertEqual(baseline.status_code, 200, baseline.text)
+        first = admin.post('/api/inputs/gateway', json=real_gateway_body(gateway_log()))
+        self.assertEqual(first.status_code, 200, first.text)
+        rows = admin.get('/api/operations').json()['analyses']
+        automatic = [row for row in rows if row['payload'].get('origin') == 'import_window'
+                     and row['payload']['result']['status'] == 'ok']
+        self.assertEqual(len(automatic), 1)
+        self.assertEqual((automatic[0]['payload']['result']['status'], automatic[0]['payload']['result']['alert']),
+                         ('ok', True))
+        key = automatic[0]['id']
+        self.assertEqual(admin.post('/api/results/'+key+'/state', json={'state':'reviewing'}).status_code, 200)
+        self.assertEqual(admin.post('/api/inputs/gateway', json=real_gateway_body(gateway_log())).status_code, 200)
+        rows = admin.get('/api/operations').json()['analyses']
+        automatic = [row for row in rows if row['payload'].get('origin') == 'import_window'
+                     and row['payload']['result']['status'] == 'ok']
+        self.assertEqual(len(automatic), 1)
+        self.assertEqual((automatic[0]['id'], automatic[0]['payload']['state']), (key, 'reviewing'))
+        late = json.loads(gateway_log().splitlines()[-1])
+        late['path'] = '/api/records/late-arrival'
+        updated = admin.post('/api/inputs/gateway', json=real_gateway_body(
+            gateway_log() + '\n' + json.dumps(late)))
+        self.assertEqual(updated.status_code, 200, updated.text)
+        revised = [row for row in admin.get('/api/operations').json()['analyses']
+                   if row['payload'].get('origin') == 'import_window']
+        self.assertEqual(len(revised), 2)  # Changed uploaded bytes are a separate unverified source.
+        old = next(row for row in revised if row['id'] == key)
+        self.assertEqual(old['payload']['state'], 'reviewing')
+        self.assertEqual(next(row for row in revised if row['id'] != key)['payload']['result']['status'],
+                         'insufficient_baseline')
+        self.assertNotIn('private-body-never-store', json.dumps(rows))
+        self.assertNotIn('source-fingerprint', json.dumps(rows))
+
+    def test_baseline_requires_explicit_log_coverage_confirmation(self):
+        admin, replay = self.prepare()
+        request = {'api_id': replay['api_id'], 'actor': replay['actor'],
+                   'normal_starts': replay['normal_starts']}
+        missing = admin.post('/api/analyzers/baseline', json=request)
+        self.assertEqual(missing.status_code, 400)
+        self.assertEqual(admin.get('/api/operations').json()['analyses'][0]['payload']['result']['status'],
+                         'insufficient_baseline')
+        saved = admin.post('/api/analyzers/baseline', json={**request, 'complete_windows_confirmed': True})
+        self.assertEqual(saved.status_code, 200, saved.text)
+
+    def test_same_display_source_does_not_share_baseline_across_uploads(self):
+        admin, replay = self.prepare()
+        self.assertEqual(admin.post('/api/analyzers/baseline', json={
+            'api_id': replay['api_id'], 'actor': replay['actor'],
+            'normal_starts': replay['normal_starts'], 'complete_windows_confirmed': True}).status_code, 200)
+        other = gateway_log() + '\n' + gateway_log().splitlines()[-1]
+        imported = admin.post('/api/inputs/gateway', json=real_gateway_body(other))
+        self.assertEqual(imported.status_code, 200, imported.text)
+        rows = [row['payload'] for row in admin.get('/api/operations').json()['analyses']
+                if row['payload'].get('origin') == 'import_window']
+        self.assertEqual(len(rows), 2)
+        self.assertEqual(rows[0]['result']['status'], 'insufficient_baseline')
+
+    def test_local_log_append_keeps_trusted_file_identity_and_review_state(self):
+        from fastapi.testclient import TestClient
+        admin = self.login('root')
+        self.assertEqual(admin.post('/api/inputs/spec', json={'text': json.dumps(SPEC)}).status_code, 200)
+        with tempfile.TemporaryDirectory() as folder:
+            log = Path(folder) / 'gateway.jsonl'
+            log.write_text(gateway_log(), encoding='utf-8')
+            with patch.dict(os.environ, {'AP_EYE_GATEWAY_LOG': str(log)}):
+                local = TestClient(create_app(DSN), base_url='http://127.0.0.1')
+            local.cookies.update(admin.cookies)
+            first = local.post('/api/inputs/gateway-local', json={})
+            self.assertEqual(first.status_code, 200, first.text)
+            data = local.get('/api/operations').json()
+            batch = event_batch()
+            actor = data['groups'][0]['actor']
+            selected = local.post('/api/analyzers/baseline', json={
+                'api_id': batch['api_id'], 'actor': actor, 'normal_starts': batch['normal_starts'],
+                'complete_windows_confirmed': True})
+            self.assertEqual(selected.status_code, 200, selected.text)
+            second = local.post('/api/inputs/gateway-local', json={})
+            self.assertEqual(second.status_code, 200, second.text)
+            alert = next(row for row in local.get('/api/operations').json()['analyses']
+                         if row['payload'].get('origin') == 'import_window'
+                         and row['payload']['result']['status'] == 'ok')
+            self.assertEqual(local.post('/api/results/'+alert['id']+'/state',
+                                        json={'state': 'reviewing'}).status_code, 200)
+            with log.open('a', encoding='utf-8') as output:
+                output.write('\n' + gateway_log().splitlines()[-1])
+            third = local.post('/api/inputs/gateway-local', json={})
+            self.assertEqual(third.status_code, 200, third.text)
+            updated = next(row for row in local.get('/api/operations').json()['analyses']
+                           if row['id'] == alert['id'])
+            self.assertEqual(updated['payload']['state'], 'reviewing')
+            self.assertTrue(updated['payload']['revised'])
+
+    def _assert_local_retention_preserves_alert(self, boundary):
+        from fastapi.testclient import TestClient
+        admin = self.login('root')
+        self.assertEqual(admin.post('/api/inputs/spec', json={'text': json.dumps(SPEC)}).status_code, 200)
+        overview = admin.get('/api/operations').json()
+        config = deepcopy(overview['rules'])
+        config['rules'] = {'requests_over_15': {
+            'enabled': True, 'alert': True,
+            'all': [{'metric': 'requests', 'op': 'gt', 'value': 15}]}}
+        applied = admin.post('/api/analyzers/rules/apply', json={
+            'config': config, 'rules_revision': overview['rules_revision']})
+        self.assertEqual(applied.status_code, 200, applied.text)
+        with tempfile.TemporaryDirectory() as folder:
+            log = Path(folder) / 'gateway.jsonl'
+            original = gateway_log()
+            if boundary in ('out_of_order', 'duplicate_out_of_order'):
+                lines = original.splitlines()
+                if boundary == 'duplicate_out_of_order':
+                    lines[40:] = [lines[40]] * 20
+                # A late 00:35 request is written between 00:40 requests. After
+                # retention it is the first line, not a safe time watermark.
+                late = json.loads(lines[50])
+                late['time'] = '2026-10-01T00:35:01Z'
+                lines.insert(50, json.dumps(late))
+                original = '\n'.join(lines)
+            log.write_bytes(original.encode('utf-8'))
+            with patch.dict(os.environ, {'AP_EYE_GATEWAY_LOG': str(log)}):
+                local = TestClient(create_app(DSN), base_url='http://127.0.0.1')
+            local.cookies.update(admin.cookies)
+            self.assertEqual(local.post('/api/inputs/gateway-local', json={}).status_code, 200)
+            batch = event_batch()
+            actor = local.get('/api/operations').json()['groups'][0]['actor']
+            selected = local.post('/api/analyzers/baseline', json={
+                'api_id': batch['api_id'], 'actor': actor, 'normal_starts': batch['normal_starts'],
+                'complete_windows_confirmed': True})
+            self.assertEqual(selected.status_code, 200, selected.text)
+            self.assertEqual(local.post('/api/inputs/gateway-local', json={}).status_code, 200)
+            alert = next(row for row in local.get('/api/operations').json()['analyses']
+                         if row['payload'].get('origin') == 'import_window'
+                         and row['payload']['result']['status'] == 'ok')
+            self.assertEqual((alert['payload']['result']['observed']['requests'],
+                              alert['payload']['result']['alert']), (20, True))
+            self.assertEqual(local.post('/api/results/' + alert['id'] + '/state',
+                                        json={'state': 'reviewing'}).status_code, 200)
+            later = {'time': '2026-10-01T00:45:00Z', 'method': 'GET',
+                     'path': '/api/records/later', 'status': 200,
+                     'request': {'headers': {'authorization': 'source-fingerprint'}}}
+            if boundary in ('lines', 'out_of_order', 'duplicate_out_of_order'):
+                additional = '\n'.join([json.dumps(later)] * (4990 if boundary == 'lines' else 4989))
+            else:
+                # Put the two-megabyte cut inside the 11th observed event.
+                original_lines = original.splitlines()
+                cut = len(('\n'.join(original_lines[:50]) + '\n').encode()) + 20
+                padded = {**later, 'query': 'x' * 19000}
+                prefix = '\n'.join([json.dumps(padded)] * 99) + '\n'
+                last = {**later, 'query': ''}
+                overhead = len((original + '\n' + prefix + json.dumps(last)).encode())
+                last['query'] = 'x' * (2_000_000 + cut - overhead)
+                additional = prefix + json.dumps(last)
+            with log.open('ab') as output:
+                output.write(('\n' + additional).encode('utf-8'))
+            if boundary in ('lines', 'out_of_order', 'duplicate_out_of_order'):
+                self.assertEqual(len(log.read_text(encoding='utf-8').splitlines()), 5050)
+                self.assertLess(log.stat().st_size, 2_000_000)
+            else:
+                self.assertEqual(len(log.read_text(encoding='utf-8').splitlines()), 160)
+                self.assertEqual(log.stat().st_size, 2_000_000 + cut)
+            result = local.post('/api/inputs/gateway-local', json={})
+            self.assertEqual(result.status_code, 200, result.text)
+            self.assertEqual(result.json()['parsed'], 109 if boundary == 'bytes' else 5000)
+            overview = local.get('/api/operations').json()
+            self.assertGreater(overview['input']['traffic']['payload']['min_valid_start'],
+                               batch['observed_start'])
+            later_results = [row for row in overview['analyses']
+                             if row['payload'].get('origin') == 'import_window'
+                             and row['payload']['batch_id'] == result.json()['id']]
+            self.assertEqual(len(later_results), 1)
+            self.assertEqual(later_results[0]['payload']['result']['observed']['requests'],
+                             100 if boundary == 'bytes' else 4990 if boundary == 'lines' else 4989)
+            stored = next(row for row in overview['analyses']
+                          if row['id'] == alert['id'])
+            self.assertEqual(stored['payload']['state'], 'reviewing')
+            self.assertEqual((stored['payload']['result']['observed']['requests'],
+                              stored['payload']['result']['status'],
+                              stored['payload']['result']['alert']), (20, 'ok', True))
+            repeated = local.post('/api/inputs/gateway-local', json={})
+            self.assertEqual(repeated.status_code, 200, repeated.text)
+            self.assertEqual(repeated.json()['evaluations'], 0)
+            unchanged = next(row for row in local.get('/api/operations').json()['analyses']
+                             if row['id'] == alert['id'])
+            self.assertEqual(unchanged['payload'], stored['payload'])
+
+    def test_local_5000_line_retention_preserves_prior_alert(self):
+        self._assert_local_retention_preserves_alert('lines')
+
+    def test_local_2mb_retention_preserves_prior_alert(self):
+        self._assert_local_retention_preserves_alert('bytes')
+
+    def test_local_retention_with_out_of_order_timestamps_preserves_prior_alert(self):
+        self._assert_local_retention_preserves_alert('out_of_order')
+
+    def test_local_retention_preserves_lost_duplicate_request_counts(self):
+        self._assert_local_retention_preserves_alert('duplicate_out_of_order')
+
+    def _assert_retained_windows_can_be_reevaluated(self, boundary):
+        from fastapi.testclient import TestClient
+        admin = self.login('root')
+        self.assertEqual(admin.post('/api/inputs/spec', json={'text': json.dumps(SPEC)}).status_code, 200)
+        overview = admin.get('/api/operations').json()
+        config = deepcopy(overview['rules'])
+        config['rules'] = {'requests_over_15': {
+            'enabled': True, 'alert': True,
+            'all': [{'metric': 'requests', 'op': 'gt', 'value': 15}]}}
+        self.assertEqual(admin.post('/api/analyzers/rules/apply', json={
+            'config': config, 'rules_revision': overview['rules_revision']}).status_code, 200)
+        filler = {'time': '2026-09-30T23:55:00Z', 'method': 'GET', 'path': '/health', 'status': 200}
+        if boundary == 'bytes':
+            filler['query'] = 'x' * 20000
+        prefix = [json.dumps(filler)] * (4960 if boundary == 'lines' else 100)
+        with tempfile.TemporaryDirectory() as folder:
+            log = Path(folder) / 'gateway.jsonl'
+            log.write_bytes(('\n'.join(prefix) + '\n' + gateway_log()).encode('utf-8'))
+            self.assertEqual(log.stat().st_size > 2_000_000, boundary == 'bytes')
+            with patch.dict(os.environ, {'AP_EYE_GATEWAY_LOG': str(log)}):
+                local = TestClient(create_app(DSN), base_url='http://127.0.0.1')
+            local.cookies.update(admin.cookies)
+            self.assertEqual(local.post('/api/inputs/gateway-local', json={}).status_code, 200)
+            overview = local.get('/api/operations').json()
+            first = overview['analyses'][0]
+            self.assertEqual(first['payload']['result']['status'], 'insufficient_baseline')
+            boundary_start = overview['input']['traffic']['payload']['min_valid_start']
+            batch = event_batch()
+            baseline = {'api_id': batch['api_id'], 'actor': overview['groups'][0]['actor'],
+                        'normal_starts': batch['normal_starts'], 'complete_windows_confirmed': True}
+            self.assertEqual(local.post('/api/analyzers/baseline', json=baseline).status_code, 200)
+            imported = local.post('/api/inputs/gateway-local', json={})
+            self.assertEqual(imported.status_code, 200, imported.text)
+            self.assertEqual(imported.json()['evaluations'], 1)
+            overview = local.get('/api/operations').json()
+            alert = next(row for row in overview['analyses'] if row['id'] == first['id'])
+            self.assertEqual((alert['payload']['result']['observed']['requests'],
+                              alert['payload']['result']['alert']), (20, True))
+            self.assertEqual(overview['input']['traffic']['payload']['min_valid_start'], boundary_start)
+            self.assertEqual(local.post('/api/results/' + alert['id'] + '/state',
+                                        json={'state': 'reviewing'}).status_code, 200)
+            # Reimporting the same tail stays idempotent and does not block baseline selection.
+            self.assertEqual(local.post('/api/inputs/gateway-local', json={}).json()['evaluations'], 0)
+            self.assertEqual(local.post('/api/analyzers/baseline', json=baseline).status_code, 200)
+            # A same-window duplicate is still a new request, even above the retention limit.
+            with log.open('ab') as output:
+                output.write(('\n' + gateway_log().splitlines()[-1]).encode('utf-8'))
+            updated = local.post('/api/inputs/gateway-local', json={})
+            self.assertEqual(updated.status_code, 200, updated.text)
+            self.assertEqual(updated.json()['evaluations'], 1)
+            row = next(row for row in local.get('/api/operations').json()['analyses']
+                       if row['id'] == alert['id'])
+            self.assertEqual(row['payload']['result']['observed']['requests'], 21)
+            self.assertTrue(row['payload']['result']['alert'])
+            self.assertEqual(row['payload']['state'], 'reviewing')
+            # A new rule revision must also invalidate a fully retained old alert.
+            overview = local.get('/api/operations').json()
+            applied = local.post('/api/analyzers/rules/apply', json={
+                'config': config, 'rules_revision': overview['rules_revision']})
+            self.assertEqual(applied.status_code, 200, applied.text)
+            self.assertEqual(local.post('/api/inputs/gateway-local', json={}).json()['evaluations'], 1)
+            row = next(row for row in local.get('/api/operations').json()['analyses']
+                       if row['id'] == alert['id'])
+            self.assertEqual(row['payload']['rules_revision'], applied.json()['id'])
+            self.assertEqual(row['payload']['result']['status'], 'insufficient_baseline')
+            self.assertIsNone(row['payload']['result']['alert'])
+            self.assertEqual(row['payload']['state'], 'reviewing')
+            self.assertEqual(local.post('/api/analyzers/baseline', json=baseline).status_code, 200)
+            self.assertEqual(local.post('/api/inputs/gateway-local', json={}).json()['evaluations'], 1)
+            row = next(row for row in local.get('/api/operations').json()['analyses']
+                       if row['id'] == alert['id'])
+            self.assertTrue(row['payload']['result']['alert'])
+            self.assertEqual(row['payload']['state'], 'reviewing')
+
+    def test_local_5000_line_retention_allows_retained_window_reevaluation(self):
+        self._assert_retained_windows_can_be_reevaluated('lines')
+
+    def test_local_2mb_retention_allows_retained_window_reevaluation(self):
+        self._assert_retained_windows_can_be_reevaluated('bytes')
+
+    def test_rule_revision_replaces_prior_alert_with_undecided_result(self):
+        admin, replay = self.prepare()
+        self.assertEqual(admin.post('/api/analyzers/baseline', json={
+            'api_id': replay['api_id'], 'actor': replay['actor'],
+            'normal_starts': replay['normal_starts'], 'complete_windows_confirmed': True}).status_code, 200)
+        self.assertEqual(admin.post('/api/inputs/gateway', json=real_gateway_body(gateway_log())).status_code, 200)
+        initial = next(row for row in admin.get('/api/operations').json()['analyses']
+                       if row['payload'].get('origin') == 'import_window'
+                       and row['payload']['result']['status'] == 'ok')
+        self.assertTrue(initial['payload']['result']['alert'])
+        self.assertEqual(admin.post('/api/results/' + initial['id'] + '/state',
+                                    json={'state': 'reviewing'}).status_code, 200)
+        overview = admin.get('/api/operations').json()
+        updated = deepcopy(overview['rules'])  # Same config, new active revision.
+        applied = admin.post('/api/analyzers/rules/apply', json={
+            'config': updated, 'rules_revision': overview['rules_revision']})
+        self.assertEqual(applied.status_code, 200, applied.text)
+        self.assertEqual(admin.post('/api/inputs/gateway', json=real_gateway_body(gateway_log())).status_code, 200)
+        after = next(row for row in admin.get('/api/operations').json()['analyses']
+                     if row['id'] == initial['id'])
+        self.assertEqual(after['payload']['state'], 'reviewing')
+        self.assertTrue(after['payload']['revised'])
+        self.assertEqual(after['payload']['rules_revision'], applied.json()['id'])
+        self.assertEqual(after['payload']['result']['status'], 'insufficient_baseline')
+        self.assertIsNone(after['payload']['result']['alert'])
+
+    def test_changed_active_rules_require_recalibrating_saved_baseline(self):
+        admin, replay = self.prepare()
+        baseline = admin.post('/api/analyzers/baseline', json={
+            'api_id': replay['api_id'], 'actor': replay['actor'],
+            'normal_starts': replay['normal_starts'], 'complete_windows_confirmed': True})
+        self.assertEqual(baseline.status_code, 200, baseline.text)
+        changed = deepcopy(replay['config'])
+        changed['rules']['many_objects']['description'] = '재설정한 객체 감시'
+        preview = admin.post('/api/analyzers/replay', json={**replay, 'config': changed})
+        self.assertEqual(preview.status_code, 200, preview.text)
+        saved = admin.post('/api/analyzers/rules', json={'verification_id': preview.json()['verification_id']})
+        self.assertEqual(saved.status_code, 200, saved.text)
+        imported = admin.post('/api/inputs/gateway', json=real_gateway_body(gateway_log()))
+        self.assertEqual(imported.status_code, 200, imported.text)
+        results = [row['payload'] for row in admin.get('/api/operations').json()['analyses']
+                   if row['payload'].get('origin') == 'import_window']
+        self.assertEqual(len(results), 1)
+        self.assertEqual(results[0]['result']['status'], 'insufficient_baseline')
+        self.assertIsNone(results[0]['result']['alert'])
+        self.assertIn('recalibrat', results[0]['result']['reason'])
+
+    def test_collected_events_are_scoped_by_both_api_and_actor(self):
+        admin, replay = self.prepare()
+        selected = admin.post('/api/analyzers/baseline', json={
+            'api_id': replay['api_id'], 'actor': replay['actor'],
+            'normal_starts': replay['normal_starts'], 'complete_windows_confirmed': True})
+        self.assertEqual(selected.status_code, 200, selected.text)
+        last = json.loads(gateway_log().splitlines()[-1])
+        other_actor = {**last, 'request': {'headers': {'authorization': 'other-actor'}}}
+        other_api = {**last, 'path': '/api/other'}
+        mixed = gateway_log() + '\n' + json.dumps(other_actor) + '\n' + json.dumps(other_api)
+        imported = admin.post('/api/inputs/gateway', json=real_gateway_body(mixed))
+        self.assertEqual(imported.status_code, 200, imported.text)
+        self.assertEqual((imported.json()['parsed'], imported.json()['analyzable']), (62, 62))
+        self.assertEqual(sorted(group['requests'] for group in admin.get('/api/operations').json()['groups']),
+                         [1, 1, 60])
+        results = [row['payload'] for row in admin.get('/api/operations').json()['analyses']
+                   if row['payload'].get('origin') == 'import_window'
+                   and row['payload']['batch_id'] == imported.json()['id']]
+        self.assertEqual(len(results), 3)
+        self.assertEqual(len({(row['api_id'], row['actor'], row['start']) for row in results}), 3)
+        observed = {row['result']['observed']['requests']: row['result'] for row in results}
+        self.assertEqual((observed[20]['status'], observed[20]['alert']), ('insufficient_baseline', None))
+        undecided = [row['result'] for row in results if row['result']['observed']['requests'] == 1]
+        self.assertEqual(len(undecided), 2)
+        self.assertTrue(all(result['status'] == 'insufficient_baseline' and result['alert'] is None
+                            for result in undecided))
+
+    def test_partial_import_never_claims_clear_without_window_coverage(self):
+        admin, replay = self.prepare()
+        selected = admin.post('/api/analyzers/baseline', json={
+            'api_id': replay['api_id'], 'actor': replay['actor'],
+            'normal_starts': replay['normal_starts'], 'complete_windows_confirmed': True})
+        self.assertEqual(selected.status_code, 200, selected.text)
+        observed = [line for line in gateway_log().splitlines()
+                    if json.loads(line)['time'] >= replay['observed_start']]
+        self.assertGreater(len(observed), 1)
+        partial = admin.post('/api/inputs/gateway', json=real_gateway_body(observed[0]))
+        self.assertEqual(partial.status_code, 200, partial.text)
+        automatic = [row for row in admin.get('/api/operations').json()['analyses']
+                     if row['payload'].get('origin') == 'import_window'
+                     and row['payload']['batch_id'] == partial.json()['id']]
+        self.assertEqual(len(automatic), 1)
+        self.assertEqual(automatic[0]['payload']['result']['status'], 'insufficient_baseline')
+        self.assertIsNone(automatic[0]['payload']['result']['alert'])
 
     def test_role_boundaries_and_unconfirmed_scan_never_sends(self):
         for client, status in ((self.client(),401),(self.login('view'),403)):

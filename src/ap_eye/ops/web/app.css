@@ -219,7 +219,7 @@ td { border-bottom: 1px solid #f0f2f5; padding: 7px 8px; white-space: nowrap; }
 .backup-warning { margin: 15px 0; padding: 17px 19px; border: 1px solid #e6ab69; border-left: 5px solid #b45309; border-radius: 8px; background: #fff7ed; color: #713f12; }
 .backup-warning strong { font-size: 17px; }
 .backup-warning p { margin: 7px 0; overflow-wrap: anywhere; }
-#ops-backup-confirm-name { font-weight: 700; color: #7c2d12; }
+#ops-backup-confirm-name, #ops-backup-delete-name { font-weight: 700; color: #7c2d12; }
 .backup-confirm-actions { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 15px; }
 .backup-confirm-actions button { border: 1px solid #b45309; border-radius: 6px; padding: 8px 13px; background: #b45309; color: #fff; font-weight: 700; cursor: pointer; }
 .backup-confirm-actions #ops-cancel-backup-load, .backup-confirm-actions #ops-cancel-rule-apply { border-color: #d3b39c; background: #fff; color: #713f12; }
@@ -242,6 +242,20 @@ td { border-bottom: 1px solid #f0f2f5; padding: 7px 8px; white-space: nowrap; }
 .rule-link { display: grid; gap: 4px; max-width: 210px; margin-bottom: 7px; font-weight: 700; color: var(--sub); }
 .rule-link select { background: #eaf0ff; color: #3354b6; font-weight: 700; }
 .rule-condition { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); }
+.metric-select { display: flex; align-items: end; gap: 7px; min-width: 0; }
+.metric-select label { min-width: 0; flex: 1; }
+.metric-help-label { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; min-width: 0; }
+.metric-help-trigger, .ops-form .metric-help-trigger { flex: none; display: inline-grid; place-items: center; width: 28px; height: 28px; min-width: 28px; padding: 0; border: 1px solid #95a9d5; border-radius: 50%; background: #fff; color: #2847a5; font-size: 14px; font-weight: 700; cursor: pointer; }
+.metric-help-trigger:hover, .metric-help-trigger:focus-visible, .ops-form .metric-help-trigger:hover, .ops-form .metric-help-trigger:focus-visible { outline: 2px solid #4166d0; outline-offset: 2px; }
+.metric-help-dialog { box-sizing: border-box; width: min(480px, calc(100% - 28px)); max-height: min(80vh, 680px); overflow: auto; border: 1px solid #aebfe7; border-radius: 12px; padding: 22px; background: #fff; color: var(--text); box-shadow: 0 16px 48px #1d2b5560; }
+.metric-help-dialog::backdrop { background: #14203d99; }
+.metric-help-dialog h3 { margin: 0 0 18px; overflow-wrap: anywhere; }
+.metric-help-dialog h3 small { display: block; color: var(--sub); font-size: 12px; font-weight: 400; }
+.metric-help-dialog p { margin: 12px 0; line-height: 1.6; overflow-wrap: anywhere; }
+.metric-help-dialog p strong { display: block; color: #2946b3; }
+.metric-help-dialog form { display: flex; justify-content: flex-end; margin-top: 18px; }
+.metric-help-dialog form button { border: 0; border-radius: 6px; padding: 8px 18px; background: var(--accent); color: #fff; cursor: pointer; }
+.metric-help-dialog form button:focus-visible { outline: 2px solid #4166d0; outline-offset: 2px; }
 .rule-edit-actions { display: flex; gap: 8px; }
 .rule-edit-form .rule-edit-actions button { width: auto; }
 .ops-variable-panel { margin: 24px 0; padding: 0; border: 1px solid var(--line); border-radius: 8px; background: #fff; overflow: hidden; }
@@ -284,7 +298,9 @@ td { border-bottom: 1px solid #f0f2f5; padding: 7px 8px; white-space: nowrap; }
 .variable-form [data-formula] { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; width: 100%; box-sizing: border-box; font-size: 15px; }
 .variable-step-card .variable-subheading { margin: 17px 0 9px; color: var(--text); font-size: 13px; }
 .variable-metric-keys { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; max-width: 440px; }
+.metric-key { display: flex; align-items: center; gap: 5px; min-width: 0; }
 .variable-metric-keys button { display: grid; text-align: left; gap: 2px; min-width: 0; width: 100%; padding: 8px 10px; background: #f8faff; border: 1px solid var(--line); border-radius: 5px; cursor: pointer; color: var(--text); }
+.variable-metric-keys .metric-help-trigger { display: inline-grid; width: 28px; min-width: 28px; height: 28px; padding: 0; border-radius: 50%; background: #fff; color: #2847a5; text-align: center; }
 .variable-metric-keys button strong, .variable-metric-keys button small { overflow-wrap: anywhere; }
 .variable-metric-keys button small { color: var(--sub); }
 .variable-keypad { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; max-width: 440px; }
