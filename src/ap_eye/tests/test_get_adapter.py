@@ -20,7 +20,7 @@ from unittest.mock import patch
 from urllib.parse import urlsplit
 
 from ap_eye.guard import ScopeDenied
-from ap_eye.scanner.http import LocalReadAdapter
+from ap_eye.scanner.http import LocalReadAdapter, _Server
 from ap_eye.scanner.run import ApprovedReadRun
 from ap_eye.targets import parse_config
 from ap_eye.tests.test_configured_scan import SECRETS, configuration
@@ -566,6 +566,36 @@ class AdapterHTTPTests(unittest.TestCase):
             for secret in (*SECRETS.values(), self.token):
                 self.assertNotIn(secret, denied.stdout + denied.stderr + completed.stdout + completed.stderr)
         self.assertEqual(self.received, [])
+
+
+class AdapterShutdownTests(unittest.TestCase):
+    def test_shutdown_drains_pending_input_after_half_close_before_closing(self):
+        events = []
+
+        class PendingSocket:
+            def shutdown(self, direction):
+                events.append(("shutdown", direction))
+
+            def settimeout(self, timeout):
+                if not 0 < timeout <= 0.1:
+                    raise AssertionError("Shutdown drain must have a short timeout")
+
+            def recv(self, size):
+                events.append(("recv", size))
+                return b"pending" if events.count(("recv", size)) == 1 else b""
+
+            def close(self):
+                events.append(("close", None))
+
+        request = PendingSocket()
+        server = object.__new__(_Server)
+        server._clients_lock = threading.Lock()
+        server._clients = {request}
+        server.shutdown_request(request)
+
+        self.assertEqual(events[0], ("shutdown", socket.SHUT_WR))
+        self.assertEqual([event[0] for event in events], ["shutdown", "recv", "recv", "close"])
+        self.assertNotIn(request, server._clients)
 
 
 if __name__ == "__main__":

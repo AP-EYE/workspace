@@ -293,7 +293,12 @@ class ScanHTTPTests(unittest.TestCase):
                                               ("shared", ["42", "7"], "정상"),
                                               ("shared", ["42"], "BOLA")):
             self.data["apis"][0]["objects"][0]["policy"].update(visibility=visibility, allowed_readers=readers)
-            self.assertEqual(self.scan()["findings"][0]["verdict"], expected)
+            finding = self.scan()["findings"][0]
+            self.assertEqual(finding["verdict"], expected)
+            if expected == "BOLA":
+                # 공유 객체의 BOLA 이유를 "비공개"로 적지 않는다
+                self.assertNotIn("비공개", finding["reason"])
+                self.assertIn("공유 대상이 아닌", finding["reason"])
         self.data["apis"][0]["objects"][0].pop("policy")
         self.assertEqual(self.scan()["findings"][0]["verdict"], "보류")
 

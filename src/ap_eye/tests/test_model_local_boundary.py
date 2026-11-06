@@ -83,7 +83,8 @@ class LocalModelBoundaryTests(unittest.TestCase):
         remote = {**CONFIG, 'endpoint': 'http://model.example.invalid:11434'}
         with patch('urllib.request.urlopen') as legacy, patch('urllib.request.build_opener') as transport:
             result = analyze_anomaly(ANOMALY, config=remote)
-        self.assertEqual(result['status'], 'error')
+        # 파일 설정과 같이 분석 불가로 남긴다 (#121 리뷰). 외부로 나가는 요청이 0건인지는 그대로 본다.
+        self.assertEqual((result['status'], result['error_code']), ('unavailable', 'config_invalid'))
         self.assertIsNone(result['explanation'])
         legacy.assert_not_called()
         transport.assert_not_called()

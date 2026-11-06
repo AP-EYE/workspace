@@ -176,6 +176,11 @@ class OpsIntegrationTests(unittest.TestCase):
         self.assertEqual(result.status_code, 200, result.text)
         result = result.json()
         self.assertTrue(result['result']['alert'])
+        with connect(DSN) as conn:
+            saved_replay = conn.execute('SELECT payload FROM ops_records WHERE id=%s',
+                                        (result['id'],)).fetchone()['payload']
+        self.assertEqual(saved_replay['origin'], 'manual_replay')
+        self.assertEqual(saved_replay['result'], result['result'])
         self.assertEqual(client.post('/api/analyzers/rules', json={'verification_id': result['verification_id']}).status_code, 200)
         self.assertEqual(client.post('/api/results/'+result['id']+'/state', json={'state':'reviewing'}).status_code, 200)
         # Reloading the application still reads persisted results/settings, not process-local state.
@@ -188,6 +193,46 @@ class OpsIntegrationTests(unittest.TestCase):
             stored = json.dumps([row['payload'] for row in conn.execute('SELECT payload FROM ops_records')])
         self.assertNotIn('private-body-never-store', stored)
         self.assertNotIn('source-fingerprint', stored)
+
+    def test_llm_explanation_is_saved_per_analysis_and_never_a_verdict(self):
+        from ap_eye.model import ModelUnavailable, analyze_anomaly
+        from ap_eye.tests.test_model_connector import CONFIG, FakeBackend
+
+        class Down:
+            name = 'fake:down'
+
+            def generate(self, system, user):
+                raise ModelUnavailable('down', code='model_unreachable')
+
+        client, payload = self.prepare()
+        analysis = client.post('/api/analyzers/replay', json=payload).json()
+        route = '/api/results/' + analysis['id'] + '/explain'
+        self.assertEqual(self.client().post(route, json={}).status_code, 401)
+        self.assertEqual(self.login('view').post(route, json={}).status_code, 403)
+        self.assertEqual(self.login('ana').post('/api/results/nothing/explain', json={}).status_code, 404)
+
+        def ask(backend):
+            return patch('ap_eye.ops.operations.analyze_anomaly',
+                         side_effect=lambda anomaly, **kw: analyze_anomaly(anomaly, backend=backend, config=CONFIG, **kw))
+        with ask(FakeBackend()):
+            ok = self.login('ana').post(route, json={})
+        self.assertEqual(ok.status_code, 200, ok.text)
+        self.assertEqual((ok.json()['status'], ok.json()['analysis_id']), ('ok', analysis['id']))
+        self.assertNotIn('verdict', ok.json())
+        shown = client.get('/api/operations').json()
+        self.assertEqual(shown['explanations'][analysis['id']]['status'], 'ok')
+        # 모델이 꺼져 있어도 요청은 성공하고, 이전 설명을 분석 불가 상태로 덮어쓴다
+        with ask(Down()):
+            down = client.post(route, json={})
+        self.assertEqual(down.status_code, 200, down.text)
+        self.assertEqual((down.json()['status'], down.json()['error_code'], down.json()['explanation']),
+                         ('unavailable', 'model_unreachable', None))
+        shown = client.get('/api/operations').json()
+        self.assertEqual(shown['explanations'][analysis['id']]['status'], 'unavailable')
+        with connect(DSN) as conn:
+            self.assertEqual(conn.execute("SELECT count(*) AS n FROM ops_records WHERE kind='explanation'").fetchone()['n'], 1)
+            actions = [row['action'] for row in conn.execute("SELECT action FROM audit_log WHERE action='analysis.explain'")]
+        self.assertEqual(len(actions), 2)
 
     def test_rule_editor_adds_a_rule_and_rejects_stale_preview(self):
         admin, payload = self.prepare()

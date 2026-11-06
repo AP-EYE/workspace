@@ -22,6 +22,7 @@ from ap_eye.collector.gateway import read_gateway_log
 from ap_eye.inventory.openapi import import_spec, parse_spec, read_spec
 from ap_eye.inventory.store import list_apis
 from ap_eye.inventory.traffic import normalize_path, record_traffic, spec_templates
+from ap_eye.model import analyze_anomaly
 from ap_eye.scan import scan_target
 from ap_eye.targets import parse_config
 from . import auth
@@ -125,6 +126,14 @@ def real_analyses(conn, *, test_source: str | None = None) -> list[dict]:
     return [{**row, 'at': row['at'].astimezone(timezone.utc).isoformat()} for row in rows]
 
 
+def explanations(conn, analyses: list[dict]) -> dict:
+    """LLM explanations saved for the listed analyses, keyed by analysis ID (#99)."""
+    rows = conn.execute("SELECT payload, at FROM ops_records WHERE kind='explanation' AND id = ANY(%s)",
+                        ([f"explain-{row['id']}" for row in analyses],))
+    return {row['payload']['analysis_id']: {**row['payload'], 'saved_at': row['at'].astimezone(timezone.utc).isoformat()}
+            for row in rows}
+
+
 def lookup(conn, key: str, kind: str, user: dict) -> dict:
     row = conn.execute("SELECT payload FROM ops_records WHERE id=%s AND kind=%s AND username=%s AND at > now() - interval '10 minutes'",
                        (key, kind, user["username"])).fetchone()
@@ -176,6 +185,7 @@ def chart_events(conn, events: list[dict]) -> list[dict]:
 
 def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
     scan_lock = threading.Lock()
+    explain_lock = threading.Lock()
     context = {'environment': 'test', 'source_name': test_source} if test_source else {'environment': 'observed'}
 
     def save(conn, kind, user, payload):
@@ -274,6 +284,7 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
                 group["requests"] += 1
         rule_history = records(conn, "rules")
         active_rule = rule_history[0] if rule_history else None
+        analyses = real_analyses(conn, test_source=test_source)
         return {"environment": context['environment'], "source_name": test_source,
                 "ingest": read_ingest_status(conn),
                 "local_gateway_available": gateway_path is not None and gateway_path.is_file(),
@@ -282,7 +293,7 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
                 "groups": list(groups.values()), "rules": active_rule['payload']['config'] if active_rule else load_rules(),
                 "rules_revision": active_rule['id'] if active_rule else None,
                 "rule_history": rule_history,
-                "analyses": real_analyses(conn, test_source=test_source), "scans": records(conn, "scan"),
+                "analyses": analyses, "explanations": explanations(conn, analyses), "scans": records(conn, "scan"),
                 "analyzers": [{"name": "baseline-rules", "status": "available", "meaning": "정규화 이벤트 규칙 분석"},
                               {"name": "조직 ML 분석기", "status": "unavailable", "meaning": "연결된 실제 분석기 없음"}]}
 
@@ -403,7 +414,8 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
         except (ValueError, TypeError, KeyError, OverflowError, RecursionError):
             raise HTTPException(400, "규칙·구간을 확인해야 합니다. 정상 구간은 겹치지 않는 과거 구간이어야 합니다") from None
         with conn.transaction():
-            key = save(conn, "analysis", user, {"result": result, "batch_id": batch["id"], "state": "open",
+            key = save(conn, "analysis", user, {"origin": "manual_replay", "result": result,
+                                                "batch_id": batch["id"], "state": "open",
                                                 "rule_info": rule_info(config),
                                                 "rules_revision": revision,
                                                 "rules_digest": hashlib.sha256(json.dumps(config, sort_keys=True).encode()).hexdigest()})
@@ -562,6 +574,26 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
             return {"id": key, **payload}
         finally:
             scan_lock.release()
+
+    @app.post("/api/results/{key}/explain")
+    def explain(key: str, user=Depends(require("analyst")), conn=Depends(db)):
+        """Ask the local model to explain one saved analysis. The text is not a BOLA verdict."""
+        row = conn.execute("SELECT payload FROM ops_records WHERE id=%s AND kind='analysis'", (key,)).fetchone()
+        if not row:
+            raise HTTPException(404, "없는 분석 결과입니다")
+        if not explain_lock.acquire(blocking=False):
+            raise HTTPException(409, "다른 상세 분석이 실행 중입니다")
+        try:
+            # Never raises: model failure, timeout and skipped cases come back as a status + fixed error_code.
+            result = analyze_anomaly(row["payload"].get("result") or {}, analysis_id=key)
+        finally:
+            explain_lock.release()
+        with conn.transaction():
+            conn.execute("INSERT INTO ops_records(id, kind, username, payload) VALUES (%s,'explanation',%s,%s) "
+                         "ON CONFLICT (id) DO UPDATE SET payload=EXCLUDED.payload, username=EXCLUDED.username, at=now()",
+                         (f"explain-{key}", user["username"], Jsonb(result)))
+            auth.audit(conn, user["username"], "analysis.explain", result["status"], key, {"error_code": result["error_code"]})
+        return result
 
     @app.post("/api/results/{key}/state")
     def action(key: str, body: Action, user=Depends(require("analyst")), conn=Depends(db)):

@@ -5,8 +5,8 @@ keeps the model's explanation separate from the BOLA verdict, and degrades to "ë
 when no model is available. The default backend is local (Ollama).
 """
 
-from .connector import ModelUnavailable, analyze_anomaly, default_backend, load_config
-from .contract import build_summary, make_result, render_prompt, separate_fields
+from .connector import ModelResponseError, ModelUnavailable, analyze_anomaly, default_backend, load_config
+from .contract import ERROR_CODES, build_summary, make_result, render_prompt, separate_fields
 
 __all__ = [
     "analyze_anomaly",
@@ -17,4 +17,6 @@ __all__ = [
     "render_prompt",
     "separate_fields",
     "ModelUnavailable",
+    "ModelResponseError",
+    "ERROR_CODES",
 ]

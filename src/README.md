@@ -368,11 +368,11 @@ result = record_traffic(conn, events)   # 명세는 import_spec(#68)으로 먼�
 
 이상 징후가 뜬 구간을 모델에게 **말로 설명**하게 한다. 설명은 보조 자료일 뿐이고 **BOLA 판정이 아니다**. 판정은 `verdict/read_bola.py`가 요청 근거로 따로 한다. 매뉴얼은 [`ap_eye/model/README.md`](ap_eye/model/README.md), 로컬 환경 셋팅·명령어·모델 비교는 [`../docs/model-local-setup.md`](../docs/model-local-setup.md).
 
-- **쓰는 법:** `analyze_anomaly(anomaly)` 하나. `anomaly`는 `behavior_rules.evaluate`의 결과(또는 파이프라인 `anomaly` dict)다. 네트워크 예외를 던지지 않고 항상 결과 dict를 돌려준다.
+- **쓰는 법:** `analyze_anomaly(anomaly, analysis_id=...)` 하나. `anomaly`는 `behavior_rules.evaluate`의 결과(또는 파이프라인 `anomaly` dict), `analysis_id`는 그 평가 레코드의 ID(#107 3절)다. 네트워크 예외를 던지지 않고 항상 결과 dict를 돌려준다.
 
 ```python
 from ap_eye.model import analyze_anomaly, separate_fields
-explanation = analyze_anomaly(anomaly)          # 기본 백엔드 = 로컬 Ollama
+explanation = analyze_anomaly(anomaly, analysis_id=record["id"])  # 기본 백엔드 = 로컬 Ollama
 record = separate_fields(anomaly, explanation, verdict)  # 설명과 판정을 다른 필드로 저장
 ```
 
@@ -380,22 +380,43 @@ record = separate_fields(anomaly, explanation, verdict)  # 설명과 판정을 �
 
 | 보내는 것 | 안 보내는 것 |
 |---|---|
-| `api_id`(메서드+경로 템플릿), 구간 길이, 발동한 규칙 이름, 규칙별 **관측값·기준값(유한 숫자만)** | 요청·응답 본문, 인증값·토큰·헤더, 원시 객체 ID, `actor` 등 그 밖의 모든 필드 |
+| 발동한 규칙 이름(의심 사유), 규칙별 **관측값·기준값(유한 숫자만)** | API 이름(`api_id`)·구간 길이·이상 여부 표시, 요청·응답 본문, 인증값·토큰·헤더, 원시 객체 ID, `actor` 등 그 밖의 모든 필드 |
 
-- **출력(결과 형식):**
+- **출력(결과 형식):** #107 연결 계약 4절의 필드를 따른다.
 
 | 키 | 내용 |
 |---|---|
-| `status` | `ok` / `unavailable`(모델 미연결·연결 실패·시간 초과·설정 오류) / `error`(입력 오류·빈 응답·잘린 응답) / `skipped`(1차 자료 부족·이상 아님이라 설명 생략) |
+| `analysis_id` | 입력으로 받은 평가 ID를 그대로 돌려준다. 주지 않았거나 형식이 잘못되면 `null` |
+| `status` | `ok` / `unavailable`(모델을 쓸 수 없음) / `error`(입력·응답 문제) / `skipped`(1차 자료 부족·이상 아님이라 설명 생략) |
 | `explanation` | LLM 의심 설명 문자열. `status`가 `ok`일 때만 값이 있고 그 외에는 `null` |
-| `model` | 사용한 모델 이름 (예: `ollama:exaone3.5:2.4b`) |
-| `sent` | 실제로 보낸 요약(감사용). 위 "보내는 것"만 들어 있다 |
-| `error` | `status`가 `ok`가 아닐 때 사유 |
+| `suggested_checks` | 추가 확인 항목 목록. 지금은 설명만 만들므로 항상 `[]` |
+| `error_code` | `ok`이면 `null`, 그 외에는 아래 고정 코드 하나 |
+| `model` | 모델 이름 (예: `exaone3.5:2.4b`). 모르면 `unknown` |
+| `model_version` | 모델 버전. 네트워크로 조회하지 않고 `config.json`의 `model_version`(예: `ollama list`의 ID)을 쓴다. 설정과 같은 모델로 실행했을 때만 붙이고, 없거나 다른 모델이면 `unknown` |
+| `transfer_policy` | 적용한 전송 범위(지금은 `summary`). 보낸 내용의 사본은 남기지 않는다. 설정을 못 읽었거나 범위가 잘못됐으면 `null` |
+| `created_at` | 연결부가 결과를 만든 UTC 시각(`2026-11-04T05:12:00Z` 형식). 저장 시각과는 별개 |
 | `meaning` | 항상 `"LLM 보조 설명이며 BOLA 판정이 아님"` |
 
+- **`error_code` 목록:** 화면(#99)은 이 목록으로 문구를 보여주고, 목록에 없는 코드도 안전하게 표시한다. 상태는 결과를 어떻게 다룰지, 코드는 왜 그렇게 됐는지를 나타낸다.
+
+| `status` | `error_code` | 뜻 |
+|---|---|---|
+| `unavailable` | `config_invalid` | 설정이 잘못됨(파일이 없거나 항목이 빠짐, endpoint가 루프백이 아님, 지원하지 않는 `data_scope` 등). 설정 파일로 읽든 호출부가 직접 넘기든 같고, `backend`를 직접 넘겨도 설정은 모든 항목을 갖춰야 한다 |
+| `unavailable` | `model_unreachable` | 모델 서버에 연결할 수 없음(꺼짐·리다이렉트 거부 포함) |
+| `unavailable` | `model_timeout` | 제한 시간 안에 응답이 없음 |
+| `unavailable` | `model_error` | 모델 서버가 HTTP 오류나 오류 응답을 돌려줌(예: 모델 미설치 404, 내부 오류 500) |
+| `unavailable` | `invalid_model_response` | 모델 서버 응답을 해석할 수 없음 |
+| `error` | `invalid_input` | 평가 결과나 `analysis_id` 형식이 잘못됨 |
+| `error` | `response_truncated` | 설명이 토큰 한도에서 잘림 |
+| `error` | `empty_response` | 설명이 비어 있음 |
+| `error` | `backend_error` | 그 밖의 백엔드 예외 |
+| `skipped` | `skipped_insufficient_baseline` · `skipped_insufficient_data` · `skipped_disabled` | 1차 평가 `status`가 각각 그 값이라 설명 생략 |
+| `skipped` | `skipped_no_alert` | 알림도 발동 규칙도 없어 설명할 것이 없음 |
+| `skipped` | `skipped_no_signals` | 알림은 있지만 보낼 관측값·기준값(발동 규칙)이 없어, 모델이 근거 없이 지어내지 않도록 생략 |
+
 - **설명 ≠ 판정:** 결과에는 `verdict` 키가 없다. 한 레코드에 같이 둘 때는 `separate_fields`로 `anomaly` / `ai_explanation` / `verdict`를 **다른 키**에 담는다.
-- **로컬 전용·전송 제한:** `endpoint`는 루프백(`localhost`/`127.0.0.1`)만 허용해 데이터가 원격으로 못 나간다. `api_id`는 메서드+경로만 보내고 쿼리스트링(`?token=...`)은 떼며, 규칙·지표 이름은 안전한 식별자만 보낸다.
-- **모델을 못 써도 동작:** 백엔드 구성 실패·연결 실패·시간 초과·**설정 오류**는 예외가 아니라 `unavailable` 결과로, **잘린(중간에 끊긴) 응답**은 `error`로 내려온다(`explanation=null`). 1차 분석과 능동 검사는 그대로 진행된다. **1차가 자료 부족이거나 이상이 아니면 모델을 부르지 않고 `skipped`** 로 남긴다. 회귀 테스트 `ap_eye/tests/test_model_connector.py`가 네트워크 없이 이 경로들을 고정한다.
+- **로컬 전용·전송 제한:** `endpoint`는 루프백(`localhost`/`127.0.0.1`)만 허용해 데이터가 원격으로 못 나간다. 모델에는 발동 규칙 이름과 관측값·기준값만 보내고 API 이름·구간은 보내지 않으며, 규칙·지표 이름은 안전한 식별자만 보낸다.
+- **모델을 못 써도 동작:** 연결 실패·시간 초과·**설정 오류**는 예외가 아니라 `unavailable` 결과로, **잘린(중간에 끊긴) 응답**은 `error`로 내려온다(`explanation=null`, `suggested_checks=[]`, 사유는 `error_code`). 1차 분석과 능동 검사는 그대로 진행된다. **1차가 자료 부족이거나 이상이 아니면 모델을 부르지 않고 `skipped`** 로 남긴다. 회귀 테스트 `ap_eye/tests/test_model_connector.py`가 네트워크 없이 이 경로들을 고정한다.
 - **백엔드 교체:** 지금은 로컬 Ollama 1종. 무료 외부 API 등 다른 백엔드는 `backends/`에 추가하고 `config.json`의 `backend`만 바꾸면 되며, 호출자(`analyze_anomaly`)는 바뀌지 않는다. 외부 전송 백엔드는 데이터 외부 반출 제약을 먼저 확인한다.
 
 ## 운영 화면 (#80, 1단계: 틀과 로그인)
@@ -435,9 +456,9 @@ python -m ap_eye.ops.local                          # 운영 화면: http://127.
 
 `POST /api/analyzers/baseline`은 현재 입력 배치에서 선택한 가명 사용자·API의 과거 정상 구간을 `ops_records(kind='normal_baseline')`에 저장한다. 서버는 `complete_windows_confirmed: true`로 운영자가 해당 구간의 로그 누락이 없음을 직접 확인해야 저장한다. 이는 **운영자 확인 기록**이지 수집기의 기술적 완전성 증명이 아니다. `payload`에는 `environment`, 표시용 `source_name`, 서버가 정한 `source_id`, `api_id`, `actor`(가명 해시), `normal_starts`, `normal_windows`, `coverage_confirmed_by`, `latest_normal_end`, `duration_seconds`, `rules`(당시 적용본), `rules_revision`이 담긴다. 기존 기준 레코드 중 `source_id`가 없는 것은 재사용하지 않고 다시 선택해야 한다.
 
-게이트웨이 로그를 **수동으로 반영할 때** 사용자·API별 완료 시각 구간을 평가해 `ops_records(kind='analysis')`에 저장한다. `payload.origin='import_window'`로 수동 규칙 검증 결과와 구분하며 `environment`, 표시용 `source_name`, `source_id`, `api_id`, `actor`, `start`, `duration_seconds`, `batch_id`, `result`, `state`, `revised`, `rules_revision`, `rules_digest`, `baseline_digest`, `input_digest`가 있다. `result`에는 `status`(`ok`/`insufficient_baseline`/`insufficient_data` 등), `alert`(참/거짓/평가 유보 시 null), `reason`, 규칙별 관측값·기준값·일치 여부인 `signals`, 관측 `requests`·`distinct_ids`가 들어간다. 기준 미설정·규칙 버전 변경·불완전한 관측은 정상으로 확정하지 않는다. 완전한 로그 구간임을 검증할 수 있는 워터마크가 없어 `alert=false`도 수집 반영 경로에서는 `insufficient_data`로 유보한다. 이 결과는 이상 징후이지 BOLA 판정이 아니다.
+게이트웨이 로그를 **수동으로 반영할 때** 사용자·API별 완료 시각 구간을 평가해 `ops_records(kind='analysis')`에 저장한다. 수동 재생 API(`/api/analyzers/replay`)가 저장하는 결과는 별개이며 `payload.origin='manual_replay'`이다(이번 변경 이전의 출처 없는 수동 재생 결과는 소급 변경하지 않고 미기록으로 표시). 수집 구간 평가의 `payload.origin='import_window'`는 수동 재생과 구분한다. #117의 자동 수집 경로는 `auto_window`를 사용하므로 자동 수집이라는 이유만으로 구간 완결성을 확정하지 않는다. #107 계약의 `scheduled_window`와 위 값들의 대응·채택은 계약 담당자와 합의가 필요하다. 수집 평가 payload에는 `environment`, 표시용 `source_name`, `source_id`, `api_id`, `actor`, `start`, `duration_seconds`, `batch_id`, `result`, `state`, `revised`, `rules_revision`, `rules_digest`, `baseline_digest`, `input_digest`가 있다. `result`에는 `status`(`ok`/`insufficient_baseline`/`insufficient_data` 등), `alert`(참/거짓/평가 유보 시 null), `reason`, 규칙별 관측값·기준값·일치 여부인 `signals`, 관측 `requests`·`distinct_ids`가 들어간다. 기준 미설정·규칙 버전 변경·불완전한 관측은 정상으로 확정하지 않는다. 완전한 로그 구간임을 검증할 수 있는 워터마크가 없어 `alert=false`도 수집 반영 경로에서는 `insufficient_data`로 유보한다. 이 결과는 이상 징후이지 BOLA 판정이 아니다.
 
-구간 ID는 환경·서버가 정한 출처 ID·API·가명 사용자·시작 시각·구간 길이에서 정해진다. 로컬 파일 반영은 설정된 경로와 실제 파일 식별자로 출처를 구분해 같은 파일의 재반영 시 ID를 유지한다. 웹에서 붙여 넣은 로그는 신뢰할 수 있는 출처 연결이 없으므로 **내용이 같은 재반영만** 같은 출처로 취급한다. 내용을 고쳐 붙여 넣으면 별도 출처로 평가 유보되며 기존 기준·조치 상태를 이어받지 않는다. 새 입력으로 같은 출처의 결과가 바뀌면 `revised=true`로 표시하고 기존 조치 `state`를 유지한다. 운영 화면과 후속 분석기는 `GET /api/operations`의 `analyses`를 읽는다. DB에서 직접 읽을 때는 `analysis.payload.batch_id`를 `traffic.id`와 조인해 운영 출처만 선택한다(`ops/operations.py`의 `real_analyses`). 시험 출처는 운영 화면에서 제외된다. 분석용 저장 이벤트에는 원본 헤더·본문·쿼리나 인증 원문을 넣지 않는다. 검증된 수집 완료 신호와 조직 ML 연계는 별도 작업이다.
+구간 ID는 환경·서버가 정한 출처 ID·API·가명 사용자·시작 시각·구간 길이에서 정해진다. 로컬 파일 반영은 설정된 경로와 실제 파일 식별자로 출처를 구분해 같은 파일의 재반영 시 ID를 유지한다. 웹에서 붙여 넣은 로그는 신뢰할 수 있는 출처 연결이 없으므로 **내용이 같은 재반영만** 같은 출처로 취급한다. 내용을 고쳐 붙여 넣으면 별도 출처로 평가 유보되며 기존 기준·조치 상태를 이어받지 않는다. 새 입력으로 같은 출처의 결과가 바뀌면 `revised=true`로 표시하고 기존 조치 `state`를 유지한다. **이 레코드는 최신 상태만 보유한다.** 이전 `result`/digest의 불변 이력이나 기존 설명이 참조하던 평가 버전은 `revised`만으로 복원할 수 없다. 따라서 `analysis_id`만으로 연결한 예전 LLM 설명·조치를 현재 결과의 근거인 것처럼 제시해서는 안 되며, 평가 버전·설명 연결 정책은 #107 계약 담당자와 별도 합의가 필요하다. 운영 화면과 후속 분석기는 `GET /api/operations`의 `analyses`를 읽는다. DB에서 직접 읽을 때는 `analysis.payload.batch_id`를 `traffic.id`와 조인해 운영 출처만 선택한다(`ops/operations.py`의 `real_analyses`). 시험 출처는 운영 화면에서 제외된다. 분석용 저장 이벤트에는 원본 헤더·본문·쿼리나 인증 원문을 넣지 않는다. 검증된 수집 완료 신호와 조직 ML 연계는 별도 작업이다.
 
 ### 게이트웨이 자동 수집 (#117, #97 PR 기반)
 
@@ -456,7 +477,8 @@ python -m ap_eye.ops.local                          # 운영 화면: http://127.
 - 능동 검사는 admin만 설정 JSON 미리보기와 별도 승인 후 실행한다. #54의 공통 경계를 사용하며 운영 화면에서는 로컬 GET 최대 200회·60초로 제한한다. 인증값은 서버 프로세스의 `AP_EYE_TARGET_` 접두사 환경변수로만 전달한다. 기존 CLI 예제의 인증 환경변수 이름은 운영 화면용으로 변경해야 한다. 미리보기는 10분 유효하고 한 번만 실행할 수 있다. 페이지 조회·새로고침·이상 알림은 검사를 시작하지 않는다
 - 분석·검사 결과와 조치 상태, 입력 반영, 규칙 변경, 검사 시작·완료·실패를 DB와 감사 이력에 남긴다. 결과의 조치 상태는 analyst·admin이 변경한다. 대시보드 건수는 최근 50회 실행 기준이며 입력·실행이 없으면 미실행으로 표시한다
 - 대시보드의 API 트래픽 그래프는 설정한 실제 로그만 읽어 15초마다 갱신한다. 출처와 실제 여부를 확인해 반영한 로그로 전환할 수도 있다. 과거 출처 미확인 입력과 그 분석 결과는 삭제하지 않고 운영 집계에서 제외한다. 실제 입력이 없으면 트래픽 미연결로 표시한다. 시간별 요청량·4xx/5xx, API별 상위 10개 요청량과 구간별 수치를 보여준다. 비로그인 요청도 포함하며, 범위는 최근 관측 시각 기준 1/6/24시간 또는 읽은 로그 전체다. 최대 5000줄·2MB 범위이며 자료가 없는 구간은 0건으로 만들지 않는다. 그래프 조회는 DB 반영·분석·능동 검사를 실행하지 않는다
-- 운영 화면에는 실제 조직 ML 분석기·Akto·ARTEX·LLM이 연결되지 않았으며 미연결로 표시한다. 기존 합성 모의 분석기를 실제 분석기로 사용하지 않는다. 실환경 탐지율·오경보율은 미측정이다
+- LLM 상세 분석(#99): 트래픽 분석 결과 행의 `LLM 상세 분석` 버튼(analyst 이상)이 `POST /api/results/{id}/explain`을 호출한다. 서버가 저장된 평가 결과를 모델 연결부(`ap_eye.model.analyze_anomaly`)에 `analysis_id`와 함께 넘기고, 결과를 `ops_records(kind='explanation', id='explain-<분석 ID>')`에 저장한다. 같은 분석을 다시 요청하면 덮어쓴다. 화면은 상태(`ok`, `unavailable`, `error`, `skipped`)와 `error_code`를 그대로 보여주며, 모델이 꺼져 있어도 분석 결과와 검사는 영향받지 않는다. 설명은 BOLA 판정이 아니다. 자동 호출은 없고 사람이 누를 때만 모델에 요약값이 전달된다. 동시에 한 건만 실행한다(409)
+- 운영 화면에는 실제 조직 ML 분석기·Akto·ARTEX가 연결되지 않았으며 미연결로 표시한다. LLM은 위 수동 상세 분석만 연결됐다. 기존 합성 모의 분석기를 실제 분석기로 사용하지 않는다. 실환경 탐지율·오경보율은 미측정이다
 - FastAPI의 자동 문서(`/docs`, `/openapi.json`)는 로그인 없이 API 목록을 보여주므로 껐다
 - 127.0.0.1에서만 열고 HTTPS가 아니다. 다른 PC에서 접속하려면 TLS를 앞에 두는 일이 먼저다
 - 이전 프로젝트와 다른 점: 외부 CDN·폰트를 쓰지 않는다(데이터를 밖으로 보내지 않는 조직에서도 화면이 뜨게). Jinja2 서버 렌더링과 Tailwind는 아직 안 쓴다
