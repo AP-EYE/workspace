@@ -116,6 +116,11 @@ class SummaryScopeTest(unittest.TestCase):
         gap = {"signals": {"burst": {"matched": True, "observed": {"median_gap_seconds": 0.4},
                                      "limits": {"median_gap_low": 2.0}}}}
         self.assertIn("관측 0.4초, 기준 2초 → 관측이 기준보다 낮음, 기준의 약 1/5", render_prompt(build_summary(gap))[1])
+        small = {"signals": {"burst": {"matched": True, "observed": {"median_gap_seconds": 0.04, "requests": 1200},
+                                       "limits": {"median_gap_seconds": 2.0, "requests": 30}}}}
+        small_prompt = render_prompt(build_summary(small))[1]
+        self.assertIn("관측 0.04초, 기준 2초 → 관측이 기준보다 낮음, 기준의 약 1/50", small_prompt)  # "0초"로 줄이지 않는다
+        self.assertIn("관측 1200, 기준 30 → 관측이 기준보다 높음, 기준의 40배", small_prompt)
         unpaired = {"signals": {"r": {"matched": True, "observed": {"requests": 7}, "limits": {"other": 3}}}}
         self.assertIn("requests=7 (요청 수): 관측 7, 기준 없음", render_prompt(build_summary(unpaired))[1])
 
