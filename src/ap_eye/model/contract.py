@@ -99,6 +99,15 @@ METRIC_NAMES = {
     "fixed_min_status": "최소 상태 코드", "fixed_max_status": "최대 상태 코드",
 }
 RULE_NAMES = {"many_objects": "여러 객체 조회", "burst": "요청 급증", "denials": "거부 응답 증가"}
+#: 기본 규칙(`analyzers/rules.json`)이 뜻하는 상황. 모델이 지표를 거꾸로 해석하지 않게(예: 서로 다른 객체가
+#: 많은 것을 "중복 요청"으로) 규칙의 뜻을 한 줄로 준다. 규칙을 바꾸면 여기도 같이 고친다.
+RULE_MEANINGS = {
+    "many_objects": "한 요청자가 한 구간에서 서로 다른 객체를 평소보다 많이 조회함",
+    "burst": "요청 수가 평소보다 많고 요청 사이 간격이 평소보다 짧음",
+    "denials": "서로 다른 객체를 평소보다 많이 조회하면서 오류 응답 비율도 평소보다 높음",
+}
+#: 0~1 사이 비율 지표. 모델이 0.25를 "0.25%"로 쓰지 않게 퍼센트로 바꿔 준다.
+RATIO_METRICS = {"distinct_ratio", "error_ratio"}
 
 
 def _limit_metric(limit_name: str, observed: dict) -> str | None:
@@ -118,17 +127,27 @@ def _number(value: float) -> str:
     return f"{round(value, 1):g}"
 
 
+def _shown(metric: str, value: float) -> str:
+    """How a value is written for the model: ratios as percent, seconds with the unit."""
+    if metric in RATIO_METRICS:
+        return f"{_number(value * 100)}%"
+    if metric.endswith("_seconds"):
+        return f"{_number(value)}초"
+    return _number(value)
+
+
 def _comparison(observed: float, limit: float) -> str:
     """Compare in code so the model only has to phrase it; 2B models get ratios wrong (#137)."""
     if observed == limit:
-        return "기준과 같음"
+        return "관측이 기준과 같음"
     direction = "높음" if observed > limit else "낮음"
     if limit <= 0 or observed < 0:
-        return f"기준보다 {direction}"
+        # 기준이 0이면 배율이 없다. 적어 두지 않으면 모델이 "기준의 100배"처럼 지어냈다
+        return f"관측이 기준보다 {direction}, 기준이 0이라 배율 없음"
     ratio = observed / limit
     if ratio >= 1:
-        return f"기준보다 {direction}, 기준의 {_number(ratio)}배"
-    return f"기준보다 {direction}, 기준의 약 1/{_number(1 / ratio)}"
+        return f"관측이 기준보다 {direction}, 기준의 {_number(ratio)}배"
+    return f"관측이 기준보다 {direction}, 기준의 약 1/{_number(1 / ratio)}"
 
 
 def _describe(item: dict) -> list[str]:
@@ -140,25 +159,30 @@ def _describe(item: dict) -> list[str]:
             continue
         paired.add(metric)
         observed = item["observed"][metric]
-        lines.append(f"  - {metric}={observed} ({METRIC_NAMES.get(metric, metric)}), 기준 {limit}"
-                     f" → {_comparison(observed, limit)}")
+        lines.append(f"  - {metric}={observed} ({METRIC_NAMES.get(metric, metric)}): 관측 {_shown(metric, observed)},"
+                     f" 기준 {_shown(metric, limit)} → {_comparison(observed, limit)}")
     for metric, observed in item["observed"].items():
         if metric not in paired:
-            lines.append(f"  - {metric}={observed} ({METRIC_NAMES.get(metric, metric)}), 기준 없음")
+            lines.append(f"  - {metric}={observed} ({METRIC_NAMES.get(metric, metric)}):"
+                         f" 관측 {_shown(metric, observed)}, 기준 없음")
     return lines or ["  - 관측값과 기준값 없음"]
 
 
 def render_prompt(summary: dict) -> tuple[str, str]:
     """Turn the allowlisted summary into (system, user) text. Only summary values appear here.
 
-    Comparisons are computed from those same numbers, so nothing beyond the summary is added.
+    Comparisons, percents and rule meanings are derived from those same numbers and fixed rule
+    names, so nothing beyond the summary is added.
     """
     system = (
         "너는 API 트래픽 이상 징후를 한국어로 간단히 설명하는 보조자다. "
         "주어진 요약 수치(관측값과 기준값)만 근거로 왜 의심스러운지 설명한다. "
-        "비교 결과(높음·낮음, 몇 배)는 이미 계산해 주었으니 그대로 쓰고 직접 다시 계산하지 마라. "
-        "지표는 괄호 안에 준 뜻대로만 설명한다. "
-        "발동한 규칙마다 한 문장씩, 전체 2~4문장의 평문으로 쓴다. 마크다운 기호(**, #, `)와 목록 기호를 쓰지 마라. "
+        "비교 결과(높음·낮음, 몇 배)와 퍼센트는 이미 계산해 주었으니 그대로 쓰고 직접 다시 계산하지 마라. "
+        "지표와 규칙은 준 뜻대로만 설명한다. "
+        "발동한 규칙마다 한 문장씩 쓰고, 마지막에 종합 한 문장을 쓴다. 그 밖의 문장은 쓰지 마라. "
+        "배율이 없다고 한 지표에는 배율을 말하지 마라. "
+        "번호·제목·마크다운 기호(**, #, `)·목록 기호 없이 평문으로 쓴다. "
+        # 형식 예시 문장은 넣지 않는다. qwen2.5:3b가 예시와 지시문을 그대로 베꼈다 (#142 확인)
         "정상/보류/BOLA 같은 인가 판정을 내리지 말고, 수치에 없는 내용을 지어내지 마라."
     )
     lines = []
@@ -167,17 +191,19 @@ def render_prompt(summary: dict) -> tuple[str, str]:
     for item in summary["suspected_rules"]:
         rule = item["rule"]
         label = f"{RULE_NAMES[rule]}({rule})" if rule in RULE_NAMES else rule
-        lines.append(f"- 규칙 {label}")
+        meaning = f": {RULE_MEANINGS[rule]}" if rule in RULE_MEANINGS else ""
+        lines.append(f"- 규칙 {label}{meaning}")
         lines.extend(_describe(item))
     lines.append("위 수치가 왜 의심스러운지 설명해줘.")
     return system, "\n".join(lines)
 
 
-_MARKUP_LINE = re.compile(r"^\s*(?:#{1,6}\s+|[-*•]\s+)")
+# 줄 머리의 제목(#)·목록 기호(-, *, •)·번호("1. ")만 지운다. "1.0초"처럼 점 뒤에 공백이 없는 숫자는 남긴다.
+_MARKUP_LINE = re.compile(r"^\s*(?:#{1,6}\s+|[-*•]\s+|\d{1,2}\.\s+)")
 
 
 def clean_explanation(text: str) -> str:
-    """Drop markdown marks the screen would show literally (``**``, headings, bullets, backticks)."""
+    """Drop markdown marks the screen would show literally (``**``, headings, bullets, numbering, backticks)."""
     text = text.replace("**", "").replace("__", "").replace("`", "")
     return "\n".join(_MARKUP_LINE.sub("", line) for line in text.splitlines()).strip()
 

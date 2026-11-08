@@ -11,6 +11,7 @@ Run from ``src`` with Ollama running:
 
     python -m ap_eye.tests.check_explanations          # 3 runs per case
     python -m ap_eye.tests.check_explanations 5        # 5 runs per case
+    python -m ap_eye.tests.check_explanations 3 qwen2.5:3b   # another pulled model, same config
 
 The flags are hints for reading, not proof: a flagged word can be used correctly.
 """
@@ -45,7 +46,9 @@ CASES = [
 ]
 
 #: 전에 틀리게 쓴 표현. 맞게 쓰일 수도 있으니 읽어서 확인한다.
-WATCH_WORDS = ("절반", "두 배", "세 배", "네 배", "다섯 배", "지연", "응답 시간")
+WATCH_WORDS = ("절반", "두 배", "세 배", "네 배", "다섯 배", "지연", "응답 시간",
+               # 지시문·예시를 베낀 흔적 (#142에서 qwen2.5:3b가 베꼈다)
+               "N배", "규칙마다", "판정을 내리지", "지어내지")
 NUMBER = re.compile(r"\d+(?:\.\d+)?")
 
 
@@ -67,6 +70,8 @@ def flags(explanation: str, prompt: str) -> list[str]:
 def main() -> None:
     runs = int(sys.argv[1]) if len(sys.argv) > 1 else 3
     config = load_config()
+    if len(sys.argv) > 2:  # 모델만 바꾸고 나머지 설정(주소·토큰 한도 등)은 그대로 쓴다
+        config = {**config, "model": sys.argv[2]}
     print(f"model={config['model']} max_output_tokens={config.get('max_output_tokens')} runs={runs}")
     totals = {"runs": 0, "ok": 0, "flagged": 0}
     for case in CASES:

@@ -96,23 +96,28 @@ class SummaryScopeTest(unittest.TestCase):
                       "limits": {"requests": 5, "median_gap_seconds": 30.0}},
             "denials": {"matched": True, "observed": {"error_ratio": 0.25}, "limits": {"error_ratio": 0.0}}}}
         system, user = render_prompt(build_summary(screen))
-        self.assertIn("requests=20 (요청 수), 기준 5 → 기준보다 높음, 기준의 4배", user)
-        self.assertIn("median_gap_seconds=1.0 (요청 사이 간격의 중앙값, 초 단위), 기준 30.0 → 기준보다 낮음, 기준의 약 1/30",
-                      user)
-        self.assertIn("error_ratio=0.25 (오류 응답 비율), 기준 0.0 → 기준보다 높음\n", user)  # 기준 0이면 배율 없음
-        self.assertIn("요청 급증(burst)", user)
+        self.assertIn("requests=20 (요청 수): 관측 20, 기준 5 → 관측이 기준보다 높음, 기준의 4배", user)
+        self.assertIn("median_gap_seconds=1.0 (요청 사이 간격의 중앙값, 초 단위): 관측 1초, 기준 30초"
+                      " → 관측이 기준보다 낮음, 기준의 약 1/30", user)
+        # 비율은 퍼센트로 준다(0.25를 "0.25%"로 쓰지 않게). 기준 0이면 배율 없이 높음·낮음만
+        self.assertIn("error_ratio=0.25 (오류 응답 비율): 관측 25%, 기준 0% → 관측이 기준보다 높음,"
+                      " 기준이 0이라 배율 없음\n", user)
+        self.assertNotIn("N배", system)  # 형식 예시를 넣으면 qwen2.5:3b가 그대로 베꼈다
+        # 규칙의 뜻도 같이 준다(서로 다른 객체가 많은 것을 "중복 요청"으로 읽지 않게)
+        self.assertIn("요청 급증(burst): 요청 수가 평소보다 많고 요청 사이 간격이 평소보다 짧음", user)
         self.assertIn("직접 다시 계산하지 마라", system)
         self.assertIn("마크다운 기호", system)
+        self.assertIn("규칙마다 한 문장씩", system)
 
     def test_limit_names_are_paired_with_their_metric(self):
         # evaluate는 기준을 지표 이름으로 주지만 손으로 만든 입력은 기준 이름(distinct_ids_high 등)을 쓴다
         system, user = render_prompt(build_summary(ANOMALY))
-        self.assertIn("distinct_ids=20 (서로 다른 객체 수), 기준 6 → 기준보다 높음, 기준의 3.3배", user)
+        self.assertIn("distinct_ids=20 (서로 다른 객체 수): 관측 20, 기준 6 → 관측이 기준보다 높음, 기준의 3.3배", user)
         gap = {"signals": {"burst": {"matched": True, "observed": {"median_gap_seconds": 0.4},
                                      "limits": {"median_gap_low": 2.0}}}}
-        self.assertIn("기준 2.0 → 기준보다 낮음, 기준의 약 1/5", render_prompt(build_summary(gap))[1])
+        self.assertIn("관측 0.4초, 기준 2초 → 관측이 기준보다 낮음, 기준의 약 1/5", render_prompt(build_summary(gap))[1])
         unpaired = {"signals": {"r": {"matched": True, "observed": {"requests": 7}, "limits": {"other": 3}}}}
-        self.assertIn("requests=7 (요청 수), 기준 없음", render_prompt(build_summary(unpaired))[1])
+        self.assertIn("requests=7 (요청 수): 관측 7, 기준 없음", render_prompt(build_summary(unpaired))[1])
 
     def test_api_id_and_window_are_not_sent(self):
         # #107 계약·#95 완료조건: 요약값(관측값·기준값·사유)만 보낸다
@@ -175,7 +180,10 @@ class ConnectorResultTest(unittest.TestCase):
         text = "## 요약\n1. **규칙 'burst'**: `requests`가 기준의 4배입니다.\n- 오류 비율도 높습니다."
         result = analyze_anomaly(ANOMALY, backend=FakeBackend(text), config=CONFIG)
         self.assertEqual(result["explanation"],
-                         "요약\n1. 규칙 'burst': requests가 기준의 4배입니다.\n오류 비율도 높습니다.")
+                         "요약\n규칙 'burst': requests가 기준의 4배입니다.\n오류 비율도 높습니다.")
+        numbers = analyze_anomaly(ANOMALY, backend=FakeBackend("1.0초 간격입니다.\n2. 오류가 늘었습니다."),
+                                  config=CONFIG)["explanation"]
+        self.assertEqual(numbers, "1.0초 간격입니다.\n오류가 늘었습니다.")  # 값의 소수점은 남긴다
         self.assertIn("median_gap_seconds", analyze_anomaly(  # 지표 이름의 밑줄 하나는 남는다
             ANOMALY, backend=FakeBackend("median_gap_seconds가 짧습니다."), config=CONFIG)["explanation"])
         only_marks = analyze_anomaly(ANOMALY, backend=FakeBackend("** ``"), config=CONFIG)
