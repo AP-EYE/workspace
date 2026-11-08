@@ -11,12 +11,14 @@
 
 | 파일 | 역할 |
 |---|---|
-| `contract.py` | 전송 요약 구성(`build_summary`, 데이터 범위 강제), 프롬프트 렌더(`render_prompt`), 결과 형식(`make_result`), 설명·판정 분리(`separate_fields`). |
+| `contract.py` | 전송 요약 구성(`build_summary`, 데이터 범위 강제), 프롬프트 렌더(`render_prompt`), 설명의 마크다운 제거(`clean_explanation`), 결과 형식(`make_result`), 설명·판정 분리(`separate_fields`). |
 | `connector.py` | 설정 로드·검증(`load_config`), 백엔드 선택(`default_backend`), 이상 징후 분석(`analyze_anomaly`). 예외를 던지지 않고 `unavailable`/`error` 결과로 바꾼다. |
 | `backends/ollama.py` | 로컬 Ollama HTTP API 호출(`OllamaBackend`, stdlib `urllib`). 연결 실패·시간 초과는 `ModelUnavailable`로 올린다. |
 | `config.json` | 백엔드·모델·엔드포인트·타임아웃·전송 범위 설정. |
 
 흐름: **이상 징후 → `build_summary`(범위 강제) → `render_prompt` → 백엔드 `generate` → 결과(`explanation`/`status`)**. 백엔드는 주입 가능해서 테스트는 모델 없이 돈다.
+
+프롬프트는 요약 수치만 쓰되, 관측값과 기준값의 비교(높음·낮음, 몇 배)를 코드가 미리 계산하고 지표의 한글 뜻을 같이 준다. 소형 모델이 배율을 틀리게 계산하거나(1.0 대 30.0을 "절반") 요청 간격을 "응답 지연"으로 읽었기 때문이다(#142). 기준값이 0이면 배율 없이 높음·낮음만 준다. 모델 답의 `**`·`#`·`` ` ``·목록 기호는 `clean_explanation`이 지운다. 실제 모델 설명은 `../tests/check_explanations.py`로 확인한다.
 
 ## 왜 로컬 + Ollama (런타임 선택)
 

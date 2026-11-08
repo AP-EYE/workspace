@@ -88,6 +88,32 @@ class SummaryScopeTest(unittest.TestCase):
         self.assertIn("distinct_ids=20", user)
         self.assertNotIn("Bearer", user)
 
+    def test_prompt_gives_computed_comparisons_and_metric_meanings(self):
+        # #142: 소형 모델이 배율을 틀리게 계산하고(1.0 대 30.0을 "절반") 요청 간격을 "응답 지연"으로
+        # 읽었다. 비교는 코드가 계산하고 지표 뜻을 같이 준다.
+        screen = {"signals": {
+            "burst": {"matched": True, "observed": {"requests": 20, "median_gap_seconds": 1.0},
+                      "limits": {"requests": 5, "median_gap_seconds": 30.0}},
+            "denials": {"matched": True, "observed": {"error_ratio": 0.25}, "limits": {"error_ratio": 0.0}}}}
+        system, user = render_prompt(build_summary(screen))
+        self.assertIn("requests=20 (요청 수), 기준 5 → 기준보다 높음, 기준의 4배", user)
+        self.assertIn("median_gap_seconds=1.0 (요청 사이 간격의 중앙값, 초 단위), 기준 30.0 → 기준보다 낮음, 기준의 약 1/30",
+                      user)
+        self.assertIn("error_ratio=0.25 (오류 응답 비율), 기준 0.0 → 기준보다 높음\n", user)  # 기준 0이면 배율 없음
+        self.assertIn("요청 급증(burst)", user)
+        self.assertIn("직접 다시 계산하지 마라", system)
+        self.assertIn("마크다운 기호", system)
+
+    def test_limit_names_are_paired_with_their_metric(self):
+        # evaluate는 기준을 지표 이름으로 주지만 손으로 만든 입력은 기준 이름(distinct_ids_high 등)을 쓴다
+        system, user = render_prompt(build_summary(ANOMALY))
+        self.assertIn("distinct_ids=20 (서로 다른 객체 수), 기준 6 → 기준보다 높음, 기준의 3.3배", user)
+        gap = {"signals": {"burst": {"matched": True, "observed": {"median_gap_seconds": 0.4},
+                                     "limits": {"median_gap_low": 2.0}}}}
+        self.assertIn("기준 2.0 → 기준보다 낮음, 기준의 약 1/5", render_prompt(build_summary(gap))[1])
+        unpaired = {"signals": {"r": {"matched": True, "observed": {"requests": 7}, "limits": {"other": 3}}}}
+        self.assertIn("requests=7 (요청 수), 기준 없음", render_prompt(build_summary(unpaired))[1])
+
     def test_api_id_and_window_are_not_sent(self):
         # #107 계약·#95 완료조건: 요약값(관측값·기준값·사유)만 보낸다
         anomaly = {**ANOMALY, "api_id": "GET /api/records?token=secret", "actor": "user-7"}
@@ -143,6 +169,17 @@ class ConnectorResultTest(unittest.TestCase):
         result = analyze_anomaly(ANOMALY, backend=EmptyBackend(), config=CONFIG)
         self.assertEqual(result["status"], "error")
         self.assertIsNone(result["explanation"])
+
+    def test_markdown_marks_are_removed_from_the_explanation(self):
+        # #142: 화면은 설명을 평문으로 보여주므로 **·#·`·목록 기호가 그대로 보였다
+        text = "## 요약\n1. **규칙 'burst'**: `requests`가 기준의 4배입니다.\n- 오류 비율도 높습니다."
+        result = analyze_anomaly(ANOMALY, backend=FakeBackend(text), config=CONFIG)
+        self.assertEqual(result["explanation"],
+                         "요약\n1. 규칙 'burst': requests가 기준의 4배입니다.\n오류 비율도 높습니다.")
+        self.assertIn("median_gap_seconds", analyze_anomaly(  # 지표 이름의 밑줄 하나는 남는다
+            ANOMALY, backend=FakeBackend("median_gap_seconds가 짧습니다."), config=CONFIG)["explanation"])
+        only_marks = analyze_anomaly(ANOMALY, backend=FakeBackend("** ``"), config=CONFIG)
+        self.assertEqual((only_marks["status"], only_marks["error_code"]), ("error", "empty_response"))
 
     def test_factory_failure_does_not_raise(self):
         def factory(_config):
