@@ -11,12 +11,14 @@
 
 | 파일 | 역할 |
 |---|---|
-| `contract.py` | 전송 요약 구성(`build_summary`, 데이터 범위 강제), 프롬프트 렌더(`render_prompt`), 결과 형식(`make_result`), 설명·판정 분리(`separate_fields`). |
+| `contract.py` | 전송 요약 구성(`build_summary`, 데이터 범위 강제), 프롬프트 렌더(`render_prompt`), 설명의 마크다운 제거(`clean_explanation`), 결과 형식(`make_result`), 설명·판정 분리(`separate_fields`). |
 | `connector.py` | 설정 로드·검증(`load_config`), 백엔드 선택(`default_backend`), 이상 징후 분석(`analyze_anomaly`). 예외를 던지지 않고 `unavailable`/`error` 결과로 바꾼다. |
 | `backends/ollama.py` | 로컬 Ollama HTTP API 호출(`OllamaBackend`, stdlib `urllib`). 연결 실패·시간 초과는 `ModelUnavailable`로 올린다. |
 | `config.json` | 백엔드·모델·엔드포인트·타임아웃·전송 범위 설정. |
 
 흐름: **이상 징후 → `build_summary`(범위 강제) → `render_prompt` → 백엔드 `generate` → 결과(`explanation`/`status`)**. 백엔드는 주입 가능해서 테스트는 모델 없이 돈다.
+
+프롬프트는 요약 수치만 쓰되, 관측값과 기준값의 비교(높음·낮음, 몇 배)를 코드가 미리 계산하고 지표의 한글 뜻과 기본 규칙의 뜻을 같이 준다. 비율은 퍼센트로, 초 단위 지표는 "초"를 붙여 주고, 기준값이나 관측값이 0이거나 나눗셈이 넘치는 극단값이면 배율 없이 높음·낮음만 적는다. 소형 모델이 배율을 틀리게 계산하거나(1.0 대 30.0을 "절반") 요청 간격을 "응답 지연"으로 읽었기 때문이다(#142). 형식 예시 문장은 넣지 않는다(qwen2.5:3b가 그대로 베꼈다). 모델 답의 `**`·`#`·`` ` ``·목록 기호·줄 머리 번호는 `clean_explanation`이 지운다. 규칙을 바꾸면 `contract.py`의 `RULE_MEANINGS`도 같이 고친다. 실제 모델 설명은 `../tests/check_explanations.py`로 확인하고, 전후 비교는 [`../../../docs/model-local-setup.md`](../../../docs/model-local-setup.md)의 "설명 보완"에 있다.
 
 ## 왜 로컬 + Ollama (런타임 선택)
 
