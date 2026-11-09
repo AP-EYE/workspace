@@ -7,6 +7,8 @@ from ap_eye.inventory.store import connect
 from ap_eye.ops.server import create_app
 from ap_eye.tests.test_inventory_store import DSN, database_up
 from ap_eye.tests import test_ops
+from ap_eye.tests.legacy_rules import legacy_rules
+from unittest.mock import patch
 import unittest
 
 
@@ -18,7 +20,11 @@ def line(at, record_id):
 
 @unittest.skipUnless(database_up(), 'separate PostgreSQL test database required')
 class AutomaticIngestTests(unittest.TestCase):
-    setUp = test_ops.OpsServerTests.setUp
+    def setUp(self):
+        self._legacy_defaults = patch('ap_eye.ops.operations.load_rules', legacy_rules)
+        self._legacy_defaults.start()
+        self.addCleanup(self._legacy_defaults.stop)
+        test_ops.OpsServerTests.setUp(self)
     client = test_ops.OpsServerTests.client
     login = test_ops.OpsServerTests.login
     def test_incremental_ingest_survives_restart_and_partial_line(self):

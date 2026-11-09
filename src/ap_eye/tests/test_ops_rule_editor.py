@@ -3,7 +3,8 @@ import subprocess
 import unittest
 from copy import deepcopy
 from pathlib import Path
-from ap_eye.analyzers.rule_config import load_rules, validate_rules
+from ap_eye.analyzers.rule_config import validate_rules
+from ap_eye.tests.legacy_rules import legacy_rules as load_rules
 
 
 class RuleEditorUiTests(unittest.TestCase):

@@ -240,6 +240,12 @@ def aggregate_window(events: list[dict], api_id: str, actor: str, start: str,
                        for name, spec in rules_config["event_variables"].items()})
     return window
 
+def observed_variables(window: dict, config: dict) -> dict:
+    """Expose observed metrics with their individual horizons, not alert decisions."""
+    return {name: {'value': window[name],
+                   'window_seconds': spec.get('window_seconds', config['window_seconds'])}
+            for name, spec in config['event_variables'].items()}
+
 
 def _quantile(values: list[float], fraction: float) -> float:
     ordered = sorted(values)
@@ -384,4 +390,5 @@ def run_replay(events: list[dict], *, api_id: str, actor: str, normal_starts: li
     observed = aggregate_window(events, api_id, actor, observed_start, duration_seconds, config=rules_config)
     return {**evaluate(observed, profile),
             "normal_request_counts": [window["requests"] for window in normal],
-            "observed": {"requests": observed["requests"], "distinct_ids": observed["distinct_ids"]}}
+            "observed": {"requests": observed["requests"], "distinct_ids": observed["distinct_ids"]},
+            "observed_variables": observed_variables(observed, rules_config)}

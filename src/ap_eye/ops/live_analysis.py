@@ -14,7 +14,7 @@ from datetime import datetime, timedelta, timezone
 
 from psycopg.types.json import Jsonb
 
-from ap_eye.analyzers.behavior_rules import aggregate_window, calibrate, evaluate
+from ap_eye.analyzers.behavior_rules import aggregate_window, calibrate, evaluate, observed_variables
 from ap_eye.analyzers.contract import build_event_input, validate_input
 from ap_eye.analyzers.rule_config import rule_info, validate_rules
 
@@ -153,6 +153,7 @@ def evaluate_import(conn, batch_id: str, batch: dict, username: str, default_rul
             if not baseline or stale_baseline:
                 result = {**result, 'normal_request_counts': [],
                           'observed': {'requests': observed['requests'], 'distinct_ids': observed['distinct_ids']}}
+            result['observed_variables'] = observed_variables(observed, config)
             used = [event for event in scoped if _utc(start) <= _utc(event['timestamp']) <
                     _utc(start) + timedelta(seconds=seconds)]
             # One review record per source/window. New evidence revises the same record,

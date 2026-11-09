@@ -1,5 +1,6 @@
 """Event-rule default analyzer and pipeline input tests."""
 import unittest
+from unittest.mock import patch
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -7,6 +8,7 @@ from tempfile import TemporaryDirectory
 from ap_eye.analyzers import DEFAULT_ANALYZER, build_event_input, run_analyzer
 from ap_eye.pipeline import analyze_behavior, write_report
 from ap_eye.tests.test_behavior_rules import API
+from ap_eye.tests.legacy_rules import legacy_rules
 
 
 def event_batch(observed_count=20):
@@ -26,6 +28,11 @@ def event_batch(observed_count=20):
 
 
 class EventAnalyzerTests(unittest.TestCase):
+    def setUp(self):
+        self._legacy_defaults = patch('ap_eye.analyzers.behavior_rules.load_rules', legacy_rules)
+        self._legacy_defaults.start()
+        self.addCleanup(self._legacy_defaults.stop)
+
     def test_pipeline_traffic_stage_selects_rule_baseline_for_event_input(self):
         anomaly, results = analyze_behavior(event_batch())
         self.assertEqual(results[0]["analyzer"], "baseline-rules")

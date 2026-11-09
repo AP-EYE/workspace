@@ -9,11 +9,12 @@ from ap_eye.analyzers.rule_config import load_rules, rule_info, validate_rules
 from ap_eye.analyzers.behavior_rules import aggregate_window, calibrate, evaluate, run_replay
 from ap_eye.tests.test_default_analyzer import event_batch
 from ap_eye.tests.test_behavior_rules import API, START, normal_windows
+from ap_eye.tests.legacy_rules import legacy_rules
 
 
 class RuleConfigTests(unittest.TestCase):
     def test_rule_evidence_retains_its_own_comparisons_and_quantiles(self):
-        config = deepcopy(load_rules())
+        config = deepcopy(legacy_rules())
         config['rules']['many_objects']['all'].append(
             {'metric': 'requests', 'op': 'gte', 'value': 10})
         snapshot = rule_info(config)
@@ -32,7 +33,7 @@ class RuleConfigTests(unittest.TestCase):
         for op, value, expected in (("lt", 20, False), ("lte", 20, True),
                                     ("eq", 20, True), ("gte", 20, True), ("gt", 20, False)):
             with self.subTest(op=op, value=value):
-                config = deepcopy(load_rules())
+                config = deepcopy(legacy_rules())
                 for rule in config["rules"].values():
                     rule["enabled"] = False
                 config["rules"]["fixed"] = {"enabled": True, "alert": True,
@@ -51,13 +52,13 @@ class RuleConfigTests(unittest.TestCase):
                           {"metric": "requests", "op": "eq", "value": 1, "limit": "requests_high"},
                           {"metric": "requests", "op": "ne", "value": 1}):
             with self.subTest(condition=condition):
-                config = deepcopy(load_rules())
+                config = deepcopy(legacy_rules())
                 config["rules"]["many_objects"]["all"] = [condition]
                 with self.assertRaises(ValueError):
                     validate_rules(config)
 
     def test_fixed_object_id_condition_defers_when_ids_are_missing(self):
-        config = deepcopy(load_rules())
+        config = deepcopy(legacy_rules())
         config['rules']['many_objects']['all'] = [
             {'metric': 'distinct_ids', 'op': 'gte', 'value': 1}]
         batch = event_batch()
@@ -70,18 +71,18 @@ class RuleConfigTests(unittest.TestCase):
     def test_custom_variables_cannot_overwrite_window_identity_or_id_completeness(self):
         for name in ("identified_requests", "api_id", "actor", "start", "end", "duration_seconds"):
             with self.subTest(name=name, kind="event"):
-                config = deepcopy(load_rules())
+                config = deepcopy(legacy_rules())
                 config["event_variables"][name] = {"aggregate": "count"}
                 with self.assertRaises(ValueError):
                     validate_rules(config)
             with self.subTest(name=name, kind="derived"):
-                config = deepcopy(load_rules())
+                config = deepcopy(legacy_rules())
                 config["derived_metrics"][name] = {"const": 1}
                 with self.assertRaises(ValueError):
                     validate_rules(config)
 
     def test_json_file_can_define_event_variable_derived_variable_and_rule(self):
-        config = deepcopy(load_rules())
+        config = deepcopy(legacy_rules())
         for rule in config["rules"].values():
             rule["enabled"] = False
         config["event_variables"]["not_found_count"] = {
@@ -102,18 +103,18 @@ class RuleConfigTests(unittest.TestCase):
         self.assertEqual(result["signals"]["frequent_404"]["observed"]["not_found_rate"], .25)
 
     def test_json_cannot_expose_headers_or_execute_unknown_rule_operator(self):
-        config = deepcopy(load_rules())
+        config = deepcopy(legacy_rules())
         config["event_variables"]["leak"] = {"aggregate": "distinct", "field": "authorization"}
         with self.assertRaises(ValueError):
             validate_rules(config)
-        config = deepcopy(load_rules())
+        config = deepcopy(legacy_rules())
         config["rules"]["bad"] = {"enabled": True, "alert": True,
             "when": {"op": "eval", "args": [{"metric": "requests"}, {"const": 1}]}}
         with self.assertRaises(ValueError):
             validate_rules(config)
 
     def test_status_only_rule_does_not_require_record_ids_or_two_requests(self):
-        config = deepcopy(load_rules())
+        config = deepcopy(legacy_rules())
         for rule in config["rules"].values():
             rule["enabled"] = False
         config["event_variables"]["denied"] = {
@@ -131,7 +132,7 @@ class RuleConfigTests(unittest.TestCase):
         self.assertEqual(result["signals"]["single_denial"]["observed"]["denied"], 1)
 
     def test_missing_observed_ids_cannot_turn_custom_object_rule_into_normal(self):
-        config = deepcopy(load_rules())
+        config = deepcopy(legacy_rules())
         for rule in config["rules"].values():
             rule["enabled"] = False
         config["event_variables"]["unique_objects"] = {"aggregate": "distinct", "field": "record_id"}
@@ -155,7 +156,7 @@ class RuleConfigTests(unittest.TestCase):
     def test_missing_ids_cannot_make_non_null_count_look_clean(self):
         for derived in (False, True):
             with self.subTest(derived=derived):
-                config = deepcopy(load_rules())
+                config = deepcopy(legacy_rules())
                 for rule in config["rules"].values():
                     rule["enabled"] = False
                 config["event_variables"]["identified"] = {
@@ -180,7 +181,7 @@ class RuleConfigTests(unittest.TestCase):
                 self.assertEqual((incomplete["status"], incomplete["alert"]), ("insufficient_data", None))
 
     def test_rule_json_can_compare_arithmetic_expressions_with_boolean_logic(self):
-        config = deepcopy(load_rules())
+        config = deepcopy(legacy_rules())
         config["rules"]["slow_repeat"] = {
             "enabled": True, "alert": True,
             "when": {"op": "and", "args": [
@@ -211,7 +212,7 @@ class RuleConfigTests(unittest.TestCase):
             ("and", {"op": "lt", "args": [{"metric": "requests"}, {"const": 1}]}, False),
         ):
             with self.subTest(op=op):
-                config = deepcopy(load_rules())
+                config = deepcopy(legacy_rules())
                 for rule in config["rules"].values():
                     rule["enabled"] = False
                 config["rules"]["decisive"] = {"enabled": True, "alert": True,
@@ -223,7 +224,7 @@ class RuleConfigTests(unittest.TestCase):
                 self.assertIs(result["alert"], expected)
 
     def test_decisive_branch_skips_undefined_derived_metric(self):
-        config = deepcopy(load_rules())
+        config = deepcopy(legacy_rules())
         for rule in config["rules"].values():
             rule["enabled"] = False
         config["derived_metrics"]["undefined"] = {"op": "div", "args": [
@@ -247,7 +248,7 @@ class RuleConfigTests(unittest.TestCase):
         for kind in ('flat', 'when'):
             for error_first in (False, True):
                 with self.subTest(kind=kind, error_first=error_first):
-                    config = deepcopy(load_rules())
+                    config = deepcopy(legacy_rules())
                     for rule in config['rules'].values():
                         rule['enabled'] = False
                     error_rule = {'enabled': True, 'alert': True,
@@ -266,7 +267,7 @@ class RuleConfigTests(unittest.TestCase):
                     self.assertIsNone(result['signals']['gap_needed']['matched'])
 
     def test_decisive_branch_does_not_require_missing_gap(self):
-        config = deepcopy(load_rules())
+        config = deepcopy(legacy_rules())
         for rule in config["rules"].values():
             rule["enabled"] = False
         config["rules"]["any_request"] = {"enabled": True, "alert": True,
@@ -281,7 +282,7 @@ class RuleConfigTests(unittest.TestCase):
         self.assertEqual(result["signals"]["any_request"]["observed"], {"requests": 1})
 
     def test_decisive_status_branch_alerts_even_if_skipped_id_branch_lacks_ids(self):
-        config = deepcopy(load_rules())
+        config = deepcopy(legacy_rules())
         for rule in config["rules"].values():
             rule["enabled"] = False
         config["event_variables"]["unique_objects"] = {"aggregate": "distinct", "field": "record_id"}
@@ -308,7 +309,7 @@ class RuleConfigTests(unittest.TestCase):
             ("and", {"op": "lt", "args": [{"metric": "requests"}, {"const": 1}]}, False),
         ):
             with self.subTest(op=op):
-                config = deepcopy(load_rules())
+                config = deepcopy(legacy_rules())
                 for rule in config["rules"].values():
                     rule["enabled"] = False
                 config["event_variables"]["unique_objects"] = {
@@ -325,7 +326,7 @@ class RuleConfigTests(unittest.TestCase):
                                  {"not_found": 1} if op == "or" else {"requests": 1})
 
     def test_undefined_first_branch_without_decisive_later_branch_still_defers(self):
-        config = deepcopy(load_rules())
+        config = deepcopy(legacy_rules())
         for rule in config["rules"].values():
             rule["enabled"] = False
         config["event_variables"]["unique_objects"] = {"aggregate": "distinct", "field": "record_id"}
@@ -341,7 +342,7 @@ class RuleConfigTests(unittest.TestCase):
         self.assertEqual((result["status"], result["alert"]), ("insufficient_data", None))
 
     def test_skipped_limit_branch_does_not_recompute_limit_metric_in_observation(self):
-        config = deepcopy(load_rules())
+        config = deepcopy(legacy_rules())
         for rule in config["rules"].values():
             rule["enabled"] = False
         config["derived_metrics"]["repeat_factor"] = {"op": "div", "args": [
@@ -359,7 +360,7 @@ class RuleConfigTests(unittest.TestCase):
         self.assertEqual((result["status"], result["alert"]), ("ok", True))
 
     def test_normalized_event_fields_can_define_numeric_window_variables(self):
-        config = deepcopy(load_rules())
+        config = deepcopy(legacy_rules())
         config["event_variables"] = {
             "unique_apis": {"aggregate": "distinct", "field": "api_id"},
             "unique_actors": {"aggregate": "distinct", "field": "actor"},
@@ -382,8 +383,8 @@ class RuleConfigTests(unittest.TestCase):
         self.assertTrue(result["signals"]["not_found"]["matched"])
         self.assertEqual(result["signals"]["not_found"]["observed"]["not_found_count"], 5)
 
-    def test_loads_default_rule_definitions_from_json(self):
-        config = load_rules()
+    def test_loads_legacy_rule_definitions_from_json(self):
+        config = legacy_rules()
         self.assertEqual(config["version"], 1)
         self.assertEqual(config["window_seconds"], 300)
         self.assertEqual(config["min_normal_windows"], 8)
@@ -393,7 +394,7 @@ class RuleConfigTests(unittest.TestCase):
         self.assertFalse(config["rules"]["burst"]["alert"])
 
     def test_named_count_variable_accepts_bounded_lookback_and_legacy_shape(self):
-        config = deepcopy(load_rules())
+        config = deepcopy(legacy_rules())
         config['event_variables']['last_five_minutes'] = {'aggregate': 'count', 'window_seconds': 300}
         config['event_variables']['legacy_count'] = {'aggregate': 'count'}
         self.assertEqual(validate_rules(config), config)
@@ -404,7 +405,7 @@ class RuleConfigTests(unittest.TestCase):
                     validate_rules(config)
 
     def test_lookback_variable_cannot_be_calibrated_from_overlapping_normal_windows(self):
-        config = deepcopy(load_rules())
+        config = deepcopy(legacy_rules())
         config['event_variables']['last_ten_minutes'] = {'aggregate': 'count', 'window_seconds': 600}
         config['limits']['recent_high'] = {'metric': 'last_ten_minutes', 'quantile': .95}
         with self.assertRaisesRegex(ValueError, 'variable window'):
@@ -416,25 +417,49 @@ class RuleConfigTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'variable window'):
             validate_rules(config)
 
+    def test_five_minute_observation_can_be_default_without_an_alert_threshold(self):
+        config = deepcopy(legacy_rules())
+        config['event_variables'] = {'recent_requests': {'aggregate': 'count', 'window_seconds': 300}}
+        config['limits'] = {}
+        config['rules'] = {}
+        self.assertEqual(validate_rules(config), config)
+        events = [{'api_id': 'api', 'actor': 'alice', 'timestamp': '2026-01-01T00:04:00+00:00',
+                   'status': 200, 'record_id': '1'}]
+        observed = aggregate_window(events, 'api', 'alice', '2026-01-01T00:00:00+00:00', config=config)
+        self.assertEqual(observed['recent_requests'], 1)
+        result = run_replay(events, api_id='api', actor='alice', normal_starts=[],
+                            observed_start='2026-01-01T00:00:00+00:00', config=config)
+        self.assertEqual((result['status'], result['alert']), ('disabled', None))
+        self.assertEqual(result['observed_variables'],
+                         {'recent_requests': {'value': 1, 'window_seconds': 300}})
+
+    def test_shipped_defaults_observe_five_minutes_without_inventing_an_alert_threshold(self):
+        config = load_rules()
+        self.assertEqual(config['window_seconds'], 300)
+        self.assertEqual(config['event_variables']['recent_requests'],
+                         {'aggregate': 'count', 'window_seconds': 300})
+        self.assertEqual(config['event_variables']['recent_errors']['window_seconds'], 300)
+        self.assertEqual((config['limits'], config['rules']), ({}, {}))
+
     def test_rejects_untrusted_expressions_and_unknown_metrics(self):
         for change in ({"op": "eval"}, {"metric": "__class__"}, {"metric": []}):
-            config = deepcopy(load_rules())
+            config = deepcopy(legacy_rules())
             config["rules"]["many_objects"]["all"][0].update(change)
             with self.subTest(change=change), self.assertRaises(ValueError):
                 validate_rules(config)
 
     def test_rejects_incorrect_types_and_mismatched_limits(self):
-        config = deepcopy(load_rules())
+        config = deepcopy(legacy_rules())
         config["min_normal_windows"] = True
         with self.assertRaises(ValueError):
             validate_rules(config)
-        config = deepcopy(load_rules())
+        config = deepcopy(legacy_rules())
         config["rules"]["many_objects"]["all"][0]["limit"] = "requests_high"
         with self.assertRaises(ValueError):
             validate_rules(config)
 
     def test_reload_picks_up_json_edits(self):
-        config = load_rules()
+        config = legacy_rules()
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "rules.json"
             path.write_text(json.dumps(config), encoding="utf-8")
@@ -447,9 +472,9 @@ class RuleConfigTests(unittest.TestCase):
         current = {**normal_windows()[0], "start": START, "end": "2026-10-01T00:05:00+00:00",
                    "requests": 20, "identified_requests": 20, "distinct_ids": 1,
                    "distinct_ratio": .05, "median_gap_seconds": 1}
-        base = calibrate(normal_windows(), api_id=API, actor="alice")
+        base = calibrate(normal_windows(), api_id=API, actor="alice", config=legacy_rules())
         self.assertFalse(evaluate(current, base)["alert"])
-        config = deepcopy(load_rules())
+        config = deepcopy(legacy_rules())
         config["rules"]["many_objects"]["all"] = [
             {"metric": "requests", "op": "gt", "limit": "requests_high"}]
         changed = calibrate(normal_windows(), api_id=API, actor="alice", config=config)
@@ -460,7 +485,7 @@ class RuleConfigTests(unittest.TestCase):
         self.assertIsNone(evaluate(current, disabled)["alert"])
 
     def test_json_minimum_and_quantile_change_calibration(self):
-        config = deepcopy(load_rules())
+        config = deepcopy(legacy_rules())
         config["min_normal_windows"] = 2
         config["limits"]["distinct_ids_high"]["quantile"] = .5
         profile = calibrate(normal_windows()[:2], api_id=API, actor="alice", config=config)
@@ -469,7 +494,7 @@ class RuleConfigTests(unittest.TestCase):
         self.assertEqual(profile["limits"]["distinct_ids_high"], 1)
 
     def test_new_json_rule_and_limit_work_without_new_python_code(self):
-        config = deepcopy(load_rules())
+        config = deepcopy(legacy_rules())
         config["limits"]["requests_mid"] = {"metric": "requests", "quantile": .5}
         config["rules"]["fast_denied"] = {
             "enabled": True, "alert": True, "all": [
@@ -488,7 +513,7 @@ class RuleConfigTests(unittest.TestCase):
         self.assertTrue(result["alert"])
 
     def test_json_derived_metric_can_drive_a_new_rule(self):
-        config = deepcopy(load_rules())
+        config = deepcopy(legacy_rules())
         config["derived_metrics"] = {
             "requests_per_object": {"op": "div", "args": [
                 {"metric": "requests"}, {"metric": "distinct_ids"}]}}
@@ -510,14 +535,14 @@ class RuleConfigTests(unittest.TestCase):
         self.assertEqual(result["signals"]["dense_reads"]["observed"]["requests_per_object"], 20)
 
     def test_invalid_arithmetic_operator_is_rejected_as_config_error(self):
-        config = deepcopy(load_rules())
+        config = deepcopy(legacy_rules())
         config["derived_metrics"]["bad"] = {"op": [], "args": [
             {"metric": "requests"}, {"metric": "distinct_ids"}]}
         with self.assertRaises(ValueError):
             validate_rules(config)
 
     def test_chained_derived_metrics_and_constants(self):
-        config = deepcopy(load_rules())
+        config = deepcopy(legacy_rules())
         config["derived_metrics"] = {
             "per_object": {"op": "div", "args": [
                 {"metric": "requests"}, {"metric": "distinct_ids"}]},
@@ -533,13 +558,13 @@ class RuleConfigTests(unittest.TestCase):
         self.assertEqual(evaluate(current, profile)["signals"]["adjusted_load"]["observed"]["adjusted"], 22)
 
     def test_derived_metric_cycles_are_rejected(self):
-        config = deepcopy(load_rules())
+        config = deepcopy(legacy_rules())
         config["derived_metrics"] = {"first": {"metric": "second"}, "second": {"metric": "first"}}
         with self.assertRaises(ValueError):
             validate_rules(config)
 
     def test_division_by_zero_does_not_hide_an_independent_alert(self):
-        config = deepcopy(load_rules())
+        config = deepcopy(legacy_rules())
         config["derived_metrics"]["repeat_factor"] = {"op": "div", "args": [
             {"metric": "requests"}, {"op": "sub", "args": [
                 {"metric": "requests"}, {"metric": "distinct_ids"}]}]}
@@ -556,7 +581,7 @@ class RuleConfigTests(unittest.TestCase):
         self.assertIs(result["signals"]["many_objects"]["matched"], True)
 
     def test_undefined_normal_metric_defers_calibration(self):
-        config = deepcopy(load_rules())
+        config = deepcopy(legacy_rules())
         config["derived_metrics"]["repeat_factor"] = {"op": "div", "args": [
             {"metric": "requests"}, {"op": "sub", "args": [
                 {"metric": "requests"}, {"metric": "distinct_ids"}]}]}

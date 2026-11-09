@@ -12,8 +12,10 @@ from unittest.mock import patch
 from ap_eye.inventory.store import connect
 from ap_eye.ops import auth
 from ap_eye.ops.server import create_app
+from ap_eye.analyzers.rule_config import load_rules
 from ap_eye.tests.test_inventory_store import DSN, database_up
 from ap_eye.tests import test_ops
+from ap_eye.tests.legacy_rules import legacy_rules
 from ap_eye.tests.test_default_analyzer import event_batch
 from ap_eye.tests.test_configured_scan import configuration
 
@@ -37,7 +39,11 @@ def gateway_log():
 
 @unittest.skipUnless(database_up(), "separate PostgreSQL test database required")
 class OpsIntegrationTests(unittest.TestCase):
-    setUp = test_ops.OpsServerTests.setUp
+    def setUp(self):
+        self._legacy_defaults = patch('ap_eye.ops.operations.load_rules', legacy_rules)
+        self._legacy_defaults.start()
+        self.addCleanup(self._legacy_defaults.stop)
+        test_ops.OpsServerTests.setUp(self)
     client = test_ops.OpsServerTests.client
     login = test_ops.OpsServerTests.login
 
@@ -51,6 +57,25 @@ class OpsIntegrationTests(unittest.TestCase):
         payload = {**{k: batch[k] for k in ('api_id','normal_starts','observed_start')},
                    "actor": data['groups'][0]['actor'], "config": data['rules']}
         return client, payload
+
+    def test_shipped_five_minute_variables_are_recorded_without_alert_or_baseline(self):
+        # An isolated test DB: neither the legacy fixture nor a saved revision is used.
+        with patch('ap_eye.ops.operations.load_rules', load_rules):
+            admin = self.login('root')
+            overview = admin.get('/api/operations').json()
+            self.assertEqual(overview['rules_revision'], None)
+            self.assertEqual(overview['rules']['rules'], {})
+            self.assertEqual(admin.post('/api/inputs/spec', json={'text': json.dumps(SPEC)}).status_code, 200)
+            imported = admin.post('/api/inputs/gateway', json=real_gateway_body(gateway_log()))
+            self.assertEqual(imported.status_code, 200, imported.text)
+            rows = [row['payload'] for row in admin.get('/api/operations').json()['analyses']
+                    if row['payload'].get('batch_id') == imported.json()['id']]
+        self.assertEqual(len(rows), 1)
+        result = rows[0]['result']
+        self.assertEqual((result['status'], result['alert'], result['signals']), ('disabled', None, {}))
+        self.assertEqual(result['observed_variables'], {
+            'recent_requests': {'value': 20, 'window_seconds': 300},
+            'recent_errors': {'value': 5, 'window_seconds': 300}})
 
     def test_import_applies_named_window_threshold_without_saved_baseline(self):
         admin, replay = self.prepare()
@@ -125,7 +150,7 @@ class OpsIntegrationTests(unittest.TestCase):
         self.assertEqual(self.login('ana').post(route, json=body).status_code, 403)
         self.assertEqual(admin.post(route, json={'config': changed}).status_code, 422)
         invalid = deepcopy(changed)
-        invalid['rules'] = {}
+        invalid['rules']['burst']['all'][0]['op'] = 'invalid-operator'
         self.assertEqual(admin.post(route, json={**body, 'config': invalid}).status_code, 400)
         self.assertIsNone(admin.get('/api/operations').json()['rules_revision'])
 

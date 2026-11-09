@@ -7,13 +7,13 @@ import json
 import re
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
-from ap_eye.analyzers.rule_config import validate_rules
+from ap_eye.analyzers.rule_config import load_rules, validate_rules
 from ap_eye.analyzers.behavior_rules import run_replay
 from ap_eye.tests.test_default_analyzer import event_batch
 from ap_eye.tests.test_behavior_rules import API
 
 SRC = Path(__file__).resolve().parents[2]
-RULES = json.loads((SRC / 'ap_eye/analyzers/rules.json').read_text(encoding='utf-8'))
+RULES = json.loads((SRC / 'ap_eye/tests/fixtures/legacy_rules.json').read_text(encoding='utf-8'))
 JS = SRC / 'ap_eye/ops/web/operations.js'
 CSS = SRC / 'ap_eye/ops/web/app.css'
 
@@ -367,6 +367,15 @@ with sync_playwright() as playwright:
     assert configured['rules']['recent_burst']['all'][0] == {'metric': 'recent_reads', 'op': 'gt', 'value': 10}
     timed.set_viewport_size({'width': 390, 'height': 844})
     assert timed.evaluate('document.documentElement.scrollWidth <= window.innerWidth + 1'), 'timed variable mobile overflow'
+    timed.evaluate('''(rules) => {
+      const data = {rules, rules_revision:null, groups:[]};
+      document.querySelector('#page').innerHTML = opsReplayForm({role:'admin'}, data, true);
+      opsBindReplay(data, true);
+    }''', load_rules())
+    expect(timed.locator('#ops-rule-list .rule-row')).to_have_count(0)
+    expect(timed.locator('#ops-variable-list')).to_contain_text('recent_requests')
+    expect(timed.locator('#ops-variable-list')).to_contain_text('최근 5분')
+    expect(timed.locator('#ops-save-rules')).to_be_enabled()
     assert not timed_errors, timed_errors
     browser.close()
 print('browser rule editor passed')

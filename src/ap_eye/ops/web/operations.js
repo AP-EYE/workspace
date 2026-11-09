@@ -10,7 +10,7 @@ async function opsPost(url, body) {
 const opsJson = (value) => `<pre class="ops-json">${safe(JSON.stringify(value, null, 2))}</pre>`;
 const opsTime = (record) => record ? kst(record.at) : '미입력';
 const opsState = { open: '미검토', reviewing: '검토 중', resolved: '조치 완료' };
-const opsStatus = { ok: '평가 완료', insufficient_baseline: '정상 기준 부족', insufficient_data: '자료 부족', disabled: '규칙 비활성화', completed: '검사 완료', failed: '검사 실패', running: '검사 중' };
+const opsStatus = { ok: '평가 완료', insufficient_baseline: '정상 기준 부족', insufficient_data: '자료 부족', disabled: '알림 기준 없음 · 관측 전용', completed: '검사 완료', failed: '검사 실패', running: '검사 중' };
 const opsAnalysisOrigin = { manual_replay: '수동 재생 검증', import_window: '수집 반영 시 평가', auto_window: '자동 수집 평가' };
 
 function trafficChartPanel() {
@@ -92,11 +92,13 @@ function opsEvidenceValue(metric, value) {
   return `${value}${unit}`;
 }
 function opsAnalysisEvidence(result, ruleInfo = {}, historicalLimits = {}) {
+  const observed = Object.entries(result?.observed_variables || {}).map(([name, entry]) =>
+    `<div class="variable-row"><strong>${safe(name)}</strong><span>최근 ${safe(entry.window_seconds)}초 · ${entry.value === null ? '자료 부족' : '관측값 ' + safe(entry.value)}</span></div>`).join('');
   const signals = result?.signals || {};
   const ids = [...new Set([...Object.keys(ruleInfo).filter((id) => ruleInfo[id]?.enabled),
     ...Object.keys(signals).filter((id) => ruleInfo[id]?.enabled !== false)])];
-  if (!ids.length) return '<p class="hint">평가 당시 규칙 정보나 규칙별 판정이 기록되지 않았습니다.</p>';
-  return ids.map((id) => {
+  if (!ids.length) return observed || '<p class="hint">평가 당시 규칙 정보나 규칙별 판정이 기록되지 않았습니다.</p>';
+  return observed + ids.map((id) => {
     const info = ruleInfo[id] || {};
     const name = info.name || info.description || (Object.hasOwn(ruleInfo, id) ? opsRuleNames[id] : null) || '이름 기록 없음';
     const signal = signals[id];
@@ -175,7 +177,7 @@ function opsResults(rows, kind, user, ruleHistory = [], explanations = {}) {
   return rows.map((row) => {
     const data = row.payload;
     const result = data.result;
-    const title = kind === 'analysis' ? `${result?.api_id || ''} · ${result?.alert === true ? '이상 징후' : result?.alert === false ? '알림 없음' : '평가 유보'}` : (result?.target || '읽기 검사');
+    const title = kind === 'analysis' ? `${result?.api_id || ''} · ${result?.status === 'disabled' ? '관측 전용' : result?.alert === true ? '이상 징후' : result?.alert === false ? '알림 없음' : '평가 유보'}` : (result?.target || '읽기 검사');
     const state = data.state || 'open';
     const control = user.role === 'viewer' ? `<span>${opsState[state]}</span>` : `<select aria-label="조치 상태" data-result-state="${safe(row.id)}">${Object.entries(opsState).map(([key, name]) => `<option value="${key}"${state === key ? ' selected' : ''}>${name}</option>`).join('')}</select>`;
     const historical = ['auto_window', 'import_window'].includes(data.origin)
@@ -1288,59 +1290,27 @@ function opsTakeBackupDraft(data) {
   } catch { return {draft: null, notice: '백업을 읽지 못했습니다. 백업 관리에서 다시 선택해야 합니다.'}; }
 }
 
-function opsBaselineForm(user, data) {
-  if (user.role === 'viewer') return '';
-  if (!data.groups.length) return card('정상 기준 선택',
-    '<p class="hint">먼저 API 인벤토리에서 게이트웨이 로그를 반영해야 과거 정상 구간을 선택할 수 있습니다.</p>');
-  return card('정상 기준 선택', `<form id="ops-baseline" class="ops-form"><p class="hint">수집된 요청 중 정상으로 확인한 과거 구간을 직접 지정합니다. 규칙 적용과 별개이며, 저장만으로 과거 결과를 다시 평가하지 않습니다.</p><label>API·요청자<select name="group" required><option value="">선택하세요</option>${data.groups.map((group, index) => `<option value="${index}">${safe(group.api_id)} · ${safe(group.actor)} · ${group.requests}회</option>`).join('')}</select></label><label>확인된 정상 구간 시작 시각 (한 줄에 하나)<textarea name="normal" rows="5" required placeholder="2026-10-30T00:00:00+09:00"></textarea></label><p class="hint">시간대가 포함된 시각을 입력하세요. 필요한 구간 수와 길이는 현재 규칙을 따릅니다. 다른 API·요청자나 자료가 부족한 구간은 정상 판정하지 않습니다.</p><label><input name="complete_windows_confirmed" type="checkbox" required> 선택한 모든 정상 구간에 빠진 요청이 없는지 직접 확인했습니다. 자동으로 완전성을 증명하지는 않습니다.</label><button type="submit">정상 기준 저장</button><p id="ops-baseline-status" class="save-status" role="status"></p></form>`);
-}
-
-function opsBindBaseline(data) {
-  const form = $('#ops-baseline');
-  if (!form) return;
-  const status = $('#ops-baseline-status');
-  form.addEventListener('submit', async (event) => {
-    event.preventDefault();
-    const button = form.querySelector('[type=submit]');
-    button.disabled = true;
-    status.textContent = '';
-    try {
-      const fields = form.elements;
-      const group = data.groups[fields.group.value];
-      if (!group) throw new Error('API·요청자를 선택하세요');
-      const normal_starts = fields.normal.value.split('\n').map((value) => value.trim()).filter(Boolean);
-      if (!normal_starts.length) throw new Error('확인된 정상 구간을 입력하세요');
-      const selected = await opsPost('/api/analyzers/baseline',
-        {api_id: group.api_id, actor: group.actor, normal_starts,
-         complete_windows_confirmed: fields.complete_windows_confirmed.checked});
-      status.textContent = `정상 기준 ${selected.normal_starts.length}구간 저장됐습니다. ${data.ingest?.state === 'running' ? '다음 자동 수집에서' : '다음 게이트웨이 로그 반영 시'} 완료된 구간을 평가합니다.`;
-    } catch (error) { status.textContent = error.message; }
-    finally { button.disabled = false; }
-  });
-}
-
 async function renderOps(user, path) {
   const data = await api('/api/operations');
   if (path === '/traffic') {
     $('#page-title').textContent = '트래픽 분석';
     const apis = [...new Set(data.analyses.map((row) => row.payload.result?.api_id).filter(Boolean))];
-    const filters = `<div class="inventory-tools"><label>API<select id="analysis-api"><option value="all">전체</option>${apis.map((name) => `<option value="${safe(name)}">${safe(name)}</option>`).join('')}</select></label><label>검증 결과<select id="analysis-outcome"><option value="all">전체</option><option value="alert">알림 조건 충족</option><option value="clear">알림 조건 미충족</option><option value="hold">평가 유보</option></select></label><span id="analysis-count" role="status"></span></div>`;
+    const filters = `<div class="inventory-tools"><label>API<select id="analysis-api"><option value="all">전체</option>${apis.map((name) => `<option value="${safe(name)}">${safe(name)}</option>`).join('')}</select></label><label>판정<select id="analysis-outcome"><option value="all">전체</option><option value="alert">알림 조건 충족</option><option value="clear">알림 조건 미충족</option><option value="observed">관측 전용</option><option value="hold">평가 유보</option></select></label><span id="analysis-count" role="status"></span></div>`;
     $('#page').innerHTML = (data.ingest?.state === 'running'
       ? '<div class="analysis-notice"><strong>게이트웨이 요청 자동 수집</strong><span>설정된 로그의 새 요청을 백그라운드에서 반영합니다. 닫힌 구간을 규칙으로 평가하며, 이상 징후는 BOLA 확정 판정이 아닙니다.</span></div>'
-      : '<div class="analysis-notice"><strong>수집 반영 시 규칙 평가</strong><span>지정된 정상 기준으로 게이트웨이 로그를 반영할 때 완료된 구간을 평가합니다. 자동 수집은 실행 중이지 않으며 BOLA 판정은 아닙니다.</span></div>')
+      : '<div class="analysis-notice"><strong>수집 반영 시 규칙 평가</strong><span>게이트웨이 로그를 반영할 때 설정된 기간의 변수를 집계하고 완료된 구간을 평가합니다. 자동 수집은 실행 중이지 않으며 BOLA 판정은 아닙니다.</span></div>')
       + card('API 요청 추이', trafficChartPanel())
-      + opsBaselineForm(user, data)
       + card('규칙 평가 결과와 조치 상태', '<p class="hint">최근 50개 평가 기준입니다. 평가 유보는 정상 판정이 아니며 알림도 BOLA 확정 판정이 아닙니다.</p>' + filters + '<div id="analysis-results"></div>', { period: '트래픽 규칙', href: '/analyzers' });
     const drawResults = () => {
       const rows = data.analyses.filter((row) => ($('#analysis-api').value === 'all' || row.payload.result?.api_id === $('#analysis-api').value)
-        && ($('#analysis-outcome').value === 'all' || (row.payload.result?.alert === true ? 'alert' : row.payload.result?.alert === false ? 'clear' : 'hold') === $('#analysis-outcome').value));
+        && ($('#analysis-outcome').value === 'all' || (row.payload.result?.status === 'disabled' ? 'observed' : row.payload.result?.alert === true ? 'alert' : row.payload.result?.alert === false ? 'clear' : 'hold') === $('#analysis-outcome').value));
       $('#analysis-count').textContent = `${rows.length} / ${data.analyses.length}회`;
       $('#analysis-results').innerHTML = rows.length ? opsResults(rows, 'analysis', user, data.rule_history, data.explanations) : '<p class="hint">표시할 규칙 평가 결과가 없습니다. 먼저 게이트웨이 로그를 반영하세요.</p>';
       opsBindStates(); opsBindExplain(data.explanations, drawResults);
     };
     $('#analysis-api').addEventListener('change', drawResults);
     $('#analysis-outcome').addEventListener('change', drawResults);
-    drawResults(); bindTrafficChart(); opsBindBaseline(data);
+    drawResults(); bindTrafficChart();
   } else if (path === '/analyzers') {
     $('#page-title').textContent = '트래픽 규칙';
     const {draft, notice, sourceName, activeRules} = user.role === 'admin' ? opsTakeBackupDraft(data) : {draft: null, notice: ''};

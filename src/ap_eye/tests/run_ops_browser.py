@@ -127,14 +127,14 @@ def main():
                 expect(page.locator('#analysis-results .save-status').first).to_have_text('저장됨')
                 page.set_viewport_size({'width': 1280, 'height': 900})
                 page.screenshot(path=str(args.output / 'traffic.png'), full_page=True)
-                baseline = page.locator('#ops-baseline')
-                expect(baseline).to_be_visible()
-                baseline.locator('[name=group]').select_option(label=replay['api_id'] + ' · ' + replay['actor'] + ' · 60회')
-                baseline.locator('[name=normal]').fill('\n'.join(replay['normal_starts']))
-                baseline.locator('[name=complete_windows_confirmed]').check()
-                baseline.locator('[type=submit]').click()
-                expect(page.locator('#ops-baseline-status')).to_contain_text('정상 기준 8구간 저장')
-                page.screenshot(path=str(args.output / 'traffic-baseline-saved.png'), full_page=True)
+                expect(page.get_by_role('heading', name='정상 기준 선택')).to_have_count(0)
+                expect(page.locator('#ops-baseline')).to_have_count(0)
+                # Saved legacy baselines are still supported through the API.
+                selected = context.request.post(base + '/api/analyzers/baseline', data={
+                    'api_id': replay['api_id'], 'actor': replay['actor'],
+                    'normal_starts': replay['normal_starts'],
+                    'complete_windows_confirmed': True})
+                assert selected.ok, selected.text()
                 imported = context.request.post(base + '/api/inputs/gateway', data=real_gateway_body(gateway_log()))
                 assert imported.ok, imported.text()
                 assert imported.json()['evaluations'] >= 1
@@ -268,6 +268,7 @@ def main():
             target.server_close()
             target_worker.join(timeout=5)
             fixture_client.close()
+            case.doCleanups()
 
 
 if __name__ == '__main__':

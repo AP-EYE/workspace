@@ -237,7 +237,7 @@ def validate_rules(config: dict) -> dict:
             return any(referenced(arg) for arg in node.get("args", []))
         return metric in derived and referenced(derived[metric])
     limits = config["limits"]
-    if not isinstance(limits, dict) or not 1 <= len(limits) <= 64:
+    if not isinstance(limits, dict) or len(limits) > 64:
         raise ValueError("invalid baseline limit names")
     for name, limit in limits.items():
         if (not isinstance(name, str) or not IDENTIFIER.fullmatch(name)
@@ -249,7 +249,7 @@ def validate_rules(config: dict) -> dict:
         if uses_longer_window(limit["metric"]):
             raise ValueError(f"variable window exceeds confirmed baseline interval: {name}")
     rules = config["rules"]
-    if not isinstance(rules, dict) or not 1 <= len(rules) <= 64:
+    if not isinstance(rules, dict) or len(rules) > 64:
         raise ValueError("invalid rule names")
     for name, rule in rules.items():
         if (not isinstance(name, str) or not IDENTIFIER.fullmatch(name)

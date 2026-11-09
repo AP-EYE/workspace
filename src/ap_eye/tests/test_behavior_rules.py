@@ -4,7 +4,8 @@ import unittest
 from datetime import datetime, timezone
 
 from ap_eye.analyzers.behavior_rules import aggregate_window, calibrate, evaluate, run_replay
-from ap_eye.analyzers.rule_config import load_rules, validate_rules
+from ap_eye.analyzers.rule_config import validate_rules
+from ap_eye.tests.legacy_rules import legacy_rules as load_rules
 
 API = "GET /api/records/{recordId}"
 START = "2026-10-01T00:00:00+00:00"
@@ -113,7 +114,7 @@ def normal_windows():
 
 class CalibrationTests(unittest.TestCase):
     def test_calibrates_from_prior_normal_windows_not_arbitrary_plus_one(self):
-        profile = calibrate(normal_windows(), api_id=API, actor="alice", duration_seconds=300)
+        profile = calibrate(normal_windows(), api_id=API, actor="alice", duration_seconds=300, config=load_rules())
         self.assertEqual(profile["status"], "ok")
         self.assertEqual(profile["limits"]["distinct_ids_high"], 2)
         self.assertEqual(profile["limits"]["requests_high"], 7)
@@ -123,18 +124,18 @@ class CalibrationTests(unittest.TestCase):
         windows = normal_windows()
         windows[1] = {**windows[1], "start": windows[0]["start"], "end": windows[0]["end"]}
         with self.assertRaises(ValueError):
-            calibrate(windows, api_id=API, actor="alice")
+            calibrate(windows, api_id=API, actor="alice", config=load_rules())
 
     def test_insufficient_or_mixed_identity_is_not_a_threshold(self):
-        self.assertEqual(calibrate(normal_windows()[:7], api_id=API, actor="alice")["status"], "insufficient_baseline")
+        self.assertEqual(calibrate(normal_windows()[:7], api_id=API, actor="alice", config=load_rules())["status"], "insufficient_baseline")
         with self.assertRaises(ValueError):
             calibrate([*normal_windows()[:-1], {**normal_windows()[-1], "actor": "bob"}],
-                      api_id=API, actor="alice")
+                      api_id=API, actor="alice", config=load_rules())
 
 
 class RuleTests(unittest.TestCase):
     def setUp(self):
-        self.profile = calibrate(normal_windows(), api_id=API, actor="alice")
+        self.profile = calibrate(normal_windows(), api_id=API, actor="alice", config=load_rules())
         self.current = {**normal_windows()[0], "start": START, "end": "2026-10-01T00:05:00+00:00"}
 
     def test_many_objects_is_alert_with_explicit_evidence_not_bola_verdict(self):
@@ -178,7 +179,7 @@ class RuleTests(unittest.TestCase):
         self.assertIsNone(result["alert"])
 
     def test_too_few_normal_windows_does_not_report_clean(self):
-        profile = calibrate(normal_windows()[:3], api_id=API, actor="alice")
+        profile = calibrate(normal_windows()[:3], api_id=API, actor="alice", config=load_rules())
         result = evaluate(self.current, profile)
         self.assertEqual(result["status"], "insufficient_baseline")
         self.assertIsNone(result["alert"])
@@ -254,13 +255,14 @@ class ReplayTests(unittest.TestCase):
             events.append({"timestamp": when, "api_id": API, "actor": "alice", "record_id": j,
                            "status": 404 if j % 4 == 0 else 200})
             events.append({"timestamp": when, "api_id": API, "actor": "bob", "record_id": j, "status": 200})
-        result = run_replay(events, api_id=API, actor="alice", normal_starts=starts, observed_start=observed)
+        result = run_replay(events, api_id=API, actor="alice", normal_starts=starts, observed_start=observed,
+                            config=load_rules())
         self.assertTrue(result["alert"])
         self.assertEqual(result["signals"]["many_objects"]["observed"]["distinct_ids"], 20)
         self.assertEqual(result["signals"]["burst"]["observed"]["requests"], 20)
         self.assertEqual(result["signals"]["denials"]["observed"]["error_ratio"], .25)
 
-    def test_example_cli_prints_anomaly_and_normal_control(self):
+    def test_example_cli_does_not_invent_an_alert_for_metric_only_defaults(self):
         import json
         import subprocess
         import sys
@@ -269,10 +271,10 @@ class ReplayTests(unittest.TestCase):
         completed = subprocess.run([sys.executable, str(demo / "run_behavior_rules.py")],
                                    capture_output=True, text=True, check=True)
         result = json.loads(completed.stdout)
-        self.assertEqual(result["observed"]["status"], "ok")
-        self.assertTrue(result["observed"]["alert"])
-        self.assertEqual(result["normal_control"]["status"], "ok")
-        self.assertFalse(result["normal_control"]["alert"])
+        self.assertEqual(result["observed"]["status"], "disabled")
+        self.assertIsNone(result["observed"]["alert"])
+        self.assertEqual(result["normal_control"]["status"], "disabled")
+        self.assertIsNone(result["normal_control"]["alert"])
 
 
 if __name__ == "__main__":

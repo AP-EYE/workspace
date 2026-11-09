@@ -10,6 +10,19 @@ vm.runInContext(code, context);
 const initial = {version: 1, window_seconds: 300, min_normal_windows: 8,
   event_variables: {}, derived_metrics: {}, limits: {requests_high: {metric: 'requests', quantile: .95}},
   rules: {old: {enabled: true, alert: false, all: [{metric: 'requests', op: 'gt', limit: 'requests_high'}]}}};
+assert.doesNotMatch(code, /opsBaselineForm|opsBindBaseline|id=\\"ops-baseline\\"/);
+const observedOnly = {status: 'disabled', alert: null, signals: {},
+  observed_variables: {recent_requests: {value: 2, window_seconds: 300},
+    recent_errors: {value: 0, window_seconds: 300}}};
+const observedEvidence = context.opsAnalysisEvidence(observedOnly);
+assert.match(observedEvidence, /recent_requests/);
+assert.match(observedEvidence, /300초/);
+assert.match(observedEvidence, /recent_errors/);
+assert.doesNotMatch(observedEvidence, /정상 기준/);
+const observedCard = context.opsResults([{id: 'fixture', at: '2026-11-01T00:00:00Z', username: 'fixture',
+  payload: {result: {api_id: 'GET /api', ...observedOnly}, origin: 'import_window'}}], 'analysis', {role: 'viewer'});
+assert.match(observedCard, /관측 전용/);
+assert.doesNotMatch(observedCard, /알림 없음/);
 const builtins = ['requests', 'distinct_ids', 'distinct_ratio', 'median_gap_seconds', 'error_ratio',
   'fixed_status_401_count', 'fixed_status_403_count', 'fixed_status_404_count', 'fixed_status_5xx_count',
   'fixed_missing_object_id_count', 'fixed_distinct_status_count', 'fixed_request_span_seconds',
