@@ -406,7 +406,7 @@ record = separate_fields(anomaly, explanation, verdict)  # 설명과 판정을 �
 | `unavailable` | `model_timeout` | 제한 시간 안에 응답이 없음 |
 | `unavailable` | `model_error` | 모델 서버가 HTTP 오류나 오류 응답을 돌려줌(예: 모델 미설치 404, 내부 오류 500) |
 | `unavailable` | `invalid_model_response` | 모델 서버 응답을 해석할 수 없음 |
-| `error` | `invalid_input` | 평가 결과나 `analysis_id` 형식이 잘못됨 |
+| `error` | `invalid_input` | 평가 결과나 `analysis_id` 형식이 잘못됐거나, 설명 문장을 만들 수 없는 값이 들어옴 |
 | `error` | `response_truncated` | 설명이 토큰 한도에서 잘림 |
 | `error` | `empty_response` | 설명이 비어 있음 |
 | `error` | `backend_error` | 그 밖의 백엔드 예외 |

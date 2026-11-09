@@ -124,6 +124,37 @@ class SummaryScopeTest(unittest.TestCase):
         unpaired = {"signals": {"r": {"matched": True, "observed": {"requests": 7}, "limits": {"other": 3}}}}
         self.assertIn("requests=7 (요청 수): 관측 7, 기준 없음", render_prompt(build_summary(unpaired))[1])
 
+    def test_zero_and_extreme_values_never_break_the_request(self):
+        # #143 리뷰: 요청 간격 0초(같은 초에 몰린 요청)에서 1 / ratio가 0으로 나눠 상세 분석이 실패했다
+        burst = {"alert": True, "signals": {"burst": {"matched": True,
+                 "observed": {"requests": 20, "median_gap_seconds": 0},
+                 "limits": {"requests": 5, "median_gap_seconds": 30}}}}
+        self.assertIn("관측 0초, 기준 30초 → 관측이 기준보다 낮음, 관측이 0이라 배율 없음",
+                      render_prompt(build_summary(burst))[1])
+        backend = FakeBackend()
+        result = analyze_anomaly(burst, backend=backend, config=CONFIG)
+        self.assertEqual(result["status"], "ok")
+        self.assertEqual(len(backend.calls), 1)
+        # 나눗셈이 넘치거나 0이 되는 극단값도 예외 없이 배율만 뺀다
+        for observed, limit in ((5e-324, 30.0), (1e308, 1e-308), (30.0, 5e-324), (1e-300, 1e300)):
+            with self.subTest(observed=observed, limit=limit):
+                extreme = {"signals": {"r": {"matched": True, "observed": {"requests": observed},
+                                             "limits": {"requests": limit}}}}
+                self.assertIn("배율 없음", render_prompt(build_summary(extreme))[1])
+        huge = {"signals": {"r": {"matched": True, "observed": {"requests": 1e307, "error_ratio": 1e307},
+                                  "limits": {"requests": 1, "error_ratio": 0.1}}}}
+        prompt = render_prompt(build_summary(huge))[1]
+        self.assertIn("관측 1e+307", prompt)  # 수백 자리 숫자로 풀어 쓰지 않는다
+        self.assertLess(len(prompt), 400)
+
+    def test_prompt_failure_becomes_an_error_result(self):
+        # 프롬프트를 만들다 예상하지 못한 오류가 나도 연결부는 예외를 던지지 않는다
+        backend = FakeBackend()
+        with patch("ap_eye.model.connector.render_prompt", side_effect=ArithmeticError("unexpected")):
+            result = analyze_anomaly(ANOMALY, backend=backend, config=CONFIG)
+        self.assertEqual((result["status"], result["error_code"]), ("error", "invalid_input"))
+        self.assertEqual(backend.calls, [])
+
     def test_api_id_and_window_are_not_sent(self):
         # #107 계약·#95 완료조건: 요약값(관측값·기준값·사유)만 보낸다
         anomaly = {**ANOMALY, "api_id": "GET /api/records?token=secret", "actor": "user-7"}

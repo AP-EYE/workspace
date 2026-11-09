@@ -124,7 +124,13 @@ def _limit_metric(limit_name: str, observed: dict) -> str | None:
 
 
 def _number(value: float) -> str:
-    """Short number for the prompt. Values below 1 keep two significant digits so 0.04 is not "0"."""
+    """Short number for the prompt. Values below 1 keep two significant digits so 0.04 is not "0".
+
+    Very large or non-finite values are written in short form (``1e+07``, ``inf``) instead of
+    hundreds of digits or an ``OverflowError`` from ``int()`` (#143 리뷰).
+    """
+    if not isfinite(value) or abs(value) >= 1e6:
+        return f"{value:.3g}"
     rounded = round(value, 1) if abs(value) >= 1 else float(f"{value:.2g}")
     return str(int(rounded)) if rounded == int(rounded) else f"{rounded:.10g}"
 
@@ -146,12 +152,21 @@ def _comparison(observed: float, limit: float) -> str:
     if limit == 0:
         # 기준이 0이면 배율이 없다. 적어 두지 않으면 모델이 "기준의 100배"처럼 지어냈다
         return f"관측이 기준보다 {direction}, 기준이 0이라 배율 없음"
+    if observed == 0:
+        # 기준의 0배·"1/무한대"는 뜻이 없다. 요청 간격 0초(같은 초에 몰린 요청)에서 0으로 나눴다 (#143 리뷰)
+        return f"관측이 기준보다 {direction}, 관측이 0이라 배율 없음"
     if limit < 0 or observed < 0:
         return f"관측이 기준보다 {direction}, 배율 없음"
-    ratio = observed / limit
+    try:
+        ratio = observed / limit
+        inverse = 1 / ratio
+    except (ZeroDivisionError, OverflowError):  # 극단값에서 나눗셈이 넘치거나 0이 됨
+        return f"관측이 기준보다 {direction}, 배율 없음"
+    if not (isfinite(ratio) and isfinite(inverse)):
+        return f"관측이 기준보다 {direction}, 배율 없음"
     if ratio >= 1:
         return f"관측이 기준보다 {direction}, 기준의 {_number(ratio)}배"
-    return f"관측이 기준보다 {direction}, 기준의 약 1/{_number(1 / ratio)}"
+    return f"관측이 기준보다 {direction}, 기준의 약 1/{_number(inverse)}"
 
 
 def _describe(item: dict) -> list[str]:

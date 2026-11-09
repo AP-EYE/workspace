@@ -172,7 +172,10 @@ def analyze_anomaly(anomaly: dict, *, analysis_id: str | int | None = None,
     except Exception:  # noqa: BLE001 - backend construction must not crash the pipeline
         return result("error", "backend_error")
     context["model"], context["model_version"] = _model_identity(backend, config)
-    system, user = render_prompt(summary)
+    try:
+        system, user = render_prompt(summary)
+    except Exception:  # noqa: BLE001 - 설명할 수 없는 값이 와도 예외 대신 결과로 남긴다 (#143 리뷰)
+        return result("error", "invalid_input")
     try:
         text = backend.generate(system, user)
     except ModelUnavailable as reason:
