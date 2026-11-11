@@ -11,9 +11,20 @@ from ap_eye.analyzers.rule_config import load_rules, validate_rules
 from ap_eye.analyzers.behavior_rules import run_replay
 from ap_eye.tests.test_default_analyzer import event_batch
 from ap_eye.tests.test_behavior_rules import API
+from ap_eye.tests.sample_rules import fixed_rules
 
 SRC = Path(__file__).resolve().parents[2]
-RULES = json.loads((SRC / 'ap_eye/tests/fixtures/legacy_rules.json').read_text(encoding='utf-8'))
+# Three fixed-value rules mirror the shape the editor renders (no calibrated baseline/limits).
+RULES = validate_rules({
+    'version': 1, 'window_seconds': 300, 'event_variables': {}, 'derived_metrics': {},
+    'rules': {
+        'many_objects': {'enabled': True, 'alert': True,
+                         'all': [{'metric': 'distinct_ids', 'op': 'gte', 'value': 10}]},
+        'burst': {'enabled': True, 'alert': False,
+                  'all': [{'metric': 'requests', 'op': 'gte', 'value': 10},
+                          {'metric': 'median_gap_seconds', 'op': 'lte', 'value': 2}]},
+        'denials': {'enabled': True, 'alert': True,
+                    'all': [{'metric': 'fixed_status_403_count', 'op': 'gte', 'value': 1}]}}})
 JS = SRC / 'ap_eye/ops/web/operations.js'
 CSS = SRC / 'ap_eye/ops/web/app.css'
 
@@ -68,13 +79,10 @@ with sync_playwright() as playwright:
     expect(page.locator('#ops-metric-dialog')).not_to_be_visible()
     assert_product_tone()
     expect(page.locator('[data-condition]').first.locator('[data-rule-metric] option:checked')).to_have_text('서로 다른 객체 수 (distinct_ids)')
-    expect(page.locator('[data-condition]').first.locator('[data-rule-limit] option:checked')).to_contain_text('서로 다른 객체 수 (distinct_ids)')
-    expect(page.locator('[data-condition]').first.locator('[data-rule-limit] option[value="__new__"]')).to_have_count(0)
     page.locator('#ops-rule-edit-form [name=description]').fill('여러 객체 연속 조회')
-    page.locator('#ops-rule-edit-form [data-quantile]').first.fill('90')
     page.locator('#ops-rule-edit-form button[type=submit]').click()
     expect(page.locator('#ops-rule-list')).to_contain_text('여러 객체 연속 조회')
-    assert page.evaluate('JSON.parse(document.querySelector("[name=config]").value).limits.distinct_ids_high.quantile') == .9
+    assert page.evaluate('JSON.parse(document.querySelector("[name=config]").value).rules.many_objects.all[0].metric') == 'distinct_ids'
     page.locator('#ops-rule-name').fill('new_watch')
     page.locator('#ops-rule-template').select_option('burst')
     page.locator('#ops-add-rule').click()
@@ -117,14 +125,9 @@ with sync_playwright() as playwright:
     row = page.locator('[data-condition]').first
     row.locator('[data-rule-metric]').select_option('fixed_status_404_count')
     row = page.locator('[data-condition]').first
-    expect(row.locator('[data-rule-source]')).to_have_value('fixed')
-    expect(row.locator('[data-rule-source] option[value=normal]')).to_have_attribute('disabled', '')
-    expect(row.locator('[data-rule-value]')).to_have_value('')
     row.locator('[data-rule-metric]').select_option('requests')
     row = page.locator('[data-condition]').first
-    row.locator('[data-rule-source]').select_option('fixed')
     expect(row.locator('[data-rule-value]')).to_be_visible()
-    row.locator('[data-rule-metric]').select_option('requests')
     row.locator('[data-rule-op]').select_option('eq')
     row.locator('[data-rule-value]').fill('20')
     page.locator('#ops-rule-edit-form button[type=submit]').click()
@@ -170,9 +173,7 @@ with sync_playwright() as playwright:
     assert page.evaluate('JSON.parse(document.querySelector("[name=config]").value).rules.burst.when') is None
     nested_group.locator('[data-add-condition]').click()
     nested_group.locator('[data-rule-link]').select_option('or')
-    nested_group.locator('[data-condition]').first.locator('[data-rule-source]').select_option('fixed')
     nested_group.locator('[data-condition]').first.locator('[data-rule-value]').fill('3')
-    nested_group.locator('[data-condition]').nth(1).locator('[data-rule-source]').select_option('fixed')
     nested_group.locator('[data-condition]').nth(1).locator('[data-rule-value]').fill('20')
     page.locator('#ops-rule-edit-form').screenshot(path=str(SRC / '.runtime/rule-nested-desktop.png'))
     page.set_viewport_size({'width': 390, 'height': 844})
@@ -196,7 +197,7 @@ with sync_playwright() as playwright:
     page.locator('.ops-variable-panel summary').click()
     expect(page.locator('.ops-variable-panel')).to_contain_text('404 응답 수')
     expect(page.locator('.ops-variable-panel')).to_contain_text('지표로 계산하기')
-    expect(page.locator('#ops-add-event-variable')).to_have_count(1)
+    expect(page.locator('#ops-add-event-variable')).to_have_count(0)
     event_name = 'fixed_status_404_count'
     page.locator('#ops-add-derived-variable').click()
     expect(page.locator('#ops-variable-form')).to_contain_text('계산에 사용할 값')
@@ -245,7 +246,7 @@ with sync_playwright() as playwright:
     validate_rules(config)
     batch = event_batch()
     result = run_replay(batch['events'], api_id=API, actor='alice',
-                        normal_starts=batch['normal_starts'], observed_start=batch['observed_start'], config=config)
+                        observed_start=batch['observed_start'], config=config)
     assert result['status'] == 'ok', result
     page.set_viewport_size({'width': 390, 'height': 844})
     page.locator('#ops-add-derived-variable').click()
@@ -325,57 +326,5 @@ with sync_playwright() as playwright:
     assert saved_page.evaluate('applyRequests[1].rules_revision') == 'saved-revision-1'
     assert saved_page.evaluate('applyRequests[1].config.rules.burst.description') == '저장한 급증 규칙'
     assert not saved_errors, saved_errors
-    timed = browser.new_page(viewport={'width': 1280, 'height': 900})
-    timed_errors = []
-    timed.on('pageerror', lambda error: timed_errors.append(str(error)))
-    timed.set_content('<main id="page" class="page"></main>')
-    timed.add_style_tag(path=str(CSS))
-    timed.add_script_tag(content=r'''
-      const $ = (selector) => document.querySelector(selector);
-      const safe = (value) => String(value ?? '').replace(/[&<>"']/g, (char) =>
-        ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
-      const card = (_title, content) => content;
-      const kst = String;
-      const api = async () => ({rules_revision: null});
-    ''')
-    timed.add_script_tag(path=str(JS))
-    timed.evaluate('''(rules) => {
-      const data = {rules, rules_revision:null, groups:[]};
-      document.querySelector('#page').innerHTML = opsReplayForm({role:'admin'}, data, true);
-      opsBindReplay(data, true);
-    }''', RULES)
-    timed.locator('.ops-variable-panel summary').click()
-    timed.locator('#ops-add-event-variable').click()
-    timed.locator('#ops-variable-form [name=variable_name]').fill('recent_reads')
-    timed.locator('#ops-variable-form [name=window_minutes]').fill('10')
-    timed.locator('#ops-variable-form button[type=submit]').click()
-    expect(timed.locator('#ops-variable-list')).to_contain_text('최근 10분')
-    assert timed.evaluate('JSON.parse(document.querySelector("[name=config]").value).event_variables.recent_reads.window_seconds') == 600
-    timed.locator('[data-variable-edit="event_variables"]').click()
-    expect(timed.locator('#ops-variable-form [name=window_minutes]')).to_have_value('10')
-    timed.locator('[data-variable-cancel]').click()
-    timed.locator('#ops-rule-name').fill('recent_burst')
-    timed.locator('#ops-add-rule').click()
-    timed.locator('#ops-rule-edit-form [name=description]').fill('최근 요청량 경보')
-    timed.locator('#ops-rule-edit-form [name=enabled]').check()
-    timed.locator('#ops-rule-edit-form [name=alert]').select_option('true')
-    timed.locator('#ops-rule-edit-form [data-rule-metric]').select_option('recent_reads')
-    timed.locator('#ops-rule-edit-form [data-rule-value]').fill('10')
-    timed.locator('#ops-rule-edit-form button[type=submit]').click()
-    configured = timed.evaluate('JSON.parse(document.querySelector("[name=config]").value)')
-    validate_rules(configured)
-    assert configured['rules']['recent_burst']['all'][0] == {'metric': 'recent_reads', 'op': 'gt', 'value': 10}
-    timed.set_viewport_size({'width': 390, 'height': 844})
-    assert timed.evaluate('document.documentElement.scrollWidth <= window.innerWidth + 1'), 'timed variable mobile overflow'
-    timed.evaluate('''(rules) => {
-      const data = {rules, rules_revision:null, groups:[]};
-      document.querySelector('#page').innerHTML = opsReplayForm({role:'admin'}, data, true);
-      opsBindReplay(data, true);
-    }''', load_rules())
-    expect(timed.locator('#ops-rule-list .rule-row')).to_have_count(0)
-    expect(timed.locator('#ops-variable-list')).to_contain_text('recent_requests')
-    expect(timed.locator('#ops-variable-list')).to_contain_text('최근 5분')
-    expect(timed.locator('#ops-save-rules')).to_be_enabled()
-    assert not timed_errors, timed_errors
     browser.close()
 print('browser rule editor passed')

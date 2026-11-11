@@ -13,7 +13,6 @@ Vector input (``AnalyzerInput``), for explicit organization ML adapters
 Event input (``http-events-v1``), for the built-in rules analyzer
     api_id, actor      str            API and stable pseudonymous user ID
     events             list[dict]     normalized request events (timestamp, api_id, actor, record_id, status)
-    normal_starts      list[str]      prior normal window starts (timezone-aware ISO)
     observed_start     str            window to judge (timezone-aware ISO)
     Vector-based organization analyzers need an event-to-feature adapter.
 
@@ -62,10 +61,10 @@ def build_input(traffic: dict) -> dict:
 
 
 def build_event_input(events: list[dict], *, api_id: str, actor: str,
-                      normal_starts: list[str], observed_start: str) -> dict:
+                      observed_start: str) -> dict:
     """Adapt normalized collector events to the default rule analyzer input."""
     return {"input_kind": "http-events-v1", "api_id": api_id, "actor": actor,
-            "events": list(events), "normal_starts": list(normal_starts), "observed_start": observed_start}
+            "events": list(events), "observed_start": observed_start}
 
 
 def _check_time(value: Any) -> None:
@@ -82,11 +81,6 @@ def _check_time(value: Any) -> None:
 def _validate_event_input(data: dict) -> None:
     if not isinstance(data.get("actor"), str) or not data["actor"]:
         raise ValueError("actor must be a non-empty pseudonymous identifier")
-    starts = data.get("normal_starts")
-    if not isinstance(starts, list):
-        raise ValueError("normal_starts must be a list")
-    for start in starts:
-        _check_time(start)
     _check_time(data.get("observed_start"))
     events = data.get("events")
     if not isinstance(events, list):

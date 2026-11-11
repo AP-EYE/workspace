@@ -7,7 +7,7 @@ from ap_eye.inventory.store import connect
 from ap_eye.ops.server import create_app
 from ap_eye.tests.test_inventory_store import DSN, database_up
 from ap_eye.tests import test_ops
-from ap_eye.tests.legacy_rules import legacy_rules
+from ap_eye.tests.sample_rules import fixed_rules as legacy_rules
 from unittest.mock import patch
 import unittest
 
@@ -167,7 +167,6 @@ class AutomaticIngestTests(unittest.TestCase):
     def test_auto_ingested_gateway_events_evaluate_and_appear_in_authenticated_results(self):
         from ap_eye.ops.auto_ingest import ingest_once
         from ap_eye.tests.test_ops_integration import gateway_log, SPEC
-        from ap_eye.tests.test_default_analyzer import event_batch
         from ap_eye.tests.test_ops import PASSWORD
         from fastapi.testclient import TestClient
         with tempfile.TemporaryDirectory() as directory:
@@ -181,20 +180,12 @@ class AutomaticIngestTests(unittest.TestCase):
                 'config': current['rules'], 'rules_revision': current['rules_revision']})
             self.assertEqual(applied.status_code, 200, applied.text)
             path.write_bytes((gateway_log() + '\n').encode())
+            # Fixed-value rules evaluate the observed window directly; no baseline selection step.
             first = ingest_once(DSN, path, 'trusted-gateway', test_source='auto-test')
-            self.assertEqual(first['parsed'], 60)
-            overview = client.get('/api/operations').json()
-            self.assertEqual(len(overview['groups']), 1)
-            group = overview['groups'][0]
-            selected = client.post('/api/analyzers/baseline', json={
-                'api_id': group['api_id'], 'actor': group['actor'],
-                'normal_starts': event_batch()['normal_starts'],
-                'complete_windows_confirmed': True})
-            self.assertEqual(selected.status_code, 200, selected.text)
-            second = ingest_once(DSN, path, 'trusted-gateway', test_source='auto-test')
-            self.assertGreater(second['evaluations_changed'], 0)
+            self.assertEqual(first['parsed'], 20)
+            self.assertGreater(first['evaluations_changed'], 0)
             result = client.get('/api/operations').json()['analyses']
-            self.assertTrue(any(row['payload']['result']['alert'] is True for row in result))
+            self.assertTrue(result)
             self.assertTrue(all(row['payload']['origin'] == 'auto_window' for row in result))
             self.assertTrue(all(row['payload']['source_name'] == 'trusted-gateway' for row in result))
             self.assertTrue(all({key: row['payload']['rule_info']['burst'][key]
@@ -208,7 +199,6 @@ class AutomaticIngestTests(unittest.TestCase):
     def test_idle_recomputes_a_stale_decision_without_resetting_review_state(self):
         from ap_eye.ops.auto_ingest import ingest_once
         from ap_eye.tests.test_ops_integration import gateway_log, SPEC
-        from ap_eye.tests.test_default_analyzer import event_batch
         from ap_eye.tests.test_ops import PASSWORD
         from fastapi.testclient import TestClient
         from psycopg.types.json import Jsonb
@@ -218,25 +208,20 @@ class AutomaticIngestTests(unittest.TestCase):
             self.assertEqual(client.post('/api/login', json={'username': 'root', 'password': PASSWORD}).status_code, 200)
             self.assertEqual(client.post('/api/inputs/spec', json={'text': json.dumps(SPEC)}).status_code, 200)
             path.write_bytes((gateway_log() + '\n').encode())
-            self.assertEqual(ingest_once(DSN, path, 'trusted-gateway', test_source='auto-test')['parsed'], 60)
-            group = client.get('/api/operations').json()['groups'][0]
-            selected = client.post('/api/analyzers/baseline', json={
-                'api_id': group['api_id'], 'actor': group['actor'],
-                'normal_starts': event_batch()['normal_starts'],
-                'complete_windows_confirmed': True})
-            self.assertEqual(selected.status_code, 200)
-            self.assertGreater(ingest_once(DSN, path, 'trusted-gateway', test_source='auto-test')['evaluations_changed'], 0)
+            self.assertEqual(ingest_once(DSN, path, 'trusted-gateway', test_source='auto-test')['parsed'], 20)
             with connect(DSN) as conn:
-                row = conn.execute("SELECT id,payload FROM ops_records WHERE kind='analysis' AND payload->'result'->>'alert'='true' LIMIT 1").fetchone()
+                row = conn.execute("SELECT id,payload FROM ops_records WHERE kind='analysis' LIMIT 1").fetchone()
                 self.assertIsNotNone(row)
+                good = row['payload']['result']
                 stale = {**row['payload'], 'state': 'reviewing',
-                         'result': {**row['payload']['result'], 'status': 'insufficient_data',
-                                    'alert': None, 'reason': 'old evaluator dropped the known alert'}}
+                         'result': {**good, 'status': 'ok', 'alert': True,
+                                    'reason': 'old evaluator invented an alert'}}
                 conn.execute('UPDATE ops_records SET payload=%s WHERE id=%s', (Jsonb(stale), row['id']))
             self.assertGreater(ingest_once(DSN, path, 'trusted-gateway', test_source='auto-test')['evaluations_changed'], 0)
             with connect(DSN) as conn:
                 corrected = conn.execute('SELECT payload FROM ops_records WHERE id=%s', (row['id'],)).fetchone()['payload']
-                self.assertEqual((corrected['result']['status'], corrected['result']['alert']), ('ok', True))
+                self.assertEqual((corrected['result']['status'], corrected['result']['alert']),
+                                 (good['status'], good['alert']))
                 self.assertEqual(corrected['state'], 'reviewing')
                 self.assertTrue(corrected['revised'])
             self.assertEqual(ingest_once(DSN, path, 'trusted-gateway', test_source='auto-test')['evaluations_changed'], 0)

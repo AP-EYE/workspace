@@ -10,7 +10,7 @@ async function opsPost(url, body) {
 const opsJson = (value) => `<pre class="ops-json">${safe(JSON.stringify(value, null, 2))}</pre>`;
 const opsTime = (record) => record ? kst(record.at) : '미입력';
 const opsState = { open: '미검토', reviewing: '검토 중', resolved: '조치 완료' };
-const opsStatus = { ok: '평가 완료', insufficient_baseline: '정상 기준 부족', insufficient_data: '자료 부족', disabled: '알림 기준 없음 · 관측 전용', completed: '검사 완료', failed: '검사 실패', running: '검사 중' };
+const opsStatus = { ok: '평가 완료', insufficient_data: '자료 부족', disabled: '알림 기준 없음 · 관측 전용', completed: '검사 완료', failed: '검사 실패', running: '검사 중' };
 const opsAnalysisOrigin = { manual_replay: '수동 재생 검증', import_window: '수집 반영 시 평가', auto_window: '자동 수집 평가' };
 
 function trafficChartPanel() {
@@ -91,9 +91,9 @@ function opsEvidenceValue(metric, value) {
     : metric === 'median_gap_seconds' || metric === 'fixed_request_span_seconds' ? '초' : '';
   return `${value}${unit}`;
 }
-function opsAnalysisEvidence(result, ruleInfo = {}, historicalLimits = {}) {
+function opsAnalysisEvidence(result, ruleInfo = {}) {
   const observed = Object.entries(result?.observed_variables || {}).map(([name, entry]) =>
-    `<div class="variable-row"><strong>${safe(name)}</strong><span>최근 ${safe(entry.window_seconds)}초 · ${entry.value === null ? '자료 부족' : '관측값 ' + safe(entry.value)}</span></div>`).join('');
+    `<div class="variable-row"><strong>${safe(name)}</strong><span>최근 ${safe(Number(entry.window_seconds) / 60)}분 · ${entry.value === null ? '자료 부족' : '관측값 ' + safe(entry.value)}</span></div>`).join('');
   const signals = result?.signals || {};
   const ids = [...new Set([...Object.keys(ruleInfo).filter((id) => ruleInfo[id]?.enabled),
     ...Object.keys(signals).filter((id) => ruleInfo[id]?.enabled !== false)])];
@@ -103,19 +103,15 @@ function opsAnalysisEvidence(result, ruleInfo = {}, historicalLimits = {}) {
     const name = info.name || info.description || (Object.hasOwn(ruleInfo, id) ? opsRuleNames[id] : null) || '이름 기록 없음';
     const signal = signals[id];
     const verdict = !signal || signal.matched === null ? '판정 유보' : signal.matched ? '조건 일치' : '조건 미일치';
-    const definitions = info.limit_definitions || historicalLimits;
-    const measures = (values) => Object.entries(values || {}).map(([key, value]) => {
-      const metric = definitions[key]?.metric || key;
-      return `${opsMetricNames[metric] || metric} ${opsEvidenceValue(metric, value)}`;
-    }).join(' · ');
+    const measures = (values) => Object.entries(values || {}).map(([key, value]) =>
+      `${opsMetricNames[key] || key} ${opsEvidenceValue(key, value)}`).join(' · ');
     const comparisonsIn = (node) => {
       if (['and', 'or'].includes(node?.op) && Array.isArray(node.args))
         return node.args.flatMap(comparisonsIn);
       if (!['lt', 'lte', 'eq', 'gte', 'gt'].includes(node?.op) || !node.args?.[0]?.metric) return [];
       const target = node.args[1];
-      if (!target || !Object.hasOwn(target, 'const') && !target.limit) return [];
-      return [{metric: node.args[0].metric, op: node.op,
-        ...(target.limit ? {limit: target.limit} : {value: target.const})}];
+      if (!target || !Object.hasOwn(target, 'const')) return [];
+      return [{metric: node.args[0].metric, op: node.op, value: target.const}];
     };
     const conditions = info.all || comparisonsIn(info.when);
     const uniqueMetrics = conditions?.length === new Set(conditions.map((condition) => condition.metric)).size;
@@ -123,32 +119,18 @@ function opsAnalysisEvidence(result, ruleInfo = {}, historicalLimits = {}) {
       const metric = condition.metric;
       const observedValue = signal?.observed?.[metric];
       const observed = Number.isFinite(observedValue) ? opsEvidenceValue(metric, observedValue) : '관측값 없음';
-      const limitValue = signal?.limits?.[info.all ? metric : condition.limit];
-      const quantile = definitions[condition.limit]?.quantile;
-      const percentile = 'limit' in condition && Number.isFinite(quantile)
-        ? ` (${Number((quantile * 100).toPrecision(12))}백분위)` : '';
-      const basis = 'limit' in condition
-        ? Number.isFinite(limitValue) ? `정상 기준 ${opsEvidenceValue(metric, limitValue)}${percentile}`
-          : `정상 기준 미산출${percentile}`
-        : `고정 기준 ${opsEvidenceValue(metric, condition.value)}`;
-      return `${opsMetricNames[metric] || metric} ${observed} · ${basis}`;
+      return `${opsMetricNames[metric] || metric} ${observed} · 고정 기준 ${opsEvidenceValue(metric, condition.value)}`;
     }).join(' · ');
     const comparisons = uniqueMetrics && conditions?.length && conditions.every((condition) =>
-      Number.isFinite(signal?.observed?.[condition.metric]) &&
-      Number.isFinite('limit' in condition ? signal.limits?.[info.all ? condition.metric : condition.limit] : condition.value))
+      Number.isFinite(signal?.observed?.[condition.metric]) && Number.isFinite(condition.value))
       ? conditions.map((condition) => {
         const metric = condition.metric;
         const observed = opsEvidenceValue(metric, signal.observed[metric]);
-        const threshold = 'limit' in condition ? signal.limits[info.all ? metric : condition.limit] : condition.value;
-        const percentile = 'limit' in condition && Number.isFinite(definitions[condition.limit]?.quantile)
-          ? ` (${Number((definitions[condition.limit].quantile * 100).toPrecision(12))}백분위)` : '';
-        return `${opsMetricNames[metric] || metric} ${observed} ${opsComparisons[condition.op]} ${'limit' in condition ? '정상 기준' : '고정 기준'} ${opsEvidenceValue(metric, threshold)}${percentile}`;
+        return `${opsMetricNames[metric] || metric} ${observed} ${opsComparisons[condition.op]} 고정 기준 ${opsEvidenceValue(metric, condition.value)}`;
       }).join(' · ') : '';
-    const detail = !signal ? [result?.status === 'insufficient_baseline'
-      ? '정상 기준이 부족해 이 규칙을 평가하지 못했습니다.' : '규칙별 평가 자료가 부족합니다.',
-      pendingConditions].filter(Boolean).join(' · ')
-      : comparisons || pendingConditions || [measures(signal.observed) && `관측 ${measures(signal.observed)}`,
-        measures(signal.limits) && `정상 기준 ${measures(signal.limits)}`].filter(Boolean).join(' · ') || '관측값이 없어 비교하지 못했습니다.';
+    const detail = !signal ? ['규칙별 평가 자료가 부족합니다.', pendingConditions].filter(Boolean).join(' · ')
+      : comparisons || pendingConditions || [measures(signal.observed) && `관측 ${measures(signal.observed)}`]
+        .filter(Boolean).join(' · ') || '관측값이 없어 비교하지 못했습니다.';
     return `<div class="variable-row"><strong>${safe(name)}</strong> <code>${safe(id)}</code><span>${verdict}${info.alert === false ? ' · 관찰 전용' : ''}${detail ? ' · ' + safe(detail) : ''}</span></div>`;
   }).join('');
 }
@@ -184,9 +166,8 @@ function opsResults(rows, kind, user, ruleHistory = [], explanations = {}) {
       ? ruleHistory.find((entry) => data.rules_revision && entry.id === data.rules_revision) : null;
     const savedRules = historical?.payload?.config?.rules || {};
     const ruleInfo = data.rule_info ? Object.fromEntries(Object.entries(data.rule_info).map(([id, info]) =>
-      [id, { ...(!info.all && !info.when ? savedRules[id] || {} : {}), ...info,
-        limit_definitions: info.limit_definitions || historical?.payload?.config?.limits || {} }])) : savedRules;
-    const evidence = kind === 'analysis' ? opsAnalysisEvidence(result, ruleInfo, historical?.payload?.config?.limits)
+      [id, { ...(!info.all && !info.when ? savedRules[id] || {} : {}), ...info }])) : savedRules;
+    const evidence = kind === 'analysis' ? opsAnalysisEvidence(result, ruleInfo)
       : kind === 'scan' && result ? result.findings.map((finding) => `<article class="inventory-row"><strong>${safe(finding.verdict)}</strong> <code>${safe(finding.path)}</code><p>${safe(finding.reason)}</p>${opsJson({ policy: finding.access_policy, evidence: finding.evidence })}</article>`).join('') : opsJson(result || { error: data.error });
     const origin = Object.hasOwn(opsAnalysisOrigin, data.origin) ? opsAnalysisOrigin[data.origin] : '출처 미기록';
     const coverage = kind === 'analysis' && result?.status === 'insufficient_data' &&
@@ -323,7 +304,7 @@ function opsRuleChanges(before, after) {
     !opsSameConfig(newRules[name], oldRules[name]));
   return [`추가: ${added.join(', ') || '없음'}`, `수정: ${changed.join(', ') || '없음'}`,
     `삭제: ${removed.join(', ') || '없음'}`,
-    `기준값·변수·구간 설정: ${['limits', 'event_variables', 'derived_metrics', 'window_seconds', 'min_normal_windows']
+    `변수·구간 설정: ${['event_variables', 'derived_metrics', 'window_seconds']
       .some((key) => !opsSameConfig(before[key], after[key])) ? '변경' : '동일'}`].join(' · ');
 }
 
@@ -383,25 +364,14 @@ function opsMetricHelp(config, name) {
       '참조한 지표가 없거나 나누는 값이 0 또는 결과가 유한하지 않으면 이 지표를 사용하는 평가를 유보합니다.'];
   }
   if (!info) return '';
-  const seconds = config.event_variables[name]?.window_seconds;
-  const range = seconds ? `최근 ${Number(seconds) / 60}분의 요청을 집계합니다. 평가 구간의 끝 시각에서 거슬러 계산합니다.`
-    : '평가 구간에 포함된 요청을 집계합니다.';
   return `<h3>${safe(opsMetricNames[name] || name)} <small>${safe(name)}</small></h3>
     <p><strong>계산·집계</strong> ${safe(info[0])}</p><p><strong>단위</strong> ${safe(info[1])}</p>
-    <p><strong>집계 범위</strong> 선택한 API·가명 요청자의 ${safe(range)} 시작 포함·끝 제외입니다. 평소 기준을 쓰는 규칙은 별도로 선택한 정상 구간에서 백분위수를 계산합니다.</p>
+    <p><strong>집계 범위</strong> 선택한 API·가명 요청자의 평가 구간에 포함된 요청을 집계합니다. 시작 포함·끝 제외입니다. 규칙은 지표를 고정 숫자와 비교합니다.</p>
     <p><strong>자료 부족</strong> ${safe(info[2])}</p>`;
 }
 function opsMetricHelpButton(name, label) {
   return `<button type="button" class="metric-help-trigger" data-metric-help="${safe(name)}" aria-label="${safe(label)} 설명 보기" title="${safe(label)} 설명 보기">?</button>`;
 }
-const opsEventModes = [
-  ['count', '전체 요청 수'], ['distinct:status', '상태 코드 종류 수'],
-  ['distinct:record_id', '서로 다른 객체 ID 수'], ['distinct:actor', '서로 다른 요청자 수'],
-  ['distinct:api_id', '서로 다른 API 수'], ['distinct:timestamp', '서로 다른 요청 시각 수'],
-  ['span_seconds:timestamp', '첫 요청~마지막 요청 간격(초)'],
-  ...['sum', 'avg', 'min', 'max'].map((op) => [`${op}:status`, `${{sum:'합계',avg:'평균',min:'최솟값',max:'최댓값'}[op]} 상태 코드`]),
-  ...Object.entries(opsEventFields).map(([key, label]) => [`count_if:${key}`, `${label} 조건 일치 횟수`])
-];
 const opsIdentifier = /^[a-z][a-z0-9_]{0,63}$/;
 const opsReserved = new Set([...Object.keys(opsMetricNames), 'identified_requests', 'api_id', 'actor', 'start', 'end', 'duration_seconds']);
 function opsVariableName(config, name, section) {
@@ -411,30 +381,6 @@ function opsVariableName(config, name, section) {
     throw new Error('변수는 종류별 최대 64개입니다');
 }
 
-function opsEventVariableUpdate(config, name, spec) {
-  opsVariableName(config, name, 'event_variables');
-  const mode = `${spec.aggregate}${spec.field ? ':' + spec.field : ''}`;
-  if (!opsEventModes.some(([key]) => key === mode)) throw new Error('집계 방식이나 필드를 확인해야 합니다');
-  if (Object.hasOwn(spec, 'window_seconds') && (!Number.isInteger(spec.window_seconds) || spec.window_seconds < 1 || spec.window_seconds > 86400))
-    throw new Error('관측 기간은 1초~24시간 사이여야 합니다');
-  const keys = Object.keys(spec).filter((key) => key !== 'window_seconds').sort().join(',');
-  if (keys !== (spec.aggregate === 'count_if' ? 'aggregate,compare,field,value' :
-      spec.aggregate === 'count' ? 'aggregate' : 'aggregate,field'))
-    throw new Error('집계 방식에 맞지 않는 필드가 있습니다');
-  if (spec.aggregate === 'count_if') {
-    const numeric = spec.field === 'status';
-    if (!(numeric ? ['eq', 'ne', 'gt', 'gte', 'lt', 'lte'] : ['eq', 'ne']).includes(spec.compare))
-      throw new Error('이 필드에서 사용할 수 없는 비교입니다');
-    if (numeric ? (typeof spec.value !== 'number' || !Number.isFinite(spec.value)) :
-        spec.field === 'record_id' ? (spec.value !== null && typeof spec.value !== 'string' && !Number.isInteger(spec.value)) :
-        (typeof spec.value !== 'string' || !spec.value.trim())) throw new Error('비교할 값을 확인해야 합니다');
-    if (spec.field === 'timestamp' && !/[zZ]|[+-]\d\d:\d\d$/.test(spec.value))
-      throw new Error('요청 시각에는 시간대를 입력해야 합니다');
-  }
-  const copy = JSON.parse(JSON.stringify(config));
-  copy.event_variables[name] = spec;
-  return copy;
-}
 function opsParseFormula(text, config, name) {
   if (typeof text !== 'string' || text.length > 512) throw new Error('수식은 512자 이내로 입력해야 합니다');
   const tokens = [];
@@ -534,9 +480,9 @@ function opsVariableDelete(config, section, name) {
     throw new Error('변수를 찾을 수 없습니다');
   const referenced = (node) => node && typeof node === 'object' &&
     (node.metric === name || Object.values(node).some(referenced));
-  if (referenced(config.limits) || referenced(config.rules) ||
+  if (referenced(config.rules) ||
       Object.entries(config.derived_metrics).some(([key, expr]) => key !== name && referenced(expr)))
-    throw new Error('이 변수는 규칙·평소 기준·다른 계산 변수에서 사용 중입니다');
+    throw new Error('이 변수는 규칙·다른 계산 변수에서 사용 중입니다');
   const copy = JSON.parse(JSON.stringify(config));
   delete copy[section][name];
   return copy;
@@ -553,18 +499,7 @@ function opsEventVariablePreview(name, spec) {
   } else if (spec.aggregate === 'distinct') meaning = `${field}의 서로 다른 값 개수를 세어`;
   else if (spec.aggregate === 'span_seconds') meaning = '첫 요청부터 마지막 요청까지 걸린 시간을 초 단위로 계산해';
   else meaning = `${field}의 ${{sum:'합계',avg:'평균',min:'최솟값',max:'최댓값'}[spec.aggregate] || '집계값'}을 계산해`;
-  const interval = spec.window_seconds ? `최근 ${Number(spec.window_seconds) / 60}분 동안 ` : '';
-  return `${safe(interval + meaning)} <strong>${safe(name || '변수 이름')}</strong>(으)로 사용합니다.`;
-}
-function opsEventMetricForm(config, name = '') {
-  const spec = config.event_variables[name];
-  const minutes = (spec?.window_seconds ?? config.window_seconds) / 60;
-  return `<form id="ops-variable-form" class="ops-form rule-edit-form variable-form" data-kind="event_variables" data-name="${safe(name)}">
-    <h3>시간별 요청 수 변수</h3><p class="hint">규칙마다 시간이 아니라 이 변수의 관측 기간을 정합니다. 같은 API·가명 요청자에 대해 평가 구간의 끝 시각부터 거슬러 셉니다. 평소 기준 선택은 필요하지 않습니다.</p>
-    <label>변수 이름<input name="variable_name" required maxlength="64" pattern="[a-z][a-z0-9_]*" value="${safe(name)}" ${name ? 'readonly' : ''} placeholder="예: recent_reads"></label>
-    <label>관측 기간 (분)<input name="window_minutes" type="number" required min="1" max="1440" step="1" value="${safe(minutes)}"></label>
-    <p class="hint">기존 규칙의 평가 간격은 ${safe(config.window_seconds / 60)}분입니다. 이 변수는 설정한 기간의 요청을 그 평가 시점마다 집계합니다.</p>
-    <button type="submit">변수 반영</button><button type="button" data-variable-cancel>취소</button><p role="status"></p></form>`;
+  return `${safe(meaning)} <strong>${safe(name || '변수 이름')}</strong>(으)로 사용합니다.`;
 }
 function opsDerivedVariablePreview(config, name, spec) {
   const operand = (arg) => 'metric' in arg ? (opsMetricNames[arg.metric] || arg.metric || '지표') : String(arg.const ?? '숫자');
@@ -579,7 +514,7 @@ function opsVariableList(config, editRules) {
   const rows = (section) => Object.entries(config[section]).map(([name, spec]) =>
     `<div class="variable-row"><div class="variable-identity"><span class="variable-type">${section === 'event_variables' ? '기존 집계 지표' : '지표로 계산'}</span><div class="metric-help-label"><strong>${safe(name)}</strong>${opsMetricHelpButton(name, name)}</div></div>
     <span class="variable-meaning">${section === 'event_variables' ? opsEventVariablePreview(name, spec) : opsDerivedVariablePreview(config, name, spec)}</span>
-    ${editRules && (section === 'derived_metrics' || (spec.aggregate === 'count' && spec.window_seconds)) ? `<div class="variable-row-actions"><button type="button" data-variable-edit="${section}" data-name="${safe(name)}">편집</button><button type="button" data-variable-delete="${section}" data-name="${safe(name)}">삭제</button></div>` : ''}</div>`).join('');
+    ${editRules && section === 'derived_metrics' ? `<div class="variable-row-actions"><button type="button" data-variable-edit="${section}" data-name="${safe(name)}">편집</button><button type="button" data-variable-delete="${section}" data-name="${safe(name)}">삭제</button></div>` : ''}</div>`).join('');
   return `<div id="ops-variable-list"><p class="variable-intro">아래 고정 지표는 별도 설정 없이 규칙과 계산식에서 바로 사용할 수 있습니다.</p>
     <div class="variable-builtins">${Object.entries(opsMetricNames).map(([name, label]) => `<span title="${safe(name)}">${safe(label)} <small>${safe(name)}</small>${opsMetricHelpButton(name, label)}</span>`).join('')}</div>
     ${Object.keys(config.event_variables).length ? '<p class="variable-help">기존 집계 지표의 이름과 참조를 유지합니다.</p>' : ''}${rows('event_variables')}${rows('derived_metrics')}${!Object.keys(config.event_variables).length && !Object.keys(config.derived_metrics).length ? '<p class="variable-empty">추가한 변수가 없습니다.</p>' : ''}</div>`;
@@ -604,17 +539,13 @@ function opsDerivedMetricForm(config, name = '') {
 }
 function opsRuleCondition(config, condition) {
   const metric = opsMetricNames[condition.metric] || condition.metric;
-  const target = 'limit' in condition ? `평소 ${config.limits[condition.limit]?.quantile * 100}백분위`
-    : `${condition.value}`;
-  return `${metric} ${opsComparisons[condition.op]} ${target}`;
+  return `${metric} ${opsComparisons[condition.op]} ${condition.value}`;
 }
-// Comparisons over one metric and one fixed value or matching baseline are editable.
+// Comparisons over one metric and one fixed value are editable.
 function opsEditableComparison(config, node) {
   if (!node || Object.keys(node).sort().join() !== 'args,op' || !Object.hasOwn(opsComparisons, node.op) || !Array.isArray(node.args) || node.args.length !== 2) return null;
   const [left, right] = node.args;
   if (!left || Object.keys(left).join() !== 'metric' || !opsMetrics(config).includes(left.metric) || !right) return null;
-  if (Object.keys(right).join() === 'limit' && config.limits[right.limit]?.metric === left.metric)
-    return {metric: left.metric, op: node.op, limit: right.limit};
   if (Object.keys(right).join() === 'const' && typeof right.const === 'number' && Number.isFinite(right.const))
     return {metric: left.metric, op: node.op, value: right.const};
   return null;
@@ -665,19 +596,12 @@ function opsRuleReplayResult(result) {
   return `<div class="ops-rule-result"><strong>${verdict}</strong><p class="hint">규칙 일치는 트래픽 이상 신호이며 BOLA 확정 판정이 아닙니다.${result.reason ? ` · ${safe(result.reason)}` : ''}</p>${signals}</div>`;
 }
 function opsRuleConditionEditor(config, condition) {
-  const metric = condition.metric || config.limits[condition.limit]?.metric || opsMetrics(config)[0];
-  const limits = Object.entries(config.limits).filter(([, value]) => value.metric === metric);
-  const source = 'value' in condition || !limits.length ? 'fixed' : 'normal';
-  const selected = condition.limit && limits.some(([key]) => key === condition.limit) ? condition.limit : limits[0]?.[0];
+  const metric = condition.metric || opsMetrics(config)[0];
   return `<div class="rule-condition" data-condition><div class="metric-select"><label>관찰 지표<select data-rule-metric>${opsMetrics(config).map((key) =>
     `<option value="${safe(key)}"${key === metric ? ' selected' : ''}>${safe(opsMetricNames[key] || key)} (${safe(key)})</option>`).join('')}</select></label><button type="button" class="metric-help-trigger" data-metric-help-current aria-label="선택한 관찰 지표 설명 보기" title="선택한 관찰 지표 설명 보기">?</button></div>
     <label>비교<select data-rule-op>${Object.entries(opsComparisons).map(([op, symbol]) =>
       `<option value="${op}"${op === condition.op ? ' selected' : ''}>${symbol}</option>`).join('')}</select></label>
-    <label>비교 대상<select data-rule-source><option value="normal"${source === 'normal' ? ' selected' : ''}${!limits.length ? ' disabled' : ''}>평소 기준</option><option value="fixed"${source === 'fixed' ? ' selected' : ''}>고정 숫자</option></select></label>
-    <label data-normal ${source === 'fixed' ? 'hidden' : ''}>평소 기준<select data-rule-limit>${limits.map(([key, spec]) =>
-      `<option value="${safe(key)}" data-limit="${safe(key)}"${key === selected ? ' selected' : ''}>${safe(opsMetricNames[metric] || metric)} (${safe(metric)}) · ${safe(spec.quantile * 100)}백분위 · ${safe(key)}</option>`).join('')}</select></label>
-    <label data-normal ${source === 'fixed' ? 'hidden' : ''}>기준 백분위 (%)<input data-quantile type="number" min="0.1" max="99.9" step="any" value="${safe((config.limits[selected]?.quantile || .95) * 100)}"></label>
-    <label data-fixed ${source === 'normal' ? 'hidden' : ''}>고정값<input data-rule-value type="number" step="any" value="${safe(condition.value == null ? '' : condition.value)}"></label>
+    <label>고정값<input data-rule-value type="number" step="any" value="${safe(condition.value == null ? '' : condition.value)}"></label>
     <button type="button" data-remove-condition aria-label="조건 삭제">삭제</button></div>`;
 }
 function opsRuleBlockEditor(config, child, join = 'and', first = false) {
@@ -700,7 +624,7 @@ function opsRuleEditForm(config, name, template = '') {
     <label>규칙 설명<input name="description" maxlength="200" required value="${safe(template ? '' : rule.description || opsRuleNames[name] || name)}" placeholder="감시할 요청을 설명합니다"></label>
     <label><input name="enabled" type="checkbox"${rule.enabled ? ' checked' : ''}> 이 규칙 사용</label>
     <label>일치했을 때<select name="alert"><option value="true"${rule.alert ? ' selected' : ''}>이상 알림</option><option value="false"${!rule.alert ? ' selected' : ''}>관찰만 (알림 없음)</option></select></label>
-    ${tree ? `<p class="hint">각 블록의 AND/OR는 바로 앞 블록과의 연결에만 적용됩니다. 왼쪽부터 계산하며, 조건 묶음은 괄호처럼 우선합니다. 하위 묶음에는 조건이 2개 이상 필요합니다. 평소 기준을 바꾸면 같은 기준을 쓰는 다른 규칙에도 반영됩니다.</p>${opsRuleGroupEditor(config, tree, true)}`
+    ${tree ? `<p class="hint">각 블록의 AND/OR는 바로 앞 블록과의 연결에만 적용됩니다. 왼쪽부터 계산하며, 조건 묶음은 괄호처럼 우선합니다. 하위 묶음에는 조건이 2개 이상 필요합니다.</p>${opsRuleGroupEditor(config, tree, true)}`
       : '<p class="hint">이 규칙은 복합 조건입니다. 현재 화면에서는 설명·사용·알림만 수정할 수 있고 조건식은 유지됩니다.</p>'}
     <div class="rule-edit-actions"><button type="submit">변경사항 반영</button><button type="button" data-cancel-rule>취소</button></div>
     <p class="save-status" role="status"></p></form>`;
@@ -718,29 +642,12 @@ function opsRuleEditorUpdate(config, name, values) {
   if (opsRuleConditionTree(copy, rule)) {
     const join = values.join === undefined ? ('all' in rule ? 'and' : 'or') : values.join;
     const tree = values.tree || {join, children: values.conditions};
-    const touched = new Map();
-    const condition = ({metric, source, limit, op, quantile, value}) => {
+    const condition = ({metric, op, value}) => {
       if (!Object.hasOwn(opsComparisons, op)) throw new Error('조건 비교를 확인해야 합니다');
-      metric = metric || copy.limits[limit]?.metric;
       if (!opsMetrics(copy).includes(metric)) throw new Error('조건 지표를 확인해야 합니다');
-      source = source || ('limit' in {limit} && limit ? 'normal' : 'fixed');
-      if (source === 'fixed') {
-        if (typeof value !== 'number' || !Number.isFinite(value) || Math.abs(value) > 1e12)
-          throw new Error('고정값은 유효한 숫자로 입력해야 합니다');
-        return {metric, op, value};
-      }
-      if (source !== 'normal') throw new Error('조건 비교 대상을 확인해야 합니다');
-      if (!limit) limit = Object.keys(copy.limits).find((key) => copy.limits[key].metric === metric);
-      if (!Object.hasOwn(copy.limits, limit)) throw new Error('이 지표에 사용할 기존 평소 기준이 없습니다. 고정 숫자를 선택해야 합니다');
-      if (copy.limits[limit].metric !== metric) throw new Error('지표와 평소 기준이 일치하지 않습니다');
-      if (quantile !== undefined) {
-        if (typeof quantile !== 'number' || !Number.isFinite(quantile) || quantile <= 0 || quantile >= 100)
-          throw new Error('백분위는 0보다 크고 100보다 작은 숫자여야 합니다');
-        if (touched.has(limit) && touched.get(limit) !== quantile) throw new Error('같은 기준의 백분위는 동일해야 합니다');
-        touched.set(limit, quantile);
-        copy.limits[limit].quantile = quantile / 100;
-      }
-      return {metric, op, limit};
+      if (typeof value !== 'number' || !Number.isFinite(value) || Math.abs(value) > 1e12)
+        throw new Error('고정값은 유효한 숫자로 입력해야 합니다');
+      return {metric, op, value};
     };
     let leaves = 0;
     const convert = (group, depth = 1, root = false) => {
@@ -754,7 +661,7 @@ function opsRuleEditorUpdate(config, name, values) {
         if (child?.children !== undefined) return convert(child, depth + 1);
         if (++leaves > 16) throw new Error('조건은 최대 16개입니다');
         const item = condition(child || {});
-        return {op: item.op, args: [{metric: item.metric}, 'limit' in item ? {limit: item.limit} : {const: item.value}]};
+        return {op: item.op, args: [{metric: item.metric}, {const: item.value}]};
       });
       let expression = children[0];
       let builtHere = false;
@@ -773,8 +680,7 @@ function opsRuleEditorUpdate(config, name, values) {
     // Keep the compact legacy representation for a plain AND of comparisons.
     if (tree.children.every((child, index) => child?.children === undefined && (!index || (child.link ?? tree.join) === 'and'))) {
       const comparisons = ['and', 'or'].includes(expression.op) ? expression.args : [expression];
-      rule.all = comparisons.map(({op, args}) => ({metric: args[0].metric, op,
-        ...('limit' in args[1] ? {limit: args[1].limit} : {value: args[1].const})}));
+      rule.all = comparisons.map(({op, args}) => ({metric: args[0].metric, op, value: args[1].const}));
       delete rule.when;
     } else {
       rule.when = expression;
@@ -796,10 +702,10 @@ function opsReplayForm(user, data, editRules) {
   const editor = `<p class="hint">현재 적용 규칙: <span id="ops-rule-current-revision">${safe(data.rules_revision || '출고 기본값')}</span>. 관리자만 규칙을 적용할 수 있습니다.</p><div class="inventory-tools"><label>새 규칙 ID<input id="ops-rule-name" placeholder="new_rule"></label><label>만드는 방식<select id="ops-rule-template"><option value="__blank__">처음부터 만들기</option>${Object.keys(data.rules.rules).map((name) => `<option value="${safe(name)}">${safe(name)} 복사</option>`).join('')}</select></label><button type="button" id="ops-add-rule">규칙 추가</button></div><p id="ops-rule-changes" class="hint" role="status">변경 없음</p>`;
   return card('규칙 설정', `${editor}${opsRuleList(data.rules, true)}<div id="ops-rule-editor"></div>
     <details class="ops-variable-panel"><summary>규칙에 쓸 지표 <span>고정 지표를 선택하거나 이름을 지정한 계산 지표를 만들 수 있습니다</span></summary>
-      ${opsVariableList(data.rules, true)}<div class="variable-choice"><button type="button" id="ops-add-event-variable"><strong>시간별 요청 수</strong><span>예: 최근 5분 요청 수</span></button><button type="button" id="ops-add-derived-variable"><strong>지표로 계산하기</strong><span>예: 404 응답 수 ÷ 전체 요청 수</span></button></div><div id="ops-variable-editor"></div><p id="ops-variable-status" role="status"></p></details>
+      ${opsVariableList(data.rules, true)}<div class="variable-choice"><button type="button" id="ops-add-derived-variable"><strong>지표로 계산하기</strong><span>예: 404 응답 수 ÷ 전체 요청 수</span></button></div><div id="ops-variable-editor"></div><p id="ops-variable-status" role="status"></p></details>
     <dialog id="ops-metric-dialog" class="metric-help-dialog" aria-label="지표 계산 도움말"><div id="ops-metric-dialog-content"></div><form method="dialog"><button type="submit">닫기</button></form></dialog>
     <form id="ops-replay" class="ops-form"><input type="hidden" name="config">
-      <p class="hint">로그나 시간대 선택 없이 규칙 설정을 저장합니다. 적용만으로 기존 로그를 분석하거나 실시간 감시를 시작하지 않습니다. 평소 기준이 필요한 조건은 기준이 없으면 판정을 유보합니다.</p>
+      <p class="hint">로그나 시간대 선택 없이 규칙 설정을 저장합니다. 적용만으로 기존 로그를 분석하거나 실시간 감시를 시작하지 않습니다.</p>
       <button type="submit" id="ops-save-rules">규칙 적용</button>
       <section id="ops-rule-apply-confirm" class="backup-warning" role="alert" hidden><strong>이 규칙을 적용할까요?</strong><p id="ops-rule-apply-changes"></p><p>확인하면 현재 적용 중인 규칙이 새 버전으로 바뀝니다. 취소하면 변경 사항은 화면에만 남습니다. 적용해도 과거 로그를 재분석하거나 실시간 감시를 시작하지 않습니다.</p><div class="backup-confirm-actions"><button type="button" id="ops-confirm-rule-apply">적용 확인</button><button type="button" id="ops-cancel-rule-apply">취소</button></div></section>
       <p id="ops-replay-status" class="save-status" role="status"></p><div id="ops-replay-result"></div></form>`);
@@ -884,19 +790,18 @@ function opsBindReplay(data, editRules, draft = null, activeRules = null) {
       editor.innerHTML = opsRuleEditForm(current(), button.dataset.ruleEdit);
       editor.scrollIntoView({block: 'nearest'});
     });
-    const openVariable = (name = '', section = 'derived_metrics') => {
+    const openVariable = (name = '') => {
       if (editor.querySelector('form')) { status.textContent = '편집 중인 규칙을 먼저 반영하거나 취소해야 합니다'; return; }
       if (variableEditor.querySelector('form')) { variableStatus.textContent = '편집 중인 지표를 먼저 반영하거나 취소해야 합니다'; return; }
-      variableEditor.innerHTML = section === 'event_variables' ? opsEventMetricForm(current(), name) : opsDerivedMetricForm(current(), name);
+      variableEditor.innerHTML = opsDerivedMetricForm(current(), name);
       variableStatus.textContent = '';
       variableEditor.scrollIntoView({block: 'nearest'});
     };
     $('#ops-add-derived-variable').addEventListener('click', () => openVariable());
-    $('#ops-add-event-variable').addEventListener('click', () => openVariable('', 'event_variables'));
     $('#ops-variable-list').addEventListener('click', (event) => {
       const edit = event.target.closest('[data-variable-edit]');
       const remove = event.target.closest('[data-variable-delete]');
-      if (edit) openVariable(edit.dataset.name, edit.dataset.variableEdit);
+      if (edit) openVariable(edit.dataset.name);
       if (remove) {
         try { applyDraft(opsVariableDelete(current(), remove.dataset.variableDelete, remove.dataset.name)); variableStatus.textContent = '변수 삭제를 변경사항에 반영했습니다. 규칙 적용을 확인해야 저장됩니다.'; }
         catch (error) { variableStatus.textContent = error.message; }
@@ -905,7 +810,6 @@ function opsBindReplay(data, editRules, draft = null, activeRules = null) {
     const updateVariablePreview = () => {
       const variableForm = variableEditor.querySelector('form');
       if (!variableForm) return;
-      if (variableForm.dataset.kind === 'event_variables') return;
       const value = variableForm.elements;
       const name = variableForm.dataset.name || value.variable_name.value.trim();
       const feedback = variableForm.querySelector('[data-formula-feedback]');
@@ -952,16 +856,6 @@ function opsBindReplay(data, editRules, draft = null, activeRules = null) {
       const variableForm = event.target;
       try {
         const name = variableForm.dataset.name || variableForm.elements.variable_name.value.trim();
-        if (variableForm.dataset.kind === 'event_variables') {
-          if (!variableForm.dataset.name && Object.hasOwn(current().event_variables, name))
-            throw new Error('이미 사용 중인 집계 변수 이름입니다');
-          const minutes = Number(variableForm.elements.window_minutes.value);
-          if (!Number.isInteger(minutes) || minutes < 1 || minutes > 1440) throw new Error('관측 기간은 1~1440분이어야 합니다');
-          applyDraft(opsEventVariableUpdate(current(), name, {aggregate:'count', window_seconds:minutes * 60}));
-          variableEditor.innerHTML = '';
-          variableStatus.textContent = '변수를 변경사항에 반영했습니다. 규칙 적용을 확인해야 저장됩니다.';
-          return;
-        }
         if (!variableForm.dataset.name && Object.hasOwn(current().derived_metrics, name))
           throw new Error('이미 사용 중인 계산 지표 이름입니다');
         const next = opsDerivedMetricUpdate(current(), name,
@@ -976,22 +870,9 @@ function opsBindReplay(data, editRules, draft = null, activeRules = null) {
 
       if (event.target.matches('[data-rule-metric]')) {
         const row = event.target.closest('[data-condition]');
-        const source = row.querySelector('[data-rule-source]').value;
-        const condition = {metric: event.target.value, op: row.querySelector('[data-rule-op]').value};
-        if (source === 'fixed') {
-          const value = row.querySelector('[data-rule-value]').value.trim();
-          condition.value = value ? Number(value) : null;
-        }
-        row.outerHTML = opsRuleConditionEditor(current(), condition);
-      }
-      if (event.target.matches('[data-rule-source]')) {
-        const row = event.target.closest('[data-condition]');
-        row.querySelectorAll('[data-normal]').forEach((item) => { item.hidden = event.target.value === 'fixed'; });
-        row.querySelectorAll('[data-fixed]').forEach((item) => { item.hidden = event.target.value === 'normal'; });
-      }
-      if (event.target.matches('[data-rule-limit]')) {
-        const selected = current().limits[event.target.value];
-        event.target.closest('[data-condition]').querySelector('[data-quantile]').value = (selected?.quantile || .95) * 100;
+        const value = row.querySelector('[data-rule-value]').value.trim();
+        row.outerHTML = opsRuleConditionEditor(current(), {metric: event.target.value,
+          op: row.querySelector('[data-rule-op]').value, value: value ? Number(value) : null});
       }
     });
     editor.addEventListener('click', (event) => {
@@ -999,8 +880,8 @@ function opsBindReplay(data, editRules, draft = null, activeRules = null) {
       if (event.target.matches('[data-add-condition]')) {
         const list = event.target.closest('[data-rule-group]').querySelector(':scope > [data-group-children]');
         if (editor.querySelectorAll('[data-condition]').length >= 16) { editor.querySelector('[role=status]').textContent = '조건은 최대 16개입니다'; return; }
-        const config = current(); const key = Object.keys(config.limits)[0];
-        list.insertAdjacentHTML('beforeend', opsRuleBlockEditor(config, {limit: key, op: 'gt', link: 'and'}, 'and', !list.children.length));
+        const config = current();
+        list.insertAdjacentHTML('beforeend', opsRuleBlockEditor(config, {op: 'gt', value: 0, link: 'and'}, 'and', !list.children.length));
         invalidate(); editor.querySelector('[role=status]').textContent = '';
       }
       if (event.target.matches('[data-add-group]')) {
@@ -1009,10 +890,10 @@ function opsBindReplay(data, editRules, draft = null, activeRules = null) {
         let depth = 0;
         for (let parent = group; parent; parent = parent.parentElement.closest('[data-rule-group]')) depth++;
         if (depth >= 8) { editor.querySelector('[role=status]').textContent = '묶음은 8단계 이하로 구성해야 합니다'; return; }
-        const config = current(); const key = Object.keys(config.limits)[0];
+        const config = current();
         const list = group.querySelector(':scope > [data-group-children]');
         list.insertAdjacentHTML('beforeend', opsRuleBlockEditor(config,
-          {join: 'and', link: 'and', children: [{limit: key, op: 'gt'}]}, 'and', !list.children.length));
+          {join: 'and', link: 'and', children: [{op: 'gt', value: 0}]}, 'and', !list.children.length));
         invalidate(); editor.querySelector('[role=status]').textContent = '';
       }
       if (event.target.matches('[data-remove-condition]')) {
@@ -1035,9 +916,7 @@ function opsBindReplay(data, editRules, draft = null, activeRules = null) {
         const rule = config.rules[editForm.dataset.name];
         const readCondition = (row) => ({
           metric: row.querySelector('[data-rule-metric]').value,
-          source: row.querySelector('[data-rule-source]').value,
-          limit: row.querySelector('[data-rule-limit]').value, op: row.querySelector('[data-rule-op]').value,
-          quantile: row.querySelector('[data-quantile]').value.trim() ? Number(row.querySelector('[data-quantile]').value) : NaN,
+          op: row.querySelector('[data-rule-op]').value,
           value: row.querySelector('[data-rule-value]').value.trim() ? Number(row.querySelector('[data-rule-value]').value) : NaN
         });
         const readGroup = (group) => ({join: group.dataset.join,
@@ -1283,7 +1162,7 @@ function opsTakeBackupDraft(data) {
     const imported = JSON.parse(raw);
     if (imported.rules_revision !== data.rules_revision)
       return {draft: null, notice: '규칙 버전이 바뀌어 백업을 불러오지 않았습니다. 백업 관리에서 다시 선택해야 합니다.'};
-    if (!imported.config || !imported.config.rules || !imported.config.limits)
+    if (!imported.config || !imported.config.rules)
       throw new Error('invalid draft');
     return {draft: imported.config, notice: '', sourceName: imported.source_name || '선택한 백업',
       activeRules: imported.active_config || data.rules};

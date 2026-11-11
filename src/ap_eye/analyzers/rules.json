@@ -1,12 +1,10 @@
 {
   "version": 1,
   "window_seconds": 300,
-  "min_normal_windows": 8,
   "event_variables": {
-    "recent_requests": {"aggregate": "count", "window_seconds": 300},
-    "recent_errors": {"aggregate": "count_if", "field": "status", "compare": "gte", "value": 400, "window_seconds": 300}
+    "recent_requests": {"aggregate": "count"},
+    "recent_errors": {"aggregate": "count_if", "field": "status", "compare": "gte", "value": 400}
   },
   "derived_metrics": {},
-  "limits": {},
   "rules": {}
 }

@@ -30,23 +30,12 @@ EVENT_FIELDS = {"timestamp": "time", "api_id": "text", "actor": "text",
 
 
 def rule_info(config: dict) -> dict:
-    """Snapshot evaluated rule labels and bounded comparison definitions, not raw events."""
-    def limit_ids(node: object) -> set[str]:
-        if isinstance(node, dict):
-            return ({node['limit']} if 'limit' in node else set()).union(
-                *(limit_ids(value) for value in node.values()))
-        if isinstance(node, list):
-            return set().union(*(limit_ids(value) for value in node))
-        return set()
-
+    """Snapshot evaluated rule labels and fixed comparison conditions, not raw events."""
     result = {}
     for rule_id, rule in config['rules'].items():
         shape = 'all' if 'all' in rule else 'when'
-        conditions = deepcopy(rule[shape])
         result[rule_id] = {'name': rule.get('description', ''), 'enabled': rule['enabled'],
-                           'alert': rule['alert'], shape: conditions,
-                           'limit_definitions': {key: deepcopy(config['limits'][key])
-                                                 for key in sorted(limit_ids(conditions))}}
+                           'alert': rule['alert'], shape: deepcopy(rule[shape])}
     return result
 
 
@@ -59,10 +48,7 @@ def _validate_event_variables(definitions: dict) -> None:
                 or not isinstance(spec, dict)):
             raise ValueError("invalid event variable")
         aggregate = spec.get("aggregate")
-        seconds = spec.get("window_seconds")
-        if seconds is not None and (type(seconds) is not int or not 1 <= seconds <= 86400):
-            raise ValueError(f"invalid variable window for {name}")
-        fields = set(spec) - {"window_seconds"}
+        fields = set(spec)
         if aggregate == "count" and fields == {"aggregate"}:
             continue
         field = spec.get("field")
@@ -156,7 +142,7 @@ def _validate_derived(definitions: dict, source_metrics: set[str]) -> None:
         visit(name)
 
 
-def _validate_when(node: dict, metrics: set[str], limits: dict) -> None:
+def _validate_when(node: dict, metrics: set[str]) -> None:
     """Validate a bounded boolean tree whose comparisons use numeric expressions."""
     nodes = 0
 
@@ -169,9 +155,8 @@ def _validate_when(node: dict, metrics: set[str], limits: dict) -> None:
 
     def numeric(value: dict, depth: int) -> None:
         keys = checked(value, depth)
-        if keys in ({"metric"}, {"limit"}):
-            key, names = ("metric", metrics) if "metric" in value else ("limit", limits)
-            if not isinstance(value[key], str) or value[key] not in names:
+        if keys == {"metric"}:
+            if not isinstance(value["metric"], str) or value["metric"] not in metrics:
                 raise ValueError("unknown rule operand")
             return
         if keys == {"const"}:
@@ -211,43 +196,18 @@ def _validate_when(node: dict, metrics: set[str], limits: dict) -> None:
 
 def validate_rules(config: dict) -> dict:
     """Reject unknown operators, metrics and keys before a rule is applied."""
-    if not isinstance(config, dict) or set(config) != {"version", "window_seconds", "min_normal_windows", "event_variables", "derived_metrics", "limits", "rules"}:
+    if not isinstance(config, dict) or set(config) != {"version", "window_seconds", "event_variables", "derived_metrics", "rules"}:
         raise ValueError("invalid rules document fields")
     if type(config["version"]) is not int or config["version"] != 1:
         raise ValueError("unsupported rules version")
-    for field in ("window_seconds", "min_normal_windows"):
-        if type(config[field]) is not int or not 1 <= config[field] <= 86400:
-            raise ValueError(f"invalid {field}")
+    if type(config["window_seconds"]) is not int or not 1 <= config["window_seconds"] <= 86400:
+        raise ValueError("invalid window_seconds")
     event_variables = config["event_variables"]
     _validate_event_variables(event_variables)
     source_metrics = METRICS | event_variables.keys()
     derived = config["derived_metrics"]
     _validate_derived(derived, source_metrics)
     metrics = source_metrics | derived.keys()
-    # Longer lookbacks overlap adjacent baseline samples and extend beyond the
-    # operator-confirmed normal intervals. Do not calibrate them as independent windows.
-    longer = {name for name, spec in event_variables.items()
-              if spec.get("window_seconds", config["window_seconds"]) > config["window_seconds"]}
-    def uses_longer_window(metric: str) -> bool:
-        if metric in longer:
-            return True
-        def referenced(node: dict) -> bool:
-            if "metric" in node:
-                return uses_longer_window(node["metric"])
-            return any(referenced(arg) for arg in node.get("args", []))
-        return metric in derived and referenced(derived[metric])
-    limits = config["limits"]
-    if not isinstance(limits, dict) or len(limits) > 64:
-        raise ValueError("invalid baseline limit names")
-    for name, limit in limits.items():
-        if (not isinstance(name, str) or not IDENTIFIER.fullmatch(name)
-                or not isinstance(limit, dict) or set(limit) != {"metric", "quantile"}
-                or not isinstance(limit["metric"], str) or limit["metric"] not in metrics
-                or type(limit["quantile"]) not in (int, float)
-                or not 0 < limit["quantile"] < 1):
-            raise ValueError(f"invalid baseline limit {name}")
-        if uses_longer_window(limit["metric"]):
-            raise ValueError(f"variable window exceeds confirmed baseline interval: {name}")
     rules = config["rules"]
     if not isinstance(rules, dict) or len(rules) > 64:
         raise ValueError("invalid rule names")
@@ -260,21 +220,16 @@ def validate_rules(config: dict) -> dict:
                 or type(rule["enabled"]) is not bool or type(rule["alert"]) is not bool):
             raise ValueError(f"invalid rule {name}")
         if "when" in rule:
-            _validate_when(rule["when"], metrics, limits)
+            _validate_when(rule["when"], metrics)
             continue
         if not isinstance(rule["all"], list) or not 1 <= len(rule["all"]) <= 16:
             raise ValueError(f"invalid rule {name}")
         for condition in rule["all"]:
-            if (not isinstance(condition, dict) or set(condition) not in ({"metric", "op", "limit"},
-                                                                          {"metric", "op", "value"})
+            if (not isinstance(condition, dict) or set(condition) != {"metric", "op", "value"}
                     or not isinstance(condition["metric"], str) or condition["metric"] not in metrics
                     or condition["op"] not in ("gt", "gte", "eq", "lte", "lt")
-                    or ("limit" in condition and (
-                        not isinstance(condition["limit"], str) or condition["limit"] not in limits
-                        or limits[condition["limit"]]["metric"] != condition["metric"]))
-                    or ("value" in condition and (
-                        type(condition["value"]) not in (int, float)
-                        or not isfinite(condition["value"]) or abs(condition["value"]) > 1e12))):
+                    or type(condition["value"]) not in (int, float)
+                    or not isfinite(condition["value"]) or abs(condition["value"]) > 1e12):
                 raise ValueError(f"invalid condition in {name}")
     return config
 
