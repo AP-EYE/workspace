@@ -1,0 +1,59 @@
+{
+  "id": "15d77d9aab02ca4ec312de0d4e87c151",
+  "verification_id": "9a9ff8e6ba5447f9e82557a2d46fb60c",
+  "result": {
+    "api_id": "GET /api/memo/{id}",
+    "actor": "1c1faa05e50df0d01a3639b8",
+    "duration_seconds": 2,
+    "start": "2026-11-03T10:24:15+00:00",
+    "meaning": "traffic anomaly, not an authorization verdict",
+    "status": "ok",
+    "alert": true,
+    "reason": null,
+    "signals": {
+      "many_objects": {
+        "matched": true,
+        "observed": {
+          "distinct_ids": 6,
+          "distinct_ratio": 0.3
+        },
+        "limits": {
+          "distinct_ids": 1,
+          "distinct_ratio": 0.125
+        }
+      },
+      "burst": {
+        "matched": false,
+        "observed": {
+          "requests": 20,
+          "median_gap_seconds": 0.0
+        },
+        "limits": {
+          "requests": 8,
+          "median_gap_seconds": 0.0
+        }
+      },
+      "denials": {
+        "matched": true,
+        "observed": {
+          "distinct_ids": 6,
+          "error_ratio": 0.15
+        },
+        "limits": {
+          "distinct_ids": 1,
+          "error_ratio": 0.0
+        }
+      }
+    },
+    "normal_request_counts": [
+      8,
+      8,
+      8
+    ],
+    "observed": {
+      "requests": 20,
+      "distinct_ids": 6
+    }
+  },
+  "rules_revision": null
+}

@@ -546,6 +546,17 @@ npm test        # 플랫폼 테스트 + 데모 테스트 + 화면 테스트
 
 플랫폼 테스트만 돌릴 때는 `src/`에서 `python -m unittest discover -v -s ap_eye/tests -t .`를 실행한다.
 
+### 통합 실행 (#100)
+
+같은 Memos 사례로 수집 → 구간 평가 → LLM 상세 분석 → 승인 읽기 검사 → 운영 화면까지 한 번에 확인한다. 필요한 것: Docker Desktop 실행, 이미지 `neosmemo/memos:0.9.0`·`nginx:1.31.5-alpine`·`postgres:17-alpine`(`docker pull`로 미리 받기), `pip install -r platform_demo/requirements.txt`, Chrome과 Playwright, Ollama와 `ollama pull exaone3.5:2.4b`. 11434 포트에 Ollama가 이미 떠 있으면 "모델 사용 불가" 확인을 건너뛴다.
+
+```powershell
+# 저장소 루트에서
+python -B docs/integration/2026-11-06-e2e/run_check.py
+```
+
+약 2분 뒤 `All checks passed`가 나오면 성공이다. 새 컨테이너·DB·계정을 만들고 끝나면 지운다. 결과는 `docs/integration/2026-11-06-e2e/evidence/`(`validation.json`, 화면 캡처 6장)에 덮어쓴다. 사례·예외 결과 설명은 [11/6 통합 실행 기록](../docs/integration/2026-11-06-e2e/README.md), 시연 순서는 [11/6 시연 자료](../discussion/2026-11-06%20시연%20자료.md)에 있다. 화면을 켜 두고 직접 눌러 보려면 [Memos 지속 테스트 환경](memos-test-target.md)을 쓴다.
+
 ## 대상 앱 연결 템플릿
 
 팀 공통 대상으로 연결을 확인하려면 [Memos 지속 테스트 환경](memos-test-target.md)을 사용한다. 전용 포트·테스트 DB·별도 계정을 만들고 화면에 시험 출처를 표시한다. 일반 대상 앱 설정과 운영 트래픽 집계는 아래 템플릿을 따른다.
