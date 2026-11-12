@@ -54,6 +54,28 @@
 
 **취약 코드 3곳 중 1곳(반복 설정)만 차이를 찾았고, 불일치로 표시한 곳은 0곳이다.** 수정된 2.5 코드는 영양·반복 설정 모두 맞게 읽었다. 작은 모델이 한 번에 여러 경로를 비교하는 일을 잘 못 한다.
 
+### 사람이 쓴 정책과 항목별 비교
+
+위 표의 "기대"를 사람이 쓴 정책 파일과 항목별로 다시 맞춰 봤다(`drafts/`의 초안 원본 기준). 사람이 쓴 정책도 팀이 코드를 읽고 만든 것이라 독립 정답이 아니다.
+
+- Memos: `src/examples/memos-local.json`(판정에 쓰는 객체별 정책), 구성 E `docs/akto/three-way-eval/2026-10-27-E-memos36/provenance/memos-authz.json`(손으로 쓴 API 규칙: 주인 필드 `creatorId`, 공개 범위 필드 `visibility`, PUBLIC 누구나, PROTECTED 로그인 사용자, PRIVATE 주인)
+- wger: L2 공유 설정 `docs/akto/three-way-eval/2026-10-27-wger-L2/L2-VARIANT-share.md`, 근거 요약 `L2-RESULTS-shared.md`(루틴 `is_public`, 공개 템플릿(`is_template`이면서 `is_public`)만 다른 사용자가 목록·상세·`structure` 등 읽기 가능, 템플릿이 아니면 저장할 때 `is_public`이 꺼짐. 2.4와 2.5 공유 코드는 같음)
+
+| 항목 | 사람이 쓴 정책 | 1차 초안 | 비교 |
+|---|---|---|---|
+| Memos 공개 범위 규칙 | PUBLIC 누구나, PROTECTED 로그인 사용자, PRIVATE 주인 | 같은 세 규칙 + 코드에 없는 `listed` | 같음(값 하나 지어냄) |
+| Memos 주인 필드 | `creatorId` | `userID` | 다름 |
+| Memos 공개 범위 필드 | `visibility` | `memoVisibility` | 다름 |
+| Memos 목록 `GET /memo` | 상세와 같은 규칙(`memos-local.json`의 비공개 목록은 주인만) | 누구나 | 다름. 취약 코드를 허용 규칙으로 적음 |
+| Memos 상세 `GET /memo/:memoId` | 공개 범위에 따라 누구나·로그인·주인 | 주인만 | 일부. 공개·PROTECTED를 빠뜨림 |
+| wger 공유 필드 | 루틴 `is_public` | 2.4·2.5 모두 `is_public` | 같음 |
+| wger 공유 조건(템플릿일 때만) | `is_template`이면서 `is_public` | 2.4는 없음. 2.5는 "템플릿과 일반 루틴의 `is_public` 처리가 다름"을 질문으로만 남김 | 다름(2.5는 질문으로 일부) |
+| wger 2.4 루틴 하위 경로(`structure`, `date_sequence_*`) | 공개 템플릿만 다른 사용자가 읽음, 나머지는 주인(`logs`·`stats`는 공유 의도를 알 수 없어 L2에서 뺌) | 누구나 | 다름. 너무 넓음 |
+| wger 2.5 공개 템플릿(`public_templates`, `structure`) | 다른 사용자도 읽음 | 주인만 | 다름. 너무 좁아 정상 공유를 BOLA로 볼 수 있음 |
+| wger 트레이너 예외 | 웹 세션에서만 생겨 L2 시험에서 뺌 | 없음 | 비교 안 함(양쪽 모두 범위 밖) |
+
+**공개 범위 값과 공유 필드 이름은 맞혔지만, 응답 필드 이름과 "어느 경로에 어떤 규칙이 붙는가"는 대부분 틀렸다.** 초안을 그대로 채택하면 Memos 목록과 wger 2.4 루틴은 BOLA를 허용으로 덮고, wger 2.5 공개 템플릿은 정상 공유를 BOLA로 볼 수 있다.
+
 ## 4. 형식·근거 인용
 
 - **근거 줄:** Memos는 13개를 모두 보낸 범위 안에서 인용했다. wger는 설명문의 `"파일:줄"`을 그대로 따라 `파일:459`처럼 파일 이름 없이 썼고, 루틴 묶음은 `lines:108-119`로 썼다. 줄 번호 자체는 보낸 코드의 줄이다. 학습 기억으로 답했다는 근거는 찾지 못했지만, 형식 때문에 자동 확인이 안 됐다.
