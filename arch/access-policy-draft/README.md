@@ -71,13 +71,14 @@
       {"key": "admin_exception", "state": "unknown", "question": "관리자도 다른 사람의 비공개 메모를 볼 수 있어야 하나요?"}
     ]
   }],
-  "adopted_by": "admin", "adopted_at": "2026-11-11T00:00:00Z"
+  "adopted_by": "operator01", "adopted_at": "2026-11-11T00:00:00Z"
 }
 ```
 
 - **허용 대상 값:** `anyone`(누구나), `signed_in`(로그인한 사용자 누구나), `owner`(주인만), `listed:[계정…]`(지정 계정). 연구 범위가 로그인 사용자 간 읽기 BOLA라 비로그인 요청은 판정하지 않는다.
 - **항목 상태:** `confirmed`(운영자 확인), `draft`(LLM 초안, 미확인), `unknown`(운영자가 "모르겠음"). 판정에는 `confirmed`만 쓴다.
 - **객체 종류(`object_type`):** 같은 객체를 돌려주는 상세·목록 API는 같은 종류로 묶어 같은 규칙을 쓴다. 규칙이 없는 API·종류는 보류다.
+- **채택 기록(`adopted_by`, `adopted_at`):** `adopted_by`는 역할이 아니라 채택한 **운영 화면 계정 이름**이다(`ops_records`의 `username`과 같은 값). 그 계정은 `admin` 역할이어야 한다(7절).
 
 ### 변환 기준 (@h34hg0 의견 1)
 
@@ -126,7 +127,7 @@ Memos 예 (bob=2, alice=1):
 
 - 재판정은 같은 검사 근거와 새 정책 버전으로 **새 판정 레코드**를 만든다. 이전 판정은 지우지 않는다. 화면은 같은 검사의 판정 이력을 정책 버전과 함께 보여준다.
 - 근거 형식 변경: 근거에 응답의 공개 범위 값 하나(`visibility`, 문자열 또는 `null`)를 더한다. 값만 저장하고 응답 본문은 저장하지 않는다. 검사 설정의 API 응답 매핑에 `visibility` 위치(JSON pointer)를 `owner`처럼 추가한다. 연결 계약(#98) 5절 변경이라 `evidence_version`을 올리고 이전 근거(`visibility` 없음)는 "공개 범위 미확인 → 보류"로 읽는다. 검사 근거 담당(@yangyu0330) 검토가 필요하다.
-- 저장 위치(`ops_records`의 새 `kind` 등)와 화면 연결은 구현 이슈에서 운영 화면 담당과 정한다.
+- 저장 위치(`ops_records`의 새 `kind` 등)와 화면 연결은 구현 이슈에서 운영 화면 담당과 정한다. 운영 화면 담당(@J4EH00N)은 `ops_records`에 새 `kind`를 더하는 방식이면 맞출 수 있다고 했고, 검토 화면 이슈에서 정한다.
 
 ## 6. 모델로 보내는 범위
 
@@ -159,10 +160,12 @@ Memos 예 (bob=2, alice=1):
 | | 검사 실행 승인 | 정책 채택 |
 |---|---|---|
 | 무엇을 | 대상·계정·API·요청 수·시간 범위 | 객체를 누가 읽어도 되는지 |
-| 어디서 | 기존 실행 경계(`guard/`), 검사 미리보기 | 7절 검토 화면 |
+| 어디서 | 기존 실행 경계(`guard/`), 검사 미리보기 | 운영 화면의 "접근 정책" 탭(쉬운 보기·상세 보기는 같은 탭의 토글로 같은 정책·버전을 보여줌). 로그인·역할·감사 이력을 그대로 씀 |
 | 기록 | 검사 레코드 | 정책 레코드(확인자·시각·버전) |
+| 누가 (운영 화면 역할) | `admin` (지금도 검사 미리보기·실행은 `admin`만 할 수 있다) | 열람 `viewer`, 초안 수정 `analyst`, 채택 `admin` |
+| 연결 순서 | — | 모델 연결부 → 정책 초안 → 검토 화면 → 채택 정책 → 판정 |
 
-한쪽 승인이 다른 쪽을 대신하지 않는다. 이상 징후 알림이나 LLM 설명은 어느 승인도 대신하지 않는다.
+역할은 운영 화면의 `viewer` < `analyst` < `admin`(`src/ap_eye/ops/auth.py`)을 그대로 쓴다. 한쪽 승인이 다른 쪽을 대신하지 않는다. 이상 징후 알림이나 LLM 설명은 어느 승인도 대신하지 않는다.
 
 ## 8. 근거 선별의 한계
 
@@ -206,7 +209,7 @@ Memos 예 (bob=2, alice=1):
 | 정책 형식·변환, `signed_in` | `targets.py`, 정책 레코드 | @kkaturi14 | @yangyu0330·@J4EH00N |
 | 판정 변경("허용인데 거부" → 보류) | `verdict/read_bola.py`, `tests/test_verdict.py`, `docs/read-bola-verdict-verification.md`(#96 사례 표) | @kkaturi14 | @J4EH00N |
 | 근거에 `visibility` 추가 | `evidence.py`, 응답 매핑, 계약 #98 5절 | @yangyu0330 | @kkaturi14·@J4EH00N |
-| 검사·판정 분리, 판정 이력 | `scan.py`, `ops/` 저장 | 정해야 함 | @J4EH00N |
+| 검사·판정 분리, 판정 이력 | `scan.py`, `ops/` 저장 | 후속 이슈를 만들 때 정함 | @J4EH00N |
 | 근거 선별(공개 repo) | 새 모듈 | @kkaturi14 | @yangyu0330 |
 | 초안 작성·`policy_draft` 범위 | `model/` 공통 모델 연결부 | @kkaturi14 | @h34hg0·@J4EH00N(계약 7절) |
 | 검토 화면(두 보기·질문·채택) | `ops/web/` | @J4EH00N | @kkaturi14 |
