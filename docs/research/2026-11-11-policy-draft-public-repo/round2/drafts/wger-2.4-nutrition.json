@@ -1,0 +1,516 @@
+{
+ "app": "wger-2.4",
+ "group": "nutrition",
+ "model": "exaone3.5:2.4b",
+ "num_ctx": 16384,
+ "endpoints": [
+  {
+   "endpoint": "NutritionPlanViewSet.get_queryset",
+   "file": "wger/nutrition/api/views.py",
+   "lines": [
+    279,
+    288
+   ],
+   "sent_units": [
+    "wger/nutrition/api/views.py:264-278",
+    "wger/nutrition/api/views.py:315-328",
+    "wger/nutrition/api/views.py:360-375",
+    "wger/nutrition/api/views.py:406-415",
+    "wger/nutrition/api/serializers.py:208-226",
+    "wger/nutrition/api/serializers.py:227-244",
+    "wger/nutrition/api/serializers.py:273-287",
+    "wger/nutrition/api/serializers.py:288-302",
+    "wger/nutrition/api/serializers.py:328-352",
+    "wger/nutrition/api/views.py:279-288"
+   ],
+   "sent_chars": 5212,
+   "sent_sha256": "5859aad4848cd98b9b859304e57586a57941bedfe1aae2710a6b3501d63f9f0c",
+   "prompt_tokens": 2266,
+   "output_tokens": 147,
+   "done_reason": "stop",
+   "seconds": 33.9,
+   "http_error": null,
+   "parse_error": null,
+   "answer": {
+    "who_can_read": "owner_or_listed",
+    "condition": "NutritionPlanViewSet의 get_queryset 메서드에서 is_private 속성이 True로 설정되어 있으며, 필터 조건에 사용자 자신(self.request.user)만을 포함하고 있습니다.",
+    "owner_field": "user",
+    "visibility_field": "is_private",
+    "visibility_rules": [
+     {
+      "value": "is_private",
+      "who": "owner_or_listed"
+     }
+    ],
+    "exceptions": [],
+    "evidence": [
+     {
+      "file": "wger/nutrition/api/views.py",
+      "line": 279
+     }
+    ],
+    "question": ""
+   }
+  },
+  {
+   "endpoint": "NutritionPlanViewSet.nutritional_values",
+   "file": "wger/nutrition/api/views.py",
+   "lines": [
+    295,
+    305
+   ],
+   "sent_units": [
+    "wger/nutrition/api/views.py:264-278",
+    "wger/nutrition/api/views.py:315-328",
+    "wger/nutrition/api/views.py:360-375",
+    "wger/nutrition/api/views.py:406-415",
+    "wger/nutrition/api/serializers.py:208-226",
+    "wger/nutrition/api/serializers.py:227-244",
+    "wger/nutrition/api/serializers.py:273-287",
+    "wger/nutrition/api/serializers.py:288-302",
+    "wger/nutrition/api/serializers.py:328-352",
+    "wger/nutrition/api/views.py:295-305"
+   ],
+   "sent_chars": 5259,
+   "sent_sha256": "54a844263bc000b96b48bf52e05fa1d7ed0f082a0ae55d9a8e3f9e0ac01cb6f5",
+   "prompt_tokens": 2284,
+   "output_tokens": 120,
+   "done_reason": "stop",
+   "seconds": 12.2,
+   "http_error": null,
+   "parse_error": null,
+   "answer": {
+    "who_can_read": "owner_or_listed",
+    "condition": "NutritionPlanViewSet의 nutritional_values 액션은 특정 NutritionPlan 객체에 대한 정보를 반환하며, 이 정보는 해당 계획의 영양 성분 값들을 포함합니다.",
+    "owner_field": "owner",
+    "visibility_field": "only_logging",
+    "visibility_rules": [],
+    "exceptions": [],
+    "evidence": [
+     {
+      "file": "wger/nutrition/api/views.py",
+      "line": 295
+     }
+    ],
+    "question": ""
+   }
+  },
+  {
+   "endpoint": "MealViewSet.get_queryset",
+   "file": "wger/nutrition/api/views.py",
+   "lines": [
+    329,
+    338
+   ],
+   "sent_units": [
+    "wger/nutrition/api/views.py:264-278",
+    "wger/nutrition/api/views.py:315-328",
+    "wger/nutrition/api/views.py:360-375",
+    "wger/nutrition/api/views.py:406-415",
+    "wger/nutrition/api/serializers.py:208-226",
+    "wger/nutrition/api/serializers.py:227-244",
+    "wger/nutrition/api/serializers.py:273-287",
+    "wger/nutrition/api/serializers.py:288-302",
+    "wger/nutrition/api/serializers.py:328-352",
+    "wger/nutrition/api/views.py:329-338"
+   ],
+   "sent_chars": 5191,
+   "sent_sha256": "8326e0ce0304760aab716c255cbc7fd153a48ad18957bcfc17867bbfb45daaaf",
+   "prompt_tokens": 2265,
+   "output_tokens": 184,
+   "done_reason": "stop",
+   "seconds": 16.1,
+   "http_error": null,
+   "parse_error": null,
+   "answer": {
+    "who_can_read": "owner_or_listed",
+    "condition": "MealViewSet의 get_queryset 메소드에서 사용자가 자신의 계획(plan)과 연관된 Meal 객체들만 반환하도록 설정되어 있습니다.",
+    "owner_field": "user",
+    "visibility_field": "plan",
+    "visibility_rules": [
+     {
+      "value": "owner",
+      "who": "owner_or_listed"
+     },
+     {
+      "value": "listed",
+      "who": "owner_or_listed"
+     }
+    ],
+    "exceptions": [],
+    "evidence": [
+     {
+      "file": "wger/nutrition/api/views.py",
+      "line": 329
+     }
+    ],
+    "question": ""
+   }
+  },
+  {
+   "endpoint": "MealViewSet.get_owner_objects",
+   "file": "wger/nutrition/api/views.py",
+   "lines": [
+    345,
+    350
+   ],
+   "sent_units": [
+    "wger/nutrition/api/views.py:264-278",
+    "wger/nutrition/api/views.py:315-328",
+    "wger/nutrition/api/views.py:360-375",
+    "wger/nutrition/api/views.py:406-415",
+    "wger/nutrition/api/serializers.py:208-226",
+    "wger/nutrition/api/serializers.py:227-244",
+    "wger/nutrition/api/serializers.py:273-287",
+    "wger/nutrition/api/serializers.py:288-302",
+    "wger/nutrition/api/serializers.py:328-352",
+    "wger/nutrition/api/views.py:345-350"
+   ],
+   "sent_chars": 5041,
+   "sent_sha256": "8c915f2e1e40dbcf921c56eb39d0fa56a4572c5cc30dc74a75eca1be5322a7f2",
+   "prompt_tokens": 2212,
+   "output_tokens": 116,
+   "done_reason": "stop",
+   "seconds": 12.1,
+   "http_error": null,
+   "parse_error": null,
+   "answer": {
+    "who_can_read": "owner_or_listed",
+    "condition": "대상 경로가 MealViewSet 클래스 내의 get_owner_objects 메서드에서 정의되어 있으며, 반환하는 객체들은 NutritionPlan 모델과 관련이 있습니다.",
+    "owner_field": "",
+    "visibility_field": "",
+    "visibility_rules": [],
+    "exceptions": [],
+    "evidence": [
+     {
+      "file": "wger/nutrition/api/views.py",
+      "line": 345
+     }
+    ],
+    "question": ""
+   }
+  },
+  {
+   "endpoint": "MealViewSet.nutritional_values",
+   "file": "wger/nutrition/api/views.py",
+   "lines": [
+    351,
+    359
+   ],
+   "sent_units": [
+    "wger/nutrition/api/views.py:264-278",
+    "wger/nutrition/api/views.py:315-328",
+    "wger/nutrition/api/views.py:360-375",
+    "wger/nutrition/api/views.py:406-415",
+    "wger/nutrition/api/serializers.py:208-226",
+    "wger/nutrition/api/serializers.py:227-244",
+    "wger/nutrition/api/serializers.py:273-287",
+    "wger/nutrition/api/serializers.py:288-302",
+    "wger/nutrition/api/serializers.py:328-352",
+    "wger/nutrition/api/views.py:351-359"
+   ],
+   "sent_chars": 5199,
+   "sent_sha256": "5552685b1ad9060f27692af9d4ea469ce20af702ed5d924ddd0ee5f0bfb5c423",
+   "prompt_tokens": 2266,
+   "output_tokens": 131,
+   "done_reason": "stop",
+   "seconds": 13.5,
+   "http_error": null,
+   "parse_error": null,
+   "answer": {
+    "who_can_read": "owner_or_listed",
+    "condition": "MealViewSet의 nutritional_values 액션은 Meal 객체의 nutritional_values 정보를 반환하며, 이 정보는 Meal 객체의 owner 또는 Meal에 대한 접근 권한이 있는 사용자들에게 노출됩니다.",
+    "owner_field": "meal",
+    "visibility_field": "nutritional_values",
+    "visibility_rules": [],
+    "exceptions": [],
+    "evidence": [
+     {
+      "file": "wger/nutrition/api/views.py",
+      "line": 351
+     }
+    ],
+    "question": ""
+   }
+  },
+  {
+   "endpoint": "MealItemViewSet.get_queryset",
+   "file": "wger/nutrition/api/views.py",
+   "lines": [
+    376,
+    385
+   ],
+   "sent_units": [
+    "wger/nutrition/api/views.py:264-278",
+    "wger/nutrition/api/views.py:315-328",
+    "wger/nutrition/api/views.py:360-375",
+    "wger/nutrition/api/views.py:406-415",
+    "wger/nutrition/api/serializers.py:208-226",
+    "wger/nutrition/api/serializers.py:227-244",
+    "wger/nutrition/api/serializers.py:273-287",
+    "wger/nutrition/api/serializers.py:288-302",
+    "wger/nutrition/api/serializers.py:328-352",
+    "wger/nutrition/api/views.py:376-385"
+   ],
+   "sent_chars": 5209,
+   "sent_sha256": "bd5d1a74c97e58d4e8271f85c7b36828e0b31ca56780f5e25478d40cdc445882",
+   "prompt_tokens": 2270,
+   "output_tokens": 122,
+   "done_reason": "stop",
+   "seconds": 12.0,
+   "http_error": null,
+   "parse_error": null,
+   "answer": {
+    "who_can_read": "owner_or_listed",
+    "condition": "MealItemViewSet의 get_queryset 메소드에서 사용자가 자신의 계획(meal__plan)에 연관된 MealItem만 반환하도록 설정되어 있습니다.",
+    "owner_field": "meal__plan__user",
+    "visibility_field": "plan",
+    "visibility_rules": [],
+    "exceptions": [],
+    "evidence": [
+     {
+      "file": "wger/nutrition/api/views.py",
+      "line": 376
+     }
+    ],
+    "question": ""
+   }
+  },
+  {
+   "endpoint": "MealItemViewSet.get_owner_objects",
+   "file": "wger/nutrition/api/views.py",
+   "lines": [
+    392,
+    397
+   ],
+   "sent_units": [
+    "wger/nutrition/api/views.py:264-278",
+    "wger/nutrition/api/views.py:315-328",
+    "wger/nutrition/api/views.py:360-375",
+    "wger/nutrition/api/views.py:406-415",
+    "wger/nutrition/api/serializers.py:208-226",
+    "wger/nutrition/api/serializers.py:227-244",
+    "wger/nutrition/api/serializers.py:273-287",
+    "wger/nutrition/api/serializers.py:288-302",
+    "wger/nutrition/api/serializers.py:328-352",
+    "wger/nutrition/api/views.py:392-397"
+   ],
+   "sent_chars": 5036,
+   "sent_sha256": "ccd32743a4812fcb4b184c410369136fa39df223b32a11619fdb7b5dc6239504",
+   "prompt_tokens": 2212,
+   "output_tokens": 115,
+   "done_reason": "stop",
+   "seconds": 10.4,
+   "http_error": null,
+   "parse_error": null,
+   "answer": {
+    "who_can_read": "owner_or_listed",
+    "condition": "MealItemViewSet의 get_owner_objects 메서드에서 반환하는 객체 목록이 Meal 모델과 관련된 필드('meal')를 포함하고 있습니다.",
+    "owner_field": "meal",
+    "visibility_field": "",
+    "visibility_rules": [],
+    "exceptions": [],
+    "evidence": [
+     {
+      "file": "wger/nutrition/api/views.py",
+      "line": 392
+     }
+    ],
+    "question": ""
+   }
+  },
+  {
+   "endpoint": "MealItemViewSet.nutritional_values",
+   "file": "wger/nutrition/api/views.py",
+   "lines": [
+    398,
+    405
+   ],
+   "sent_units": [
+    "wger/nutrition/api/views.py:264-278",
+    "wger/nutrition/api/views.py:315-328",
+    "wger/nutrition/api/views.py:360-375",
+    "wger/nutrition/api/views.py:406-415",
+    "wger/nutrition/api/serializers.py:208-226",
+    "wger/nutrition/api/serializers.py:227-244",
+    "wger/nutrition/api/serializers.py:273-287",
+    "wger/nutrition/api/serializers.py:288-302",
+    "wger/nutrition/api/serializers.py:328-352",
+    "wger/nutrition/api/views.py:398-405"
+   ],
+   "sent_chars": 5136,
+   "sent_sha256": "600a1eb93be4a2d8a60ea17953b75a5c230b64e27df057a17cb7322d56e29bd1",
+   "prompt_tokens": 2251,
+   "output_tokens": 223,
+   "done_reason": "stop",
+   "seconds": 21.1,
+   "http_error": null,
+   "parse_error": null,
+   "answer": {
+    "who_can_read": "owner_or_listed",
+    "condition": "MealItemViewSet의 nutritional_values 액션은 MealItem 객체의 nutritional_values를 반환하며, 해당 메서드는 MealItem 모델에 대한 접근 권한을 요구합니다.",
+    "owner_field": "owner",
+    "visibility_field": "nutritional_values",
+    "visibility_rules": [
+     {
+      "value": "public",
+      "who": "anyone"
+     },
+     {
+      "value": "private",
+      "who": "owner"
+     },
+     {
+      "value": "owner_or_listed",
+      "who": "owner_or_listed"
+     }
+    ],
+    "exceptions": [],
+    "evidence": [
+     {
+      "file": "wger/nutrition/api/views.py",
+      "line": 398
+     },
+     {
+      "file": "wger/nutrition/api/serializers.py",
+      "line": 328
+     }
+    ],
+    "question": ""
+   }
+  },
+  {
+   "endpoint": "LogItemViewSet.get_queryset",
+   "file": "wger/nutrition/api/views.py",
+   "lines": [
+    416,
+    425
+   ],
+   "sent_units": [
+    "wger/nutrition/api/views.py:264-278",
+    "wger/nutrition/api/views.py:315-328",
+    "wger/nutrition/api/views.py:360-375",
+    "wger/nutrition/api/views.py:406-415",
+    "wger/nutrition/api/serializers.py:208-226",
+    "wger/nutrition/api/serializers.py:227-244",
+    "wger/nutrition/api/serializers.py:273-287",
+    "wger/nutrition/api/serializers.py:288-302",
+    "wger/nutrition/api/serializers.py:328-352",
+    "wger/nutrition/api/views.py:416-425"
+   ],
+   "sent_chars": 5223,
+   "sent_sha256": "8abc274f162600f908158485d2d00e874dd12d864ae66c86ada7e790171987bd",
+   "prompt_tokens": 2273,
+   "output_tokens": 140,
+   "done_reason": "stop",
+   "seconds": 13.2,
+   "http_error": null,
+   "parse_error": null,
+   "answer": {
+    "who_can_read": "owner_or_listed",
+    "condition": "LogItemViewSet의 get_queryset 메소드에서 필터 조건이 적용되어 있으며, 해당 메소드는 현재 사용자가 해당 객체의 주인이거나, 특정 권한을 가진 사용자일 경우에만 접근 가능하도록 설정되어 있습니다.",
+    "owner_field": "user",
+    "visibility_field": "plan",
+    "visibility_rules": [],
+    "exceptions": [
+     "swagger_fake_view"
+    ],
+    "evidence": [
+     {
+      "file": "wger/nutrition/api/views.py",
+      "line": 416
+     }
+    ],
+    "question": ""
+   }
+  },
+  {
+   "endpoint": "LogItemViewSet.get_owner_objects",
+   "file": "wger/nutrition/api/views.py",
+   "lines": [
+    426,
+    431
+   ],
+   "sent_units": [
+    "wger/nutrition/api/views.py:264-278",
+    "wger/nutrition/api/views.py:315-328",
+    "wger/nutrition/api/views.py:360-375",
+    "wger/nutrition/api/views.py:406-415",
+    "wger/nutrition/api/serializers.py:208-226",
+    "wger/nutrition/api/serializers.py:227-244",
+    "wger/nutrition/api/serializers.py:273-287",
+    "wger/nutrition/api/serializers.py:288-302",
+    "wger/nutrition/api/serializers.py:328-352",
+    "wger/nutrition/api/views.py:426-431"
+   ],
+   "sent_chars": 5060,
+   "sent_sha256": "b1a1b30a64959bf17890037cbaa5ca63fcf946431d72b744bae06d3a0375e0db",
+   "prompt_tokens": 2219,
+   "output_tokens": 134,
+   "done_reason": "stop",
+   "seconds": 12.4,
+   "http_error": null,
+   "parse_error": null,
+   "answer": {
+    "who_can_read": "unclear",
+    "condition": "코드에서 `get_owner_objects` 메서드가 특정 객체의 소유자 확인을 위한 반환 값을 정의하고 있지만, 이 메서드 자체가 직접적으로 사용자의 읽기 권한을 명시적으로 제한하거나 허용하는 로직을 포함하고 있지 않습니다.",
+    "owner_field": "",
+    "visibility_field": "",
+    "visibility_rules": [],
+    "exceptions": [],
+    "evidence": [
+     {
+      "file": "wger/nutrition/api/views.py",
+      "line": 426
+     }
+    ],
+    "question": ""
+   }
+  },
+  {
+   "endpoint": "LogItemViewSet.nutritional_values",
+   "file": "wger/nutrition/api/views.py",
+   "lines": [
+    432,
+    439
+   ],
+   "sent_units": [
+    "wger/nutrition/api/views.py:264-278",
+    "wger/nutrition/api/views.py:315-328",
+    "wger/nutrition/api/views.py:360-375",
+    "wger/nutrition/api/views.py:406-415",
+    "wger/nutrition/api/serializers.py:208-226",
+    "wger/nutrition/api/serializers.py:227-244",
+    "wger/nutrition/api/serializers.py:273-287",
+    "wger/nutrition/api/serializers.py:288-302",
+    "wger/nutrition/api/serializers.py:328-352",
+    "wger/nutrition/api/views.py:432-439"
+   ],
+   "sent_chars": 5184,
+   "sent_sha256": "83d83f61f5f00e72a2161021771745329c2413447b92fc732f6e47a25bb56fa1",
+   "prompt_tokens": 2259,
+   "output_tokens": 196,
+   "done_reason": "stop",
+   "seconds": 17.5,
+   "http_error": null,
+   "parse_error": null,
+   "answer": {
+    "who_can_read": "unclear",
+    "condition": "해당 경로는 `LogItemViewSet` 내에서 정의되어 있으며, `nutritional_values` 액션은 특정 `LogItem` 객체의 사용자 정보를 기반으로 동작합니다. 그러나 주어진 코드만으로는 해당 액션이 어떤 공개 범위 설정(`visibility_rules`)을 따르는지 명확하게 알 수 없습니다. 또한, `get_nutritional_values()` 메서드 호출이 어떤 조건 하에 이루어지는지에 대한 정보가 부족합니다.",
+    "owner_field": "",
+    "visibility_field": "",
+    "visibility_rules": [],
+    "exceptions": [],
+    "evidence": [
+     {
+      "file": "wger/nutrition/api/views.py",
+      "line": 432
+     }
+    ],
+    "question": ""
+   }
+  }
+ ],
+ "inconsistencies": [],
+ "questions": []
+}

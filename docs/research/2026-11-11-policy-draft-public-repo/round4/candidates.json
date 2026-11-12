@@ -1,0 +1,5442 @@
+{
+ "memos-0.9.0": {
+  "source_lines_scanned": 6107,
+  "candidate_units": 27,
+  "candidate_lines": 864,
+  "by_kind": {
+   "handler": 23,
+   "schema": 4
+  },
+  "truth": [
+   {
+    "file": "server/memo.go",
+    "lines": [
+     374,
+     382
+    ],
+    "what": "상세 조회 공개 범위 검사(의도한 정책)",
+    "covered": true
+   },
+   {
+    "file": "server/memo.go",
+    "lines": [
+     179,
+     186
+    ],
+    "what": "목록 조회가 visibility 쿼리로 제한을 덮어씀(취약)",
+    "covered": true
+   },
+   {
+    "file": "api/memo.go",
+    "lines": [
+     27,
+     27
+    ],
+    "what": "응답 형식 Memo 구조체(creatorId·visibility)",
+    "covered": true
+   }
+  ],
+  "units": [
+   {
+    "lines": [
+     15,
+     41
+    ],
+    "name": "GET /get/httpmeta",
+    "object": "get",
+    "kind": "handler",
+    "file": "server/http_getter.go",
+    "serializers": []
+   },
+   {
+    "lines": [
+     43,
+     71
+    ],
+    "name": "GET /get/image",
+    "object": "get",
+    "kind": "handler",
+    "file": "server/http_getter.go",
+    "serializers": []
+   },
+   {
+    "lines": [
+     144,
+     230
+    ],
+    "name": "GET /memo",
+    "object": "memo",
+    "kind": "handler",
+    "file": "server/memo.go",
+    "serializers": []
+   },
+   {
+    "lines": [
+     232,
+     252
+    ],
+    "name": "GET /memo/amount",
+    "object": "memo",
+    "kind": "handler",
+    "file": "server/memo.go",
+    "serializers": []
+   },
+   {
+    "lines": [
+     254,
+     293
+    ],
+    "name": "GET /memo/stats",
+    "object": "memo",
+    "kind": "handler",
+    "file": "server/memo.go",
+    "serializers": []
+   },
+   {
+    "lines": [
+     295,
+     353
+    ],
+    "name": "GET /memo/all",
+    "object": "memo",
+    "kind": "handler",
+    "file": "server/memo.go",
+    "serializers": []
+   },
+   {
+    "lines": [
+     355,
+     390
+    ],
+    "name": "GET /memo/:memoId",
+    "object": "memo",
+    "kind": "handler",
+    "file": "server/memo.go",
+    "serializers": []
+   },
+   {
+    "lines": [
+     469,
+     489
+    ],
+    "name": "GET /memo/:memoId/resource",
+    "object": "memo",
+    "kind": "handler",
+    "file": "server/memo.go",
+    "serializers": []
+   },
+   {
+    "lines": [
+     81,
+     110
+    ],
+    "name": "GET /resource",
+    "object": "resource",
+    "kind": "handler",
+    "file": "server/resource.go",
+    "serializers": []
+   },
+   {
+    "lines": [
+     112,
+     137
+    ],
+    "name": "GET /resource/:resourceId",
+    "object": "resource",
+    "kind": "handler",
+    "file": "server/resource.go",
+    "serializers": []
+   },
+   {
+    "lines": [
+     139,
+     165
+    ],
+    "name": "GET /resource/:resourceId/blob",
+    "object": "resource",
+    "kind": "handler",
+    "file": "server/resource.go",
+    "serializers": []
+   },
+   {
+    "lines": [
+     246,
+     273
+    ],
+    "name": "GET /r/:resourceId/:filename",
+    "object": "r",
+    "kind": "handler",
+    "file": "server/resource.go",
+    "serializers": []
+   },
+   {
+    "lines": [
+     14,
+     71
+    ],
+    "name": "GET /u/:id/rss.xml",
+    "object": "u",
+    "kind": "handler",
+    "file": "server/rss.go",
+    "serializers": []
+   },
+   {
+    "lines": [
+     74,
+     99
+    ],
+    "name": "GET /shortcut",
+    "object": "shortcut",
+    "kind": "handler",
+    "file": "server/shortcut.go",
+    "serializers": []
+   },
+   {
+    "lines": [
+     101,
+     121
+    ],
+    "name": "GET /shortcut/:shortcutId",
+    "object": "shortcut",
+    "kind": "handler",
+    "file": "server/shortcut.go",
+    "serializers": []
+   },
+   {
+    "lines": [
+     16,
+     24
+    ],
+    "name": "GET /ping",
+    "object": "ping",
+    "kind": "handler",
+    "file": "server/system.go",
+    "serializers": []
+   },
+   {
+    "lines": [
+     26,
+     112
+    ],
+    "name": "GET /status",
+    "object": "status",
+    "kind": "handler",
+    "file": "server/system.go",
+    "serializers": []
+   },
+   {
+    "lines": [
+     157,
+     169
+    ],
+    "name": "GET /system/setting",
+    "object": "system",
+    "kind": "handler",
+    "file": "server/system.go",
+    "serializers": []
+   },
+   {
+    "lines": [
+     51,
+     81
+    ],
+    "name": "GET /tag",
+    "object": "tag",
+    "kind": "handler",
+    "file": "server/tag.go",
+    "serializers": []
+   },
+   {
+    "lines": [
+     83,
+     132
+    ],
+    "name": "GET /tag/suggestion",
+    "object": "tag",
+    "kind": "handler",
+    "file": "server/tag.go",
+    "serializers": []
+   },
+   {
+    "lines": [
+     67,
+     84
+    ],
+    "name": "GET /user",
+    "object": "user",
+    "kind": "handler",
+    "file": "server/user.go",
+    "serializers": []
+   },
+   {
+    "lines": [
+     87,
+     115
+    ],
+    "name": "GET /user/me",
+    "object": "user",
+    "kind": "handler",
+    "file": "server/user.go",
+    "serializers": []
+   },
+   {
+    "lines": [
+     145,
+     169
+    ],
+    "name": "GET /user/:id",
+    "object": "user",
+    "kind": "handler",
+    "file": "server/user.go",
+    "serializers": []
+   },
+   {
+    "file": "api/memo.go",
+    "lines": [
+     27,
+     45
+    ],
+    "name": "Memo",
+    "object": "Memo",
+    "kind": "schema"
+   },
+   {
+    "file": "api/resource.go",
+    "lines": [
+     3,
+     19
+    ],
+    "name": "Resource",
+    "object": "Resource",
+    "kind": "schema"
+   },
+   {
+    "file": "api/shortcut.go",
+    "lines": [
+     3,
+     15
+    ],
+    "name": "Shortcut",
+    "object": "Shortcut",
+    "kind": "schema"
+   },
+   {
+    "file": "api/user.go",
+    "lines": [
+     31,
+     47
+    ],
+    "name": "User",
+    "object": "User",
+    "kind": "schema"
+   }
+  ]
+ },
+ "wger-2.4": {
+  "source_lines_scanned": 35871,
+  "candidate_units": 199,
+  "candidate_lines": 2974,
+  "by_kind": {
+   "class": 55,
+   "handler": 67,
+   "helper": 1,
+   "model_rule": 18,
+   "schema": 58
+  },
+  "truth": [
+   {
+    "file": "wger/manager/models/routine.py",
+    "lines": [
+     157,
+     159
+    ],
+    "what": "is_public 공유 규칙",
+    "covered": true
+   },
+   {
+    "file": "wger/nutrition/api/views.py",
+    "lines": [
+     296,
+     303
+    ],
+    "what": "nutritional_values가 주인 확인 없이 조회(취약, GHSA-g8gc)",
+    "covered": true
+   },
+   {
+    "file": "wger/manager/api/views.py",
+    "lines": [
+     491,
+     499
+    ],
+    "what": "RepetitionsConfig가 objects.all()(취약, GHSA-xf68)",
+    "covered": true
+   },
+   {
+    "file": "wger/manager/api/views.py",
+    "lines": [
+     80,
+     87
+    ],
+    "what": "주인·트레이너 조건 도우미 request_user_or_trainer_q(1차에서 놓침)",
+    "covered": true
+   }
+  ],
+  "units": [
+   {
+    "lines": [
+     85,
+     99
+    ],
+    "name": "UserProfileViewSet (class)",
+    "object": "UserProfile",
+    "kind": "class",
+    "class": "UserProfileViewSet",
+    "file": "wger/core/api/views.py",
+    "serializers": [
+     "UserprofileSerializer"
+    ]
+   },
+   {
+    "lines": [
+     100,
+     109
+    ],
+    "name": "UserProfileViewSet.get_queryset",
+    "object": "UserProfile",
+    "kind": "handler",
+    "class": "UserProfileViewSet",
+    "file": "wger/core/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     110,
+     115
+    ],
+    "name": "UserProfileViewSet.get_owner_objects",
+    "object": "UserProfile",
+    "kind": "handler",
+    "class": "UserProfileViewSet",
+    "file": "wger/core/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     116,
+     124
+    ],
+    "name": "UserProfileViewSet.list",
+    "object": "UserProfile",
+    "kind": "handler",
+    "class": "UserProfileViewSet",
+    "file": "wger/core/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     125,
+     127
+    ],
+    "name": "UserProfileViewSet.retrieve",
+    "object": "UserProfile",
+    "kind": "handler",
+    "class": "UserProfileViewSet",
+    "file": "wger/core/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     153,
+     168
+    ],
+    "name": "UserProfileViewSet.verify_email",
+    "object": "UserProfile",
+    "kind": "handler",
+    "class": "UserProfileViewSet",
+    "file": "wger/core/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     321,
+     329
+    ],
+    "name": "UserAPIRegistrationViewSet (class)",
+    "object": "UserAPIRegistration",
+    "kind": "class",
+    "class": "UserAPIRegistrationViewSet",
+    "file": "wger/core/api/views.py",
+    "serializers": [
+     "UserRegistrationSerializer"
+    ]
+   },
+   {
+    "lines": [
+     330,
+     335
+    ],
+    "name": "UserAPIRegistrationViewSet.get_queryset",
+    "object": "UserAPIRegistration",
+    "kind": "handler",
+    "class": "UserAPIRegistrationViewSet",
+    "file": "wger/core/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     345,
+     362
+    ],
+    "name": "UserAPIRegistrationViewSet.post",
+    "object": "UserAPIRegistration",
+    "kind": "handler",
+    "class": "UserAPIRegistrationViewSet",
+    "file": "wger/core/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     363,
+     373
+    ],
+    "name": "LanguageViewSet (class)",
+    "object": "Language",
+    "kind": "class",
+    "class": "LanguageViewSet",
+    "file": "wger/core/api/views.py",
+    "serializers": [
+     "LanguageSerializer"
+    ]
+   },
+   {
+    "lines": [
+     373,
+     377
+    ],
+    "name": "LanguageViewSet.dispatch",
+    "object": "Language",
+    "kind": "handler",
+    "class": "LanguageViewSet",
+    "file": "wger/core/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     378,
+     415
+    ],
+    "name": "LicenseViewSet (class)",
+    "object": "License",
+    "kind": "class",
+    "class": "LicenseViewSet",
+    "file": "wger/core/api/views.py",
+    "serializers": [
+     "LicenseSerializer",
+     "RepetitionUnitSerializer",
+     "RoutineWeightUnitSerializer"
+    ]
+   },
+   {
+    "lines": [
+     393,
+     415
+    ],
+    "name": "RepetitionUnitViewSet (class)",
+    "object": "RepetitionUnit",
+    "kind": "class",
+    "class": "RepetitionUnitViewSet",
+    "file": "wger/core/api/views.py",
+    "serializers": [
+     "RepetitionUnitSerializer",
+     "RoutineWeightUnitSerializer"
+    ]
+   },
+   {
+    "lines": [
+     404,
+     415
+    ],
+    "name": "RoutineWeightUnitViewSet (class)",
+    "object": "RoutineWeightUnit",
+    "kind": "class",
+    "class": "RoutineWeightUnitViewSet",
+    "file": "wger/core/api/views.py",
+    "serializers": [
+     "RoutineWeightUnitSerializer"
+    ]
+   },
+   {
+    "lines": [
+     103,
+     120
+    ],
+    "name": "ExerciseViewSet (class)",
+    "object": "Exercise",
+    "kind": "class",
+    "class": "ExerciseViewSet",
+    "file": "wger/exercises/api/views.py",
+    "serializers": [
+     "ExerciseSerializer"
+    ]
+   },
+   {
+    "lines": [
+     155,
+     171
+    ],
+    "name": "ExerciseTranslationViewSet (class)",
+    "object": "ExerciseTranslation",
+    "kind": "class",
+    "class": "ExerciseTranslationViewSet",
+    "file": "wger/exercises/api/views.py",
+    "serializers": [
+     "ExerciseTranslationSerializer"
+    ]
+   },
+   {
+    "lines": [
+     375,
+     395
+    ],
+    "name": "ExerciseSubmissionViewSet (class)",
+    "object": "ExerciseSubmission",
+    "kind": "class",
+    "class": "ExerciseSubmissionViewSet",
+    "file": "wger/exercises/api/views.py",
+    "serializers": [
+     "EquipmentSerializer",
+     "ExerciseSubmissionSerializer"
+    ]
+   },
+   {
+    "lines": [
+     385,
+     395
+    ],
+    "name": "EquipmentViewSet (class)",
+    "object": "Equipment",
+    "kind": "class",
+    "class": "EquipmentViewSet",
+    "file": "wger/exercises/api/views.py",
+    "serializers": [
+     "EquipmentSerializer"
+    ]
+   },
+   {
+    "lines": [
+     395,
+     399
+    ],
+    "name": "EquipmentViewSet.dispatch",
+    "object": "Equipment",
+    "kind": "handler",
+    "class": "EquipmentViewSet",
+    "file": "wger/exercises/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     400,
+     425
+    ],
+    "name": "DeletionLogViewSet (class)",
+    "object": "DeletionLog",
+    "kind": "class",
+    "class": "DeletionLogViewSet",
+    "file": "wger/exercises/api/views.py",
+    "serializers": [
+     "DeletionLogSerializer",
+     "ExerciseCategorySerializer"
+    ]
+   },
+   {
+    "lines": [
+     415,
+     425
+    ],
+    "name": "ExerciseCategoryViewSet (class)",
+    "object": "ExerciseCategory",
+    "kind": "class",
+    "class": "ExerciseCategoryViewSet",
+    "file": "wger/exercises/api/views.py",
+    "serializers": [
+     "ExerciseCategorySerializer"
+    ]
+   },
+   {
+    "lines": [
+     425,
+     429
+    ],
+    "name": "ExerciseCategoryViewSet.dispatch",
+    "object": "ExerciseCategory",
+    "kind": "handler",
+    "class": "ExerciseCategoryViewSet",
+    "file": "wger/exercises/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     430,
+     446
+    ],
+    "name": "ExerciseImageViewSet (class)",
+    "object": "ExerciseImage",
+    "kind": "class",
+    "class": "ExerciseImageViewSet",
+    "file": "wger/exercises/api/views.py",
+    "serializers": [
+     "ExerciseImageSerializer"
+    ]
+   },
+   {
+    "lines": [
+     446,
+     449
+    ],
+    "name": "ExerciseImageViewSet.dispatch",
+    "object": "ExerciseImage",
+    "kind": "handler",
+    "class": "ExerciseImageViewSet",
+    "file": "wger/exercises/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     450,
+     469
+    ],
+    "name": "ExerciseImageViewSet.thumbnails",
+    "object": "ExerciseImage",
+    "kind": "handler",
+    "class": "ExerciseImageViewSet",
+    "file": "wger/exercises/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     493,
+     508
+    ],
+    "name": "ExerciseVideoViewSet (class)",
+    "object": "ExerciseVideo",
+    "kind": "class",
+    "class": "ExerciseVideoViewSet",
+    "file": "wger/exercises/api/views.py",
+    "serializers": [
+     "ExerciseVideoSerializer"
+    ]
+   },
+   {
+    "lines": [
+     532,
+     541
+    ],
+    "name": "ExerciseCommentViewSet (class)",
+    "object": "ExerciseComment",
+    "kind": "class",
+    "class": "ExerciseCommentViewSet",
+    "file": "wger/exercises/api/views.py",
+    "serializers": [
+     "ExerciseCommentSerializer"
+    ]
+   },
+   {
+    "lines": [
+     542,
+     550
+    ],
+    "name": "ExerciseCommentViewSet.get_queryset",
+    "object": "ExerciseComment",
+    "kind": "handler",
+    "class": "ExerciseCommentViewSet",
+    "file": "wger/exercises/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     574,
+     584
+    ],
+    "name": "ExerciseAliasViewSet (class)",
+    "object": "ExerciseAlias",
+    "kind": "class",
+    "class": "ExerciseAliasViewSet",
+    "file": "wger/exercises/api/views.py",
+    "serializers": [
+     "ExerciseAliasSerializer"
+    ]
+   },
+   {
+    "lines": [
+     608,
+     628
+    ],
+    "name": "ExerciseVariationViewSet (class)",
+    "object": "ExerciseVariation",
+    "kind": "class",
+    "class": "ExerciseVariationViewSet",
+    "file": "wger/exercises/api/views.py",
+    "serializers": [
+     "ExerciseVariationSerializer",
+     "MuscleSerializer"
+    ]
+   },
+   {
+    "lines": [
+     618,
+     628
+    ],
+    "name": "MuscleViewSet (class)",
+    "object": "Muscle",
+    "kind": "class",
+    "class": "MuscleViewSet",
+    "file": "wger/exercises/api/views.py",
+    "serializers": [
+     "MuscleSerializer"
+    ]
+   },
+   {
+    "lines": [
+     628,
+     630
+    ],
+    "name": "MuscleViewSet.dispatch",
+    "object": "Muscle",
+    "kind": "handler",
+    "class": "MuscleViewSet",
+    "file": "wger/exercises/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     37,
+     52
+    ],
+    "name": "GalleryImageViewSet (class)",
+    "object": "GalleryImage",
+    "kind": "class",
+    "class": "GalleryImageViewSet",
+    "file": "wger/gallery/api/views.py",
+    "serializers": [
+     "ImageSerializer"
+    ]
+   },
+   {
+    "lines": [
+     53,
+     62
+    ],
+    "name": "GalleryImageViewSet.get_queryset",
+    "object": "GalleryImage",
+    "kind": "handler",
+    "class": "GalleryImageViewSet",
+    "file": "wger/gallery/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     90,
+     107
+    ],
+    "name": "RoutineViewSet (class)",
+    "object": "Routine",
+    "kind": "class",
+    "class": "RoutineViewSet",
+    "file": "wger/manager/api/views.py",
+    "serializers": [
+     "RoutineSerializer"
+    ]
+   },
+   {
+    "lines": [
+     108,
+     119
+    ],
+    "name": "RoutineViewSet.get_queryset",
+    "object": "Routine",
+    "kind": "handler",
+    "class": "RoutineViewSet",
+    "file": "wger/manager/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     126,
+     149
+    ],
+    "name": "RoutineViewSet.date_sequence_display_mode",
+    "object": "Routine",
+    "kind": "handler",
+    "class": "RoutineViewSet",
+    "file": "wger/manager/api/views.py",
+    "serializers": [
+     "WorkoutDayDataDisplayModeSerializer"
+    ]
+   },
+   {
+    "lines": [
+     150,
+     164
+    ],
+    "name": "RoutineViewSet.date_sequence_gym_mode",
+    "object": "Routine",
+    "kind": "handler",
+    "class": "RoutineViewSet",
+    "file": "wger/manager/api/views.py",
+    "serializers": [
+     "WorkoutDayDataGymModeSerializer"
+    ]
+   },
+   {
+    "lines": [
+     165,
+     178
+    ],
+    "name": "RoutineViewSet.structure",
+    "object": "Routine",
+    "kind": "handler",
+    "class": "RoutineViewSet",
+    "file": "wger/manager/api/views.py",
+    "serializers": [
+     "RoutineStructureSerializer"
+    ]
+   },
+   {
+    "lines": [
+     179,
+     192
+    ],
+    "name": "RoutineViewSet.logs",
+    "object": "Routine",
+    "kind": "handler",
+    "class": "RoutineViewSet",
+    "file": "wger/manager/api/views.py",
+    "serializers": [
+     "LogDisplaySerializer"
+    ]
+   },
+   {
+    "lines": [
+     193,
+     208
+    ],
+    "name": "RoutineViewSet.stats",
+    "object": "Routine",
+    "kind": "handler",
+    "class": "RoutineViewSet",
+    "file": "wger/manager/api/views.py",
+    "serializers": [
+     "LogStatsDataSerializer"
+    ]
+   },
+   {
+    "lines": [
+     209,
+     218
+    ],
+    "name": "UserRoutineTemplateViewSet (class)",
+    "object": "UserRoutineTemplate",
+    "kind": "class",
+    "class": "UserRoutineTemplateViewSet",
+    "file": "wger/manager/api/views.py",
+    "serializers": [
+     "RoutineSerializer"
+    ]
+   },
+   {
+    "lines": [
+     219,
+     230
+    ],
+    "name": "UserRoutineTemplateViewSet.get_queryset",
+    "object": "UserRoutineTemplate",
+    "kind": "handler",
+    "class": "UserRoutineTemplateViewSet",
+    "file": "wger/manager/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     231,
+     240
+    ],
+    "name": "PublicRoutineTemplateViewSet (class)",
+    "object": "PublicRoutineTemplate",
+    "kind": "class",
+    "class": "PublicRoutineTemplateViewSet",
+    "file": "wger/manager/api/views.py",
+    "serializers": [
+     "RoutineSerializer"
+    ]
+   },
+   {
+    "lines": [
+     241,
+     247
+    ],
+    "name": "PublicRoutineTemplateViewSet.get_queryset",
+    "object": "PublicRoutineTemplate",
+    "kind": "handler",
+    "class": "PublicRoutineTemplateViewSet",
+    "file": "wger/manager/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     248,
+     264
+    ],
+    "name": "WorkoutSessionViewSet (class)",
+    "object": "WorkoutSession",
+    "kind": "class",
+    "class": "WorkoutSessionViewSet",
+    "file": "wger/manager/api/views.py",
+    "serializers": [
+     "WorkoutSessionSerializer"
+    ]
+   },
+   {
+    "lines": [
+     265,
+     278
+    ],
+    "name": "WorkoutSessionViewSet.get_queryset",
+    "object": "WorkoutSession",
+    "kind": "handler",
+    "class": "WorkoutSessionViewSet",
+    "file": "wger/manager/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     285,
+     291
+    ],
+    "name": "WorkoutSessionViewSet.get_owner_objects",
+    "object": "WorkoutSession",
+    "kind": "handler",
+    "class": "WorkoutSessionViewSet",
+    "file": "wger/manager/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     292,
+     301
+    ],
+    "name": "WorkoutLogViewSet (class)",
+    "object": "WorkoutLog",
+    "kind": "class",
+    "class": "WorkoutLogViewSet",
+    "file": "wger/manager/api/views.py",
+    "serializers": [
+     "WorkoutLogSerializer"
+    ]
+   },
+   {
+    "lines": [
+     302,
+     311
+    ],
+    "name": "WorkoutLogViewSet.get_queryset",
+    "object": "WorkoutLog",
+    "kind": "handler",
+    "class": "WorkoutLogViewSet",
+    "file": "wger/manager/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     318,
+     324
+    ],
+    "name": "WorkoutLogViewSet.get_owner_objects",
+    "object": "WorkoutLog",
+    "kind": "handler",
+    "class": "WorkoutLogViewSet",
+    "file": "wger/manager/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     325,
+     341
+    ],
+    "name": "RoutineDayViewSet (class)",
+    "object": "RoutineDay",
+    "kind": "class",
+    "class": "RoutineDayViewSet",
+    "file": "wger/manager/api/views.py",
+    "serializers": [
+     "DaySerializer"
+    ]
+   },
+   {
+    "lines": [
+     342,
+     351
+    ],
+    "name": "RoutineDayViewSet.get_queryset",
+    "object": "RoutineDay",
+    "kind": "handler",
+    "class": "RoutineDayViewSet",
+    "file": "wger/manager/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     352,
+     358
+    ],
+    "name": "RoutineDayViewSet.get_owner_objects",
+    "object": "RoutineDay",
+    "kind": "handler",
+    "class": "RoutineDayViewSet",
+    "file": "wger/manager/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     359,
+     372
+    ],
+    "name": "SlotViewSet (class)",
+    "object": "Slot",
+    "kind": "class",
+    "class": "SlotViewSet",
+    "file": "wger/manager/api/views.py",
+    "serializers": [
+     "SlotSerializer"
+    ]
+   },
+   {
+    "lines": [
+     373,
+     382
+    ],
+    "name": "SlotViewSet.get_queryset",
+    "object": "Slot",
+    "kind": "handler",
+    "class": "SlotViewSet",
+    "file": "wger/manager/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     383,
+     389
+    ],
+    "name": "SlotViewSet.get_owner_objects",
+    "object": "Slot",
+    "kind": "handler",
+    "class": "SlotViewSet",
+    "file": "wger/manager/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     390,
+     409
+    ],
+    "name": "SlotEntryViewSet (class)",
+    "object": "SlotEntry",
+    "kind": "class",
+    "class": "SlotEntryViewSet",
+    "file": "wger/manager/api/views.py",
+    "serializers": [
+     "SlotEntrySerializer"
+    ]
+   },
+   {
+    "lines": [
+     410,
+     419
+    ],
+    "name": "SlotEntryViewSet.get_queryset",
+    "object": "SlotEntry",
+    "kind": "handler",
+    "class": "SlotEntryViewSet",
+    "file": "wger/manager/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     420,
+     426
+    ],
+    "name": "SlotEntryViewSet.get_owner_objects",
+    "object": "SlotEntry",
+    "kind": "handler",
+    "class": "SlotEntryViewSet",
+    "file": "wger/manager/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     427,
+     435
+    ],
+    "name": "AbstractConfigViewSet (class)",
+    "object": "AbstractConfig",
+    "kind": "class",
+    "class": "AbstractConfigViewSet",
+    "file": "wger/manager/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     436,
+     442
+    ],
+    "name": "AbstractConfigViewSet.get_owner_objects",
+    "object": "AbstractConfig",
+    "kind": "handler",
+    "class": "AbstractConfigViewSet",
+    "file": "wger/manager/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     443,
+     450
+    ],
+    "name": "WeightConfigViewSet (class)",
+    "object": "WeightConfig",
+    "kind": "class",
+    "class": "WeightConfigViewSet",
+    "file": "wger/manager/api/views.py",
+    "serializers": [
+     "WeightConfigSerializer"
+    ]
+   },
+   {
+    "lines": [
+     451,
+     461
+    ],
+    "name": "WeightConfigViewSet.get_queryset",
+    "object": "WeightConfig",
+    "kind": "handler",
+    "class": "WeightConfigViewSet",
+    "file": "wger/manager/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     462,
+     469
+    ],
+    "name": "MaxWeightConfigViewSet (class)",
+    "object": "MaxWeightConfig",
+    "kind": "class",
+    "class": "MaxWeightConfigViewSet",
+    "file": "wger/manager/api/views.py",
+    "serializers": [
+     "MaxWeightConfigSerializer"
+    ]
+   },
+   {
+    "lines": [
+     470,
+     482
+    ],
+    "name": "MaxWeightConfigViewSet.get_queryset",
+    "object": "MaxWeightConfig",
+    "kind": "handler",
+    "class": "MaxWeightConfigViewSet",
+    "file": "wger/manager/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     483,
+     490
+    ],
+    "name": "RepetitionsConfigViewSet (class)",
+    "object": "RepetitionsConfig",
+    "kind": "class",
+    "class": "RepetitionsConfigViewSet",
+    "file": "wger/manager/api/views.py",
+    "serializers": [
+     "RepetitionsConfigSerializer"
+    ]
+   },
+   {
+    "lines": [
+     491,
+     501
+    ],
+    "name": "RepetitionsConfigViewSet.get_queryset",
+    "object": "RepetitionsConfig",
+    "kind": "handler",
+    "class": "RepetitionsConfigViewSet",
+    "file": "wger/manager/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     502,
+     509
+    ],
+    "name": "MaxRepetitionsConfigViewSet (class)",
+    "object": "MaxRepetitionsConfig",
+    "kind": "class",
+    "class": "MaxRepetitionsConfigViewSet",
+    "file": "wger/manager/api/views.py",
+    "serializers": [
+     "MaxRepetitionsConfigSerializer"
+    ]
+   },
+   {
+    "lines": [
+     510,
+     520
+    ],
+    "name": "MaxRepetitionsConfigViewSet.get_queryset",
+    "object": "MaxRepetitionsConfig",
+    "kind": "handler",
+    "class": "MaxRepetitionsConfigViewSet",
+    "file": "wger/manager/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     521,
+     528
+    ],
+    "name": "SetsConfigViewSet (class)",
+    "object": "SetsConfig",
+    "kind": "class",
+    "class": "SetsConfigViewSet",
+    "file": "wger/manager/api/views.py",
+    "serializers": [
+     "SetNrConfigSerializer"
+    ]
+   },
+   {
+    "lines": [
+     529,
+     539
+    ],
+    "name": "SetsConfigViewSet.get_queryset",
+    "object": "SetsConfig",
+    "kind": "handler",
+    "class": "SetsConfigViewSet",
+    "file": "wger/manager/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     540,
+     547
+    ],
+    "name": "MaxSetsConfigViewSet (class)",
+    "object": "MaxSetsConfig",
+    "kind": "class",
+    "class": "MaxSetsConfigViewSet",
+    "file": "wger/manager/api/views.py",
+    "serializers": [
+     "MaxSetNrConfigSerializer"
+    ]
+   },
+   {
+    "lines": [
+     548,
+     558
+    ],
+    "name": "MaxSetsConfigViewSet.get_queryset",
+    "object": "MaxSetsConfig",
+    "kind": "handler",
+    "class": "MaxSetsConfigViewSet",
+    "file": "wger/manager/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     559,
+     566
+    ],
+    "name": "RestConfigViewSet (class)",
+    "object": "RestConfig",
+    "kind": "class",
+    "class": "RestConfigViewSet",
+    "file": "wger/manager/api/views.py",
+    "serializers": [
+     "RestConfigSerializer"
+    ]
+   },
+   {
+    "lines": [
+     567,
+     577
+    ],
+    "name": "RestConfigViewSet.get_queryset",
+    "object": "RestConfig",
+    "kind": "handler",
+    "class": "RestConfigViewSet",
+    "file": "wger/manager/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     578,
+     585
+    ],
+    "name": "MaxRestConfigViewSet (class)",
+    "object": "MaxRestConfig",
+    "kind": "class",
+    "class": "MaxRestConfigViewSet",
+    "file": "wger/manager/api/views.py",
+    "serializers": [
+     "MaxRestConfigSerializer"
+    ]
+   },
+   {
+    "lines": [
+     586,
+     596
+    ],
+    "name": "MaxRestConfigViewSet.get_queryset",
+    "object": "MaxRestConfig",
+    "kind": "handler",
+    "class": "MaxRestConfigViewSet",
+    "file": "wger/manager/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     597,
+     604
+    ],
+    "name": "RiRConfigViewSet (class)",
+    "object": "RiRConfig",
+    "kind": "class",
+    "class": "RiRConfigViewSet",
+    "file": "wger/manager/api/views.py",
+    "serializers": [
+     "RiRConfigSerializer"
+    ]
+   },
+   {
+    "lines": [
+     605,
+     615
+    ],
+    "name": "RiRConfigViewSet.get_queryset",
+    "object": "RiRConfig",
+    "kind": "handler",
+    "class": "RiRConfigViewSet",
+    "file": "wger/manager/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     616,
+     623
+    ],
+    "name": "MaxRiRConfigViewSet (class)",
+    "object": "MaxRiRConfig",
+    "kind": "class",
+    "class": "MaxRiRConfigViewSet",
+    "file": "wger/manager/api/views.py",
+    "serializers": [
+     "MaxRiRConfigSerializer"
+    ]
+   },
+   {
+    "lines": [
+     624,
+     632
+    ],
+    "name": "MaxRiRConfigViewSet.get_queryset",
+    "object": "MaxRiRConfig",
+    "kind": "handler",
+    "class": "MaxRiRConfigViewSet",
+    "file": "wger/manager/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     80,
+     89
+    ],
+    "name": "request_user_or_trainer_q",
+    "object": "request_user_or_trainer_q",
+    "kind": "helper",
+    "def": "request_user_or_trainer_q",
+    "file": "wger/manager/api/views.py",
+    "called_by": [
+     "RoutineViewSet.get_queryset",
+     "UserRoutineTemplateViewSet.get_queryset"
+    ]
+   },
+   {
+    "lines": [
+     40,
+     50
+    ],
+    "name": "CategoryViewSet (class)",
+    "object": "Category",
+    "kind": "class",
+    "class": "CategoryViewSet",
+    "file": "wger/measurements/api/views.py",
+    "serializers": [
+     "UnitSerializer"
+    ]
+   },
+   {
+    "lines": [
+     51,
+     60
+    ],
+    "name": "CategoryViewSet.get_queryset",
+    "object": "Category",
+    "kind": "handler",
+    "class": "CategoryViewSet",
+    "file": "wger/measurements/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     68,
+     78
+    ],
+    "name": "MeasurementViewSet (class)",
+    "object": "Measurement",
+    "kind": "class",
+    "class": "MeasurementViewSet",
+    "file": "wger/measurements/api/views.py",
+    "serializers": [
+     "MeasurementSerializer"
+    ]
+   },
+   {
+    "lines": [
+     79,
+     87
+    ],
+    "name": "MeasurementViewSet.get_queryset",
+    "object": "Measurement",
+    "kind": "handler",
+    "class": "MeasurementViewSet",
+    "file": "wger/measurements/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     78,
+     89
+    ],
+    "name": "IngredientViewSet (class)",
+    "object": "Ingredient",
+    "kind": "class",
+    "class": "IngredientViewSet",
+    "file": "wger/nutrition/api/views.py",
+    "serializers": [
+     "IngredientSerializer"
+    ]
+   },
+   {
+    "lines": [
+     89,
+     92
+    ],
+    "name": "IngredientViewSet.list",
+    "object": "Ingredient",
+    "kind": "handler",
+    "class": "IngredientViewSet",
+    "file": "wger/nutrition/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     93,
+     137
+    ],
+    "name": "IngredientViewSet.get_values",
+    "object": "Ingredient",
+    "kind": "handler",
+    "class": "IngredientViewSet",
+    "file": "wger/nutrition/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     138,
+     145
+    ],
+    "name": "IngredientInfoViewSet (class)",
+    "object": "IngredientInfo",
+    "kind": "class",
+    "class": "IngredientInfoViewSet",
+    "file": "wger/nutrition/api/views.py",
+    "serializers": [
+     "IngredientInfoSerializer"
+    ]
+   },
+   {
+    "lines": [
+     146,
+     155
+    ],
+    "name": "IngredientInfoViewSet.get_queryset",
+    "object": "IngredientInfo",
+    "kind": "handler",
+    "class": "IngredientInfoViewSet",
+    "file": "wger/nutrition/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     218,
+     227
+    ],
+    "name": "ImageViewSet (class)",
+    "object": "Image",
+    "kind": "class",
+    "class": "ImageViewSet",
+    "file": "wger/nutrition/api/views.py",
+    "serializers": [
+     "IngredientImageSerializer"
+    ]
+   },
+   {
+    "lines": [
+     227,
+     230
+    ],
+    "name": "ImageViewSet.dispatch",
+    "object": "Image",
+    "kind": "handler",
+    "class": "ImageViewSet",
+    "file": "wger/nutrition/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     231,
+     236
+    ],
+    "name": "ImageViewSet.get_queryset",
+    "object": "Image",
+    "kind": "handler",
+    "class": "ImageViewSet",
+    "file": "wger/nutrition/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     237,
+     278
+    ],
+    "name": "WeightUnitViewSet (class)",
+    "object": "WeightUnit",
+    "kind": "class",
+    "class": "WeightUnitViewSet",
+    "file": "wger/nutrition/api/views.py",
+    "serializers": [
+     "IngredientWeightUnitSerializer",
+     "NutritionPlanSerializer",
+     "WeightUnitSerializer"
+    ]
+   },
+   {
+    "lines": [
+     248,
+     278
+    ],
+    "name": "IngredientWeightUnitViewSet (class)",
+    "object": "IngredientWeightUnit",
+    "kind": "class",
+    "class": "IngredientWeightUnitViewSet",
+    "file": "wger/nutrition/api/views.py",
+    "serializers": [
+     "IngredientWeightUnitSerializer",
+     "NutritionPlanSerializer"
+    ]
+   },
+   {
+    "lines": [
+     264,
+     278
+    ],
+    "name": "NutritionPlanViewSet (class)",
+    "object": "NutritionPlan",
+    "kind": "class",
+    "class": "NutritionPlanViewSet",
+    "file": "wger/nutrition/api/views.py",
+    "serializers": [
+     "NutritionPlanSerializer"
+    ]
+   },
+   {
+    "lines": [
+     279,
+     288
+    ],
+    "name": "NutritionPlanViewSet.get_queryset",
+    "object": "NutritionPlan",
+    "kind": "handler",
+    "class": "NutritionPlanViewSet",
+    "file": "wger/nutrition/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     295,
+     305
+    ],
+    "name": "NutritionPlanViewSet.nutritional_values",
+    "object": "NutritionPlan",
+    "kind": "handler",
+    "class": "NutritionPlanViewSet",
+    "file": "wger/nutrition/api/views.py",
+    "serializers": [
+     "NutritionalValuesSerializer"
+    ]
+   },
+   {
+    "lines": [
+     306,
+     328
+    ],
+    "name": "NutritionPlanInfoViewSet (class)",
+    "object": "NutritionPlanInfo",
+    "kind": "class",
+    "class": "NutritionPlanInfoViewSet",
+    "file": "wger/nutrition/api/views.py",
+    "serializers": [
+     "MealSerializer",
+     "NutritionPlanInfoSerializer"
+    ]
+   },
+   {
+    "lines": [
+     315,
+     328
+    ],
+    "name": "MealViewSet (class)",
+    "object": "Meal",
+    "kind": "class",
+    "class": "MealViewSet",
+    "file": "wger/nutrition/api/views.py",
+    "serializers": [
+     "MealSerializer"
+    ]
+   },
+   {
+    "lines": [
+     329,
+     338
+    ],
+    "name": "MealViewSet.get_queryset",
+    "object": "Meal",
+    "kind": "handler",
+    "class": "MealViewSet",
+    "file": "wger/nutrition/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     345,
+     350
+    ],
+    "name": "MealViewSet.get_owner_objects",
+    "object": "Meal",
+    "kind": "handler",
+    "class": "MealViewSet",
+    "file": "wger/nutrition/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     351,
+     359
+    ],
+    "name": "MealViewSet.nutritional_values",
+    "object": "Meal",
+    "kind": "handler",
+    "class": "MealViewSet",
+    "file": "wger/nutrition/api/views.py",
+    "serializers": [
+     "NutritionalValuesSerializer"
+    ]
+   },
+   {
+    "lines": [
+     360,
+     375
+    ],
+    "name": "MealItemViewSet (class)",
+    "object": "MealItem",
+    "kind": "class",
+    "class": "MealItemViewSet",
+    "file": "wger/nutrition/api/views.py",
+    "serializers": [
+     "MealItemSerializer"
+    ]
+   },
+   {
+    "lines": [
+     376,
+     385
+    ],
+    "name": "MealItemViewSet.get_queryset",
+    "object": "MealItem",
+    "kind": "handler",
+    "class": "MealItemViewSet",
+    "file": "wger/nutrition/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     392,
+     397
+    ],
+    "name": "MealItemViewSet.get_owner_objects",
+    "object": "MealItem",
+    "kind": "handler",
+    "class": "MealItemViewSet",
+    "file": "wger/nutrition/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     398,
+     405
+    ],
+    "name": "MealItemViewSet.nutritional_values",
+    "object": "MealItem",
+    "kind": "handler",
+    "class": "MealItemViewSet",
+    "file": "wger/nutrition/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     406,
+     415
+    ],
+    "name": "LogItemViewSet (class)",
+    "object": "LogItem",
+    "kind": "class",
+    "class": "LogItemViewSet",
+    "file": "wger/nutrition/api/views.py",
+    "serializers": [
+     "LogItemSerializer"
+    ]
+   },
+   {
+    "lines": [
+     416,
+     425
+    ],
+    "name": "LogItemViewSet.get_queryset",
+    "object": "LogItem",
+    "kind": "handler",
+    "class": "LogItemViewSet",
+    "file": "wger/nutrition/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     426,
+     431
+    ],
+    "name": "LogItemViewSet.get_owner_objects",
+    "object": "LogItem",
+    "kind": "handler",
+    "class": "LogItemViewSet",
+    "file": "wger/nutrition/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     432,
+     439
+    ],
+    "name": "LogItemViewSet.nutritional_values",
+    "object": "LogItem",
+    "kind": "handler",
+    "class": "LogItemViewSet",
+    "file": "wger/nutrition/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     45,
+     64
+    ],
+    "name": "TrophyViewSet (class)",
+    "object": "Trophy",
+    "kind": "class",
+    "class": "TrophyViewSet",
+    "file": "wger/trophies/api/views.py",
+    "serializers": [
+     "TrophySerializer"
+    ]
+   },
+   {
+    "lines": [
+     65,
+     89
+    ],
+    "name": "TrophyViewSet.get_queryset",
+    "object": "Trophy",
+    "kind": "handler",
+    "class": "TrophyViewSet",
+    "file": "wger/trophies/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     108,
+     139
+    ],
+    "name": "TrophyViewSet.progress",
+    "object": "Trophy",
+    "kind": "handler",
+    "class": "TrophyViewSet",
+    "file": "wger/trophies/api/views.py",
+    "serializers": [
+     "TrophyProgressSerializer"
+    ]
+   },
+   {
+    "lines": [
+     140,
+     159
+    ],
+    "name": "UserTrophyViewSet (class)",
+    "object": "UserTrophy",
+    "kind": "class",
+    "class": "UserTrophyViewSet",
+    "file": "wger/trophies/api/views.py",
+    "serializers": [
+     "UserTrophySerializer"
+    ]
+   },
+   {
+    "lines": [
+     160,
+     170
+    ],
+    "name": "UserTrophyViewSet.get_queryset",
+    "object": "UserTrophy",
+    "kind": "handler",
+    "class": "UserTrophyViewSet",
+    "file": "wger/trophies/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     171,
+     188
+    ],
+    "name": "UserStatisticsViewSet (class)",
+    "object": "UserStatistics",
+    "kind": "class",
+    "class": "UserStatisticsViewSet",
+    "file": "wger/trophies/api/views.py",
+    "serializers": [
+     "UserStatisticsSerializer"
+    ]
+   },
+   {
+    "lines": [
+     189,
+     197
+    ],
+    "name": "UserStatisticsViewSet.get_queryset",
+    "object": "UserStatistics",
+    "kind": "handler",
+    "class": "UserStatisticsViewSet",
+    "file": "wger/trophies/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     25,
+     29
+    ],
+    "name": "WgerOwnerObjectModelViewSet (class)",
+    "object": "WgerOwnerObjectModel",
+    "kind": "class",
+    "class": "WgerOwnerObjectModelViewSet",
+    "file": "wger/utils/viewsets.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     27,
+     37
+    ],
+    "name": "WeightEntryViewSet (class)",
+    "object": "WeightEntry",
+    "kind": "class",
+    "class": "WeightEntryViewSet",
+    "file": "wger/weight/api/views.py",
+    "serializers": [
+     "WeightEntrySerializer"
+    ]
+   },
+   {
+    "lines": [
+     38,
+     47
+    ],
+    "name": "WeightEntryViewSet.get_queryset",
+    "object": "WeightEntry",
+    "kind": "handler",
+    "class": "WeightEntryViewSet",
+    "file": "wger/weight/api/views.py",
+    "serializers": []
+   },
+   {
+    "file": "wger/core/api/serializers.py",
+    "lines": [
+     44,
+     89
+    ],
+    "name": "UserprofileSerializer",
+    "object": "UserprofileSerializer",
+    "kind": "schema",
+    "model": "UserProfile"
+   },
+   {
+    "file": "wger/core/api/serializers.py",
+    "lines": [
+     126,
+     152
+    ],
+    "name": "UserRegistrationSerializer",
+    "object": "UserRegistrationSerializer",
+    "kind": "schema",
+    "model": "User"
+   },
+   {
+    "file": "wger/core/api/serializers.py",
+    "lines": [
+     153,
+     167
+    ],
+    "name": "LanguageSerializer",
+    "object": "LanguageSerializer",
+    "kind": "schema",
+    "model": "Language"
+   },
+   {
+    "file": "wger/core/api/serializers.py",
+    "lines": [
+     168,
+     182
+    ],
+    "name": "LicenseSerializer",
+    "object": "LicenseSerializer",
+    "kind": "schema",
+    "model": "License"
+   },
+   {
+    "file": "wger/core/api/serializers.py",
+    "lines": [
+     183,
+     192
+    ],
+    "name": "RepetitionUnitSerializer",
+    "object": "RepetitionUnitSerializer",
+    "kind": "schema",
+    "model": "RepetitionUnit"
+   },
+   {
+    "file": "wger/core/api/serializers.py",
+    "lines": [
+     193,
+     202
+    ],
+    "name": "RoutineWeightUnitSerializer",
+    "object": "RoutineWeightUnitSerializer",
+    "kind": "schema",
+    "model": "WeightUnit"
+   },
+   {
+    "file": "wger/exercises/api/serializers.py",
+    "lines": [
+     47,
+     67
+    ],
+    "name": "ExerciseSerializer",
+    "object": "ExerciseSerializer",
+    "kind": "schema",
+    "model": "Exercise"
+   },
+   {
+    "file": "wger/exercises/api/serializers.py",
+    "lines": [
+     68,
+     77
+    ],
+    "name": "EquipmentSerializer",
+    "object": "EquipmentSerializer",
+    "kind": "schema",
+    "model": "Equipment"
+   },
+   {
+    "file": "wger/exercises/api/serializers.py",
+    "lines": [
+     78,
+     93
+    ],
+    "name": "DeletionLogSerializer",
+    "object": "DeletionLogSerializer",
+    "kind": "schema",
+    "model": "DeletionLog"
+   },
+   {
+    "file": "wger/exercises/api/serializers.py",
+    "lines": [
+     94,
+     121
+    ],
+    "name": "ExerciseImageSerializer",
+    "object": "ExerciseImageSerializer",
+    "kind": "schema",
+    "model": "ExerciseImage"
+   },
+   {
+    "file": "wger/exercises/api/serializers.py",
+    "lines": [
+     122,
+     154
+    ],
+    "name": "ExerciseVideoSerializer",
+    "object": "ExerciseVideoSerializer",
+    "kind": "schema",
+    "model": "ExerciseVideo"
+   },
+   {
+    "file": "wger/exercises/api/serializers.py",
+    "lines": [
+     186,
+     202
+    ],
+    "name": "ExerciseCommentSerializer",
+    "object": "ExerciseCommentSerializer",
+    "kind": "schema",
+    "model": "ExerciseComment"
+   },
+   {
+    "file": "wger/exercises/api/serializers.py",
+    "lines": [
+     253,
+     267
+    ],
+    "name": "ExerciseAliasSerializer",
+    "object": "ExerciseAliasSerializer",
+    "kind": "schema",
+    "model": "Alias"
+   },
+   {
+    "file": "wger/exercises/api/serializers.py",
+    "lines": [
+     293,
+     302
+    ],
+    "name": "ExerciseVariationSerializer",
+    "object": "ExerciseVariationSerializer",
+    "kind": "schema",
+    "model": "Variation"
+   },
+   {
+    "file": "wger/exercises/api/serializers.py",
+    "lines": [
+     317,
+     326
+    ],
+    "name": "ExerciseCategorySerializer",
+    "object": "ExerciseCategorySerializer",
+    "kind": "schema",
+    "model": "ExerciseCategory"
+   },
+   {
+    "file": "wger/exercises/api/serializers.py",
+    "lines": [
+     327,
+     346
+    ],
+    "name": "MuscleSerializer",
+    "object": "MuscleSerializer",
+    "kind": "schema",
+    "model": "Muscle"
+   },
+   {
+    "file": "wger/exercises/api/serializers.py",
+    "lines": [
+     464,
+     517
+    ],
+    "name": "ExerciseTranslationSerializer",
+    "object": "ExerciseTranslationSerializer",
+    "kind": "schema",
+    "model": "Translation"
+   },
+   {
+    "file": "wger/exercises/api/serializers.py",
+    "lines": [
+     578,
+     691
+    ],
+    "name": "ExerciseSubmissionSerializer",
+    "object": "ExerciseSubmissionSerializer",
+    "kind": "schema",
+    "model": "Exercise"
+   },
+   {
+    "file": "wger/gallery/api/serializers.py",
+    "lines": [
+     8,
+     15
+    ],
+    "name": "ImageSerializer",
+    "object": "ImageSerializer",
+    "kind": "schema",
+    "model": "Image"
+   },
+   {
+    "file": "wger/manager/api/serializers.py",
+    "lines": [
+     43,
+     62
+    ],
+    "name": "RoutineSerializer",
+    "object": "RoutineSerializer",
+    "kind": "schema",
+    "model": "Routine"
+   },
+   {
+    "file": "wger/manager/api/serializers.py",
+    "lines": [
+     63,
+     82
+    ],
+    "name": "DaySerializer",
+    "object": "DaySerializer",
+    "kind": "schema",
+    "model": "Day"
+   },
+   {
+    "file": "wger/manager/api/serializers.py",
+    "lines": [
+     95,
+     104
+    ],
+    "name": "WeightConfigSerializer",
+    "object": "WeightConfigSerializer",
+    "kind": "schema",
+    "model": "WeightConfig"
+   },
+   {
+    "file": "wger/manager/api/serializers.py",
+    "lines": [
+     105,
+     114
+    ],
+    "name": "MaxWeightConfigSerializer",
+    "object": "MaxWeightConfigSerializer",
+    "kind": "schema",
+    "model": "MaxWeightConfig"
+   },
+   {
+    "file": "wger/manager/api/serializers.py",
+    "lines": [
+     115,
+     124
+    ],
+    "name": "RepetitionsConfigSerializer",
+    "object": "RepetitionsConfigSerializer",
+    "kind": "schema",
+    "model": "RepetitionsConfig"
+   },
+   {
+    "file": "wger/manager/api/serializers.py",
+    "lines": [
+     125,
+     134
+    ],
+    "name": "MaxRepetitionsConfigSerializer",
+    "object": "MaxRepetitionsConfigSerializer",
+    "kind": "schema",
+    "model": "MaxRepetitionsConfig"
+   },
+   {
+    "file": "wger/manager/api/serializers.py",
+    "lines": [
+     135,
+     144
+    ],
+    "name": "SetNrConfigSerializer",
+    "object": "SetNrConfigSerializer",
+    "kind": "schema",
+    "model": "SetsConfig"
+   },
+   {
+    "file": "wger/manager/api/serializers.py",
+    "lines": [
+     145,
+     154
+    ],
+    "name": "MaxSetNrConfigSerializer",
+    "object": "MaxSetNrConfigSerializer",
+    "kind": "schema",
+    "model": "MaxSetsConfig"
+   },
+   {
+    "file": "wger/manager/api/serializers.py",
+    "lines": [
+     155,
+     164
+    ],
+    "name": "RiRConfigSerializer",
+    "object": "RiRConfigSerializer",
+    "kind": "schema",
+    "model": "RiRConfig"
+   },
+   {
+    "file": "wger/manager/api/serializers.py",
+    "lines": [
+     165,
+     174
+    ],
+    "name": "MaxRiRConfigSerializer",
+    "object": "MaxRiRConfigSerializer",
+    "kind": "schema",
+    "model": "MaxRiRConfig"
+   },
+   {
+    "file": "wger/manager/api/serializers.py",
+    "lines": [
+     175,
+     184
+    ],
+    "name": "RestConfigSerializer",
+    "object": "RestConfigSerializer",
+    "kind": "schema",
+    "model": "RestConfig"
+   },
+   {
+    "file": "wger/manager/api/serializers.py",
+    "lines": [
+     185,
+     194
+    ],
+    "name": "MaxRestConfigSerializer",
+    "object": "MaxRestConfigSerializer",
+    "kind": "schema",
+    "model": "MaxRestConfig"
+   },
+   {
+    "file": "wger/manager/api/serializers.py",
+    "lines": [
+     260,
+     275
+    ],
+    "name": "SlotSerializer",
+    "object": "SlotSerializer",
+    "kind": "schema",
+    "model": "Slot"
+   },
+   {
+    "file": "wger/manager/api/serializers.py",
+    "lines": [
+     299,
+     319
+    ],
+    "name": "RoutineStructureSerializer",
+    "object": "RoutineStructureSerializer",
+    "kind": "schema",
+    "model": "Routine"
+   },
+   {
+    "file": "wger/manager/api/serializers.py",
+    "lines": [
+     320,
+     341
+    ],
+    "name": "SlotEntrySerializer",
+    "object": "SlotEntrySerializer",
+    "kind": "schema",
+    "model": "SlotEntry"
+   },
+   {
+    "file": "wger/manager/api/serializers.py",
+    "lines": [
+     380,
+     391
+    ],
+    "name": "WorkoutDayDataDisplayModeSerializer",
+    "object": "WorkoutDayDataDisplayModeSerializer",
+    "kind": "schema",
+    "model": null
+   },
+   {
+    "file": "wger/manager/api/serializers.py",
+    "lines": [
+     392,
+     403
+    ],
+    "name": "WorkoutDayDataGymModeSerializer",
+    "object": "WorkoutDayDataGymModeSerializer",
+    "kind": "schema",
+    "model": null
+   },
+   {
+    "file": "wger/manager/api/serializers.py",
+    "lines": [
+     404,
+     422
+    ],
+    "name": "WorkoutSessionSerializer",
+    "object": "WorkoutSessionSerializer",
+    "kind": "schema",
+    "model": "WorkoutSession"
+   },
+   {
+    "file": "wger/manager/api/serializers.py",
+    "lines": [
+     423,
+     451
+    ],
+    "name": "WorkoutLogSerializer",
+    "object": "WorkoutLogSerializer",
+    "kind": "schema",
+    "model": "WorkoutLog"
+   },
+   {
+    "file": "wger/manager/api/serializers.py",
+    "lines": [
+     452,
+     460
+    ],
+    "name": "LogDisplaySerializer",
+    "object": "LogDisplaySerializer",
+    "kind": "schema",
+    "model": null
+   },
+   {
+    "file": "wger/manager/api/serializers.py",
+    "lines": [
+     484,
+     491
+    ],
+    "name": "LogStatsDataSerializer",
+    "object": "LogStatsDataSerializer",
+    "kind": "schema",
+    "model": null
+   },
+   {
+    "file": "wger/measurements/api/serializers.py",
+    "lines": [
+     29,
+     38
+    ],
+    "name": "UnitSerializer",
+    "object": "UnitSerializer",
+    "kind": "schema",
+    "model": "Category"
+   },
+   {
+    "file": "wger/measurements/api/serializers.py",
+    "lines": [
+     39,
+     61
+    ],
+    "name": "MeasurementSerializer",
+    "object": "MeasurementSerializer",
+    "kind": "schema",
+    "model": "Measurement"
+   },
+   {
+    "file": "wger/nutrition/api/serializers.py",
+    "lines": [
+     36,
+     51
+    ],
+    "name": "IngredientWeightUnitSerializer",
+    "object": "IngredientWeightUnitSerializer",
+    "kind": "schema",
+    "model": "IngredientWeightUnit"
+   },
+   {
+    "file": "wger/nutrition/api/serializers.py",
+    "lines": [
+     67,
+     80
+    ],
+    "name": "WeightUnitSerializer",
+    "object": "WeightUnitSerializer",
+    "kind": "schema",
+    "model": "WeightUnit"
+   },
+   {
+    "file": "wger/nutrition/api/serializers.py",
+    "lines": [
+     81,
+     110
+    ],
+    "name": "IngredientImageSerializer",
+    "object": "IngredientImageSerializer",
+    "kind": "schema",
+    "model": "Image"
+   },
+   {
+    "file": "wger/nutrition/api/serializers.py",
+    "lines": [
+     111,
+     148
+    ],
+    "name": "IngredientSerializer",
+    "object": "IngredientSerializer",
+    "kind": "schema",
+    "model": "Ingredient"
+   },
+   {
+    "file": "wger/nutrition/api/serializers.py",
+    "lines": [
+     149,
+     207
+    ],
+    "name": "IngredientInfoSerializer",
+    "object": "IngredientInfoSerializer",
+    "kind": "schema",
+    "model": "Ingredient"
+   },
+   {
+    "file": "wger/nutrition/api/serializers.py",
+    "lines": [
+     208,
+     226
+    ],
+    "name": "MealItemSerializer",
+    "object": "MealItemSerializer",
+    "kind": "schema",
+    "model": "MealItem"
+   },
+   {
+    "file": "wger/nutrition/api/serializers.py",
+    "lines": [
+     227,
+     244
+    ],
+    "name": "LogItemSerializer",
+    "object": "LogItemSerializer",
+    "kind": "schema",
+    "model": "LogItem"
+   },
+   {
+    "file": "wger/nutrition/api/serializers.py",
+    "lines": [
+     273,
+     287
+    ],
+    "name": "MealSerializer",
+    "object": "MealSerializer",
+    "kind": "schema",
+    "model": "Meal"
+   },
+   {
+    "file": "wger/nutrition/api/serializers.py",
+    "lines": [
+     288,
+     302
+    ],
+    "name": "NutritionalValuesSerializer",
+    "object": "NutritionalValuesSerializer",
+    "kind": "schema",
+    "model": null
+   },
+   {
+    "file": "wger/nutrition/api/serializers.py",
+    "lines": [
+     328,
+     352
+    ],
+    "name": "NutritionPlanSerializer",
+    "object": "NutritionPlanSerializer",
+    "kind": "schema",
+    "model": "NutritionPlan"
+   },
+   {
+    "file": "wger/nutrition/api/serializers.py",
+    "lines": [
+     353,
+     376
+    ],
+    "name": "NutritionPlanInfoSerializer",
+    "object": "NutritionPlanInfoSerializer",
+    "kind": "schema",
+    "model": "NutritionPlan"
+   },
+   {
+    "file": "wger/trophies/api/serializers.py",
+    "lines": [
+     38,
+     84
+    ],
+    "name": "TrophySerializer",
+    "object": "TrophySerializer",
+    "kind": "schema",
+    "model": "Trophy"
+   },
+   {
+    "file": "wger/trophies/api/serializers.py",
+    "lines": [
+     85,
+     106
+    ],
+    "name": "UserTrophySerializer",
+    "object": "UserTrophySerializer",
+    "kind": "schema",
+    "model": "UserTrophy"
+   },
+   {
+    "file": "wger/trophies/api/serializers.py",
+    "lines": [
+     107,
+     132
+    ],
+    "name": "UserStatisticsSerializer",
+    "object": "UserStatisticsSerializer",
+    "kind": "schema",
+    "model": "UserStatistics"
+   },
+   {
+    "file": "wger/trophies/api/serializers.py",
+    "lines": [
+     133,
+     147
+    ],
+    "name": "TrophyProgressSerializer",
+    "object": "TrophyProgressSerializer",
+    "kind": "schema",
+    "model": null
+   },
+   {
+    "file": "wger/weight/api/serializers.py",
+    "lines": [
+     25,
+     41
+    ],
+    "name": "WeightEntrySerializer",
+    "object": "WeightEntrySerializer",
+    "kind": "schema",
+    "model": "WeightEntry"
+   },
+   {
+    "lines": [
+     439,
+     447
+    ],
+    "name": "UserProfile.clean",
+    "object": "UserProfile",
+    "kind": "model_rule",
+    "class": "UserProfile",
+    "file": "wger/core/models/profile.py",
+    "model": "UserProfile",
+    "serializers": [
+     "UserprofileSerializer"
+    ]
+   },
+   {
+    "lines": [
+     247,
+     251
+    ],
+    "name": "Exercise.save",
+    "object": "Exercise",
+    "kind": "model_rule",
+    "class": "Exercise",
+    "file": "wger/exercises/models/base.py",
+    "model": "Exercise",
+    "serializers": [
+     "ExerciseSerializer",
+     "ExerciseSubmissionSerializer"
+    ]
+   },
+   {
+    "lines": [
+     67,
+     76
+    ],
+    "name": "ExerciseComment.save",
+    "object": "ExerciseComment",
+    "kind": "model_rule",
+    "class": "ExerciseComment",
+    "file": "wger/exercises/models/comment.py",
+    "model": "ExerciseComment",
+    "serializers": [
+     "ExerciseCommentSerializer"
+    ]
+   },
+   {
+    "lines": [
+     70,
+     78
+    ],
+    "name": "Alias.save",
+    "object": "Alias",
+    "kind": "model_rule",
+    "class": "Alias",
+    "file": "wger/exercises/models/exercise_alias.py",
+    "model": "Alias",
+    "serializers": [
+     "ExerciseAliasSerializer"
+    ]
+   },
+   {
+    "lines": [
+     148,
+     169
+    ],
+    "name": "ExerciseImage.save",
+    "object": "ExerciseImage",
+    "kind": "model_rule",
+    "class": "ExerciseImage",
+    "file": "wger/exercises/models/image.py",
+    "model": "ExerciseImage",
+    "serializers": [
+     "ExerciseImageSerializer"
+    ]
+   },
+   {
+    "lines": [
+     126,
+     134
+    ],
+    "name": "Translation.save",
+    "object": "Translation",
+    "kind": "model_rule",
+    "class": "Translation",
+    "file": "wger/exercises/models/translation.py",
+    "model": "Translation",
+    "serializers": [
+     "ExerciseTranslationSerializer"
+    ]
+   },
+   {
+    "lines": [
+     196,
+     220
+    ],
+    "name": "ExerciseVideo.save",
+    "object": "ExerciseVideo",
+    "kind": "model_rule",
+    "class": "ExerciseVideo",
+    "file": "wger/exercises/models/video.py",
+    "model": "ExerciseVideo",
+    "serializers": [
+     "ExerciseVideoSerializer"
+    ]
+   },
+   {
+    "lines": [
+     109,
+     116
+    ],
+    "name": "Day.save",
+    "object": "Day",
+    "kind": "model_rule",
+    "class": "Day",
+    "file": "wger/manager/models/day.py",
+    "model": "Day",
+    "serializers": [
+     "DaySerializer"
+    ]
+   },
+   {
+    "lines": [
+     236,
+     246
+    ],
+    "name": "WorkoutLog.clean",
+    "object": "WorkoutLog",
+    "kind": "model_rule",
+    "class": "WorkoutLog",
+    "file": "wger/manager/models/log.py",
+    "model": "WorkoutLog",
+    "serializers": [
+     "WorkoutLogSerializer"
+    ]
+   },
+   {
+    "lines": [
+     247,
+     283
+    ],
+    "name": "WorkoutLog.save",
+    "object": "WorkoutLog",
+    "kind": "model_rule",
+    "class": "WorkoutLog",
+    "file": "wger/manager/models/log.py",
+    "model": "WorkoutLog",
+    "serializers": [
+     "WorkoutLogSerializer"
+    ]
+   },
+   {
+    "lines": [
+     150,
+     155
+    ],
+    "name": "Routine.clean",
+    "object": "Routine",
+    "kind": "model_rule",
+    "class": "Routine",
+    "file": "wger/manager/models/routine.py",
+    "model": "Routine",
+    "serializers": [
+     "RoutineSerializer",
+     "RoutineStructureSerializer"
+    ]
+   },
+   {
+    "lines": [
+     156,
+     162
+    ],
+    "name": "Routine.save",
+    "object": "Routine",
+    "kind": "model_rule",
+    "class": "Routine",
+    "file": "wger/manager/models/routine.py",
+    "model": "Routine",
+    "serializers": [
+     "RoutineSerializer",
+     "RoutineStructureSerializer"
+    ]
+   },
+   {
+    "lines": [
+     136,
+     146
+    ],
+    "name": "WorkoutSession.clean",
+    "object": "WorkoutSession",
+    "kind": "model_rule",
+    "class": "WorkoutSession",
+    "file": "wger/manager/models/session.py",
+    "model": "WorkoutSession",
+    "serializers": [
+     "WorkoutSessionSerializer"
+    ]
+   },
+   {
+    "lines": [
+     153,
+     159
+    ],
+    "name": "WorkoutSession.save",
+    "object": "WorkoutSession",
+    "kind": "model_rule",
+    "class": "WorkoutSession",
+    "file": "wger/manager/models/session.py",
+    "model": "WorkoutSession",
+    "serializers": [
+     "WorkoutSessionSerializer"
+    ]
+   },
+   {
+    "lines": [
+     203,
+     217
+    ],
+    "name": "SlotEntry.save",
+    "object": "SlotEntry",
+    "kind": "model_rule",
+    "class": "SlotEntry",
+    "file": "wger/manager/models/slot_entry.py",
+    "model": "SlotEntry",
+    "serializers": [
+     "SlotEntrySerializer"
+    ]
+   },
+   {
+    "lines": [
+     282,
+     322
+    ],
+    "name": "Ingredient.clean",
+    "object": "Ingredient",
+    "kind": "model_rule",
+    "class": "Ingredient",
+    "file": "wger/nutrition/models/ingredient.py",
+    "model": "Ingredient",
+    "serializers": [
+     "IngredientSerializer",
+     "IngredientInfoSerializer"
+    ]
+   },
+   {
+    "lines": [
+     323,
+     330
+    ],
+    "name": "Ingredient.save",
+    "object": "Ingredient",
+    "kind": "model_rule",
+    "class": "Ingredient",
+    "file": "wger/nutrition/models/ingredient.py",
+    "model": "Ingredient",
+    "serializers": [
+     "IngredientSerializer",
+     "IngredientInfoSerializer"
+    ]
+   },
+   {
+    "lines": [
+     98,
+     107
+    ],
+    "name": "UserTrophy.save",
+    "object": "UserTrophy",
+    "kind": "model_rule",
+    "class": "UserTrophy",
+    "file": "wger/trophies/models/user_trophy.py",
+    "model": "UserTrophy",
+    "serializers": [
+     "UserTrophySerializer"
+    ]
+   }
+  ]
+ },
+ "wger-2.5": {
+  "source_lines_scanned": 36274,
+  "candidate_units": 196,
+  "candidate_lines": 2920,
+  "by_kind": {
+   "class": 53,
+   "handler": 69,
+   "helper": 1,
+   "model_rule": 17,
+   "schema": 56
+  },
+  "truth": [
+   {
+    "file": "wger/manager/models/routine.py",
+    "lines": [
+     158,
+     160
+    ],
+    "what": "is_public 공유 규칙",
+    "covered": true
+   },
+   {
+    "file": "wger/nutrition/api/views.py",
+    "lines": [
+     223,
+     230
+    ],
+    "what": "nutritional_values가 get_object()로 주인 확인(수정)",
+    "covered": true
+   },
+   {
+    "file": "wger/manager/api/views.py",
+    "lines": [
+     485,
+     495
+    ],
+    "what": "RepetitionsConfig 주인 필터(수정)",
+    "covered": true
+   },
+   {
+    "file": "wger/manager/api/views.py",
+    "lines": [
+     80,
+     87
+    ],
+    "what": "주인·트레이너 조건 도우미 request_user_or_trainer_q",
+    "covered": true
+   }
+  ],
+  "units": [
+   {
+    "lines": [
+     85,
+     99
+    ],
+    "name": "UserProfileViewSet (class)",
+    "object": "UserProfile",
+    "kind": "class",
+    "class": "UserProfileViewSet",
+    "file": "wger/core/api/views.py",
+    "serializers": [
+     "UserprofileSerializer"
+    ]
+   },
+   {
+    "lines": [
+     100,
+     109
+    ],
+    "name": "UserProfileViewSet.get_queryset",
+    "object": "UserProfile",
+    "kind": "handler",
+    "class": "UserProfileViewSet",
+    "file": "wger/core/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     110,
+     115
+    ],
+    "name": "UserProfileViewSet.get_owner_objects",
+    "object": "UserProfile",
+    "kind": "handler",
+    "class": "UserProfileViewSet",
+    "file": "wger/core/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     116,
+     124
+    ],
+    "name": "UserProfileViewSet.list",
+    "object": "UserProfile",
+    "kind": "handler",
+    "class": "UserProfileViewSet",
+    "file": "wger/core/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     125,
+     127
+    ],
+    "name": "UserProfileViewSet.retrieve",
+    "object": "UserProfile",
+    "kind": "handler",
+    "class": "UserProfileViewSet",
+    "file": "wger/core/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     159,
+     177
+    ],
+    "name": "UserProfileViewSet.verify_email",
+    "object": "UserProfile",
+    "kind": "handler",
+    "class": "UserProfileViewSet",
+    "file": "wger/core/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     330,
+     338
+    ],
+    "name": "UserAPIRegistrationViewSet (class)",
+    "object": "UserAPIRegistration",
+    "kind": "class",
+    "class": "UserAPIRegistrationViewSet",
+    "file": "wger/core/api/views.py",
+    "serializers": [
+     "UserRegistrationSerializer"
+    ]
+   },
+   {
+    "lines": [
+     339,
+     344
+    ],
+    "name": "UserAPIRegistrationViewSet.get_queryset",
+    "object": "UserAPIRegistration",
+    "kind": "handler",
+    "class": "UserAPIRegistrationViewSet",
+    "file": "wger/core/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     354,
+     376
+    ],
+    "name": "UserAPIRegistrationViewSet.post",
+    "object": "UserAPIRegistration",
+    "kind": "handler",
+    "class": "UserAPIRegistrationViewSet",
+    "file": "wger/core/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     377,
+     387
+    ],
+    "name": "LanguageViewSet (class)",
+    "object": "Language",
+    "kind": "class",
+    "class": "LanguageViewSet",
+    "file": "wger/core/api/views.py",
+    "serializers": [
+     "LanguageSerializer"
+    ]
+   },
+   {
+    "lines": [
+     387,
+     391
+    ],
+    "name": "LanguageViewSet.dispatch",
+    "object": "Language",
+    "kind": "handler",
+    "class": "LanguageViewSet",
+    "file": "wger/core/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     392,
+     429
+    ],
+    "name": "LicenseViewSet (class)",
+    "object": "License",
+    "kind": "class",
+    "class": "LicenseViewSet",
+    "file": "wger/core/api/views.py",
+    "serializers": [
+     "LicenseSerializer",
+     "RepetitionUnitSerializer",
+     "RoutineWeightUnitSerializer"
+    ]
+   },
+   {
+    "lines": [
+     407,
+     429
+    ],
+    "name": "RepetitionUnitViewSet (class)",
+    "object": "RepetitionUnit",
+    "kind": "class",
+    "class": "RepetitionUnitViewSet",
+    "file": "wger/core/api/views.py",
+    "serializers": [
+     "RepetitionUnitSerializer",
+     "RoutineWeightUnitSerializer"
+    ]
+   },
+   {
+    "lines": [
+     418,
+     429
+    ],
+    "name": "RoutineWeightUnitViewSet (class)",
+    "object": "RoutineWeightUnit",
+    "kind": "class",
+    "class": "RoutineWeightUnitViewSet",
+    "file": "wger/core/api/views.py",
+    "serializers": [
+     "RoutineWeightUnitSerializer"
+    ]
+   },
+   {
+    "lines": [
+     68,
+     85
+    ],
+    "name": "ExerciseViewSet (class)",
+    "object": "Exercise",
+    "kind": "class",
+    "class": "ExerciseViewSet",
+    "file": "wger/exercises/api/views.py",
+    "serializers": [
+     "ExerciseSerializer"
+    ]
+   },
+   {
+    "lines": [
+     120,
+     136
+    ],
+    "name": "ExerciseTranslationViewSet (class)",
+    "object": "ExerciseTranslation",
+    "kind": "class",
+    "class": "ExerciseTranslationViewSet",
+    "file": "wger/exercises/api/views.py",
+    "serializers": [
+     "ExerciseTranslationSerializer"
+    ]
+   },
+   {
+    "lines": [
+     218,
+     238
+    ],
+    "name": "ExerciseSubmissionViewSet (class)",
+    "object": "ExerciseSubmission",
+    "kind": "class",
+    "class": "ExerciseSubmissionViewSet",
+    "file": "wger/exercises/api/views.py",
+    "serializers": [
+     "EquipmentSerializer",
+     "ExerciseSubmissionSerializer"
+    ]
+   },
+   {
+    "lines": [
+     228,
+     238
+    ],
+    "name": "EquipmentViewSet (class)",
+    "object": "Equipment",
+    "kind": "class",
+    "class": "EquipmentViewSet",
+    "file": "wger/exercises/api/views.py",
+    "serializers": [
+     "EquipmentSerializer"
+    ]
+   },
+   {
+    "lines": [
+     238,
+     242
+    ],
+    "name": "EquipmentViewSet.dispatch",
+    "object": "Equipment",
+    "kind": "handler",
+    "class": "EquipmentViewSet",
+    "file": "wger/exercises/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     243,
+     268
+    ],
+    "name": "DeletionLogViewSet (class)",
+    "object": "DeletionLog",
+    "kind": "class",
+    "class": "DeletionLogViewSet",
+    "file": "wger/exercises/api/views.py",
+    "serializers": [
+     "DeletionLogSerializer",
+     "ExerciseCategorySerializer"
+    ]
+   },
+   {
+    "lines": [
+     258,
+     268
+    ],
+    "name": "ExerciseCategoryViewSet (class)",
+    "object": "ExerciseCategory",
+    "kind": "class",
+    "class": "ExerciseCategoryViewSet",
+    "file": "wger/exercises/api/views.py",
+    "serializers": [
+     "ExerciseCategorySerializer"
+    ]
+   },
+   {
+    "lines": [
+     268,
+     272
+    ],
+    "name": "ExerciseCategoryViewSet.dispatch",
+    "object": "ExerciseCategory",
+    "kind": "handler",
+    "class": "ExerciseCategoryViewSet",
+    "file": "wger/exercises/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     273,
+     289
+    ],
+    "name": "ExerciseImageViewSet (class)",
+    "object": "ExerciseImage",
+    "kind": "class",
+    "class": "ExerciseImageViewSet",
+    "file": "wger/exercises/api/views.py",
+    "serializers": [
+     "ExerciseImageSerializer"
+    ]
+   },
+   {
+    "lines": [
+     289,
+     292
+    ],
+    "name": "ExerciseImageViewSet.dispatch",
+    "object": "ExerciseImage",
+    "kind": "handler",
+    "class": "ExerciseImageViewSet",
+    "file": "wger/exercises/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     293,
+     312
+    ],
+    "name": "ExerciseImageViewSet.thumbnails",
+    "object": "ExerciseImage",
+    "kind": "handler",
+    "class": "ExerciseImageViewSet",
+    "file": "wger/exercises/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     336,
+     351
+    ],
+    "name": "ExerciseVideoViewSet (class)",
+    "object": "ExerciseVideo",
+    "kind": "class",
+    "class": "ExerciseVideoViewSet",
+    "file": "wger/exercises/api/views.py",
+    "serializers": [
+     "ExerciseVideoSerializer"
+    ]
+   },
+   {
+    "lines": [
+     375,
+     384
+    ],
+    "name": "ExerciseCommentViewSet (class)",
+    "object": "ExerciseComment",
+    "kind": "class",
+    "class": "ExerciseCommentViewSet",
+    "file": "wger/exercises/api/views.py",
+    "serializers": [
+     "ExerciseCommentSerializer"
+    ]
+   },
+   {
+    "lines": [
+     385,
+     393
+    ],
+    "name": "ExerciseCommentViewSet.get_queryset",
+    "object": "ExerciseComment",
+    "kind": "handler",
+    "class": "ExerciseCommentViewSet",
+    "file": "wger/exercises/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     417,
+     427
+    ],
+    "name": "ExerciseAliasViewSet (class)",
+    "object": "ExerciseAlias",
+    "kind": "class",
+    "class": "ExerciseAliasViewSet",
+    "file": "wger/exercises/api/views.py",
+    "serializers": [
+     "ExerciseAliasSerializer"
+    ]
+   },
+   {
+    "lines": [
+     451,
+     461
+    ],
+    "name": "MuscleViewSet (class)",
+    "object": "Muscle",
+    "kind": "class",
+    "class": "MuscleViewSet",
+    "file": "wger/exercises/api/views.py",
+    "serializers": [
+     "MuscleSerializer"
+    ]
+   },
+   {
+    "lines": [
+     461,
+     463
+    ],
+    "name": "MuscleViewSet.dispatch",
+    "object": "Muscle",
+    "kind": "handler",
+    "class": "MuscleViewSet",
+    "file": "wger/exercises/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     37,
+     52
+    ],
+    "name": "GalleryImageViewSet (class)",
+    "object": "GalleryImage",
+    "kind": "class",
+    "class": "GalleryImageViewSet",
+    "file": "wger/gallery/api/views.py",
+    "serializers": [
+     "ImageSerializer"
+    ]
+   },
+   {
+    "lines": [
+     53,
+     62
+    ],
+    "name": "GalleryImageViewSet.get_queryset",
+    "object": "GalleryImage",
+    "kind": "handler",
+    "class": "GalleryImageViewSet",
+    "file": "wger/gallery/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     90,
+     107
+    ],
+    "name": "RoutineViewSet (class)",
+    "object": "Routine",
+    "kind": "class",
+    "class": "RoutineViewSet",
+    "file": "wger/manager/api/views.py",
+    "serializers": [
+     "RoutineSerializer"
+    ]
+   },
+   {
+    "lines": [
+     108,
+     119
+    ],
+    "name": "RoutineViewSet.get_queryset",
+    "object": "Routine",
+    "kind": "handler",
+    "class": "RoutineViewSet",
+    "file": "wger/manager/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     126,
+     143
+    ],
+    "name": "RoutineViewSet.date_sequence_display_mode",
+    "object": "Routine",
+    "kind": "handler",
+    "class": "RoutineViewSet",
+    "file": "wger/manager/api/views.py",
+    "serializers": [
+     "WorkoutDayDataDisplayModeSerializer"
+    ]
+   },
+   {
+    "lines": [
+     144,
+     158
+    ],
+    "name": "RoutineViewSet.date_sequence_gym_mode",
+    "object": "Routine",
+    "kind": "handler",
+    "class": "RoutineViewSet",
+    "file": "wger/manager/api/views.py",
+    "serializers": [
+     "WorkoutDayDataGymModeSerializer"
+    ]
+   },
+   {
+    "lines": [
+     159,
+     172
+    ],
+    "name": "RoutineViewSet.structure",
+    "object": "Routine",
+    "kind": "handler",
+    "class": "RoutineViewSet",
+    "file": "wger/manager/api/views.py",
+    "serializers": [
+     "RoutineStructureSerializer"
+    ]
+   },
+   {
+    "lines": [
+     173,
+     186
+    ],
+    "name": "RoutineViewSet.logs",
+    "object": "Routine",
+    "kind": "handler",
+    "class": "RoutineViewSet",
+    "file": "wger/manager/api/views.py",
+    "serializers": [
+     "LogDisplaySerializer"
+    ]
+   },
+   {
+    "lines": [
+     187,
+     202
+    ],
+    "name": "RoutineViewSet.stats",
+    "object": "Routine",
+    "kind": "handler",
+    "class": "RoutineViewSet",
+    "file": "wger/manager/api/views.py",
+    "serializers": [
+     "LogStatsDataSerializer"
+    ]
+   },
+   {
+    "lines": [
+     203,
+     212
+    ],
+    "name": "UserRoutineTemplateViewSet (class)",
+    "object": "UserRoutineTemplate",
+    "kind": "class",
+    "class": "UserRoutineTemplateViewSet",
+    "file": "wger/manager/api/views.py",
+    "serializers": [
+     "RoutineSerializer"
+    ]
+   },
+   {
+    "lines": [
+     213,
+     224
+    ],
+    "name": "UserRoutineTemplateViewSet.get_queryset",
+    "object": "UserRoutineTemplate",
+    "kind": "handler",
+    "class": "UserRoutineTemplateViewSet",
+    "file": "wger/manager/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     225,
+     234
+    ],
+    "name": "PublicRoutineTemplateViewSet (class)",
+    "object": "PublicRoutineTemplate",
+    "kind": "class",
+    "class": "PublicRoutineTemplateViewSet",
+    "file": "wger/manager/api/views.py",
+    "serializers": [
+     "RoutineSerializer"
+    ]
+   },
+   {
+    "lines": [
+     235,
+     241
+    ],
+    "name": "PublicRoutineTemplateViewSet.get_queryset",
+    "object": "PublicRoutineTemplate",
+    "kind": "handler",
+    "class": "PublicRoutineTemplateViewSet",
+    "file": "wger/manager/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     242,
+     258
+    ],
+    "name": "WorkoutSessionViewSet (class)",
+    "object": "WorkoutSession",
+    "kind": "class",
+    "class": "WorkoutSessionViewSet",
+    "file": "wger/manager/api/views.py",
+    "serializers": [
+     "WorkoutSessionSerializer"
+    ]
+   },
+   {
+    "lines": [
+     259,
+     272
+    ],
+    "name": "WorkoutSessionViewSet.get_queryset",
+    "object": "WorkoutSession",
+    "kind": "handler",
+    "class": "WorkoutSessionViewSet",
+    "file": "wger/manager/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     279,
+     285
+    ],
+    "name": "WorkoutSessionViewSet.get_owner_objects",
+    "object": "WorkoutSession",
+    "kind": "handler",
+    "class": "WorkoutSessionViewSet",
+    "file": "wger/manager/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     286,
+     295
+    ],
+    "name": "WorkoutLogViewSet (class)",
+    "object": "WorkoutLog",
+    "kind": "class",
+    "class": "WorkoutLogViewSet",
+    "file": "wger/manager/api/views.py",
+    "serializers": [
+     "WorkoutLogSerializer"
+    ]
+   },
+   {
+    "lines": [
+     296,
+     305
+    ],
+    "name": "WorkoutLogViewSet.get_queryset",
+    "object": "WorkoutLog",
+    "kind": "handler",
+    "class": "WorkoutLogViewSet",
+    "file": "wger/manager/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     312,
+     318
+    ],
+    "name": "WorkoutLogViewSet.get_owner_objects",
+    "object": "WorkoutLog",
+    "kind": "handler",
+    "class": "WorkoutLogViewSet",
+    "file": "wger/manager/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     319,
+     335
+    ],
+    "name": "RoutineDayViewSet (class)",
+    "object": "RoutineDay",
+    "kind": "class",
+    "class": "RoutineDayViewSet",
+    "file": "wger/manager/api/views.py",
+    "serializers": [
+     "DaySerializer"
+    ]
+   },
+   {
+    "lines": [
+     336,
+     345
+    ],
+    "name": "RoutineDayViewSet.get_queryset",
+    "object": "RoutineDay",
+    "kind": "handler",
+    "class": "RoutineDayViewSet",
+    "file": "wger/manager/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     346,
+     352
+    ],
+    "name": "RoutineDayViewSet.get_owner_objects",
+    "object": "RoutineDay",
+    "kind": "handler",
+    "class": "RoutineDayViewSet",
+    "file": "wger/manager/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     353,
+     366
+    ],
+    "name": "SlotViewSet (class)",
+    "object": "Slot",
+    "kind": "class",
+    "class": "SlotViewSet",
+    "file": "wger/manager/api/views.py",
+    "serializers": [
+     "SlotSerializer"
+    ]
+   },
+   {
+    "lines": [
+     367,
+     376
+    ],
+    "name": "SlotViewSet.get_queryset",
+    "object": "Slot",
+    "kind": "handler",
+    "class": "SlotViewSet",
+    "file": "wger/manager/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     377,
+     383
+    ],
+    "name": "SlotViewSet.get_owner_objects",
+    "object": "Slot",
+    "kind": "handler",
+    "class": "SlotViewSet",
+    "file": "wger/manager/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     384,
+     403
+    ],
+    "name": "SlotEntryViewSet (class)",
+    "object": "SlotEntry",
+    "kind": "class",
+    "class": "SlotEntryViewSet",
+    "file": "wger/manager/api/views.py",
+    "serializers": [
+     "SlotEntrySerializer"
+    ]
+   },
+   {
+    "lines": [
+     404,
+     413
+    ],
+    "name": "SlotEntryViewSet.get_queryset",
+    "object": "SlotEntry",
+    "kind": "handler",
+    "class": "SlotEntryViewSet",
+    "file": "wger/manager/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     414,
+     420
+    ],
+    "name": "SlotEntryViewSet.get_owner_objects",
+    "object": "SlotEntry",
+    "kind": "handler",
+    "class": "SlotEntryViewSet",
+    "file": "wger/manager/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     421,
+     429
+    ],
+    "name": "AbstractConfigViewSet (class)",
+    "object": "AbstractConfig",
+    "kind": "class",
+    "class": "AbstractConfigViewSet",
+    "file": "wger/manager/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     430,
+     436
+    ],
+    "name": "AbstractConfigViewSet.get_owner_objects",
+    "object": "AbstractConfig",
+    "kind": "handler",
+    "class": "AbstractConfigViewSet",
+    "file": "wger/manager/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     437,
+     444
+    ],
+    "name": "WeightConfigViewSet (class)",
+    "object": "WeightConfig",
+    "kind": "class",
+    "class": "WeightConfigViewSet",
+    "file": "wger/manager/api/views.py",
+    "serializers": [
+     "WeightConfigSerializer"
+    ]
+   },
+   {
+    "lines": [
+     445,
+     455
+    ],
+    "name": "WeightConfigViewSet.get_queryset",
+    "object": "WeightConfig",
+    "kind": "handler",
+    "class": "WeightConfigViewSet",
+    "file": "wger/manager/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     456,
+     463
+    ],
+    "name": "MaxWeightConfigViewSet (class)",
+    "object": "MaxWeightConfig",
+    "kind": "class",
+    "class": "MaxWeightConfigViewSet",
+    "file": "wger/manager/api/views.py",
+    "serializers": [
+     "MaxWeightConfigSerializer"
+    ]
+   },
+   {
+    "lines": [
+     464,
+     476
+    ],
+    "name": "MaxWeightConfigViewSet.get_queryset",
+    "object": "MaxWeightConfig",
+    "kind": "handler",
+    "class": "MaxWeightConfigViewSet",
+    "file": "wger/manager/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     477,
+     484
+    ],
+    "name": "RepetitionsConfigViewSet (class)",
+    "object": "RepetitionsConfig",
+    "kind": "class",
+    "class": "RepetitionsConfigViewSet",
+    "file": "wger/manager/api/views.py",
+    "serializers": [
+     "RepetitionsConfigSerializer"
+    ]
+   },
+   {
+    "lines": [
+     485,
+     497
+    ],
+    "name": "RepetitionsConfigViewSet.get_queryset",
+    "object": "RepetitionsConfig",
+    "kind": "handler",
+    "class": "RepetitionsConfigViewSet",
+    "file": "wger/manager/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     498,
+     505
+    ],
+    "name": "MaxRepetitionsConfigViewSet (class)",
+    "object": "MaxRepetitionsConfig",
+    "kind": "class",
+    "class": "MaxRepetitionsConfigViewSet",
+    "file": "wger/manager/api/views.py",
+    "serializers": [
+     "MaxRepetitionsConfigSerializer"
+    ]
+   },
+   {
+    "lines": [
+     506,
+     518
+    ],
+    "name": "MaxRepetitionsConfigViewSet.get_queryset",
+    "object": "MaxRepetitionsConfig",
+    "kind": "handler",
+    "class": "MaxRepetitionsConfigViewSet",
+    "file": "wger/manager/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     519,
+     526
+    ],
+    "name": "SetsConfigViewSet (class)",
+    "object": "SetsConfig",
+    "kind": "class",
+    "class": "SetsConfigViewSet",
+    "file": "wger/manager/api/views.py",
+    "serializers": [
+     "SetNrConfigSerializer"
+    ]
+   },
+   {
+    "lines": [
+     527,
+     537
+    ],
+    "name": "SetsConfigViewSet.get_queryset",
+    "object": "SetsConfig",
+    "kind": "handler",
+    "class": "SetsConfigViewSet",
+    "file": "wger/manager/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     538,
+     545
+    ],
+    "name": "MaxSetsConfigViewSet (class)",
+    "object": "MaxSetsConfig",
+    "kind": "class",
+    "class": "MaxSetsConfigViewSet",
+    "file": "wger/manager/api/views.py",
+    "serializers": [
+     "MaxSetNrConfigSerializer"
+    ]
+   },
+   {
+    "lines": [
+     546,
+     556
+    ],
+    "name": "MaxSetsConfigViewSet.get_queryset",
+    "object": "MaxSetsConfig",
+    "kind": "handler",
+    "class": "MaxSetsConfigViewSet",
+    "file": "wger/manager/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     557,
+     564
+    ],
+    "name": "RestConfigViewSet (class)",
+    "object": "RestConfig",
+    "kind": "class",
+    "class": "RestConfigViewSet",
+    "file": "wger/manager/api/views.py",
+    "serializers": [
+     "RestConfigSerializer"
+    ]
+   },
+   {
+    "lines": [
+     565,
+     575
+    ],
+    "name": "RestConfigViewSet.get_queryset",
+    "object": "RestConfig",
+    "kind": "handler",
+    "class": "RestConfigViewSet",
+    "file": "wger/manager/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     576,
+     583
+    ],
+    "name": "MaxRestConfigViewSet (class)",
+    "object": "MaxRestConfig",
+    "kind": "class",
+    "class": "MaxRestConfigViewSet",
+    "file": "wger/manager/api/views.py",
+    "serializers": [
+     "MaxRestConfigSerializer"
+    ]
+   },
+   {
+    "lines": [
+     584,
+     594
+    ],
+    "name": "MaxRestConfigViewSet.get_queryset",
+    "object": "MaxRestConfig",
+    "kind": "handler",
+    "class": "MaxRestConfigViewSet",
+    "file": "wger/manager/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     595,
+     602
+    ],
+    "name": "RiRConfigViewSet (class)",
+    "object": "RiRConfig",
+    "kind": "class",
+    "class": "RiRConfigViewSet",
+    "file": "wger/manager/api/views.py",
+    "serializers": [
+     "RiRConfigSerializer"
+    ]
+   },
+   {
+    "lines": [
+     603,
+     613
+    ],
+    "name": "RiRConfigViewSet.get_queryset",
+    "object": "RiRConfig",
+    "kind": "handler",
+    "class": "RiRConfigViewSet",
+    "file": "wger/manager/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     614,
+     621
+    ],
+    "name": "MaxRiRConfigViewSet (class)",
+    "object": "MaxRiRConfig",
+    "kind": "class",
+    "class": "MaxRiRConfigViewSet",
+    "file": "wger/manager/api/views.py",
+    "serializers": [
+     "MaxRiRConfigSerializer"
+    ]
+   },
+   {
+    "lines": [
+     622,
+     630
+    ],
+    "name": "MaxRiRConfigViewSet.get_queryset",
+    "object": "MaxRiRConfig",
+    "kind": "handler",
+    "class": "MaxRiRConfigViewSet",
+    "file": "wger/manager/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     80,
+     89
+    ],
+    "name": "request_user_or_trainer_q",
+    "object": "request_user_or_trainer_q",
+    "kind": "helper",
+    "def": "request_user_or_trainer_q",
+    "file": "wger/manager/api/views.py",
+    "called_by": [
+     "RoutineViewSet.get_queryset",
+     "UserRoutineTemplateViewSet.get_queryset"
+    ]
+   },
+   {
+    "lines": [
+     44,
+     54
+    ],
+    "name": "CategoryViewSet (class)",
+    "object": "Category",
+    "kind": "class",
+    "class": "CategoryViewSet",
+    "file": "wger/measurements/api/views.py",
+    "serializers": [
+     "UnitSerializer"
+    ]
+   },
+   {
+    "lines": [
+     55,
+     64
+    ],
+    "name": "CategoryViewSet.get_queryset",
+    "object": "Category",
+    "kind": "handler",
+    "class": "CategoryViewSet",
+    "file": "wger/measurements/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     71,
+     77
+    ],
+    "name": "CategoryViewSet.get_owner_objects",
+    "object": "Category",
+    "kind": "handler",
+    "class": "CategoryViewSet",
+    "file": "wger/measurements/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     78,
+     88
+    ],
+    "name": "MeasurementViewSet (class)",
+    "object": "Measurement",
+    "kind": "class",
+    "class": "MeasurementViewSet",
+    "file": "wger/measurements/api/views.py",
+    "serializers": [
+     "MeasurementSerializer"
+    ]
+   },
+   {
+    "lines": [
+     89,
+     94
+    ],
+    "name": "MeasurementViewSet.get_owner_objects",
+    "object": "Measurement",
+    "kind": "handler",
+    "class": "MeasurementViewSet",
+    "file": "wger/measurements/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     95,
+     103
+    ],
+    "name": "MeasurementViewSet.get_queryset",
+    "object": "Measurement",
+    "kind": "handler",
+    "class": "MeasurementViewSet",
+    "file": "wger/measurements/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     76,
+     90
+    ],
+    "name": "IngredientViewSet (class)",
+    "object": "Ingredient",
+    "kind": "class",
+    "class": "IngredientViewSet",
+    "file": "wger/nutrition/api/views.py",
+    "serializers": [
+     "IngredientSerializer"
+    ]
+   },
+   {
+    "lines": [
+     90,
+     93
+    ],
+    "name": "IngredientViewSet.list",
+    "object": "Ingredient",
+    "kind": "handler",
+    "class": "IngredientViewSet",
+    "file": "wger/nutrition/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     94,
+     138
+    ],
+    "name": "IngredientViewSet.get_values",
+    "object": "Ingredient",
+    "kind": "handler",
+    "class": "IngredientViewSet",
+    "file": "wger/nutrition/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     139,
+     146
+    ],
+    "name": "IngredientInfoViewSet (class)",
+    "object": "IngredientInfo",
+    "kind": "class",
+    "class": "IngredientInfoViewSet",
+    "file": "wger/nutrition/api/views.py",
+    "serializers": [
+     "IngredientInfoSerializer"
+    ]
+   },
+   {
+    "lines": [
+     147,
+     156
+    ],
+    "name": "IngredientInfoViewSet.get_queryset",
+    "object": "IngredientInfo",
+    "kind": "handler",
+    "class": "IngredientInfoViewSet",
+    "file": "wger/nutrition/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     157,
+     166
+    ],
+    "name": "ImageViewSet (class)",
+    "object": "Image",
+    "kind": "class",
+    "class": "ImageViewSet",
+    "file": "wger/nutrition/api/views.py",
+    "serializers": [
+     "IngredientImageSerializer"
+    ]
+   },
+   {
+    "lines": [
+     166,
+     169
+    ],
+    "name": "ImageViewSet.dispatch",
+    "object": "Image",
+    "kind": "handler",
+    "class": "ImageViewSet",
+    "file": "wger/nutrition/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     170,
+     175
+    ],
+    "name": "ImageViewSet.get_queryset",
+    "object": "Image",
+    "kind": "handler",
+    "class": "ImageViewSet",
+    "file": "wger/nutrition/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     176,
+     205
+    ],
+    "name": "IngredientWeightUnitViewSet (class)",
+    "object": "IngredientWeightUnit",
+    "kind": "class",
+    "class": "IngredientWeightUnitViewSet",
+    "file": "wger/nutrition/api/views.py",
+    "serializers": [
+     "IngredientWeightUnitSerializer",
+     "NutritionPlanSerializer"
+    ]
+   },
+   {
+    "lines": [
+     191,
+     205
+    ],
+    "name": "NutritionPlanViewSet (class)",
+    "object": "NutritionPlan",
+    "kind": "class",
+    "class": "NutritionPlanViewSet",
+    "file": "wger/nutrition/api/views.py",
+    "serializers": [
+     "NutritionPlanSerializer"
+    ]
+   },
+   {
+    "lines": [
+     206,
+     215
+    ],
+    "name": "NutritionPlanViewSet.get_queryset",
+    "object": "NutritionPlan",
+    "kind": "handler",
+    "class": "NutritionPlanViewSet",
+    "file": "wger/nutrition/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     222,
+     232
+    ],
+    "name": "NutritionPlanViewSet.nutritional_values",
+    "object": "NutritionPlan",
+    "kind": "handler",
+    "class": "NutritionPlanViewSet",
+    "file": "wger/nutrition/api/views.py",
+    "serializers": [
+     "NutritionalValuesSerializer"
+    ]
+   },
+   {
+    "lines": [
+     233,
+     255
+    ],
+    "name": "NutritionPlanInfoViewSet (class)",
+    "object": "NutritionPlanInfo",
+    "kind": "class",
+    "class": "NutritionPlanInfoViewSet",
+    "file": "wger/nutrition/api/views.py",
+    "serializers": [
+     "MealSerializer",
+     "NutritionPlanInfoSerializer"
+    ]
+   },
+   {
+    "lines": [
+     242,
+     255
+    ],
+    "name": "MealViewSet (class)",
+    "object": "Meal",
+    "kind": "class",
+    "class": "MealViewSet",
+    "file": "wger/nutrition/api/views.py",
+    "serializers": [
+     "MealSerializer"
+    ]
+   },
+   {
+    "lines": [
+     256,
+     265
+    ],
+    "name": "MealViewSet.get_queryset",
+    "object": "Meal",
+    "kind": "handler",
+    "class": "MealViewSet",
+    "file": "wger/nutrition/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     272,
+     277
+    ],
+    "name": "MealViewSet.get_owner_objects",
+    "object": "Meal",
+    "kind": "handler",
+    "class": "MealViewSet",
+    "file": "wger/nutrition/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     278,
+     286
+    ],
+    "name": "MealViewSet.nutritional_values",
+    "object": "Meal",
+    "kind": "handler",
+    "class": "MealViewSet",
+    "file": "wger/nutrition/api/views.py",
+    "serializers": [
+     "NutritionalValuesSerializer"
+    ]
+   },
+   {
+    "lines": [
+     287,
+     302
+    ],
+    "name": "MealItemViewSet (class)",
+    "object": "MealItem",
+    "kind": "class",
+    "class": "MealItemViewSet",
+    "file": "wger/nutrition/api/views.py",
+    "serializers": [
+     "MealItemSerializer"
+    ]
+   },
+   {
+    "lines": [
+     303,
+     312
+    ],
+    "name": "MealItemViewSet.get_queryset",
+    "object": "MealItem",
+    "kind": "handler",
+    "class": "MealItemViewSet",
+    "file": "wger/nutrition/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     319,
+     324
+    ],
+    "name": "MealItemViewSet.get_owner_objects",
+    "object": "MealItem",
+    "kind": "handler",
+    "class": "MealItemViewSet",
+    "file": "wger/nutrition/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     325,
+     332
+    ],
+    "name": "MealItemViewSet.nutritional_values",
+    "object": "MealItem",
+    "kind": "handler",
+    "class": "MealItemViewSet",
+    "file": "wger/nutrition/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     333,
+     342
+    ],
+    "name": "LogItemViewSet (class)",
+    "object": "LogItem",
+    "kind": "class",
+    "class": "LogItemViewSet",
+    "file": "wger/nutrition/api/views.py",
+    "serializers": [
+     "LogItemSerializer"
+    ]
+   },
+   {
+    "lines": [
+     343,
+     352
+    ],
+    "name": "LogItemViewSet.get_queryset",
+    "object": "LogItem",
+    "kind": "handler",
+    "class": "LogItemViewSet",
+    "file": "wger/nutrition/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     353,
+     358
+    ],
+    "name": "LogItemViewSet.get_owner_objects",
+    "object": "LogItem",
+    "kind": "handler",
+    "class": "LogItemViewSet",
+    "file": "wger/nutrition/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     359,
+     366
+    ],
+    "name": "LogItemViewSet.nutritional_values",
+    "object": "LogItem",
+    "kind": "handler",
+    "class": "LogItemViewSet",
+    "file": "wger/nutrition/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     45,
+     64
+    ],
+    "name": "TrophyViewSet (class)",
+    "object": "Trophy",
+    "kind": "class",
+    "class": "TrophyViewSet",
+    "file": "wger/trophies/api/views.py",
+    "serializers": [
+     "TrophySerializer"
+    ]
+   },
+   {
+    "lines": [
+     65,
+     89
+    ],
+    "name": "TrophyViewSet.get_queryset",
+    "object": "Trophy",
+    "kind": "handler",
+    "class": "TrophyViewSet",
+    "file": "wger/trophies/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     108,
+     139
+    ],
+    "name": "TrophyViewSet.progress",
+    "object": "Trophy",
+    "kind": "handler",
+    "class": "TrophyViewSet",
+    "file": "wger/trophies/api/views.py",
+    "serializers": [
+     "TrophyProgressSerializer"
+    ]
+   },
+   {
+    "lines": [
+     140,
+     159
+    ],
+    "name": "UserTrophyViewSet (class)",
+    "object": "UserTrophy",
+    "kind": "class",
+    "class": "UserTrophyViewSet",
+    "file": "wger/trophies/api/views.py",
+    "serializers": [
+     "UserTrophySerializer"
+    ]
+   },
+   {
+    "lines": [
+     160,
+     170
+    ],
+    "name": "UserTrophyViewSet.get_queryset",
+    "object": "UserTrophy",
+    "kind": "handler",
+    "class": "UserTrophyViewSet",
+    "file": "wger/trophies/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     171,
+     188
+    ],
+    "name": "UserStatisticsViewSet (class)",
+    "object": "UserStatistics",
+    "kind": "class",
+    "class": "UserStatisticsViewSet",
+    "file": "wger/trophies/api/views.py",
+    "serializers": [
+     "UserStatisticsSerializer"
+    ]
+   },
+   {
+    "lines": [
+     189,
+     197
+    ],
+    "name": "UserStatisticsViewSet.get_queryset",
+    "object": "UserStatistics",
+    "kind": "handler",
+    "class": "UserStatisticsViewSet",
+    "file": "wger/trophies/api/views.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     25,
+     29
+    ],
+    "name": "WgerOwnerObjectModelViewSet (class)",
+    "object": "WgerOwnerObjectModel",
+    "kind": "class",
+    "class": "WgerOwnerObjectModelViewSet",
+    "file": "wger/utils/viewsets.py",
+    "serializers": []
+   },
+   {
+    "lines": [
+     27,
+     37
+    ],
+    "name": "WeightEntryViewSet (class)",
+    "object": "WeightEntry",
+    "kind": "class",
+    "class": "WeightEntryViewSet",
+    "file": "wger/weight/api/views.py",
+    "serializers": [
+     "WeightEntrySerializer"
+    ]
+   },
+   {
+    "lines": [
+     38,
+     47
+    ],
+    "name": "WeightEntryViewSet.get_queryset",
+    "object": "WeightEntry",
+    "kind": "handler",
+    "class": "WeightEntryViewSet",
+    "file": "wger/weight/api/views.py",
+    "serializers": []
+   },
+   {
+    "file": "wger/core/api/serializers.py",
+    "lines": [
+     45,
+     91
+    ],
+    "name": "UserprofileSerializer",
+    "object": "UserprofileSerializer",
+    "kind": "schema",
+    "model": "UserProfile"
+   },
+   {
+    "file": "wger/core/api/serializers.py",
+    "lines": [
+     128,
+     154
+    ],
+    "name": "UserRegistrationSerializer",
+    "object": "UserRegistrationSerializer",
+    "kind": "schema",
+    "model": "User"
+   },
+   {
+    "file": "wger/core/api/serializers.py",
+    "lines": [
+     155,
+     169
+    ],
+    "name": "LanguageSerializer",
+    "object": "LanguageSerializer",
+    "kind": "schema",
+    "model": "Language"
+   },
+   {
+    "file": "wger/core/api/serializers.py",
+    "lines": [
+     170,
+     184
+    ],
+    "name": "LicenseSerializer",
+    "object": "LicenseSerializer",
+    "kind": "schema",
+    "model": "License"
+   },
+   {
+    "file": "wger/core/api/serializers.py",
+    "lines": [
+     185,
+     194
+    ],
+    "name": "RepetitionUnitSerializer",
+    "object": "RepetitionUnitSerializer",
+    "kind": "schema",
+    "model": "RepetitionUnit"
+   },
+   {
+    "file": "wger/core/api/serializers.py",
+    "lines": [
+     195,
+     204
+    ],
+    "name": "RoutineWeightUnitSerializer",
+    "object": "RoutineWeightUnitSerializer",
+    "kind": "schema",
+    "model": "WeightUnit"
+   },
+   {
+    "file": "wger/exercises/api/serializers.py",
+    "lines": [
+     53,
+     73
+    ],
+    "name": "ExerciseSerializer",
+    "object": "ExerciseSerializer",
+    "kind": "schema",
+    "model": "Exercise"
+   },
+   {
+    "file": "wger/exercises/api/serializers.py",
+    "lines": [
+     74,
+     83
+    ],
+    "name": "EquipmentSerializer",
+    "object": "EquipmentSerializer",
+    "kind": "schema",
+    "model": "Equipment"
+   },
+   {
+    "file": "wger/exercises/api/serializers.py",
+    "lines": [
+     84,
+     99
+    ],
+    "name": "DeletionLogSerializer",
+    "object": "DeletionLogSerializer",
+    "kind": "schema",
+    "model": "DeletionLog"
+   },
+   {
+    "file": "wger/exercises/api/serializers.py",
+    "lines": [
+     100,
+     128
+    ],
+    "name": "ExerciseImageSerializer",
+    "object": "ExerciseImageSerializer",
+    "kind": "schema",
+    "model": "ExerciseImage"
+   },
+   {
+    "file": "wger/exercises/api/serializers.py",
+    "lines": [
+     129,
+     161
+    ],
+    "name": "ExerciseVideoSerializer",
+    "object": "ExerciseVideoSerializer",
+    "kind": "schema",
+    "model": "ExerciseVideo"
+   },
+   {
+    "file": "wger/exercises/api/serializers.py",
+    "lines": [
+     193,
+     209
+    ],
+    "name": "ExerciseCommentSerializer",
+    "object": "ExerciseCommentSerializer",
+    "kind": "schema",
+    "model": "ExerciseComment"
+   },
+   {
+    "file": "wger/exercises/api/serializers.py",
+    "lines": [
+     260,
+     274
+    ],
+    "name": "ExerciseAliasSerializer",
+    "object": "ExerciseAliasSerializer",
+    "kind": "schema",
+    "model": "Alias"
+   },
+   {
+    "file": "wger/exercises/api/serializers.py",
+    "lines": [
+     314,
+     323
+    ],
+    "name": "ExerciseCategorySerializer",
+    "object": "ExerciseCategorySerializer",
+    "kind": "schema",
+    "model": "ExerciseCategory"
+   },
+   {
+    "file": "wger/exercises/api/serializers.py",
+    "lines": [
+     324,
+     365
+    ],
+    "name": "MuscleSerializer",
+    "object": "MuscleSerializer",
+    "kind": "schema",
+    "model": "Muscle"
+   },
+   {
+    "file": "wger/exercises/api/serializers.py",
+    "lines": [
+     483,
+     540
+    ],
+    "name": "ExerciseTranslationSerializer",
+    "object": "ExerciseTranslationSerializer",
+    "kind": "schema",
+    "model": "Translation"
+   },
+   {
+    "file": "wger/exercises/api/serializers.py",
+    "lines": [
+     600,
+     714
+    ],
+    "name": "ExerciseSubmissionSerializer",
+    "object": "ExerciseSubmissionSerializer",
+    "kind": "schema",
+    "model": "Exercise"
+   },
+   {
+    "file": "wger/gallery/api/serializers.py",
+    "lines": [
+     8,
+     15
+    ],
+    "name": "ImageSerializer",
+    "object": "ImageSerializer",
+    "kind": "schema",
+    "model": "Image"
+   },
+   {
+    "file": "wger/manager/api/serializers.py",
+    "lines": [
+     43,
+     62
+    ],
+    "name": "RoutineSerializer",
+    "object": "RoutineSerializer",
+    "kind": "schema",
+    "model": "Routine"
+   },
+   {
+    "file": "wger/manager/api/serializers.py",
+    "lines": [
+     63,
+     82
+    ],
+    "name": "DaySerializer",
+    "object": "DaySerializer",
+    "kind": "schema",
+    "model": "Day"
+   },
+   {
+    "file": "wger/manager/api/serializers.py",
+    "lines": [
+     95,
+     104
+    ],
+    "name": "WeightConfigSerializer",
+    "object": "WeightConfigSerializer",
+    "kind": "schema",
+    "model": "WeightConfig"
+   },
+   {
+    "file": "wger/manager/api/serializers.py",
+    "lines": [
+     105,
+     114
+    ],
+    "name": "MaxWeightConfigSerializer",
+    "object": "MaxWeightConfigSerializer",
+    "kind": "schema",
+    "model": "MaxWeightConfig"
+   },
+   {
+    "file": "wger/manager/api/serializers.py",
+    "lines": [
+     115,
+     124
+    ],
+    "name": "RepetitionsConfigSerializer",
+    "object": "RepetitionsConfigSerializer",
+    "kind": "schema",
+    "model": "RepetitionsConfig"
+   },
+   {
+    "file": "wger/manager/api/serializers.py",
+    "lines": [
+     125,
+     134
+    ],
+    "name": "MaxRepetitionsConfigSerializer",
+    "object": "MaxRepetitionsConfigSerializer",
+    "kind": "schema",
+    "model": "MaxRepetitionsConfig"
+   },
+   {
+    "file": "wger/manager/api/serializers.py",
+    "lines": [
+     135,
+     144
+    ],
+    "name": "SetNrConfigSerializer",
+    "object": "SetNrConfigSerializer",
+    "kind": "schema",
+    "model": "SetsConfig"
+   },
+   {
+    "file": "wger/manager/api/serializers.py",
+    "lines": [
+     145,
+     154
+    ],
+    "name": "MaxSetNrConfigSerializer",
+    "object": "MaxSetNrConfigSerializer",
+    "kind": "schema",
+    "model": "MaxSetsConfig"
+   },
+   {
+    "file": "wger/manager/api/serializers.py",
+    "lines": [
+     155,
+     164
+    ],
+    "name": "RiRConfigSerializer",
+    "object": "RiRConfigSerializer",
+    "kind": "schema",
+    "model": "RiRConfig"
+   },
+   {
+    "file": "wger/manager/api/serializers.py",
+    "lines": [
+     165,
+     174
+    ],
+    "name": "MaxRiRConfigSerializer",
+    "object": "MaxRiRConfigSerializer",
+    "kind": "schema",
+    "model": "MaxRiRConfig"
+   },
+   {
+    "file": "wger/manager/api/serializers.py",
+    "lines": [
+     175,
+     184
+    ],
+    "name": "RestConfigSerializer",
+    "object": "RestConfigSerializer",
+    "kind": "schema",
+    "model": "RestConfig"
+   },
+   {
+    "file": "wger/manager/api/serializers.py",
+    "lines": [
+     185,
+     194
+    ],
+    "name": "MaxRestConfigSerializer",
+    "object": "MaxRestConfigSerializer",
+    "kind": "schema",
+    "model": "MaxRestConfig"
+   },
+   {
+    "file": "wger/manager/api/serializers.py",
+    "lines": [
+     260,
+     275
+    ],
+    "name": "SlotSerializer",
+    "object": "SlotSerializer",
+    "kind": "schema",
+    "model": "Slot"
+   },
+   {
+    "file": "wger/manager/api/serializers.py",
+    "lines": [
+     299,
+     319
+    ],
+    "name": "RoutineStructureSerializer",
+    "object": "RoutineStructureSerializer",
+    "kind": "schema",
+    "model": "Routine"
+   },
+   {
+    "file": "wger/manager/api/serializers.py",
+    "lines": [
+     320,
+     341
+    ],
+    "name": "SlotEntrySerializer",
+    "object": "SlotEntrySerializer",
+    "kind": "schema",
+    "model": "SlotEntry"
+   },
+   {
+    "file": "wger/manager/api/serializers.py",
+    "lines": [
+     380,
+     391
+    ],
+    "name": "WorkoutDayDataDisplayModeSerializer",
+    "object": "WorkoutDayDataDisplayModeSerializer",
+    "kind": "schema",
+    "model": null
+   },
+   {
+    "file": "wger/manager/api/serializers.py",
+    "lines": [
+     392,
+     403
+    ],
+    "name": "WorkoutDayDataGymModeSerializer",
+    "object": "WorkoutDayDataGymModeSerializer",
+    "kind": "schema",
+    "model": null
+   },
+   {
+    "file": "wger/manager/api/serializers.py",
+    "lines": [
+     404,
+     422
+    ],
+    "name": "WorkoutSessionSerializer",
+    "object": "WorkoutSessionSerializer",
+    "kind": "schema",
+    "model": "WorkoutSession"
+   },
+   {
+    "file": "wger/manager/api/serializers.py",
+    "lines": [
+     423,
+     453
+    ],
+    "name": "WorkoutLogSerializer",
+    "object": "WorkoutLogSerializer",
+    "kind": "schema",
+    "model": "WorkoutLog"
+   },
+   {
+    "file": "wger/manager/api/serializers.py",
+    "lines": [
+     454,
+     462
+    ],
+    "name": "LogDisplaySerializer",
+    "object": "LogDisplaySerializer",
+    "kind": "schema",
+    "model": null
+   },
+   {
+    "file": "wger/manager/api/serializers.py",
+    "lines": [
+     486,
+     493
+    ],
+    "name": "LogStatsDataSerializer",
+    "object": "LogStatsDataSerializer",
+    "kind": "schema",
+    "model": null
+   },
+   {
+    "file": "wger/measurements/api/serializers.py",
+    "lines": [
+     29,
+     38
+    ],
+    "name": "UnitSerializer",
+    "object": "UnitSerializer",
+    "kind": "schema",
+    "model": "Category"
+   },
+   {
+    "file": "wger/measurements/api/serializers.py",
+    "lines": [
+     39,
+     61
+    ],
+    "name": "MeasurementSerializer",
+    "object": "MeasurementSerializer",
+    "kind": "schema",
+    "model": "Measurement"
+   },
+   {
+    "file": "wger/nutrition/api/serializers.py",
+    "lines": [
+     35,
+     49
+    ],
+    "name": "IngredientWeightUnitSerializer",
+    "object": "IngredientWeightUnitSerializer",
+    "kind": "schema",
+    "model": "IngredientWeightUnit"
+   },
+   {
+    "file": "wger/nutrition/api/serializers.py",
+    "lines": [
+     65,
+     94
+    ],
+    "name": "IngredientImageSerializer",
+    "object": "IngredientImageSerializer",
+    "kind": "schema",
+    "model": "Image"
+   },
+   {
+    "file": "wger/nutrition/api/serializers.py",
+    "lines": [
+     95,
+     138
+    ],
+    "name": "IngredientSerializer",
+    "object": "IngredientSerializer",
+    "kind": "schema",
+    "model": "Ingredient"
+   },
+   {
+    "file": "wger/nutrition/api/serializers.py",
+    "lines": [
+     139,
+     202
+    ],
+    "name": "IngredientInfoSerializer",
+    "object": "IngredientInfoSerializer",
+    "kind": "schema",
+    "model": "Ingredient"
+   },
+   {
+    "file": "wger/nutrition/api/serializers.py",
+    "lines": [
+     203,
+     221
+    ],
+    "name": "MealItemSerializer",
+    "object": "MealItemSerializer",
+    "kind": "schema",
+    "model": "MealItem"
+   },
+   {
+    "file": "wger/nutrition/api/serializers.py",
+    "lines": [
+     222,
+     239
+    ],
+    "name": "LogItemSerializer",
+    "object": "LogItemSerializer",
+    "kind": "schema",
+    "model": "LogItem"
+   },
+   {
+    "file": "wger/nutrition/api/serializers.py",
+    "lines": [
+     268,
+     282
+    ],
+    "name": "MealSerializer",
+    "object": "MealSerializer",
+    "kind": "schema",
+    "model": "Meal"
+   },
+   {
+    "file": "wger/nutrition/api/serializers.py",
+    "lines": [
+     283,
+     297
+    ],
+    "name": "NutritionalValuesSerializer",
+    "object": "NutritionalValuesSerializer",
+    "kind": "schema",
+    "model": null
+   },
+   {
+    "file": "wger/nutrition/api/serializers.py",
+    "lines": [
+     323,
+     347
+    ],
+    "name": "NutritionPlanSerializer",
+    "object": "NutritionPlanSerializer",
+    "kind": "schema",
+    "model": "NutritionPlan"
+   },
+   {
+    "file": "wger/nutrition/api/serializers.py",
+    "lines": [
+     348,
+     371
+    ],
+    "name": "NutritionPlanInfoSerializer",
+    "object": "NutritionPlanInfoSerializer",
+    "kind": "schema",
+    "model": "NutritionPlan"
+   },
+   {
+    "file": "wger/trophies/api/serializers.py",
+    "lines": [
+     38,
+     84
+    ],
+    "name": "TrophySerializer",
+    "object": "TrophySerializer",
+    "kind": "schema",
+    "model": "Trophy"
+   },
+   {
+    "file": "wger/trophies/api/serializers.py",
+    "lines": [
+     85,
+     106
+    ],
+    "name": "UserTrophySerializer",
+    "object": "UserTrophySerializer",
+    "kind": "schema",
+    "model": "UserTrophy"
+   },
+   {
+    "file": "wger/trophies/api/serializers.py",
+    "lines": [
+     107,
+     132
+    ],
+    "name": "UserStatisticsSerializer",
+    "object": "UserStatisticsSerializer",
+    "kind": "schema",
+    "model": "UserStatistics"
+   },
+   {
+    "file": "wger/trophies/api/serializers.py",
+    "lines": [
+     133,
+     147
+    ],
+    "name": "TrophyProgressSerializer",
+    "object": "TrophyProgressSerializer",
+    "kind": "schema",
+    "model": null
+   },
+   {
+    "file": "wger/weight/api/serializers.py",
+    "lines": [
+     25,
+     41
+    ],
+    "name": "WeightEntrySerializer",
+    "object": "WeightEntrySerializer",
+    "kind": "schema",
+    "model": "WeightEntry"
+   },
+   {
+    "lines": [
+     450,
+     458
+    ],
+    "name": "UserProfile.clean",
+    "object": "UserProfile",
+    "kind": "model_rule",
+    "class": "UserProfile",
+    "file": "wger/core/models/profile.py",
+    "model": "UserProfile",
+    "serializers": [
+     "UserprofileSerializer"
+    ]
+   },
+   {
+    "lines": [
+     245,
+     249
+    ],
+    "name": "Exercise.save",
+    "object": "Exercise",
+    "kind": "model_rule",
+    "class": "Exercise",
+    "file": "wger/exercises/models/base.py",
+    "model": "Exercise",
+    "serializers": [
+     "ExerciseSerializer",
+     "ExerciseSubmissionSerializer"
+    ]
+   },
+   {
+    "lines": [
+     67,
+     76
+    ],
+    "name": "ExerciseComment.save",
+    "object": "ExerciseComment",
+    "kind": "model_rule",
+    "class": "ExerciseComment",
+    "file": "wger/exercises/models/comment.py",
+    "model": "ExerciseComment",
+    "serializers": [
+     "ExerciseCommentSerializer"
+    ]
+   },
+   {
+    "lines": [
+     70,
+     78
+    ],
+    "name": "Alias.save",
+    "object": "Alias",
+    "kind": "model_rule",
+    "class": "Alias",
+    "file": "wger/exercises/models/exercise_alias.py",
+    "model": "Alias",
+    "serializers": [
+     "ExerciseAliasSerializer"
+    ]
+   },
+   {
+    "lines": [
+     155,
+     176
+    ],
+    "name": "ExerciseImage.save",
+    "object": "ExerciseImage",
+    "kind": "model_rule",
+    "class": "ExerciseImage",
+    "file": "wger/exercises/models/image.py",
+    "model": "ExerciseImage",
+    "serializers": [
+     "ExerciseImageSerializer"
+    ]
+   },
+   {
+    "lines": [
+     136,
+     150
+    ],
+    "name": "Translation.save",
+    "object": "Translation",
+    "kind": "model_rule",
+    "class": "Translation",
+    "file": "wger/exercises/models/translation.py",
+    "model": "Translation",
+    "serializers": [
+     "ExerciseTranslationSerializer"
+    ]
+   },
+   {
+    "lines": [
+     196,
+     220
+    ],
+    "name": "ExerciseVideo.save",
+    "object": "ExerciseVideo",
+    "kind": "model_rule",
+    "class": "ExerciseVideo",
+    "file": "wger/exercises/models/video.py",
+    "model": "ExerciseVideo",
+    "serializers": [
+     "ExerciseVideoSerializer"
+    ]
+   },
+   {
+    "lines": [
+     109,
+     116
+    ],
+    "name": "Day.save",
+    "object": "Day",
+    "kind": "model_rule",
+    "class": "Day",
+    "file": "wger/manager/models/day.py",
+    "model": "Day",
+    "serializers": [
+     "DaySerializer"
+    ]
+   },
+   {
+    "lines": [
+     234,
+     244
+    ],
+    "name": "WorkoutLog.clean",
+    "object": "WorkoutLog",
+    "kind": "model_rule",
+    "class": "WorkoutLog",
+    "file": "wger/manager/models/log.py",
+    "model": "WorkoutLog",
+    "serializers": [
+     "WorkoutLogSerializer"
+    ]
+   },
+   {
+    "lines": [
+     245,
+     281
+    ],
+    "name": "WorkoutLog.save",
+    "object": "WorkoutLog",
+    "kind": "model_rule",
+    "class": "WorkoutLog",
+    "file": "wger/manager/models/log.py",
+    "model": "WorkoutLog",
+    "serializers": [
+     "WorkoutLogSerializer"
+    ]
+   },
+   {
+    "lines": [
+     151,
+     156
+    ],
+    "name": "Routine.clean",
+    "object": "Routine",
+    "kind": "model_rule",
+    "class": "Routine",
+    "file": "wger/manager/models/routine.py",
+    "model": "Routine",
+    "serializers": [
+     "RoutineSerializer",
+     "RoutineStructureSerializer"
+    ]
+   },
+   {
+    "lines": [
+     157,
+     163
+    ],
+    "name": "Routine.save",
+    "object": "Routine",
+    "kind": "model_rule",
+    "class": "Routine",
+    "file": "wger/manager/models/routine.py",
+    "model": "Routine",
+    "serializers": [
+     "RoutineSerializer",
+     "RoutineStructureSerializer"
+    ]
+   },
+   {
+    "lines": [
+     136,
+     146
+    ],
+    "name": "WorkoutSession.clean",
+    "object": "WorkoutSession",
+    "kind": "model_rule",
+    "class": "WorkoutSession",
+    "file": "wger/manager/models/session.py",
+    "model": "WorkoutSession",
+    "serializers": [
+     "WorkoutSessionSerializer"
+    ]
+   },
+   {
+    "lines": [
+     153,
+     159
+    ],
+    "name": "WorkoutSession.save",
+    "object": "WorkoutSession",
+    "kind": "model_rule",
+    "class": "WorkoutSession",
+    "file": "wger/manager/models/session.py",
+    "model": "WorkoutSession",
+    "serializers": [
+     "WorkoutSessionSerializer"
+    ]
+   },
+   {
+    "lines": [
+     214,
+     234
+    ],
+    "name": "SlotEntry.save",
+    "object": "SlotEntry",
+    "kind": "model_rule",
+    "class": "SlotEntry",
+    "file": "wger/manager/models/slot_entry.py",
+    "model": "SlotEntry",
+    "serializers": [
+     "SlotEntrySerializer"
+    ]
+   },
+   {
+    "lines": [
+     344,
+     351
+    ],
+    "name": "Ingredient.save",
+    "object": "Ingredient",
+    "kind": "model_rule",
+    "class": "Ingredient",
+    "file": "wger/nutrition/models/ingredient.py",
+    "model": "Ingredient",
+    "serializers": [
+     "IngredientSerializer",
+     "IngredientInfoSerializer"
+    ]
+   },
+   {
+    "lines": [
+     98,
+     107
+    ],
+    "name": "UserTrophy.save",
+    "object": "UserTrophy",
+    "kind": "model_rule",
+    "class": "UserTrophy",
+    "file": "wger/trophies/models/user_trophy.py",
+    "model": "UserTrophy",
+    "serializers": [
+     "UserTrophySerializer"
+    ]
+   }
+  ]
+ }
+}

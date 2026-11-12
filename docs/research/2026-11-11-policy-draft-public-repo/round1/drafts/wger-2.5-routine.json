@@ -1,0 +1,164 @@
+{
+ "app": "wger-2.5",
+ "group": "routine",
+ "model": "exaone3.5:2.4b",
+ "num_ctx": 16384,
+ "sent_units": [
+  "wger/manager/api/views.py:108-119",
+  "wger/manager/api/views.py:120-125",
+  "wger/manager/api/views.py:126-143",
+  "wger/manager/api/views.py:144-158",
+  "wger/manager/api/views.py:159-172",
+  "wger/manager/api/views.py:173-186",
+  "wger/manager/api/views.py:187-202",
+  "wger/manager/api/views.py:213-224",
+  "wger/manager/api/views.py:235-241",
+  "wger/manager/api/views.py:336-345",
+  "wger/manager/managers.py:72-73",
+  "wger/manager/models/routine.py:157-163"
+ ],
+ "sent_chars": 6053,
+ "sent_sha256": "440d6f486d1332db6700deee414e9116c8845a3e98bc8616861eca464da57b18",
+ "prompt_tokens": 2591,
+ "output_tokens": 940,
+ "done_reason": "stop",
+ "seconds": 137.4,
+ "parse_error": null,
+ "http_error": null,
+ "error_detail": null,
+ "draft": {
+  "object_type": "Routine",
+  "owner_field": "request.user",
+  "visibility_field": "is_public",
+  "rules": {
+   "endpoints": {
+    "date-sequence-display": {
+     "who_can_read": "owner",
+     "evidence": [
+      "lines:128-133"
+     ]
+    },
+    "date-sequence-gym": {
+     "who_can_read": "owner",
+     "evidence": [
+      "lines:149-153"
+     ]
+    },
+    "structure": {
+     "who_can_read": "owner",
+     "evidence": [
+      "lines:165-167"
+     ]
+    },
+    "logs": {
+     "who_can_read": "owner",
+     "evidence": [
+      "lines:182-184"
+     ]
+    },
+    "stats": {
+     "who_can_read": "owner",
+     "evidence": [
+      "lines:196-198"
+     ]
+    },
+    "logs_view": {
+     "who_can_read": "owner",
+     "evidence": [
+      "lines:201-202"
+     ]
+    },
+    "structure_view": {
+     "who_can_read": "owner",
+     "evidence": [
+      "lines:213-224"
+     ]
+    },
+    "templates": {
+     "who_can_read": "owner",
+     "evidence": [
+      "lines:235-239"
+     ]
+    },
+    "public_templates": {
+     "who_can_read": "owner",
+     "evidence": [
+      "lines:336-341"
+     ]
+    },
+    "days": {
+     "who_can_read": "owner",
+     "evidence": [
+      "lines:336-345"
+     ]
+    }
+   },
+   "inconsistencies": [
+    {
+     "description": "Templates and public routines have different save logic regarding 'is_public' flag.",
+     "endpoints": [
+      "lines:157-163",
+      "lines:236-239"
+     ],
+     "evidence": [
+      "lines:159",
+      "lines:336"
+     ]
+    }
+   ],
+   "questions": [
+    "Why does the 'is_public' flag validation differ between template routines and regular routines during save operations?"
+   ]
+  },
+  "comments": {
+   "RoutineViewSet": {
+    "date-sequence-display": {
+     "question": "Is there a specific reason why only 'owner' can access the date sequence display mode?"
+    },
+    "date-sequence-gym": {
+     "question": "Why does the gym mode return cached data differently compared to the display mode?"
+    },
+    "structure": {
+     "question": "What determines the visibility of routine structure details?"
+    },
+    "logs": {
+     "question": "Why is logging data cached separately for display and stats modes?"
+    },
+    "stats": {
+     "question": "Why does stats mode require additional calculation compared to logs mode?"
+    },
+    "logs_view": {
+     "question": "Why is logs view handled differently in RoutineViewSet compared to RoutineViewSet.stats?"
+    },
+    "structure_view": {
+     "question": "What distinguishes the visibility rules for routine structure views from other endpoints?"
+    },
+    "templates": {
+     "question": "Why does the visibility policy for templates differ from regular routines?"
+    },
+    "public_templates": {
+     "question": "Why are public templates handled separately from regular routines?"
+    },
+    "days": {
+     "question": "What criteria define access to routine days based on user roles?"
+    }
+   },
+   "UserRoutineTemplateViewSet": {
+    "templates": {
+     "question": "Why does this endpoint specifically target templates while RoutineViewSet handles both templates and regular routines?"
+    }
+   },
+   "PublicRoutineTemplateViewSet": {
+    "public_templates": {
+     "question": "What specific conditions or criteria define public templates differently from regular routines?"
+    }
+   },
+   "RoutineDayViewSet": {
+    "days": {
+     "question": "How does user role affect access to routine days compared to other endpoints?"
+    }
+   }
+  }
+ },
+ "raw": null
+}

@@ -1,0 +1,667 @@
+{
+ "app": "wger-2.4",
+ "group": "routine-config",
+ "model": "exaone3.5:2.4b",
+ "num_ctx": 16384,
+ "endpoints": [
+  {
+   "endpoint": "AbstractConfigViewSet.get_owner_objects",
+   "file": "wger/manager/api/views.py",
+   "lines": [
+    436,
+    442
+   ],
+   "sent_units": [
+    "wger/manager/api/views.py:427-435",
+    "wger/manager/api/views.py:443-450",
+    "wger/manager/api/views.py:462-469",
+    "wger/manager/api/views.py:483-490",
+    "wger/manager/api/views.py:502-509",
+    "wger/manager/api/views.py:521-528",
+    "wger/manager/api/views.py:540-547",
+    "wger/manager/api/views.py:559-566",
+    "wger/manager/api/views.py:578-585",
+    "wger/manager/api/views.py:597-604",
+    "wger/manager/api/views.py:616-623",
+    "wger/manager/api/serializers.py:95-104",
+    "wger/manager/api/serializers.py:105-114",
+    "wger/manager/api/serializers.py:115-124",
+    "wger/manager/api/serializers.py:125-134",
+    "wger/manager/api/serializers.py:135-144",
+    "wger/manager/api/serializers.py:145-154",
+    "wger/manager/api/serializers.py:155-164",
+    "wger/manager/api/serializers.py:165-174",
+    "wger/manager/api/serializers.py:175-184",
+    "wger/manager/api/serializers.py:185-194",
+    "wger/manager/api/views.py:436-442"
+   ],
+   "sent_chars": 6843,
+   "sent_sha256": "4610f09b0745a0b293befda641e6d461e965fb24dd7b45d91e5bfdb1928608b0",
+   "prompt_tokens": 2901,
+   "output_tokens": 137,
+   "done_reason": "stop",
+   "seconds": 46.7,
+   "http_error": null,
+   "parse_error": null,
+   "answer": {
+    "who_can_read": "unclear",
+    "condition": "코드 분석 결과, `get_owner_objects` 메서드는 특정 모델(`SlotEntry`)의 객체를 반환하도록 설계되어 있지만, 이 메서드 자체에서 사용자의 권한이나 접근 권한에 대한 직접적인 제한 사항이 명시되어 있지 않습니다.",
+    "owner_field": "",
+    "visibility_field": "",
+    "visibility_rules": [],
+    "exceptions": [],
+    "evidence": [
+     {
+      "file": "wger/manager/api/views.py",
+      "line": 436
+     }
+    ],
+    "question": ""
+   }
+  },
+  {
+   "endpoint": "WeightConfigViewSet.get_queryset",
+   "file": "wger/manager/api/views.py",
+   "lines": [
+    451,
+    461
+   ],
+   "sent_units": [
+    "wger/manager/api/views.py:427-435",
+    "wger/manager/api/views.py:443-450",
+    "wger/manager/api/views.py:462-469",
+    "wger/manager/api/views.py:483-490",
+    "wger/manager/api/views.py:502-509",
+    "wger/manager/api/views.py:521-528",
+    "wger/manager/api/views.py:540-547",
+    "wger/manager/api/views.py:559-566",
+    "wger/manager/api/views.py:578-585",
+    "wger/manager/api/views.py:597-604",
+    "wger/manager/api/views.py:616-623",
+    "wger/manager/api/serializers.py:95-104",
+    "wger/manager/api/serializers.py:105-114",
+    "wger/manager/api/serializers.py:115-124",
+    "wger/manager/api/serializers.py:125-134",
+    "wger/manager/api/serializers.py:135-144",
+    "wger/manager/api/serializers.py:145-154",
+    "wger/manager/api/serializers.py:155-164",
+    "wger/manager/api/serializers.py:165-174",
+    "wger/manager/api/serializers.py:175-184",
+    "wger/manager/api/serializers.py:185-194",
+    "wger/manager/api/views.py:451-461"
+   ],
+   "sent_chars": 7031,
+   "sent_sha256": "a05be0776853ce4561c91e609a17432fa90dc798809fe5e15f954de6863e8cca",
+   "prompt_tokens": 2965,
+   "output_tokens": 159,
+   "done_reason": "stop",
+   "seconds": 17.5,
+   "http_error": null,
+   "parse_error": null,
+   "answer": {
+    "who_can_read": "owner_or_listed",
+    "condition": "The method `get_queryset` in WeightConfigViewSet restricts access based on user authentication status and specific filtering criteria.",
+    "owner_field": "user",
+    "visibility_field": "slot_entry__slot__day__routine__user",
+    "visibility_rules": [],
+    "exceptions": [
+     "If the `swagger_fake_view` attribute is True, the queryset returns an empty queryset (`WeightConfig.objects.none()`), effectively denying access regardless of user authentication status."
+    ],
+    "evidence": [
+     {
+      "file": "wger/manager/api/views.py",
+      "line": 451
+     }
+    ],
+    "question": ""
+   }
+  },
+  {
+   "endpoint": "MaxWeightConfigViewSet.get_queryset",
+   "file": "wger/manager/api/views.py",
+   "lines": [
+    470,
+    482
+   ],
+   "sent_units": [
+    "wger/manager/api/views.py:427-435",
+    "wger/manager/api/views.py:443-450",
+    "wger/manager/api/views.py:462-469",
+    "wger/manager/api/views.py:483-490",
+    "wger/manager/api/views.py:502-509",
+    "wger/manager/api/views.py:521-528",
+    "wger/manager/api/views.py:540-547",
+    "wger/manager/api/views.py:559-566",
+    "wger/manager/api/views.py:578-585",
+    "wger/manager/api/views.py:597-604",
+    "wger/manager/api/views.py:616-623",
+    "wger/manager/api/serializers.py:95-104",
+    "wger/manager/api/serializers.py:105-114",
+    "wger/manager/api/serializers.py:115-124",
+    "wger/manager/api/serializers.py:125-134",
+    "wger/manager/api/serializers.py:135-144",
+    "wger/manager/api/serializers.py:145-154",
+    "wger/manager/api/serializers.py:155-164",
+    "wger/manager/api/serializers.py:165-174",
+    "wger/manager/api/serializers.py:175-184",
+    "wger/manager/api/serializers.py:185-194",
+    "wger/manager/api/views.py:470-482"
+   ],
+   "sent_chars": 7072,
+   "sent_sha256": "6ff0274d688b57d6000e9980cc19d3301e0425fd0c6b572a21ebed3240d76091",
+   "prompt_tokens": 2980,
+   "output_tokens": 121,
+   "done_reason": "stop",
+   "seconds": 14.6,
+   "http_error": null,
+   "parse_error": null,
+   "answer": {
+    "who_can_read": "owner_or_listed",
+    "condition": "The `get_queryset` method in `MaxWeightConfigViewSet` restricts access based on user authentication and specific filtering criteria.",
+    "owner_field": "user",
+    "visibility_field": "slot_entry__slot__day__routine__user",
+    "visibility_rules": [],
+    "exceptions": [],
+    "evidence": [
+     {
+      "file": "wger/manager/api/views.py",
+      "line": 478
+     }
+    ],
+    "question": ""
+   }
+  },
+  {
+   "endpoint": "RepetitionsConfigViewSet.get_queryset",
+   "file": "wger/manager/api/views.py",
+   "lines": [
+    491,
+    501
+   ],
+   "sent_units": [
+    "wger/manager/api/views.py:427-435",
+    "wger/manager/api/views.py:443-450",
+    "wger/manager/api/views.py:462-469",
+    "wger/manager/api/views.py:483-490",
+    "wger/manager/api/views.py:502-509",
+    "wger/manager/api/views.py:521-528",
+    "wger/manager/api/views.py:540-547",
+    "wger/manager/api/views.py:559-566",
+    "wger/manager/api/views.py:578-585",
+    "wger/manager/api/views.py:597-604",
+    "wger/manager/api/views.py:616-623",
+    "wger/manager/api/serializers.py:95-104",
+    "wger/manager/api/serializers.py:105-114",
+    "wger/manager/api/serializers.py:115-124",
+    "wger/manager/api/serializers.py:125-134",
+    "wger/manager/api/serializers.py:135-144",
+    "wger/manager/api/serializers.py:145-154",
+    "wger/manager/api/serializers.py:155-164",
+    "wger/manager/api/serializers.py:165-174",
+    "wger/manager/api/serializers.py:175-184",
+    "wger/manager/api/serializers.py:185-194",
+    "wger/manager/api/views.py:491-501"
+   ],
+   "sent_chars": 6989,
+   "sent_sha256": "439898687ac4951613d0994fb235e7950bb630f6fa9fd625205fa2241a287295",
+   "prompt_tokens": 2948,
+   "output_tokens": 239,
+   "done_reason": "stop",
+   "seconds": 25.8,
+   "http_error": null,
+   "parse_error": null,
+   "answer": {
+    "who_can_read": "owner_or_listed",
+    "condition": "API endpoint restricts access based on visibility settings defined in visibility_rules. Specifically, the `get_queryset` method checks for a condition related to Swagger fake views which returns an empty queryset if `swagger_fake_view` attribute is True. Otherwise, it returns all objects.",
+    "owner_field": "",
+    "visibility_field": "visibility_rules",
+    "visibility_rules": [
+     {
+      "value": "public",
+      "who": "anyone"
+     },
+     {
+      "value": "private",
+      "who": "owner"
+     },
+     {
+      "value": "protected",
+      "who": "owner_or_listed"
+     }
+    ],
+    "exceptions": [
+     "If `swagger_fake_view` is True, the queryset returned is empty, effectively restricting access to all except the owner or listed users under protected visibility."
+    ],
+    "evidence": [
+     {
+      "file": "wger/manager/api/views.py",
+      "line": 491
+     }
+    ],
+    "question": ""
+   }
+  },
+  {
+   "endpoint": "MaxRepetitionsConfigViewSet.get_queryset",
+   "file": "wger/manager/api/views.py",
+   "lines": [
+    510,
+    520
+   ],
+   "sent_units": [
+    "wger/manager/api/views.py:427-435",
+    "wger/manager/api/views.py:443-450",
+    "wger/manager/api/views.py:462-469",
+    "wger/manager/api/views.py:483-490",
+    "wger/manager/api/views.py:502-509",
+    "wger/manager/api/views.py:521-528",
+    "wger/manager/api/views.py:540-547",
+    "wger/manager/api/views.py:559-566",
+    "wger/manager/api/views.py:578-585",
+    "wger/manager/api/views.py:597-604",
+    "wger/manager/api/views.py:616-623",
+    "wger/manager/api/serializers.py:95-104",
+    "wger/manager/api/serializers.py:105-114",
+    "wger/manager/api/serializers.py:115-124",
+    "wger/manager/api/serializers.py:125-134",
+    "wger/manager/api/serializers.py:135-144",
+    "wger/manager/api/serializers.py:145-154",
+    "wger/manager/api/serializers.py:155-164",
+    "wger/manager/api/serializers.py:165-174",
+    "wger/manager/api/serializers.py:175-184",
+    "wger/manager/api/serializers.py:185-194",
+    "wger/manager/api/views.py:510-520"
+   ],
+   "sent_chars": 6998,
+   "sent_sha256": "3fd31db34527de9374094e6eb60c3e2eb3ad0388506a5aa361e6c3844ba99bc6",
+   "prompt_tokens": 2953,
+   "output_tokens": 117,
+   "done_reason": "stop",
+   "seconds": 13.4,
+   "http_error": null,
+   "parse_error": null,
+   "answer": {
+    "who_can_read": "owner_or_listed",
+    "condition": "The method `get_queryset` in `MaxRepetitionsConfigViewSet` restricts access based on whether the view is being used for Swagger fake generation or not.",
+    "owner_field": "None",
+    "visibility_field": "None",
+    "visibility_rules": [],
+    "exceptions": [],
+    "evidence": [
+     {
+      "file": "wger/manager/api/views.py",
+      "line": 515
+     }
+    ],
+    "question": ""
+   }
+  },
+  {
+   "endpoint": "SetsConfigViewSet.get_queryset",
+   "file": "wger/manager/api/views.py",
+   "lines": [
+    529,
+    539
+   ],
+   "sent_units": [
+    "wger/manager/api/views.py:427-435",
+    "wger/manager/api/views.py:443-450",
+    "wger/manager/api/views.py:462-469",
+    "wger/manager/api/views.py:483-490",
+    "wger/manager/api/views.py:502-509",
+    "wger/manager/api/views.py:521-528",
+    "wger/manager/api/views.py:540-547",
+    "wger/manager/api/views.py:559-566",
+    "wger/manager/api/views.py:578-585",
+    "wger/manager/api/views.py:597-604",
+    "wger/manager/api/views.py:616-623",
+    "wger/manager/api/serializers.py:95-104",
+    "wger/manager/api/serializers.py:105-114",
+    "wger/manager/api/serializers.py:115-124",
+    "wger/manager/api/serializers.py:125-134",
+    "wger/manager/api/serializers.py:135-144",
+    "wger/manager/api/serializers.py:145-154",
+    "wger/manager/api/serializers.py:155-164",
+    "wger/manager/api/serializers.py:165-174",
+    "wger/manager/api/serializers.py:175-184",
+    "wger/manager/api/serializers.py:185-194",
+    "wger/manager/api/views.py:529-539"
+   ],
+   "sent_chars": 7025,
+   "sent_sha256": "1aced5975e337ce3ead595f8a3915246a9fd960fdbd0d136311bcd692f47c8d1",
+   "prompt_tokens": 2965,
+   "output_tokens": 178,
+   "done_reason": "stop",
+   "seconds": 20.7,
+   "http_error": null,
+   "parse_error": null,
+   "answer": {
+    "who_can_read": "owner_or_listed",
+    "condition": "The queryset filtering logic in SetsConfigViewSet's get_queryset method restricts access based on the user making the request. Specifically, it returns only objects associated with the routine's slot that belongs to the user making the request (`self.request.user`) or those associated with routines owned by users listed under 'owner_or_listed' permissions.",
+    "owner_field": "user",
+    "visibility_field": "slot__routine__user",
+    "visibility_rules": [],
+    "exceptions": [
+     "swagger_fake_view",
+     "which returns an empty queryset (none)"
+    ],
+    "evidence": [
+     {
+      "file": "wger/manager/api/views.py",
+      "line": 529
+     }
+    ],
+    "question": ""
+   }
+  },
+  {
+   "endpoint": "MaxSetsConfigViewSet.get_queryset",
+   "file": "wger/manager/api/views.py",
+   "lines": [
+    548,
+    558
+   ],
+   "sent_units": [
+    "wger/manager/api/views.py:427-435",
+    "wger/manager/api/views.py:443-450",
+    "wger/manager/api/views.py:462-469",
+    "wger/manager/api/views.py:483-490",
+    "wger/manager/api/views.py:502-509",
+    "wger/manager/api/views.py:521-528",
+    "wger/manager/api/views.py:540-547",
+    "wger/manager/api/views.py:559-566",
+    "wger/manager/api/views.py:578-585",
+    "wger/manager/api/views.py:597-604",
+    "wger/manager/api/views.py:616-623",
+    "wger/manager/api/serializers.py:95-104",
+    "wger/manager/api/serializers.py:105-114",
+    "wger/manager/api/serializers.py:115-124",
+    "wger/manager/api/serializers.py:125-134",
+    "wger/manager/api/serializers.py:135-144",
+    "wger/manager/api/serializers.py:145-154",
+    "wger/manager/api/serializers.py:155-164",
+    "wger/manager/api/serializers.py:165-174",
+    "wger/manager/api/serializers.py:175-184",
+    "wger/manager/api/serializers.py:185-194",
+    "wger/manager/api/views.py:548-558"
+   ],
+   "sent_chars": 7034,
+   "sent_sha256": "66c7344f091b983462645d22873668d8c83245dde1fdc962d0e99aa162ca0867",
+   "prompt_tokens": 2968,
+   "output_tokens": 194,
+   "done_reason": "stop",
+   "seconds": 22.9,
+   "http_error": null,
+   "parse_error": null,
+   "answer": {
+    "who_can_read": "owner_or_listed",
+    "condition": "API endpoint restricts access based on user authentication and specific visibility rules defined within the application logic.",
+    "owner_field": "user",
+    "visibility_field": "routine__user",
+    "visibility_rules": [
+     {
+      "value": "owner",
+      "who": "owner"
+     },
+     {
+      "value": "admin",
+      "who": "owner_or_listed"
+     },
+     {
+      "value": "default",
+      "who": "anyone"
+     }
+    ],
+    "exceptions": [
+     "When `swagger_fake_view` is `True`, access is explicitly denied to all users, returning an empty queryset."
+    ],
+    "evidence": [
+     {
+      "file": "wger/manager/api/views.py",
+      "line": 548
+     }
+    ],
+    "question": ""
+   }
+  },
+  {
+   "endpoint": "RestConfigViewSet.get_queryset",
+   "file": "wger/manager/api/views.py",
+   "lines": [
+    567,
+    577
+   ],
+   "sent_units": [
+    "wger/manager/api/views.py:427-435",
+    "wger/manager/api/views.py:443-450",
+    "wger/manager/api/views.py:462-469",
+    "wger/manager/api/views.py:483-490",
+    "wger/manager/api/views.py:502-509",
+    "wger/manager/api/views.py:521-528",
+    "wger/manager/api/views.py:540-547",
+    "wger/manager/api/views.py:559-566",
+    "wger/manager/api/views.py:578-585",
+    "wger/manager/api/views.py:597-604",
+    "wger/manager/api/views.py:616-623",
+    "wger/manager/api/serializers.py:95-104",
+    "wger/manager/api/serializers.py:105-114",
+    "wger/manager/api/serializers.py:115-124",
+    "wger/manager/api/serializers.py:125-134",
+    "wger/manager/api/serializers.py:135-144",
+    "wger/manager/api/serializers.py:145-154",
+    "wger/manager/api/serializers.py:155-164",
+    "wger/manager/api/serializers.py:165-174",
+    "wger/manager/api/serializers.py:175-184",
+    "wger/manager/api/serializers.py:185-194",
+    "wger/manager/api/views.py:567-577"
+   ],
+   "sent_chars": 7025,
+   "sent_sha256": "3edde5f530e28cc6a69d2febc0ea5419cd4b2dd0de168b3dd8e4be6b51cacd66",
+   "prompt_tokens": 2965,
+   "output_tokens": 107,
+   "done_reason": "stop",
+   "seconds": 14.2,
+   "http_error": null,
+   "parse_error": null,
+   "answer": {
+    "who_can_read": "owner_or_listed",
+    "condition": "API endpoint restricts access based on user authentication and specific filtering criteria.",
+    "owner_field": "user",
+    "visibility_field": "slot_entry__slot__day__routine__user",
+    "visibility_rules": [],
+    "exceptions": [],
+    "evidence": [
+     {
+      "file": "wger/manager/api/views.py",
+      "line": 567
+     }
+    ],
+    "question": ""
+   }
+  },
+  {
+   "endpoint": "MaxRestConfigViewSet.get_queryset",
+   "file": "wger/manager/api/views.py",
+   "lines": [
+    586,
+    596
+   ],
+   "sent_units": [
+    "wger/manager/api/views.py:427-435",
+    "wger/manager/api/views.py:443-450",
+    "wger/manager/api/views.py:462-469",
+    "wger/manager/api/views.py:483-490",
+    "wger/manager/api/views.py:502-509",
+    "wger/manager/api/views.py:521-528",
+    "wger/manager/api/views.py:540-547",
+    "wger/manager/api/views.py:559-566",
+    "wger/manager/api/views.py:578-585",
+    "wger/manager/api/views.py:597-604",
+    "wger/manager/api/views.py:616-623",
+    "wger/manager/api/serializers.py:95-104",
+    "wger/manager/api/serializers.py:105-114",
+    "wger/manager/api/serializers.py:115-124",
+    "wger/manager/api/serializers.py:125-134",
+    "wger/manager/api/serializers.py:135-144",
+    "wger/manager/api/serializers.py:145-154",
+    "wger/manager/api/serializers.py:155-164",
+    "wger/manager/api/serializers.py:165-174",
+    "wger/manager/api/serializers.py:175-184",
+    "wger/manager/api/serializers.py:185-194",
+    "wger/manager/api/views.py:586-596"
+   ],
+   "sent_chars": 7034,
+   "sent_sha256": "d2c69038a81379fd6b5bba78697fc06519888135799ab0a831fb923f07237a94",
+   "prompt_tokens": 2968,
+   "output_tokens": 109,
+   "done_reason": "stop",
+   "seconds": 13.9,
+   "http_error": null,
+   "parse_error": null,
+   "answer": {
+    "who_can_read": "owner_or_listed",
+    "condition": "API endpoint restricts access based on user authentication and specific visibility rules defined in the `MaxRestConfig` model's fields.",
+    "owner_field": "user",
+    "visibility_field": "routine__user",
+    "visibility_rules": [],
+    "exceptions": [],
+    "evidence": [
+     {
+      "file": "wger/manager/api/views.py",
+      "line": 586
+     }
+    ],
+    "question": ""
+   }
+  },
+  {
+   "endpoint": "RiRConfigViewSet.get_queryset",
+   "file": "wger/manager/api/views.py",
+   "lines": [
+    605,
+    615
+   ],
+   "sent_units": [
+    "wger/manager/api/views.py:427-435",
+    "wger/manager/api/views.py:443-450",
+    "wger/manager/api/views.py:462-469",
+    "wger/manager/api/views.py:483-490",
+    "wger/manager/api/views.py:502-509",
+    "wger/manager/api/views.py:521-528",
+    "wger/manager/api/views.py:540-547",
+    "wger/manager/api/views.py:559-566",
+    "wger/manager/api/views.py:578-585",
+    "wger/manager/api/views.py:597-604",
+    "wger/manager/api/views.py:616-623",
+    "wger/manager/api/serializers.py:95-104",
+    "wger/manager/api/serializers.py:105-114",
+    "wger/manager/api/serializers.py:115-124",
+    "wger/manager/api/serializers.py:125-134",
+    "wger/manager/api/serializers.py:135-144",
+    "wger/manager/api/serializers.py:145-154",
+    "wger/manager/api/serializers.py:155-164",
+    "wger/manager/api/serializers.py:165-174",
+    "wger/manager/api/serializers.py:175-184",
+    "wger/manager/api/serializers.py:185-194",
+    "wger/manager/api/views.py:605-615"
+   ],
+   "sent_chars": 7022,
+   "sent_sha256": "3e1dbdfff544daa0683ec3f3735bace54859b74cabeeb93cbc6fd20e53538a6c",
+   "prompt_tokens": 2969,
+   "output_tokens": 229,
+   "done_reason": "stop",
+   "seconds": 27.6,
+   "http_error": null,
+   "parse_error": null,
+   "answer": {
+    "who_can_read": "owner_or_listed",
+    "condition": "필터 조건이 `slot_entry__slot__day__routine__user=self.request.user`로 설정되어 있어, 해당 사용자가 자신의 루틴에 포함된 슬롯을 관리하거나 관리자 권한이 있는 경우에만 접근 가능하다.",
+    "owner_field": "user",
+    "visibility_field": "slot_entry__slot__day__routine__user",
+    "visibility_rules": [
+     {
+      "value": "self.request.user",
+      "who": "owner_or_listed"
+     },
+     {
+      "value": "anyone",
+      "who": "anyone"
+     }
+    ],
+    "exceptions": [
+     "swagger_fake_view"
+    ],
+    "evidence": [
+     {
+      "file": "wger/manager/api/views.py",
+      "line": 605
+     },
+     {
+      "file": "wger/manager/api/views.py",
+      "line": 610
+     }
+    ],
+    "question": ""
+   }
+  },
+  {
+   "endpoint": "MaxRiRConfigViewSet.get_queryset",
+   "file": "wger/manager/api/views.py",
+   "lines": [
+    624,
+    632
+   ],
+   "sent_units": [
+    "wger/manager/api/views.py:427-435",
+    "wger/manager/api/views.py:443-450",
+    "wger/manager/api/views.py:462-469",
+    "wger/manager/api/views.py:483-490",
+    "wger/manager/api/views.py:502-509",
+    "wger/manager/api/views.py:521-528",
+    "wger/manager/api/views.py:540-547",
+    "wger/manager/api/views.py:559-566",
+    "wger/manager/api/views.py:578-585",
+    "wger/manager/api/views.py:597-604",
+    "wger/manager/api/views.py:616-623",
+    "wger/manager/api/serializers.py:95-104",
+    "wger/manager/api/serializers.py:105-114",
+    "wger/manager/api/serializers.py:115-124",
+    "wger/manager/api/serializers.py:125-134",
+    "wger/manager/api/serializers.py:135-144",
+    "wger/manager/api/serializers.py:145-154",
+    "wger/manager/api/serializers.py:155-164",
+    "wger/manager/api/serializers.py:165-174",
+    "wger/manager/api/serializers.py:175-184",
+    "wger/manager/api/serializers.py:185-194",
+    "wger/manager/api/views.py:624-632"
+   ],
+   "sent_chars": 7019,
+   "sent_sha256": "ee9f25d6fbb866a8fc6c37eb92455082dcf8c772af5917cc557e4a595f5438e7",
+   "prompt_tokens": 2962,
+   "output_tokens": 130,
+   "done_reason": "stop",
+   "seconds": 16.7,
+   "http_error": null,
+   "parse_error": null,
+   "answer": {
+    "who_can_read": "owner_or_listed",
+    "condition": "The method `get_queryset` in `MaxRiRConfigViewSet` restricts access based on user authentication and specific filtering criteria.",
+    "owner_field": "user",
+    "visibility_field": "slot_entry__slot__day__routine__user",
+    "visibility_rules": [],
+    "exceptions": [
+     "swagger_fake_view"
+    ],
+    "evidence": [
+     {
+      "file": "wger/manager/api/views.py",
+      "line": 624
+     }
+    ],
+    "question": ""
+   }
+  }
+ ],
+ "inconsistencies": [],
+ "questions": []
+}
