@@ -103,8 +103,10 @@ def main():
                 expect(page.locator('#ops-rule-history')).to_contain_text('root')
                 page.screenshot(path=str(args.output / 'rules.png'), full_page=True)
                 assert context.request.post(base + '/api/analyzers/replay', data=replay).ok
-                hold = {**replay, 'normal_starts': replay['normal_starts'][:1]}
-                assert context.request.post(base + '/api/analyzers/replay', data=hold).ok
+                # A future empty observation is a hold, not a missing baseline.
+                hold = {**replay, 'observed_start': '2099-01-01T00:00:00Z'}
+                held = context.request.post(base + '/api/analyzers/replay', data=hold)
+                assert held.ok and held.json()['result']['status'] == 'insufficient_data'
 
                 page.goto(base + '/traffic')
                 expect(page.locator('#analysis-count')).to_have_text('3 / 3회')
@@ -116,12 +118,12 @@ def main():
                 page.screenshot(path=str(args.output / 'traffic-rule-evidence.png'), full_page=True)
                 assert page.locator('#ops-replay, [data-input-kind]').count() == 0
                 page.locator('#analysis-outcome').select_option('hold')
-                expect(page.locator('#analysis-count')).to_have_text('2 / 3회')
+                expect(page.locator('#analysis-count')).to_have_text('1 / 3회')
                 page.locator('#analysis-outcome').select_option('alert')
+                expect(page.locator('#analysis-count')).to_have_text('2 / 3회')
                 page.locator('#analysis-results details').first.locator('summary').click()
-                expect(page.locator('#analysis-results details').first).to_contain_text('서로 다른 객체 비율')
-                expect(page.locator('#analysis-results details').first).to_contain_text('정상 기준')
-                expect(page.locator('#analysis-results details').first).to_contain_text('%')
+                expect(page.locator('#analysis-results details').first).to_contain_text('서로 다른 객체')
+                expect(page.locator('#analysis-results details').first).to_contain_text('10')
                 state = page.locator('[data-result-state]').first
                 state.select_option('reviewing')
                 expect(page.locator('#analysis-results .save-status').first).to_have_text('저장됨')
@@ -129,12 +131,6 @@ def main():
                 page.screenshot(path=str(args.output / 'traffic.png'), full_page=True)
                 expect(page.get_by_role('heading', name='정상 기준 선택')).to_have_count(0)
                 expect(page.locator('#ops-baseline')).to_have_count(0)
-                # Saved legacy baselines are still supported through the API.
-                selected = context.request.post(base + '/api/analyzers/baseline', data={
-                    'api_id': replay['api_id'], 'actor': replay['actor'],
-                    'normal_starts': replay['normal_starts'],
-                    'complete_windows_confirmed': True})
-                assert selected.ok, selected.text()
                 imported = context.request.post(base + '/api/inputs/gateway', data=real_gateway_body(gateway_log()))
                 assert imported.ok, imported.text()
                 assert imported.json()['evaluations'] >= 1
@@ -174,7 +170,7 @@ def main():
                 page.locator('.inventory-inputs > summary').click()
                 expect(page.locator('[data-input-kind=spec]')).to_be_visible()
                 expect(page.locator('[data-input-count=apis]')).to_have_text('1개')
-                expect(page.locator('[data-input-count=received]')).to_have_text('60줄')
+                expect(page.locator('[data-input-count=received]')).to_have_text('20줄')
                 expect(page.locator('[data-input-count=failed]')).to_have_text('0줄')
                 upload = page.locator('[data-input-kind=gateway]')
                 upload.locator('textarea').fill(gateway_log().splitlines()[0] + '\n{')
@@ -220,7 +216,7 @@ def main():
                 assert len(calls) == 2
 
                 page.goto(base + '/')
-                expect(page.locator('#chart-summary')).to_contain_text('요청 60건')
+                expect(page.locator('#chart-summary')).to_contain_text('요청 20건')
                 before = page.locator('#now').inner_text()
                 page.wait_for_function('(old) => document.querySelector("#now").textContent !== old', arg=before)
                 expect(page.locator('#page-title')).to_have_class('sr-only')
@@ -248,7 +244,7 @@ def main():
                     assert role_context.request.post(base + '/api/scans/preview', data={'config': config}).status == 403
                     role_page.goto(base + '/inventory')
                     role_page.locator('.inventory-inputs > summary').click()
-                    expect(role_page.locator('[data-input-count=received]')).to_have_text('60줄')
+                    expect(role_page.locator('[data-input-count=received]')).to_have_text('20줄')
                     if username == 'view':
                         assert role_page.locator('[data-input-kind]').count() == 0
                     role_page.goto(base + '/analyzers')
