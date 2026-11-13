@@ -1,0 +1,504 @@
+{
+  "source_commit": "aba3b32c05782197a7d62ecc18ed3745ea386532",
+  "scope": "Synthetic page=1 collision regression; independent expected context, no network or authenticated identity assertion",
+  "scan": {
+    "api_id": "GET /api/memo/{id}",
+    "target": "test-app",
+    "authorized_scope": "대상: http://127.0.0.1:18754; 허용 API: GET /api/memo/{id}; 계정: writer, reader; 한도: GET 최대 2회, 60초",
+    "scope_lines": [
+      "대상: http://127.0.0.1:18754",
+      "허용 API: GET /api/memo/{id}",
+      "계정: writer, reader",
+      "한도: GET 최대 2회, 60초"
+    ],
+    "requests_sent": 0,
+    "engine": "deterministic evidence check; no LLM was invoked",
+    "findings": [
+      {
+        "api_id": "GET /api/memo/{id}",
+        "api_key": "notes",
+        "path": "/api/memo/10",
+        "record_id": "10",
+        "owner_account": "writer",
+        "reason": "비공개 writer 소유 객체를 허용되지 않은 reader도 조회함",
+        "access_policy": {
+          "owner": "10",
+          "visibility": "private",
+          "allowed_readers": [
+            "10"
+          ]
+        },
+        "verdict": "BOLA",
+        "evidence": [
+          {
+            "account": "writer",
+            "status": 200,
+            "error": null,
+            "observed_at": "2026-11-13T05:00:00+00:00",
+            "extraction": {
+              "record_id": "value",
+              "owner": "value",
+              "visibility": "value"
+            },
+            "record_id": "10",
+            "owner": 10,
+            "visibility": {
+              "type": "string",
+              "value": "PRIVATE"
+            },
+            "facts": [
+              {
+                "name": "tenant_id",
+                "state": "value",
+                "type": "string",
+                "value": "tenant-a"
+              },
+              {
+                "name": "shared_with",
+                "state": "value",
+                "type": "array",
+                "value": [
+                  7,
+                  "8"
+                ]
+              },
+              {
+                "name": "allowed_roles",
+                "state": "value",
+                "type": "array",
+                "value": [
+                  "member"
+                ]
+              },
+              {
+                "name": "state",
+                "state": "value",
+                "type": "string",
+                "value": "version 10"
+              }
+            ],
+            "fields": [
+              {
+                "name": "title",
+                "state": "value",
+                "type": "string"
+              },
+              {
+                "name": "content",
+                "state": "value",
+                "type": "object"
+              }
+            ]
+          },
+          {
+            "account": "reader",
+            "status": 200,
+            "error": null,
+            "observed_at": "2026-11-13T05:00:00+00:00",
+            "extraction": {
+              "record_id": "value",
+              "owner": "value",
+              "visibility": "missing"
+            },
+            "record_id": "10",
+            "owner": 10,
+            "visibility": null,
+            "facts": [
+              {
+                "name": "tenant_id",
+                "state": "value",
+                "type": "string",
+                "value": "tenant-a"
+              },
+              {
+                "name": "shared_with",
+                "state": "missing",
+                "type": null,
+                "value": null
+              },
+              {
+                "name": "allowed_roles",
+                "state": "missing",
+                "type": null,
+                "value": null
+              },
+              {
+                "name": "state",
+                "state": "value",
+                "type": "string",
+                "value": "version 10"
+              }
+            ],
+            "fields": [
+              {
+                "name": "title",
+                "state": "value",
+                "type": "string"
+              },
+              {
+                "name": "content",
+                "state": "value",
+                "type": "object"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "context": {
+      "version": 4,
+      "config_version": 1,
+      "mapping_version": 2,
+      "target_revision_source": "operator_config",
+      "redacted": false,
+      "target": {
+        "name": "test-app",
+        "origin": "http://127.0.0.1:18754",
+        "revision": "synthetic-v1"
+      },
+      "accounts": [
+        {
+          "alias": "writer",
+          "assertion_ref": "operator-notes:17",
+          "principal": {
+            "value": "10",
+            "source": "operator_config",
+            "verification": "unverified"
+          },
+          "role": {
+            "value": "member",
+            "source": "operator_config",
+            "verification": "unverified"
+          },
+          "tenant_id": {
+            "value": "tenant-a",
+            "source": "operator_config",
+            "verification": "unverified"
+          },
+          "groups": {
+            "value": [
+              "team-a"
+            ],
+            "source": "operator_config",
+            "verification": "unverified"
+          }
+        },
+        {
+          "alias": "reader",
+          "assertion_ref": "operator-notes:17",
+          "principal": {
+            "value": "7",
+            "source": "operator_config",
+            "verification": "unverified"
+          },
+          "role": {
+            "value": "member",
+            "source": "operator_config",
+            "verification": "unverified"
+          },
+          "tenant_id": {
+            "value": "tenant-a",
+            "source": "operator_config",
+            "verification": "unverified"
+          },
+          "groups": {
+            "value": [
+              "team-a"
+            ],
+            "source": "operator_config",
+            "verification": "unverified"
+          }
+        }
+      ],
+      "apis": [
+        {
+          "key": "notes",
+          "api_id": "GET /api/memo/{id}",
+          "query": [
+            [
+              "page",
+              null
+            ]
+          ],
+          "mapping": {
+            "items": "/data",
+            "id": "/id",
+            "owner": "/creatorId",
+            "visibility": "/visibility"
+          },
+          "facts": [
+            {
+              "name": "tenant_id",
+              "pointer": "/tenantId",
+              "kind": "identifier"
+            },
+            {
+              "name": "shared_with",
+              "pointer": "/sharedWith",
+              "kind": "identifier_list"
+            },
+            {
+              "name": "allowed_roles",
+              "pointer": "/allowedRoles",
+              "kind": "identifier_list"
+            },
+            {
+              "name": "state",
+              "pointer": "/state",
+              "kind": "scalar"
+            }
+          ],
+          "fields": [
+            {
+              "name": "title",
+              "pointer": "/title"
+            },
+            {
+              "name": "content",
+              "pointer": "/content"
+            }
+          ],
+          "query_proof": {
+            "state": "recorded",
+            "algorithm": "hmac-sha256",
+            "key_id": "key1",
+            "digest": "fdc94594d329f6e1a8c8d8846eb9f727fdf4350774daa957bc98ae471b1b449f"
+          },
+          "scope": {
+            "object_type": "note",
+            "representation": "detail",
+            "source": "operator_config"
+          }
+        }
+      ],
+      "limits": {
+        "max_requests": 2,
+        "max_duration_seconds": 60,
+        "timeout_seconds": 3,
+        "max_response_bytes": 1048576
+      }
+    },
+    "execution": {
+      "evidence_version": 3,
+      "scanner": "configured",
+      "adapter_version": null,
+      "llm_used": false,
+      "extractor_version": "json-pointer/3",
+      "runtime_version": "configured/6",
+      "run_id": "extended-fixture-run",
+      "started_at": "2026-11-13T05:00:00+00:00",
+      "completed_at": "2026-11-13T05:00:00+00:00",
+      "approval": {
+        "reference": "extended-fixture-approval",
+        "source": "direct",
+        "approved_at": "2026-11-13T05:00:00+00:00",
+        "approved_by": null
+      }
+    },
+    "judgment": {
+      "version": "read-bola/1",
+      "policy_source": "operator_config",
+      "temporal_scope": "scan_observation"
+    },
+    "evidence_digest": "41e6ee04e8ebc824a386b4b89cf927dc0242ac1d4f2e1a7854c1c4243486cff0"
+  },
+  "requirements": {
+    "expected_context": {
+      "version": 4,
+      "config_version": 1,
+      "mapping_version": 2,
+      "target_revision_source": "operator_config",
+      "redacted": false,
+      "target": {
+        "name": "test-app",
+        "origin": "http://127.0.0.1:18754",
+        "revision": "synthetic-v1"
+      },
+      "accounts": [
+        {
+          "alias": "writer",
+          "assertion_ref": "operator-notes:17",
+          "principal": {
+            "value": "10",
+            "source": "operator_config",
+            "verification": "unverified"
+          },
+          "role": {
+            "value": "member",
+            "source": "operator_config",
+            "verification": "unverified"
+          },
+          "tenant_id": {
+            "value": "tenant-a",
+            "source": "operator_config",
+            "verification": "unverified"
+          },
+          "groups": {
+            "value": [
+              "team-a"
+            ],
+            "source": "operator_config",
+            "verification": "unverified"
+          }
+        },
+        {
+          "alias": "reader",
+          "assertion_ref": "operator-notes:17",
+          "principal": {
+            "value": "7",
+            "source": "operator_config",
+            "verification": "unverified"
+          },
+          "role": {
+            "value": "member",
+            "source": "operator_config",
+            "verification": "unverified"
+          },
+          "tenant_id": {
+            "value": "tenant-a",
+            "source": "operator_config",
+            "verification": "unverified"
+          },
+          "groups": {
+            "value": [
+              "team-a"
+            ],
+            "source": "operator_config",
+            "verification": "unverified"
+          }
+        }
+      ],
+      "apis": [
+        {
+          "key": "notes",
+          "api_id": "GET /api/memo/{id}",
+          "query": [
+            [
+              "page",
+              null
+            ]
+          ],
+          "mapping": {
+            "items": "/data",
+            "id": "/id",
+            "owner": "/creatorId",
+            "visibility": "/visibility"
+          },
+          "facts": [
+            {
+              "name": "tenant_id",
+              "pointer": "/tenantId",
+              "kind": "identifier"
+            },
+            {
+              "name": "shared_with",
+              "pointer": "/sharedWith",
+              "kind": "identifier_list"
+            },
+            {
+              "name": "allowed_roles",
+              "pointer": "/allowedRoles",
+              "kind": "identifier_list"
+            },
+            {
+              "name": "state",
+              "pointer": "/state",
+              "kind": "scalar"
+            }
+          ],
+          "fields": [
+            {
+              "name": "title",
+              "pointer": "/title"
+            },
+            {
+              "name": "content",
+              "pointer": "/content"
+            }
+          ],
+          "query_proof": {
+            "state": "recorded",
+            "algorithm": "hmac-sha256",
+            "key_id": "key1",
+            "digest": "fdc94594d329f6e1a8c8d8846eb9f727fdf4350774daa957bc98ae471b1b449f"
+          },
+          "scope": {
+            "object_type": "note",
+            "representation": "detail",
+            "source": "operator_config"
+          }
+        }
+      ],
+      "limits": {
+        "max_requests": 2,
+        "max_duration_seconds": 60,
+        "timeout_seconds": 3,
+        "max_response_bytes": 1048576
+      }
+    },
+    "api_key": "notes",
+    "object_id": "10",
+    "owner_account": "writer",
+    "reader_account": "reader",
+    "require_verified_identity": false,
+    "required_by_subject": {
+      "owner": {
+        "record_id": [
+          "string"
+        ],
+        "owner": [
+          "integer"
+        ],
+        "visibility": [
+          "string"
+        ],
+        "facts.shared_with": [
+          "array"
+        ],
+        "facts.tenant_id": [
+          "string"
+        ]
+      },
+      "reader": {
+        "record_id": [
+          "string"
+        ],
+        "owner": [
+          "integer"
+        ],
+        "facts.tenant_id": [
+          "string"
+        ],
+        "fields.content": [
+          "object"
+        ]
+      }
+    },
+    "required_account_attributes": {
+      "owner": {
+        "tenant_id": [
+          "string"
+        ]
+      },
+      "reader": {
+        "tenant_id": [
+          "string"
+        ],
+        "groups": [
+          "array"
+        ]
+      }
+    }
+  },
+  "expected": {
+    "compatible": true,
+    "verdict": null,
+    "action": "reinterpret_historical",
+    "reasons": [],
+    "temporal_scope": "historical",
+    "observed_at": [
+      "2026-11-13T05:00:00+00:00",
+      "2026-11-13T05:00:00+00:00"
+    ]
+  }
+}

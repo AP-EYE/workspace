@@ -124,7 +124,7 @@ class Lab:
                              "scanner/__init__.py", "scanner/run.py", "scanner/http.py", "tests/__init__.py",
                              "tests/run_memos_integration.py"):
                 files[f"ap_eye/{relative}"] = (ROOT / "ap_eye" / relative).read_bytes()
-            for relative in ("scanner/scopeweaver.py", "scan.py", "verdict/__init__.py", "verdict/read_bola.py"):
+            for relative in ("scanner/scopeweaver.py", "scan.py", "query_evidence.py", "verdict/__init__.py", "verdict/read_bola.py"):
                 files[f"ap_eye/{relative}"] = (ROOT / "ap_eye" / relative).read_bytes()
         if binary is not None:
             files["scopeweaver"] = binary

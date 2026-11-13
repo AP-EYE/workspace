@@ -19,6 +19,7 @@ import time
 from datetime import datetime, timezone
 from http.cookies import SimpleCookie
 from pathlib import Path
+from urllib.parse import parse_qsl, urlsplit
 
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -110,12 +111,18 @@ def main() -> None:
         for finding, case_id in zip(findings[:4], source_ids, strict=True):
             case = gold[case_id]
             expected = "정상" if case["gold_label"] == "NORMAL" else case["gold_label"]
-            assert finding["path"] == case["path"]
+            # The configured producer now stores path and public query scope
+            # separately. Compare both so a different filter cannot pass.
+            expected_url = urlsplit(case["path"])
+            assert finding["path"] == expected_url.path
+            api_context = next(api for api in report["active_scan"]["context"]["apis"]
+                               if api["key"] == finding["api_key"])
+            assert api_context["query"] == [list(pair) for pair in parse_qsl(expected_url.query, keep_blank_values=True)]
             assert finding["evidence"][1]["account"] == case["requester"] == "alice"
             assert finding["evidence"][0]["account"] == case["owner"] == "bob"
             assert finding["evidence"][1]["status"] == case["status"]
             assert finding["verdict"] == expected, (case_id, finding["verdict"], expected)
-            comparisons.append({"case_id": case_id, "path": finding["path"], "expected": expected,
+            comparisons.append({"case_id": case_id, "path": finding["path"], "query": api_context["query"], "expected": expected,
                                 "actual": finding["verdict"], "matched": True})
         assert len(findings) == 5 and findings[4]["verdict"] == "보류"
         assert findings[4]["access_policy"] is None

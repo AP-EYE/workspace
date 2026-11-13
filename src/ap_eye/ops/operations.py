@@ -579,6 +579,22 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
         except (ValueError, TypeError, KeyError, RecursionError):
             seconds = 900 if body.engine == 'artex' else 60
             raise HTTPException(400, f"로컬 GET 설정을 확인하세요. 최대 200회·{seconds}초, 인증 환경변수는 AP_EYE_TARGET_ 접두사가 필요합니다") from None
+        # Prune expired, value-free references on the next valid preview,
+        # including leftovers from a restart. Preserve old persisted configs
+        # and all scan/audit history; memory expiry still runs independently.
+        conn.execute("DELETE FROM ops_records WHERE kind='scan_plan' "
+                     "AND payload @> '{\"query_plan_in_memory\": true}'::jsonb "
+                     "AND NOT (payload ? 'config') AND at <= now() - interval '10 minutes'")
+        warnings = []
+        for api in config.apis:
+            protected = [(k, v) for k, v in api.query if k not in api.public_query_keys]
+            if protected:
+                warnings.append(f"{api.key}: 보호 쿼리와 같은 응답 값은 가려져 재사용에 필요한 근거가 빠질 수 있습니다. "
+                                "민감하지 않은 조회 조건만 public_query_keys에 지정하세요.")
+                short = [k for k, v in protected if 0 < len(v) <= 3]
+                if short:
+                    warnings.append(f"{api.key}: 짧은 보호 쿼리({', '.join(short)})는 문서 번호·소유자 값과 겹치기 쉽습니다. "
+                                    "공개해도 되는 조건인지 확인하세요. 자동으로 공개 처리하지 않습니다.")
         if body.engine == 'artex' or any(api.query for api in config.apis):
             # Keep query values only in this process for the existing ten-minute approval window.
             with query_plan_lock:
@@ -592,7 +608,7 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
                 timer.start()
         else:
             key = save(conn, "scan_plan", user, {"config": body.config})
-        return {"plan_id": key, "target": config.base_url, "requests": config.request_count,
+        return {"plan_id": key, "target": config.base_url, "requests": config.request_count, "warnings": warnings,
                 "execution": {"scanner": body.engine, "llm_used": False if body.engine == 'configured' else None},
                 "max_llm_calls": body.max_llm_calls if body.engine == 'artex' else 0,
                 "max_requests": config.max_requests, "seconds": config.max_duration_seconds,

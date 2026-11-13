@@ -20,7 +20,7 @@ EVIDENCE_VERSION = 3
 EXTRACTOR_VERSION = "json-pointer/3"
 CONTEXT_VERSION = 4
 MAPPING_VERSION = 2
-RUNTIME_VERSION = "configured/5"
+RUNTIME_VERSION = "configured/6"
 
 # Fixed codes only: exception messages can contain URLs, bodies or credentials.
 _FAILURE_REASONS = {
@@ -224,8 +224,10 @@ _EXTRACTION_STATES = frozenset({"value", "null", "missing", "invalid_type", "not
                                 "not_observed", "redacted", "legacy_uncollected"})
 
 
-def serialize_evidence_v2(response: dict, *, account: Account, redact: Callable[[dict], dict]) -> dict:
+def serialize_evidence_v2(response: dict, *, account: Account, redact: Callable,
+                          redact_value: Callable | None = None) -> dict:
     """Serialize v2 extraction only; never reconstruct missing fields from policy/config."""
+    redact_value = redact if redact_value is None else redact_value
     result = _response_fields(response)
     if result["account"] != account.name:
         raise ValueError("Response account does not match the approved account")
@@ -248,7 +250,7 @@ def serialize_evidence_v2(response: dict, *, account: Account, redact: Callable[
             elif json_type(value) in (None, "null") or (isinstance(value, str) and len(value) > 256):
                 raise ValueError("Invalid visibility scalar")
             # Withhold changed scalars instead of letting a redaction marker become a policy value.
-            if redact(str(value)) != str(value):
+            if redact_value(str(value)) != str(value):
                 state, value = "redacted", None
         elif value is not None:
             raise ValueError("Unavailable extraction cannot carry a value")
@@ -422,15 +424,17 @@ def interpret_response_v3(response: dict, api: API, object_id: str | int, *, obs
     return result
 
 
-def serialize_evidence_v3(response: dict, *, account: Account, redact: Callable) -> dict:
-    row = serialize_evidence_v2(response, account=account, redact=redact)
+def serialize_evidence_v3(response: dict, *, account: Account, redact: Callable,
+                          redact_value: Callable | None = None) -> dict:
+    redact_value = redact if redact_value is None else redact_value
+    row = serialize_evidence_v2(response, account=account, redact=redact, redact_value=redact_value)
     for key in ("facts", "fields"):
         if key not in response:
             raise ValueError("Expected v3 extraction")
         row[key] = []
         for entry in response[key]:
             public = {**entry, "name": redact(entry["name"])}
-            if key == "facts" and entry["state"] == "value" and redact_fact(entry["value"], redact) != entry["value"]:
+            if key == "facts" and entry["state"] == "value" and redact_fact(entry["value"], redact_value) != entry["value"]:
                 public.update(state="redacted", type=None, value=None)
             row[key].append(public)
     return read_evidence(row, evidence_version=3)

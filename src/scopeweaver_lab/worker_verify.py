@@ -5,6 +5,9 @@ import json
 import time
 from datetime import datetime, timezone
 
+from ap_eye.evidence import read_evidence
+from ap_eye.targets import identifier
+
 from .lab import ROOT, save, wait_for
 from .policy import LABEL
 from .worker_audit import audit_controlled, audit_worker, require
@@ -16,6 +19,25 @@ def probe(lab, action, *args, data=None):
                             "scopeweaver_lab.worker_probe", action, *args,
                             data=json.dumps(data).encode() if data is not None else None)
     return json.loads(result.stdout)
+
+
+def common_evidence_rows(scan):
+    """Compare validated shared observations across v1 and configured v2/v3.
+
+    The #103 artifact stays unchanged. New fields remain in the exported report;
+    only owner normalization follows the original v1 comparison contract.
+    """
+    rows = []
+    version = scan['execution']['evidence_version']
+    for finding in scan['findings']:
+        for stored in finding['evidence']:
+            row = read_evidence(stored, evidence_version=version)
+            if version in (2, 3) and row['status'] == 200 and row['error'] is None:
+                require(all(row['extraction'][key] == 'value' for key in ('record_id', 'owner')),
+                        'Fallback comparison requires observed, unredacted ID and owner')
+            rows.append({key: (identifier(row[key]) if key == 'owner' and row[key] is not None else row[key])
+                         for key in ('account', 'status', 'record_id', 'owner', 'error')})
+    return rows
 
 
 def check_runtime(lab):
@@ -116,8 +138,8 @@ def verify(lab):
     fallback = lab.docker.read(boundary, "/work/fallback-report.json")
     baseline_path = ROOT.parent / "docs/target-connection/2026-11-02-memos-issue103/report.json"
     baseline = json.loads(baseline_path.read_text(encoding="utf-8"))["active_scan"]
-    expected = [row for finding in baseline["findings"] for row in finding["evidence"]]
-    actual = [row for finding in fallback["findings"] for row in finding["evidence"]]
+    expected = common_evidence_rows(baseline)
+    actual = common_evidence_rows(fallback)
     require(actual == expected and len(actual) == 10 and fallback["execution"]["llm_used"] is False,
             "Model-free configured scan differs from #103 evidence")
     require(fallback_final["requests_sent"] == 10 and fallback_final["target_indexes"] == list(range(5, 15)), "Fallback request count mismatch")

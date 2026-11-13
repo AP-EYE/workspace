@@ -65,6 +65,7 @@ class OpsIntegrationTests(unittest.TestCase):
         self._legacy_defaults.start()
         self.addCleanup(self._legacy_defaults.stop)
         test_ops.OpsServerTests.setUp(self)
+        self.addCleanup(self.app.state.clear_query_plans)
     client = test_ops.OpsServerTests.client
     login = test_ops.OpsServerTests.login
 
@@ -826,6 +827,45 @@ class OpsIntegrationTests(unittest.TestCase):
             self.assertEqual(admin.post('/api/scans/run', json={'plan_id':plan,'approved':True}).status_code,409)
             scan.assert_not_called()
 
+    def test_preview_warns_about_short_protected_values_and_prunes_only_expired_references(self):
+        from ap_eye.ops.operations import put
+        config = configuration()
+        for account in config['accounts']:
+            account['auth']['env'] = 'AP_EYE_TARGET_' + account['name'].upper()
+        config['apis'][0]['query'] = {'page': '1', 'visibility': 'PRIVATE'}
+        admin = self.login('root')
+        with patch('ap_eye.ops.operations.scan_target') as scan:
+            first = admin.post('/api/scans/preview', json={'config': config}).json()
+            self.assertEqual(len(first['warnings']), 2)
+            self.assertIn('짧은 보호 쿼리(page)', first['warnings'][1])
+            self.assertEqual(first['apis'][0]['public_query_keys'], [])
+            with connect(DSN) as conn:
+                user = {'username': 'root'}
+                live = put(conn, 'scan_plan', user, {'query_plan_in_memory': True})
+                legacy = put(conn, 'scan_plan', user, {'config': config})
+                history = put(conn, 'scan', user, {'status': 'completed', 'result': {'unchanged': True}})
+                audit = put(conn, 'other_kind', user, {'query_plan_in_memory': True})
+                for key in (first['plan_id'], legacy, history, audit):
+                    conn.execute("UPDATE ops_records SET at=now() - interval '11 minutes' WHERE id=%s", (key,))
+                before = {row['id']: row['payload'] for row in conn.execute('SELECT id, payload FROM ops_records')}
+            # The next preview after a restart must also clean expired references.
+            from fastapi.testclient import TestClient
+            restarted = TestClient(create_app(DSN), base_url='http://127.0.0.1')
+            self.addCleanup(restarted.app.state.clear_query_plans)
+            restarted.cookies.update(admin.cookies)
+            config['apis'][0]['public_query_keys'] = ['page', 'visibility']
+            second = restarted.post('/api/scans/preview', json={'config': config})
+            self.assertEqual(second.status_code, 200, second.text)
+            self.assertEqual(second.json()['warnings'], [])
+            with connect(DSN) as conn:
+                after = {row['id']: row['payload'] for row in conn.execute('SELECT id, payload FROM ops_records')}
+            self.assertNotIn(first['plan_id'], after)
+            for key in (live, legacy, history, audit):
+                self.assertEqual(after[key], before[key])
+            self.assertIn(second.json()['plan_id'], after)
+            self.assertEqual(admin.post('/api/scans/run', json={'plan_id': first['plan_id'], 'approved': True}).status_code, 409)
+            scan.assert_not_called()
+
     def test_invalid_spec_is_atomic_and_failed_records_are_counted(self):
         admin,_ = self.prepare()
         before = admin.get('/api/inventory').json()['apis']
@@ -950,7 +990,7 @@ class OpsIntegrationTests(unittest.TestCase):
             config['apis'][0]['response']['visibility']='/visibility'
             config['apis'][0]['response']['facts']={'shared_with':{'pointer':'/sharedWith','kind':'identifier_list'}}
             config['apis'][0]['response']['fields']={'content':'/content'}
-            config['apis'][0]['query']={'api_key':'query-secret-5928'}
+            config['apis'][0]['query']={'api_key':'query-secret-5928', 'page':'1'}
             config['apis'][0].update(object_type='note',representation='detail')
             for account in config['accounts']: account['role']='member'
             for account in config['accounts']: account.update(tenant_id='tenant-a',groups=['team-a'],assertion_ref='operator:17')
@@ -968,6 +1008,7 @@ class OpsIntegrationTests(unittest.TestCase):
                 self.assertEqual(plan['execution'], {'scanner': 'configured', 'llm_used': False})
                 self.assertEqual(calls,[])
                 self.assertIn('api_key=query-secret-5928', plan['apis'][0]['path'])
+                self.assertIn('짧은 보호 쿼리(page)', plan['warnings'][1])
                 with connect(DSN) as conn:
                     stored_plan=conn.execute("SELECT payload FROM ops_records WHERE id=%s", (plan['plan_id'],)).fetchone()['payload']
                 self.assertNotIn('query-secret-5928', json.dumps(stored_plan))
@@ -983,6 +1024,7 @@ class OpsIntegrationTests(unittest.TestCase):
                 self.assertEqual(result.json()['result']['findings'][0]['verdict'],'BOLA')
                 self.assertEqual(len(calls),2)
                 self.assertTrue(all('api_key=query-secret-5928' in path for path in calls))
+                self.assertTrue(all('page=1' in path for path in calls))
                 self.assertEqual(admin.post('/api/scans/run',json=run).status_code,409)
                 data=admin.get('/api/operations').json()
                 self.assertEqual(len(calls),2)
@@ -990,7 +1032,8 @@ class OpsIntegrationTests(unittest.TestCase):
                 saved=data['scans'][0]['payload']['result']
                 self.assertEqual(saved,result.json()['result'])
                 self.assertNotIn('query-secret-5928', json.dumps(saved))
-                self.assertEqual(saved['context']['apis'][0]['query'], [['api_key', None]])
+                self.assertEqual(saved['context']['apis'][0]['query'], [['api_key', None], ['page', None]])
+                self.assertEqual(saved['context']['target']['origin'], config['base_url'])
                 self.assertEqual(saved['context']['apis'][0]['query_proof']['state'], 'recorded')
                 self.assertTrue(plan['apis'][0]['query_reuse_ready'])
                 expected = capture_context(parse_config(config), redact=lambda value:value,

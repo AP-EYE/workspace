@@ -1,0 +1,22 @@
+Source commit: aba3b32c05782197a7d62ecc18ed3745ea386532
+
+SCAN_GUARD_DENY reason=approval_required
+SCAN_GUARD_DENY reason=time_budget_exceeded
+SCAN_GUARD_DENY reason=request_budget_exceeded
+SCAN_GUARD_DENY reason=time_budget_exceeded
+SCAN_GUARD_DENY reason=request_budget_exceeded
+SCAN_GUARD_DENY reason=account_not_approved
+SCAN_GUARD_DENY reason=request_budget_exceeded
+SCAN_GUARD_DENY reason=target_out_of_scope
+SCAN_GUARD_DENY reason=target_out_of_scope
+SCAN_GUARD_DENY reason=request_budget_exceeded
+SCAN_GUARD_DENY reason=approval_required
+Checking unapproved
+Checking unavailable
+Checking time-budget
+Checking controlled
+Starting actual local-model Worker; controlled cases passed
+----------------------------------------------------------------------
+Ran 149 tests in 17.740s
+
+OK

@@ -1,7 +1,11 @@
 """Contract and false-proof regressions. Actual Docker/LLM proof uses worker_lab check."""
 
 import copy
+import io
 import json
+import subprocess
+import sys
+import tarfile
 import tempfile
 import unittest
 from pathlib import Path
@@ -14,6 +18,75 @@ from ap_eye.guard import ScanBoundary
 from ap_eye.targets import parse_config
 from ap_eye.tests.test_configured_scan import configuration
 from scopeweaver_lab.worker_audit import audit_controlled, audit_worker
+
+
+class RuntimeBundleTests(unittest.TestCase):
+    def test_fallback_comparison_validates_new_schema_and_retains_legacy_core_checks(self):
+        from ap_eye.tests.test_evidence_v3 import extended_scan
+        from scopeweaver_lab.worker_verify import common_evidence_rows
+        current = extended_scan()
+        legacy = {'execution': {'evidence_version': 1}, 'findings': [{'evidence': [
+            {'account': alias, 'status': 200, 'record_id': 9, 'owner': '42', 'error': None}
+            for alias in ('writer', 'reader')]}]}
+        self.assertEqual(common_evidence_rows(current), common_evidence_rows(legacy))
+        changed = copy.deepcopy(current)
+        changed['findings'][0]['evidence'][1]['owner'] = 7
+        self.assertNotEqual(common_evidence_rows(changed), common_evidence_rows(legacy))
+        for change in (lambda s: s['execution'].update(evidence_version=99),
+                       lambda s: s['findings'][0]['evidence'][0].update(body='private'),
+                       lambda s: s['findings'][0]['evidence'][0]['facts'][0].update(type='boolean'),
+                       lambda s: s['findings'][0]['evidence'][0].update(owner=None, extraction={
+                           'record_id':'value', 'owner':'redacted', 'visibility':'value'})):
+            malformed = copy.deepcopy(current)
+            change(malformed)
+            with self.assertRaises(ValueError):
+                common_evidence_rows(malformed)
+        # The immutable #103 artifact is still read as v1, without rewriting it.
+        baseline = json.loads((Path(__file__).resolve().parents[3] /
+            'docs/target-connection/2026-11-02-memos-issue103/report.json').read_text(encoding='utf-8'))['active_scan']
+        self.assertEqual(len(common_evidence_rows(baseline)), 10)
+
+    def test_generated_worker_and_boundary_bundles_run_configured_fallback(self):
+        from scopeweaver_lab.lab import Lab
+        # Exercise the real allowlisted archive, rather than copying all product
+        # modules from the checkout and accidentally filling dependency gaps.
+        for role in ('boundary', 'worker'):
+            with self.subTest(role=role), tempfile.TemporaryDirectory() as directory:
+                docker = Mock()
+                lab = Lab(docker, Path(directory))
+                lab.state = {'volumes': {}}
+                with patch.object(lab, 'run_container', return_value='offline-bundle'):
+                    lab.python_role(role, release=False)
+                archive = docker.execute.call_args.kwargs['data']
+                bundle_path = Path(directory) / 'bundle'
+                bundle_path.mkdir()
+                with tarfile.open(fileobj=io.BytesIO(archive)) as bundle:
+                    bundle.extractall(bundle_path, filter='data')
+                code = '''
+import json, sys
+from pathlib import Path
+from unittest.mock import patch
+sys.path.insert(0, sys.argv[1])
+from ap_eye.scan import scan_target
+from ap_eye.guard import ScanBoundary
+from ap_eye.targets import parse_config
+from ap_eye.query_evidence import QueryKeys
+root = Path(sys.argv[1])
+config = parse_config(json.loads((root/'memos-local.json').read_text()))
+def read(_boundary, api, obj, account):
+    return {'account':account, 'status':200, 'error':None, 'body':{'data':{'id':obj, 'creatorId':2}}}
+with patch.object(ScanBoundary, 'read', read), patch('socket.socket', side_effect=AssertionError('offline')):
+    result = scan_target(config, approved=True, query_keys=QueryKeys(),
+                         environ={a.auth_env:'session='+a.name+'-synthetic' for a in config.accounts})
+assert len(result['findings']) == 5
+assert result['execution']['evidence_version'] == 3
+assert result['findings'][0]['evidence'][0]['owner'] == 2
+assert result['context']['apis'][0]['query_proof']['state'] == 'empty'
+print('Actual runtime bundle: configured fallback completed with 10 synthetic observations')
+'''
+                result = subprocess.run([sys.executable, '-I', '-B', '-c', code, str(bundle_path)],
+                                        capture_output=True, text=True, cwd=bundle_path)
+                self.assertEqual(result.returncode, 0, result.stderr)
 
 
 class ToolContractTests(unittest.TestCase):

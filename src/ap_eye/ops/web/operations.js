@@ -1077,6 +1077,11 @@ function opsScanForm(user) {
   return `<form id="ops-scan" class="ops-form"><label>검사 방식<select name="engine"><option value="configured">설정 기반 GET (기존)</option><option value="artex">ARTEX Worker</option></select></label><label>ARTEX 모델 호출 상한<input name="max_llm_calls" type="number" min="1" max="1000" value="20"></label><label>검사 대상 설정 JSON<input type="file" accept=".json"><textarea name="config" rows="12" required placeholder="로컬 대상 설정 JSON을 선택하거나 붙여 넣으세요"></textarea></label><p class="hint">인증값은 입력하지 않습니다. 인증 환경변수 이름은 AP_EYE_TARGET_로 시작해야 하며 서버를 켤 때 설정해야 합니다. 로컬 GET은 최대 200회입니다. 설정 기반 GET은 60초, ARTEX는 준비 시간을 포함해 최대 900초까지 승인할 수 있습니다. 실제 기한은 설정 JSON을 따릅니다. 설정 기반 GET은 AI를 호출하지 않습니다. ARTEX는 로컬 AI를 사용하며 계정 신원과 접근 정책은 운영자가 확인해야 합니다.</p><button type="submit">허용 범위 미리보기</button><div id="ops-scan-preview"></div><label><input type="checkbox" id="ops-approve"> 표시된 대상·경로·객체·계정·정책·요청 한도를 확인하고 이번 검사를 승인합니다</label><button type="button" id="ops-run-scan" disabled>승인한 읽기 검사 실행</button><p id="ops-scan-status" class="save-status" role="status"></p></form>`;
 }
 
+function opsScanPreview(preview) {
+  const warnings = (preview.warnings || []).map((message) => `<li>${safe(message)}</li>`).join('');
+  return (warnings ? `<div role="alert"><strong>쿼리 보존 설정 확인</strong><ul>${warnings}</ul></div>` : '') + opsJson(preview);
+}
+
 function opsBindScan() {
   const form = $('#ops-scan'); if (!form) return;
   const config = form.elements.config;
@@ -1092,7 +1097,7 @@ function opsBindScan() {
     event.preventDefault(); plan = null; run.disabled = true; approve.checked = false;
     try {
       const preview = await opsPost('/api/scans/preview', { config: JSON.parse(config.value), engine: form.elements.engine.value, max_llm_calls: Number(form.elements.max_llm_calls.value) });
-      $('#ops-scan-preview').innerHTML = opsJson(preview);
+      $('#ops-scan-preview').innerHTML = opsScanPreview(preview);
       if (preview.accounts.every((account) => account.configured)) { plan = preview.plan_id; status.textContent = '위 범위를 확인한 뒤 승인하세요'; }
       else { status.textContent = '인증 환경변수가 설정되지 않았습니다. 서버에 설정한 뒤 다시 확인하세요'; }
     } catch (error) { status.textContent = error.message; }
