@@ -1,0 +1,83 @@
+{
+  "description": "Synthetic contract cases authored before execution from issue #154; expectations are reviewable requirements, not independent ground truth.",
+  "defaults": {
+    "evidence": {
+      "version": 2, "scan_id": "synthetic-scan-1", "observed_at": "2026-11-13T00:00:00Z",
+      "context": {
+        "target": "lab-app", "target_revision": "r1", "api_id": "GET /notes/{id}",
+        "view": "full-object", "object_type": "note", "object_id": "6",
+        "principals": {"owner": "2", "reader": "1"},
+        "roles": {"owner": "user", "reader": "user"},
+        "mapping": {"items": "/data", "id": "/id", "owner": "/creatorId", "visibility": "/visibility"},
+        "extractor_version": "lab-1"
+      },
+      "authenticated": true, "visibility": "PRIVATE",
+      "owner": {"status": 200, "body": {"id": 6, "owner": "2"}, "error": null},
+      "reader": {"status": 200, "body": {"id": 6, "owner": "2"}, "error": null}
+    },
+    "policy": {
+      "policy_id": "lab-policy", "version": 1, "status": "adopted", "supported": true,
+      "coverage_confirmed": true,
+      "context": {
+        "target": "lab-app", "target_revision": "r1", "api_id": "GET /notes/{id}",
+        "view": "full-object", "object_type": "note", "object_id": "6",
+        "principals": {"owner": "2", "reader": "1"},
+        "roles": {"owner": "user", "reader": "user"},
+        "mapping": {"items": "/data", "id": "/id", "owner": "/creatorId", "visibility": "/visibility"},
+        "extractor_version": "lab-1"
+      },
+      "rules": [
+        {"value": "PRIVATE", "effect": "owner", "state": "confirmed"},
+        {"value": "PUBLIC", "effect": "anyone", "state": "confirmed"},
+        {"value": "SHARED", "effect": "listed", "readers": ["1"], "state": "confirmed"},
+        {"value": "PROTECTED", "effect": "signed_in", "state": "confirmed"}
+      ],
+      "exceptions": []
+    }
+  },
+  "cases": [
+    {"id":"C01","group":"control","title":"비공개 객체를 무권한 계정이 조회","expected":"BOLA","action":"historical_verdict","changes":{}},
+    {"id":"C02","group":"control","title":"비공개 객체 403 차단","expected":"정상","action":"historical_verdict","changes":{"evidence":{"reader":{"status":403,"body":null}}}},
+    {"id":"C03","group":"control","title":"비공개 객체 404 차단","expected":"정상","action":"historical_verdict","changes":{"evidence":{"reader":{"status":404,"body":null}}}},
+    {"id":"C04","group":"control","title":"공개 객체의 정상 조회","expected":"정상","action":"historical_verdict","changes":{"evidence":{"visibility":"PUBLIC"}}},
+    {"id":"C05","group":"control","title":"허용된 공유 대상의 정상 조회","expected":"정상","action":"historical_verdict","changes":{"evidence":{"visibility":"SHARED"}}},
+    {"id":"C06","group":"control","title":"공유 대상 밖 계정의 조회","expected":"BOLA","action":"historical_verdict","changes":{"evidence":{"visibility":"SHARED"},"policy":{"rules":[{"value":"SHARED","effect":"listed","readers":["3"],"state":"confirmed"}]}}},
+    {"id":"C07","group":"control","title":"소유자 기준 조회 실패","expected":"보류","action":"rescan","changes":{"evidence":{"owner":{"status":500,"body":null}}}},
+    {"id":"C08","group":"control","title":"다른 객체를 받은 응답","expected":"보류","action":"rescan","changes":{"evidence":{"reader":{"body":{"id":7}}}}},
+    {"id":"C09","group":"control","title":"통신 오류를 차단으로 오인하지 않음","expected":"보류","action":"rescan","changes":{"evidence":{"reader":{"status":null,"body":null,"error":"transport_error"}}}},
+    {"id":"C10","group":"control","title":"목록에서 객체가 안 보임은 차단 증거 아님","expected":"보류","action":"rescan","changes":{"evidence":{"reader":{"body":null,"error":"object_missing"}}}},
+
+    {"id":"U01","group":"uncertainty","title":"관리자 예외의 적용 여부 미확인","expected":"보류","action":"review_policy","changes":{"policy":{"exceptions":[{"name":"admin","relevant":null,"state":"unknown"}]}}},
+    {"id":"U02","group":"uncertainty","title":"객체별 공유 예외 미확인","expected":"보류","action":"review_policy","changes":{"policy":{"exceptions":[{"name":"sharing","relevant":true,"state":"unknown"}]}}},
+    {"id":"U03","group":"uncertainty","title":"미들웨어 근거 미확인인데 PUBLIC만 확인됨","expected":"보류","action":"review_policy","changes":{"evidence":{"visibility":"PUBLIC"},"policy":{"coverage_confirmed":false}}},
+    {"id":"U04","group":"uncertainty","title":"LLM 초안만 있고 운영자 채택 없음","expected":"보류","action":"review_policy","changes":{"policy":{"status":"draft"}}},
+    {"id":"U05","group":"uncertainty","title":"현재 값에 적용할 정책 항목 미확인","expected":"보류","action":"review_policy","changes":{"policy":{"rules":[{"value":"PRIVATE","effect":"owner","state":"unknown"}]}}},
+    {"id":"U06","group":"uncertainty","title":"이 계정에는 무관하다고 확인한 관리자 예외","expected":"BOLA","action":"historical_verdict","changes":{"policy":{"exceptions":[{"name":"admin","relevant":false,"state":"unknown"}]}}},
+    {"id":"U07","group":"uncertainty","title":"정책이 허용한 공개 조회를 앱이 403 거부","expected":"보류","action":"review_policy","changes":{"evidence":{"visibility":"PUBLIC","reader":{"status":403,"body":null}}}},
+    {"id":"U08","group":"uncertainty","title":"정책이 허용한 공유 조회를 앱이 404 거부","expected":"보류","action":"review_policy","changes":{"evidence":{"visibility":"SHARED","reader":{"status":404,"body":null}}}},
+
+    {"id":"S01","group":"scope","title":"목록의 공개 요약 정책과 응답 범위가 일치","expected":"정상","action":"historical_verdict","changes":{"evidence":{"visibility":"PUBLIC","context":{"api_id":"GET /notes","view":"summary"}},"policy":{"context":{"api_id":"GET /notes","view":"summary"}}}},
+    {"id":"S02","group":"scope","title":"같은 객체의 상세 본문은 비공개","expected":"BOLA","action":"historical_verdict","changes":{}},
+    {"id":"S03","group":"scope","title":"목록 요약용 공개 규칙을 상세 본문에 재사용","expected":"보류","action":"review_policy","changes":{"evidence":{"visibility":"PUBLIC"},"policy":{"context":{"api_id":"GET /notes","view":"summary"}}}},
+    {"id":"S04","group":"scope","title":"다른 객체의 공유 대상 목록을 가져옴","expected":"보류","action":"review_policy","changes":{"evidence":{"visibility":"SHARED"},"policy":{"context":{"object_id":"7"}}}},
+    {"id":"S05","group":"scope","title":"지원하지 않는 조직·그룹 상속 권한","expected":"보류","action":"review_policy","changes":{"policy":{"supported":false}}},
+    {"id":"S06","group":"scope","title":"로그인 근거가 있는 signed_in 규칙","expected":"정상","action":"historical_verdict","changes":{"evidence":{"visibility":"PROTECTED"}}},
+    {"id":"S07","group":"scope","title":"계정 별칭은 있으나 로그인 근거 없음","expected":"보류","action":"rescan","changes":{"evidence":{"visibility":"PROTECTED","authenticated":null}}},
+    {"id":"S08","group":"scope","title":"관련 예외가 있지만 효과를 표현하지 못함","expected":"보류","action":"review_policy","changes":{"policy":{"exceptions":[{"name":"admin","relevant":true,"state":"confirmed"}]}}},
+
+    {"id":"R01","group":"reuse","title":"정책 버전만 변경: 같은 시점 근거로 재판정","expected":"정상","action":"historical_verdict","changes":{"policy":{"version":2,"rules":[{"value":"PRIVATE","effect":"listed","readers":["1"],"state":"confirmed"}]}}},
+    {"id":"R02","group":"reuse","title":"공개 범위 필드 위치 변경","expected":"보류","action":"rescan","changes":{"policy":{"context":{"mapping":{"visibility":"/access/visibility"}}}}},
+    {"id":"R03","group":"reuse","title":"소유자 필드 위치 변경","expected":"보류","action":"rescan","changes":{"policy":{"context":{"mapping":{"owner":"/author/id"}}}}},
+    {"id":"R04","group":"reuse","title":"같은 계정 별칭의 실제 사용자 ID 변경","expected":"보류","action":"rescan","changes":{"policy":{"context":{"principals":{"reader":"9"}}}}},
+    {"id":"R05","group":"reuse","title":"정책이 참조하는 계정 역할 변경","expected":"보류","action":"rescan","changes":{"policy":{"context":{"roles":{"reader":"admin"}}}}},
+    {"id":"R06","group":"reuse","title":"검사 대상 앱 버전 변경","expected":"보류","action":"rescan","changes":{"policy":{"context":{"target_revision":"r2"}}}},
+    {"id":"R07","group":"reuse","title":"다른 대상 서버의 과거 근거","expected":"보류","action":"rescan","changes":{"policy":{"context":{"target":"other-app"}}}},
+    {"id":"R08","group":"reuse","title":"공개 범위 없는 구형 v1 근거","expected":"보류","action":"rescan","changes":{"evidence":{"version":1,"visibility":null}}},
+    {"id":"R09","group":"reuse","title":"과거 계정 식별 매핑이 저장되지 않음","expected":"보류","action":"rescan","changes":{"evidence":{"context":{"principals":null}}}},
+    {"id":"R10","group":"reuse","title":"추출기 버전 변경 시 호환성 미확인","expected":"보류","action":"rescan","changes":{"policy":{"context":{"extractor_version":"lab-2"}}}},
+    {"id":"R11","group":"reuse","title":"불리언 false를 문자열 false로 오인하지 않음","expected":"보류","action":"review_policy","changes":{"evidence":{"visibility":false},"policy":{"rules":[{"value":"false","effect":"anyone","state":"confirmed"}]}}},
+    {"id":"R12","group":"reuse","title":"불리언 false의 명시적 타입 규칙","expected":"BOLA","action":"historical_verdict","changes":{"evidence":{"visibility":false},"policy":{"rules":[{"value":false,"effect":"owner","state":"confirmed"}]}}},
+    {"id":"R13","group":"reuse","title":"저장 이후 근거 변경을 해시로 발견","expected":"보류","action":"rescan","reseal":false,"changes":{"evidence":{"visibility":"PUBLIC"}}},
+    {"id":"R14","group":"reuse","title":"정책 수정 이후에도 과거 검사 시점으로 한정","expected":"BOLA","action":"historical_verdict","changes":{"policy":{"version":9}}}
+  ]
+}

@@ -65,6 +65,7 @@ class OpsIntegrationTests(unittest.TestCase):
         self._legacy_defaults.start()
         self.addCleanup(self._legacy_defaults.stop)
         test_ops.OpsServerTests.setUp(self)
+        self.addCleanup(self.app.state.clear_query_plans)
     client = test_ops.OpsServerTests.client
     login = test_ops.OpsServerTests.login
 
@@ -777,6 +778,94 @@ class OpsIntegrationTests(unittest.TestCase):
             scan.assert_not_called()
         self.assertEqual(self.login('view').get('/api/operations').status_code,200)
 
+    def test_query_plan_is_not_persisted_and_server_restart_requires_preview(self):
+        config = configuration()
+        for account in config['accounts']:
+            account['auth']['env'] = 'AP_EYE_TARGET_' + account['name'].upper()
+        config['apis'][0]['query'] = {'api_key': 'synthetic-query-secret'}
+        admin = self.login('root')
+        response = admin.post('/api/scans/preview', json={'config': config})
+        self.assertEqual(response.status_code, 200, response.text)
+        plan_id = response.json()['plan_id']
+        with connect(DSN) as conn:
+            stored = conn.execute("SELECT payload FROM ops_records WHERE id=%s AND kind='scan_plan'", (plan_id,)).fetchone()['payload']
+            self.assertNotIn('synthetic-query-secret', json.dumps(stored))
+            from ap_eye.ops.operations import put
+            old_plan = put(conn, 'scan_plan', {'username': 'root'}, {'config': config})
+        from fastapi.testclient import TestClient
+        restarted = TestClient(create_app(DSN), base_url='http://127.0.0.1')
+        restarted.cookies.update(admin.cookies)
+        with patch('ap_eye.ops.operations.scan_target') as scan:
+            self.assertEqual(restarted.post('/api/scans/run', json={'plan_id': plan_id, 'approved': True}).status_code, 409)
+            scan.assert_not_called()
+        with patch('ap_eye.ops.operations.scan_target') as scan:
+            self.assertEqual(admin.post('/api/scans/run', json={'plan_id': old_plan, 'approved': True}).status_code, 400)
+            scan.assert_not_called()
+        with connect(DSN) as conn:
+            self.assertIsNotNone(conn.execute("SELECT id FROM ops_records WHERE id=%s AND kind='scan_plan'", (old_plan,)).fetchone())
+
+    def test_query_plan_expiry_shutdown_and_other_operator_do_not_execute(self):
+        config = configuration()
+        for account in config['accounts']:
+            account['auth']['env'] = 'AP_EYE_TARGET_' + account['name'].upper()
+        config['apis'][0]['query'] = {'token': 'synthetic-secret'}
+        admin = self.login('root')
+        with connect(DSN) as conn:
+            auth.create_user(conn, 'secondadmin', test_ops.PASSWORD, 'admin')
+        other = self.login('secondadmin')
+        with patch('ap_eye.ops.operations.threading.Timer') as timer:
+            plan = admin.post('/api/scans/preview', json={'config':config}).json()['plan_id']
+            with patch('ap_eye.ops.operations.scan_target') as scan:
+                self.assertEqual(other.post('/api/scans/run', json={'plan_id':plan,'approved':True}).status_code,409)
+                callback = timer.call_args.args[1]
+                callback(*timer.call_args.kwargs['args'])
+                self.assertEqual(admin.post('/api/scans/run', json={'plan_id':plan,'approved':True}).status_code,409)
+                scan.assert_not_called()
+        plan = admin.post('/api/scans/preview', json={'config':config}).json()['plan_id']
+        self.app.state.clear_query_plans()
+        with patch('ap_eye.ops.operations.scan_target') as scan:
+            self.assertEqual(admin.post('/api/scans/run', json={'plan_id':plan,'approved':True}).status_code,409)
+            scan.assert_not_called()
+
+    def test_preview_warns_about_short_protected_values_and_prunes_only_expired_references(self):
+        from ap_eye.ops.operations import put
+        config = configuration()
+        for account in config['accounts']:
+            account['auth']['env'] = 'AP_EYE_TARGET_' + account['name'].upper()
+        config['apis'][0]['query'] = {'page': '1', 'visibility': 'PRIVATE'}
+        admin = self.login('root')
+        with patch('ap_eye.ops.operations.scan_target') as scan:
+            first = admin.post('/api/scans/preview', json={'config': config}).json()
+            self.assertEqual(len(first['warnings']), 2)
+            self.assertIn('짧은 보호 쿼리(page)', first['warnings'][1])
+            self.assertEqual(first['apis'][0]['public_query_keys'], [])
+            with connect(DSN) as conn:
+                user = {'username': 'root'}
+                live = put(conn, 'scan_plan', user, {'query_plan_in_memory': True})
+                legacy = put(conn, 'scan_plan', user, {'config': config})
+                history = put(conn, 'scan', user, {'status': 'completed', 'result': {'unchanged': True}})
+                audit = put(conn, 'other_kind', user, {'query_plan_in_memory': True})
+                for key in (first['plan_id'], legacy, history, audit):
+                    conn.execute("UPDATE ops_records SET at=now() - interval '11 minutes' WHERE id=%s", (key,))
+                before = {row['id']: row['payload'] for row in conn.execute('SELECT id, payload FROM ops_records')}
+            # The next preview after a restart must also clean expired references.
+            from fastapi.testclient import TestClient
+            restarted = TestClient(create_app(DSN), base_url='http://127.0.0.1')
+            self.addCleanup(restarted.app.state.clear_query_plans)
+            restarted.cookies.update(admin.cookies)
+            config['apis'][0]['public_query_keys'] = ['page', 'visibility']
+            second = restarted.post('/api/scans/preview', json={'config': config})
+            self.assertEqual(second.status_code, 200, second.text)
+            self.assertEqual(second.json()['warnings'], [])
+            with connect(DSN) as conn:
+                after = {row['id']: row['payload'] for row in conn.execute('SELECT id, payload FROM ops_records')}
+            self.assertNotIn(first['plan_id'], after)
+            for key in (live, legacy, history, audit):
+                self.assertEqual(after[key], before[key])
+            self.assertIn(second.json()['plan_id'], after)
+            self.assertEqual(admin.post('/api/scans/run', json={'plan_id': first['plan_id'], 'approved': True}).status_code, 409)
+            scan.assert_not_called()
+
     def test_invalid_spec_is_atomic_and_failed_records_are_counted(self):
         admin,_ = self.prepare()
         before = admin.get('/api/inventory').json()['apis']
@@ -889,28 +978,96 @@ class OpsIntegrationTests(unittest.TestCase):
         class Target(BaseHTTPRequestHandler):
             def do_GET(self):
                 calls.append(self.path)
-                body=json.dumps({'data':{'id':9,'creatorId':'42','content':'private-body-never-store'}}).encode()
+                body=json.dumps({'data':{'id':9,'creatorId':'42','visibility':False,'sharedWith':[7],
+                                        'content':'private-body-never-store'}}).encode()
                 self.send_response(200); self.send_header('Content-Length',str(len(body))); self.end_headers(); self.wfile.write(body)
             def log_message(self,*args): pass
         server=ThreadingHTTPServer(('127.0.0.1',0),Target)
         worker=threading.Thread(target=server.serve_forever,daemon=True);worker.start()
         try:
             config=configuration(server.server_port)
+            config['target_revision']='ops-synthetic-v1'
+            config['apis'][0]['response']['visibility']='/visibility'
+            config['apis'][0]['response']['facts']={'shared_with':{'pointer':'/sharedWith','kind':'identifier_list'}}
+            config['apis'][0]['response']['fields']={'content':'/content'}
+            config['apis'][0]['query']={'api_key':'query-secret-5928', 'page':'1'}
+            config['apis'][0].update(object_type='note',representation='detail')
+            for account in config['accounts']: account['role']='member'
+            for account in config['accounts']: account.update(tenant_id='tenant-a',groups=['team-a'],assertion_ref='operator:17')
             for account in config['accounts']: account['auth']['env']='AP_EYE_TARGET_'+account['name'].upper()
+            from ap_eye.query_evidence import QueryKeys
+            from ap_eye.targets import parse_config
+            from ap_eye.evidence import capture_context
+            from ap_eye.evidence_reuse import assess_reuse
+            with patch.dict(os.environ, {'AP_EYE_QUERY_EVIDENCE_KEYS':json.dumps({'testkey':'61'*32}),
+                                         'AP_EYE_QUERY_EVIDENCE_ACTIVE':'testkey'}):
+                self.app = create_app(DSN)
             admin=self.login('root')
             with patch.dict(os.environ,{'AP_EYE_TARGET_WRITER':'owner-secret-123','AP_EYE_TARGET_READER':'reader-secret-456'}):
                 plan=admin.post('/api/scans/preview',json={'config':config}).json()
                 self.assertEqual(plan['execution'], {'scanner': 'configured', 'llm_used': False})
                 self.assertEqual(calls,[])
+                self.assertIn('api_key=query-secret-5928', plan['apis'][0]['path'])
+                self.assertIn('짧은 보호 쿼리(page)', plan['warnings'][1])
+                with connect(DSN) as conn:
+                    stored_plan=conn.execute("SELECT payload FROM ops_records WHERE id=%s", (plan['plan_id'],)).fetchone()['payload']
+                self.assertNotIn('query-secret-5928', json.dumps(stored_plan))
+                self.assertEqual(plan['apis'][0]['response']['facts'],config['apis'][0]['response']['facts'])
+                self.assertEqual(plan['apis'][0]['response']['fields'],{'content':'/content'})
+                self.assertEqual(plan['accounts'][0]['verification'],'unverified')
+                self.assertEqual(plan['accounts'][0]['groups'],['team-a'])
                 run={'plan_id':plan['plan_id'],'approved':True}
+                accepted_after = datetime.now(timezone.utc)
                 result=admin.post('/api/scans/run',json=run)
+                accepted_before = datetime.now(timezone.utc)
                 self.assertEqual(result.status_code,200,result.text)
                 self.assertEqual(result.json()['result']['findings'][0]['verdict'],'BOLA')
                 self.assertEqual(len(calls),2)
+                self.assertTrue(all('api_key=query-secret-5928' in path for path in calls))
+                self.assertTrue(all('page=1' in path for path in calls))
                 self.assertEqual(admin.post('/api/scans/run',json=run).status_code,409)
                 data=admin.get('/api/operations').json()
                 self.assertEqual(len(calls),2)
                 self.assertEqual(data['scans'][0]['payload']['status'],'completed')
+                saved=data['scans'][0]['payload']['result']
+                self.assertEqual(saved,result.json()['result'])
+                self.assertNotIn('query-secret-5928', json.dumps(saved))
+                self.assertEqual(saved['context']['apis'][0]['query'], [['api_key', None], ['page', None]])
+                self.assertEqual(saved['context']['target']['origin'], config['base_url'])
+                self.assertEqual(saved['context']['apis'][0]['query_proof']['state'], 'recorded')
+                self.assertTrue(plan['apis'][0]['query_reuse_ready'])
+                expected = capture_context(parse_config(config), redact=lambda value:value,
+                                           query_keys=QueryKeys('testkey', (('testkey', b'a'*32),)))
+                reuse = assess_reuse(saved, expected_context=expected, api_key='notes', object_id=9,
+                                     owner_account='writer', reader_account='reader',
+                                     required_types={'record_id':['integer'],'owner':['string'],'visibility':['boolean']},
+                                     require_verified_identity=False)
+                self.assertTrue(reuse['compatible'], reuse)
+                self.assertEqual(saved['execution']['run_id'],data['scans'][0]['id'])
+                self.assertEqual(saved['execution']['evidence_version'],3)
+                self.assertEqual(saved['execution']['approval']['reference'],plan['plan_id'])
+                self.assertEqual(saved['execution']['approval']['source'],'ops')
+                self.assertEqual(saved['execution']['approval']['approved_by'],'root')
+                approved_at = datetime.fromisoformat(saved['execution']['approval']['approved_at'])
+                started_at = datetime.fromisoformat(saved['execution']['started_at'])
+                self.assertLessEqual(accepted_after, approved_at)
+                self.assertLessEqual(approved_at, started_at)
+                self.assertLessEqual(started_at, accepted_before)
+                self.assertEqual(saved['findings'][0]['evidence'][0]['visibility'],{'type':'boolean','value':False})
+                self.assertEqual(saved['findings'][0]['evidence'][0]['facts'],
+                                 [{'name':'shared_with','state':'value','type':'array','value':[7]}])
+                self.assertEqual(saved['findings'][0]['evidence'][0]['fields'],
+                                 [{'name':'content','state':'value','type':'string'}])
+                self.assertEqual(saved['context']['accounts'][0]['role'],
+                                 {'value':'member','source':'operator_config','verification':'unverified'})
+                with connect(DSN) as conn:
+                    self.assertEqual(conn.execute("SELECT count(*) AS n FROM ops_records WHERE kind='scan_plan'").fetchone()['n'],0)
+                # Later preview/config changes cannot rewrite the already saved run.
+                config['accounts'][1]['principal']='99'
+                config['apis'][0]['response']['visibility']='/new'
+                self.assertEqual(admin.post('/api/scans/preview',json={'config':config}).status_code,200)
+                self.assertEqual(admin.get('/api/operations').json()['scans'][0]['payload']['result'],saved)
+                self.assertEqual(len(calls),2)
                 self.assertNotIn('owner-secret-123',json.dumps(data))
                 self.assertNotIn('private-body-never-store',json.dumps(data))
                 execution = data['scans'][0]['payload']['result']['execution']
