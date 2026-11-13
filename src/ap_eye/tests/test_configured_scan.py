@@ -148,20 +148,25 @@ class ScanHTTPTests(unittest.TestCase):
             markdown = (Path(directory) / "report.md").read_text(encoding="utf-8")
         scan = result["active_scan"]
         self.assertEqual(persisted, result)
-        self.assertEqual(scan["findings"], [{
+        finding = scan["findings"][0]
+        self.assertEqual({k: v for k, v in finding.items() if k != "evidence"}, {
             "api_id": "GET /notes/{id}", "api_key": "notes", "path": "/notes/9", "record_id": "9",
+            "owner_account": "writer",
             "verdict": "BOLA", "reason": "비공개 writer 소유 객체를 허용되지 않은 reader도 조회함",
             "access_policy": {"owner": "42", "visibility": "private", "allowed_readers": ["42"]},
-            "evidence": [
-                {"account": "writer", "status": 200, "record_id": 9, "owner": "42", "error": None},
-                {"account": "reader", "status": 200, "record_id": 9, "owner": "42", "error": None},
-            ],
-        }])
+        })
+        for row, alias in zip(finding["evidence"], ("writer", "reader")):
+            self.assertEqual({k: v for k, v in row.items() if k != "observed_at"}, {
+                "account": alias, "status": 200, "record_id": 9, "owner": 42, "error": None,
+                "visibility": None, "facts": [], "fields": [], "extraction": {"record_id": "value", "owner": "value", "visibility": "not_configured"}})
+            self.assertIsInstance(row["observed_at"], str)
         self.assertEqual(scan["requests_sent"], 2)
         self.assertEqual(len(self.calls), 2)
         self.assertEqual(scan["engine"], "deterministic evidence check; no LLM was invoked")
-        self.assertEqual(scan["execution"], {"evidence_version": 1, "scanner": "configured",
-                                              "adapter_version": None, "llm_used": False})
+        self.assertEqual({k: scan["execution"][k] for k in ("evidence_version", "scanner", "adapter_version", "llm_used")},
+                         {"evidence_version": 3, "scanner": "configured", "adapter_version": None, "llm_used": False})
+        self.assertEqual(scan["context"]["accounts"][0]["principal"],
+                         {"value": "42", "source": "operator_config", "verification": "unverified"})
         self.assertIn("writer: HTTP 200, 객체 9, 소유자 42, 오류 없음", markdown)
         self.assertIn("reader: HTTP 200, 객체 9, 소유자 42, 오류 없음", markdown)
 
@@ -182,18 +187,19 @@ class ScanHTTPTests(unittest.TestCase):
         result = self.scan(environ={"TEST_OWNER": "session=owner-secret; flag=A",
                                     "TEST_READER": "session=reader-secret"})
         self.assertEqual(result["findings"][0]["verdict"], "보류")
-        self.assertEqual(result["findings"][0]["evidence"], [
-            {"account": "writer", "status": 200, "record_id": 9, "owner": "[REDACTED]", "error": None},
-            {"account": "reader", "status": 200, "record_id": 9, "owner": "[REDACTED]", "error": None},
-        ])
+        for row in result["findings"][0]["evidence"]:
+            self.assertIsNone(row["owner"])
+            self.assertEqual(row["extraction"]["owner"], "redacted")
+            self.assertEqual((row["status"], row["record_id"], row["error"]), (200, 9, None))
 
     def test_execution_identifiers_do_not_change_when_cookie_values_overlap(self):
         for account in self.data["accounts"]:
             account["auth"]["type"] = "cookie"
         result = self.scan(environ={"TEST_OWNER": "session=owner-secret; consent=on",
                                     "TEST_READER": "session=reader-secret"})
-        self.assertEqual(result["execution"], {"evidence_version": 1, "scanner": "configured",
-                                               "adapter_version": None, "llm_used": False})
+        self.assertEqual({k: result["execution"][k] for k in ("evidence_version", "scanner", "adapter_version", "llm_used")},
+                         {"evidence_version": 3, "scanner": "configured", "adapter_version": None, "llm_used": False})
+        self.assertEqual(result["execution"]["extractor_version"], "json-pointer/3")
         self.assertEqual(result["findings"][0]["verdict"], "BOLA")
         self.assertEqual(result["requests_sent"], 2)
 
@@ -327,7 +333,10 @@ class ScanHTTPTests(unittest.TestCase):
     def test_list_query_and_missing_paginated_object(self):
         self.data["apis"][0].update(path="/notes", query={"visibility": "PRIVATE", "creatorId": "42"})
         type(self).reply = lambda path, headers: (200, {"data": [{"id": 9, "creatorId": 42}]}, {})
-        self.assertEqual(self.scan()["findings"][0]["verdict"], "BOLA")
+        result = self.scan()
+        self.assertEqual(result["findings"][0]["verdict"], "BOLA")
+        self.assertNotIn("visibility=PRIVATE", json.dumps(result))
+        self.assertNotIn("creatorId=42", json.dumps(result))
         self.assertEqual(self.calls[-1][0], "/notes?visibility=PRIVATE&creatorId=42")
         for data in ([], [{"id": 9, "creatorId": 42}] * 2):
             type(self).reply = lambda path, headers: (200, {"data": data}, {})

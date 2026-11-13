@@ -14,6 +14,7 @@
     {
       "key": "private-list", "method": "GET", "path": "/api/memo",
       "query": {"creatorId": "2", "visibility": "PRIVATE"},
+      "public_query_keys": ["creatorId", "visibility"],
       "response": {"items": "/data", "id": "/id", "owner": "/creatorId"},
       "objects": [{"id": 6, "owner_account": "bob", "reader_accounts": ["alice"],
                    "policy": {"owner": "2", "visibility": "private", "allowed_readers": ["2"]}}]
