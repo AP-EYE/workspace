@@ -249,6 +249,42 @@ class ReplayTests(unittest.TestCase):
         self.assertEqual((conn.rows[-1]['result']['status'], conn.rows[-1]['result']['alert']),
                          ('insufficient_data', None))
 
+    def test_time_window_scope_only_checks_the_trailing_seconds_at_bucket_end(self):
+        # Known, documented limitation (see analyzers/README.md "규칙별 평가 범위"):
+        # a time_window scope evaluates only [end-seconds, end) of the common bucket.
+        # A burst that happened earlier in the bucket and already ended is not
+        # re-detected once it falls outside that trailing slice.
+        config = make_config({'burst': {'enabled': True, 'alert': True,
+            'scope': {'type': 'time_window', 'seconds': 60},
+            'all': [{'metric': 'requests', 'op': 'gte', 'value': 5}]}})
+        # Five requests cluster at seconds 100-104 (mid-bucket), then it goes quiet
+        # until the 300s bucket closes; the trailing 60s window [240, 300) is empty.
+        events = [event(100 + offset, offset) for offset in range(5)]
+        result = run_replay(events, api_id=API, actor='alice', observed_start=START, config=config)
+        # The trailing [240, 300) slice has zero requests, so the rule can't even
+        # reach a confirmed non-alert: it stays undecided despite the real burst.
+        self.assertIsNone(result['signals']['burst']['matched'])
+        self.assertEqual(result['observed']['requests'], 5)
+
+    def test_last_requests_scope_worst_case_cost_is_bounded(self):
+        # #152 review: cost of a last_requests scope is roughly
+        # bucket_size * min(count, bucket_size) aggregate_window calls.
+        # This measures the documented worst case (count == bucket_size == 5000,
+        # the validated maximum for scope.count) so a future change that makes
+        # it asymptotically worse is caught by a regression in CI time, not silently.
+        import time
+        config = make_config({'dense': {'enabled': True, 'alert': True,
+            'scope': {'type': 'last_requests', 'count': 5000},
+            'all': [{'metric': 'requests', 'op': 'gte', 'value': 1}]}})
+        events = [event(s % 300, s, actor='alice') for s in range(5000)]
+        started = time.perf_counter()
+        run_replay(events, api_id=API, actor='alice', observed_start=START, config=config)
+        elapsed = time.perf_counter() - started
+        # Measured ~28s for this exact worst case on commodity CI hardware (2026-11-13).
+        # Generous bound: catches an accidental asymptotic regression (e.g. O(n^3))
+        # without making the suite flaky from normal machine variance.
+        self.assertLess(elapsed, 90)
+
     def test_independent_time_and_last_request_scopes_include_history(self):
         config = make_config({
             'long': {'enabled': True, 'alert': True, 'scope': {'type': 'time_window', 'seconds': 600},
