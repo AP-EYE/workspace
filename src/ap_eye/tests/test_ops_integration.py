@@ -889,7 +889,8 @@ class OpsIntegrationTests(unittest.TestCase):
         class Target(BaseHTTPRequestHandler):
             def do_GET(self):
                 calls.append(self.path)
-                body=json.dumps({'data':{'id':9,'creatorId':'42','visibility':False,'content':'private-body-never-store'}}).encode()
+                body=json.dumps({'data':{'id':9,'creatorId':'42','visibility':False,'sharedWith':[7],
+                                        'content':'private-body-never-store'}}).encode()
                 self.send_response(200); self.send_header('Content-Length',str(len(body))); self.end_headers(); self.wfile.write(body)
             def log_message(self,*args): pass
         server=ThreadingHTTPServer(('127.0.0.1',0),Target)
@@ -898,12 +899,20 @@ class OpsIntegrationTests(unittest.TestCase):
             config=configuration(server.server_port)
             config['target_revision']='ops-synthetic-v1'
             config['apis'][0]['response']['visibility']='/visibility'
+            config['apis'][0]['response']['facts']={'shared_with':{'pointer':'/sharedWith','kind':'identifier_list'}}
+            config['apis'][0]['response']['fields']={'content':'/content'}
+            config['apis'][0].update(object_type='note',representation='detail')
             for account in config['accounts']: account['role']='member'
+            for account in config['accounts']: account.update(tenant_id='tenant-a',groups=['team-a'],assertion_ref='operator:17')
             for account in config['accounts']: account['auth']['env']='AP_EYE_TARGET_'+account['name'].upper()
             admin=self.login('root')
             with patch.dict(os.environ,{'AP_EYE_TARGET_WRITER':'owner-secret-123','AP_EYE_TARGET_READER':'reader-secret-456'}):
                 plan=admin.post('/api/scans/preview',json={'config':config}).json()
                 self.assertEqual(calls,[])
+                self.assertEqual(plan['apis'][0]['response']['facts'],config['apis'][0]['response']['facts'])
+                self.assertEqual(plan['apis'][0]['response']['fields'],{'content':'/content'})
+                self.assertEqual(plan['accounts'][0]['verification'],'unverified')
+                self.assertEqual(plan['accounts'][0]['groups'],['team-a'])
                 run={'plan_id':plan['plan_id'],'approved':True}
                 result=admin.post('/api/scans/run',json=run)
                 self.assertEqual(result.status_code,200,result.text)
@@ -916,11 +925,15 @@ class OpsIntegrationTests(unittest.TestCase):
                 saved=data['scans'][0]['payload']['result']
                 self.assertEqual(saved,result.json()['result'])
                 self.assertEqual(saved['execution']['run_id'],data['scans'][0]['id'])
-                self.assertEqual(saved['execution']['evidence_version'],2)
+                self.assertEqual(saved['execution']['evidence_version'],3)
                 self.assertEqual(saved['execution']['approval']['reference'],plan['plan_id'])
                 self.assertEqual(saved['execution']['approval']['source'],'ops')
                 self.assertEqual(saved['execution']['approval']['approved_by'],'root')
                 self.assertEqual(saved['findings'][0]['evidence'][0]['visibility'],{'type':'boolean','value':False})
+                self.assertEqual(saved['findings'][0]['evidence'][0]['facts'],
+                                 [{'name':'shared_with','state':'value','type':'array','value':[7]}])
+                self.assertEqual(saved['findings'][0]['evidence'][0]['fields'],
+                                 [{'name':'content','state':'value','type':'string'}])
                 self.assertEqual(saved['context']['accounts'][0]['role'],
                                  {'value':'member','source':'operator_config','verification':'unverified'})
                 with connect(DSN) as conn:

@@ -81,14 +81,15 @@ digest는 해당 JSON을 키 순서 정렬, UTF-8, 불필요한 공백 없이 �
 
 ## 5. 계정별 검사 근거와 상태
 
-`scan_target(config, approved=True, environ=...)`는 `target, findings, authorized_scope, scope_lines, requests_sent, engine` 등을 반환한다. #154 / PR #155에서 configured 생산자는 **evidence v2**로 확장했다. 전체 필드·소비자 API·대표 fixture·시험 결과는 [제품 검사 근거 v2 계약](../docs/research/2026-11-13-policy-contract/product-v2.md)에 있다. #149의 정책 생성/채택/변환·새 판정 전체를 구현한 것은 아니다.
+`scan_target(config, approved=True, environ=...)`는 `target, findings, authorized_scope, scope_lines, requests_sent, engine` 등을 반환한다. #154 / PR #155에서 configured 생산자는 **evidence v3**로 확장했다. 전체 필드·소비자 API·대표 fixture·시험 결과는 [제품 검사 근거 v3 계약](../docs/research/2026-11-13-policy-contract/product-v3.md)에 있다. [v2 계약과 결과](../docs/research/2026-11-13-policy-contract/product-v2.md)는 보존한다. #149의 정책 생성/채택/변환·새 판정 전체를 구현한 것은 아니다.
 
 - v2 행: 기존 5필드 + typed `visibility`, `extraction`, `observed_at`. ID와 owner의 원래 문자열/정수 타입을 보존한다. 누락·실제 null·잘못된 타입·미설정·마스킹을 구별한다.
-- 실행당 `context` 1개에 당시 계정/principal/역할과 출처·미검증 상태, 대상/revision, API/query와 items/id/owner/visibility 매핑·버전·한도를 저장한다. 기존 findings의 객체/정책 정보를 활용한다.
+- v3는 v2 행에 명시적으로 선택한 `facts`(제한된 값·타입·추출 상태)와 `fields`(존재·타입만)를 추가한다. 공유 대상·테넌트·허용 역할 등은 설정한 JSON pointer로만 수집하며 임의 객체/응답 전문을 저장하지 않는다.
+- 실행당 `context` 1개에 당시 계정/principal/역할/tenant/groups와 출처·미검증 상태·운영자 assertion 참조, 대상/revision, API/query와 응답 매핑·버전·한도·object_type/representation을 저장한다. 기존 findings의 객체/정책 정보를 활용한다. object_type/representation은 운영자 분류이며 응답 전체 구조의 동일성을 증명하지 않는다.
 - `execution`에 실행/승인 참조·관측 구간·추출/실행 버전을 남긴다. ops의 소비된 승인 plan이 없어도 성공 scan 결과 자체로 당시 문맥을 읽을 수 있다. 원본 비밀값/응답 전문은 추가 저장하지 않는다.
-- `assess_reuse`는 필수 값/타입/문맥/버전이 맞지 않으면 보류한다. 재사용 가능은 과거 시점에 한정하며 정책 판정이 아니다. 현재 상태는 별도 승인 후 새 검사 대상이다. 인증된 신원이 필요한 기본 요청은 운영자 입력만으로 만족되지 않는다.
+- `assess_reuse`는 주인/독자별 필수 값·타입·계정 속성을 지정하며 문맥/버전이 맞지 않으면 보류한다. 저장된 v2도 읽지만 추가 필드를 추정하지 않는다. 재사용 가능은 과거 시점에 한정하며 정책 판정이 아니다. 현재 상태는 별도 승인 후 새 검사 대상이다. 인증된 신원이 필요한 기본 요청은 운영자 입력이나 assertion 참조만으로 만족되지 않는다.
 
-다음은 **v1 호환 형식**이다. #103(PR #110)이 추출한 기존 `interpret_response`/`serialize_evidence`와 `ApprovedReadRun` 어댑터는 이 형식을 유지하며 `LEGACY_EVIDENCE_VERSION=1`로 표시한다. v1을 최신 설정으로 채워 v2 근거처럼 사용하지 않는다. `read_evidence(..., evidence_version=1)`는 새 정보에 `legacy_uncollected`를 표시하고, v2 재사용 검사는 이를 보류한다.
+다음은 **v1 호환 형식**이다. #103(PR #110)이 추출한 기존 `interpret_response`/`serialize_evidence`와 `ApprovedReadRun` 어댑터는 이 형식을 유지하며 `LEGACY_EVIDENCE_VERSION=1`로 표시한다. v1을 최신 설정으로 채워 v2/v3 근거처럼 사용하지 않는다. `read_evidence(..., evidence_version=1)`는 새 정보에 `legacy_uncollected`를 표시하고, 재사용 검사는 이를 보류한다.
 
 ```json
 {"account":"bob","status":200,"record_id":6,"owner":"2","error":null}

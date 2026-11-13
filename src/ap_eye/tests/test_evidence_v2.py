@@ -253,7 +253,7 @@ class ReuseTests(unittest.TestCase):
         self.assertFalse(assess_reuse(scan, **request)["compatible"])
 
     def test_legacy_or_unknown_producers_are_not_claimed_as_v2(self):
-        for version in (1, 3, True, 2.0):
+        for version in (1, 99, True, 2.0):
             scan = deepcopy(self.scan)
             scan["execution"]["evidence_version"] = version
             self.assertEqual(self.assess(scan)["reasons"], ["legacy_or_unsupported_evidence_version"])

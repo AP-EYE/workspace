@@ -158,13 +158,13 @@ class ScanHTTPTests(unittest.TestCase):
         for row, alias in zip(finding["evidence"], ("writer", "reader")):
             self.assertEqual({k: v for k, v in row.items() if k != "observed_at"}, {
                 "account": alias, "status": 200, "record_id": 9, "owner": 42, "error": None,
-                "visibility": None, "extraction": {"record_id": "value", "owner": "value", "visibility": "not_configured"}})
+                "visibility": None, "facts": [], "fields": [], "extraction": {"record_id": "value", "owner": "value", "visibility": "not_configured"}})
             self.assertIsInstance(row["observed_at"], str)
         self.assertEqual(scan["requests_sent"], 2)
         self.assertEqual(len(self.calls), 2)
         self.assertEqual(scan["engine"], "deterministic evidence check; no LLM was invoked")
         self.assertEqual({k: scan["execution"][k] for k in ("evidence_version", "scanner", "adapter_version", "llm_used")},
-                         {"evidence_version": 2, "scanner": "configured", "adapter_version": None, "llm_used": False})
+                         {"evidence_version": 3, "scanner": "configured", "adapter_version": None, "llm_used": False})
         self.assertEqual(scan["context"]["accounts"][0]["principal"],
                          {"value": "42", "source": "operator_config", "verification": "unverified"})
         self.assertIn("writer: HTTP 200, 객체 9, 소유자 42, 오류 없음", markdown)
@@ -198,8 +198,8 @@ class ScanHTTPTests(unittest.TestCase):
         result = self.scan(environ={"TEST_OWNER": "session=owner-secret; consent=on",
                                     "TEST_READER": "session=reader-secret"})
         self.assertEqual({k: result["execution"][k] for k in ("evidence_version", "scanner", "adapter_version", "llm_used")},
-                         {"evidence_version": 2, "scanner": "configured", "adapter_version": None, "llm_used": False})
-        self.assertEqual(result["execution"]["extractor_version"], "json-pointer/2")
+                         {"evidence_version": 3, "scanner": "configured", "adapter_version": None, "llm_used": False})
+        self.assertEqual(result["execution"]["extractor_version"], "json-pointer/3")
         self.assertEqual(result["findings"][0]["verdict"], "BOLA")
         self.assertEqual(result["requests_sent"], 2)
 

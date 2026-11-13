@@ -555,9 +555,13 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
                 "max_requests": config.max_requests, "seconds": config.max_duration_seconds,
                 "apis": [{"key": api.key, "path": api.request_path(obj.object_id),
                           "object": obj.object_id, "owner": obj.owner_account, "readers": list(obj.reader_accounts),
+                          "response": api.evidence_fields(), "object_type": api.object_type,
+                          "representation": api.representation,
                           "policy": obj.policy.as_dict() if obj.policy else None}
                          for api in config.apis for obj in api.objects],
-                "accounts": [{"name": a.name, "principal": a.principal, "auth_type": a.auth_type,
+                "accounts": [{"name": a.name, "principal": a.principal, "role": a.role,
+                              "tenant_id": a.tenant_id, "groups": list(a.groups) if a.groups is not None else None,
+                              "assertion_ref": a.assertion_ref, "verification": "unverified", "auth_type": a.auth_type,
                               "env": a.auth_env, "configured": bool(os.environ.get(a.auth_env))} for a in config.accounts]}
 
     @app.post("/api/scans/run")

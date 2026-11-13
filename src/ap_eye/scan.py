@@ -9,7 +9,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from .evidence import (EVIDENCE_VERSION, EXTRACTOR_VERSION, RUNTIME_VERSION, capture_context,
-                       evidence_digest, interpret_response_v2, serialize_evidence_v2)
+                       evidence_digest, interpret_response_v3, serialize_evidence_v3)
 from .guard import ScanBoundary
 from .targets import TargetConfig, load_config
 from .verdict import judge_read
@@ -33,7 +33,7 @@ def scan_target(config: TargetConfig, *, approved: bool = False,
 
     def observe(api, obj, account):
         raw = boundary.read(api.key, obj.object_id, account)
-        return interpret_response_v2(raw, api, obj.object_id,
+        return interpret_response_v3(raw, api, obj.object_id,
                                      observed_at=datetime.now(timezone.utc).isoformat())
 
     findings = []
@@ -53,7 +53,7 @@ def scan_target(config: TargetConfig, *, approved: bool = False,
                     "reason": reason, "access_policy": policy,
                 })
                 finding["verdict"] = verdict  # Fixed verdicts must retain their contract values.
-                finding["evidence"] = [serialize_evidence_v2(row, account=config.account(name), redact=boundary.redact)
+                finding["evidence"] = [serialize_evidence_v3(row, account=config.account(name), redact=boundary.redact)
                                        for row, name in ((owner, obj.owner_account), (other, reader))]
                 findings.append(finding)
     scope = [f"대상: {config.base_url}",

@@ -50,6 +50,37 @@ class Account:
     auth_type: str
     auth_env: str
     role: str | None = None
+    tenant_id: str | int | None = None
+    groups: tuple[str | int, ...] | None = None
+    assertion_ref: str | None = None
+
+
+@dataclass(frozen=True)
+class FactMapping:
+    name: str
+    pointer: str
+    kind: str
+
+
+def parse_fact_mappings(data: object) -> tuple[FactMapping, ...]:
+    """Explicitly selected policy attributes, never a recursive response copy."""
+    if not isinstance(data, dict) or len(data) > 16:
+        raise ValueError("Configure at most 16 policy fact mappings")
+    result = []
+    for name, spec in data.items():
+        _text(name, "fact name")
+        _keys(spec, {"pointer", "kind"}, set(), "fact mapping")
+        pointer = _pointer(spec["pointer"])
+        if not pointer or spec["kind"] not in ("scalar", "identifier", "identifier_list"):
+            raise ValueError("Fact mapping requires a field pointer and supported kind")
+        result.append(FactMapping(name, pointer, spec["kind"]))
+    return tuple(result)
+
+
+def parse_presence_mappings(data: object) -> tuple[tuple[str, str], ...]:
+    if not isinstance(data, dict) or len(data) > 32:
+        raise ValueError("Configure at most 32 response field presence mappings")
+    return tuple((_text(name, "response field name"), _pointer(pointer)) for name, pointer in data.items())
 
 
 @dataclass(frozen=True)
@@ -81,6 +112,10 @@ class API:
     owner_pointer: str
     objects: tuple[ScanObject, ...]
     visibility_pointer: str | None = None
+    facts: tuple[FactMapping, ...] = ()
+    fields: tuple[tuple[str, str], ...] = ()
+    object_type: str | None = None
+    representation: str | None = None
 
     @property
     def api_id(self) -> str:
@@ -89,6 +124,13 @@ class API:
     def request_path(self, object_id: str | int) -> str:
         path = re.sub(r"\{[A-Za-z][A-Za-z0-9_]*\}", str(object_id), self.path)
         return path + ("?" + urlencode(self.query) if self.query else "")
+
+    def evidence_fields(self) -> dict:
+        """Display the exact approved collection scope before execution."""
+        return {"items": self.items_pointer, "id": self.id_pointer, "owner": self.owner_pointer,
+                "visibility": self.visibility_pointer,
+                "facts": {f.name: {"pointer": f.pointer, "kind": f.kind} for f in self.facts},
+                "fields": dict(self.fields)}
 
 
 @dataclass(frozen=True)
@@ -152,16 +194,29 @@ def parse_config(data: dict) -> TargetConfig:
         raise ValueError("Configure 2..20 distinct authenticated test accounts")
     accounts = []
     for item in data["accounts"]:
-        _keys(item, {"name", "principal", "auth"}, {"role"}, "account")
+        _keys(item, {"name", "principal", "auth"}, {"role", "tenant_id", "groups", "assertion_ref"}, "account")
         role = item.get("role")
         if role is not None:
             role = _text(role, "target account role")
+        tenant_id = item.get("tenant_id")
+        if tenant_id is not None:
+            identifier(tenant_id)
+        groups = item.get("groups")
+        if groups is not None:
+            if not isinstance(groups, list) or len(groups) > 128:
+                raise ValueError("Account groups must be at most 128 identifiers")
+            for group in groups:
+                identifier(group)
+        assertion_ref = item.get("assertion_ref")
+        if assertion_ref is not None:
+            assertion_ref = _text(assertion_ref, "operator assertion reference", r"[A-Za-z0-9_.:@/-]{1,128}")
         auth = _keys(item["auth"], {"type", "env"}, set(), "auth")
         if not isinstance(auth["type"], str) or auth["type"] not in {"bearer", "token", "cookie"}:
             raise ValueError("Authentication type must be bearer, token or cookie")
         accounts.append(Account(_text(item["name"], "account name"), identifier(item["principal"]),
                                 auth["type"], _text(auth["env"], "secret environment reference",
-                                                      r"[A-Za-z_][A-Za-z0-9_]{0,127}"), role))
+                                                      r"[A-Za-z_][A-Za-z0-9_]{0,127}"), role, tenant_id,
+                                tuple(groups) if groups is not None else None, assertion_ref))
     if len({a.name for a in accounts}) != len(accounts) or len({a.principal for a in accounts}) != len(accounts):
         raise ValueError("Account names and principal IDs must be distinct")
     names = {a.name for a in accounts}
@@ -169,7 +224,12 @@ def parse_config(data: dict) -> TargetConfig:
         raise ValueError("Configure 1..100 approved APIs")
     apis = []
     for item in data["apis"]:
-        _keys(item, {"key", "method", "path", "response", "objects"}, {"query"}, "API")
+        _keys(item, {"key", "method", "path", "response", "objects"}, {"query", "object_type", "representation"}, "API")
+        object_type, representation = item.get("object_type"), item.get("representation")
+        if object_type is not None:
+            object_type = _text(object_type, "object type")
+        if representation is not None:
+            representation = _text(representation, "response representation")
         if item["method"] != "GET":
             raise ValueError("Only GET requests are supported")
         path = _text(item["path"], "API path", r"/[A-Za-z0-9_./{}~-]*")
@@ -185,7 +245,9 @@ def parse_config(data: dict) -> TargetConfig:
             _text(key, "query parameter", r"[A-Za-z_][A-Za-z0-9_]{0,79}")
             if not isinstance(value, str) or len(value) > 512 or re.search(r"[\x00-\x1f\x7f]", value):
                 raise ValueError("Invalid query value")
-        response = _keys(item["response"], {"id", "owner"}, {"items", "visibility"}, "response selectors")
+        response = _keys(item["response"], {"id", "owner"}, {"items", "visibility", "facts", "fields"}, "response selectors")
+        facts = parse_fact_mappings(response.get("facts", {}))
+        fields = parse_presence_mappings(response.get("fields", {}))
         if not isinstance(item["objects"], list) or not 1 <= len(item["objects"]) <= 1000:
             raise ValueError("Configure 1..1000 objects per API")
         objects = []
@@ -213,7 +275,8 @@ def parse_config(data: dict) -> TargetConfig:
         apis.append(API(_text(item["key"], "API key"), path, tuple(query.items()),
                         _pointer(response.get("items", "")), _pointer(response["id"]),
                         _pointer(response["owner"]), tuple(objects),
-                        _pointer(response["visibility"]) if "visibility" in response else None))
+                        _pointer(response["visibility"]) if "visibility" in response else None,
+                        facts, fields, object_type, representation))
     if len({a.key for a in apis}) != len(apis):
         raise ValueError("Duplicate API key")
     config = TargetConfig(name, base_url.rstrip("/"), host, port, url.scheme == "https", max_requests,
