@@ -3,22 +3,41 @@
 import json
 import os
 import unittest
+from contextlib import redirect_stdout
+from io import StringIO
 from pathlib import Path
 from unittest import mock
 
 import _path  # noqa: F401  (adds src/ to the import path)
 import mock_analyzer
+import run_behavior_rules
 import train_mock_analyzer
 from ap_eye.analyzers import DEFAULT_ANALYZER, build_event_input, run_analyzer, run_analyzers
 from run_demo import analyze_behavior, main
 
 
 class DemoRuleIntegrationTests(unittest.TestCase):
+    def test_cli_replay_uses_synthetic_fixed_rule_without_calibration(self) -> None:
+        output = StringIO()
+        with mock.patch("sys.argv", ["run_behavior_rules.py"]), redirect_stdout(output):
+            run_behavior_rules.main()
+        replay = json.loads(output.getvalue())
+        self.assertEqual(replay["observed"]["status"], "ok")
+        self.assertTrue(replay["observed"]["alert"])
+        self.assertEqual(replay["normal_control"]["status"], "ok")
+        self.assertFalse(replay["normal_control"]["alert"])
+        self.assertEqual(replay["observed"]["signals"]["many_objects"]["observed"],
+                         {"requests": 20, "distinct_ids": 20})
+
     def test_demo_uses_event_rules_instead_of_1nn(self) -> None:
         result = main()
         self.assertEqual(result["analyzers"][0]["analyzer"], "baseline-rules")
         self.assertEqual(result["anomaly"]["status"], "ok")
+        self.assertTrue(result["anomaly"]["anomalous"])
         self.assertTrue(result["anomaly"]["signals"]["many_objects"]["matched"])
+        self.assertEqual(result["anomaly"]["method"], "synthetic fixed-number demo rule")
+        report = (Path(__file__).resolve().parent / "output" / "report.md").read_text(encoding="utf-8")
+        self.assertIn("합성 데모 전용 고정 숫자 규칙", report)
         self.assertEqual(result["anomaly"]["observed"]["requests"], 20)
         self.assertEqual(result["anomaly"]["observed"]["distinct_ids"], 20)
         self.assertNotIn("baseline-1nn", [a["analyzer"] for a in result["analyzers"]])
@@ -31,7 +50,8 @@ TRAFFIC = json.loads((Path(__file__).resolve().parent / "fixtures" / "traffic.js
 VECTOR = {"api_id": TRAFFIC["route"], "features": TRAFFIC["features"],
           "baseline_windows": TRAFFIC["baseline_windows"], "observed_window": TRAFFIC["observed_window"]}
 EVENTS = build_event_input(REPLAY["events"], api_id=REPLAY["api_id"], actor=REPLAY["actor"],
-                           normal_starts=REPLAY["normal_starts"], observed_start=REPLAY["observed_start"])
+                           observed_start=REPLAY["observed_start"])
+EVENTS["normal_starts"] = REPLAY["normal_starts"]  # Demo-only history for the mock ML adapter.
 
 try:
     import sklearn  # noqa: F401
@@ -93,13 +113,18 @@ class MockAnalyzerTests(unittest.TestCase):
             result = run_analyzer(mock_analyzer.MOCK_ANALYZER, data)
         self.assertEqual(result["status"], "error")
 
-    def test_failure_keeps_baseline_flow(self) -> None:
+    def test_failure_keeps_demo_rule_flow(self) -> None:
         for value, status in (("off", "unavailable"), ("error", "error")):
             with mode(value):
                 anomaly, results = analyze_behavior(EVENTS)
             self.assertEqual([item["status"] for item in results], ["ok", status])
             self.assertTrue(anomaly["anomalous"])
-            self.assertEqual(results[0], run_analyzer(DEFAULT_ANALYZER, EVENTS))
+            self.assertEqual(results[0]["detail"]["method"], "synthetic fixed-number demo rule")
+
+    def test_shipped_default_does_not_alert_on_demo_input(self) -> None:
+        result = run_analyzer(DEFAULT_ANALYZER, EVENTS)
+        self.assertEqual(result["status"], "unavailable")
+        self.assertIsNone(result["anomalous"])
 
     def test_event_adapter_projects_same_actor_windows(self) -> None:
         projected = mock_analyzer.event_vector(EVENTS)

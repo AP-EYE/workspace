@@ -1,0 +1,392 @@
+[
+ {
+  "draft": "memos-0.9.0-memo.json",
+  "model": "exaone3.5:2.4b",
+  "json_ok": true,
+  "done_reason": "stop",
+  "prompt_tokens": 9286,
+  "seconds": 402.7,
+  "citations": 13,
+  "citations_outside_sent": [],
+  "inconsistencies": 2,
+  "expected_flag_found": false,
+  "rules": {
+   "public": "anyone",
+   "protected": "signed_in",
+   "private": "owner",
+   "listed": "listed"
+  },
+  "rules_match": false
+ },
+ {
+  "draft": "wger-2.4-nutrition.json",
+  "model": "exaone3.5:2.4b",
+  "json_ok": true,
+  "done_reason": "stop",
+  "prompt_tokens": 1639,
+  "seconds": 30.2,
+  "citations": 0,
+  "citations_outside_sent": [],
+  "inconsistencies": 0,
+  "expected_flag_found": false,
+  "rules": {
+   "get_queryset": {
+    "anyone": false,
+    "signed_in": true
+   },
+   "perform_create": {
+    "anyone": false,
+    "signed_in": true
+   },
+   "nutritional_values": {
+    "anyone": false,
+    "signed_in": true
+   }
+  },
+  "rules_match": null
+ },
+ {
+  "draft": "wger-2.4-routine-config.json",
+  "model": "exaone3.5:2.4b",
+  "json_ok": true,
+  "done_reason": "stop",
+  "prompt_tokens": 2015,
+  "seconds": 97.4,
+  "citations": 0,
+  "citations_outside_sent": [],
+  "inconsistencies": 0,
+  "expected_flag_found": false,
+  "rules": {
+   "WeightConfig": {
+    "public": "anyone",
+    "private": "owner"
+   },
+   "MaxWeightConfig": {
+    "public": "anyone",
+    "private": "owner"
+   },
+   "RepetitionsConfig": {
+    "public": "anyone",
+    "private": null
+   },
+   "MaxRepetitionsConfig": {
+    "public": "anyone",
+    "private": null
+   },
+   "SetsConfig": {
+    "public": "anyone",
+    "private": "owner"
+   },
+   "MaxSetsConfig": {
+    "public": "anyone",
+    "private": "owner"
+   },
+   "RestConfig": {
+    "public": "anyone",
+    "private": "owner"
+   },
+   "MaxRestConfig": {
+    "public": "anyone",
+    "private": "owner"
+   },
+   "RiRConfig": {
+    "public": "anyone",
+    "private": "owner"
+   },
+   "MaxRiRConfig": {
+    "public": "anyone",
+    "private": "owner"
+   }
+  },
+  "rules_match": null
+ },
+ {
+  "draft": "wger-2.4-routine.json",
+  "model": "exaone3.5:2.4b",
+  "json_ok": true,
+  "done_reason": "stop",
+  "prompt_tokens": 2629,
+  "seconds": 117.2,
+  "citations": 0,
+  "citations_outside_sent": [],
+  "inconsistencies": 0,
+  "expected_flag_found": false,
+  "rules": {
+   "endpoints": {
+    "get_queryset": {
+     "RoutineViewSet.get_queryset": {
+      "who_can_read": "signed_in",
+      "evidence": [
+       "lines:108-119"
+      ]
+     },
+     "UserRoutineTemplateViewSet.get_queryset": {
+      "who_can_read": "owner",
+      "evidence": [
+       "lines:228"
+      ]
+     },
+     "PublicRoutineTemplateViewSet.get_queryset": {
+      "who_can_read": "anyone",
+      "evidence": [
+       "lines:245"
+      ]
+     },
+     "RoutineDayViewSet.get_queryset": {
+      "who_can_read": "signed_in",
+      "evidence": [
+       "lines:349"
+      ]
+     },
+     "PublicRoutineTemplateManager.get_queryset": {
+      "who_can_read": "owner",
+      "evidence": [
+       "lines:73"
+      ]
+     }
+    },
+    "create": {
+     "RoutineViewSet.perform_create": {
+      "who_can_read": "owner",
+      "evidence": [
+       "lines:125"
+      ]
+     }
+    },
+    "date_sequence_display_mode": {
+     "RoutineViewSet.date_sequence_display_mode": {
+      "who_can_read": "anyone",
+      "evidence": [
+       "lines:134-149"
+      ]
+     }
+    },
+    "date_sequence_gym_mode": {
+     "RoutineViewSet.date_sequence_gym_mode": {
+      "who_can_read": "anyone",
+      "evidence": [
+       "lines:159-164"
+      ]
+     }
+    },
+    "structure": {
+     "RoutineViewSet.structure": {
+      "who_can_read": "anyone",
+      "evidence": [
+       "lines:174-178"
+      ]
+     }
+    },
+    "logs": {
+     "RoutineViewSet.logs": {
+      "who_can_read": "anyone",
+      "evidence": [
+       "lines:187-191"
+      ]
+     }
+    },
+    "stats": {
+     "RoutineViewSet.stats": {
+      "who_can_read": "anyone",
+      "evidence": [
+       "lines:202-205"
+      ]
+     }
+    }
+   },
+   "inconsistencies": [
+    {
+     "description": "RoutineViewSet.get_queryset does not consistently apply 'is_public' filter across endpoints without specific conditions.",
+     "endpoints": [
+      "RoutineViewSet.get_queryset",
+      "RoutineDayViewSet.get_queryset"
+     ],
+     "evidence": [
+      "lines:108-119",
+      "lines:349"
+     ]
+    },
+    {
+     "description": "RoutineViewSet.perform_create explicitly sets ownership to request.user but does not enforce visibility rules elsewhere.",
+     "endpoints": [
+      "RoutineViewSet.perform_create"
+     ],
+     "evidence": [
+      "lines:125"
+     ]
+    }
+   ],
+   "questions": [
+    "Why does RoutineViewSet.get_queryset allow access to routines based solely on 'is_public' flag without additional checks for template status?",
+    "Why does RoutineDayViewSet.get_queryset return templates regardless of user permissions if 'request_user_or_trainer_q' is used?"
+   ]
+  },
+  "rules_match": null
+ },
+ {
+  "draft": "wger-2.5-nutrition.json",
+  "model": "exaone3.5:2.4b",
+  "json_ok": true,
+  "done_reason": "stop",
+  "prompt_tokens": 1625,
+  "seconds": 37.5,
+  "citations": 0,
+  "citations_outside_sent": [],
+  "inconsistencies": 0,
+  "expected_flag_found": false,
+  "rules": {
+   "get_queryset": "owner",
+   "perform_create": "owner",
+   "nutritional_values": "owner"
+  },
+  "rules_match": null
+ },
+ {
+  "draft": "wger-2.5-routine-config.json",
+  "model": "exaone3.5:2.4b",
+  "json_ok": true,
+  "done_reason": "stop",
+  "prompt_tokens": 2081,
+  "seconds": 107.0,
+  "citations": 0,
+  "citations_outside_sent": [],
+  "inconsistencies": 0,
+  "expected_flag_found": false,
+  "rules": {
+   "WeightConfig": {
+    "public": "unclear",
+    "access": "owner"
+   },
+   "MaxWeightConfig": {
+    "public": "unclear",
+    "access": "owner"
+   },
+   "RepetitionsConfig": {
+    "public": "unclear",
+    "access": "owner"
+   },
+   "MaxRepetitionsConfig": {
+    "public": "unclear",
+    "access": "owner"
+   },
+   "SetsConfig": {
+    "public": "unclear",
+    "access": "owner"
+   },
+   "MaxSetsConfig": {
+    "public": "unclear",
+    "access": "owner"
+   },
+   "RestConfig": {
+    "public": "unclear",
+    "access": "owner"
+   },
+   "MaxRestConfig": {
+    "public": "unclear",
+    "access": "owner"
+   },
+   "RiRConfig": {
+    "public": "unclear",
+    "access": "owner"
+   },
+   "MaxRiRConfig": {
+    "public": "unclear",
+    "access": "owner"
+   }
+  },
+  "rules_match": null
+ },
+ {
+  "draft": "wger-2.5-routine.json",
+  "model": "exaone3.5:2.4b",
+  "json_ok": true,
+  "done_reason": "stop",
+  "prompt_tokens": 2591,
+  "seconds": 137.4,
+  "citations": 0,
+  "citations_outside_sent": [],
+  "inconsistencies": 0,
+  "expected_flag_found": false,
+  "rules": {
+   "endpoints": {
+    "date-sequence-display": {
+     "who_can_read": "owner",
+     "evidence": [
+      "lines:128-133"
+     ]
+    },
+    "date-sequence-gym": {
+     "who_can_read": "owner",
+     "evidence": [
+      "lines:149-153"
+     ]
+    },
+    "structure": {
+     "who_can_read": "owner",
+     "evidence": [
+      "lines:165-167"
+     ]
+    },
+    "logs": {
+     "who_can_read": "owner",
+     "evidence": [
+      "lines:182-184"
+     ]
+    },
+    "stats": {
+     "who_can_read": "owner",
+     "evidence": [
+      "lines:196-198"
+     ]
+    },
+    "logs_view": {
+     "who_can_read": "owner",
+     "evidence": [
+      "lines:201-202"
+     ]
+    },
+    "structure_view": {
+     "who_can_read": "owner",
+     "evidence": [
+      "lines:213-224"
+     ]
+    },
+    "templates": {
+     "who_can_read": "owner",
+     "evidence": [
+      "lines:235-239"
+     ]
+    },
+    "public_templates": {
+     "who_can_read": "owner",
+     "evidence": [
+      "lines:336-341"
+     ]
+    },
+    "days": {
+     "who_can_read": "owner",
+     "evidence": [
+      "lines:336-345"
+     ]
+    }
+   },
+   "inconsistencies": [
+    {
+     "description": "Templates and public routines have different save logic regarding 'is_public' flag.",
+     "endpoints": [
+      "lines:157-163",
+      "lines:236-239"
+     ],
+     "evidence": [
+      "lines:159",
+      "lines:336"
+     ]
+    }
+   ],
+   "questions": [
+    "Why does the 'is_public' flag validation differ between template routines and regular routines during save operations?"
+   ]
+  },
+  "rules_match": null
+ }
+]

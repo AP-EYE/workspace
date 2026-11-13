@@ -15,6 +15,7 @@ from pathlib import Path
 from psycopg.types.json import Jsonb
 
 from ap_eye.collector.gateway import read_gateway_log
+from ap_eye.analyzers.security_features import summarize_security
 from ap_eye.inventory.store import connect
 from ap_eye.inventory.store import list_apis
 from ap_eye.inventory.traffic import record_traffic, spec_templates
@@ -87,6 +88,8 @@ def recover_gap(conn, path: Path, environment: str, token: str) -> dict:
                  'file_id': f'{stat.st_dev}:{stat.st_ino}', 'offset': stat.st_size,
                  'tail_digest': hashlib.sha256(b'' if not stat.st_size else _tail_at_end(stream, stat.st_size)).hexdigest(),
                  'generation': secrets.token_hex(12), 'events': [], 'chart_events': [],
+                 'discarded_batch_id': row['payload'].get('batch_id'),
+                 'security': {'evaluated': 0, 'alert_count': 0, 'unavailable': 0, 'alerts': []},
                  'batch_id': None, 'min_valid_start': next_window.isoformat(),
                  'checked_at': now.isoformat()}
         state['source_id'] = _file_source_id(path, stat) + ':' + state['generation']
@@ -169,6 +172,12 @@ def ingest_once(dsn: str, path: Path, source_id: str, *, test_source: str | None
                                            counts['failed'])
             previous_events = previous.get('events', [])
             previous_chart = previous.get('chart_events', [])
+            current_security = summarize_security(events)
+            prior_security = previous.get('security', {})
+            security = {'evaluated': prior_security.get('evaluated', 0) + current_security['evaluated'],
+                        'alert_count': prior_security.get('alert_count', 0) + current_security['alert_count'],
+                        'unavailable': prior_security.get('unavailable', 0) + current_security['unavailable'],
+                        'alerts': (prior_security.get('alerts', []) + current_security['alerts'])[-MAX_EVENTS:]}
             # An unknown route may contain a credential in any segment. Keep
             # only paths matched to a registered spec; never store raw paths.
             templates = spec_templates([row for row in list_apis(conn) if 'openapi' in row['sources']])
@@ -195,6 +204,7 @@ def ingest_once(dsn: str, path: Path, source_id: str, *, test_source: str | None
                 next_start = datetime.fromtimestamp((int(end) // seconds + 1) * seconds, timezone.utc).isoformat()
                 cutoff = max(cutoff or next_start, next_start)
             payload = {**counts, 'anonymous': anonymous, 'analyzable': len(normalized),
+                       'security': security,
                        'events_retained': len(retained),
                        'events': retained, 'chart_events': retained_chart,
                        'source_name': source_id, 'source_id': file_source_id,
@@ -217,7 +227,8 @@ def ingest_once(dsn: str, path: Path, source_id: str, *, test_source: str | None
                      'generation': previous.get('generation'),
                      'file_id': identity, 'offset': offset + complete,
                      'tail_digest': tail_digest,
-                     'events': retained, 'chart_events': retained_chart, 'min_valid_start': cutoff,
+                     'events': retained, 'chart_events': retained_chart, 'security': security,
+                     'min_valid_start': cutoff,
                      'last_seen': payload['last_seen'], 'state': 'running',
                      'checked_at': datetime.now(timezone.utc).isoformat(),
                      'received': previous.get('received', 0) + counts['received'],

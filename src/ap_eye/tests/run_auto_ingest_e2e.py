@@ -1,4 +1,4 @@
-"""Opt-in same-path gateway -> worker -> baseline -> analysis -> authenticated UI test.
+"""Opt-in same-path gateway -> worker -> fixed rule -> authenticated UI test.
 
 Use only with a disposable run_memos_target fixture; never target the development DB.
 From src/: python -m ap_eye.tests.run_auto_ingest_e2e --run-id <fixture-run-id>
@@ -13,7 +13,7 @@ import os
 import secrets
 import threading
 import time
-from datetime import datetime
+from datetime import datetime, timezone
 
 import psycopg
 from fastapi.testclient import TestClient
@@ -51,8 +51,12 @@ def get_memo(port: int, cookie: str) -> None:
         conn.close()
 
 
-def at_next_second():
-    time.sleep(max(.01, int(time.time()) + 1.05 - time.time()))
+def burst_rules(current: dict) -> dict:
+    """Explicitly apply a fixture-only count threshold on the common five-minute window."""
+    return {**current, 'window_seconds': 300,
+            'rules': {'fixture_burst': {'enabled': True, 'alert': True,
+                       'description': '시험 환경에서 5분간 요청 10건 이상',
+                       'all': [{'metric': 'requests', 'op': 'gte', 'value': 10}]}}}
 
 
 def run(run_id: str) -> dict:
@@ -92,10 +96,7 @@ def run(run_id: str) -> dict:
             reply = client.post('/api/inputs/spec', json={'text': spec})
             assert reply.status_code == 200, f'Spec import failed: HTTP {reply.status_code}'
             overview = client.get('/api/operations').json()
-            rules = {**overview['rules'], 'window_seconds': 1, 'min_normal_windows': 8,
-                     'limits': {'requests_high': {'metric': 'requests', 'quantile': .95}},
-                     'rules': {'fixture_burst': {'enabled': True, 'alert': True,
-                               'all': [{'metric': 'requests', 'op': 'gt', 'limit': 'requests_high'}]}}}
+            rules = burst_rules(overview['rules'])
             reply = client.post('/api/analyzers/rules/apply', json={
                 'config': rules, 'rules_revision': overview['rules_revision']})
             assert reply.status_code == 200, f'Rule setup failed: HTTP {reply.status_code}'
@@ -103,42 +104,28 @@ def run(run_id: str) -> dict:
                      args=(dsn, log, 'disposable-memos-gateway', stopped),
                      kwargs={'test_source': 'Memos 0.9.0', 'interval': .2}, daemon=True)
             worker.start()
-            # The sole real gateway source supplies all normal and observed requests.
-            for _ in range(8):
-                at_next_second()
-                get_memo(state['gateway_port'], cookie)
-            at_next_second()
-            get_memo(state['gateway_port'], cookie)  # closes the last normal window
-            def grouped():
-                with connect(dsn) as conn:
-                    row = conn.execute("SELECT payload FROM ops_records WHERE kind='traffic' ORDER BY at DESC LIMIT 1").fetchone()
-                if not row:
-                    return None
-                events = [event for event in row['payload']['events'] if event['api_id'] == 'GET /api/memo/{id}']
-                return events if len(events) >= 9 else None
-            events = wait_for(grouped, 'nine gateway requests in the automatic snapshot')
-            actor = events[0]['actor']
-            scoped = [event for event in events if event['actor'] == actor]
-            starts = sorted({datetime.fromisoformat(event['timestamp'].replace('Z', '+00:00'))
-                             .replace(microsecond=0).isoformat() for event in scoped})
-            if len(starts) < 9:
-                raise RuntimeError('Gateway timestamps did not create nine distinct windows')
-            normal_starts = starts[:8]
-            reply = client.post('/api/analyzers/baseline', json={
-                'api_id': 'GET /api/memo/{id}', 'actor': actor,
-                'normal_starts': normal_starts, 'complete_windows_confirmed': True})
-            assert reply.status_code == 200, f'Baseline selection failed: HTTP {reply.status_code}'
-            baseline_id = reply.json()['id']
-            at_next_second()
+            # Keep the requests within one 300-second bucket; the worker evaluates it once closed.
+            remaining = 300 - time.time() % 300
+            if remaining < 30:
+                time.sleep(remaining + .1)
+            burst_start = int(time.time()) // 300 * 300
             for _ in range(12):
                 get_memo(state['gateway_port'], cookie)
+            if int(time.time()) // 300 * 300 != burst_start:
+                raise RuntimeError('Gateway burst crossed the five-minute observation boundary')
             def alert_row():
                 with connect(dsn) as conn:
                     return conn.execute("SELECT id,payload FROM ops_records WHERE kind='analysis' "
                                         "AND payload->>'origin'='auto_window' AND payload->'result'->>'alert'='true' "
                                         "ORDER BY at DESC LIMIT 1").fetchone()
-            found = wait_for(alert_row, 'gateway-sourced alert after baseline')
+            found = wait_for(alert_row, 'gateway-sourced fixed-rule alert', timeout=330)
             data = found['payload']
+            actor = data['actor']
+            assert data['api_id'] == 'GET /api/memo/{id}'
+            assert data['start'] == datetime.fromtimestamp(burst_start, timezone.utc).isoformat().replace('+00:00', 'Z')
+            assert data['duration_seconds'] == 300
+            assert data['result']['observed']['requests'] >= 12
+            assert data['rule_info']['fixture_burst']['all'] == rules['rules']['fixture_burst']['all']
             # An authenticated UI and its underlying read endpoint must show this same row.
             page = client.get('/traffic')
             assert page.status_code == 200 and 'text/html' in page.headers['content-type']
@@ -151,8 +138,8 @@ def run(run_id: str) -> dict:
             assert data['actor'] == actor and data['source_name'] == 'disposable-memos-gateway'
             assert data['environment'] == 'test' and data['result']['status'] == 'ok'
             assert data['result']['alert'] is True
-            return {'environment': 'test', 'gateway_http_gets': 21, 'baseline_windows': len(normal_starts),
-                    'baseline_id': baseline_id, 'analysis_id': found['id'], 'analysis_origin': data['origin'],
+            return {'environment': 'test', 'gateway_http_gets': 12, 'window_seconds': 300,
+                    'rule': 'fixture_burst', 'analysis_id': found['id'], 'analysis_origin': data['origin'],
                     'result_status': data['result']['status'], 'alert': data['result']['alert'],
                     'batch_matches_ui': True, 'authenticated_ui_http': page.status_code,
                     'isolated_database_removed': True,

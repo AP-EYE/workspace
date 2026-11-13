@@ -1,0 +1,2720 @@
+{
+ "memos-0.9.0": {
+  "source_lines_scanned": 6107,
+  "candidate_units": 39,
+  "candidate_lines": 1530,
+  "truth": [
+   {
+    "file": "server/memo.go",
+    "lines": [
+     374,
+     382
+    ],
+    "what": "상세 조회 공개 범위 검사(의도한 정책)",
+    "covered": true
+   },
+   {
+    "file": "server/memo.go",
+    "lines": [
+     179,
+     186
+    ],
+    "what": "목록 조회가 visibility 쿼리로 제한을 덮어씀(취약)",
+    "covered": true
+   }
+  ],
+  "units": [
+   {
+    "file": "server/auth.go",
+    "lines": [
+     17,
+     55
+    ],
+    "name": "POST /auth/signin",
+    "object": "auth",
+    "handler": true,
+    "signals": [
+     "auth",
+     "access"
+    ]
+   },
+   {
+    "file": "server/auth.go",
+    "lines": [
+     71,
+     145
+    ],
+    "name": "POST /auth/signup",
+    "object": "auth",
+    "handler": true,
+    "signals": [
+     "auth",
+     "access"
+    ]
+   },
+   {
+    "file": "server/memo.go",
+    "lines": [
+     20,
+     87
+    ],
+    "name": "POST /memo",
+    "object": "memo",
+    "handler": true,
+    "signals": [
+     "auth",
+     "owner",
+     "visibility",
+     "access"
+    ]
+   },
+   {
+    "file": "server/memo.go",
+    "lines": [
+     89,
+     142
+    ],
+    "name": "PATCH /memo/:memoId",
+    "object": "memo",
+    "handler": true,
+    "signals": [
+     "auth",
+     "owner",
+     "access"
+    ]
+   },
+   {
+    "file": "server/memo.go",
+    "lines": [
+     144,
+     230
+    ],
+    "name": "GET /memo",
+    "object": "memo",
+    "handler": true,
+    "signals": [
+     "owner",
+     "visibility",
+     "access"
+    ]
+   },
+   {
+    "file": "server/memo.go",
+    "lines": [
+     232,
+     252
+    ],
+    "name": "GET /memo/amount",
+    "object": "memo",
+    "handler": true,
+    "signals": [
+     "owner",
+     "access"
+    ]
+   },
+   {
+    "file": "server/memo.go",
+    "lines": [
+     254,
+     293
+    ],
+    "name": "GET /memo/stats",
+    "object": "memo",
+    "handler": true,
+    "signals": [
+     "owner",
+     "visibility",
+     "access"
+    ]
+   },
+   {
+    "file": "server/memo.go",
+    "lines": [
+     295,
+     353
+    ],
+    "name": "GET /memo/all",
+    "object": "memo",
+    "handler": true,
+    "signals": [
+     "owner",
+     "visibility",
+     "access"
+    ]
+   },
+   {
+    "file": "server/memo.go",
+    "lines": [
+     355,
+     390
+    ],
+    "name": "GET /memo/:memoId",
+    "object": "memo",
+    "handler": true,
+    "signals": [
+     "auth",
+     "owner",
+     "visibility",
+     "access"
+    ]
+   },
+   {
+    "file": "server/memo.go",
+    "lines": [
+     392,
+     432
+    ],
+    "name": "POST /memo/:memoId/organizer",
+    "object": "memo",
+    "handler": true,
+    "signals": [
+     "auth",
+     "owner",
+     "access"
+    ]
+   },
+   {
+    "file": "server/memo.go",
+    "lines": [
+     434,
+     467
+    ],
+    "name": "POST /memo/:memoId/resource",
+    "object": "memo",
+    "handler": true,
+    "signals": [
+     "access"
+    ]
+   },
+   {
+    "file": "server/memo.go",
+    "lines": [
+     469,
+     489
+    ],
+    "name": "GET /memo/:memoId/resource",
+    "object": "memo",
+    "handler": true,
+    "signals": [
+     "access"
+    ]
+   },
+   {
+    "file": "server/memo.go",
+    "lines": [
+     513,
+     544
+    ],
+    "name": "DELETE /memo/:memoId",
+    "object": "memo",
+    "handler": true,
+    "signals": [
+     "auth",
+     "owner",
+     "access"
+    ]
+   },
+   {
+    "file": "server/resource.go",
+    "lines": [
+     25,
+     79
+    ],
+    "name": "POST /resource",
+    "object": "resource",
+    "handler": true,
+    "signals": [
+     "auth",
+     "owner"
+    ]
+   },
+   {
+    "file": "server/resource.go",
+    "lines": [
+     81,
+     110
+    ],
+    "name": "GET /resource",
+    "object": "resource",
+    "handler": true,
+    "signals": [
+     "auth",
+     "owner",
+     "access"
+    ]
+   },
+   {
+    "file": "server/resource.go",
+    "lines": [
+     112,
+     137
+    ],
+    "name": "GET /resource/:resourceId",
+    "object": "resource",
+    "handler": true,
+    "signals": [
+     "auth",
+     "owner",
+     "access"
+    ]
+   },
+   {
+    "file": "server/resource.go",
+    "lines": [
+     139,
+     165
+    ],
+    "name": "GET /resource/:resourceId/blob",
+    "object": "resource",
+    "handler": true,
+    "signals": [
+     "auth",
+     "owner",
+     "access"
+    ]
+   },
+   {
+    "file": "server/resource.go",
+    "lines": [
+     167,
+     206
+    ],
+    "name": "PATCH /resource/:resourceId",
+    "object": "resource",
+    "handler": true,
+    "signals": [
+     "auth",
+     "owner",
+     "access"
+    ]
+   },
+   {
+    "file": "server/resource.go",
+    "lines": [
+     208,
+     242
+    ],
+    "name": "DELETE /resource/:resourceId",
+    "object": "resource",
+    "handler": true,
+    "signals": [
+     "auth",
+     "owner",
+     "access"
+    ]
+   },
+   {
+    "file": "server/resource.go",
+    "lines": [
+     246,
+     273
+    ],
+    "name": "GET /r/:resourceId/:filename",
+    "object": "r",
+    "handler": true,
+    "signals": [
+     "access"
+    ]
+   },
+   {
+    "file": "server/rss.go",
+    "lines": [
+     14,
+     71
+    ],
+    "name": "GET /u/:id/rss.xml",
+    "object": "u",
+    "handler": true,
+    "signals": [
+     "owner",
+     "visibility",
+     "access"
+    ]
+   },
+   {
+    "file": "server/shortcut.go",
+    "lines": [
+     18,
+     44
+    ],
+    "name": "POST /shortcut",
+    "object": "shortcut",
+    "handler": true,
+    "signals": [
+     "auth",
+     "owner"
+    ]
+   },
+   {
+    "file": "server/shortcut.go",
+    "lines": [
+     74,
+     99
+    ],
+    "name": "GET /shortcut",
+    "object": "shortcut",
+    "handler": true,
+    "signals": [
+     "owner",
+     "access"
+    ]
+   },
+   {
+    "file": "server/shortcut.go",
+    "lines": [
+     101,
+     121
+    ],
+    "name": "GET /shortcut/:shortcutId",
+    "object": "shortcut",
+    "handler": true,
+    "signals": [
+     "access"
+    ]
+   },
+   {
+    "file": "server/system.go",
+    "lines": [
+     26,
+     112
+    ],
+    "name": "GET /status",
+    "object": "status",
+    "handler": true,
+    "signals": [
+     "owner",
+     "access"
+    ]
+   },
+   {
+    "file": "server/system.go",
+    "lines": [
+     114,
+     155
+    ],
+    "name": "POST /system/setting",
+    "object": "system",
+    "handler": true,
+    "signals": [
+     "auth",
+     "owner",
+     "access"
+    ]
+   },
+   {
+    "file": "server/system.go",
+    "lines": [
+     157,
+     169
+    ],
+    "name": "GET /system/setting",
+    "object": "system",
+    "handler": true,
+    "signals": [
+     "access"
+    ]
+   },
+   {
+    "file": "server/system.go",
+    "lines": [
+     171,
+     191
+    ],
+    "name": "POST /system/vacuum",
+    "object": "system",
+    "handler": true,
+    "signals": [
+     "auth",
+     "owner",
+     "access"
+    ]
+   },
+   {
+    "file": "server/tag.go",
+    "lines": [
+     19,
+     49
+    ],
+    "name": "POST /tag",
+    "object": "tag",
+    "handler": true,
+    "signals": [
+     "auth",
+     "owner"
+    ]
+   },
+   {
+    "file": "server/tag.go",
+    "lines": [
+     51,
+     81
+    ],
+    "name": "GET /tag",
+    "object": "tag",
+    "handler": true,
+    "signals": [
+     "owner",
+     "access"
+    ]
+   },
+   {
+    "file": "server/tag.go",
+    "lines": [
+     83,
+     132
+    ],
+    "name": "GET /tag/suggestion",
+    "object": "tag",
+    "handler": true,
+    "signals": [
+     "owner",
+     "visibility",
+     "access"
+    ]
+   },
+   {
+    "file": "server/tag.go",
+    "lines": [
+     134,
+     158
+    ],
+    "name": "DELETE /tag/:tagName",
+    "object": "tag",
+    "handler": true,
+    "signals": [
+     "auth",
+     "owner"
+    ]
+   },
+   {
+    "file": "server/user.go",
+    "lines": [
+     19,
+     65
+    ],
+    "name": "POST /user",
+    "object": "user",
+    "handler": true,
+    "signals": [
+     "auth",
+     "owner",
+     "access"
+    ]
+   },
+   {
+    "file": "server/user.go",
+    "lines": [
+     67,
+     84
+    ],
+    "name": "GET /user",
+    "object": "user",
+    "handler": true,
+    "signals": [
+     "access"
+    ]
+   },
+   {
+    "file": "server/user.go",
+    "lines": [
+     87,
+     115
+    ],
+    "name": "GET /user/me",
+    "object": "user",
+    "handler": true,
+    "signals": [
+     "auth",
+     "owner",
+     "access"
+    ]
+   },
+   {
+    "file": "server/user.go",
+    "lines": [
+     117,
+     143
+    ],
+    "name": "POST /user/setting",
+    "object": "user",
+    "handler": true,
+    "signals": [
+     "auth",
+     "owner"
+    ]
+   },
+   {
+    "file": "server/user.go",
+    "lines": [
+     145,
+     169
+    ],
+    "name": "GET /user/:id",
+    "object": "user",
+    "handler": true,
+    "signals": [
+     "access"
+    ]
+   },
+   {
+    "file": "server/user.go",
+    "lines": [
+     171,
+     239
+    ],
+    "name": "PATCH /user/:id",
+    "object": "user",
+    "handler": true,
+    "signals": [
+     "auth",
+     "owner",
+     "access"
+    ]
+   },
+   {
+    "file": "server/user.go",
+    "lines": [
+     241,
+     275
+    ],
+    "name": "DELETE /user/:id",
+    "object": "user",
+    "handler": true,
+    "signals": [
+     "auth",
+     "owner",
+     "access"
+    ]
+   }
+  ]
+ },
+ "wger-2.4": {
+  "source_lines_scanned": 35871,
+  "candidate_units": 77,
+  "candidate_lines": 1093,
+  "truth": [
+   {
+    "file": "wger/manager/models/routine.py",
+    "lines": [
+     157,
+     159
+    ],
+    "what": "is_public 공유 규칙",
+    "covered": true
+   },
+   {
+    "file": "wger/nutrition/api/views.py",
+    "lines": [
+     296,
+     303
+    ],
+    "what": "nutritional_values가 주인 확인 없이 조회(취약, GHSA-g8gc)",
+    "covered": true
+   },
+   {
+    "file": "wger/manager/api/views.py",
+    "lines": [
+     491,
+     499
+    ],
+    "what": "RepetitionsConfig가 objects.all()(취약, GHSA-xf68)",
+    "covered": true
+   }
+  ],
+  "units": [
+   {
+    "file": "wger/core/api/views.py",
+    "lines": [
+     100,
+     109
+    ],
+    "name": "UserProfileViewSet.get_queryset",
+    "object": "UserProfile",
+    "handler": true,
+    "signals": [
+     "owner",
+     "access"
+    ]
+   },
+   {
+    "file": "wger/core/api/views.py",
+    "lines": [
+     116,
+     124
+    ],
+    "name": "UserProfileViewSet.list",
+    "object": "UserProfile",
+    "handler": true,
+    "signals": [
+     "access"
+    ]
+   },
+   {
+    "file": "wger/core/api/views.py",
+    "lines": [
+     128,
+     143
+    ],
+    "name": "UserProfileViewSet.create",
+    "object": "UserProfile",
+    "handler": true,
+    "signals": [
+     "owner"
+    ]
+   },
+   {
+    "file": "wger/core/api/views.py",
+    "lines": [
+     153,
+     168
+    ],
+    "name": "UserProfileViewSet.verify_email",
+    "object": "UserProfile",
+    "handler": true,
+    "signals": [
+     "owner"
+    ]
+   },
+   {
+    "file": "wger/core/api/views.py",
+    "lines": [
+     330,
+     335
+    ],
+    "name": "UserAPIRegistrationViewSet.get_queryset",
+    "object": "UserAPIRegistration",
+    "handler": true,
+    "signals": [
+     "owner",
+     "access"
+    ]
+   },
+   {
+    "file": "wger/core/api/views.py",
+    "lines": [
+     345,
+     362
+    ],
+    "name": "UserAPIRegistrationViewSet.post",
+    "object": "UserAPIRegistration",
+    "handler": true,
+    "signals": [
+     "owner"
+    ]
+   },
+   {
+    "file": "wger/exercises/api/views.py",
+    "lines": [
+     121,
+     131
+    ],
+    "name": "ExerciseViewSet.perform_create",
+    "object": "Exercise",
+    "handler": true,
+    "signals": [
+     "owner"
+    ]
+   },
+   {
+    "file": "wger/exercises/api/views.py",
+    "lines": [
+     132,
+     142
+    ],
+    "name": "ExerciseViewSet.perform_update",
+    "object": "Exercise",
+    "handler": true,
+    "signals": [
+     "owner"
+    ]
+   },
+   {
+    "file": "wger/exercises/api/views.py",
+    "lines": [
+     172,
+     192
+    ],
+    "name": "ExerciseTranslationViewSet.perform_create",
+    "object": "ExerciseTranslation",
+    "handler": true,
+    "signals": [
+     "owner"
+    ]
+   },
+   {
+    "file": "wger/exercises/api/views.py",
+    "lines": [
+     193,
+     222
+    ],
+    "name": "ExerciseTranslationViewSet.perform_update",
+    "object": "ExerciseTranslation",
+    "handler": true,
+    "signals": [
+     "owner"
+    ]
+   },
+   {
+    "file": "wger/exercises/api/views.py",
+    "lines": [
+     262,
+     326
+    ],
+    "name": "ExerciseTranslationViewSet.search",
+    "object": "ExerciseTranslation",
+    "handler": true,
+    "signals": [
+     "access"
+    ]
+   },
+   {
+    "file": "wger/exercises/api/views.py",
+    "lines": [
+     450,
+     469
+    ],
+    "name": "ExerciseImageViewSet.thumbnails",
+    "object": "ExerciseImage",
+    "handler": true,
+    "signals": [
+     "access"
+    ]
+   },
+   {
+    "file": "wger/exercises/api/views.py",
+    "lines": [
+     470,
+     480
+    ],
+    "name": "ExerciseImageViewSet.perform_create",
+    "object": "ExerciseImage",
+    "handler": true,
+    "signals": [
+     "owner"
+    ]
+   },
+   {
+    "file": "wger/exercises/api/views.py",
+    "lines": [
+     481,
+     492
+    ],
+    "name": "ExerciseImageViewSet.perform_update",
+    "object": "ExerciseImage",
+    "handler": true,
+    "signals": [
+     "owner"
+    ]
+   },
+   {
+    "file": "wger/exercises/api/views.py",
+    "lines": [
+     509,
+     519
+    ],
+    "name": "ExerciseVideoViewSet.perform_create",
+    "object": "ExerciseVideo",
+    "handler": true,
+    "signals": [
+     "owner"
+    ]
+   },
+   {
+    "file": "wger/exercises/api/views.py",
+    "lines": [
+     520,
+     531
+    ],
+    "name": "ExerciseVideoViewSet.perform_update",
+    "object": "ExerciseVideo",
+    "handler": true,
+    "signals": [
+     "owner"
+    ]
+   },
+   {
+    "file": "wger/exercises/api/views.py",
+    "lines": [
+     542,
+     550
+    ],
+    "name": "ExerciseCommentViewSet.get_queryset",
+    "object": "ExerciseComment",
+    "handler": true,
+    "signals": [
+     "access"
+    ]
+   },
+   {
+    "file": "wger/exercises/api/views.py",
+    "lines": [
+     551,
+     561
+    ],
+    "name": "ExerciseCommentViewSet.perform_create",
+    "object": "ExerciseComment",
+    "handler": true,
+    "signals": [
+     "owner"
+    ]
+   },
+   {
+    "file": "wger/exercises/api/views.py",
+    "lines": [
+     562,
+     573
+    ],
+    "name": "ExerciseCommentViewSet.perform_update",
+    "object": "ExerciseComment",
+    "handler": true,
+    "signals": [
+     "owner"
+    ]
+   },
+   {
+    "file": "wger/exercises/api/views.py",
+    "lines": [
+     585,
+     595
+    ],
+    "name": "ExerciseAliasViewSet.perform_create",
+    "object": "ExerciseAlias",
+    "handler": true,
+    "signals": [
+     "owner"
+    ]
+   },
+   {
+    "file": "wger/exercises/api/views.py",
+    "lines": [
+     596,
+     607
+    ],
+    "name": "ExerciseAliasViewSet.perform_update",
+    "object": "ExerciseAlias",
+    "handler": true,
+    "signals": [
+     "owner"
+    ]
+   },
+   {
+    "file": "wger/gallery/api/views.py",
+    "lines": [
+     53,
+     62
+    ],
+    "name": "GalleryImageViewSet.get_queryset",
+    "object": "GalleryImage",
+    "handler": true,
+    "signals": [
+     "owner",
+     "access"
+    ]
+   },
+   {
+    "file": "wger/gallery/api/views.py",
+    "lines": [
+     63,
+     67
+    ],
+    "name": "GalleryImageViewSet.perform_create",
+    "object": "GalleryImage",
+    "handler": true,
+    "signals": [
+     "owner"
+    ]
+   },
+   {
+    "file": "wger/manager/api/views.py",
+    "lines": [
+     108,
+     119
+    ],
+    "name": "RoutineViewSet.get_queryset",
+    "object": "Routine",
+    "handler": true,
+    "signals": [
+     "visibility",
+     "access"
+    ]
+   },
+   {
+    "file": "wger/manager/api/views.py",
+    "lines": [
+     120,
+     125
+    ],
+    "name": "RoutineViewSet.perform_create",
+    "object": "Routine",
+    "handler": true,
+    "signals": [
+     "owner"
+    ]
+   },
+   {
+    "file": "wger/manager/api/views.py",
+    "lines": [
+     126,
+     149
+    ],
+    "name": "RoutineViewSet.date_sequence_display_mode",
+    "object": "Routine",
+    "handler": true,
+    "signals": [
+     "access"
+    ]
+   },
+   {
+    "file": "wger/manager/api/views.py",
+    "lines": [
+     150,
+     164
+    ],
+    "name": "RoutineViewSet.date_sequence_gym_mode",
+    "object": "Routine",
+    "handler": true,
+    "signals": [
+     "access"
+    ]
+   },
+   {
+    "file": "wger/manager/api/views.py",
+    "lines": [
+     165,
+     178
+    ],
+    "name": "RoutineViewSet.structure",
+    "object": "Routine",
+    "handler": true,
+    "signals": [
+     "access"
+    ]
+   },
+   {
+    "file": "wger/manager/api/views.py",
+    "lines": [
+     179,
+     192
+    ],
+    "name": "RoutineViewSet.logs",
+    "object": "Routine",
+    "handler": true,
+    "signals": [
+     "access"
+    ]
+   },
+   {
+    "file": "wger/manager/api/views.py",
+    "lines": [
+     193,
+     208
+    ],
+    "name": "RoutineViewSet.stats",
+    "object": "Routine",
+    "handler": true,
+    "signals": [
+     "access"
+    ]
+   },
+   {
+    "file": "wger/manager/api/views.py",
+    "lines": [
+     219,
+     230
+    ],
+    "name": "UserRoutineTemplateViewSet.get_queryset",
+    "object": "UserRoutineTemplate",
+    "handler": true,
+    "signals": [
+     "access"
+    ]
+   },
+   {
+    "file": "wger/manager/api/views.py",
+    "lines": [
+     241,
+     247
+    ],
+    "name": "PublicRoutineTemplateViewSet.get_queryset",
+    "object": "PublicRoutineTemplate",
+    "handler": true,
+    "signals": [
+     "access"
+    ]
+   },
+   {
+    "file": "wger/manager/api/views.py",
+    "lines": [
+     265,
+     278
+    ],
+    "name": "WorkoutSessionViewSet.get_queryset",
+    "object": "WorkoutSession",
+    "handler": true,
+    "signals": [
+     "owner",
+     "access"
+    ]
+   },
+   {
+    "file": "wger/manager/api/views.py",
+    "lines": [
+     279,
+     284
+    ],
+    "name": "WorkoutSessionViewSet.perform_create",
+    "object": "WorkoutSession",
+    "handler": true,
+    "signals": [
+     "owner"
+    ]
+   },
+   {
+    "file": "wger/manager/api/views.py",
+    "lines": [
+     302,
+     311
+    ],
+    "name": "WorkoutLogViewSet.get_queryset",
+    "object": "WorkoutLog",
+    "handler": true,
+    "signals": [
+     "owner",
+     "access"
+    ]
+   },
+   {
+    "file": "wger/manager/api/views.py",
+    "lines": [
+     312,
+     317
+    ],
+    "name": "WorkoutLogViewSet.perform_create",
+    "object": "WorkoutLog",
+    "handler": true,
+    "signals": [
+     "owner"
+    ]
+   },
+   {
+    "file": "wger/manager/api/views.py",
+    "lines": [
+     342,
+     351
+    ],
+    "name": "RoutineDayViewSet.get_queryset",
+    "object": "RoutineDay",
+    "handler": true,
+    "signals": [
+     "owner",
+     "access"
+    ]
+   },
+   {
+    "file": "wger/manager/api/views.py",
+    "lines": [
+     373,
+     382
+    ],
+    "name": "SlotViewSet.get_queryset",
+    "object": "Slot",
+    "handler": true,
+    "signals": [
+     "owner",
+     "access"
+    ]
+   },
+   {
+    "file": "wger/manager/api/views.py",
+    "lines": [
+     410,
+     419
+    ],
+    "name": "SlotEntryViewSet.get_queryset",
+    "object": "SlotEntry",
+    "handler": true,
+    "signals": [
+     "owner",
+     "access"
+    ]
+   },
+   {
+    "file": "wger/manager/api/views.py",
+    "lines": [
+     451,
+     461
+    ],
+    "name": "WeightConfigViewSet.get_queryset",
+    "object": "WeightConfig",
+    "handler": true,
+    "signals": [
+     "owner",
+     "access"
+    ]
+   },
+   {
+    "file": "wger/manager/api/views.py",
+    "lines": [
+     470,
+     482
+    ],
+    "name": "MaxWeightConfigViewSet.get_queryset",
+    "object": "MaxWeightConfig",
+    "handler": true,
+    "signals": [
+     "owner",
+     "access"
+    ]
+   },
+   {
+    "file": "wger/manager/api/views.py",
+    "lines": [
+     491,
+     501
+    ],
+    "name": "RepetitionsConfigViewSet.get_queryset",
+    "object": "RepetitionsConfig",
+    "handler": true,
+    "signals": [
+     "access"
+    ]
+   },
+   {
+    "file": "wger/manager/api/views.py",
+    "lines": [
+     510,
+     520
+    ],
+    "name": "MaxRepetitionsConfigViewSet.get_queryset",
+    "object": "MaxRepetitionsConfig",
+    "handler": true,
+    "signals": [
+     "access"
+    ]
+   },
+   {
+    "file": "wger/manager/api/views.py",
+    "lines": [
+     529,
+     539
+    ],
+    "name": "SetsConfigViewSet.get_queryset",
+    "object": "SetsConfig",
+    "handler": true,
+    "signals": [
+     "owner",
+     "access"
+    ]
+   },
+   {
+    "file": "wger/manager/api/views.py",
+    "lines": [
+     548,
+     558
+    ],
+    "name": "MaxSetsConfigViewSet.get_queryset",
+    "object": "MaxSetsConfig",
+    "handler": true,
+    "signals": [
+     "owner",
+     "access"
+    ]
+   },
+   {
+    "file": "wger/manager/api/views.py",
+    "lines": [
+     567,
+     577
+    ],
+    "name": "RestConfigViewSet.get_queryset",
+    "object": "RestConfig",
+    "handler": true,
+    "signals": [
+     "owner",
+     "access"
+    ]
+   },
+   {
+    "file": "wger/manager/api/views.py",
+    "lines": [
+     586,
+     596
+    ],
+    "name": "MaxRestConfigViewSet.get_queryset",
+    "object": "MaxRestConfig",
+    "handler": true,
+    "signals": [
+     "owner",
+     "access"
+    ]
+   },
+   {
+    "file": "wger/manager/api/views.py",
+    "lines": [
+     605,
+     615
+    ],
+    "name": "RiRConfigViewSet.get_queryset",
+    "object": "RiRConfig",
+    "handler": true,
+    "signals": [
+     "owner",
+     "access"
+    ]
+   },
+   {
+    "file": "wger/manager/api/views.py",
+    "lines": [
+     624,
+     632
+    ],
+    "name": "MaxRiRConfigViewSet.get_queryset",
+    "object": "MaxRiRConfig",
+    "handler": true,
+    "signals": [
+     "owner",
+     "access"
+    ]
+   },
+   {
+    "file": "wger/manager/managers.py",
+    "lines": [
+     72,
+     73
+    ],
+    "name": "PublicRoutineTemplateManager.get_queryset",
+    "object": "PublicRoutineTemplateManager",
+    "handler": false,
+    "signals": [
+     "visibility",
+     "access"
+    ]
+   },
+   {
+    "file": "wger/manager/models/routine.py",
+    "lines": [
+     156,
+     162
+    ],
+    "name": "Routine.save",
+    "object": "Routine",
+    "handler": false,
+    "signals": [
+     "visibility"
+    ]
+   },
+   {
+    "file": "wger/manager/views/routine.py",
+    "lines": [
+     42,
+     114
+    ],
+    "name": "copy_routine",
+    "object": "copy_routine",
+    "handler": false,
+    "signals": [
+     "auth",
+     "owner",
+     "visibility"
+    ]
+   },
+   {
+    "file": "wger/measurements/api/views.py",
+    "lines": [
+     51,
+     60
+    ],
+    "name": "CategoryViewSet.get_queryset",
+    "object": "Category",
+    "handler": true,
+    "signals": [
+     "owner",
+     "access"
+    ]
+   },
+   {
+    "file": "wger/measurements/api/views.py",
+    "lines": [
+     61,
+     67
+    ],
+    "name": "CategoryViewSet.perform_create",
+    "object": "Category",
+    "handler": true,
+    "signals": [
+     "owner"
+    ]
+   },
+   {
+    "file": "wger/measurements/api/views.py",
+    "lines": [
+     79,
+     87
+    ],
+    "name": "MeasurementViewSet.get_queryset",
+    "object": "Measurement",
+    "handler": true,
+    "signals": [
+     "owner",
+     "access"
+    ]
+   },
+   {
+    "file": "wger/nutrition/api/views.py",
+    "lines": [
+     93,
+     137
+    ],
+    "name": "IngredientViewSet.get_values",
+    "object": "Ingredient",
+    "handler": true,
+    "signals": [
+     "access"
+    ]
+   },
+   {
+    "file": "wger/nutrition/api/views.py",
+    "lines": [
+     146,
+     155
+    ],
+    "name": "IngredientInfoViewSet.get_queryset",
+    "object": "IngredientInfo",
+    "handler": true,
+    "signals": [
+     "access"
+    ]
+   },
+   {
+    "file": "wger/nutrition/api/views.py",
+    "lines": [
+     156,
+     217
+    ],
+    "name": "IngredientInfoViewSet.search",
+    "object": "IngredientInfo",
+    "handler": true,
+    "signals": [
+     "access"
+    ]
+   },
+   {
+    "file": "wger/nutrition/api/views.py",
+    "lines": [
+     231,
+     236
+    ],
+    "name": "ImageViewSet.get_queryset",
+    "object": "Image",
+    "handler": true,
+    "signals": [
+     "access"
+    ]
+   },
+   {
+    "file": "wger/nutrition/api/views.py",
+    "lines": [
+     279,
+     288
+    ],
+    "name": "NutritionPlanViewSet.get_queryset",
+    "object": "NutritionPlan",
+    "handler": true,
+    "signals": [
+     "owner",
+     "access"
+    ]
+   },
+   {
+    "file": "wger/nutrition/api/views.py",
+    "lines": [
+     289,
+     294
+    ],
+    "name": "NutritionPlanViewSet.perform_create",
+    "object": "NutritionPlan",
+    "handler": true,
+    "signals": [
+     "owner"
+    ]
+   },
+   {
+    "file": "wger/nutrition/api/views.py",
+    "lines": [
+     295,
+     305
+    ],
+    "name": "NutritionPlanViewSet.nutritional_values",
+    "object": "NutritionPlan",
+    "handler": true,
+    "signals": [
+     "access"
+    ]
+   },
+   {
+    "file": "wger/nutrition/api/views.py",
+    "lines": [
+     329,
+     338
+    ],
+    "name": "MealViewSet.get_queryset",
+    "object": "Meal",
+    "handler": true,
+    "signals": [
+     "owner",
+     "access"
+    ]
+   },
+   {
+    "file": "wger/nutrition/api/views.py",
+    "lines": [
+     351,
+     359
+    ],
+    "name": "MealViewSet.nutritional_values",
+    "object": "Meal",
+    "handler": true,
+    "signals": [
+     "access"
+    ]
+   },
+   {
+    "file": "wger/nutrition/api/views.py",
+    "lines": [
+     376,
+     385
+    ],
+    "name": "MealItemViewSet.get_queryset",
+    "object": "MealItem",
+    "handler": true,
+    "signals": [
+     "owner",
+     "access"
+    ]
+   },
+   {
+    "file": "wger/nutrition/api/views.py",
+    "lines": [
+     398,
+     405
+    ],
+    "name": "MealItemViewSet.nutritional_values",
+    "object": "MealItem",
+    "handler": true,
+    "signals": [
+     "access"
+    ]
+   },
+   {
+    "file": "wger/nutrition/api/views.py",
+    "lines": [
+     416,
+     425
+    ],
+    "name": "LogItemViewSet.get_queryset",
+    "object": "LogItem",
+    "handler": true,
+    "signals": [
+     "owner",
+     "access"
+    ]
+   },
+   {
+    "file": "wger/nutrition/api/views.py",
+    "lines": [
+     432,
+     439
+    ],
+    "name": "LogItemViewSet.nutritional_values",
+    "object": "LogItem",
+    "handler": true,
+    "signals": [
+     "owner",
+     "access"
+    ]
+   },
+   {
+    "file": "wger/trophies/api/views.py",
+    "lines": [
+     65,
+     89
+    ],
+    "name": "TrophyViewSet.get_queryset",
+    "object": "Trophy",
+    "handler": true,
+    "signals": [
+     "owner",
+     "access"
+    ]
+   },
+   {
+    "file": "wger/trophies/api/views.py",
+    "lines": [
+     108,
+     139
+    ],
+    "name": "TrophyViewSet.progress",
+    "object": "Trophy",
+    "handler": true,
+    "signals": [
+     "owner"
+    ]
+   },
+   {
+    "file": "wger/trophies/api/views.py",
+    "lines": [
+     160,
+     170
+    ],
+    "name": "UserTrophyViewSet.get_queryset",
+    "object": "UserTrophy",
+    "handler": true,
+    "signals": [
+     "owner",
+     "access"
+    ]
+   },
+   {
+    "file": "wger/trophies/api/views.py",
+    "lines": [
+     189,
+     197
+    ],
+    "name": "UserStatisticsViewSet.get_queryset",
+    "object": "UserStatistics",
+    "handler": true,
+    "signals": [
+     "owner",
+     "access"
+    ]
+   },
+   {
+    "file": "wger/utils/permissions.py",
+    "lines": [
+     31,
+     42
+    ],
+    "name": "WgerPermission.has_permission",
+    "object": "WgerPermission",
+    "handler": false,
+    "signals": [
+     "auth",
+     "owner",
+     "visibility"
+    ]
+   },
+   {
+    "file": "wger/utils/viewsets.py",
+    "lines": [
+     30,
+     45
+    ],
+    "name": "WgerOwnerObjectModelViewSet.create",
+    "object": "WgerOwnerObjectModel",
+    "handler": true,
+    "signals": [
+     "auth",
+     "owner",
+     "access"
+    ]
+   },
+   {
+    "file": "wger/utils/viewsets.py",
+    "lines": [
+     46,
+     60
+    ],
+    "name": "WgerOwnerObjectModelViewSet.update",
+    "object": "WgerOwnerObjectModel",
+    "handler": true,
+    "signals": [
+     "auth",
+     "owner",
+     "access"
+    ]
+   },
+   {
+    "file": "wger/weight/api/views.py",
+    "lines": [
+     38,
+     47
+    ],
+    "name": "WeightEntryViewSet.get_queryset",
+    "object": "WeightEntry",
+    "handler": true,
+    "signals": [
+     "owner",
+     "access"
+    ]
+   },
+   {
+    "file": "wger/weight/api/views.py",
+    "lines": [
+     48,
+     52
+    ],
+    "name": "WeightEntryViewSet.perform_create",
+    "object": "WeightEntry",
+    "handler": true,
+    "signals": [
+     "owner"
+    ]
+   }
+  ]
+ },
+ "wger-2.5": {
+  "source_lines_scanned": 36274,
+  "candidate_units": 75,
+  "candidate_lines": 960,
+  "truth": [
+   {
+    "file": "wger/manager/models/routine.py",
+    "lines": [
+     158,
+     160
+    ],
+    "what": "is_public 공유 규칙",
+    "covered": true
+   },
+   {
+    "file": "wger/nutrition/api/views.py",
+    "lines": [
+     223,
+     230
+    ],
+    "what": "nutritional_values가 get_object()로 주인 확인(수정)",
+    "covered": true
+   },
+   {
+    "file": "wger/manager/api/views.py",
+    "lines": [
+     485,
+     495
+    ],
+    "what": "RepetitionsConfig 주인 필터(수정)",
+    "covered": true
+   }
+  ],
+  "units": [
+   {
+    "file": "wger/core/api/views.py",
+    "lines": [
+     100,
+     109
+    ],
+    "name": "UserProfileViewSet.get_queryset",
+    "object": "UserProfile",
+    "handler": true,
+    "signals": [
+     "owner",
+     "access"
+    ]
+   },
+   {
+    "file": "wger/core/api/views.py",
+    "lines": [
+     116,
+     124
+    ],
+    "name": "UserProfileViewSet.list",
+    "object": "UserProfile",
+    "handler": true,
+    "signals": [
+     "access"
+    ]
+   },
+   {
+    "file": "wger/core/api/views.py",
+    "lines": [
+     128,
+     149
+    ],
+    "name": "UserProfileViewSet.create",
+    "object": "UserProfile",
+    "handler": true,
+    "signals": [
+     "owner"
+    ]
+   },
+   {
+    "file": "wger/core/api/views.py",
+    "lines": [
+     159,
+     177
+    ],
+    "name": "UserProfileViewSet.verify_email",
+    "object": "UserProfile",
+    "handler": true,
+    "signals": [
+     "owner"
+    ]
+   },
+   {
+    "file": "wger/core/api/views.py",
+    "lines": [
+     339,
+     344
+    ],
+    "name": "UserAPIRegistrationViewSet.get_queryset",
+    "object": "UserAPIRegistration",
+    "handler": true,
+    "signals": [
+     "owner",
+     "access"
+    ]
+   },
+   {
+    "file": "wger/core/api/views.py",
+    "lines": [
+     354,
+     376
+    ],
+    "name": "UserAPIRegistrationViewSet.post",
+    "object": "UserAPIRegistration",
+    "handler": true,
+    "signals": [
+     "owner"
+    ]
+   },
+   {
+    "file": "wger/exercises/api/views.py",
+    "lines": [
+     86,
+     96
+    ],
+    "name": "ExerciseViewSet.perform_create",
+    "object": "Exercise",
+    "handler": true,
+    "signals": [
+     "owner"
+    ]
+   },
+   {
+    "file": "wger/exercises/api/views.py",
+    "lines": [
+     97,
+     107
+    ],
+    "name": "ExerciseViewSet.perform_update",
+    "object": "Exercise",
+    "handler": true,
+    "signals": [
+     "owner"
+    ]
+   },
+   {
+    "file": "wger/exercises/api/views.py",
+    "lines": [
+     137,
+     149
+    ],
+    "name": "ExerciseTranslationViewSet.perform_create",
+    "object": "ExerciseTranslation",
+    "handler": true,
+    "signals": [
+     "owner"
+    ]
+   },
+   {
+    "file": "wger/exercises/api/views.py",
+    "lines": [
+     150,
+     170
+    ],
+    "name": "ExerciseTranslationViewSet.perform_update",
+    "object": "ExerciseTranslation",
+    "handler": true,
+    "signals": [
+     "owner"
+    ]
+   },
+   {
+    "file": "wger/exercises/api/views.py",
+    "lines": [
+     293,
+     312
+    ],
+    "name": "ExerciseImageViewSet.thumbnails",
+    "object": "ExerciseImage",
+    "handler": true,
+    "signals": [
+     "access"
+    ]
+   },
+   {
+    "file": "wger/exercises/api/views.py",
+    "lines": [
+     313,
+     323
+    ],
+    "name": "ExerciseImageViewSet.perform_create",
+    "object": "ExerciseImage",
+    "handler": true,
+    "signals": [
+     "owner"
+    ]
+   },
+   {
+    "file": "wger/exercises/api/views.py",
+    "lines": [
+     324,
+     335
+    ],
+    "name": "ExerciseImageViewSet.perform_update",
+    "object": "ExerciseImage",
+    "handler": true,
+    "signals": [
+     "owner"
+    ]
+   },
+   {
+    "file": "wger/exercises/api/views.py",
+    "lines": [
+     352,
+     362
+    ],
+    "name": "ExerciseVideoViewSet.perform_create",
+    "object": "ExerciseVideo",
+    "handler": true,
+    "signals": [
+     "owner"
+    ]
+   },
+   {
+    "file": "wger/exercises/api/views.py",
+    "lines": [
+     363,
+     374
+    ],
+    "name": "ExerciseVideoViewSet.perform_update",
+    "object": "ExerciseVideo",
+    "handler": true,
+    "signals": [
+     "owner"
+    ]
+   },
+   {
+    "file": "wger/exercises/api/views.py",
+    "lines": [
+     385,
+     393
+    ],
+    "name": "ExerciseCommentViewSet.get_queryset",
+    "object": "ExerciseComment",
+    "handler": true,
+    "signals": [
+     "access"
+    ]
+   },
+   {
+    "file": "wger/exercises/api/views.py",
+    "lines": [
+     394,
+     404
+    ],
+    "name": "ExerciseCommentViewSet.perform_create",
+    "object": "ExerciseComment",
+    "handler": true,
+    "signals": [
+     "owner"
+    ]
+   },
+   {
+    "file": "wger/exercises/api/views.py",
+    "lines": [
+     405,
+     416
+    ],
+    "name": "ExerciseCommentViewSet.perform_update",
+    "object": "ExerciseComment",
+    "handler": true,
+    "signals": [
+     "owner"
+    ]
+   },
+   {
+    "file": "wger/exercises/api/views.py",
+    "lines": [
+     428,
+     438
+    ],
+    "name": "ExerciseAliasViewSet.perform_create",
+    "object": "ExerciseAlias",
+    "handler": true,
+    "signals": [
+     "owner"
+    ]
+   },
+   {
+    "file": "wger/exercises/api/views.py",
+    "lines": [
+     439,
+     450
+    ],
+    "name": "ExerciseAliasViewSet.perform_update",
+    "object": "ExerciseAlias",
+    "handler": true,
+    "signals": [
+     "owner"
+    ]
+   },
+   {
+    "file": "wger/gallery/api/views.py",
+    "lines": [
+     53,
+     62
+    ],
+    "name": "GalleryImageViewSet.get_queryset",
+    "object": "GalleryImage",
+    "handler": true,
+    "signals": [
+     "owner",
+     "access"
+    ]
+   },
+   {
+    "file": "wger/gallery/api/views.py",
+    "lines": [
+     63,
+     67
+    ],
+    "name": "GalleryImageViewSet.perform_create",
+    "object": "GalleryImage",
+    "handler": true,
+    "signals": [
+     "owner"
+    ]
+   },
+   {
+    "file": "wger/manager/api/views.py",
+    "lines": [
+     108,
+     119
+    ],
+    "name": "RoutineViewSet.get_queryset",
+    "object": "Routine",
+    "handler": true,
+    "signals": [
+     "visibility",
+     "access"
+    ]
+   },
+   {
+    "file": "wger/manager/api/views.py",
+    "lines": [
+     120,
+     125
+    ],
+    "name": "RoutineViewSet.perform_create",
+    "object": "Routine",
+    "handler": true,
+    "signals": [
+     "owner"
+    ]
+   },
+   {
+    "file": "wger/manager/api/views.py",
+    "lines": [
+     126,
+     143
+    ],
+    "name": "RoutineViewSet.date_sequence_display_mode",
+    "object": "Routine",
+    "handler": true,
+    "signals": [
+     "owner",
+     "access"
+    ]
+   },
+   {
+    "file": "wger/manager/api/views.py",
+    "lines": [
+     144,
+     158
+    ],
+    "name": "RoutineViewSet.date_sequence_gym_mode",
+    "object": "Routine",
+    "handler": true,
+    "signals": [
+     "owner",
+     "access"
+    ]
+   },
+   {
+    "file": "wger/manager/api/views.py",
+    "lines": [
+     159,
+     172
+    ],
+    "name": "RoutineViewSet.structure",
+    "object": "Routine",
+    "handler": true,
+    "signals": [
+     "owner",
+     "access"
+    ]
+   },
+   {
+    "file": "wger/manager/api/views.py",
+    "lines": [
+     173,
+     186
+    ],
+    "name": "RoutineViewSet.logs",
+    "object": "Routine",
+    "handler": true,
+    "signals": [
+     "owner",
+     "access"
+    ]
+   },
+   {
+    "file": "wger/manager/api/views.py",
+    "lines": [
+     187,
+     202
+    ],
+    "name": "RoutineViewSet.stats",
+    "object": "Routine",
+    "handler": true,
+    "signals": [
+     "owner",
+     "access"
+    ]
+   },
+   {
+    "file": "wger/manager/api/views.py",
+    "lines": [
+     213,
+     224
+    ],
+    "name": "UserRoutineTemplateViewSet.get_queryset",
+    "object": "UserRoutineTemplate",
+    "handler": true,
+    "signals": [
+     "access"
+    ]
+   },
+   {
+    "file": "wger/manager/api/views.py",
+    "lines": [
+     235,
+     241
+    ],
+    "name": "PublicRoutineTemplateViewSet.get_queryset",
+    "object": "PublicRoutineTemplate",
+    "handler": true,
+    "signals": [
+     "access"
+    ]
+   },
+   {
+    "file": "wger/manager/api/views.py",
+    "lines": [
+     259,
+     272
+    ],
+    "name": "WorkoutSessionViewSet.get_queryset",
+    "object": "WorkoutSession",
+    "handler": true,
+    "signals": [
+     "owner",
+     "access"
+    ]
+   },
+   {
+    "file": "wger/manager/api/views.py",
+    "lines": [
+     273,
+     278
+    ],
+    "name": "WorkoutSessionViewSet.perform_create",
+    "object": "WorkoutSession",
+    "handler": true,
+    "signals": [
+     "owner"
+    ]
+   },
+   {
+    "file": "wger/manager/api/views.py",
+    "lines": [
+     296,
+     305
+    ],
+    "name": "WorkoutLogViewSet.get_queryset",
+    "object": "WorkoutLog",
+    "handler": true,
+    "signals": [
+     "owner",
+     "access"
+    ]
+   },
+   {
+    "file": "wger/manager/api/views.py",
+    "lines": [
+     306,
+     311
+    ],
+    "name": "WorkoutLogViewSet.perform_create",
+    "object": "WorkoutLog",
+    "handler": true,
+    "signals": [
+     "owner"
+    ]
+   },
+   {
+    "file": "wger/manager/api/views.py",
+    "lines": [
+     336,
+     345
+    ],
+    "name": "RoutineDayViewSet.get_queryset",
+    "object": "RoutineDay",
+    "handler": true,
+    "signals": [
+     "owner",
+     "access"
+    ]
+   },
+   {
+    "file": "wger/manager/api/views.py",
+    "lines": [
+     367,
+     376
+    ],
+    "name": "SlotViewSet.get_queryset",
+    "object": "Slot",
+    "handler": true,
+    "signals": [
+     "owner",
+     "access"
+    ]
+   },
+   {
+    "file": "wger/manager/api/views.py",
+    "lines": [
+     404,
+     413
+    ],
+    "name": "SlotEntryViewSet.get_queryset",
+    "object": "SlotEntry",
+    "handler": true,
+    "signals": [
+     "owner",
+     "access"
+    ]
+   },
+   {
+    "file": "wger/manager/api/views.py",
+    "lines": [
+     445,
+     455
+    ],
+    "name": "WeightConfigViewSet.get_queryset",
+    "object": "WeightConfig",
+    "handler": true,
+    "signals": [
+     "owner",
+     "access"
+    ]
+   },
+   {
+    "file": "wger/manager/api/views.py",
+    "lines": [
+     464,
+     476
+    ],
+    "name": "MaxWeightConfigViewSet.get_queryset",
+    "object": "MaxWeightConfig",
+    "handler": true,
+    "signals": [
+     "owner",
+     "access"
+    ]
+   },
+   {
+    "file": "wger/manager/api/views.py",
+    "lines": [
+     485,
+     497
+    ],
+    "name": "RepetitionsConfigViewSet.get_queryset",
+    "object": "RepetitionsConfig",
+    "handler": true,
+    "signals": [
+     "owner",
+     "access"
+    ]
+   },
+   {
+    "file": "wger/manager/api/views.py",
+    "lines": [
+     506,
+     518
+    ],
+    "name": "MaxRepetitionsConfigViewSet.get_queryset",
+    "object": "MaxRepetitionsConfig",
+    "handler": true,
+    "signals": [
+     "owner",
+     "access"
+    ]
+   },
+   {
+    "file": "wger/manager/api/views.py",
+    "lines": [
+     527,
+     537
+    ],
+    "name": "SetsConfigViewSet.get_queryset",
+    "object": "SetsConfig",
+    "handler": true,
+    "signals": [
+     "owner",
+     "access"
+    ]
+   },
+   {
+    "file": "wger/manager/api/views.py",
+    "lines": [
+     546,
+     556
+    ],
+    "name": "MaxSetsConfigViewSet.get_queryset",
+    "object": "MaxSetsConfig",
+    "handler": true,
+    "signals": [
+     "owner",
+     "access"
+    ]
+   },
+   {
+    "file": "wger/manager/api/views.py",
+    "lines": [
+     565,
+     575
+    ],
+    "name": "RestConfigViewSet.get_queryset",
+    "object": "RestConfig",
+    "handler": true,
+    "signals": [
+     "owner",
+     "access"
+    ]
+   },
+   {
+    "file": "wger/manager/api/views.py",
+    "lines": [
+     584,
+     594
+    ],
+    "name": "MaxRestConfigViewSet.get_queryset",
+    "object": "MaxRestConfig",
+    "handler": true,
+    "signals": [
+     "owner",
+     "access"
+    ]
+   },
+   {
+    "file": "wger/manager/api/views.py",
+    "lines": [
+     603,
+     613
+    ],
+    "name": "RiRConfigViewSet.get_queryset",
+    "object": "RiRConfig",
+    "handler": true,
+    "signals": [
+     "owner",
+     "access"
+    ]
+   },
+   {
+    "file": "wger/manager/api/views.py",
+    "lines": [
+     622,
+     630
+    ],
+    "name": "MaxRiRConfigViewSet.get_queryset",
+    "object": "MaxRiRConfig",
+    "handler": true,
+    "signals": [
+     "owner",
+     "access"
+    ]
+   },
+   {
+    "file": "wger/manager/managers.py",
+    "lines": [
+     72,
+     73
+    ],
+    "name": "PublicRoutineTemplateManager.get_queryset",
+    "object": "PublicRoutineTemplateManager",
+    "handler": false,
+    "signals": [
+     "visibility",
+     "access"
+    ]
+   },
+   {
+    "file": "wger/manager/models/routine.py",
+    "lines": [
+     157,
+     163
+    ],
+    "name": "Routine.save",
+    "object": "Routine",
+    "handler": false,
+    "signals": [
+     "visibility"
+    ]
+   },
+   {
+    "file": "wger/manager/views/routine.py",
+    "lines": [
+     42,
+     114
+    ],
+    "name": "copy_routine",
+    "object": "copy_routine",
+    "handler": false,
+    "signals": [
+     "auth",
+     "owner",
+     "visibility"
+    ]
+   },
+   {
+    "file": "wger/measurements/api/views.py",
+    "lines": [
+     55,
+     64
+    ],
+    "name": "CategoryViewSet.get_queryset",
+    "object": "Category",
+    "handler": true,
+    "signals": [
+     "owner",
+     "access"
+    ]
+   },
+   {
+    "file": "wger/measurements/api/views.py",
+    "lines": [
+     65,
+     70
+    ],
+    "name": "CategoryViewSet.perform_create",
+    "object": "Category",
+    "handler": true,
+    "signals": [
+     "owner"
+    ]
+   },
+   {
+    "file": "wger/measurements/api/views.py",
+    "lines": [
+     95,
+     103
+    ],
+    "name": "MeasurementViewSet.get_queryset",
+    "object": "Measurement",
+    "handler": true,
+    "signals": [
+     "owner",
+     "access"
+    ]
+   },
+   {
+    "file": "wger/nutrition/api/views.py",
+    "lines": [
+     94,
+     138
+    ],
+    "name": "IngredientViewSet.get_values",
+    "object": "Ingredient",
+    "handler": true,
+    "signals": [
+     "access"
+    ]
+   },
+   {
+    "file": "wger/nutrition/api/views.py",
+    "lines": [
+     147,
+     156
+    ],
+    "name": "IngredientInfoViewSet.get_queryset",
+    "object": "IngredientInfo",
+    "handler": true,
+    "signals": [
+     "access"
+    ]
+   },
+   {
+    "file": "wger/nutrition/api/views.py",
+    "lines": [
+     170,
+     175
+    ],
+    "name": "ImageViewSet.get_queryset",
+    "object": "Image",
+    "handler": true,
+    "signals": [
+     "access"
+    ]
+   },
+   {
+    "file": "wger/nutrition/api/views.py",
+    "lines": [
+     206,
+     215
+    ],
+    "name": "NutritionPlanViewSet.get_queryset",
+    "object": "NutritionPlan",
+    "handler": true,
+    "signals": [
+     "owner",
+     "access"
+    ]
+   },
+   {
+    "file": "wger/nutrition/api/views.py",
+    "lines": [
+     216,
+     221
+    ],
+    "name": "NutritionPlanViewSet.perform_create",
+    "object": "NutritionPlan",
+    "handler": true,
+    "signals": [
+     "owner"
+    ]
+   },
+   {
+    "file": "wger/nutrition/api/views.py",
+    "lines": [
+     222,
+     232
+    ],
+    "name": "NutritionPlanViewSet.nutritional_values",
+    "object": "NutritionPlan",
+    "handler": true,
+    "signals": [
+     "access"
+    ]
+   },
+   {
+    "file": "wger/nutrition/api/views.py",
+    "lines": [
+     256,
+     265
+    ],
+    "name": "MealViewSet.get_queryset",
+    "object": "Meal",
+    "handler": true,
+    "signals": [
+     "owner",
+     "access"
+    ]
+   },
+   {
+    "file": "wger/nutrition/api/views.py",
+    "lines": [
+     278,
+     286
+    ],
+    "name": "MealViewSet.nutritional_values",
+    "object": "Meal",
+    "handler": true,
+    "signals": [
+     "access"
+    ]
+   },
+   {
+    "file": "wger/nutrition/api/views.py",
+    "lines": [
+     303,
+     312
+    ],
+    "name": "MealItemViewSet.get_queryset",
+    "object": "MealItem",
+    "handler": true,
+    "signals": [
+     "owner",
+     "access"
+    ]
+   },
+   {
+    "file": "wger/nutrition/api/views.py",
+    "lines": [
+     325,
+     332
+    ],
+    "name": "MealItemViewSet.nutritional_values",
+    "object": "MealItem",
+    "handler": true,
+    "signals": [
+     "access"
+    ]
+   },
+   {
+    "file": "wger/nutrition/api/views.py",
+    "lines": [
+     343,
+     352
+    ],
+    "name": "LogItemViewSet.get_queryset",
+    "object": "LogItem",
+    "handler": true,
+    "signals": [
+     "owner",
+     "access"
+    ]
+   },
+   {
+    "file": "wger/nutrition/api/views.py",
+    "lines": [
+     359,
+     366
+    ],
+    "name": "LogItemViewSet.nutritional_values",
+    "object": "LogItem",
+    "handler": true,
+    "signals": [
+     "owner",
+     "access"
+    ]
+   },
+   {
+    "file": "wger/trophies/api/views.py",
+    "lines": [
+     65,
+     89
+    ],
+    "name": "TrophyViewSet.get_queryset",
+    "object": "Trophy",
+    "handler": true,
+    "signals": [
+     "owner",
+     "access"
+    ]
+   },
+   {
+    "file": "wger/trophies/api/views.py",
+    "lines": [
+     108,
+     139
+    ],
+    "name": "TrophyViewSet.progress",
+    "object": "Trophy",
+    "handler": true,
+    "signals": [
+     "owner"
+    ]
+   },
+   {
+    "file": "wger/trophies/api/views.py",
+    "lines": [
+     160,
+     170
+    ],
+    "name": "UserTrophyViewSet.get_queryset",
+    "object": "UserTrophy",
+    "handler": true,
+    "signals": [
+     "owner",
+     "access"
+    ]
+   },
+   {
+    "file": "wger/trophies/api/views.py",
+    "lines": [
+     189,
+     197
+    ],
+    "name": "UserStatisticsViewSet.get_queryset",
+    "object": "UserStatistics",
+    "handler": true,
+    "signals": [
+     "owner",
+     "access"
+    ]
+   },
+   {
+    "file": "wger/utils/permissions.py",
+    "lines": [
+     31,
+     42
+    ],
+    "name": "WgerPermission.has_permission",
+    "object": "WgerPermission",
+    "handler": false,
+    "signals": [
+     "auth",
+     "owner",
+     "visibility"
+    ]
+   },
+   {
+    "file": "wger/utils/viewsets.py",
+    "lines": [
+     30,
+     45
+    ],
+    "name": "WgerOwnerObjectModelViewSet.create",
+    "object": "WgerOwnerObjectModel",
+    "handler": true,
+    "signals": [
+     "auth",
+     "owner",
+     "access"
+    ]
+   },
+   {
+    "file": "wger/utils/viewsets.py",
+    "lines": [
+     46,
+     60
+    ],
+    "name": "WgerOwnerObjectModelViewSet.update",
+    "object": "WgerOwnerObjectModel",
+    "handler": true,
+    "signals": [
+     "auth",
+     "owner",
+     "access"
+    ]
+   },
+   {
+    "file": "wger/weight/api/views.py",
+    "lines": [
+     38,
+     47
+    ],
+    "name": "WeightEntryViewSet.get_queryset",
+    "object": "WeightEntry",
+    "handler": true,
+    "signals": [
+     "owner",
+     "access"
+    ]
+   },
+   {
+    "file": "wger/weight/api/views.py",
+    "lines": [
+     48,
+     52
+    ],
+    "name": "WeightEntryViewSet.perform_create",
+    "object": "WeightEntry",
+    "handler": true,
+    "signals": [
+     "owner"
+    ]
+   }
+  ]
+ }
+}

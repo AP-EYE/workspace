@@ -4,10 +4,17 @@ Run after start and ops: python -m ap_eye.tests.run_memos_target_browser
 Requires separately installed Playwright/Chromium. Uses only this fixture's test DB.
 """
 import json
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 import time
 
 from ap_eye.tests.run_memos_target import credentials, folder, load_state, public_status
+
+def empty_window_replay(api_id: str, actor: str, config: dict, now: datetime) -> dict:
+    """Ask for an empty future observation, not a fabricated normal baseline."""
+    seconds = config['window_seconds']
+    start = datetime.fromtimestamp((int(now.timestamp()) // seconds + 1) * seconds, timezone.utc)
+    return {'api_id': api_id, 'actor': actor, 'config': config,
+            'observed_start': start.isoformat()}
 
 
 def main():
@@ -55,12 +62,14 @@ def main():
         data = context.request.get(base + '/api/operations').json()
         assert data['input']['traffic']['payload']['confirmed_real'] is False
         group = data['groups'][0]
-        now = datetime.now(timezone.utc).replace(second=0, microsecond=0)
-        replay = {'api_id': group['api_id'], 'actor': group['actor'], 'config': data['rules'],
-                  'normal_starts': [(now - timedelta(minutes=5*i)).isoformat() for i in range(9, 1, -1)],
-                  'observed_start': now.isoformat()}
-        result = context.request.post(base + '/api/analyzers/replay', data=replay).json()
-        assert result['result']['status'] == 'insufficient_baseline'
+        rules = {**data['rules'], 'window_seconds': 300,
+                 'rules': {'fixture_burst': {'enabled': True, 'alert': True,
+                           'all': [{'metric': 'requests', 'op': 'gte', 'value': 10}]}}}
+        replay = empty_window_replay(group['api_id'], group['actor'], rules, datetime.now(timezone.utc))
+        response = context.request.post(base + '/api/analyzers/replay', data=replay)
+        assert response.ok, response.status
+        result = response.json()
+        assert result['result']['status'] == 'insufficient_data'
         assert result['result']['alert'] is None
 
         for path, name in [('/', 'dashboard'), ('/inventory', 'inventory'), ('/traffic', 'traffic')]:
@@ -138,7 +147,7 @@ def main():
         assert not errors, errors
         browser.close()
     print(json.dumps({'environment': 'test', 'approved_gets': 10, 'refresh_additional_gets': 0,
-                      'verdicts': verdicts, 'missing_baseline': 'insufficient_baseline',
+                      'verdicts': verdicts, 'empty_window': 'insufficient_data',
                       'screenshots': str(output), 'page_errors': errors}, ensure_ascii=False))
 
 
