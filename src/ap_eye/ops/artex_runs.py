@@ -109,8 +109,19 @@ class RunManager:
                 usage = snapshot['usage']
                 broker.execution['llm_used'] = usage['admitted_calls'] > 0 if usage.get('admitted_calls') is not None else None
                 self.update(run_id, {**snapshot, 'result': broker.report()})
+                task_status, worker_status = snapshot.get('task_status'), snapshot.get('worker_status')
+                if task_status in {'failed', 'paused', 'timeout'}:
+                    status = 'timed_out' if task_status == 'timeout' else 'failed'
+                    reason = 'artex_task_' + task_status
+                    break
+                if worker_status == 'failed':
+                    reason = 'artex_worker_failed'
+                    break
                 if broker.complete:
                     status, reason = 'completed', 'required_observations_collected'
+                    break
+                if task_status == 'done' or worker_status == 'done':
+                    reason = 'artex_ended_before_required_observations'
                     break
                 if broker.closed.is_set():
                     reason = 'broker_unavailable'

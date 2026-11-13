@@ -25,6 +25,8 @@ class RuntimeFixture:
 
     def __init__(self, run_id, cancelled, deadline):
         self.run_id, self.cancelled, self.deadline = run_id, cancelled, deadline
+        self.snapshots = 0
+        self.close_calls = 0
         self.usage = {'admitted_calls': 3, 'input_tokens': None, 'output_tokens': None, 'accounting_complete': False}
         self.instances.append(self)
 
@@ -32,18 +34,29 @@ class RuntimeFixture:
         self.broker = broker
         selections = sorted(broker.required, key=lambda s: s[2] != config.apis[0].objects[0].owner_account)
         self.selections = [dict(api_key=a, object_id=o, account=c) for a, o, c in selections]
-        self.first = broker.execute(self.selections[0])
+        if self.mode != 'task_failed_empty':
+            self.first = broker.execute(self.selections[0])
         if self.mode == 'fail':
             raise RuntimeError('private-upstream-details-never-save')
-        if self.mode == 'complete':
+        if self.mode in {'complete', 'task_done_complete', 'worker_failed_complete'}:
             for selection in self.selections[1:]:
                 broker.execute(selection)
         return 'fixture-task'
 
     def snapshot(self):
-        return {'task_id': 'fixture-task', 'usage': self.usage}
+        self.snapshots += 1
+        task, worker = 'running', 'running'
+        if self.snapshots > 1 or self.mode.endswith('_complete'):
+            if self.mode == 'status_read_failure':
+                raise RuntimeError('private-upstream-details-never-save')
+            if self.mode.startswith('task_'):
+                task = self.mode.split('_')[1]
+            if self.mode.startswith('worker_'):
+                worker = self.mode.split('_')[1]
+        return {'task_id': 'fixture-task', 'task_status': task, 'worker_status': worker, 'usage': self.usage}
 
     def close(self):
+        self.close_calls += 1
         # The gate must already be closed even when native termination cannot be confirmed.
         self.after_stop = self.broker.execute(self.selections[-1])[0]
         return self.confirmed
@@ -249,6 +262,79 @@ class ArtexOpsTests(unittest.TestCase):
         self.assertEqual(value['payload']['status'], 'failed')
         self.assertEqual(len(value['payload']['result']['findings'][0]['evidence']), 1)
         self.assertNotIn('private-upstream-details', json.dumps(value))
+
+    def assert_early_exit(self, mode, expected_status, reason, requests=1):
+        RuntimeFixture.mode = mode
+        self.config['max_duration_seconds'] = 180
+        value = self.wait(self.start())  # Six seconds, far shorter than the approved deadline.
+        payload = value['payload']
+        runtime = RuntimeFixture.instances[0]
+        self.assertGreater(runtime.deadline - time.time(), 160)
+        self.assertEqual(payload['status'], expected_status)
+        self.assertEqual(payload['stop_reason'], reason)
+        self.assertTrue(payload['termination_confirmed'])
+        self.assertEqual(runtime.close_calls, 1)
+        self.assertEqual(runtime.after_stop, 409)
+        self.assertEqual(payload['result']['requests_sent'], requests)
+        self.assertEqual(len(self.calls), requests)
+        finding = payload['result']['findings'][0]
+        self.assertEqual(len(finding['evidence']), requests)
+        self.assertEqual(finding['verdict'], '보류' if requests < 2 else 'BOLA')
+        self.assertIsNotNone(payload['result']['execution']['completed_at'])
+        self.assertEqual(payload['result']['evidence_digest'], evidence_digest(payload['result']))
+        self.assertEqual(len(value['policies']), 1)
+        self.assertEqual(len(value['judgments']), 1)
+        with connect(DSN) as conn:
+            saved = conn.execute('SELECT payload FROM ops_records WHERE id=%s', (payload['evidence_ref'],)).fetchone()
+            self.assertEqual(saved['payload'], payload['result'])
+            self.assertFalse(self.app.state.artex_runs.busy(conn))
+        self.assertNotIn('private-upstream-details', json.dumps(value))
+        # Termination frees the admission slot without deleting the previous evidence.
+        self.calls.clear()
+        RuntimeFixture.mode = 'complete'
+        self.assertEqual(self.wait(self.start())['payload']['status'], 'completed')
+        self.assertEqual(self.admin.get('/api/scans/' + value['id']).json()['payload']['result'], payload['result'])
+
+    def test_task_failure_finalizes_partial_before_deadline(self):
+        self.assert_early_exit('task_failed', 'failed', 'artex_task_failed')
+
+    def test_task_failure_without_observations_is_hold(self):
+        self.assert_early_exit('task_failed_empty', 'failed', 'artex_task_failed', requests=0)
+
+    def test_task_done_with_only_one_account_is_incomplete(self):
+        self.assert_early_exit('task_done', 'failed', 'artex_ended_before_required_observations')
+
+    def test_worker_failure_while_parent_running_finalizes_partial(self):
+        self.assert_early_exit('worker_failed', 'failed', 'artex_worker_failed')
+
+    def test_worker_done_while_parent_running_does_not_wait_for_deadline(self):
+        self.assert_early_exit('worker_done', 'failed', 'artex_ended_before_required_observations')
+
+    def test_native_timeout_keeps_partial_evidence(self):
+        self.assert_early_exit('task_timeout', 'timed_out', 'artex_task_timeout')
+
+    def test_unexpected_native_pause_is_not_operator_cancel(self):
+        self.assert_early_exit('task_paused', 'failed', 'artex_task_paused')
+
+    def test_task_status_read_failure_still_cleans_and_saves_partial(self):
+        self.assert_early_exit('status_read_failure', 'failed', 'runtime_or_evidence_failure')
+
+    def test_task_done_with_all_observations_is_complete(self):
+        self.assert_early_exit('task_done_complete', 'completed', 'required_observations_collected', requests=2)
+
+    def test_worker_failure_does_not_erase_complete_security_evidence(self):
+        self.assert_early_exit('worker_failed_complete', 'failed', 'artex_worker_failed', requests=2)
+
+    def test_early_exit_without_cleanup_confirmation_still_blocks_next_run(self):
+        RuntimeFixture.mode, RuntimeFixture.confirmed = 'task_done', False
+        self.config['max_duration_seconds'] = 180
+        payload = self.wait(self.start())['payload']
+        self.assertEqual(payload['status'], 'termination_unconfirmed')
+        self.assertEqual(payload['stop_reason'], 'artex_ended_before_required_observations')
+        self.assertEqual(payload['result']['requests_sent'], 1)
+        self.assertEqual(RuntimeFixture.instances[0].after_stop, 409)
+        with connect(DSN) as conn:
+            self.assertTrue(self.app.state.artex_runs.busy(conn))
 
     def test_unconfirmed_termination_blocks_new_run_and_recovery_preserves_budget(self):
         RuntimeFixture.confirmed = False

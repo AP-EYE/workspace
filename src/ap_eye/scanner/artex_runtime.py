@@ -132,6 +132,7 @@ class DockerArtex:
         self.pipe = None
         self.relay_thread = None
         self.task_id = None
+        self.activity_cursor = 0
         self.usage = {'admitted_calls': 0, 'input_tokens': None, 'output_tokens': None,
                       'accounting_complete': False}
 
@@ -203,7 +204,13 @@ class DockerArtex:
             self.usage.update(self.lab.remote_model.summary())
             if self.lab.remote_model.error:
                 raise RuntimeError('Remote model failed')
-        return {'task_id': self.task_id, 'usage': dict(self.usage)}
+        value = self.docker.execute(self.lab.name('worker'),
+            'import json,sys; from ap_eye.scanner.artex_worker import task_snapshot; print(json.dumps(task_snapshot(json.load(sys.stdin))))',
+            data=json.dumps({'task_id': self.task_id, 'since': self.activity_cursor}).encode())
+        task = json.loads(value.stdout)
+        self.activity_cursor = task['activity_cursor']
+        return {'task_id': self.task_id, 'task_status': task['task_status'],
+                'worker_status': task['worker_status'], 'usage': dict(self.usage)}
 
     def close(self):
         self.docker.cleaning = True

@@ -35,6 +35,8 @@ class Model(BaseHTTPRequestHandler):
     def do_POST(self):
         value=json.loads(self.rfile.read(int(self.headers['Content-Length'])))
         tools=[t.get('function',{}).get('name') for t in value.get('tools',[])]
+        if 'ap_eye_get_read' in tools and Model.calls>=1:
+            pass # AFTER_PARTIAL
         message={'role':'assistant','content':'DONE'}; finish='stop'
         if 'ap_eye_get_read' in tools and Model.calls<2:
             account=('writer','reader')[Model.calls]; Model.calls+=1
@@ -52,6 +54,7 @@ ThreadingHTTPServer(('127.0.0.1',11434),Model).serve_forever()
 class SmokeLab(OpsLab):
     partial = False
     short_query = False
+    after_partial = 'pass'
 
     def start_model(self):
         self.python_role('model-link', channels=['model'], settings=self.model_link_settings())
@@ -59,7 +62,8 @@ class SmokeLab(OpsLab):
                            network='container:' + self.name('model-link'),
                            command=['python', '-c', MODEL_FIXTURE.replace('Model.calls<2',
                                     'Model.calls<1' if self.partial else 'Model.calls<2').replace(
-                                    "'object_id':'9'", "'object_id':'10'" if self.short_query else "'object_id':'9'")])
+                                    "'object_id':'9'", "'object_id':'10'" if self.short_query else "'object_id':'9'").replace(
+                                    'pass # AFTER_PARTIAL', self.after_partial)])
         self.wait_model()
 
 
@@ -67,7 +71,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--approve-local', action='store_true')
-    parser.add_argument('--scenario', choices=['complete', 'cancel', 'deadline', 'recovery', 'orphan'], default='complete')
+    parser.add_argument('--scenario', choices=['complete', 'cancel', 'deadline', 'recovery', 'orphan',
+                                              'partial_done', 'worker_fail'], default='complete')
     parser.add_argument('--short-query', action='store_true', help='Exercise protected page=1 with ID/owner 10')
     args = parser.parse_args()
     dsn = os.environ.get('AP_EYE_TEST_DATABASE_URL')
@@ -88,6 +93,12 @@ def main():
             self.lab = SmokeLab(self.docker, self.root / self.run_id)
             self.lab.partial = args.scenario != 'complete'
             self.lab.short_query = args.short_query
+            if args.scenario == 'worker_fail':
+                self.lab.after_partial = 'self.send_error(400); return'
+            elif args.scenario in {'cancel', 'deadline', 'recovery', 'orphan'}:
+                # Keep the Worker alive for cancellation/deadline/recovery tests.
+                # A successful early DONE is now finalized immediately by the controller.
+                self.lab.after_partial = "__import__('time').sleep(240)"
     if args.scenario == 'recovery':
         before = json.loads((args.output / 'before-crash.json').read_text())
         app = create_app(dsn)
@@ -140,6 +151,7 @@ def main():
             preview = client.post('/api/scans/preview', json={'engine': 'artex', 'config': config, 'max_llm_calls': 20})
             assert preview.status_code == 200, preview.text
             assert not calls
+            started_at = time.monotonic()
             started = client.post('/api/scans/run', json={'plan_id': preview.json()['plan_id'], 'approved': True})
             assert started.status_code == 202, started.text
             run_id = started.json()['id']
@@ -159,8 +171,14 @@ def main():
                 time.sleep(1)
             (args.output / 'result.json').write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding='utf-8')
             (args.output / 'target-receipts.json').write_text(json.dumps(calls, indent=2), encoding='utf-8')
-            expected = {'complete': 'completed', 'cancel': 'cancelled', 'deadline': 'timed_out'}[args.scenario]
+            expected = {'complete': 'completed', 'cancel': 'cancelled', 'deadline': 'timed_out',
+                        'partial_done': 'failed', 'worker_fail': 'failed'}[args.scenario]
             assert result['payload']['status'] == expected, result['payload']['status']
+            if args.scenario in {'partial_done', 'worker_fail'}:
+                reason = 'artex_ended_before_required_observations' if args.scenario == 'partial_done' else 'artex_worker_failed'
+                assert result['payload']['stop_reason'] == reason, result['payload']
+                assert result['payload']['worker_status'] == ('done' if args.scenario == 'partial_done' else 'failed')
+                assert time.monotonic() - started_at < config['max_duration_seconds'] - 20
             assert result['payload']['termination_confirmed']
             assert len(calls) == (2 if args.scenario == 'complete' else 1), calls
             assert result['payload']['result']['findings'][0]['verdict'] == ('BOLA' if args.scenario == 'complete' else '보류')

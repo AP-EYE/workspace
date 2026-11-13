@@ -31,6 +31,10 @@ ARTEX는 로컬 GET 최대 200회, 준비를 포함해 최대 900초, 모델 호
 
 `queued → running → stopping → completed/cancelled/timed_out/failed`를 사용한다. 컨테이너 또는 파이프 종료 확인이 실패하면 최종 상태는 `termination_unconfirmed`다. 재시작은 `interrupted` 또는 `termination_unconfirmed`다. 기존 조치 상태 `open/reviewing/resolved`와 별개다.
 
+호스트는 고정 ARTEX v0.9.0의 `GET /api/tasks/{id}` 상태와 해당 작업의 증분 activity를 조회한다. 상위 작업이 `running`이어도 승인된 단일 수집 Worker의 `result`가 종료를 나타내면 기다리지 않는다. Planner의 결과·도구 응답·모델의 `DONE` 문자열은 종료 신호로 사용하지 않는다. 모델 본문이나 작업 설정은 상태 기록으로 복사하지 않으며, `task_status`/`worker_status`만 저장한다.
+
+필수 관측이 부족한 정상 조기 종료는 `failed/artex_ended_before_required_observations`, Worker 실패는 `failed/artex_worker_failed`, 작업 실패·일시정지는 `failed/artex_task_failed`·`failed/artex_task_paused`, ARTEX 자체 기한 초과는 `timed_out/artex_task_timeout`으로 기록한다. 모든 경우 새 요청 차단 → 소유 자원 종료 확인 → 부분 근거·정책·판정의 불변 저장 순서를 따른다. 불완전한 계정 대조는 보류로 남기며, 실행 실패가 이미 관측한 보안 근거를 지우지는 않는다. 상태 조회 실패도 기존 예외 정리 경로를 따른다.
+
 - `cancel_requested_at`: 취소 접수. 이미 송신한 GET은 원래 요청 시간 한도 안에서 끝난다.
 - `admission_closed_at`: 새 대상 요청 차단. 모델은 호출 차단기를 닫고 소유한 Worker/모델/DB 자원을 회수한다.
 - `termination_confirmed`, `termination_checked_at`: 실제 자원 회수 확인. 취소 응답만으로 완료 처리하지 않는다.

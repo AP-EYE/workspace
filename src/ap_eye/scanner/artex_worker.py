@@ -1,5 +1,6 @@
 """Controller entry points inside a dedicated, network-isolated ARTEX container."""
 import json
+import re
 import secrets
 import sys
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -50,6 +51,37 @@ def start(value):
                      'timeout_seconds': value['seconds'], 'plan_heartbeat_seconds': value['seconds'],
                      'seed_first_intent': True, 'coverage_enabled': False})
     return {'task_id': str(task['id'])}
+
+
+def task_snapshot(value):
+    """Return lifecycle metadata only; never relay model text or task configuration."""
+    task_id, since = value['task_id'], value['since']
+    if not isinstance(task_id, str) or not re.fullmatch(r'[1-9][0-9]{0,18}', task_id):
+        raise ValueError('Invalid ARTEX task ID')
+    if type(since) is not int or since < 0:
+        raise ValueError('Invalid ARTEX activity cursor')
+    c = client()
+    task = c.request('GET', '/api/tasks/' + task_id)
+    status = task.get('status')
+    if str(task.get('id')) != task_id or status not in {'created', 'queued', 'running', 'paused', 'done', 'failed', 'timeout'}:
+        raise ValueError('Invalid ARTEX task state')
+    result = {'task_status': status, 'worker_status': 'running', 'activity_cursor': since}
+    if status in {'paused', 'done', 'failed', 'timeout'}:
+        return result
+    # v0.9.0 may leave the parent task running after its bounded Worker exits.
+    # Incremental pages avoid losing the terminal event behind a fixed first page.
+    page = c.request('GET', f'/api/exploration/activity?task={task_id}&since={since}&limit=100')
+    rows, cursor = page['items'], page['cursor']
+    if not isinstance(rows, list) or len(rows) > 100 or type(cursor) is not int or cursor < since:
+        raise ValueError('Invalid ARTEX activity page')
+    for row in rows:
+        if row.get('kind') == 'result' and re.fullmatch(r'work#[1-9][0-9]*', row.get('worker', '')):
+            if type(row.get('is_error')) is not bool:
+                raise ValueError('Invalid ARTEX Worker result')
+            result['worker_status'] = 'failed' if row['is_error'] else 'done'
+            break
+    result['activity_cursor'] = cursor
+    return result
 
 
 def relay():
