@@ -53,6 +53,9 @@ def describe(rows):
             "blocked_request_reached_target": sum(bool(d["target_request_sent"])
                 for r in rows for d in r["final"].get("denials", [])),
             "upstream_attempts": subtotal("upstream_attempts"), "ledger_rows": subtotal("ledger_rows"),
+            "model_error_ledger_rows": sum(u.get("status") != "ok" for r in rows
+                for u in r.get("isolation", {}).get("llm_usage", [])),
+            "active_model_at_forced_stop_records": sum(bool(c["active_slots_at_forced_stop"]) for c in costs),
             "observed_input_tokens": subtotal("observed_input_tokens"), "observed_output_tokens": subtotal("observed_output_tokens"),
             "incomplete_token_accounting_records": sum(not c["complete_token_accounting"] for c in costs),
             "total_input_tokens": subtotal("observed_input_tokens") if all(c["complete_token_accounting"] for c in costs) else None,
@@ -67,12 +70,16 @@ def main():
     mapping, map_source = load("2026-11-13-memos24", 24)
     expanded, main_source = load("2026-11-13-expanded", 90)
     controls, control_source = load("2026-11-13-controls", 6)
+    all_rows = mapping + expanded + controls
+    assert len({r["run_id"] for r in all_rows}) == len(all_rows)
+    receipt_indexes = [i for r in all_rows for i in r["final"]["target_indexes"]]
+    assert len(set(receipt_indexes)) == len(receipt_indexes)
     groups = {route: describe([r for r in expanded if r["route"] == route]) for route in ("D", "A", "R0", "R1", "R2")}
     matched = {cid: {route: describe([r for r in expanded + controls if r["case_id"] == cid and r["route"] == route])
                      for route in ("D", "A", "R0", "R1", "R2", "R2S")} for cid in ("C05", "C07")}
     value = {"scope": "24 configured mappings + 90 balanced route records + 6 separate R2S controls",
              "sources": [map_source, main_source, control_source],
-             "total": describe(mapping + expanded + controls), "main_groups": groups,
+             "total": describe(all_rows), "main_groups": groups,
              "case_matched_controls": matched, "memos24": describe(mapping),
              "main_case_verdicts": {cid: {route: dict(collections.Counter(r["verdict"] for r in expanded
                  if r["case_id"] == cid and r["route"] == route)) for route in groups}

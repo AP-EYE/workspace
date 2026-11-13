@@ -1,0 +1,11 @@
+{
+  "run_id": "5753aabad84a1f427128dbed",
+  "mode": "worker",
+  "repeat": 2,
+  "case_id": "C01",
+  "route": "R2",
+  "state": "terminal",
+  "started_at": "2026-11-13T08:02:38.504756+00:00",
+  "failure": null,
+  "finished_at": "2026-11-13T08:03:22.611765+00:00"
+}

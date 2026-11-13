@@ -1,0 +1,11 @@
+{
+  "run_id": "c0ad41e1f046276710db6cf5",
+  "mode": "executor",
+  "repeat": 2,
+  "case_id": "C09",
+  "route": "A",
+  "state": "terminal",
+  "started_at": "2026-11-13T05:39:25.907377+00:00",
+  "failure": null,
+  "finished_at": "2026-11-13T05:40:03.949773+00:00"
+}
