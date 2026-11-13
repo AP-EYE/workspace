@@ -20,7 +20,7 @@ _PATTERNS = (
     re.compile(r"<script", re.I),
     re.compile(r"\bunion\b.{0,20}\bselect\b", re.I),
     re.compile(r"\bor\b\s*['\"]?\d+\s*=\s*\d+", re.I),
-    re.compile(r"\bor\b\s*['\"][a-z0-9]['\"]?\s*=\s*['\"]?[a-z0-9]['\"]?", re.I),
+    re.compile(r"\bor\b\s*['\"][a-z0-9]['\"]?\s*=\s*['\"][a-z0-9]['\"]?", re.I),
     re.compile(r"etc[/%]+passwd", re.I),
     re.compile(r"javascript:", re.I),
     re.compile(r"\$\{.*jndi", re.I),

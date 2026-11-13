@@ -22,6 +22,13 @@ class UrlSignatureTests(unittest.TestCase):
         self.assertFalse(url_signature_match("/addresses?page=1&limit=10"))
         self.assertFalse(url_signature_match("/admin/afterSaleServices?userId=456&page=3"))
 
+    def test_quoted_or_comparison_requires_a_quote_on_both_sides(self):
+        # Tightened after self-review: an unquoted right-hand side (e.g. "or 'x'=5")
+        # is too easily coincidental. Classic string-tautology SQLi always quotes
+        # both operands; the unquoted-numeric form (OR 1=1) has its own pattern.
+        self.assertFalse(url_signature_match("/items?id=1 or x=5"))
+        self.assertTrue(url_signature_match("/items?id=1' or 'x'='x"))
+
     def test_decoding_is_bounded_not_recursive_without_limit(self):
         # Four percent-decoding rounds max; this must not loop or raise.
         nested = "%2525252e%2525252e%252525" * 3

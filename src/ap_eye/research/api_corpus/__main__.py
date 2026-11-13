@@ -67,6 +67,11 @@ def download_atrdf(*, validation: bool = False) -> list[dict]:
     except OSError:
         if not validation:
             raise
+        # raw.githubusercontent.com has intermittently failed/truncated for this
+        # specific validation file during development; fall back to the GitHub
+        # Git Data API, pinned to the exact blob SHA of Datasets/dataset_1_val.7z
+        # at ATRDF_COMMIT (verified: same blob the commit's tree actually lists).
+        # The hash check right below still applies regardless of which path ran.
         blob_url = "https://api.github.com/repos/ArielCyber/Cisco_Ariel_Uni_API_security_challenge/git/blobs/7033e6cac3ec5edcd1f011320ccf082cb8f440b1"
         with urllib.request.urlopen(urllib.request.Request(blob_url, headers={"User-Agent": "AP-EYE-Research"}), timeout=60) as response:
             archive = base64.b64decode(json.load(response)["content"])
