@@ -8,7 +8,7 @@ import re
 import threading
 from collections.abc import Mapping
 
-from ..evidence import EVIDENCE_VERSION, failure_response, interpret_response, serialize_evidence
+from ..evidence import LEGACY_EVIDENCE_VERSION, failure_response, interpret_response, serialize_evidence
 from ..guard import ScanBoundary, ScopeDenied
 from ..targets import TargetConfig, identifier
 
@@ -48,7 +48,7 @@ class ApprovedReadRun:
         self._calls = threading.Lock()
         self._lifecycle = threading.Lock()
         self._status, self._stop_reason = "running", None
-        self._execution = {"evidence_version": EVIDENCE_VERSION, "scanner": "get_adapter",
+        self._execution = {"evidence_version": LEGACY_EVIDENCE_VERSION, "scanner": "get_adapter",
                            "adapter_version": ADAPTER_VERSION, "llm_used": llm_used}
 
     def authorized(self, token: str) -> bool:

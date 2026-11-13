@@ -7,6 +7,7 @@ import os
 import re
 import secrets
 import threading
+import time
 from datetime import datetime, timezone
 from contextlib import contextmanager
 from pathlib import Path
@@ -17,7 +18,7 @@ from fastapi.responses import JSONResponse
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field
 
-from ap_eye.analyzers.behavior_rules import run_replay
+from ap_eye.analyzers.behavior_rules import evaluate_events, observed_variables
 from ap_eye.analyzers.contract import build_event_input, validate_input
 from ap_eye.analyzers.rule_config import load_rules, rule_info, validate_rules
 from ap_eye.analyzers.security_features import summarize_security
@@ -30,6 +31,7 @@ from ap_eye.scan import scan_target
 from ap_eye.guard import ScanBoundary, ScopeDenied
 from ap_eye.scanner.candidates import discover, build_plan
 from ap_eye.targets import parse_config
+from ap_eye.query_evidence import QueryKeys
 from . import auth
 from .live_analysis import evaluate_import, retained_input_start
 from .traffic_chart import read_local, summarize
@@ -209,7 +211,22 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
     active_scans = {}
     active_lock = threading.Lock()
     explain_lock = threading.Lock()
+    query_plan_lock = threading.Lock()
+    query_plans = {}
+    query_keys = QueryKeys.from_environment()
     context = {'environment': 'test', 'source_name': test_source} if test_source else {'environment': 'observed'}
+
+    def expire_query_plan(key):
+        with query_plan_lock:
+            query_plans.pop(key, None)
+
+    def clear_query_plans():
+        with query_plan_lock:
+            for stored in query_plans.values():
+                stored[3].cancel()
+            query_plans.clear()
+
+    app.state.clear_query_plans = clear_query_plans
 
     def save(conn, kind, user, payload):
         return put(conn, kind, user, {**payload, **context})
@@ -437,13 +454,19 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
             data = build_event_input(batch["payload"]["events"], api_id=body.api_id, actor=body.actor,
                                      observed_start=body.observed_start)
             validate_input(data)
-            result = run_replay(data["events"], api_id=body.api_id, actor=body.actor,
-                                observed_start=body.observed_start, config=config)
+            observed, decision, consumed = evaluate_events(data["events"], api_id=body.api_id, actor=body.actor,
+                start=body.observed_start, seconds=config["window_seconds"], config=config)
+            result = {**decision, "observed": {"requests": observed["requests"], "distinct_ids": observed["distinct_ids"]},
+                      "observed_variables": observed_variables(observed, config)}
+            input_digest = hashlib.sha256(json.dumps(
+                sorted(consumed, key=lambda event: json.dumps(event, sort_keys=True)),
+                sort_keys=True, separators=(',', ':')).encode()).hexdigest()
         except (ValueError, TypeError, KeyError, OverflowError, RecursionError):
             raise HTTPException(400, "규칙·구간을 확인해야 합니다") from None
         with conn.transaction():
             key = save(conn, "analysis", user, {"origin": "manual_replay", "result": result,
                                                 "batch_id": batch["id"], "state": "open",
+                                                "input_digest": input_digest,
                                                 "rule_info": rule_info(config),
                                                 "rules_revision": revision,
                                                 "rules_digest": hashlib.sha256(json.dumps(config, sort_keys=True).encode()).hexdigest()})
@@ -618,20 +641,56 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
                 raise ValueError("credential namespace")
         except (ValueError, TypeError, KeyError, RecursionError):
             raise HTTPException(400, "로컬 GET 설정을 확인하세요. 최대 200회·60초, 인증 환경변수는 AP_EYE_TARGET_ 접두사가 필요합니다") from None
-        key = save(conn, "scan_plan", user, {"config": body.config})
-        return {"plan_id": key, "target": config.base_url, "requests": config.request_count,
-                "max_requests": config.max_requests, "seconds": config.max_duration_seconds, "request_interval_ms": config.request_interval_ms,
+        # Prune expired, value-free references on the next valid preview,
+        # including leftovers from a restart. Preserve old persisted configs
+        # and all scan/audit history; memory expiry still runs independently.
+        conn.execute("DELETE FROM ops_records WHERE kind='scan_plan' "
+                     "AND payload @> '{\"query_plan_in_memory\": true}'::jsonb "
+                     "AND NOT (payload ? 'config') AND at <= now() - interval '10 minutes'")
+        warnings = []
+        for api in config.apis:
+            protected = [(k, v) for k, v in api.query if k not in api.public_query_keys]
+            if protected:
+                warnings.append(f"{api.key}: 보호 쿼리와 같은 응답 값은 가려져 재사용에 필요한 근거가 빠질 수 있습니다. "
+                                "민감하지 않은 조회 조건만 public_query_keys에 지정하세요.")
+                short = [k for k, v in protected if 0 < len(v) <= 3]
+                if short:
+                    warnings.append(f"{api.key}: 짧은 보호 쿼리({', '.join(short)})는 문서 번호·소유자 값과 겹치기 쉽습니다. "
+                                    "공개해도 되는 조건인지 확인하세요. 자동으로 공개 처리하지 않습니다.")
+        if any(api.query for api in config.apis):
+            # Keep query values only in this process for the existing ten-minute approval window.
+            with query_plan_lock:
+                if len(query_plans) >= 100:
+                    raise HTTPException(429, "대기 중인 검사 미리보기가 너무 많습니다. 잠시 후 다시 시도하세요")
+                key = save(conn, "scan_plan", user, {"query_plan_in_memory": True})
+                timer = threading.Timer(600, expire_query_plan, args=(key,))
+                timer.daemon = True
+                query_plans[key] = (user["username"], config, time.monotonic() + 600, timer)
+                timer.start()
+        else:
+            key = save(conn, "scan_plan", user, {"config": body.config})
+        return {"plan_id": key, "target": config.base_url, "requests": config.request_count, "warnings": warnings,
+                "max_requests": config.max_requests, "seconds": config.max_duration_seconds,
+                "request_interval_ms": config.request_interval_ms,
                 "apis": [{"key": api.key, "path": api.request_path(obj.object_id),
+                          "public_query_keys": list(api.public_query_keys),
+                          "query_reuse_ready": (all(k in api.public_query_keys for k, _ in api.query) or query_keys.active_id is not None),
                           "object": obj.object_id, "owner": obj.owner_account, "readers": list(obj.reader_accounts),
+                          "response": api.evidence_fields(), "object_type": api.object_type,
+                          "representation": api.representation,
                           "policy": obj.policy.as_dict() if obj.policy else None}
                          for api in config.apis for obj in api.objects],
-                "accounts": [{"name": a.name, "principal": a.principal, "auth_type": a.auth_type,
+                "accounts": [{"name": a.name, "principal": a.principal, "role": a.role,
+                              "tenant_id": a.tenant_id, "groups": list(a.groups) if a.groups is not None else None,
+                              "assertion_ref": a.assertion_ref, "verification": "unverified", "auth_type": a.auth_type,
                               "env": a.auth_env, "configured": bool(os.environ.get(a.auth_env))} for a in config.accounts]}
 
-    def perform_scan(conn, key, config, plan, scan_info, user, boundary):
+    def perform_scan(conn, key, config, plan, scan_info, user, boundary, approved_at):
         try:
             try:
-                result = scan_target(config, approved=True, boundary=boundary)
+                result = scan_target(config, approved=True, boundary=boundary, run_id=key, approval_ref=scan_info['plan_id'],
+                                     approval_source='ops', approved_by=user['username'], approved_at=approved_at,
+                                     query_keys=query_keys)
             except ScopeDenied as error:
                 if error.reason != 'run_cancelled':
                     raise
@@ -661,12 +720,12 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
             active_scans.pop(plan_id, None)
         scan_lock.release()
 
-    def background_scan(key, config, plan, scan_info, user, boundary):
+    def background_scan(key, config, plan, scan_info, user, boundary, approved_at):
         # Own the DB connection: request dependency lifetimes differ across FastAPI versions.
         try:
             with contextmanager(db)() as conn:
                 try:
-                    perform_scan(conn, key, config, plan, scan_info, user, boundary)
+                    perform_scan(conn, key, config, plan, scan_info, user, boundary, approved_at)
                 except HTTPException:
                     pass  # Failure is already persisted; no transport exception text in logs.
         finally:
@@ -676,16 +735,34 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
     def execute_scan(body: ScanRun, background_tasks: BackgroundTasks, user=Depends(require("admin")), conn=Depends(db)):
         if not body.approved:
             raise HTTPException(400, "미리보기 범위를 확인하고 명시적으로 승인하세요")
+        approved_at = datetime.now(timezone.utc).isoformat()
         if not scan_lock.acquire(blocking=False):
             raise HTTPException(409, "다른 검사가 실행 중입니다")
         dispatched = False
         try:
             plan = lookup(conn, body.plan_id, "scan_plan", user)
+            ephemeral = plan.get("query_plan_in_memory") is True
+            if ephemeral:
+                with query_plan_lock:
+                    stored = query_plans.get(body.plan_id)
+                    if not stored or stored[0] != user["username"] or time.monotonic() >= stored[2]:
+                        raise HTTPException(409, "검사 미리보기가 만료됐거나 서버가 재시작됐습니다. 다시 확인하세요")
+                    config = stored[1]
+            else:
+                config = parse_config(plan["config"])
+                # A pre-fix DB record can contain query secrets; do not copy or execute it.
+                if any(api.query for api in config.apis):
+                    raise HTTPException(400, "이전 형식의 쿼리 계획입니다. 미리보기를 다시 만드세요")
             # Consume the exact preview once, before any outbound request.
             consumed = conn.execute("DELETE FROM ops_records WHERE id=%s AND kind='scan_plan' RETURNING id", (body.plan_id,)).fetchone()
             if not consumed:
                 raise HTTPException(409, "이미 사용한 승인입니다")
-            config = parse_config(plan["config"])
+            if ephemeral:
+                with query_plan_lock:
+                    stored = query_plans.pop(body.plan_id, None)
+                    if not stored or time.monotonic() >= stored[2]:
+                        raise HTTPException(409, "검사 미리보기가 만료됐습니다. 다시 확인하세요")
+                    stored[3].cancel()
             scan_info = {'plan_id': body.plan_id, 'target': config.name,
                          'expected_requests': config.request_count, 'scanner': plan.get('scanner', 'configured')}
             key = save(conn, "scan", user, {**scan_info, "status": "running", "state": "open", "result": None})
@@ -698,10 +775,10 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
             with active_lock:
                 active_scans[body.plan_id] = (user['username'], boundary)
             if body.background:
-                background_tasks.add_task(background_scan, key, config, plan, scan_info, user, boundary)
+                background_tasks.add_task(background_scan, key, config, plan, scan_info, user, boundary, approved_at)
                 dispatched = True
                 return JSONResponse({'id': key, **scan_info, 'status': 'running'}, status_code=202)
-            return perform_scan(conn, key, config, plan, scan_info, user, boundary)
+            return perform_scan(conn, key, config, plan, scan_info, user, boundary, approved_at)
         finally:
             if not dispatched:
                 release_scan(body.plan_id)

@@ -26,6 +26,19 @@ def busy_window(config, count=20, *, same_object=False):
 
 
 class RuleConfigTests(unittest.TestCase):
+    def test_scope_validation_and_snapshot(self):
+        base = {'enabled': True, 'alert': True, 'all': [{'metric': 'requests', 'op': 'gte', 'value': 1}]}
+        for scope in ({'type': 'last_requests', 'count': 1}, {'type': 'last_requests', 'count': 5000},
+                      {'type': 'time_window', 'seconds': 1}, {'type': 'time_window', 'seconds': 86400}):
+            config = validate_rules(doc({'r': {**base, 'scope': scope}}))
+            self.assertEqual(rule_info(config)['r']['scope'], scope)
+        for scope in ({'type': 'last_requests', 'count': True}, {'type': 'last_requests', 'count': 0},
+                      {'type': 'last_requests', 'count': 5001}, {'type': 'time_window', 'seconds': False},
+                      {'type': 'time_window', 'seconds': 86401}, {'type': 'session', 'count': 2},
+                      {'type': 'last_requests', 'count': 2, 'seconds': 300}, None):
+            with self.subTest(scope=scope), self.assertRaises(ValueError):
+                validate_rules(doc({'r': {**base, 'scope': scope}}))
+
     def test_rule_info_keeps_comparisons_without_limit_definitions(self):
         config = make_config({'spike': {'enabled': True, 'alert': True, 'all': [
             {'metric': 'requests', 'op': 'gte', 'value': 10}]}})

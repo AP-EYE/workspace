@@ -692,16 +692,20 @@ function opsRuleList(config, editRules, active = true) {
     const summary = tree && opsRuleTreeSummary(config, tree).slice(1, -1)
       || `복합 조건${['and', 'or'].includes(rule.when?.op) ? ` (상위 ${rule.when.op.toUpperCase()})` : ''} · 설정은 별도 검토 필요`;
     return `<div class="rule-row"><div><strong>${safe(rule.description || opsRuleNames[name] || name)}</strong> <span class="rule-id">${safe(name)}</span>
-      <p>${safe(summary)}</p></div>
+      <p>${safe(summary)} · ${safe(rule.scope?.type === 'last_requests' ? `최근 ${rule.scope.count}건 요청` : `최근 ${rule.scope?.seconds || config.window_seconds}초`)}</p></div>
       <span>${rule.enabled ? '사용 중' : '꺼짐'}</span><span>${rule.alert ? '이상 알림' : '관찰만'}</span>
       ${editRules ? `<div class="rule-row-actions"><button type="button" data-rule-edit="${safe(name)}">편집</button><button type="button" data-rule-delete="${safe(name)}">삭제</button></div>` : ''}</div>`;
   }).join('')}</div>`;
 }
 function opsRuleReplayResult(result) {
   const verdict = result.alert === true ? '이상 징후' : result.alert === false ? '알림 없음' : '평가 유보';
-  const signals = Object.entries(result.signals || {}).map(([name, signal]) =>
-    `<div class="variable-row"><strong>${safe(opsRuleNames[name] || name)}</strong><span>${signal.matched === null ? '판정 유보' : signal.matched ? '조건 일치' : '조건 미일치'} · ${safe(Object.entries(signal.observed || {}).map(([metric, value]) =>
-      `${opsMetricNames[metric] || metric}: ${value}`).join(' · ') || '관측값 없음')}</span></div>`).join('');
+  const signals = Object.entries(result.signals || {}).map(([name, signal]) => {
+    const scope = signal.scope?.type === 'last_requests' ? `최근 ${signal.scope.count}건 요청`
+      : signal.scope?.type === 'time_window' ? `최근 ${signal.scope.seconds}초` : '';
+    const evidence = signal.evidence ? ` · 관측 ${signal.evidence.requests}건 (${signal.evidence.start} ~ ${signal.evidence.end})` : '';
+    return `<div class="variable-row"><strong>${safe(opsRuleNames[name] || name)}</strong><span>${signal.matched === null ? '판정 유보' : signal.matched ? '조건 일치' : '조건 미일치'} · ${safe(scope + evidence)} · ${safe(Object.entries(signal.observed || {}).map(([metric, value]) =>
+      `${opsMetricNames[metric] || metric}: ${value}`).join(' · ') || '관측값 없음')}</span></div>`;
+  }).join('');
   return `<div class="ops-rule-result"><strong>${verdict}</strong><p class="hint">규칙 일치는 트래픽 이상 신호이며 BOLA 확정 판정이 아닙니다.${result.reason ? ` · ${safe(result.reason)}` : ''}</p>${signals}</div>`;
 }
 function opsRuleConditionEditor(config, condition) {
@@ -734,8 +738,10 @@ function opsRuleEditForm(config, name, template = '') {
     <label>규칙 설명 · 어떤 상황을 찾나요?<input name="description" maxlength="200" required value="${safe(template ? '' : rule.description || opsRuleNames[name] || name)}" placeholder="예: 짧은 시간에 요청이 많을 때"></label>
     <div class="rule-choice-grid"><label><input name="enabled" type="checkbox"${rule.enabled ? ' checked' : ''}> 이 규칙 사용 <small>새 규칙은 확인 전까지 꺼져 있습니다.</small></label>
     <label>조건이 맞으면<select name="alert"><option value="true"${rule.alert ? ' selected' : ''}>이상 알림</option><option value="false"${!rule.alert ? ' selected' : ''}>관찰만 (알림 없음)</option></select></label></div>
+    <div class="inventory-tools"><label>평가 범위<select name="scope_type"><option value="default"${!rule.scope ? ' selected' : ''}>공통 시간 창 (${safe(config.window_seconds)}초)</option><option value="time_window"${rule.scope?.type === 'time_window' ? ' selected' : ''}>규칙별 시간 창 (초)</option><option value="last_requests"${rule.scope?.type === 'last_requests' ? ' selected' : ''}>최근 요청 N건 (1건 = 단일 요청)</option></select></label>
+    <label>초 또는 요청 건수<input name="scope_value" type="number" min="1" step="1" value="${safe(rule.scope?.seconds ?? rule.scope?.count ?? config.window_seconds)}"></label></div>
     ${tree ? `<p class="hint">각 블록의 AND/OR는 바로 앞 블록과의 연결에만 적용됩니다. 왼쪽부터 계산하며, 조건 묶음은 괄호처럼 우선합니다. 하위 묶음에는 조건이 2개 이상 필요합니다.</p>${opsRuleGroupEditor(config, tree, true)}`
-      : '<p class="hint">이 규칙은 복합 조건입니다. 현재 화면에서는 설명·사용·알림만 수정할 수 있고 조건식은 유지됩니다.</p>'}
+      : '<p class="hint">이 규칙은 복합 조건입니다. 현재 화면에서는 설명·사용·알림·평가 범위만 수정할 수 있고 조건식은 유지됩니다.</p>'}
     <div class="rule-edit-actions"><button type="submit">변경사항 반영</button><button type="button" data-cancel-rule>취소</button></div>
     <p class="save-status" role="status"></p></form>`;
 }
@@ -749,6 +755,17 @@ function opsRuleEditorUpdate(config, name, values) {
   rule.description = description;
   rule.enabled = values.enabled;
   rule.alert = values.alert;
+  if (values.scope !== undefined) {
+    if (values.scope.type === 'default') delete rule.scope;
+    else {
+      const key = values.scope.type === 'time_window' ? 'seconds' : 'count';
+      const limit = key === 'seconds' ? 86400 : 5000;
+      if (!['time_window', 'last_requests'].includes(values.scope.type) ||
+          !Number.isInteger(values.scope.value) || values.scope.value < 1 || values.scope.value > limit)
+        throw new Error(`평가 범위는 1~${limit} 사이의 정수여야 합니다`);
+      rule.scope = {type: values.scope.type, [key]: values.scope.value};
+    }
+  }
   if (opsRuleConditionTree(copy, rule)) {
     const join = values.join === undefined ? ('all' in rule ? 'and' : 'or') : values.join;
     const tree = values.tree || {join, children: values.conditions};
@@ -1042,7 +1059,8 @@ function opsBindReplay(data, editRules, draft = null, activeRules = null) {
         const root = editForm.querySelector('#ops-condition-list');
         const next = opsRuleEditorUpdate(config, editForm.dataset.name, {
           description: editForm.elements.description.value, enabled: editForm.elements.enabled.checked,
-          alert: editForm.elements.alert.value === 'true', tree: root ? readGroup(root) : undefined
+          alert: editForm.elements.alert.value === 'true', tree: root ? readGroup(root) : undefined,
+          scope: {type: editForm.elements.scope_type.value, value: Number(editForm.elements.scope_value.value)}
         });
         applyDraft(next); editor.innerHTML = '';
         status.textContent = '화면에 변경사항을 반영했습니다. 규칙 적용을 확인해야 저장됩니다.';
@@ -1112,6 +1130,11 @@ function opsScanForm(user) {
   return `<form id="ops-scan" class="ops-form"><label>검사 대상 설정 JSON<input type="file" accept=".json"><textarea name="config" rows="12" required placeholder="로컬 대상 설정 JSON을 선택하거나 붙여 넣으세요"></textarea></label><p class="hint">인증값은 입력하지 않습니다. 인증 환경변수 이름은 AP_EYE_TARGET_로 시작해야 하며 서버를 켤 때 설정해야 합니다. 로컬 GET 최대 200회·60초만 허용합니다. 계정 신원과 객체 접근 정책은 운영자가 확인해야 합니다.</p><button type="submit">허용 범위 미리보기</button><div id="ops-scan-preview"></div><label><input type="checkbox" id="ops-approve"> 표시된 대상·경로·객체·계정·정책·요청 한도를 확인하고 이번 검사를 승인합니다</label><button type="button" id="ops-run-scan" disabled>승인한 읽기 검사 실행</button><p id="ops-scan-status" class="save-status" role="status"></p></form>`;
 }
 
+function opsScanPreview(preview) {
+  const warnings = (preview.warnings || []).map((message) => `<li>${safe(message)}</li>`).join('');
+  return (warnings ? `<div role="alert"><strong>쿼리 보존 설정 확인</strong><ul>${warnings}</ul></div>` : '') + opsJson(preview);
+}
+
 function opsBindScan() {
   const form = $('#ops-scan'); if (!form) return;
   const config = form.elements.config;
@@ -1127,7 +1150,7 @@ function opsBindScan() {
     event.preventDefault(); plan = null; run.disabled = true; approve.checked = false;
     try {
       const preview = await opsPost('/api/scans/preview', { config: JSON.parse(config.value) });
-      $('#ops-scan-preview').innerHTML = opsJson(preview);
+      $('#ops-scan-preview').innerHTML = opsScanPreview(preview);
       if (preview.accounts.every((account) => account.configured)) { plan = preview.plan_id; status.textContent = '위 범위를 확인한 뒤 승인하세요'; }
       else { status.textContent = '인증 환경변수가 설정되지 않았습니다. 서버에 설정한 뒤 다시 확인하세요'; }
     } catch (error) { status.textContent = error.message; }

@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "name": "research_path_dotdot_candidate_v1",
+  "source_discovery": "ATRDF dataset_1_train.7z",
+  "feature": "path_dotdot_segment",
+  "condition": "equals true",
+  "unit": "request",
+  "description": "경로에 반복 percent-decoding 최대 4회 후 독립 .. 세그먼트가 관측된 요청",
+  "scope": "offline research only; not enabled in AP-EYE production rules",
+  "label_target": "ATRDF request Attack_Tag == Directory Traversal",
+  "validation_file": "ATRDF dataset_1_val.7z (same generator)",
+  "validation_result": "Attack_Tag 필드가 val 755행 전체에 없어 TP/FP/FN/TN 계산 불가. 48건 경고는 unlabelled_alert일 뿐 오탐 증거가 아님",
+  "status": "NOT ADOPTED — 독립 정답 부재로 채택 보류",
+  "limitations": ["공격 성공이나 취약점 정답이 아님", "경로 정규화·서버 동작 차이 미검증", "같은 생성기의 train 비교만 가능하고 val/외부 자료로는 정답이 없어 평가 불가", "인증 요청자 불필요한 단일 요청 조건", "train 재현 결과는 precision=1.0/recall=1.0이나 같은 생성기 내부 라벨과의 일치일 뿐 외부 탐지 성능 주장 아님"]
+}

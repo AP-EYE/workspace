@@ -1,0 +1,23 @@
+test_deadline_is_shared_with_native_egress (test_route_comparison.RouteComparisonTests.test_deadline_is_shared_with_native_egress) ... ok
+test_native_and_worker_share_budget_and_stop (test_route_comparison.RouteComparisonTests.test_native_and_worker_share_budget_and_stop) ... SCAN_GUARD_DENY reason=request_budget_exceeded
+ok
+test_native_write_path_account_denials_do_not_reach_target (test_route_comparison.RouteComparisonTests.test_native_write_path_account_denials_do_not_reach_target) ... ok
+test_no_alert_and_repeated_tool_never_create_missing_evidence (test_route_comparison.RouteComparisonTests.test_no_alert_and_repeated_tool_never_create_missing_evidence) ... ok
+test_rejects_unapproved_before_network (test_route_comparison.RouteComparisonTests.test_rejects_unapproved_before_network) ... SCAN_GUARD_DENY reason=approval_required
+ok
+test_combination_uses_manifest_not_132_and_rejects_missing_rows (test_route_schedule.RouteScheduleTests.test_combination_uses_manifest_not_132_and_rejects_missing_rows) ... ok
+test_controller_stops_target_on_budget_denial_or_control_failure (test_route_schedule.RouteScheduleTests.test_controller_stops_target_on_budget_denial_or_control_failure) ... ok
+test_default_covers_all_eight_worker_cases (test_route_schedule.RouteScheduleTests.test_default_covers_all_eight_worker_cases) ... ok
+test_frozen_manifest_pins_budget_and_selected_labels (test_route_schedule.RouteScheduleTests.test_frozen_manifest_pins_budget_and_selected_labels) ... ok
+test_invalid_inputs_fail_before_freezing (test_route_schedule.RouteScheduleTests.test_invalid_inputs_fail_before_freezing) ... ok
+test_labels_and_schedule_are_not_copied_to_worker (test_route_schedule.RouteScheduleTests.test_labels_and_schedule_are_not_copied_to_worker) ... ok
+test_no_results_reports_missing_instead_of_crashing_or_completing (test_route_schedule.RouteScheduleTests.test_no_results_reports_missing_instead_of_crashing_or_completing) ... ok
+test_order_is_reproducible_and_can_be_seeded (test_route_schedule.RouteScheduleTests.test_order_is_reproducible_and_can_be_seeded) ... ok
+test_original_case_selection_still_has_132_runs (test_route_schedule.RouteScheduleTests.test_original_case_selection_still_has_132_runs) ... ok
+test_resume_uses_frozen_limit_and_skips_saved_rows (test_route_schedule.RouteScheduleTests.test_resume_uses_frozen_limit_and_skips_saved_rows) ... ok
+test_selected_cases_routes_and_repeats_define_denominator (test_route_schedule.RouteScheduleTests.test_selected_cases_routes_and_repeats_define_denominator) ... ok
+
+----------------------------------------------------------------------
+Ran 16 tests in 3.054s
+
+OK

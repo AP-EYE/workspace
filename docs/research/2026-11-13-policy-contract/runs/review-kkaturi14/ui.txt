@@ -1,0 +1,3 @@
+Source commit: aba3b32c05782197a7d62ecc18ed3745ea386532
+
+Scan preview: protected-query warnings, escaped operator input and optional warning list passed

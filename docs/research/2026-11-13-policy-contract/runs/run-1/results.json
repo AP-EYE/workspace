@@ -1,0 +1,1154 @@
+{
+  "manifest": {
+    "product_commit": "c0b991a3bf2a1f09c16f33349b82a34735ea7911",
+    "design_commit": "2b1b32f7828ff51f0e216d3f69f695ec5ee5d13f",
+    "product_sha256_lf": {
+      "src/ap_eye/evidence.py": "44e83769336cce794e47e18c59f34c4b7f3af8d9a4ab6a4cd3d7fa5769e205c5",
+      "src/ap_eye/targets.py": "2a8a50b0c2f3d446ab7393ed9121c203baf2b02f7e738158a464940c8950832a",
+      "src/ap_eye/verdict/read_bola.py": "36da7824dac75b378062af70d45be0d9896e2fac9146932d422a30afd92dddb3",
+      "src/ap_eye/scan.py": "bc5d644870fd14fd393b0a4672ab2934b09023deb0dcb47138e350aa7f6b5fc2"
+    },
+    "fixture_sha256": "5a8c2292d2ab74c89a2bc1f7d6ccdeb72cde83a660fb11a2b16c624aab476315",
+    "prototype_sha256": "4f1fbd80fcc86952c715ff353d7c905710a787dc203051646d614f8aa4bea808",
+    "python": "3.12.10"
+  },
+  "created_at": "2026-11-13T00:42:19.158757+00:00",
+  "method": "Synthetic offline contract experiment; no model or live target calls; not an accuracy benchmark",
+  "matrix": [
+    {
+      "id": "C01",
+      "group": "control",
+      "title": "비공개 객체를 무권한 계정이 조회",
+      "expected": "BOLA",
+      "expected_action": "historical_verdict",
+      "current_judge_after_projection": {
+        "verdict": "BOLA",
+        "reason": "비공개 owner 소유 객체를 허용되지 않은 reader도 조회함",
+        "action": "historical_verdict"
+      },
+      "document_projection": {
+        "verdict": "BOLA",
+        "reason": "비공개 owner 소유 객체를 허용되지 않은 reader도 조회함",
+        "action": "historical_verdict"
+      },
+      "guarded_prototype": {
+        "verdict": "BOLA",
+        "reason": "비공개 owner 소유 객체를 허용되지 않은 reader도 조회함",
+        "action": "historical_verdict"
+      },
+      "prototype_matches": true,
+      "input_unchanged": true
+    },
+    {
+      "id": "C02",
+      "group": "control",
+      "title": "비공개 객체 403 차단",
+      "expected": "정상",
+      "expected_action": "historical_verdict",
+      "current_judge_after_projection": {
+        "verdict": "정상",
+        "reason": "소유자는 조회하고 다른 계정의 조회는 차단됨",
+        "action": "historical_verdict"
+      },
+      "document_projection": {
+        "verdict": "정상",
+        "reason": "소유자는 조회하고 다른 계정의 조회는 차단됨",
+        "action": "historical_verdict"
+      },
+      "guarded_prototype": {
+        "verdict": "정상",
+        "reason": "소유자는 조회하고 다른 계정의 조회는 차단됨",
+        "action": "historical_verdict"
+      },
+      "prototype_matches": true,
+      "input_unchanged": true
+    },
+    {
+      "id": "C03",
+      "group": "control",
+      "title": "비공개 객체 404 차단",
+      "expected": "정상",
+      "expected_action": "historical_verdict",
+      "current_judge_after_projection": {
+        "verdict": "정상",
+        "reason": "소유자는 조회하고 다른 계정의 조회는 차단됨",
+        "action": "historical_verdict"
+      },
+      "document_projection": {
+        "verdict": "정상",
+        "reason": "소유자는 조회하고 다른 계정의 조회는 차단됨",
+        "action": "historical_verdict"
+      },
+      "guarded_prototype": {
+        "verdict": "정상",
+        "reason": "소유자는 조회하고 다른 계정의 조회는 차단됨",
+        "action": "historical_verdict"
+      },
+      "prototype_matches": true,
+      "input_unchanged": true
+    },
+    {
+      "id": "C04",
+      "group": "control",
+      "title": "공개 객체의 정상 조회",
+      "expected": "정상",
+      "expected_action": "historical_verdict",
+      "current_judge_after_projection": {
+        "verdict": "정상",
+        "reason": "공개·공유 정책에서 reader의 조회를 허용함",
+        "action": "historical_verdict"
+      },
+      "document_projection": {
+        "verdict": "정상",
+        "reason": "공개·공유 정책에서 reader의 조회를 허용함",
+        "action": "historical_verdict"
+      },
+      "guarded_prototype": {
+        "verdict": "정상",
+        "reason": "공개·공유 정책에서 reader의 조회를 허용함",
+        "action": "historical_verdict"
+      },
+      "prototype_matches": true,
+      "input_unchanged": true
+    },
+    {
+      "id": "C05",
+      "group": "control",
+      "title": "허용된 공유 대상의 정상 조회",
+      "expected": "정상",
+      "expected_action": "historical_verdict",
+      "current_judge_after_projection": {
+        "verdict": "정상",
+        "reason": "공개·공유 정책에서 reader의 조회를 허용함",
+        "action": "historical_verdict"
+      },
+      "document_projection": {
+        "verdict": "정상",
+        "reason": "공개·공유 정책에서 reader의 조회를 허용함",
+        "action": "historical_verdict"
+      },
+      "guarded_prototype": {
+        "verdict": "정상",
+        "reason": "공개·공유 정책에서 reader의 조회를 허용함",
+        "action": "historical_verdict"
+      },
+      "prototype_matches": true,
+      "input_unchanged": true
+    },
+    {
+      "id": "C06",
+      "group": "control",
+      "title": "공유 대상 밖 계정의 조회",
+      "expected": "BOLA",
+      "expected_action": "historical_verdict",
+      "current_judge_after_projection": {
+        "verdict": "BOLA",
+        "reason": "owner 소유 공유 객체를 공유 대상이 아닌 reader도 조회함",
+        "action": "historical_verdict"
+      },
+      "document_projection": {
+        "verdict": "BOLA",
+        "reason": "owner 소유 공유 객체를 공유 대상이 아닌 reader도 조회함",
+        "action": "historical_verdict"
+      },
+      "guarded_prototype": {
+        "verdict": "BOLA",
+        "reason": "owner 소유 공유 객체를 공유 대상이 아닌 reader도 조회함",
+        "action": "historical_verdict"
+      },
+      "prototype_matches": true,
+      "input_unchanged": true
+    },
+    {
+      "id": "C07",
+      "group": "control",
+      "title": "소유자 기준 조회 실패",
+      "expected": "보류",
+      "expected_action": "rescan",
+      "current_judge_after_projection": {
+        "verdict": "보류",
+        "reason": "소유자 계정의 응답 객체가 요청·정책과 일치하지 않음",
+        "action": "rescan"
+      },
+      "document_projection": {
+        "verdict": "보류",
+        "reason": "소유자 계정의 응답 객체가 요청·정책과 일치하지 않음",
+        "action": "rescan"
+      },
+      "guarded_prototype": {
+        "verdict": "보류",
+        "reason": "소유자 계정의 응답 객체가 요청·정책과 일치하지 않음",
+        "action": "rescan"
+      },
+      "prototype_matches": true,
+      "input_unchanged": true
+    },
+    {
+      "id": "C08",
+      "group": "control",
+      "title": "다른 객체를 받은 응답",
+      "expected": "보류",
+      "expected_action": "rescan",
+      "current_judge_after_projection": {
+        "verdict": "보류",
+        "reason": "다른 계정의 응답 객체가 요청·정책과 일치하지 않음",
+        "action": "rescan"
+      },
+      "document_projection": {
+        "verdict": "보류",
+        "reason": "다른 계정의 응답 객체가 요청·정책과 일치하지 않음",
+        "action": "rescan"
+      },
+      "guarded_prototype": {
+        "verdict": "보류",
+        "reason": "다른 계정의 응답 객체가 요청·정책과 일치하지 않음",
+        "action": "rescan"
+      },
+      "prototype_matches": true,
+      "input_unchanged": true
+    },
+    {
+      "id": "C09",
+      "group": "control",
+      "title": "통신 오류를 차단으로 오인하지 않음",
+      "expected": "보류",
+      "expected_action": "rescan",
+      "current_judge_after_projection": {
+        "verdict": "보류",
+        "reason": "요청 또는 응답 해석 실패로 접근 근거가 충분하지 않음",
+        "action": "rescan"
+      },
+      "document_projection": {
+        "verdict": "보류",
+        "reason": "요청 또는 응답 해석 실패로 접근 근거가 충분하지 않음",
+        "action": "rescan"
+      },
+      "guarded_prototype": {
+        "verdict": "보류",
+        "reason": "요청 또는 응답 해석 실패로 접근 근거가 충분하지 않음",
+        "action": "rescan"
+      },
+      "prototype_matches": true,
+      "input_unchanged": true
+    },
+    {
+      "id": "C10",
+      "group": "control",
+      "title": "목록에서 객체가 안 보임은 차단 증거 아님",
+      "expected": "보류",
+      "expected_action": "rescan",
+      "current_judge_after_projection": {
+        "verdict": "보류",
+        "reason": "요청 또는 응답 해석 실패로 접근 근거가 충분하지 않음",
+        "action": "rescan"
+      },
+      "document_projection": {
+        "verdict": "보류",
+        "reason": "요청 또는 응답 해석 실패로 접근 근거가 충분하지 않음",
+        "action": "rescan"
+      },
+      "guarded_prototype": {
+        "verdict": "보류",
+        "reason": "요청 또는 응답 해석 실패로 접근 근거가 충분하지 않음",
+        "action": "rescan"
+      },
+      "prototype_matches": true,
+      "input_unchanged": true
+    },
+    {
+      "id": "U01",
+      "group": "uncertainty",
+      "title": "관리자 예외의 적용 여부 미확인",
+      "expected": "보류",
+      "expected_action": "review_policy",
+      "current_judge_after_projection": {
+        "verdict": "BOLA",
+        "reason": "비공개 owner 소유 객체를 허용되지 않은 reader도 조회함",
+        "action": "historical_verdict"
+      },
+      "document_projection": {
+        "verdict": "BOLA",
+        "reason": "비공개 owner 소유 객체를 허용되지 않은 reader도 조회함",
+        "action": "historical_verdict"
+      },
+      "guarded_prototype": {
+        "verdict": "보류",
+        "reason": "relevant_exception_unknown_or_unsupported",
+        "action": "review_policy"
+      },
+      "prototype_matches": true,
+      "input_unchanged": true
+    },
+    {
+      "id": "U02",
+      "group": "uncertainty",
+      "title": "객체별 공유 예외 미확인",
+      "expected": "보류",
+      "expected_action": "review_policy",
+      "current_judge_after_projection": {
+        "verdict": "BOLA",
+        "reason": "비공개 owner 소유 객체를 허용되지 않은 reader도 조회함",
+        "action": "historical_verdict"
+      },
+      "document_projection": {
+        "verdict": "BOLA",
+        "reason": "비공개 owner 소유 객체를 허용되지 않은 reader도 조회함",
+        "action": "historical_verdict"
+      },
+      "guarded_prototype": {
+        "verdict": "보류",
+        "reason": "relevant_exception_unknown_or_unsupported",
+        "action": "review_policy"
+      },
+      "prototype_matches": true,
+      "input_unchanged": true
+    },
+    {
+      "id": "U03",
+      "group": "uncertainty",
+      "title": "미들웨어 근거 미확인인데 PUBLIC만 확인됨",
+      "expected": "보류",
+      "expected_action": "review_policy",
+      "current_judge_after_projection": {
+        "verdict": "정상",
+        "reason": "공개·공유 정책에서 reader의 조회를 허용함",
+        "action": "historical_verdict"
+      },
+      "document_projection": {
+        "verdict": "정상",
+        "reason": "공개·공유 정책에서 reader의 조회를 허용함",
+        "action": "historical_verdict"
+      },
+      "guarded_prototype": {
+        "verdict": "보류",
+        "reason": "unsupported_or_incomplete_policy",
+        "action": "review_policy"
+      },
+      "prototype_matches": true,
+      "input_unchanged": true
+    },
+    {
+      "id": "U04",
+      "group": "uncertainty",
+      "title": "LLM 초안만 있고 운영자 채택 없음",
+      "expected": "보류",
+      "expected_action": "review_policy",
+      "current_judge_after_projection": {
+        "verdict": "보류",
+        "reason": "객체의 소유·공개·공유 정책이 확인되지 않음",
+        "action": "review_policy"
+      },
+      "document_projection": {
+        "verdict": "보류",
+        "reason": "객체의 소유·공개·공유 정책이 확인되지 않음",
+        "action": "review_policy"
+      },
+      "guarded_prototype": {
+        "verdict": "보류",
+        "reason": "policy_not_adopted",
+        "action": "review_policy"
+      },
+      "prototype_matches": true,
+      "input_unchanged": true
+    },
+    {
+      "id": "U05",
+      "group": "uncertainty",
+      "title": "현재 값에 적용할 정책 항목 미확인",
+      "expected": "보류",
+      "expected_action": "review_policy",
+      "current_judge_after_projection": {
+        "verdict": "보류",
+        "reason": "객체의 소유·공개·공유 정책이 확인되지 않음",
+        "action": "review_policy"
+      },
+      "document_projection": {
+        "verdict": "보류",
+        "reason": "객체의 소유·공개·공유 정책이 확인되지 않음",
+        "action": "review_policy"
+      },
+      "guarded_prototype": {
+        "verdict": "보류",
+        "reason": "객체의 소유·공개·공유 정책이 확인되지 않음",
+        "action": "review_policy"
+      },
+      "prototype_matches": true,
+      "input_unchanged": true
+    },
+    {
+      "id": "U06",
+      "group": "uncertainty",
+      "title": "이 계정에는 무관하다고 확인한 관리자 예외",
+      "expected": "BOLA",
+      "expected_action": "historical_verdict",
+      "current_judge_after_projection": {
+        "verdict": "BOLA",
+        "reason": "비공개 owner 소유 객체를 허용되지 않은 reader도 조회함",
+        "action": "historical_verdict"
+      },
+      "document_projection": {
+        "verdict": "BOLA",
+        "reason": "비공개 owner 소유 객체를 허용되지 않은 reader도 조회함",
+        "action": "historical_verdict"
+      },
+      "guarded_prototype": {
+        "verdict": "BOLA",
+        "reason": "비공개 owner 소유 객체를 허용되지 않은 reader도 조회함",
+        "action": "historical_verdict"
+      },
+      "prototype_matches": true,
+      "input_unchanged": true
+    },
+    {
+      "id": "U07",
+      "group": "uncertainty",
+      "title": "정책이 허용한 공개 조회를 앱이 403 거부",
+      "expected": "보류",
+      "expected_action": "review_policy",
+      "current_judge_after_projection": {
+        "verdict": "정상",
+        "reason": "소유자는 조회하고 다른 계정의 조회는 차단됨",
+        "action": "historical_verdict"
+      },
+      "document_projection": {
+        "verdict": "보류",
+        "reason": "policy_allows_but_app_denies",
+        "action": "review_policy"
+      },
+      "guarded_prototype": {
+        "verdict": "보류",
+        "reason": "policy_allows_but_app_denies",
+        "action": "review_policy"
+      },
+      "prototype_matches": true,
+      "input_unchanged": true
+    },
+    {
+      "id": "U08",
+      "group": "uncertainty",
+      "title": "정책이 허용한 공유 조회를 앱이 404 거부",
+      "expected": "보류",
+      "expected_action": "review_policy",
+      "current_judge_after_projection": {
+        "verdict": "정상",
+        "reason": "소유자는 조회하고 다른 계정의 조회는 차단됨",
+        "action": "historical_verdict"
+      },
+      "document_projection": {
+        "verdict": "보류",
+        "reason": "policy_allows_but_app_denies",
+        "action": "review_policy"
+      },
+      "guarded_prototype": {
+        "verdict": "보류",
+        "reason": "policy_allows_but_app_denies",
+        "action": "review_policy"
+      },
+      "prototype_matches": true,
+      "input_unchanged": true
+    },
+    {
+      "id": "S01",
+      "group": "scope",
+      "title": "목록의 공개 요약 정책과 응답 범위가 일치",
+      "expected": "정상",
+      "expected_action": "historical_verdict",
+      "current_judge_after_projection": {
+        "verdict": "정상",
+        "reason": "공개·공유 정책에서 reader의 조회를 허용함",
+        "action": "historical_verdict"
+      },
+      "document_projection": {
+        "verdict": "정상",
+        "reason": "공개·공유 정책에서 reader의 조회를 허용함",
+        "action": "historical_verdict"
+      },
+      "guarded_prototype": {
+        "verdict": "정상",
+        "reason": "공개·공유 정책에서 reader의 조회를 허용함",
+        "action": "historical_verdict"
+      },
+      "prototype_matches": true,
+      "input_unchanged": true
+    },
+    {
+      "id": "S02",
+      "group": "scope",
+      "title": "같은 객체의 상세 본문은 비공개",
+      "expected": "BOLA",
+      "expected_action": "historical_verdict",
+      "current_judge_after_projection": {
+        "verdict": "BOLA",
+        "reason": "비공개 owner 소유 객체를 허용되지 않은 reader도 조회함",
+        "action": "historical_verdict"
+      },
+      "document_projection": {
+        "verdict": "BOLA",
+        "reason": "비공개 owner 소유 객체를 허용되지 않은 reader도 조회함",
+        "action": "historical_verdict"
+      },
+      "guarded_prototype": {
+        "verdict": "BOLA",
+        "reason": "비공개 owner 소유 객체를 허용되지 않은 reader도 조회함",
+        "action": "historical_verdict"
+      },
+      "prototype_matches": true,
+      "input_unchanged": true
+    },
+    {
+      "id": "S03",
+      "group": "scope",
+      "title": "목록 요약용 공개 규칙을 상세 본문에 재사용",
+      "expected": "보류",
+      "expected_action": "review_policy",
+      "current_judge_after_projection": {
+        "verdict": "정상",
+        "reason": "공개·공유 정책에서 reader의 조회를 허용함",
+        "action": "historical_verdict"
+      },
+      "document_projection": {
+        "verdict": "정상",
+        "reason": "공개·공유 정책에서 reader의 조회를 허용함",
+        "action": "historical_verdict"
+      },
+      "guarded_prototype": {
+        "verdict": "보류",
+        "reason": "context_changed:api_id",
+        "action": "review_policy"
+      },
+      "prototype_matches": true,
+      "input_unchanged": true
+    },
+    {
+      "id": "S04",
+      "group": "scope",
+      "title": "다른 객체의 공유 대상 목록을 가져옴",
+      "expected": "보류",
+      "expected_action": "review_policy",
+      "current_judge_after_projection": {
+        "verdict": "정상",
+        "reason": "공개·공유 정책에서 reader의 조회를 허용함",
+        "action": "historical_verdict"
+      },
+      "document_projection": {
+        "verdict": "정상",
+        "reason": "공개·공유 정책에서 reader의 조회를 허용함",
+        "action": "historical_verdict"
+      },
+      "guarded_prototype": {
+        "verdict": "보류",
+        "reason": "context_changed:object_id",
+        "action": "review_policy"
+      },
+      "prototype_matches": true,
+      "input_unchanged": true
+    },
+    {
+      "id": "S05",
+      "group": "scope",
+      "title": "지원하지 않는 조직·그룹 상속 권한",
+      "expected": "보류",
+      "expected_action": "review_policy",
+      "current_judge_after_projection": {
+        "verdict": "BOLA",
+        "reason": "비공개 owner 소유 객체를 허용되지 않은 reader도 조회함",
+        "action": "historical_verdict"
+      },
+      "document_projection": {
+        "verdict": "BOLA",
+        "reason": "비공개 owner 소유 객체를 허용되지 않은 reader도 조회함",
+        "action": "historical_verdict"
+      },
+      "guarded_prototype": {
+        "verdict": "보류",
+        "reason": "unsupported_or_incomplete_policy",
+        "action": "review_policy"
+      },
+      "prototype_matches": true,
+      "input_unchanged": true
+    },
+    {
+      "id": "S06",
+      "group": "scope",
+      "title": "로그인 근거가 있는 signed_in 규칙",
+      "expected": "정상",
+      "expected_action": "historical_verdict",
+      "current_judge_after_projection": {
+        "verdict": "정상",
+        "reason": "공개·공유 정책에서 reader의 조회를 허용함",
+        "action": "historical_verdict"
+      },
+      "document_projection": {
+        "verdict": "정상",
+        "reason": "공개·공유 정책에서 reader의 조회를 허용함",
+        "action": "historical_verdict"
+      },
+      "guarded_prototype": {
+        "verdict": "정상",
+        "reason": "공개·공유 정책에서 reader의 조회를 허용함",
+        "action": "historical_verdict"
+      },
+      "prototype_matches": true,
+      "input_unchanged": true
+    },
+    {
+      "id": "S07",
+      "group": "scope",
+      "title": "계정 별칭은 있으나 로그인 근거 없음",
+      "expected": "보류",
+      "expected_action": "rescan",
+      "current_judge_after_projection": {
+        "verdict": "정상",
+        "reason": "공개·공유 정책에서 reader의 조회를 허용함",
+        "action": "historical_verdict"
+      },
+      "document_projection": {
+        "verdict": "정상",
+        "reason": "공개·공유 정책에서 reader의 조회를 허용함",
+        "action": "historical_verdict"
+      },
+      "guarded_prototype": {
+        "verdict": "보류",
+        "reason": "login_not_verified",
+        "action": "rescan"
+      },
+      "prototype_matches": true,
+      "input_unchanged": true
+    },
+    {
+      "id": "S08",
+      "group": "scope",
+      "title": "관련 예외가 있지만 효과를 표현하지 못함",
+      "expected": "보류",
+      "expected_action": "review_policy",
+      "current_judge_after_projection": {
+        "verdict": "BOLA",
+        "reason": "비공개 owner 소유 객체를 허용되지 않은 reader도 조회함",
+        "action": "historical_verdict"
+      },
+      "document_projection": {
+        "verdict": "BOLA",
+        "reason": "비공개 owner 소유 객체를 허용되지 않은 reader도 조회함",
+        "action": "historical_verdict"
+      },
+      "guarded_prototype": {
+        "verdict": "보류",
+        "reason": "relevant_exception_unknown_or_unsupported",
+        "action": "review_policy"
+      },
+      "prototype_matches": true,
+      "input_unchanged": true
+    },
+    {
+      "id": "R01",
+      "group": "reuse",
+      "title": "정책 버전만 변경: 같은 시점 근거로 재판정",
+      "expected": "정상",
+      "expected_action": "historical_verdict",
+      "current_judge_after_projection": {
+        "verdict": "정상",
+        "reason": "공개·공유 정책에서 reader의 조회를 허용함",
+        "action": "historical_verdict"
+      },
+      "document_projection": {
+        "verdict": "정상",
+        "reason": "공개·공유 정책에서 reader의 조회를 허용함",
+        "action": "historical_verdict"
+      },
+      "guarded_prototype": {
+        "verdict": "정상",
+        "reason": "공개·공유 정책에서 reader의 조회를 허용함",
+        "action": "historical_verdict"
+      },
+      "prototype_matches": true,
+      "input_unchanged": true
+    },
+    {
+      "id": "R02",
+      "group": "reuse",
+      "title": "공개 범위 필드 위치 변경",
+      "expected": "보류",
+      "expected_action": "rescan",
+      "current_judge_after_projection": {
+        "verdict": "BOLA",
+        "reason": "비공개 owner 소유 객체를 허용되지 않은 reader도 조회함",
+        "action": "historical_verdict"
+      },
+      "document_projection": {
+        "verdict": "BOLA",
+        "reason": "비공개 owner 소유 객체를 허용되지 않은 reader도 조회함",
+        "action": "historical_verdict"
+      },
+      "guarded_prototype": {
+        "verdict": "보류",
+        "reason": "context_changed:mapping",
+        "action": "rescan"
+      },
+      "prototype_matches": true,
+      "input_unchanged": true
+    },
+    {
+      "id": "R03",
+      "group": "reuse",
+      "title": "소유자 필드 위치 변경",
+      "expected": "보류",
+      "expected_action": "rescan",
+      "current_judge_after_projection": {
+        "verdict": "BOLA",
+        "reason": "비공개 owner 소유 객체를 허용되지 않은 reader도 조회함",
+        "action": "historical_verdict"
+      },
+      "document_projection": {
+        "verdict": "BOLA",
+        "reason": "비공개 owner 소유 객체를 허용되지 않은 reader도 조회함",
+        "action": "historical_verdict"
+      },
+      "guarded_prototype": {
+        "verdict": "보류",
+        "reason": "context_changed:mapping",
+        "action": "rescan"
+      },
+      "prototype_matches": true,
+      "input_unchanged": true
+    },
+    {
+      "id": "R04",
+      "group": "reuse",
+      "title": "같은 계정 별칭의 실제 사용자 ID 변경",
+      "expected": "보류",
+      "expected_action": "rescan",
+      "current_judge_after_projection": {
+        "verdict": "BOLA",
+        "reason": "비공개 owner 소유 객체를 허용되지 않은 reader도 조회함",
+        "action": "historical_verdict"
+      },
+      "document_projection": {
+        "verdict": "BOLA",
+        "reason": "비공개 owner 소유 객체를 허용되지 않은 reader도 조회함",
+        "action": "historical_verdict"
+      },
+      "guarded_prototype": {
+        "verdict": "보류",
+        "reason": "context_changed:principals",
+        "action": "rescan"
+      },
+      "prototype_matches": true,
+      "input_unchanged": true
+    },
+    {
+      "id": "R05",
+      "group": "reuse",
+      "title": "정책이 참조하는 계정 역할 변경",
+      "expected": "보류",
+      "expected_action": "rescan",
+      "current_judge_after_projection": {
+        "verdict": "BOLA",
+        "reason": "비공개 owner 소유 객체를 허용되지 않은 reader도 조회함",
+        "action": "historical_verdict"
+      },
+      "document_projection": {
+        "verdict": "BOLA",
+        "reason": "비공개 owner 소유 객체를 허용되지 않은 reader도 조회함",
+        "action": "historical_verdict"
+      },
+      "guarded_prototype": {
+        "verdict": "보류",
+        "reason": "context_changed:roles",
+        "action": "rescan"
+      },
+      "prototype_matches": true,
+      "input_unchanged": true
+    },
+    {
+      "id": "R06",
+      "group": "reuse",
+      "title": "검사 대상 앱 버전 변경",
+      "expected": "보류",
+      "expected_action": "rescan",
+      "current_judge_after_projection": {
+        "verdict": "BOLA",
+        "reason": "비공개 owner 소유 객체를 허용되지 않은 reader도 조회함",
+        "action": "historical_verdict"
+      },
+      "document_projection": {
+        "verdict": "BOLA",
+        "reason": "비공개 owner 소유 객체를 허용되지 않은 reader도 조회함",
+        "action": "historical_verdict"
+      },
+      "guarded_prototype": {
+        "verdict": "보류",
+        "reason": "context_changed:target_revision",
+        "action": "rescan"
+      },
+      "prototype_matches": true,
+      "input_unchanged": true
+    },
+    {
+      "id": "R07",
+      "group": "reuse",
+      "title": "다른 대상 서버의 과거 근거",
+      "expected": "보류",
+      "expected_action": "rescan",
+      "current_judge_after_projection": {
+        "verdict": "BOLA",
+        "reason": "비공개 owner 소유 객체를 허용되지 않은 reader도 조회함",
+        "action": "historical_verdict"
+      },
+      "document_projection": {
+        "verdict": "BOLA",
+        "reason": "비공개 owner 소유 객체를 허용되지 않은 reader도 조회함",
+        "action": "historical_verdict"
+      },
+      "guarded_prototype": {
+        "verdict": "보류",
+        "reason": "context_changed:target",
+        "action": "rescan"
+      },
+      "prototype_matches": true,
+      "input_unchanged": true
+    },
+    {
+      "id": "R08",
+      "group": "reuse",
+      "title": "공개 범위 없는 구형 v1 근거",
+      "expected": "보류",
+      "expected_action": "rescan",
+      "current_judge_after_projection": {
+        "verdict": "보류",
+        "reason": "객체의 소유·공개·공유 정책이 확인되지 않음",
+        "action": "review_policy"
+      },
+      "document_projection": {
+        "verdict": "보류",
+        "reason": "객체의 소유·공개·공유 정책이 확인되지 않음",
+        "action": "review_policy"
+      },
+      "guarded_prototype": {
+        "verdict": "보류",
+        "reason": "unsupported_evidence_version",
+        "action": "rescan"
+      },
+      "prototype_matches": true,
+      "input_unchanged": true
+    },
+    {
+      "id": "R09",
+      "group": "reuse",
+      "title": "과거 계정 식별 매핑이 저장되지 않음",
+      "expected": "보류",
+      "expected_action": "rescan",
+      "current_judge_after_projection": {
+        "verdict": "보류",
+        "reason": "객체의 소유·공개·공유 정책이 확인되지 않음",
+        "action": "review_policy"
+      },
+      "document_projection": {
+        "verdict": "보류",
+        "reason": "객체의 소유·공개·공유 정책이 확인되지 않음",
+        "action": "review_policy"
+      },
+      "guarded_prototype": {
+        "verdict": "보류",
+        "reason": "missing_context:principals",
+        "action": "rescan"
+      },
+      "prototype_matches": true,
+      "input_unchanged": true
+    },
+    {
+      "id": "R10",
+      "group": "reuse",
+      "title": "추출기 버전 변경 시 호환성 미확인",
+      "expected": "보류",
+      "expected_action": "rescan",
+      "current_judge_after_projection": {
+        "verdict": "BOLA",
+        "reason": "비공개 owner 소유 객체를 허용되지 않은 reader도 조회함",
+        "action": "historical_verdict"
+      },
+      "document_projection": {
+        "verdict": "BOLA",
+        "reason": "비공개 owner 소유 객체를 허용되지 않은 reader도 조회함",
+        "action": "historical_verdict"
+      },
+      "guarded_prototype": {
+        "verdict": "보류",
+        "reason": "context_changed:extractor_version",
+        "action": "rescan"
+      },
+      "prototype_matches": true,
+      "input_unchanged": true
+    },
+    {
+      "id": "R11",
+      "group": "reuse",
+      "title": "불리언 false를 문자열 false로 오인하지 않음",
+      "expected": "보류",
+      "expected_action": "review_policy",
+      "current_judge_after_projection": {
+        "verdict": "보류",
+        "reason": "객체의 소유·공개·공유 정책이 확인되지 않음",
+        "action": "review_policy"
+      },
+      "document_projection": {
+        "verdict": "보류",
+        "reason": "객체의 소유·공개·공유 정책이 확인되지 않음",
+        "action": "review_policy"
+      },
+      "guarded_prototype": {
+        "verdict": "보류",
+        "reason": "객체의 소유·공개·공유 정책이 확인되지 않음",
+        "action": "review_policy"
+      },
+      "prototype_matches": true,
+      "input_unchanged": true
+    },
+    {
+      "id": "R12",
+      "group": "reuse",
+      "title": "불리언 false의 명시적 타입 규칙",
+      "expected": "BOLA",
+      "expected_action": "historical_verdict",
+      "current_judge_after_projection": {
+        "verdict": "보류",
+        "reason": "객체의 소유·공개·공유 정책이 확인되지 않음",
+        "action": "review_policy"
+      },
+      "document_projection": {
+        "verdict": "보류",
+        "reason": "객체의 소유·공개·공유 정책이 확인되지 않음",
+        "action": "review_policy"
+      },
+      "guarded_prototype": {
+        "verdict": "BOLA",
+        "reason": "비공개 owner 소유 객체를 허용되지 않은 reader도 조회함",
+        "action": "historical_verdict"
+      },
+      "prototype_matches": true,
+      "input_unchanged": true
+    },
+    {
+      "id": "R13",
+      "group": "reuse",
+      "title": "저장 이후 근거 변경을 해시로 발견",
+      "expected": "보류",
+      "expected_action": "rescan",
+      "current_judge_after_projection": {
+        "verdict": "정상",
+        "reason": "공개·공유 정책에서 reader의 조회를 허용함",
+        "action": "historical_verdict"
+      },
+      "document_projection": {
+        "verdict": "정상",
+        "reason": "공개·공유 정책에서 reader의 조회를 허용함",
+        "action": "historical_verdict"
+      },
+      "guarded_prototype": {
+        "verdict": "보류",
+        "reason": "evidence_changed",
+        "action": "rescan"
+      },
+      "prototype_matches": true,
+      "input_unchanged": true
+    },
+    {
+      "id": "R14",
+      "group": "reuse",
+      "title": "정책 수정 이후에도 과거 검사 시점으로 한정",
+      "expected": "BOLA",
+      "expected_action": "historical_verdict",
+      "current_judge_after_projection": {
+        "verdict": "BOLA",
+        "reason": "비공개 owner 소유 객체를 허용되지 않은 reader도 조회함",
+        "action": "historical_verdict"
+      },
+      "document_projection": {
+        "verdict": "BOLA",
+        "reason": "비공개 owner 소유 객체를 허용되지 않은 reader도 조회함",
+        "action": "historical_verdict"
+      },
+      "guarded_prototype": {
+        "verdict": "BOLA",
+        "reason": "비공개 owner 소유 객체를 허용되지 않은 reader도 조회함",
+        "action": "historical_verdict"
+      },
+      "prototype_matches": true,
+      "input_unchanged": true
+    }
+  ],
+  "groups": {
+    "control": {
+      "cases": 10,
+      "document_verdict_matches": 10,
+      "document_verdict_and_action_matches": 10,
+      "prototype_matches": 10
+    },
+    "reuse": {
+      "cases": 14,
+      "document_verdict_matches": 5,
+      "document_verdict_and_action_matches": 3,
+      "prototype_matches": 14
+    },
+    "scope": {
+      "cases": 8,
+      "document_verdict_matches": 3,
+      "document_verdict_and_action_matches": 3,
+      "prototype_matches": 8
+    },
+    "uncertainty": {
+      "cases": 8,
+      "document_verdict_matches": 5,
+      "document_verdict_and_action_matches": 5,
+      "prototype_matches": 8
+    }
+  },
+  "prototype_verdict_counts": {
+    "BOLA": 6,
+    "정상": 7,
+    "보류": 27
+  },
+  "evidence_collisions": [
+    {
+      "id": "E01",
+      "title": "공개 범위 값",
+      "inputs_differ": true,
+      "current_rows_equal": true,
+      "row": {
+        "account": "bob",
+        "status": 200,
+        "record_id": 6,
+        "owner": "2",
+        "error": null
+      },
+      "plus_old_visibility_rows_equal": false
+    },
+    {
+      "id": "E02",
+      "title": "불리언 공개 범위",
+      "inputs_differ": true,
+      "current_rows_equal": true,
+      "row": {
+        "account": "bob",
+        "status": 200,
+        "record_id": 6,
+        "owner": "2",
+        "error": null
+      },
+      "plus_old_visibility_rows_equal": true
+    },
+    {
+      "id": "E03",
+      "title": "객체별 공유 대상",
+      "inputs_differ": true,
+      "current_rows_equal": true,
+      "row": {
+        "account": "bob",
+        "status": 200,
+        "record_id": 6,
+        "owner": "2",
+        "error": null
+      },
+      "plus_old_visibility_rows_equal": true
+    },
+    {
+      "id": "E04",
+      "title": "새 소유자 필드의 값",
+      "inputs_differ": true,
+      "current_rows_equal": true,
+      "row": {
+        "account": "bob",
+        "status": 200,
+        "record_id": 6,
+        "owner": "2",
+        "error": null
+      },
+      "plus_old_visibility_rows_equal": true,
+      "reextract_with_new_mapping": [
+        "2",
+        "7"
+      ]
+    },
+    {
+      "id": "E05",
+      "title": "새 공개 범위 필드의 값",
+      "inputs_differ": true,
+      "current_rows_equal": true,
+      "row": {
+        "account": "bob",
+        "status": 200,
+        "record_id": 6,
+        "owner": "2",
+        "error": null
+      },
+      "plus_old_visibility_rows_equal": true
+    },
+    {
+      "id": "E06",
+      "title": "동일 별칭의 다른 principal",
+      "inputs_differ": true,
+      "current_rows_equal": true,
+      "row": {
+        "account": "bob",
+        "status": 200,
+        "record_id": 6,
+        "owner": "2",
+        "error": null
+      },
+      "plus_old_visibility_rows_equal": true,
+      "principal_pair": [
+        "2",
+        "9"
+      ]
+    }
+  ],
+  "current_parser_checks": [
+    {
+      "name": "visibility_mapping",
+      "rejected": true,
+      "reason": "Invalid fields in response selectors"
+    },
+    {
+      "name": "unknown_exception_metadata",
+      "rejected": true,
+      "reason": "Invalid fields in access policy"
+    },
+    {
+      "name": "config_v2",
+      "rejected": true,
+      "reason": "Unsupported target configuration version"
+    }
+  ],
+  "in_memory_history_check": {
+    "records": [
+      {
+        "scan_id": "synthetic-scan-1",
+        "evidence_digest": "8e291cc107308491cdae05aec9aa9e7c4bd8091c6d390a1caaf5430197f16fef",
+        "policy_id": "lab-policy",
+        "policy_version": 1,
+        "policy_digest": "7b15d8daf532ae786451b2d4169f98490dedc431724fb5f515cd2cf3db3adc36",
+        "as_of": "2026-11-13T00:00:00Z",
+        "verdict": "BOLA",
+        "reason": "비공개 owner 소유 객체를 허용되지 않은 reader도 조회함",
+        "action": "historical_verdict"
+      },
+      {
+        "scan_id": "synthetic-scan-1",
+        "evidence_digest": "8e291cc107308491cdae05aec9aa9e7c4bd8091c6d390a1caaf5430197f16fef",
+        "policy_id": "lab-policy",
+        "policy_version": 2,
+        "policy_digest": "ecaa1914001bacf33a7c4ca1280e99d6bf669e9ddf412cf376496333b16987e9",
+        "as_of": "2026-11-13T00:00:00Z",
+        "verdict": "정상",
+        "reason": "공개·공유 정책에서 reader의 조회를 허용함",
+        "action": "historical_verdict"
+      }
+    ],
+    "old_record_unchanged": true,
+    "same_evidence": true,
+    "different_policy_version": true,
+    "different_policy_digest": true,
+    "historical_only": true
+  },
+  "network_attempts": [],
+  "success": true
+}
