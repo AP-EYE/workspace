@@ -1,0 +1,31 @@
+{
+  "tested_head": "4aa544e4b47748d6e7aeb829f89d0baa48328156",
+  "develop": "a8332731f4885a186199bf00abfe212c0761f575",
+  "python_modules": [
+    "test_route_schedule",
+    "test_route_comparison",
+    "test_route_self_control",
+    "test_route_accounting",
+    "test_route_journal",
+    "test_evidence_v2",
+    "test_evidence",
+    "test_verdict",
+    "test_configured_scan",
+    "test_model_call_budget",
+    "test_worker_integration",
+    "test_evidence_v3",
+    "test_query_evidence",
+    "test_scopeweaver_isolation",
+    "test_route_product_compat",
+    "test_route_wger",
+    "test_behavior_rules",
+    "test_rule_config"
+  ],
+  "python_exit_code": 0,
+  "node_exit_codes": {
+    "test_scan_provenance.mjs": 0,
+    "test_ops_scan.mjs": 0,
+    "test_ops_inputs.mjs": 0
+  },
+  "scope": "local unit/loopback regression after merging #162; no model, Akto, wger or production service execution"
+}

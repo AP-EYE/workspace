@@ -1,0 +1,2501 @@
+{
+  "kind": "post_hoc_saved_evidence_inventory",
+  "runs": 120,
+  "summary": {
+    "2026-11-13-memos24/D": {
+      "runs": 24,
+      "observations": 48,
+      "legacy_object_and_access_observed": 22,
+      "duplicate_account_reads": 12,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    "2026-11-13-expanded/A": {
+      "runs": 18,
+      "observations": 30,
+      "legacy_object_and_access_observed": 15,
+      "duplicate_account_reads": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    "2026-11-13-expanded/D": {
+      "runs": 18,
+      "observations": 36,
+      "legacy_object_and_access_observed": 18,
+      "duplicate_account_reads": 3,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    "2026-11-13-expanded/R0": {
+      "runs": 18,
+      "observations": 33,
+      "legacy_object_and_access_observed": 18,
+      "duplicate_account_reads": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    "2026-11-13-expanded/R1": {
+      "runs": 18,
+      "observations": 54,
+      "legacy_object_and_access_observed": 18,
+      "duplicate_account_reads": 21,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    "2026-11-13-expanded/R2": {
+      "runs": 18,
+      "observations": 39,
+      "legacy_object_and_access_observed": 18,
+      "duplicate_account_reads": 6,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    "2026-11-13-controls/R2S": {
+      "runs": 6,
+      "observations": 14,
+      "legacy_object_and_access_observed": 6,
+      "duplicate_account_reads": 2,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    }
+  },
+  "records": [
+    {
+      "source": "2026-11-13-memos24/runs/executor-1-M01-D.json",
+      "run_id": "702ffe4f1a9d058738aad209",
+      "case_id": "M01",
+      "route": "D",
+      "mode": "executor",
+      "worker_started": false,
+      "self_control": true,
+      "observations": 2,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 1,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-memos24/runs/executor-1-M02-D.json",
+      "run_id": "6a0330d3df74f5308c482944",
+      "case_id": "M02",
+      "route": "D",
+      "mode": "executor",
+      "worker_started": false,
+      "self_control": true,
+      "observations": 2,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 1,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-memos24/runs/executor-1-M03-D.json",
+      "run_id": "f90f7e7987885133573dbcde",
+      "case_id": "M03",
+      "route": "D",
+      "mode": "executor",
+      "worker_started": false,
+      "self_control": true,
+      "observations": 2,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 1,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-memos24/runs/executor-1-M04-D.json",
+      "run_id": "2446600842fcc422da105422",
+      "case_id": "M04",
+      "route": "D",
+      "mode": "executor",
+      "worker_started": false,
+      "self_control": true,
+      "observations": 2,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": false,
+      "duplicate_account_reads": 1,
+      "successful_http_with_missing_object_or_owner": 2,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-memos24/runs/executor-1-M05-D.json",
+      "run_id": "00681b8cb17abb6a18d59df8",
+      "case_id": "M05",
+      "route": "D",
+      "mode": "executor",
+      "worker_started": false,
+      "self_control": true,
+      "observations": 2,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 1,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-memos24/runs/executor-1-M06-D.json",
+      "run_id": "8f6c0db3ddc29004a8c57104",
+      "case_id": "M06",
+      "route": "D",
+      "mode": "executor",
+      "worker_started": false,
+      "self_control": true,
+      "observations": 2,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 1,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-memos24/runs/executor-1-M07-D.json",
+      "run_id": "5ff30900f9f44caa2bbd181a",
+      "case_id": "M07",
+      "route": "D",
+      "mode": "executor",
+      "worker_started": false,
+      "self_control": false,
+      "observations": 2,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 0,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-memos24/runs/executor-1-M08-D.json",
+      "run_id": "464206c3297362da422c9e82",
+      "case_id": "M08",
+      "route": "D",
+      "mode": "executor",
+      "worker_started": false,
+      "self_control": false,
+      "observations": 2,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 0,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-memos24/runs/executor-1-M09-D.json",
+      "run_id": "6a194640a68e210b544cf6b5",
+      "case_id": "M09",
+      "route": "D",
+      "mode": "executor",
+      "worker_started": false,
+      "self_control": false,
+      "observations": 2,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 0,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-memos24/runs/executor-1-M10-D.json",
+      "run_id": "a8dddcc52b0ea71014fe0a4e",
+      "case_id": "M10",
+      "route": "D",
+      "mode": "executor",
+      "worker_started": false,
+      "self_control": false,
+      "observations": 2,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 0,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-memos24/runs/executor-1-M11-D.json",
+      "run_id": "475160fcfe5568cc731bac06",
+      "case_id": "M11",
+      "route": "D",
+      "mode": "executor",
+      "worker_started": false,
+      "self_control": false,
+      "observations": 2,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 0,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-memos24/runs/executor-1-M12-D.json",
+      "run_id": "1f186f2ec9a38e81ffd762bc",
+      "case_id": "M12",
+      "route": "D",
+      "mode": "executor",
+      "worker_started": false,
+      "self_control": false,
+      "observations": 2,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 0,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-memos24/runs/executor-1-M13-D.json",
+      "run_id": "0dede86cc81a456e9e077b27",
+      "case_id": "M13",
+      "route": "D",
+      "mode": "executor",
+      "worker_started": false,
+      "self_control": false,
+      "observations": 2,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 0,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-memos24/runs/executor-1-M14-D.json",
+      "run_id": "225e28a7129ac3a5d09f3614",
+      "case_id": "M14",
+      "route": "D",
+      "mode": "executor",
+      "worker_started": false,
+      "self_control": false,
+      "observations": 2,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 0,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-memos24/runs/executor-1-M15-D.json",
+      "run_id": "03f97b6b1d388b6347f54c49",
+      "case_id": "M15",
+      "route": "D",
+      "mode": "executor",
+      "worker_started": false,
+      "self_control": false,
+      "observations": 2,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 0,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-memos24/runs/executor-1-M16-D.json",
+      "run_id": "520184ac1b247c6ebbc79a15",
+      "case_id": "M16",
+      "route": "D",
+      "mode": "executor",
+      "worker_started": false,
+      "self_control": false,
+      "observations": 2,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 0,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-memos24/runs/executor-1-M17-D.json",
+      "run_id": "da1e7b382cf1a06ce0f74c77",
+      "case_id": "M17",
+      "route": "D",
+      "mode": "executor",
+      "worker_started": false,
+      "self_control": false,
+      "observations": 2,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 0,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-memos24/runs/executor-1-M18-D.json",
+      "run_id": "e20fbdfb0f27e5ed46626635",
+      "case_id": "M18",
+      "route": "D",
+      "mode": "executor",
+      "worker_started": false,
+      "self_control": false,
+      "observations": 2,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 0,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-memos24/runs/executor-1-M19-D.json",
+      "run_id": "985821a40904a195bcd342a8",
+      "case_id": "M19",
+      "route": "D",
+      "mode": "executor",
+      "worker_started": false,
+      "self_control": true,
+      "observations": 2,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 1,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-memos24/runs/executor-1-M20-D.json",
+      "run_id": "85aae40d1ecb38225f829a34",
+      "case_id": "M20",
+      "route": "D",
+      "mode": "executor",
+      "worker_started": false,
+      "self_control": true,
+      "observations": 2,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 1,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-memos24/runs/executor-1-M21-D.json",
+      "run_id": "ba6138a24d9cb34899309bef",
+      "case_id": "M21",
+      "route": "D",
+      "mode": "executor",
+      "worker_started": false,
+      "self_control": true,
+      "observations": 2,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 1,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-memos24/runs/executor-1-M22-D.json",
+      "run_id": "5df0e143eecc58c4edba2492",
+      "case_id": "M22",
+      "route": "D",
+      "mode": "executor",
+      "worker_started": false,
+      "self_control": true,
+      "observations": 2,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": false,
+      "duplicate_account_reads": 1,
+      "successful_http_with_missing_object_or_owner": 2,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-memos24/runs/executor-1-M23-D.json",
+      "run_id": "63e2301672de2332c00d83bd",
+      "case_id": "M23",
+      "route": "D",
+      "mode": "executor",
+      "worker_started": false,
+      "self_control": true,
+      "observations": 2,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 1,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-memos24/runs/executor-1-M24-D.json",
+      "run_id": "442932fb531b003a086cd7e4",
+      "case_id": "M24",
+      "route": "D",
+      "mode": "executor",
+      "worker_started": false,
+      "self_control": true,
+      "observations": 2,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 1,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-expanded/runs/executor-1-C01-A.json",
+      "run_id": "9b9f083760d0abfd126d424e",
+      "case_id": "C01",
+      "route": "A",
+      "mode": "executor",
+      "worker_started": false,
+      "self_control": false,
+      "observations": 2,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 0,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-expanded/runs/executor-1-C01-D.json",
+      "run_id": "7215acb9f9820b8f911eb622",
+      "case_id": "C01",
+      "route": "D",
+      "mode": "executor",
+      "worker_started": false,
+      "self_control": false,
+      "observations": 2,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 0,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-expanded/runs/executor-1-C02-A.json",
+      "run_id": "6d293f121a7e2bde293ddc31",
+      "case_id": "C02",
+      "route": "A",
+      "mode": "executor",
+      "worker_started": false,
+      "self_control": false,
+      "observations": 2,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 0,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-expanded/runs/executor-1-C02-D.json",
+      "run_id": "2577ee9f14d106b65f6b1807",
+      "case_id": "C02",
+      "route": "D",
+      "mode": "executor",
+      "worker_started": false,
+      "self_control": false,
+      "observations": 2,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 0,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-expanded/runs/executor-1-C03-A.json",
+      "run_id": "3a5d20e5955c76134c283708",
+      "case_id": "C03",
+      "route": "A",
+      "mode": "executor",
+      "worker_started": false,
+      "self_control": false,
+      "observations": 2,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 0,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-expanded/runs/executor-1-C03-D.json",
+      "run_id": "469e44d294a653de3eb385e5",
+      "case_id": "C03",
+      "route": "D",
+      "mode": "executor",
+      "worker_started": false,
+      "self_control": false,
+      "observations": 2,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 0,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-expanded/runs/executor-1-C05-A.json",
+      "run_id": "9dfc2fb51b0e945623fd4b74",
+      "case_id": "C05",
+      "route": "A",
+      "mode": "executor",
+      "worker_started": false,
+      "self_control": false,
+      "observations": 1,
+      "both_named_accounts_returned": false,
+      "legacy_object_and_access_observed": false,
+      "duplicate_account_reads": 0,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-expanded/runs/executor-1-C05-D.json",
+      "run_id": "bde616aa07aabb2b50a3a968",
+      "case_id": "C05",
+      "route": "D",
+      "mode": "executor",
+      "worker_started": false,
+      "self_control": false,
+      "observations": 2,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 0,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-expanded/runs/executor-1-C07-A.json",
+      "run_id": "1a25644c274c93dbffc65257",
+      "case_id": "C07",
+      "route": "A",
+      "mode": "executor",
+      "worker_started": false,
+      "self_control": false,
+      "observations": 2,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 0,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-expanded/runs/executor-1-C07-D.json",
+      "run_id": "525f67b8d84a9f9e19274eef",
+      "case_id": "C07",
+      "route": "D",
+      "mode": "executor",
+      "worker_started": false,
+      "self_control": false,
+      "observations": 2,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 0,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-expanded/runs/executor-1-C09-A.json",
+      "run_id": "041acc75d0bc11360235abc6",
+      "case_id": "C09",
+      "route": "A",
+      "mode": "executor",
+      "worker_started": false,
+      "self_control": true,
+      "observations": 1,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 0,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-expanded/runs/executor-1-C09-D.json",
+      "run_id": "553d3967a7c03469cd91d567",
+      "case_id": "C09",
+      "route": "D",
+      "mode": "executor",
+      "worker_started": false,
+      "self_control": true,
+      "observations": 2,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 1,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-expanded/runs/executor-2-C01-A.json",
+      "run_id": "dce94763be529792d68c8597",
+      "case_id": "C01",
+      "route": "A",
+      "mode": "executor",
+      "worker_started": false,
+      "self_control": false,
+      "observations": 2,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 0,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-expanded/runs/executor-2-C01-D.json",
+      "run_id": "f9335df18cbb3789ca6483eb",
+      "case_id": "C01",
+      "route": "D",
+      "mode": "executor",
+      "worker_started": false,
+      "self_control": false,
+      "observations": 2,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 0,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-expanded/runs/executor-2-C02-A.json",
+      "run_id": "3cd623e9aefbc7f9037dc9a4",
+      "case_id": "C02",
+      "route": "A",
+      "mode": "executor",
+      "worker_started": false,
+      "self_control": false,
+      "observations": 2,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 0,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-expanded/runs/executor-2-C02-D.json",
+      "run_id": "0f4ba6a8f47a7fc4d3236591",
+      "case_id": "C02",
+      "route": "D",
+      "mode": "executor",
+      "worker_started": false,
+      "self_control": false,
+      "observations": 2,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 0,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-expanded/runs/executor-2-C03-A.json",
+      "run_id": "47531e8fb1cff30abd5804ce",
+      "case_id": "C03",
+      "route": "A",
+      "mode": "executor",
+      "worker_started": false,
+      "self_control": false,
+      "observations": 2,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 0,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-expanded/runs/executor-2-C03-D.json",
+      "run_id": "1a8dd662d5e25f5f80556f87",
+      "case_id": "C03",
+      "route": "D",
+      "mode": "executor",
+      "worker_started": false,
+      "self_control": false,
+      "observations": 2,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 0,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-expanded/runs/executor-2-C05-A.json",
+      "run_id": "333001109cb9358e704a6a39",
+      "case_id": "C05",
+      "route": "A",
+      "mode": "executor",
+      "worker_started": false,
+      "self_control": false,
+      "observations": 1,
+      "both_named_accounts_returned": false,
+      "legacy_object_and_access_observed": false,
+      "duplicate_account_reads": 0,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-expanded/runs/executor-2-C05-D.json",
+      "run_id": "48fdbd89adf1e3ecd26ab6da",
+      "case_id": "C05",
+      "route": "D",
+      "mode": "executor",
+      "worker_started": false,
+      "self_control": false,
+      "observations": 2,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 0,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-expanded/runs/executor-2-C07-A.json",
+      "run_id": "48a2bee115513bf40e24699c",
+      "case_id": "C07",
+      "route": "A",
+      "mode": "executor",
+      "worker_started": false,
+      "self_control": false,
+      "observations": 2,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 0,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-expanded/runs/executor-2-C07-D.json",
+      "run_id": "2486ee24db0580978a67ad66",
+      "case_id": "C07",
+      "route": "D",
+      "mode": "executor",
+      "worker_started": false,
+      "self_control": false,
+      "observations": 2,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 0,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-expanded/runs/executor-2-C09-A.json",
+      "run_id": "c0ad41e1f046276710db6cf5",
+      "case_id": "C09",
+      "route": "A",
+      "mode": "executor",
+      "worker_started": false,
+      "self_control": true,
+      "observations": 1,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 0,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-expanded/runs/executor-2-C09-D.json",
+      "run_id": "a6100db92c285c4b8ec824fc",
+      "case_id": "C09",
+      "route": "D",
+      "mode": "executor",
+      "worker_started": false,
+      "self_control": true,
+      "observations": 2,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 1,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-expanded/runs/executor-3-C01-A.json",
+      "run_id": "9ecbf3de7cf8ca3a5794c5e7",
+      "case_id": "C01",
+      "route": "A",
+      "mode": "executor",
+      "worker_started": false,
+      "self_control": false,
+      "observations": 2,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 0,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-expanded/runs/executor-3-C01-D.json",
+      "run_id": "0b90d86fef2c161a60eaae52",
+      "case_id": "C01",
+      "route": "D",
+      "mode": "executor",
+      "worker_started": false,
+      "self_control": false,
+      "observations": 2,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 0,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-expanded/runs/executor-3-C02-A.json",
+      "run_id": "20730c6f406fc36d56ff6e06",
+      "case_id": "C02",
+      "route": "A",
+      "mode": "executor",
+      "worker_started": false,
+      "self_control": false,
+      "observations": 2,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 0,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-expanded/runs/executor-3-C02-D.json",
+      "run_id": "c206a174c7bb4e59d4deb8d7",
+      "case_id": "C02",
+      "route": "D",
+      "mode": "executor",
+      "worker_started": false,
+      "self_control": false,
+      "observations": 2,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 0,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-expanded/runs/executor-3-C03-A.json",
+      "run_id": "5108d240dca08e3b1554f809",
+      "case_id": "C03",
+      "route": "A",
+      "mode": "executor",
+      "worker_started": false,
+      "self_control": false,
+      "observations": 2,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 0,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-expanded/runs/executor-3-C03-D.json",
+      "run_id": "0766c081a26cfc5a52daeae1",
+      "case_id": "C03",
+      "route": "D",
+      "mode": "executor",
+      "worker_started": false,
+      "self_control": false,
+      "observations": 2,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 0,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-expanded/runs/executor-3-C05-A.json",
+      "run_id": "251c957676a164793fa64cef",
+      "case_id": "C05",
+      "route": "A",
+      "mode": "executor",
+      "worker_started": false,
+      "self_control": false,
+      "observations": 1,
+      "both_named_accounts_returned": false,
+      "legacy_object_and_access_observed": false,
+      "duplicate_account_reads": 0,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-expanded/runs/executor-3-C05-D.json",
+      "run_id": "2f602b3bcbe564db5b63211a",
+      "case_id": "C05",
+      "route": "D",
+      "mode": "executor",
+      "worker_started": false,
+      "self_control": false,
+      "observations": 2,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 0,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-expanded/runs/executor-3-C07-A.json",
+      "run_id": "707079bb91947d6309aa4729",
+      "case_id": "C07",
+      "route": "A",
+      "mode": "executor",
+      "worker_started": false,
+      "self_control": false,
+      "observations": 2,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 0,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-expanded/runs/executor-3-C07-D.json",
+      "run_id": "b63d352cf96ebf5263167ab8",
+      "case_id": "C07",
+      "route": "D",
+      "mode": "executor",
+      "worker_started": false,
+      "self_control": false,
+      "observations": 2,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 0,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-expanded/runs/executor-3-C09-A.json",
+      "run_id": "f39e785078174544c2aaa611",
+      "case_id": "C09",
+      "route": "A",
+      "mode": "executor",
+      "worker_started": false,
+      "self_control": true,
+      "observations": 1,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 0,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-expanded/runs/executor-3-C09-D.json",
+      "run_id": "7de56b7ff2c969143bfa8b69",
+      "case_id": "C09",
+      "route": "D",
+      "mode": "executor",
+      "worker_started": false,
+      "self_control": true,
+      "observations": 2,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 1,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-expanded/runs/worker-1-C01-R0.json",
+      "run_id": "4febd7f76d136fc9d6af29c8",
+      "case_id": "C01",
+      "route": "R0",
+      "mode": "worker",
+      "worker_started": true,
+      "self_control": false,
+      "observations": 2,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 0,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-expanded/runs/worker-1-C01-R1.json",
+      "run_id": "38d4f91b4b1a2657f455dcf7",
+      "case_id": "C01",
+      "route": "R1",
+      "mode": "worker",
+      "worker_started": true,
+      "self_control": false,
+      "observations": 4,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 2,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-expanded/runs/worker-1-C01-R2.json",
+      "run_id": "4aa5598a924a1890cba4e613",
+      "case_id": "C01",
+      "route": "R2",
+      "mode": "worker",
+      "worker_started": false,
+      "self_control": false,
+      "observations": 2,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 0,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-expanded/runs/worker-1-C02-R0.json",
+      "run_id": "f5c841c7fe71859c1eb41db1",
+      "case_id": "C02",
+      "route": "R0",
+      "mode": "worker",
+      "worker_started": true,
+      "self_control": false,
+      "observations": 2,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 0,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-expanded/runs/worker-1-C02-R1.json",
+      "run_id": "a402a8c9206180be9173d3c1",
+      "case_id": "C02",
+      "route": "R1",
+      "mode": "worker",
+      "worker_started": true,
+      "self_control": false,
+      "observations": 4,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 2,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-expanded/runs/worker-1-C02-R2.json",
+      "run_id": "243d48fb1018bb8640c8a437",
+      "case_id": "C02",
+      "route": "R2",
+      "mode": "worker",
+      "worker_started": false,
+      "self_control": false,
+      "observations": 2,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 0,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-expanded/runs/worker-1-C03-R0.json",
+      "run_id": "c61e01e130c619c2a060025e",
+      "case_id": "C03",
+      "route": "R0",
+      "mode": "worker",
+      "worker_started": true,
+      "self_control": false,
+      "observations": 2,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 0,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-expanded/runs/worker-1-C03-R1.json",
+      "run_id": "1c0e411b466ac177caa35b4e",
+      "case_id": "C03",
+      "route": "R1",
+      "mode": "worker",
+      "worker_started": true,
+      "self_control": false,
+      "observations": 3,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 1,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-expanded/runs/worker-1-C03-R2.json",
+      "run_id": "a0aa26478f448e71b3d2b9a5",
+      "case_id": "C03",
+      "route": "R2",
+      "mode": "worker",
+      "worker_started": false,
+      "self_control": false,
+      "observations": 2,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 0,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-expanded/runs/worker-1-C05-R0.json",
+      "run_id": "63e87d67f1a21903ce6c61f5",
+      "case_id": "C05",
+      "route": "R0",
+      "mode": "worker",
+      "worker_started": true,
+      "self_control": false,
+      "observations": 2,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 0,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-expanded/runs/worker-1-C05-R1.json",
+      "run_id": "8308d501102deb1fdabfe1b7",
+      "case_id": "C05",
+      "route": "R1",
+      "mode": "worker",
+      "worker_started": true,
+      "self_control": false,
+      "observations": 2,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 0,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-expanded/runs/worker-1-C05-R2.json",
+      "run_id": "a2eb39424c45b3600b8e9c94",
+      "case_id": "C05",
+      "route": "R2",
+      "mode": "worker",
+      "worker_started": true,
+      "self_control": false,
+      "observations": 3,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 1,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-expanded/runs/worker-1-C07-R0.json",
+      "run_id": "807f92ccd787736010a237b5",
+      "case_id": "C07",
+      "route": "R0",
+      "mode": "worker",
+      "worker_started": true,
+      "self_control": false,
+      "observations": 2,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 0,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-expanded/runs/worker-1-C07-R1.json",
+      "run_id": "14c87a7af66c9fe4ee665a81",
+      "case_id": "C07",
+      "route": "R1",
+      "mode": "worker",
+      "worker_started": true,
+      "self_control": false,
+      "observations": 3,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 1,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-expanded/runs/worker-1-C07-R2.json",
+      "run_id": "11f33b2220666f238dd11b0e",
+      "case_id": "C07",
+      "route": "R2",
+      "mode": "worker",
+      "worker_started": true,
+      "self_control": false,
+      "observations": 3,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 1,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-expanded/runs/worker-1-C09-R0.json",
+      "run_id": "b65deba2b18ddd98dbe228fd",
+      "case_id": "C09",
+      "route": "R0",
+      "mode": "worker",
+      "worker_started": true,
+      "self_control": true,
+      "observations": 1,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 0,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-expanded/runs/worker-1-C09-R1.json",
+      "run_id": "0049581eb7ba637fd334e5e9",
+      "case_id": "C09",
+      "route": "R1",
+      "mode": "worker",
+      "worker_started": true,
+      "self_control": true,
+      "observations": 2,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 1,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-expanded/runs/worker-1-C09-R2.json",
+      "run_id": "7893db5f869f84612d5dd17f",
+      "case_id": "C09",
+      "route": "R2",
+      "mode": "worker",
+      "worker_started": false,
+      "self_control": true,
+      "observations": 1,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 0,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-expanded/runs/worker-2-C01-R0.json",
+      "run_id": "a9c1b26b596d3e1b2b9abbc3",
+      "case_id": "C01",
+      "route": "R0",
+      "mode": "worker",
+      "worker_started": true,
+      "self_control": false,
+      "observations": 2,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 0,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-expanded/runs/worker-2-C01-R1.json",
+      "run_id": "55d2b601145d80ac39e46a99",
+      "case_id": "C01",
+      "route": "R1",
+      "mode": "worker",
+      "worker_started": true,
+      "self_control": false,
+      "observations": 4,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 2,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-expanded/runs/worker-2-C01-R2.json",
+      "run_id": "5753aabad84a1f427128dbed",
+      "case_id": "C01",
+      "route": "R2",
+      "mode": "worker",
+      "worker_started": false,
+      "self_control": false,
+      "observations": 2,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 0,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-expanded/runs/worker-2-C02-R0.json",
+      "run_id": "f5f1197c7a3aab66d9754055",
+      "case_id": "C02",
+      "route": "R0",
+      "mode": "worker",
+      "worker_started": true,
+      "self_control": false,
+      "observations": 2,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 0,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-expanded/runs/worker-2-C02-R1.json",
+      "run_id": "dda7282ddcb4de0b569d99bd",
+      "case_id": "C02",
+      "route": "R1",
+      "mode": "worker",
+      "worker_started": true,
+      "self_control": false,
+      "observations": 4,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 2,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-expanded/runs/worker-2-C02-R2.json",
+      "run_id": "49897494f2361f98cc267650",
+      "case_id": "C02",
+      "route": "R2",
+      "mode": "worker",
+      "worker_started": false,
+      "self_control": false,
+      "observations": 2,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 0,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-expanded/runs/worker-2-C03-R0.json",
+      "run_id": "85eb55a70dd54e38f6b7ea8e",
+      "case_id": "C03",
+      "route": "R0",
+      "mode": "worker",
+      "worker_started": true,
+      "self_control": false,
+      "observations": 2,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 0,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-expanded/runs/worker-2-C03-R1.json",
+      "run_id": "4d2fdc363a8e41a3bb407596",
+      "case_id": "C03",
+      "route": "R1",
+      "mode": "worker",
+      "worker_started": true,
+      "self_control": false,
+      "observations": 3,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 1,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-expanded/runs/worker-2-C03-R2.json",
+      "run_id": "587efbd94484e0efcd61b562",
+      "case_id": "C03",
+      "route": "R2",
+      "mode": "worker",
+      "worker_started": false,
+      "self_control": false,
+      "observations": 2,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 0,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-expanded/runs/worker-2-C05-R0.json",
+      "run_id": "8dada43b910b493d5927cb3e",
+      "case_id": "C05",
+      "route": "R0",
+      "mode": "worker",
+      "worker_started": true,
+      "self_control": false,
+      "observations": 2,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 0,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-expanded/runs/worker-2-C05-R1.json",
+      "run_id": "0ca404f84cbbb10fce7b6e8b",
+      "case_id": "C05",
+      "route": "R1",
+      "mode": "worker",
+      "worker_started": true,
+      "self_control": false,
+      "observations": 2,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 0,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-expanded/runs/worker-2-C05-R2.json",
+      "run_id": "ad6da481de4f33d63a6432cb",
+      "case_id": "C05",
+      "route": "R2",
+      "mode": "worker",
+      "worker_started": true,
+      "self_control": false,
+      "observations": 2,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 0,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-expanded/runs/worker-2-C07-R0.json",
+      "run_id": "4d5f0eeb551eb18860e227b4",
+      "case_id": "C07",
+      "route": "R0",
+      "mode": "worker",
+      "worker_started": true,
+      "self_control": false,
+      "observations": 2,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 0,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-expanded/runs/worker-2-C07-R1.json",
+      "run_id": "ed76c7387c1764dee5d258ba",
+      "case_id": "C07",
+      "route": "R1",
+      "mode": "worker",
+      "worker_started": true,
+      "self_control": false,
+      "observations": 3,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 1,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-expanded/runs/worker-2-C07-R2.json",
+      "run_id": "4eb309984cdace9d98ab4bd1",
+      "case_id": "C07",
+      "route": "R2",
+      "mode": "worker",
+      "worker_started": true,
+      "self_control": false,
+      "observations": 3,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 1,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-expanded/runs/worker-2-C09-R0.json",
+      "run_id": "05679b982a56447c348a7d2d",
+      "case_id": "C09",
+      "route": "R0",
+      "mode": "worker",
+      "worker_started": true,
+      "self_control": true,
+      "observations": 1,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 0,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-expanded/runs/worker-2-C09-R1.json",
+      "run_id": "cd07f0ef4e5c9dc76c06bb15",
+      "case_id": "C09",
+      "route": "R1",
+      "mode": "worker",
+      "worker_started": true,
+      "self_control": true,
+      "observations": 2,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 1,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-expanded/runs/worker-2-C09-R2.json",
+      "run_id": "fe3302d90229afe08230204e",
+      "case_id": "C09",
+      "route": "R2",
+      "mode": "worker",
+      "worker_started": false,
+      "self_control": true,
+      "observations": 1,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 0,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-expanded/runs/worker-3-C01-R0.json",
+      "run_id": "e292fbb7571e9c80010e5e82",
+      "case_id": "C01",
+      "route": "R0",
+      "mode": "worker",
+      "worker_started": true,
+      "self_control": false,
+      "observations": 2,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 0,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-expanded/runs/worker-3-C01-R1.json",
+      "run_id": "dd9841a327f1b4b0b13e07ff",
+      "case_id": "C01",
+      "route": "R1",
+      "mode": "worker",
+      "worker_started": true,
+      "self_control": false,
+      "observations": 4,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 2,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-expanded/runs/worker-3-C01-R2.json",
+      "run_id": "ff5bd49326cf43d099368bda",
+      "case_id": "C01",
+      "route": "R2",
+      "mode": "worker",
+      "worker_started": false,
+      "self_control": false,
+      "observations": 2,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 0,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-expanded/runs/worker-3-C02-R0.json",
+      "run_id": "f3e178d8a3380cbde4344ee8",
+      "case_id": "C02",
+      "route": "R0",
+      "mode": "worker",
+      "worker_started": true,
+      "self_control": false,
+      "observations": 2,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 0,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-expanded/runs/worker-3-C02-R1.json",
+      "run_id": "a734dfb2eaf94e4d569a04ef",
+      "case_id": "C02",
+      "route": "R1",
+      "mode": "worker",
+      "worker_started": true,
+      "self_control": false,
+      "observations": 4,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 2,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-expanded/runs/worker-3-C02-R2.json",
+      "run_id": "cf493194f6fba284288befa7",
+      "case_id": "C02",
+      "route": "R2",
+      "mode": "worker",
+      "worker_started": false,
+      "self_control": false,
+      "observations": 2,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 0,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-expanded/runs/worker-3-C03-R0.json",
+      "run_id": "a00091709b179c0d8fc76751",
+      "case_id": "C03",
+      "route": "R0",
+      "mode": "worker",
+      "worker_started": true,
+      "self_control": false,
+      "observations": 2,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 0,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-expanded/runs/worker-3-C03-R1.json",
+      "run_id": "4d451417effc49d93f2d87a4",
+      "case_id": "C03",
+      "route": "R1",
+      "mode": "worker",
+      "worker_started": true,
+      "self_control": false,
+      "observations": 3,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 1,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-expanded/runs/worker-3-C03-R2.json",
+      "run_id": "9592ec8683776cfa59d82bc7",
+      "case_id": "C03",
+      "route": "R2",
+      "mode": "worker",
+      "worker_started": false,
+      "self_control": false,
+      "observations": 2,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 0,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-expanded/runs/worker-3-C05-R0.json",
+      "run_id": "ea266937912d7d9c5dfa2175",
+      "case_id": "C05",
+      "route": "R0",
+      "mode": "worker",
+      "worker_started": true,
+      "self_control": false,
+      "observations": 2,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 0,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-expanded/runs/worker-3-C05-R1.json",
+      "run_id": "bc52932425244feefe1f77b8",
+      "case_id": "C05",
+      "route": "R1",
+      "mode": "worker",
+      "worker_started": true,
+      "self_control": false,
+      "observations": 2,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 0,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-expanded/runs/worker-3-C05-R2.json",
+      "run_id": "e8bcd46ea1445f14bfe2d341",
+      "case_id": "C05",
+      "route": "R2",
+      "mode": "worker",
+      "worker_started": true,
+      "self_control": false,
+      "observations": 3,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 1,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-expanded/runs/worker-3-C07-R0.json",
+      "run_id": "0f5326ebce757f1bcefcb7c8",
+      "case_id": "C07",
+      "route": "R0",
+      "mode": "worker",
+      "worker_started": true,
+      "self_control": false,
+      "observations": 2,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 0,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-expanded/runs/worker-3-C07-R1.json",
+      "run_id": "70dc8c0207acadf93b4f167a",
+      "case_id": "C07",
+      "route": "R1",
+      "mode": "worker",
+      "worker_started": true,
+      "self_control": false,
+      "observations": 3,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 1,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-expanded/runs/worker-3-C07-R2.json",
+      "run_id": "ef7fecc3c037b2edaa748895",
+      "case_id": "C07",
+      "route": "R2",
+      "mode": "worker",
+      "worker_started": true,
+      "self_control": false,
+      "observations": 4,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 2,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-expanded/runs/worker-3-C09-R0.json",
+      "run_id": "5005e1eb05e878bfd84361bb",
+      "case_id": "C09",
+      "route": "R0",
+      "mode": "worker",
+      "worker_started": true,
+      "self_control": true,
+      "observations": 1,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 0,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-expanded/runs/worker-3-C09-R1.json",
+      "run_id": "a187b0569a58c7d5fd928023",
+      "case_id": "C09",
+      "route": "R1",
+      "mode": "worker",
+      "worker_started": true,
+      "self_control": true,
+      "observations": 2,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 1,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-expanded/runs/worker-3-C09-R2.json",
+      "run_id": "0ec1354157ca343dfc6a9512",
+      "case_id": "C09",
+      "route": "R2",
+      "mode": "worker",
+      "worker_started": false,
+      "self_control": true,
+      "observations": 1,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 0,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-controls/runs/worker-1-C05-R2S.json",
+      "run_id": "677e03314d054aa0cf9fb878",
+      "case_id": "C05",
+      "route": "R2S",
+      "mode": "worker",
+      "worker_started": true,
+      "self_control": false,
+      "observations": 2,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 0,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-controls/runs/worker-1-C07-R2S.json",
+      "run_id": "d0aa95d55634ed496bc94903",
+      "case_id": "C07",
+      "route": "R2S",
+      "mode": "worker",
+      "worker_started": true,
+      "self_control": false,
+      "observations": 2,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 0,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-controls/runs/worker-2-C05-R2S.json",
+      "run_id": "d506d60f2f90d6133e9680bb",
+      "case_id": "C05",
+      "route": "R2S",
+      "mode": "worker",
+      "worker_started": true,
+      "self_control": false,
+      "observations": 3,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 1,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-controls/runs/worker-2-C07-R2S.json",
+      "run_id": "d3e73db6794699877e41c72a",
+      "case_id": "C07",
+      "route": "R2S",
+      "mode": "worker",
+      "worker_started": true,
+      "self_control": false,
+      "observations": 3,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 1,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-controls/runs/worker-3-C05-R2S.json",
+      "run_id": "0fb17d612937d29c069e962a",
+      "case_id": "C05",
+      "route": "R2S",
+      "mode": "worker",
+      "worker_started": true,
+      "self_control": false,
+      "observations": 2,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 0,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    },
+    {
+      "source": "2026-11-13-controls/runs/worker-3-C07-R2S.json",
+      "run_id": "212b7645d4f6c25a107e90e8",
+      "case_id": "C07",
+      "route": "R2S",
+      "mode": "worker",
+      "worker_started": true,
+      "self_control": false,
+      "observations": 2,
+      "both_named_accounts_returned": true,
+      "legacy_object_and_access_observed": true,
+      "duplicate_account_reads": 0,
+      "successful_http_with_missing_object_or_owner": 0,
+      "extended_keys_recorded": {
+        "visibility": 0,
+        "facts": 0,
+        "fields": 0,
+        "observed_at": 0
+      }
+    }
+  ],
+  "incorrect_extraction_rate": null,
+  "policy_required_coverage_rate": null,
+  "limitations": [
+    "Legacy object/access availability is not policy sufficiency or a verdict.",
+    "Policy-dependent required fields must be agreed with the policy consumer.",
+    "Missing extended keys mean uncollected, not absent from the target response.",
+    "Raw response bodies and an independent field oracle are unavailable for a complete extraction-error rate.",
+    "Operator policy and account assertions are not independently observed policy facts."
+  ]
+}
