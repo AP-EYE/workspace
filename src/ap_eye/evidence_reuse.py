@@ -12,13 +12,13 @@ from .evidence import (EVIDENCE_VERSION, EXTRACTOR_VERSION, CONTEXT_VERSION, MAP
                        extended_type, valid_fact)
 from .targets import identifier, _pointer, parse_fact_mappings, parse_presence_mappings
 
-def _context_valid(context: object, evidence_version: int) -> bool:
+def _context_valid(context: object, evidence_version: int, runtime: str) -> bool:
     if not isinstance(context, dict) or set(context) != {
         "version", "config_version", "mapping_version", "target_revision_source", "redacted",
         "target", "accounts", "apis", "limits"
     }:
         return False
-    context_version = 1 if evidence_version == 2 else CONTEXT_VERSION
+    context_version = 1 if evidence_version == 2 else (2 if runtime == "configured/3" else CONTEXT_VERSION)
     mapping_version = 1 if evidence_version == 2 else MAPPING_VERSION
     for key, expected in (("version", context_version), ("config_version", 1), ("mapping_version", mapping_version)):
         if type(context[key]) is not int or context[key] != expected:
@@ -67,7 +67,7 @@ def _context_valid(context: object, evidence_version: int) -> bool:
         if not api["api_id"].startswith("GET /"):
             return False
         if not isinstance(api["query"], list) or any(not isinstance(p, list) or len(p) != 2 or
-                any(not isinstance(v, str) for v in p) for p in api["query"]):
+                not isinstance(p[0], str) or (p[1] is not None if context_version == 3 else not isinstance(p[1], str)) for p in api["query"]):
             return False
         mapping = api["mapping"]
         if not isinstance(mapping, dict) or set(mapping) != {"items", "id", "owner", "visibility"}:
@@ -163,8 +163,9 @@ def assess_reuse(scan: dict, *, expected_context: dict, api_key: str, object_id:
         version = execution["evidence_version"]
         if type(version) is not int or version not in (2, EVIDENCE_VERSION):
             return hold("legacy_or_unsupported_evidence_version")
-        extractor, runtime = ("json-pointer/2", "configured/2") if version == 2 else (EXTRACTOR_VERSION, RUNTIME_VERSION)
-        if execution["extractor_version"] != extractor or execution["runtime_version"] != runtime:
+        runtime = execution["runtime_version"]
+        extractor = "json-pointer/2" if version == 2 else EXTRACTOR_VERSION
+        if execution["extractor_version"] != extractor or runtime not in (("configured/2",) if version == 2 else ("configured/3", RUNTIME_VERSION)):
             return hold("unsupported_producer_version")
         if execution["scanner"] != "configured" or execution["adapter_version"] is not None or execution["llm_used"] is not False:
             return hold("unsupported_producer")
@@ -184,7 +185,7 @@ def assess_reuse(scan: dict, *, expected_context: dict, api_key: str, object_id:
         if start > end or datetime.fromisoformat(approval["approved_at"].replace("Z", "+00:00")) > start:
             return hold("invalid_execution_time")
         context = scan["context"]
-        if not _context_valid(context, version) or not _context_valid(expected_context, version):
+        if not _context_valid(context, version, runtime) or not _context_valid(expected_context, version, runtime):
             return hold("missing_or_unsupported_context")
         if context["redacted"] or "[REDACTED]" in canonical({"execution": execution, "context": context}):
             return hold("redacted_context")
@@ -211,6 +212,8 @@ def assess_reuse(scan: dict, *, expected_context: dict, api_key: str, object_id:
         if accounts[owner_account]["principal"]["value"] == accounts[reader_account]["principal"]["value"]:
             return hold("identities_not_distinct")
         api = next(a for a in context["apis"] if a["key"] == api_key)
+        if runtime == RUNTIME_VERSION and api["query"]:
+            return hold("query_values_not_preserved")
         if "visibility" in required_by_subject["owner"] and api["mapping"]["visibility"] is None:
             return hold("visibility_not_configured")
         findings = [f for f in scan["findings"] if f["api_key"] == api_key

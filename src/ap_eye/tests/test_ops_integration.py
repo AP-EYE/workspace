@@ -777,6 +777,27 @@ class OpsIntegrationTests(unittest.TestCase):
             scan.assert_not_called()
         self.assertEqual(self.login('view').get('/api/operations').status_code,200)
 
+    def test_query_values_are_rejected_before_a_plan_is_saved(self):
+        config = configuration()
+        for account in config['accounts']:
+            account['auth']['env'] = 'AP_EYE_TARGET_' + account['name'].upper()
+        config['apis'][0]['query'] = {'api_key': 'synthetic-query-secret'}
+        admin = self.login('root')
+        with connect(DSN) as conn:
+            before = conn.execute("SELECT count(*) AS n FROM ops_records WHERE kind='scan_plan'").fetchone()['n']
+        response = admin.post('/api/scans/preview', json={'config': config})
+        self.assertEqual(response.status_code, 400)
+        self.assertNotIn('synthetic-query-secret', response.text)
+        with connect(DSN) as conn:
+            self.assertEqual(conn.execute("SELECT count(*) AS n FROM ops_records WHERE kind='scan_plan'").fetchone()['n'], before)
+            from ap_eye.ops.operations import put
+            old_plan = put(conn, 'scan_plan', {'username': 'root'}, {'config': config})
+        with patch('ap_eye.ops.operations.scan_target') as scan:
+            self.assertEqual(admin.post('/api/scans/run', json={'plan_id': old_plan, 'approved': True}).status_code, 400)
+            scan.assert_not_called()
+        with connect(DSN) as conn:
+            self.assertIsNotNone(conn.execute("SELECT id FROM ops_records WHERE id=%s AND kind='scan_plan'", (old_plan,)).fetchone())
+
     def test_invalid_spec_is_atomic_and_failed_records_are_counted(self):
         admin,_ = self.prepare()
         before = admin.get('/api/inventory').json()['apis']
@@ -914,7 +935,9 @@ class OpsIntegrationTests(unittest.TestCase):
                 self.assertEqual(plan['accounts'][0]['verification'],'unverified')
                 self.assertEqual(plan['accounts'][0]['groups'],['team-a'])
                 run={'plan_id':plan['plan_id'],'approved':True}
+                accepted_after = datetime.now(timezone.utc)
                 result=admin.post('/api/scans/run',json=run)
+                accepted_before = datetime.now(timezone.utc)
                 self.assertEqual(result.status_code,200,result.text)
                 self.assertEqual(result.json()['result']['findings'][0]['verdict'],'BOLA')
                 self.assertEqual(len(calls),2)
@@ -929,6 +952,11 @@ class OpsIntegrationTests(unittest.TestCase):
                 self.assertEqual(saved['execution']['approval']['reference'],plan['plan_id'])
                 self.assertEqual(saved['execution']['approval']['source'],'ops')
                 self.assertEqual(saved['execution']['approval']['approved_by'],'root')
+                approved_at = datetime.fromisoformat(saved['execution']['approval']['approved_at'])
+                started_at = datetime.fromisoformat(saved['execution']['started_at'])
+                self.assertLessEqual(accepted_after, approved_at)
+                self.assertLessEqual(approved_at, started_at)
+                self.assertLessEqual(started_at, accepted_before)
                 self.assertEqual(saved['findings'][0]['evidence'][0]['visibility'],{'type':'boolean','value':False})
                 self.assertEqual(saved['findings'][0]['evidence'][0]['facts'],
                                  [{'name':'shared_with','state':'value','type':'array','value':[7]}])

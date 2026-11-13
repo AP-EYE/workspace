@@ -73,7 +73,7 @@ class ExtendedEvidenceTests(unittest.TestCase):
     def test_selected_values_types_and_provenance_survive_json(self):
         scan = json.loads(json.dumps(extended_scan()))
         self.assertEqual(scan["execution"]["evidence_version"], 3)
-        self.assertEqual(scan["context"]["version"], 2)
+        self.assertEqual(scan["context"]["version"], 3)
         facts = entries(scan)
         self.assertEqual(facts["shared_with"], {"name": "shared_with", "state": "value", "type": "array", "value": [7, "8"]})
         self.assertIs(type(facts["shared_with"]["value"][0]), int)
@@ -204,6 +204,25 @@ class ExtendedEvidenceTests(unittest.TestCase):
 
 
 class SubjectReuseTests(unittest.TestCase):
+    def test_query_values_are_not_persisted_and_reuse_does_not_guess(self):
+        data = v3_config()
+        data["apis"][0]["query"] = {"api_key": "query-secret-5928"}
+        bodies = responses()
+        bodies["writer"]["state"] = "query-secret-5928"
+        scan = extended_scan(data=data, bodies=bodies)
+        self.assertNotIn("query-secret-5928", json.dumps(scan))
+        self.assertEqual(scan["context"]["apis"][0]["query"], [["api_key", None]])
+        self.assertEqual(entries(scan)["state"]["state"], "redacted")
+        self.assertEqual(assess_reuse(scan, **requirements_v3(scan))["reasons"], ["query_values_not_preserved"])
+
+    def test_approval_acceptance_time_is_distinct_and_checked(self):
+        with patch.object(ScanBoundary, "read") as read:
+            with self.assertRaises(ValueError):
+                scan_target(parse_config(v3_config()), approved=True, environ=SECRETS, approved_at="2999-01-01T00:00:00+00:00")
+            read.assert_not_called()
+        scan = extended_scan()
+        self.assertEqual(scan["execution"]["approval"]["approved_at"], AT)
+
     def test_only_policy_relevant_account_role_is_required(self):
         data = v3_config()
         del data["accounts"][0]["role"]

@@ -333,7 +333,10 @@ class ScanHTTPTests(unittest.TestCase):
     def test_list_query_and_missing_paginated_object(self):
         self.data["apis"][0].update(path="/notes", query={"visibility": "PRIVATE", "creatorId": "42"})
         type(self).reply = lambda path, headers: (200, {"data": [{"id": 9, "creatorId": 42}]}, {})
-        self.assertEqual(self.scan()["findings"][0]["verdict"], "BOLA")
+        result = self.scan()
+        self.assertEqual(result["findings"][0]["verdict"], "BOLA")
+        self.assertNotIn("visibility=PRIVATE", json.dumps(result))
+        self.assertNotIn("creatorId=42", json.dumps(result))
         self.assertEqual(self.calls[-1][0], "/notes?visibility=PRIVATE&creatorId=42")
         for data in ([], [{"id": 9, "creatorId": 42}] * 2):
             type(self).reply = lambda path, headers: (200, {"data": data}, {})

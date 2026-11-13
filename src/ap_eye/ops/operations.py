@@ -545,6 +545,9 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
             config = parse_config(body.config)
             if config.max_requests > 200 or config.max_duration_seconds > 60:
                 raise ValueError("ops limits")
+            # The persisted plan contains the raw configuration. Do not persist arbitrary query secrets.
+            if any(api.query for api in config.apis):
+                raise HTTPException(400, "운영 검사는 쿼리 매개변수를 지원하지 않습니다. 쿼리 값을 저장하지 않기 위한 제한입니다")
             # Never allow a web plan to forward arbitrary server secrets.
             if any(not a.auth_env.startswith("AP_EYE_TARGET_") for a in config.accounts):
                 raise ValueError("credential namespace")
@@ -568,20 +571,23 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
     def execute_scan(body: ScanRun, user=Depends(require("admin")), conn=Depends(db)):
         if not body.approved:
             raise HTTPException(400, "미리보기 범위를 확인하고 명시적으로 승인하세요")
+        approved_at = datetime.now(timezone.utc).isoformat()
         if not scan_lock.acquire(blocking=False):
             raise HTTPException(409, "다른 검사가 실행 중입니다")
         try:
             plan = lookup(conn, body.plan_id, "scan_plan", user)
+            config = parse_config(plan["config"])
+            if any(api.query for api in config.apis):
+                raise HTTPException(400, "쿼리 매개변수가 포함된 이전 계획은 실행할 수 없습니다")
             # Consume the exact preview once, before any outbound request.
             consumed = conn.execute("DELETE FROM ops_records WHERE id=%s AND kind='scan_plan' RETURNING id", (body.plan_id,)).fetchone()
             if not consumed:
                 raise HTTPException(409, "이미 사용한 승인입니다")
-            config = parse_config(plan["config"])
             key = save(conn, "scan", user, {"status": "running", "state": "open", "result": None})
             auth.audit(conn, user["username"], "scan.start", "ok", key)
             try:
                 result = scan_target(config, approved=True, run_id=key, approval_ref=body.plan_id,
-                                     approval_source="ops", approved_by=user["username"],
+                                     approval_source="ops", approved_by=user["username"], approved_at=approved_at,
                                      environ={a.auth_env: os.environ.get(a.auth_env, "") for a in config.accounts})
             except Exception:  # Persist a sanitized failure; never expose transport/credential exception text.
                 conn.execute("UPDATE ops_records SET payload=%s WHERE id=%s", (Jsonb({**context, "status": "failed", "state": "open", "result": None, "error": "실행 경계·인증 환경변수·대상 연결을 확인하세요"}), key))

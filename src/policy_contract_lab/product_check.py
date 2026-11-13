@@ -57,7 +57,7 @@ def run() -> dict:
         wanted = deepcopy(request)
         wanted["expected_context"]["accounts"][1][field]["value"] = value
         add("changed_" + field, baseline, False, wanted=wanted)
-    for field, value in (("api_id", "GET /notes"), ("query", [["view", "summary"]])):
+    for field, value in (("api_id", "GET /notes"), ("query", [["view", None]])):
         wanted = deepcopy(request)
         wanted["expected_context"]["apis"][0][field] = value
         add("changed_" + field, baseline, False, wanted=wanted)

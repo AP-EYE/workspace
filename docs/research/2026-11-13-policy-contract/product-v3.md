@@ -1,5 +1,7 @@
 # 정책에 필요한 추가 근거와 주인·독자별 재사용 요건 (#154 / PR #155)
 
+> 리뷰 반영: 현재 생산자는 evidence v3 / context 3 / runtime `configured/4`다. `approved_at`은 브라우저 클릭 시각이 아니라 서버 또는 실행 경계의 승인 요청 수락 시각이다. 쿼리 값은 실행 결과에 저장하지 않으며 쿼리가 있는 근거의 재사용은 보류한다. 운영 미리보기는 계획에 원본 설정을 저장하므로 쿼리가 포함된 설정을 저장 전에 거절한다. CLI configured GET은 쿼리 요청을 계속 지원한다. 이 제한은 운영 경로의 기능 축소이며 안전한 계획 보관 방식이 마련되면 별도 검토할 수 있다. 기존 v2 및 context 2 / `configured/3` 기록은 이력 그대로 읽는다.
+
 공개 범위만 저장하면 객체별 공유 대상·테넌트·역할 조건을 쓰는 정책에 근거가 부족하다. 주인의 정책 속성과 독자의 접근 관측에 같은 필수 필드를 요구하면, 주인 응답에 공개 범위가 있어도 독자 응답에 없다는 이유로 불필요하게 보류된다. v3는 **설정한 추가 사실과 필드 존재 여부를 수집하고, 주인·독자별로 필요한 근거를 지정**한다.
 
 기준은 develop `3b169e76c1be4eb0068f4a5917097c26360466c1`과 병합된 #149 설계 head `79863835648d9da5d8635026d8f2949f3fd4bc63`이다. #148/#149의 첫 정책 모델보다 넓은 사실을 담을 수 있도록 생산자 계약을 확장했다. 이 추가 필드가 정책 초안·채택·판정에 모두 연결되었다는 의미는 아니다. [v2 문서·결과](product-v2.md)와 [초기 실험](README.md)은 당시 기록으로 보존한다.
@@ -36,7 +38,7 @@
 |---|---|
 | `response.facts` | API당 최대 16개 이름→JSON pointer/kind. `scalar`: 문자열 256자 이하·불리언·정수·유한 실수·null. `identifier`: 문자열/정수 ID(표현 길이 1~128자) 또는 null. `identifier_list`: ID 최대 128개인 평면 목록 또는 null. 원래 타입을 보존하며 객체·중첩 목록은 거절한다. |
 | `response.fields` | API당 최대 32개 이름→JSON pointer. 선택 필드의 존재·JSON 타입만 기록하며 내용은 저장하지 않는다. 문자열·숫자·불리언·null·배열·객체를 구분한다. |
-| API `object_type`, `representation` | 운영자가 입력한 객체 종류와 목록/상세 등 표현 분류. API/query/응답 매핑과 함께 당시 문맥에 저장한다. 응답 전체 구조나 표현 동등성을 자동 검증한 값은 아니다. |
+| API `object_type`, `representation` | 운영자가 입력한 객체 종류와 목록/상세 등 표현 분류. API/query 키/응답 매핑과 함께 당시 문맥에 저장한다. 응답 전체 구조나 표현 동등성을 자동 검증한 값은 아니다. |
 | 계정 `tenant_id`, `groups` | 문자열/정수 테넌트와 최대 128개 평면 그룹 ID. 당시 principal/role처럼 값·출처·확인 상태를 남긴다. 생략/null은 미기록, 빈 groups는 운영자가 빈 목록을 입력한 상태다. |
 | 계정 `assertion_ref` | 운영자가 확인 자료를 찾을 때 쓸 짧은 참조. 인증서·토큰·비밀번호를 넣는 필드가 아니다. 참조의 실제 내용 조회나 신원 검증은 하지 않는다. |
 
@@ -101,7 +103,7 @@ principal/role/tenant/groups는 항상 `operator_config` 또는 `not_recorded`, 
 |---|---|
 | v1 | 기존 `interpret_response`/`serialize_evidence`/`ApprovedReadRun`과 decoder 유지. 표시 가능하나 재사용 보류. |
 | 저장된 v2 | 기존 core/visibility 및 context 1/mapping 1/`json-pointer/2`/`configured/2` 그대로 검증. 옛 fixture 수정 없이 재사용 가능. 추가 fact/presence 요구는 미수집으로 보류. |
-| configured v3 | context 2/mapping 2/`json-pointer/3`/`configured/3`. 기본 응답 필드에 facts/fields를 추가하고 확장 문맥을 보존. |
+| configured v3 | 현재 context 3/mapping 2/`json-pointer/3`/`configured/4`. 쿼리 키만 보존하고 값이 필요한 경우 호환성 확인을 보류. 기존 context 2/`configured/3`도 형식대로 읽음. |
 
 v1 decoder는 v3를 명시적으로 거절한다. #138 고정 커밋 `899d35b16052d9e644c79f084caf22680eeffe62`의 소비자와 테스트 소스를 임시 사본에 읽어 현재 제품과 결합했다. 원래 작업 폴더·측정 결과는 수정하지 않았다. 실제 Worker가 v3를 생산하거나 모델·Akto를 실행했다는 의미는 아니다.
 
@@ -115,7 +117,7 @@ Set-Location src
 
 | 검증 | 결과·범위 |
 |---|---|
-| [제품·기존 회귀](runs/product-v3/regression.txt) | 135개: v3 17개 + v2 22개 + 기존 52개 + 어댑터/Worker 44개. 일부 합성 loopback HTTP 사용. |
+| [제품·기존 회귀](runs/product-v3/regression.txt) | 리뷰 전 `bb3eb14` 이력: 135개. 일부 합성 loopback HTTP 사용. 리뷰 후 재검증 결과는 PR 본문에 별도로 기록. |
 | [PostgreSQL 승인·저장](runs/product-v3/ops-regression.txt) | 2개. 미리보기의 수집 범위/계정 속성, 실제 GET, 승인 plan 재사용 거절, 추가 필드 저장 및 내용 미저장, 설정 변경 후 기존 결과 보존. 전용 임시 DB 사용. |
 | [제품 계약](runs/product-v3/results.json) | 56건 기대 호환/보류 일치, 기존 실험 40건 재실행·반례 후속 6건·파서 3건. 기존 v2 fixture 외부 재읽기 일치. 소켓 생성 차단. 소스별 LF 정규화 SHA-256 포함. |
 | [#138 소비자 결합](runs/consumer-899d35b-v3/compatibility.json) | [16개 통과](runs/consumer-899d35b-v3/tests.txt). 고정 커밋의 경로·예산·중단·계획·집계와 v1 경계 검증. |

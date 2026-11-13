@@ -14,9 +14,9 @@ from .targets import API, Account, TargetConfig, identifier
 LEGACY_EVIDENCE_VERSION = 1
 EVIDENCE_VERSION = 3
 EXTRACTOR_VERSION = "json-pointer/3"
-CONTEXT_VERSION = 2
+CONTEXT_VERSION = 3
 MAPPING_VERSION = 2
-RUNTIME_VERSION = "configured/3"
+RUNTIME_VERSION = "configured/4"
 
 # Fixed codes only: exception messages can contain URLs, bodies or credentials.
 _FAILURE_REASONS = {
@@ -444,7 +444,7 @@ def capture_context(config: TargetConfig, *, redact: Callable) -> dict:
                       "tenant_id": assertion(a.tenant_id), "groups": assertion(list(a.groups) if a.groups is not None else None),
                       "assertion_ref": a.assertion_ref}
                      for a in config.accounts],
-        "apis": [{"key": a.key, "api_id": a.api_id, "query": [list(pair) for pair in a.query],
+        "apis": [{"key": a.key, "api_id": a.api_id, "query": [[key, None] for key, _ in a.query],
                   "mapping": {"items": a.items_pointer, "id": a.id_pointer, "owner": a.owner_pointer,
                               "visibility": a.visibility_pointer},
                   "facts": [{"name": f.name, "pointer": f.pointer, "kind": f.kind} for f in a.facts],

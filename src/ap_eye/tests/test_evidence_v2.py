@@ -195,7 +195,7 @@ class ReuseTests(unittest.TestCase):
                    lambda c: c["accounts"][1]["role"].update(value="admin"),
                    lambda c: c["target"].update(revision="v2"), lambda c: c["target"].update(origin="http://127.0.0.1:2"),
                    lambda c: c["apis"][0].update(api_id="GET /notes"),
-                   lambda c: c["apis"][0].update(query=[["view", "summary"]])]
+                   lambda c: c["apis"][0].update(query=[["view", None]])]
         changes += [lambda c, k=k: c["apis"][0]["mapping"].update({k: "/new"}) for k in ("items", "id", "owner", "visibility")]
         for change in changes:
             expected = deepcopy(self.scan["context"])
@@ -322,10 +322,13 @@ class ProductHTTPV2Tests(unittest.TestCase):
 
     def test_run_and_consumed_approval_references_are_retained(self):
         result = scan_target(parse_config(self.data), approved=True, environ=SECRETS,
-                             run_id="ops-record-id", approval_ref="consumed-plan-id", approval_source="ops", approved_by="operator")
+                             run_id="ops-record-id", approval_ref="consumed-plan-id", approval_source="ops", approved_by="operator",
+                             approved_at="2000-01-01T00:00:00+00:00")
         self.assertEqual(result["execution"]["run_id"], "ops-record-id")
         self.assertEqual(result["execution"]["approval"]["reference"], "consumed-plan-id")
         self.assertEqual(result["execution"]["approval"]["approved_by"], "operator")
+        self.assertEqual(result["execution"]["approval"]["approved_at"], "2000-01-01T00:00:00+00:00")
+        self.assertNotEqual(result["execution"]["approval"]["approved_at"], result["execution"]["started_at"])
         self.assertEqual(result["context"]["accounts"][1]["role"]["value"], "member")
         self.assertEqual(result["context"]["accounts"][1]["role"]["verification"], "unverified")
 
