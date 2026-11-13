@@ -552,8 +552,8 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
             raise HTTPException(400, "로컬 GET 설정을 확인하세요. 최대 200회·60초, 인증 환경변수는 AP_EYE_TARGET_ 접두사가 필요합니다") from None
         key = save(conn, "scan_plan", user, {"config": body.config})
         return {"plan_id": key, "target": config.base_url, "requests": config.request_count,
-                "execution": {"scanner": "configured", "llm_used": False},
                 "max_requests": config.max_requests, "seconds": config.max_duration_seconds,
+                "execution": {"scanner": "configured", "llm_used": False},
                 "apis": [{"key": api.key, "path": api.request_path(obj.object_id),
                           "object": obj.object_id, "owner": obj.owner_account, "readers": list(obj.reader_accounts),
                           "policy": obj.policy.as_dict() if obj.policy else None}

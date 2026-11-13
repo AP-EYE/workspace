@@ -911,11 +911,11 @@ class OpsIntegrationTests(unittest.TestCase):
                 data=admin.get('/api/operations').json()
                 self.assertEqual(len(calls),2)
                 self.assertEqual(data['scans'][0]['payload']['status'],'completed')
+                self.assertNotIn('owner-secret-123',json.dumps(data))
+                self.assertNotIn('private-body-never-store',json.dumps(data))
                 execution = data['scans'][0]['payload']['result']['execution']
                 self.assertEqual(execution['scanner'], 'configured')
                 self.assertIs(execution['llm_used'], False)
-                self.assertNotIn('owner-secret-123',json.dumps(data))
-                self.assertNotIn('private-body-never-store',json.dumps(data))
         finally:
             server.shutdown();server.server_close();worker.join()
 
