@@ -125,7 +125,8 @@ def check(product_ref, output, measurements, *, merge_tree=False):
         hashes["merged"] = {p.relative_to(work).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
                             for p in sorted((work / "src").rglob("*.py"))}
         tests += [name for name in ("test_evidence_v3", "test_query_evidence", "test_scopeweaver_isolation",
-                                   "test_route_product_compat") if (work / "src/ap_eye/tests" / (name + ".py")).exists()]
+                                   "test_route_product_compat", "test_route_wger")
+                  if (work / "src/ap_eye/tests" / (name + ".py")).exists()]
     env = {**os.environ, "PYTHONIOENCODING": "utf-8", "PYTHONDONTWRITEBYTECODE": "1"}
     tested = subprocess.run([sys.executable, "-B", "-m", "unittest", *["ap_eye.tests." + t for t in tests], "-v"],
                              cwd=work / "src", env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
