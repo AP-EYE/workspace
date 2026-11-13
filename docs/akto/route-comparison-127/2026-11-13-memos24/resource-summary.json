@@ -1,0 +1,47 @@
+{
+  "samples": 13,
+  "first_at": "2026-11-13T05:23:06.924543+00:00",
+  "last_at": "2026-11-13T05:29:46.540980+00:00",
+  "max_sample_gap_seconds": 33.706368,
+  "missing_stats_exit_code": 0,
+  "nonzero_stats_exit_code": 0,
+  "roles": {
+    "akto-dashboard": {
+      "samples": 13,
+      "median_memory_mib": 1141.76,
+      "max_sampled_memory_mib": 1145.856,
+      "max_sampled_cpu_percent": 1.65
+    },
+    "akto-testing": {
+      "samples": 1,
+      "median_memory_mib": 140.9,
+      "max_sampled_memory_mib": 140.9,
+      "max_sampled_cpu_percent": 1.06
+    },
+    "memos": {
+      "samples": 13,
+      "median_memory_mib": 6.512,
+      "max_sampled_memory_mib": 6.805,
+      "max_sampled_cpu_percent": 1.07
+    },
+    "model": {
+      "samples": 13,
+      "median_memory_mib": 4057.088,
+      "max_sampled_memory_mib": 4057.088,
+      "max_sampled_cpu_percent": 4.46
+    },
+    "mongo": {
+      "samples": 13,
+      "median_memory_mib": 466.0,
+      "max_sampled_memory_mib": 466.3,
+      "max_sampled_cpu_percent": 2.79
+    },
+    "worker": {
+      "samples": 13,
+      "median_memory_mib": 76.09,
+      "max_sampled_memory_mib": 76.77,
+      "max_sampled_cpu_percent": 1.31
+    }
+  },
+  "limitations": "Rounded Docker stats samples of selected owned services, not continuous peak measurement or a controlled per-route memory delta. Multiple services remain resident across routes; do not sum separate maxima as a simultaneous peak."
+}

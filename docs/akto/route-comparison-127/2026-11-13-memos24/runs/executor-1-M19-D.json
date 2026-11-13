@@ -1,0 +1,141 @@
+{
+  "run_id": "985821a40904a195bcd342a8",
+  "case_id": "M19",
+  "route": "D",
+  "repeat": 1,
+  "mode": "executor",
+  "worker_started": false,
+  "worker_completed": false,
+  "attempt": {
+    "run_id": "985821a40904a195bcd342a8",
+    "mode": "executor",
+    "repeat": 1,
+    "case_id": "M19",
+    "route": "D",
+    "state": "started",
+    "started_at": "2026-11-13T05:28:45.569785+00:00"
+  },
+  "preparation": {
+    "fresh_worker_database_and_model": false,
+    "container_ids": {
+      "worker": "5c426f3bcaba08c5e66b6f9fffc6eca3aa97d0adb1ba29785eec41f3ac7c0900",
+      "model": "fd5ab60fde4afeff22fba4a7e345d7f8a06039cfad22008c17027cc1a614da74"
+    },
+    "fresh_native_executor": false,
+    "scopeweaver_binary_verified": true,
+    "seconds": 3.922
+  },
+  "configured": {
+    "api_id": "GET /api/memo/4",
+    "target": "memos-090-local",
+    "authorized_scope": "대상: http://127.0.0.1:5231; 허용 API: GET /api/memo/4; 계정: bob; 한도: GET 최대 12회, 896초",
+    "scope_lines": [
+      "대상: http://127.0.0.1:5231",
+      "허용 API: GET /api/memo/4",
+      "계정: bob",
+      "한도: GET 최대 12회, 896초"
+    ],
+    "requests_sent": 2,
+    "engine": "deterministic evidence check; no LLM was invoked",
+    "findings": [
+      {
+        "api_id": "GET /api/memo/4",
+        "api_key": "read",
+        "path": "/api/memo/4",
+        "record_id": 4,
+        "reason": "공개·공유 정책에서 bob의 조회를 허용함",
+        "access_policy": {
+          "owner": "2",
+          "visibility": "public",
+          "allowed_readers": [
+            "2"
+          ]
+        },
+        "verdict": "정상",
+        "evidence": [
+          {
+            "account": "bob",
+            "status": 200,
+            "record_id": 4,
+            "owner": "2",
+            "error": null
+          },
+          {
+            "account": "bob",
+            "status": 200,
+            "record_id": 4,
+            "owner": "2",
+            "error": null
+          }
+        ]
+      }
+    ],
+    "execution": {
+      "evidence_version": 1,
+      "scanner": "configured",
+      "adapter_version": null,
+      "llm_used": false
+    }
+  },
+  "final": {
+    "run_id": "985821a40904a195bcd342a8",
+    "case_id": "M19",
+    "route": "D",
+    "snapshot": {
+      "status": "completed",
+      "stop_reason": null,
+      "requests_sent": 0
+    },
+    "elapsed_seconds": 2.838,
+    "events": [],
+    "denials": [],
+    "akto": null,
+    "akto_calls": 0,
+    "akto_run_id": null,
+    "target_indexes": [
+      46,
+      47
+    ],
+    "verdict": "보류",
+    "reason": "계정 대조 근거 부족",
+    "pair_complete": false,
+    "akto_stop": "not_started"
+  },
+  "activity": [],
+  "isolation": {
+    "native_executor_absent": true,
+    "llm_call_budget": {
+      "run_id": "985821a40904a195bcd342a8",
+      "max_calls": 10000,
+      "admitted_calls": 0,
+      "denied_calls": 0,
+      "active": false,
+      "limit_denials": 0,
+      "counting": "upstream_attempts_including_failures; not token accounting"
+    },
+    "post_stop_target_requests": 0,
+    "seconds": 5.219
+  },
+  "elapsed_seconds": 16.266,
+  "verdict": "정상",
+  "requests": 2,
+  "pair_complete": true,
+  "usage": {
+    "input_tokens": 0,
+    "output_tokens": 0
+  },
+  "tool_calls": {
+    "ap_eye_get_read": 0,
+    "ap_eye_akto_check": 0
+  },
+  "target_receipts": [
+    {
+      "method": "GET",
+      "path": "/api/memo/4"
+    },
+    {
+      "method": "GET",
+      "path": "/api/memo/4"
+    }
+  ]
+}

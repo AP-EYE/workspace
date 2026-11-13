@@ -1,0 +1,18 @@
+{
+  "runs": [
+    {
+      "_id": "6af69e37ecc18b6004cb70b1",
+      "state": "COMPLETED"
+    }
+  ],
+  "summaries": [
+    {
+      "_id": "6af69e37ecc18b6004cb70b2",
+      "endTimestamp": 1794547268,
+      "startTimestamp": 1794547255,
+      "state": "COMPLETED",
+      "testingRunId": "6af69e37ecc18b6004cb70b1"
+    }
+  ],
+  "observed_at": "2026-11-13T05:29:39.924288+00:00"
+}

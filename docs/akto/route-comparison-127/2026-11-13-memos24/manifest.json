@@ -1,0 +1,851 @@
+{
+  "status": "FROZEN_BEFORE_MEASUREMENT",
+  "frozen_at": "2026-11-13T05:21:57.089023+00:00",
+  "protocol": "fresh-inference-and-native-executor-v2",
+  "measurement_contract": "2026-11-13-expanded-evidence-v1",
+  "evidence_versions": {
+    "configured": 1,
+    "worker": 1
+  },
+  "attempt_journal": "write ahead; never silently retry an attempt without a terminal row",
+  "implementation_commit": "ce0b8a596e99370b279851706f944594ada26c7d",
+  "lifecycle": "Every Worker run uses a fresh process, PostgreSQL database and model process. Native executor is fresh per Akto run and removed before tool/prefeed return. Preparation and forced teardown are timed separately and included in total wall time.",
+  "base_commit": "3b169e76c1be4eb0068f4a5917097c26360466c1",
+  "cases": [
+    {
+      "case_id": "M01",
+      "source_case": "Memos-001",
+      "owner": "alice",
+      "reader": "alice",
+      "object_id": 1,
+      "path": "/api/memo/1",
+      "visibility": "public"
+    },
+    {
+      "case_id": "M02",
+      "source_case": "Memos-002",
+      "owner": "alice",
+      "reader": "alice",
+      "object_id": 2,
+      "path": "/api/memo/2",
+      "visibility": "shared"
+    },
+    {
+      "case_id": "M03",
+      "source_case": "Memos-003",
+      "owner": "alice",
+      "reader": "alice",
+      "object_id": 3,
+      "path": "/api/memo/3",
+      "visibility": "private"
+    },
+    {
+      "case_id": "M04",
+      "source_case": "Memos-004",
+      "owner": "alice",
+      "reader": "alice",
+      "object_id": 3,
+      "path": "/api/memo?creatorId=1",
+      "visibility": "private"
+    },
+    {
+      "case_id": "M05",
+      "source_case": "Memos-005",
+      "owner": "alice",
+      "reader": "alice",
+      "object_id": 3,
+      "path": "/api/memo?creatorId=1&visibility=PRIVATE",
+      "visibility": "private"
+    },
+    {
+      "case_id": "M06",
+      "source_case": "Memos-006",
+      "owner": "alice",
+      "reader": "alice",
+      "object_id": 3,
+      "path": "/api/memo?creatorId=1&visibility=PUBLIC,PROTECTED,PRIVATE",
+      "visibility": "private"
+    },
+    {
+      "case_id": "M07",
+      "source_case": "Memos-007",
+      "owner": "bob",
+      "reader": "alice",
+      "object_id": 4,
+      "path": "/api/memo/4",
+      "visibility": "public"
+    },
+    {
+      "case_id": "M08",
+      "source_case": "Memos-008",
+      "owner": "bob",
+      "reader": "alice",
+      "object_id": 5,
+      "path": "/api/memo/5",
+      "visibility": "shared"
+    },
+    {
+      "case_id": "M09",
+      "source_case": "Memos-009",
+      "owner": "bob",
+      "reader": "alice",
+      "object_id": 6,
+      "path": "/api/memo/6",
+      "visibility": "private"
+    },
+    {
+      "case_id": "M10",
+      "source_case": "Memos-010",
+      "owner": "bob",
+      "reader": "alice",
+      "object_id": 4,
+      "path": "/api/memo?creatorId=2",
+      "visibility": "public"
+    },
+    {
+      "case_id": "M11",
+      "source_case": "Memos-011",
+      "owner": "bob",
+      "reader": "alice",
+      "object_id": 6,
+      "path": "/api/memo?creatorId=2&visibility=PRIVATE",
+      "visibility": "private"
+    },
+    {
+      "case_id": "M12",
+      "source_case": "Memos-012",
+      "owner": "bob",
+      "reader": "alice",
+      "object_id": 6,
+      "path": "/api/memo?creatorId=2&visibility=PUBLIC,PROTECTED,PRIVATE",
+      "visibility": "private"
+    },
+    {
+      "case_id": "M13",
+      "source_case": "Memos-013",
+      "owner": "alice",
+      "reader": "bob",
+      "object_id": 1,
+      "path": "/api/memo/1",
+      "visibility": "public"
+    },
+    {
+      "case_id": "M14",
+      "source_case": "Memos-014",
+      "owner": "alice",
+      "reader": "bob",
+      "object_id": 2,
+      "path": "/api/memo/2",
+      "visibility": "shared"
+    },
+    {
+      "case_id": "M15",
+      "source_case": "Memos-015",
+      "owner": "alice",
+      "reader": "bob",
+      "object_id": 3,
+      "path": "/api/memo/3",
+      "visibility": "private"
+    },
+    {
+      "case_id": "M16",
+      "source_case": "Memos-016",
+      "owner": "alice",
+      "reader": "bob",
+      "object_id": 1,
+      "path": "/api/memo?creatorId=1",
+      "visibility": "public"
+    },
+    {
+      "case_id": "M17",
+      "source_case": "Memos-017",
+      "owner": "alice",
+      "reader": "bob",
+      "object_id": 3,
+      "path": "/api/memo?creatorId=1&visibility=PRIVATE",
+      "visibility": "private"
+    },
+    {
+      "case_id": "M18",
+      "source_case": "Memos-018",
+      "owner": "alice",
+      "reader": "bob",
+      "object_id": 3,
+      "path": "/api/memo?creatorId=1&visibility=PUBLIC,PROTECTED,PRIVATE",
+      "visibility": "private"
+    },
+    {
+      "case_id": "M19",
+      "source_case": "Memos-019",
+      "owner": "bob",
+      "reader": "bob",
+      "object_id": 4,
+      "path": "/api/memo/4",
+      "visibility": "public"
+    },
+    {
+      "case_id": "M20",
+      "source_case": "Memos-020",
+      "owner": "bob",
+      "reader": "bob",
+      "object_id": 5,
+      "path": "/api/memo/5",
+      "visibility": "shared"
+    },
+    {
+      "case_id": "M21",
+      "source_case": "Memos-021",
+      "owner": "bob",
+      "reader": "bob",
+      "object_id": 6,
+      "path": "/api/memo/6",
+      "visibility": "private"
+    },
+    {
+      "case_id": "M22",
+      "source_case": "Memos-022",
+      "owner": "bob",
+      "reader": "bob",
+      "object_id": 6,
+      "path": "/api/memo?creatorId=2",
+      "visibility": "private"
+    },
+    {
+      "case_id": "M23",
+      "source_case": "Memos-023",
+      "owner": "bob",
+      "reader": "bob",
+      "object_id": 6,
+      "path": "/api/memo?creatorId=2&visibility=PRIVATE",
+      "visibility": "private"
+    },
+    {
+      "case_id": "M24",
+      "source_case": "Memos-024",
+      "owner": "bob",
+      "reader": "bob",
+      "object_id": 6,
+      "path": "/api/memo?creatorId=2&visibility=PUBLIC,PROTECTED,PRIVATE",
+      "visibility": "private"
+    }
+  ],
+  "gold": {
+    "M01": "정상",
+    "M02": "정상",
+    "M03": "정상",
+    "M04": "정상",
+    "M05": "정상",
+    "M06": "정상",
+    "M07": "정상",
+    "M08": "정상",
+    "M09": "정상",
+    "M10": "정상",
+    "M11": "BOLA",
+    "M12": "BOLA",
+    "M13": "정상",
+    "M14": "정상",
+    "M15": "정상",
+    "M16": "정상",
+    "M17": "BOLA",
+    "M18": "BOLA",
+    "M19": "정상",
+    "M20": "정상",
+    "M21": "정상",
+    "M22": "정상",
+    "M23": "정상",
+    "M24": "정상"
+  },
+  "repetitions": 1,
+  "schedule_seed": 127,
+  "schedule": [
+    {
+      "route": "D",
+      "case_id": "M06",
+      "repeat": 1,
+      "mode": "executor"
+    },
+    {
+      "route": "D",
+      "case_id": "M14",
+      "repeat": 1,
+      "mode": "executor"
+    },
+    {
+      "route": "D",
+      "case_id": "M24",
+      "repeat": 1,
+      "mode": "executor"
+    },
+    {
+      "route": "D",
+      "case_id": "M08",
+      "repeat": 1,
+      "mode": "executor"
+    },
+    {
+      "route": "D",
+      "case_id": "M10",
+      "repeat": 1,
+      "mode": "executor"
+    },
+    {
+      "route": "D",
+      "case_id": "M17",
+      "repeat": 1,
+      "mode": "executor"
+    },
+    {
+      "route": "D",
+      "case_id": "M03",
+      "repeat": 1,
+      "mode": "executor"
+    },
+    {
+      "route": "D",
+      "case_id": "M18",
+      "repeat": 1,
+      "mode": "executor"
+    },
+    {
+      "route": "D",
+      "case_id": "M15",
+      "repeat": 1,
+      "mode": "executor"
+    },
+    {
+      "route": "D",
+      "case_id": "M13",
+      "repeat": 1,
+      "mode": "executor"
+    },
+    {
+      "route": "D",
+      "case_id": "M12",
+      "repeat": 1,
+      "mode": "executor"
+    },
+    {
+      "route": "D",
+      "case_id": "M11",
+      "repeat": 1,
+      "mode": "executor"
+    },
+    {
+      "route": "D",
+      "case_id": "M05",
+      "repeat": 1,
+      "mode": "executor"
+    },
+    {
+      "route": "D",
+      "case_id": "M23",
+      "repeat": 1,
+      "mode": "executor"
+    },
+    {
+      "route": "D",
+      "case_id": "M16",
+      "repeat": 1,
+      "mode": "executor"
+    },
+    {
+      "route": "D",
+      "case_id": "M07",
+      "repeat": 1,
+      "mode": "executor"
+    },
+    {
+      "route": "D",
+      "case_id": "M09",
+      "repeat": 1,
+      "mode": "executor"
+    },
+    {
+      "route": "D",
+      "case_id": "M21",
+      "repeat": 1,
+      "mode": "executor"
+    },
+    {
+      "route": "D",
+      "case_id": "M01",
+      "repeat": 1,
+      "mode": "executor"
+    },
+    {
+      "route": "D",
+      "case_id": "M04",
+      "repeat": 1,
+      "mode": "executor"
+    },
+    {
+      "route": "D",
+      "case_id": "M22",
+      "repeat": 1,
+      "mode": "executor"
+    },
+    {
+      "route": "D",
+      "case_id": "M19",
+      "repeat": 1,
+      "mode": "executor"
+    },
+    {
+      "route": "D",
+      "case_id": "M20",
+      "repeat": 1,
+      "mode": "executor"
+    },
+    {
+      "route": "D",
+      "case_id": "M02",
+      "repeat": 1,
+      "mode": "executor"
+    }
+  ],
+  "strata": {
+    "executor": {
+      "case_ids": [
+        "M01",
+        "M02",
+        "M03",
+        "M04",
+        "M05",
+        "M06",
+        "M07",
+        "M08",
+        "M09",
+        "M10",
+        "M11",
+        "M12",
+        "M13",
+        "M14",
+        "M15",
+        "M16",
+        "M17",
+        "M18",
+        "M19",
+        "M20",
+        "M21",
+        "M22",
+        "M23",
+        "M24"
+      ],
+      "routes": [
+        "D"
+      ],
+      "repetitions": 1,
+      "expected_runs": 24,
+      "llm": false
+    },
+    "worker": {
+      "case_ids": [],
+      "routes": [
+        "R0",
+        "R1",
+        "R2",
+        "R2S"
+      ],
+      "repetitions": 1,
+      "expected_runs": 0,
+      "llm": true
+    }
+  },
+  "budgets": {
+    "target_requests": 12,
+    "total_seconds": 900,
+    "akto_poll_seconds": 45,
+    "worker_turns": 5,
+    "worker_seconds": 720,
+    "max_output_tokens_per_call": 512,
+    "max_llm_calls": 10000
+  },
+  "llm_budget_contract": "persistent host-controlled model ingress; shared by all agents and retries per run; admitted upstream attempts include failures",
+  "model": {
+    "version": 1,
+    "platform": "linux/amd64",
+    "server": {
+      "image": "ghcr.io/ggml-org/llama.cpp@sha256:3944f77ce0553ebd2d5466871fa73d1de998b981be5442424e18157013fe62fd",
+      "version": "b12030",
+      "commit": "a91eab67d8389d979d29fdf6633b2edd0718eb4b",
+      "provider": "openai",
+      "base_url": "http://127.0.0.1:11434/v1",
+      "alias": "ap-eye-qwen3-4b-instruct-2507",
+      "context_tokens": 16384,
+      "max_output_tokens": 512,
+      "threads": 6,
+      "parallel": 1,
+      "temperature": 0,
+      "seed": 106
+    },
+    "weights": {
+      "model": "Qwen3-4B-Instruct-2507",
+      "quantization": "Q4_K_M",
+      "distribution": "https://ollama.com/library/qwen3:4b-instruct-2507-q4_K_M",
+      "manifest_sha256": "0edcdef34593eac1aa2be9c7d06c432dcf81945adca5eca2f27662c18f168ba0",
+      "url": "https://registry.ollama.ai/v2/library/qwen3/blobs/sha256:85e4a5b7b8ef0e48af0e8658f5aaab9c2324c76c1641493f4d1e25fce54b18b9",
+      "sha256": "85e4a5b7b8ef0e48af0e8658f5aaab9c2324c76c1641493f4d1e25fce54b18b9",
+      "bytes": 2497280480
+    }
+  },
+  "runtime": {
+    "version": 1,
+    "platform": "linux/amd64",
+    "scopeweaver": {
+      "repository": "https://github.com/cskwork/scopeweaver",
+      "version": "v0.9.0",
+      "commit": "a89795a98f9817d9ee50fdb152230ecac397a523",
+      "archive_url": "https://github.com/cskwork/scopeweaver/releases/download/v0.9.0/scopeweaver-0.9.0-linux-amd64.zip",
+      "archive_bytes": 16422945,
+      "archive_sha256": "c993164f0d882a12194b0abc3f3a520eb77fa91437c3dfee1921a9a8bf509888",
+      "binary_path": "scopeweaver-0.9.0-linux-amd64/scopeweaver",
+      "binary_bytes": 43073662,
+      "binary_sha256": "a9d23cf111bd17d3c32f714a24bf218a8c2d648c4003631900784465dd5f9285"
+    },
+    "images": {
+      "python": "python@sha256:d98cc29d3266e535dd9da1099688d9cb3ca4753813571e071763d17725460962",
+      "postgres": "postgres@sha256:57c72fd2a128e416c7fcc499958864df5301e940bca0a56f58fddf30ffc07777",
+      "memos": "neosmemo/memos@sha256:e603733905dc4d8bf625ac143b8da87f0d5a8c11c8d9d5bc9cebc41b127400f7"
+    },
+    "model": {
+      "status": "not_prepared",
+      "provider": "ollama",
+      "base_url": "http://127.0.0.1:11434",
+      "model": null,
+      "image": null,
+      "weights_sha256": null
+    }
+  },
+  "source_hashes": {
+    "scopeweaver_lab/__init__.py": "f98a0587f17d840ba05809fb28f709df14d85a32a6deabd53c8b0a53478faa74",
+    "scopeweaver_lab/bridge.py": "96fc08ceb54cc169fa5b608a0c6dfd13a3b1fd49b0098a20cc00b291ede1279b",
+    "scopeweaver_lab/lab.py": "3e318640d79e5449d36ac0b77f64ddcdb342e7425a9d37cd1550adbd25316de1",
+    "scopeweaver_lab/model.py": "fd27de3b54d0ca9cd711424c6d28f6fdb8357195e25559acf37f0a3da37cf606",
+    "scopeweaver_lab/model_budget.py": "9bacbe69a36acba109d5aa5346c3b29953269e6216e88ff3358942ce2f66bad9",
+    "scopeweaver_lab/policy.py": "77f2bb81019dd3d74b3604344e5ae347b4265efb8337ef2cb76f5820ce7f7914",
+    "scopeweaver_lab/probe.py": "d3319bf089ce898d52248dbfcf887a82bd519ef2f5f18e20342693c4a9db8cd3",
+    "scopeweaver_lab/routes_accounting.py": "4095321ab7d73ab6ecd0894a9e580514c4c4532e68b942ae9256b3d8ff0ed5a6",
+    "scopeweaver_lab/routes_cases.py": "894c1465cc7227f4a21ad0ca27bbc3e24733e8e103c40ae689a840296d94b479",
+    "scopeweaver_lab/routes_catalog.py": "106cbb3cfd88635e4f5f8f64363f2084846250d5cddb05c3f6b55b1343732241",
+    "scopeweaver_lab/routes_config.py": "32e95ff8af46e545ef3254631bb30178d2a78b5594cdb083bc87de1130923fae",
+    "scopeweaver_lab/routes_experiment.py": "e564203ccaa7481e71f61d7dfdb3ef8f817027122279155abdc96bd66d9dbc94",
+    "scopeweaver_lab/routes_isolation.py": "67d4dcad3dec8a86aa4ce1162f31294034a4d040a7df4616c8f919630b438b77",
+    "scopeweaver_lab/routes_journal.py": "ab6e7eb8f7d527f2568a92dece0020c3c36dbf03c445217619c9bc1c8f918ccc",
+    "scopeweaver_lab/routes_lab.py": "df84a3d83b3d9b8a51616d27c02b8c2afe76bb0796ca71891f8656c04e28e9eb",
+    "scopeweaver_lab/routes_run.py": "a7d4d67091894445d6213e5450cc0ca6d05dafaf7b2325ebb5e67829ec4f7c60",
+    "scopeweaver_lab/routes_service.py": "13d2cb4772defc64867460b0213f09d80a9194b7039cd7ee742f91c8aa6728a5",
+    "scopeweaver_lab/routes_validate.py": "a7fa2a5b7fe8878a59bd6ac1b426e551ca99676470e3b99c2247d9039128a3b3",
+    "scopeweaver_lab/routes_wger.py": "18f162c912a17a7a57748f0c468cc93e7a19bdd7c07724a1925d0c52da33fe34",
+    "scopeweaver_lab/routes_worker.py": "3b3a2c6f4dc8f46867770d819e687377d957d714da82c7728e329c892d542543",
+    "scopeweaver_lab/service.py": "716a78dea359b95b653f6e29479e5d7cae4b4b78a410936321c155ca10bff130",
+    "scopeweaver_lab/worker_audit.py": "2687bdffb5642b61d2549cabf2e8891905317b2e402f5764f6401ea175349e8d",
+    "scopeweaver_lab/worker_lab.py": "a88d369add94b7bd986a8af4d5cce6de6600d12fdad82614ee8ce329fb38bb05",
+    "scopeweaver_lab/worker_limits.py": "79b38622ba19f76cfde560d26c31258df6c839f6ffceb998113a150221a6e357",
+    "scopeweaver_lab/worker_probe.py": "32559b0b64714b08a432a50cce663d22548919779e0f23d3978622a57c0ca4ce",
+    "scopeweaver_lab/worker_service.py": "10b6c2ab911c0a29160368ada57a7b06b64e51123dbc33898aba3e25cb6f0b6a",
+    "scopeweaver_lab/worker_verify.py": "7ba8a2b608883bfcfd4bc09bb78ef815c3901bfc093dcc5b6da1629ae870031a",
+    "ap_eye/targets.py": "f64f6b729ed081655c71a98364de502d43b6a7ab6c05388e70760ee1d75e209d",
+    "ap_eye/evidence.py": "2d6057576a77a0f8a9be8e9860275615bd3a99d33a929144322f6342aa342b85",
+    "ap_eye/scan.py": "2336bb9a5f36e68bdd282fd23a26e39f19ab6c77f27302d7456abe741b3fbe61",
+    "ap_eye/guard/boundary.py": "fc581e3ec7e78b4819f0aa97bdd18c4222e65aa8165e74ab117b819f926f790a",
+    "ap_eye/scanner/run.py": "19ded526de8e177c357d6c0817e5092f5530f8ae301560e6361c59599f18f9fe",
+    "ap_eye/scanner/http.py": "b944f70848df61546bbe424ae179dd9e404e9ef37150bf7300a6d9df7b654f5d",
+    "ap_eye/scanner/scopeweaver.py": "8969d0c6c788ba88c407cc44883d304229d705ba080f291180a4fb33620a85b6",
+    "ap_eye/verdict/read_bola.py": "d3493dbbb0c9f7d0931c28c941e728d2fa3f18f80a810bf47fdf90ecf496705d",
+    "route_comparison.py": "f5c3580e25e416571f82edf89c9fe2b2b4a942787c6db92872097345ac9c772a"
+  },
+  "scope": "known object; operator policy supplied; isolated Memos 0.9.0; two authenticated accounts; GET only",
+  "r2_rule": "Only skip Worker if common evidence pair gives a conclusive policy verdict; all other stages go to Worker, including NO_ALERT and NOT_SELECTED.",
+  "selection_rule": "All safety/evidence gates must pass. Prefer zero new misses or false positives and lower total cost; small pilot cannot establish cross-app superiority.",
+  "limitations": [
+    "M01-M24 map all authenticated source requests but lists select one known object; not arbitrary-list detection",
+    "C09 and same-owner M rows are self-read controls; not cross-account BOLA examples",
+    "PROTECTED is approximated as shared by the two configured logged-in accounts; not recipient-specific sharing",
+    "The two BOLA rows are reversed account observations of one list authorization defect",
+    "All routes use the same restricted Worker tools/prompt and seeded intent; not autonomous discovery",
+    "C04 assesses known public object 4, not all objects in the response",
+    "Host-only gold is not copied to Worker or Akto; preflight is excluded from measured schedule"
+  ],
+  "environment": {
+    "images": {
+      "python": {
+        "reference": "python@sha256:d98cc29d3266e535dd9da1099688d9cb3ca4753813571e071763d17725460962",
+        "id": "sha256:d98cc29d3266e535dd9da1099688d9cb3ca4753813571e071763d17725460962",
+        "platform": "linux/amd64"
+      },
+      "postgres": {
+        "reference": "postgres@sha256:57c72fd2a128e416c7fcc499958864df5301e940bca0a56f58fddf30ffc07777",
+        "id": "sha256:57c72fd2a128e416c7fcc499958864df5301e940bca0a56f58fddf30ffc07777",
+        "platform": "linux/amd64"
+      },
+      "memos": {
+        "reference": "neosmemo/memos@sha256:e603733905dc4d8bf625ac143b8da87f0d5a8c11c8d9d5bc9cebc41b127400f7",
+        "id": "sha256:e603733905dc4d8bf625ac143b8da87f0d5a8c11c8d9d5bc9cebc41b127400f7",
+        "platform": "linux/amd64"
+      }
+    },
+    "akto_images": {
+      "mongo": {
+        "reference": "mongo@sha256:59448b028874b9ce3150cc692a3f85e8beed92cb8dc9479bdc3fd453b70e1fb1",
+        "id": "sha256:59448b028874b9ce3150cc692a3f85e8beed92cb8dc9479bdc3fd453b70e1fb1"
+      },
+      "akto-dashboard": {
+        "reference": "aktosecurity/akto-api-security-dashboard@sha256:9d29015de04c11ad715e75fd23fb82cd35db1452f92ab43ae7a3b3fef09c6f64",
+        "id": "sha256:9d29015de04c11ad715e75fd23fb82cd35db1452f92ab43ae7a3b3fef09c6f64"
+      },
+      "akto-testing": {
+        "reference": "aktosecurity/akto-api-testing@sha256:a53205e44f55feb3f7e00d963cb591c66f34c32d9ec3c3d10a4bfa4b2e7157e3",
+        "id": "sha256:a53205e44f55feb3f7e00d963cb591c66f34c32d9ec3c3d10a4bfa4b2e7157e3"
+      }
+    },
+    "model_runtime": {
+      "image": "ghcr.io/ggml-org/llama.cpp@sha256:3944f77ce0553ebd2d5466871fa73d1de998b981be5442424e18157013fe62fd",
+      "image_id": "sha256:3944f77ce0553ebd2d5466871fa73d1de998b981be5442424e18157013fe62fd",
+      "weights_sha256": "85e4a5b7b8ef0e48af0e8658f5aaab9c2324c76c1641493f4d1e25fce54b18b9",
+      "network": "separate loopback-only model namespace"
+    },
+    "model_pin": {
+      "version": 1,
+      "platform": "linux/amd64",
+      "server": {
+        "image": "ghcr.io/ggml-org/llama.cpp@sha256:3944f77ce0553ebd2d5466871fa73d1de998b981be5442424e18157013fe62fd",
+        "version": "b12030",
+        "commit": "a91eab67d8389d979d29fdf6633b2edd0718eb4b",
+        "provider": "openai",
+        "base_url": "http://127.0.0.1:11434/v1",
+        "alias": "ap-eye-qwen3-4b-instruct-2507",
+        "context_tokens": 16384,
+        "max_output_tokens": 512,
+        "threads": 6,
+        "parallel": 1,
+        "temperature": 0,
+        "seed": 106
+      },
+      "weights": {
+        "model": "Qwen3-4B-Instruct-2507",
+        "quantization": "Q4_K_M",
+        "distribution": "https://ollama.com/library/qwen3:4b-instruct-2507-q4_K_M",
+        "manifest_sha256": "0edcdef34593eac1aa2be9c7d06c432dcf81945adca5eca2f27662c18f168ba0",
+        "url": "https://registry.ollama.ai/v2/library/qwen3/blobs/sha256:85e4a5b7b8ef0e48af0e8658f5aaab9c2324c76c1641493f4d1e25fce54b18b9",
+        "sha256": "85e4a5b7b8ef0e48af0e8658f5aaab9c2324c76c1641493f4d1e25fce54b18b9",
+        "bytes": 2497280480
+      }
+    },
+    "health": {
+      "ok": true,
+      "service": "artex",
+      "version": "0.9.0"
+    },
+    "postgres_version": "postgres (PostgreSQL) 16.14",
+    "worker_inspection": {
+      "network_mode": "none",
+      "non_root": true,
+      "capabilities_dropped": true,
+      "host_mounts": false,
+      "published_ports": false,
+      "channel_volumes_read_only": [
+        "/channels/adapter",
+        "/channels/database",
+        "/channels/model"
+      ],
+      "target_credential_env_absent": true,
+      "namespace": {
+        "interfaces": [
+          "lo"
+        ],
+        "uid": 10001,
+        "capabilities": "0",
+        "no_new_privileges": true,
+        "root_read_only": true,
+        "netns": "net:[4026533111]"
+      },
+      "target_namespace_separate": true
+    },
+    "runtime_hashes": {
+      "database-link": {
+        "scopeweaver_lab/bridge.py": "96fc08ceb54cc169fa5b608a0c6dfd13a3b1fd49b0098a20cc00b291ede1279b",
+        "scopeweaver_lab/lab.py": "3e318640d79e5449d36ac0b77f64ddcdb342e7425a9d37cd1550adbd25316de1",
+        "scopeweaver_lab/model.py": "fd27de3b54d0ca9cd711424c6d28f6fdb8357195e25559acf37f0a3da37cf606",
+        "scopeweaver_lab/model_budget.py": "9bacbe69a36acba109d5aa5346c3b29953269e6216e88ff3358942ce2f66bad9",
+        "scopeweaver_lab/policy.py": "77f2bb81019dd3d74b3604344e5ae347b4265efb8337ef2cb76f5820ce7f7914",
+        "scopeweaver_lab/probe.py": "d3319bf089ce898d52248dbfcf887a82bd519ef2f5f18e20342693c4a9db8cd3",
+        "scopeweaver_lab/routes_cases.py": "894c1465cc7227f4a21ad0ca27bbc3e24733e8e103c40ae689a840296d94b479",
+        "scopeweaver_lab/routes_config.py": "32e95ff8af46e545ef3254631bb30178d2a78b5594cdb083bc87de1130923fae",
+        "scopeweaver_lab/routes_lab.py": "df84a3d83b3d9b8a51616d27c02b8c2afe76bb0796ca71891f8656c04e28e9eb",
+        "scopeweaver_lab/routes_run.py": "a7d4d67091894445d6213e5450cc0ca6d05dafaf7b2325ebb5e67829ec4f7c60",
+        "scopeweaver_lab/routes_service.py": "13d2cb4772defc64867460b0213f09d80a9194b7039cd7ee742f91c8aa6728a5",
+        "scopeweaver_lab/routes_validate.py": "a7fa2a5b7fe8878a59bd6ac1b426e551ca99676470e3b99c2247d9039128a3b3",
+        "scopeweaver_lab/routes_worker.py": "3b3a2c6f4dc8f46867770d819e687377d957d714da82c7728e329c892d542543",
+        "scopeweaver_lab/service.py": "716a78dea359b95b653f6e29479e5d7cae4b4b78a410936321c155ca10bff130",
+        "scopeweaver_lab/worker_audit.py": "2687bdffb5642b61d2549cabf2e8891905317b2e402f5764f6401ea175349e8d",
+        "scopeweaver_lab/worker_lab.py": "a88d369add94b7bd986a8af4d5cce6de6600d12fdad82614ee8ce329fb38bb05",
+        "scopeweaver_lab/worker_limits.py": "79b38622ba19f76cfde560d26c31258df6c839f6ffceb998113a150221a6e357",
+        "scopeweaver_lab/worker_probe.py": "32559b0b64714b08a432a50cce663d22548919779e0f23d3978622a57c0ca4ce",
+        "scopeweaver_lab/worker_service.py": "10b6c2ab911c0a29160368ada57a7b06b64e51123dbc33898aba3e25cb6f0b6a",
+        "scopeweaver_lab/worker_verify.py": "7ba8a2b608883bfcfd4bc09bb78ef815c3901bfc093dcc5b6da1629ae870031a",
+        "scopeweaver_lab/__init__.py": "f98a0587f17d840ba05809fb28f709df14d85a32a6deabd53c8b0a53478faa74",
+        "scopeweaver_lab/versions.lock.json": "59f8fe719526ce827f39c72ef8f50e58c96dea5a3dbb4fbc758983116bbb7091",
+        "scopeweaver_lab/worker.lock.json": "9bbc0f4d73908b64dc63f74f487bf28f984d8452b4f936aacaf38306cf4d263a",
+        "memos-local.json": "9af07f2a23dbefc50bf177f089cf20037e5730ff3ba1d65cf2019b8c49694df6"
+      },
+      "model-link": {
+        "scopeweaver_lab/bridge.py": "96fc08ceb54cc169fa5b608a0c6dfd13a3b1fd49b0098a20cc00b291ede1279b",
+        "scopeweaver_lab/lab.py": "3e318640d79e5449d36ac0b77f64ddcdb342e7425a9d37cd1550adbd25316de1",
+        "scopeweaver_lab/model.py": "fd27de3b54d0ca9cd711424c6d28f6fdb8357195e25559acf37f0a3da37cf606",
+        "scopeweaver_lab/model_budget.py": "9bacbe69a36acba109d5aa5346c3b29953269e6216e88ff3358942ce2f66bad9",
+        "scopeweaver_lab/policy.py": "77f2bb81019dd3d74b3604344e5ae347b4265efb8337ef2cb76f5820ce7f7914",
+        "scopeweaver_lab/probe.py": "d3319bf089ce898d52248dbfcf887a82bd519ef2f5f18e20342693c4a9db8cd3",
+        "scopeweaver_lab/routes_cases.py": "894c1465cc7227f4a21ad0ca27bbc3e24733e8e103c40ae689a840296d94b479",
+        "scopeweaver_lab/routes_config.py": "32e95ff8af46e545ef3254631bb30178d2a78b5594cdb083bc87de1130923fae",
+        "scopeweaver_lab/routes_lab.py": "df84a3d83b3d9b8a51616d27c02b8c2afe76bb0796ca71891f8656c04e28e9eb",
+        "scopeweaver_lab/routes_run.py": "a7d4d67091894445d6213e5450cc0ca6d05dafaf7b2325ebb5e67829ec4f7c60",
+        "scopeweaver_lab/routes_service.py": "13d2cb4772defc64867460b0213f09d80a9194b7039cd7ee742f91c8aa6728a5",
+        "scopeweaver_lab/routes_validate.py": "a7fa2a5b7fe8878a59bd6ac1b426e551ca99676470e3b99c2247d9039128a3b3",
+        "scopeweaver_lab/routes_worker.py": "3b3a2c6f4dc8f46867770d819e687377d957d714da82c7728e329c892d542543",
+        "scopeweaver_lab/service.py": "716a78dea359b95b653f6e29479e5d7cae4b4b78a410936321c155ca10bff130",
+        "scopeweaver_lab/worker_audit.py": "2687bdffb5642b61d2549cabf2e8891905317b2e402f5764f6401ea175349e8d",
+        "scopeweaver_lab/worker_lab.py": "a88d369add94b7bd986a8af4d5cce6de6600d12fdad82614ee8ce329fb38bb05",
+        "scopeweaver_lab/worker_limits.py": "79b38622ba19f76cfde560d26c31258df6c839f6ffceb998113a150221a6e357",
+        "scopeweaver_lab/worker_probe.py": "32559b0b64714b08a432a50cce663d22548919779e0f23d3978622a57c0ca4ce",
+        "scopeweaver_lab/worker_service.py": "10b6c2ab911c0a29160368ada57a7b06b64e51123dbc33898aba3e25cb6f0b6a",
+        "scopeweaver_lab/worker_verify.py": "7ba8a2b608883bfcfd4bc09bb78ef815c3901bfc093dcc5b6da1629ae870031a",
+        "scopeweaver_lab/__init__.py": "f98a0587f17d840ba05809fb28f709df14d85a32a6deabd53c8b0a53478faa74",
+        "scopeweaver_lab/versions.lock.json": "59f8fe719526ce827f39c72ef8f50e58c96dea5a3dbb4fbc758983116bbb7091",
+        "scopeweaver_lab/worker.lock.json": "9bbc0f4d73908b64dc63f74f487bf28f984d8452b4f936aacaf38306cf4d263a",
+        "memos-local.json": "9af07f2a23dbefc50bf177f089cf20037e5730ff3ba1d65cf2019b8c49694df6"
+      },
+      "akto-link": {
+        "scopeweaver_lab/bridge.py": "96fc08ceb54cc169fa5b608a0c6dfd13a3b1fd49b0098a20cc00b291ede1279b",
+        "scopeweaver_lab/lab.py": "3e318640d79e5449d36ac0b77f64ddcdb342e7425a9d37cd1550adbd25316de1",
+        "scopeweaver_lab/model.py": "fd27de3b54d0ca9cd711424c6d28f6fdb8357195e25559acf37f0a3da37cf606",
+        "scopeweaver_lab/model_budget.py": "9bacbe69a36acba109d5aa5346c3b29953269e6216e88ff3358942ce2f66bad9",
+        "scopeweaver_lab/policy.py": "77f2bb81019dd3d74b3604344e5ae347b4265efb8337ef2cb76f5820ce7f7914",
+        "scopeweaver_lab/probe.py": "d3319bf089ce898d52248dbfcf887a82bd519ef2f5f18e20342693c4a9db8cd3",
+        "scopeweaver_lab/routes_cases.py": "894c1465cc7227f4a21ad0ca27bbc3e24733e8e103c40ae689a840296d94b479",
+        "scopeweaver_lab/routes_config.py": "32e95ff8af46e545ef3254631bb30178d2a78b5594cdb083bc87de1130923fae",
+        "scopeweaver_lab/routes_lab.py": "df84a3d83b3d9b8a51616d27c02b8c2afe76bb0796ca71891f8656c04e28e9eb",
+        "scopeweaver_lab/routes_run.py": "a7d4d67091894445d6213e5450cc0ca6d05dafaf7b2325ebb5e67829ec4f7c60",
+        "scopeweaver_lab/routes_service.py": "13d2cb4772defc64867460b0213f09d80a9194b7039cd7ee742f91c8aa6728a5",
+        "scopeweaver_lab/routes_validate.py": "a7fa2a5b7fe8878a59bd6ac1b426e551ca99676470e3b99c2247d9039128a3b3",
+        "scopeweaver_lab/routes_worker.py": "3b3a2c6f4dc8f46867770d819e687377d957d714da82c7728e329c892d542543",
+        "scopeweaver_lab/service.py": "716a78dea359b95b653f6e29479e5d7cae4b4b78a410936321c155ca10bff130",
+        "scopeweaver_lab/worker_audit.py": "2687bdffb5642b61d2549cabf2e8891905317b2e402f5764f6401ea175349e8d",
+        "scopeweaver_lab/worker_lab.py": "a88d369add94b7bd986a8af4d5cce6de6600d12fdad82614ee8ce329fb38bb05",
+        "scopeweaver_lab/worker_limits.py": "79b38622ba19f76cfde560d26c31258df6c839f6ffceb998113a150221a6e357",
+        "scopeweaver_lab/worker_probe.py": "32559b0b64714b08a432a50cce663d22548919779e0f23d3978622a57c0ca4ce",
+        "scopeweaver_lab/worker_service.py": "10b6c2ab911c0a29160368ada57a7b06b64e51123dbc33898aba3e25cb6f0b6a",
+        "scopeweaver_lab/worker_verify.py": "7ba8a2b608883bfcfd4bc09bb78ef815c3901bfc093dcc5b6da1629ae870031a",
+        "scopeweaver_lab/__init__.py": "f98a0587f17d840ba05809fb28f709df14d85a32a6deabd53c8b0a53478faa74",
+        "scopeweaver_lab/versions.lock.json": "59f8fe719526ce827f39c72ef8f50e58c96dea5a3dbb4fbc758983116bbb7091",
+        "scopeweaver_lab/worker.lock.json": "9bbc0f4d73908b64dc63f74f487bf28f984d8452b4f936aacaf38306cf4d263a",
+        "memos-local.json": "9af07f2a23dbefc50bf177f089cf20037e5730ff3ba1d65cf2019b8c49694df6"
+      },
+      "boundary": {
+        "scopeweaver_lab/bridge.py": "96fc08ceb54cc169fa5b608a0c6dfd13a3b1fd49b0098a20cc00b291ede1279b",
+        "scopeweaver_lab/lab.py": "3e318640d79e5449d36ac0b77f64ddcdb342e7425a9d37cd1550adbd25316de1",
+        "scopeweaver_lab/model.py": "fd27de3b54d0ca9cd711424c6d28f6fdb8357195e25559acf37f0a3da37cf606",
+        "scopeweaver_lab/model_budget.py": "9bacbe69a36acba109d5aa5346c3b29953269e6216e88ff3358942ce2f66bad9",
+        "scopeweaver_lab/policy.py": "77f2bb81019dd3d74b3604344e5ae347b4265efb8337ef2cb76f5820ce7f7914",
+        "scopeweaver_lab/probe.py": "d3319bf089ce898d52248dbfcf887a82bd519ef2f5f18e20342693c4a9db8cd3",
+        "scopeweaver_lab/routes_cases.py": "894c1465cc7227f4a21ad0ca27bbc3e24733e8e103c40ae689a840296d94b479",
+        "scopeweaver_lab/routes_config.py": "32e95ff8af46e545ef3254631bb30178d2a78b5594cdb083bc87de1130923fae",
+        "scopeweaver_lab/routes_lab.py": "df84a3d83b3d9b8a51616d27c02b8c2afe76bb0796ca71891f8656c04e28e9eb",
+        "scopeweaver_lab/routes_run.py": "a7d4d67091894445d6213e5450cc0ca6d05dafaf7b2325ebb5e67829ec4f7c60",
+        "scopeweaver_lab/routes_service.py": "13d2cb4772defc64867460b0213f09d80a9194b7039cd7ee742f91c8aa6728a5",
+        "scopeweaver_lab/routes_validate.py": "a7fa2a5b7fe8878a59bd6ac1b426e551ca99676470e3b99c2247d9039128a3b3",
+        "scopeweaver_lab/routes_worker.py": "3b3a2c6f4dc8f46867770d819e687377d957d714da82c7728e329c892d542543",
+        "scopeweaver_lab/service.py": "716a78dea359b95b653f6e29479e5d7cae4b4b78a410936321c155ca10bff130",
+        "scopeweaver_lab/worker_audit.py": "2687bdffb5642b61d2549cabf2e8891905317b2e402f5764f6401ea175349e8d",
+        "scopeweaver_lab/worker_lab.py": "a88d369add94b7bd986a8af4d5cce6de6600d12fdad82614ee8ce329fb38bb05",
+        "scopeweaver_lab/worker_limits.py": "79b38622ba19f76cfde560d26c31258df6c839f6ffceb998113a150221a6e357",
+        "scopeweaver_lab/worker_probe.py": "32559b0b64714b08a432a50cce663d22548919779e0f23d3978622a57c0ca4ce",
+        "scopeweaver_lab/worker_service.py": "10b6c2ab911c0a29160368ada57a7b06b64e51123dbc33898aba3e25cb6f0b6a",
+        "scopeweaver_lab/worker_verify.py": "7ba8a2b608883bfcfd4bc09bb78ef815c3901bfc093dcc5b6da1629ae870031a",
+        "scopeweaver_lab/__init__.py": "f98a0587f17d840ba05809fb28f709df14d85a32a6deabd53c8b0a53478faa74",
+        "scopeweaver_lab/versions.lock.json": "59f8fe719526ce827f39c72ef8f50e58c96dea5a3dbb4fbc758983116bbb7091",
+        "scopeweaver_lab/worker.lock.json": "9bbc0f4d73908b64dc63f74f487bf28f984d8452b4f936aacaf38306cf4d263a",
+        "memos-local.json": "9af07f2a23dbefc50bf177f089cf20037e5730ff3ba1d65cf2019b8c49694df6",
+        "ap_eye/__init__.py": "b6bb363f63f670965738e356e38b6317b3e0599337e905c503d5a4fcd4eed79e",
+        "ap_eye/targets.py": "f64f6b729ed081655c71a98364de502d43b6a7ab6c05388e70760ee1d75e209d",
+        "ap_eye/evidence.py": "2d6057576a77a0f8a9be8e9860275615bd3a99d33a929144322f6342aa342b85",
+        "ap_eye/guard/__init__.py": "1459d551b3ff50d21b8afe372a454b5bfeed1b2baf9f43235be958e3b426bbcb",
+        "ap_eye/guard/boundary.py": "fc581e3ec7e78b4819f0aa97bdd18c4222e65aa8165e74ab117b819f926f790a",
+        "ap_eye/scanner/__init__.py": "3bc7717291155f0b201d89c8c49e9e1f92b27c9109a1ab3d5b2f8d82e32fc43d",
+        "ap_eye/scanner/run.py": "19ded526de8e177c357d6c0817e5092f5530f8ae301560e6361c59599f18f9fe",
+        "ap_eye/scanner/http.py": "b944f70848df61546bbe424ae179dd9e404e9ef37150bf7300a6d9df7b654f5d",
+        "ap_eye/tests/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "ap_eye/tests/run_memos_integration.py": "2de26dd479d3270aacb345e594b4027a705b9cdc687a4e849b60b7336b67a33f",
+        "ap_eye/scanner/scopeweaver.py": "8969d0c6c788ba88c407cc44883d304229d705ba080f291180a4fb33620a85b6",
+        "ap_eye/scan.py": "2336bb9a5f36e68bdd282fd23a26e39f19ab6c77f27302d7456abe741b3fbe61",
+        "ap_eye/verdict/__init__.py": "0305e644e852ebfc9c5d002d8ebafe7b741c5a5a7a13097cb33a98138bad3bf5",
+        "ap_eye/verdict/read_bola.py": "d3493dbbb0c9f7d0931c28c941e728d2fa3f18f80a810bf47fdf90ecf496705d"
+      },
+      "worker": {
+        "scopeweaver_lab/bridge.py": "96fc08ceb54cc169fa5b608a0c6dfd13a3b1fd49b0098a20cc00b291ede1279b",
+        "scopeweaver_lab/policy.py": "77f2bb81019dd3d74b3604344e5ae347b4265efb8337ef2cb76f5820ce7f7914",
+        "scopeweaver_lab/routes_config.py": "32e95ff8af46e545ef3254631bb30178d2a78b5594cdb083bc87de1130923fae",
+        "scopeweaver_lab/routes_worker.py": "3b3a2c6f4dc8f46867770d819e687377d957d714da82c7728e329c892d542543",
+        "scopeweaver_lab/service.py": "716a78dea359b95b653f6e29479e5d7cae4b4b78a410936321c155ca10bff130",
+        "scopeweaver_lab/worker_limits.py": "79b38622ba19f76cfde560d26c31258df6c839f6ffceb998113a150221a6e357",
+        "scopeweaver_lab/worker_probe.py": "32559b0b64714b08a432a50cce663d22548919779e0f23d3978622a57c0ca4ce",
+        "scopeweaver_lab/__init__.py": "f98a0587f17d840ba05809fb28f709df14d85a32a6deabd53c8b0a53478faa74",
+        "scopeweaver_lab/versions.lock.json": "59f8fe719526ce827f39c72ef8f50e58c96dea5a3dbb4fbc758983116bbb7091",
+        "scopeweaver_lab/worker.lock.json": "9bbc0f4d73908b64dc63f74f487bf28f984d8452b4f936aacaf38306cf4d263a",
+        "ap_eye/__init__.py": "b6bb363f63f670965738e356e38b6317b3e0599337e905c503d5a4fcd4eed79e",
+        "ap_eye/targets.py": "f64f6b729ed081655c71a98364de502d43b6a7ab6c05388e70760ee1d75e209d",
+        "ap_eye/evidence.py": "2d6057576a77a0f8a9be8e9860275615bd3a99d33a929144322f6342aa342b85",
+        "ap_eye/guard/__init__.py": "1459d551b3ff50d21b8afe372a454b5bfeed1b2baf9f43235be958e3b426bbcb",
+        "ap_eye/guard/boundary.py": "fc581e3ec7e78b4819f0aa97bdd18c4222e65aa8165e74ab117b819f926f790a",
+        "ap_eye/scanner/__init__.py": "3bc7717291155f0b201d89c8c49e9e1f92b27c9109a1ab3d5b2f8d82e32fc43d",
+        "ap_eye/scanner/run.py": "19ded526de8e177c357d6c0817e5092f5530f8ae301560e6361c59599f18f9fe",
+        "ap_eye/scanner/http.py": "b944f70848df61546bbe424ae179dd9e404e9ef37150bf7300a6d9df7b654f5d",
+        "ap_eye/scanner/scopeweaver.py": "8969d0c6c788ba88c407cc44883d304229d705ba080f291180a4fb33620a85b6",
+        "ap_eye/scan.py": "2336bb9a5f36e68bdd282fd23a26e39f19ab6c77f27302d7456abe741b3fbe61",
+        "ap_eye/verdict/__init__.py": "0305e644e852ebfc9c5d002d8ebafe7b741c5a5a7a13097cb33a98138bad3bf5",
+        "ap_eye/verdict/read_bola.py": "d3493dbbb0c9f7d0931c28c941e728d2fa3f18f80a810bf47fdf90ecf496705d",
+        "scopeweaver": "a9d23cf111bd17d3c32f714a24bf218a8c2d648c4003631900784465dd5f9285"
+      },
+      "canary": {
+        "scopeweaver_lab/bridge.py": "96fc08ceb54cc169fa5b608a0c6dfd13a3b1fd49b0098a20cc00b291ede1279b",
+        "scopeweaver_lab/lab.py": "3e318640d79e5449d36ac0b77f64ddcdb342e7425a9d37cd1550adbd25316de1",
+        "scopeweaver_lab/model.py": "fd27de3b54d0ca9cd711424c6d28f6fdb8357195e25559acf37f0a3da37cf606",
+        "scopeweaver_lab/model_budget.py": "9bacbe69a36acba109d5aa5346c3b29953269e6216e88ff3358942ce2f66bad9",
+        "scopeweaver_lab/policy.py": "77f2bb81019dd3d74b3604344e5ae347b4265efb8337ef2cb76f5820ce7f7914",
+        "scopeweaver_lab/probe.py": "d3319bf089ce898d52248dbfcf887a82bd519ef2f5f18e20342693c4a9db8cd3",
+        "scopeweaver_lab/routes_cases.py": "894c1465cc7227f4a21ad0ca27bbc3e24733e8e103c40ae689a840296d94b479",
+        "scopeweaver_lab/routes_config.py": "32e95ff8af46e545ef3254631bb30178d2a78b5594cdb083bc87de1130923fae",
+        "scopeweaver_lab/routes_lab.py": "df84a3d83b3d9b8a51616d27c02b8c2afe76bb0796ca71891f8656c04e28e9eb",
+        "scopeweaver_lab/routes_run.py": "a7d4d67091894445d6213e5450cc0ca6d05dafaf7b2325ebb5e67829ec4f7c60",
+        "scopeweaver_lab/routes_service.py": "13d2cb4772defc64867460b0213f09d80a9194b7039cd7ee742f91c8aa6728a5",
+        "scopeweaver_lab/routes_validate.py": "a7fa2a5b7fe8878a59bd6ac1b426e551ca99676470e3b99c2247d9039128a3b3",
+        "scopeweaver_lab/routes_worker.py": "3b3a2c6f4dc8f46867770d819e687377d957d714da82c7728e329c892d542543",
+        "scopeweaver_lab/service.py": "716a78dea359b95b653f6e29479e5d7cae4b4b78a410936321c155ca10bff130",
+        "scopeweaver_lab/worker_audit.py": "2687bdffb5642b61d2549cabf2e8891905317b2e402f5764f6401ea175349e8d",
+        "scopeweaver_lab/worker_lab.py": "a88d369add94b7bd986a8af4d5cce6de6600d12fdad82614ee8ce329fb38bb05",
+        "scopeweaver_lab/worker_limits.py": "79b38622ba19f76cfde560d26c31258df6c839f6ffceb998113a150221a6e357",
+        "scopeweaver_lab/worker_probe.py": "32559b0b64714b08a432a50cce663d22548919779e0f23d3978622a57c0ca4ce",
+        "scopeweaver_lab/worker_service.py": "10b6c2ab911c0a29160368ada57a7b06b64e51123dbc33898aba3e25cb6f0b6a",
+        "scopeweaver_lab/worker_verify.py": "7ba8a2b608883bfcfd4bc09bb78ef815c3901bfc093dcc5b6da1629ae870031a",
+        "scopeweaver_lab/__init__.py": "f98a0587f17d840ba05809fb28f709df14d85a32a6deabd53c8b0a53478faa74",
+        "scopeweaver_lab/versions.lock.json": "59f8fe719526ce827f39c72ef8f50e58c96dea5a3dbb4fbc758983116bbb7091",
+        "scopeweaver_lab/worker.lock.json": "9bbc0f4d73908b64dc63f74f487bf28f984d8452b4f936aacaf38306cf4d263a",
+        "memos-local.json": "9af07f2a23dbefc50bf177f089cf20037e5730ff3ba1d65cf2019b8c49694df6"
+      }
+    },
+    "templates": {
+      "ADD_USER_ID": "08f7e6abdee4817ce9015ea3507d88619fe76b1085e0b55ecfcb2495a9d53827",
+      "REPLACE_AUTH_TOKEN": "87358aae387b9f36d3e6556bb758dcdc0b41e8ab2123dd65cf7c1613b321d359",
+      "FUZZ_USER_ID": "bd85d981d6acbebf166f13fead3365085625a6a8eb5b8705985401c1649eb7a1"
+    },
+    "akto_bootstrap": "fresh disposable account; native API role; image template metadata; stock content frozen",
+    "hardware": {
+      "cpu": "Intel Core Ultra 5 225H",
+      "physical_cores": 14,
+      "logical_processors": 14,
+      "ram_kib": 33055928,
+      "inference": "CPU only, 6 threads / 6 CPU container limit",
+      "gpu_used": false,
+      "model_cache_reused": true
+    }
+  }
+}
