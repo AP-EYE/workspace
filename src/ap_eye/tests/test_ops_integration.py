@@ -777,21 +777,26 @@ class OpsIntegrationTests(unittest.TestCase):
             scan.assert_not_called()
         self.assertEqual(self.login('view').get('/api/operations').status_code,200)
 
-    def test_query_values_are_rejected_before_a_plan_is_saved(self):
+    def test_query_plan_is_not_persisted_and_server_restart_requires_preview(self):
         config = configuration()
         for account in config['accounts']:
             account['auth']['env'] = 'AP_EYE_TARGET_' + account['name'].upper()
         config['apis'][0]['query'] = {'api_key': 'synthetic-query-secret'}
         admin = self.login('root')
-        with connect(DSN) as conn:
-            before = conn.execute("SELECT count(*) AS n FROM ops_records WHERE kind='scan_plan'").fetchone()['n']
         response = admin.post('/api/scans/preview', json={'config': config})
-        self.assertEqual(response.status_code, 400)
-        self.assertNotIn('synthetic-query-secret', response.text)
+        self.assertEqual(response.status_code, 200, response.text)
+        plan_id = response.json()['plan_id']
         with connect(DSN) as conn:
-            self.assertEqual(conn.execute("SELECT count(*) AS n FROM ops_records WHERE kind='scan_plan'").fetchone()['n'], before)
+            stored = conn.execute("SELECT payload FROM ops_records WHERE id=%s AND kind='scan_plan'", (plan_id,)).fetchone()['payload']
+            self.assertNotIn('synthetic-query-secret', json.dumps(stored))
             from ap_eye.ops.operations import put
             old_plan = put(conn, 'scan_plan', {'username': 'root'}, {'config': config})
+        from fastapi.testclient import TestClient
+        restarted = TestClient(create_app(DSN), base_url='http://127.0.0.1')
+        restarted.cookies.update(admin.cookies)
+        with patch('ap_eye.ops.operations.scan_target') as scan:
+            self.assertEqual(restarted.post('/api/scans/run', json={'plan_id': plan_id, 'approved': True}).status_code, 409)
+            scan.assert_not_called()
         with patch('ap_eye.ops.operations.scan_target') as scan:
             self.assertEqual(admin.post('/api/scans/run', json={'plan_id': old_plan, 'approved': True}).status_code, 400)
             scan.assert_not_called()
@@ -922,6 +927,7 @@ class OpsIntegrationTests(unittest.TestCase):
             config['apis'][0]['response']['visibility']='/visibility'
             config['apis'][0]['response']['facts']={'shared_with':{'pointer':'/sharedWith','kind':'identifier_list'}}
             config['apis'][0]['response']['fields']={'content':'/content'}
+            config['apis'][0]['query']={'api_key':'query-secret-5928'}
             config['apis'][0].update(object_type='note',representation='detail')
             for account in config['accounts']: account['role']='member'
             for account in config['accounts']: account.update(tenant_id='tenant-a',groups=['team-a'],assertion_ref='operator:17')
@@ -930,6 +936,10 @@ class OpsIntegrationTests(unittest.TestCase):
             with patch.dict(os.environ,{'AP_EYE_TARGET_WRITER':'owner-secret-123','AP_EYE_TARGET_READER':'reader-secret-456'}):
                 plan=admin.post('/api/scans/preview',json={'config':config}).json()
                 self.assertEqual(calls,[])
+                self.assertIn('api_key=query-secret-5928', plan['apis'][0]['path'])
+                with connect(DSN) as conn:
+                    stored_plan=conn.execute("SELECT payload FROM ops_records WHERE id=%s", (plan['plan_id'],)).fetchone()['payload']
+                self.assertNotIn('query-secret-5928', json.dumps(stored_plan))
                 self.assertEqual(plan['apis'][0]['response']['facts'],config['apis'][0]['response']['facts'])
                 self.assertEqual(plan['apis'][0]['response']['fields'],{'content':'/content'})
                 self.assertEqual(plan['accounts'][0]['verification'],'unverified')
@@ -941,12 +951,15 @@ class OpsIntegrationTests(unittest.TestCase):
                 self.assertEqual(result.status_code,200,result.text)
                 self.assertEqual(result.json()['result']['findings'][0]['verdict'],'BOLA')
                 self.assertEqual(len(calls),2)
+                self.assertTrue(all('api_key=query-secret-5928' in path for path in calls))
                 self.assertEqual(admin.post('/api/scans/run',json=run).status_code,409)
                 data=admin.get('/api/operations').json()
                 self.assertEqual(len(calls),2)
                 self.assertEqual(data['scans'][0]['payload']['status'],'completed')
                 saved=data['scans'][0]['payload']['result']
                 self.assertEqual(saved,result.json()['result'])
+                self.assertNotIn('query-secret-5928', json.dumps(saved))
+                self.assertEqual(saved['context']['apis'][0]['query'], [['api_key', None]])
                 self.assertEqual(saved['execution']['run_id'],data['scans'][0]['id'])
                 self.assertEqual(saved['execution']['evidence_version'],3)
                 self.assertEqual(saved['execution']['approval']['reference'],plan['plan_id'])

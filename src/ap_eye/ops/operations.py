@@ -7,6 +7,7 @@ import os
 import re
 import secrets
 import threading
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -190,7 +191,13 @@ def chart_events(conn, events: list[dict]) -> list[dict]:
 def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
     scan_lock = threading.Lock()
     explain_lock = threading.Lock()
+    query_plan_lock = threading.Lock()
+    query_plans = {}
     context = {'environment': 'test', 'source_name': test_source} if test_source else {'environment': 'observed'}
+
+    def expire_query_plan(key):
+        with query_plan_lock:
+            query_plans.pop(key, None)
 
     def save(conn, kind, user, payload):
         return put(conn, kind, user, {**payload, **context})
@@ -545,15 +552,23 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
             config = parse_config(body.config)
             if config.max_requests > 200 or config.max_duration_seconds > 60:
                 raise ValueError("ops limits")
-            # The persisted plan contains the raw configuration. Do not persist arbitrary query secrets.
-            if any(api.query for api in config.apis):
-                raise HTTPException(400, "운영 검사는 쿼리 매개변수를 지원하지 않습니다. 쿼리 값을 저장하지 않기 위한 제한입니다")
             # Never allow a web plan to forward arbitrary server secrets.
             if any(not a.auth_env.startswith("AP_EYE_TARGET_") for a in config.accounts):
                 raise ValueError("credential namespace")
         except (ValueError, TypeError, KeyError, RecursionError):
             raise HTTPException(400, "로컬 GET 설정을 확인하세요. 최대 200회·60초, 인증 환경변수는 AP_EYE_TARGET_ 접두사가 필요합니다") from None
-        key = save(conn, "scan_plan", user, {"config": body.config})
+        if any(api.query for api in config.apis):
+            # Keep query values only in this process for the existing ten-minute approval window.
+            with query_plan_lock:
+                if len(query_plans) >= 100:
+                    raise HTTPException(429, "대기 중인 검사 미리보기가 너무 많습니다. 잠시 후 다시 시도하세요")
+                key = save(conn, "scan_plan", user, {"query_plan_in_memory": True})
+                timer = threading.Timer(600, expire_query_plan, args=(key,))
+                timer.daemon = True
+                query_plans[key] = (user["username"], config, time.monotonic() + 600, timer)
+                timer.start()
+        else:
+            key = save(conn, "scan_plan", user, {"config": body.config})
         return {"plan_id": key, "target": config.base_url, "requests": config.request_count,
                 "max_requests": config.max_requests, "seconds": config.max_duration_seconds,
                 "apis": [{"key": api.key, "path": api.request_path(obj.object_id),
@@ -576,13 +591,28 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
             raise HTTPException(409, "다른 검사가 실행 중입니다")
         try:
             plan = lookup(conn, body.plan_id, "scan_plan", user)
-            config = parse_config(plan["config"])
-            if any(api.query for api in config.apis):
-                raise HTTPException(400, "쿼리 매개변수가 포함된 이전 계획은 실행할 수 없습니다")
+            ephemeral = plan.get("query_plan_in_memory") is True
+            if ephemeral:
+                with query_plan_lock:
+                    stored = query_plans.get(body.plan_id)
+                    if not stored or stored[0] != user["username"] or time.monotonic() >= stored[2]:
+                        raise HTTPException(409, "검사 미리보기가 만료됐거나 서버가 재시작됐습니다. 다시 확인하세요")
+                    config = stored[1]
+            else:
+                config = parse_config(plan["config"])
+                # A pre-fix DB record can contain query secrets; do not copy or execute it.
+                if any(api.query for api in config.apis):
+                    raise HTTPException(400, "이전 형식의 쿼리 계획입니다. 미리보기를 다시 만드세요")
             # Consume the exact preview once, before any outbound request.
             consumed = conn.execute("DELETE FROM ops_records WHERE id=%s AND kind='scan_plan' RETURNING id", (body.plan_id,)).fetchone()
             if not consumed:
                 raise HTTPException(409, "이미 사용한 승인입니다")
+            if ephemeral:
+                with query_plan_lock:
+                    stored = query_plans.pop(body.plan_id, None)
+                    if not stored or time.monotonic() >= stored[2]:
+                        raise HTTPException(409, "검사 미리보기가 만료됐습니다. 다시 확인하세요")
+                    stored[3].cancel()
             key = save(conn, "scan", user, {"status": "running", "state": "open", "result": None})
             auth.audit(conn, user["username"], "scan.start", "ok", key)
             try:
