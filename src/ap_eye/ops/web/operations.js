@@ -228,20 +228,32 @@ function opsBindScanActions(user) {
   }));
 }
 
+async function opsRefreshScans(user) {
+  const data = await api('/api/operations');
+  if (location.pathname !== '/scan') return false;
+  const active = data.scans.some((r) => r.payload.engine === 'artex' && !r.payload.termination_confirmed && r.payload.status !== 'termination_unconfirmed');
+  const area = $('#ops-scan-results');
+  const editing = area?.contains(document.activeElement) && document.activeElement.matches('input,textarea,select');
+  if (area && !editing) {
+    area.innerHTML = opsResults(data.scans, 'scan', user);
+    opsBindScanActions(user); opsBindStates();
+  }
+  const status = $('#ops-scan-status');
+  const current = data.scans.find((row) => row.id === status?.dataset.runId);
+  if (current) {
+    const result = current.payload.result;
+    status.textContent = `${opsStatus[current.payload.status] || current.payload.status} · ${current.id}`
+      + (result ? ` · 실제 GET ${result.requests_sent}회` : '') + ' · 아래에서 결과와 근거를 확인하세요.';
+  }
+  return active || editing;
+}
+
 function opsWatchScans(user) {
   clearTimeout(window.opsScanTimer);
   window.opsScanTimer = setTimeout(async () => {
     if (location.pathname !== '/scan') return;
     try {
-      const data = await api('/api/operations');
-      const active = data.scans.some((r) => r.payload.engine === 'artex' && !r.payload.termination_confirmed && r.payload.status !== 'termination_unconfirmed');
-      const area = $('#ops-scan-results');
-      const editing = area?.contains(document.activeElement) && document.activeElement.matches('input,textarea,select');
-      if (area && !editing) {
-        area.innerHTML = opsResults(data.scans, 'scan', user);
-        opsBindScanActions(user); opsBindStates();
-      }
-      if (active || editing) opsWatchScans(user);
+      if (await opsRefreshScans(user)) opsWatchScans(user);
     } catch (_) { opsWatchScans(user); }
   }, 2000);
 }
@@ -1084,7 +1096,7 @@ function opsScanPreview(preview) {
   return modelNote + (warnings ? `<div role="alert"><strong>쿼리 보존 설정 확인</strong><ul>${warnings}</ul></div>` : '') + opsJson(preview);
 }
 
-function opsBindScan() {
+function opsBindScan(user) {
   const form = $('#ops-scan'); if (!form) return;
   const config = form.elements.config;
   const approve = $('#ops-approve'); const run = $('#ops-run-scan');
@@ -1097,6 +1109,7 @@ function opsBindScan() {
   approve.addEventListener('change', () => { run.disabled = !plan || !approve.checked; });
   form.addEventListener('submit', async (event) => {
     event.preventDefault(); plan = null; run.disabled = true; approve.checked = false;
+    delete status.dataset.runId;
     try {
       const preview = await opsPost('/api/scans/preview', { config: JSON.parse(config.value), engine: form.elements.engine.value, max_llm_calls: Number(form.elements.max_llm_calls.value) });
       $('#ops-scan-preview').innerHTML = opsScanPreview(preview);
@@ -1106,10 +1119,18 @@ function opsBindScan() {
   });
   run.addEventListener('click', async () => {
     if (!plan || !approve.checked) return;
-    const id = plan; plan = null; run.disabled = true;
+    const id = plan; plan = null; run.disabled = true; approve.checked = false;
     status.textContent = '검사 중입니다. 같은 승인을 재사용할 수 없습니다.';
-    try { const result = await opsPost('/api/scans/run', { plan_id: id, approved: true }); status.textContent = result.status === 'queued' ? `ARTEX 실행 접수 · ${result.id}` : `검사 완료 · 실제 GET ${result.result.requests_sent}회. 결과를 불러옵니다.`; location.reload(); }
-    catch (error) { status.textContent = error.message + '. 범위 미리보기부터 다시 확인하세요.'; }
+    try {
+      const result = await opsPost('/api/scans/run', { plan_id: id, approved: true });
+      status.dataset.runId = result.id;
+      status.textContent = result.status === 'queued'
+        ? `ARTEX 실행 접수 · ${result.id} · 진행 상태와 결과가 아래에 자동으로 표시됩니다.`
+        : `검사 완료 · 실제 GET ${result.result.requests_sent}회. 결과를 불러옵니다.`;
+    } catch (error) { status.textContent = error.message + '. 범위 미리보기부터 다시 확인하세요.'; return; }
+    try { await opsRefreshScans(user); }
+    catch (_) { status.textContent += ' 결과 목록을 다시 불러오는 중입니다. 검사를 다시 실행할 필요는 없습니다.'; }
+    opsWatchScans(user);
   });
 }
 
@@ -1295,7 +1316,7 @@ async function renderOps(user, path) {
   } else {
     $('#page-title').textContent = '능동 검사';
     $('#page').innerHTML = card('허용 범위 확인과 검사 승인', opsScanForm(user)) + card('읽기 검사 결과와 근거', '<p class="hint">정상·보류·BOLA는 두 계정 응답과 별도 접근 정책에 따른 판정입니다. 분석 알림이 검사를 자동 실행하지 않습니다. 최근 50개 실행을 표시합니다.</p>' + `<div id="ops-scan-results">${opsResults(data.scans, 'scan', user)}</div>`);
-    opsBindScan(); opsBindScanActions(user); opsWatchScans(user);
+    opsBindScan(user); opsBindScanActions(user); opsWatchScans(user);
   }
   if (path !== '/traffic') opsBindStates();
 }
