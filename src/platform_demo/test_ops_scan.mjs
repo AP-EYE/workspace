@@ -1,0 +1,22 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+
+const context = vm.createContext({
+  safe: (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char])),
+  kst: (value) => value,
+});
+vm.runInContext(fs.readFileSync(new URL('../ap_eye/ops/web/operations.js', import.meta.url), 'utf8'), context);
+const render = (execution) => context.opsResults([{
+  id: 'scan-1', username: 'admin', at: '2026-11-13T00:00:00Z',
+  payload: { status: 'completed', state: 'open', result: { execution, target: 'local test', findings: [], requests_sent: 2 } },
+}], 'scan', { role: 'viewer' });
+
+assert.match(render({ scanner: 'configured', llm_used: false }), /설정 기반 두 계정 GET · 검사 중 AI: 사용 안 함/);
+assert.match(render({ scanner: 'get_adapter', llm_used: true }), /GET 어댑터 · 검사 중 AI: 사용/);
+assert.match(render(undefined), /검사 방식: 미기록 · 검사 중 AI: 미기록/);
+assert.match(render({ scanner: 'get_adapter', llm_used: 'false' }), /검사 중 AI: 미기록/);
+assert.match(render({ scanner: '<img src=x>', llm_used: null }), /&lt;img/);
+assert.doesNotMatch(render({ scanner: '<img src=x>' }), /<img/);
+assert.match(context.opsScanForm({ role: 'admin' }), /AI를 호출하지 않습니다/);
+console.log('PASS: scan provenance, legacy unknowns, escaping and configured-only form');

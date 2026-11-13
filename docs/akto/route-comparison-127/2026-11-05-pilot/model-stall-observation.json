@@ -1,0 +1,18 @@
+{
+  "observed_at": "2026-11-05T08:54:12.169051+00:00",
+  "slots": [
+    {
+      "task": 1198,
+      "processing": true,
+      "prompt_tokens": 4099,
+      "max_tokens": 512,
+      "progress": [
+        {
+          "n_remain": 512,
+          "n_decoded": 0
+        }
+      ]
+    }
+  ],
+  "interpretation": "Diagnostic during first R0 wall-time stall. Server task identifier is not a ScopeWeaver task ID; cannot attribute this in-flight request to a specific stage from this observation alone."
+}

@@ -580,6 +580,7 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
         else:
             key = save(conn, "scan_plan", user, {"config": body.config})
         return {"plan_id": key, "target": config.base_url, "requests": config.request_count,
+                "execution": {"scanner": "configured", "llm_used": False},
                 "max_requests": config.max_requests, "seconds": config.max_duration_seconds,
                 "apis": [{"key": api.key, "path": api.request_path(obj.object_id),
                           "public_query_keys": list(api.public_query_keys),

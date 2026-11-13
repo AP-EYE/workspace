@@ -1,0 +1,62 @@
+SCAN_GUARD_DENY reason=request_budget_exceeded
+SCAN_GUARD_DENY reason=approval_required
+...........E.................E.......E......
+======================================================================
+ERROR: test_configured_scan (unittest.loader._FailedTest.test_configured_scan)
+----------------------------------------------------------------------
+ImportError: Failed to import test module: test_configured_scan
+Traceback (most recent call last):
+  File "<python-runtime>\Lib\unittest\loader.py", line 137, in loadTestsFromName
+    module = __import__(module_name)
+             ^^^^^^^^^^^^^^^^^^^^^^^
+  File "<integration-worktree>\src\ap_eye\tests\test_configured_scan.py", line 20, in <module>
+    from ap_eye.dashboard.server import make_handler
+  File "<integration-worktree>\src\ap_eye\dashboard\__init__.py", line 3, in <module>
+    from .server import serve
+  File "<integration-worktree>\src\ap_eye\dashboard\server.py", line 17, in <module>
+    import psycopg
+ModuleNotFoundError: No module named 'psycopg'
+
+
+======================================================================
+ERROR: test_get_adapter (unittest.loader._FailedTest.test_get_adapter)
+----------------------------------------------------------------------
+ImportError: Failed to import test module: test_get_adapter
+Traceback (most recent call last):
+  File "<python-runtime>\Lib\unittest\loader.py", line 137, in loadTestsFromName
+    module = __import__(module_name)
+             ^^^^^^^^^^^^^^^^^^^^^^^
+  File "<integration-worktree>\src\ap_eye\tests\test_get_adapter.py", line 26, in <module>
+    from ap_eye.tests.test_configured_scan import SECRETS, configuration
+  File "<integration-worktree>\src\ap_eye\tests\test_configured_scan.py", line 20, in <module>
+    from ap_eye.dashboard.server import make_handler
+  File "<integration-worktree>\src\ap_eye\dashboard\__init__.py", line 3, in <module>
+    from .server import serve
+  File "<integration-worktree>\src\ap_eye\dashboard\server.py", line 17, in <module>
+    import psycopg
+ModuleNotFoundError: No module named 'psycopg'
+
+
+======================================================================
+ERROR: test_worker_integration (unittest.loader._FailedTest.test_worker_integration)
+----------------------------------------------------------------------
+ImportError: Failed to import test module: test_worker_integration
+Traceback (most recent call last):
+  File "<python-runtime>\Lib\unittest\loader.py", line 137, in loadTestsFromName
+    module = __import__(module_name)
+             ^^^^^^^^^^^^^^^^^^^^^^^
+  File "<integration-worktree>\src\ap_eye\tests\test_worker_integration.py", line 15, in <module>
+    from ap_eye.tests.test_configured_scan import configuration
+  File "<integration-worktree>\src\ap_eye\tests\test_configured_scan.py", line 20, in <module>
+    from ap_eye.dashboard.server import make_handler
+  File "<integration-worktree>\src\ap_eye\dashboard\__init__.py", line 3, in <module>
+    from .server import serve
+  File "<integration-worktree>\src\ap_eye\dashboard\server.py", line 17, in <module>
+    import psycopg
+ModuleNotFoundError: No module named 'psycopg'
+
+
+----------------------------------------------------------------------
+Ran 44 tests in 2.693s
+
+FAILED (errors=3)

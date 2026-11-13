@@ -129,6 +129,7 @@ class Lab:
         if binary is not None:
             files["scopeweaver"] = binary
             files["jwt.key"] = secrets.token_urlsafe(48).encode()
+        files = self.runtime_files(role, files)
         manifest = {path: hashlib.sha256(data).hexdigest() for path, data in files.items()
                     if path not in {"settings.json", "jwt.key"}}
         self.state.setdefault("runtime_hashes", {})[role] = manifest
@@ -145,6 +146,9 @@ class Lab:
             self.docker.write(name, "/runtime/ready")
         return name
 
+    def runtime_files(self, role, files):
+        return files
+
     def up(self):
         if self.state is not None:
             raise ValueError("Use a new output directory for each run")
@@ -156,10 +160,17 @@ class Lab:
             if image not in value.get("RepoDigests", []):
                 raise ValueError("Pinned image digest is absent")
             images[key] = {"reference": image, "id": value["Id"], "platform": "linux/amd64"}
-        print("Images verified; downloading the pinned official release", flush=True)
-        with urllib.request.urlopen(self.lock["scopeweaver"]["archive_url"], timeout=60) as response:
-            archive = response.read(self.lock["scopeweaver"]["archive_bytes"] + 1)
+        print("Images verified; loading the pinned official release", flush=True)
+        cache = ROOT / ".runtime" / "scopeweaver-releases" / (self.lock["scopeweaver"]["archive_sha256"] + ".zip")
+        if cache.exists():
+            archive = cache.read_bytes()
+        else:
+            with urllib.request.urlopen(self.lock["scopeweaver"]["archive_url"], timeout=60) as response:
+                archive = response.read(self.lock["scopeweaver"]["archive_bytes"] + 1)
         binary = verified_binary(archive, self.lock["scopeweaver"])
+        if not cache.exists():
+            cache.parent.mkdir(parents=True, exist_ok=True)
+            cache.write_bytes(archive)
         self.directory.mkdir(parents=True, exist_ok=True)
         run_id = secrets.token_hex(6)
         self.state = {"version": 1, "run_id": run_id, "engine_id": self.docker.text("info", "--format", "{{.ID}}"),

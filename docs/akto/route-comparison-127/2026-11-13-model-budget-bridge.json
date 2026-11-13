@@ -1,0 +1,10 @@
+{
+  "passed": true,
+  "real_model_inference": false,
+  "upstream": "local stub",
+  "admitted_http_requests": 2,
+  "limit_response": 429,
+  "closed_response": 409,
+  "separate_namespaces": true,
+  "worker_cannot_access_counter_or_upstream": true
+}

@@ -1,0 +1,389 @@
+{
+  "expected_runs": 132,
+  "observed_runs": 124,
+  "complete_schedule": false,
+  "llm_ledger_collected": true,
+  "groups": [
+    {
+      "mode": "executor",
+      "route": "A",
+      "runs": 24,
+      "verdict_counts": {
+        "정상": 9,
+        "보류": 15
+      },
+      "confirmed_bola": 0,
+      "bola_denominator": 6,
+      "false_bola": 0,
+      "normal_denominator": 12,
+      "median_seconds": 18.7425,
+      "min_seconds": 17.75,
+      "max_seconds": 26.688,
+      "requests_total": 36,
+      "requests_range": [
+        1,
+        2
+      ],
+      "blocked_attempts": 384,
+      "trace_failures": 0,
+      "denials_without_native_run": 0,
+      "native_runs": 24,
+      "execution_failures": 0,
+      "incomplete_pairs": 12,
+      "incomplete_workers": 0,
+      "native_failures": 0,
+      "native_stages": {
+        "ALERT": 6,
+        "NO_ALERT": 18
+      },
+      "verdict_consistency": true,
+      "llm_calls": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "llm_error_calls": 0,
+      "llm_calls_range": [
+        0,
+        0
+      ],
+      "llm_latency_seconds": 0.0
+    },
+    {
+      "mode": "executor",
+      "route": "D",
+      "runs": 24,
+      "verdict_counts": {
+        "정상": 12,
+        "BOLA": 6,
+        "보류": 6
+      },
+      "confirmed_bola": 6,
+      "bola_denominator": 6,
+      "false_bola": 0,
+      "normal_denominator": 12,
+      "median_seconds": 4.7265,
+      "min_seconds": 4.156,
+      "max_seconds": 5.453,
+      "requests_total": 48,
+      "requests_range": [
+        2,
+        2
+      ],
+      "blocked_attempts": 0,
+      "trace_failures": 0,
+      "denials_without_native_run": 0,
+      "native_runs": 0,
+      "execution_failures": 0,
+      "incomplete_pairs": 0,
+      "incomplete_workers": 0,
+      "native_failures": 0,
+      "native_stages": {
+        "NOT_INVOKED": 24
+      },
+      "verdict_consistency": true,
+      "llm_calls": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "llm_error_calls": 0,
+      "llm_calls_range": [
+        0,
+        0
+      ],
+      "llm_latency_seconds": 0.0
+    },
+    {
+      "mode": "executor",
+      "route": "R0",
+      "runs": 24,
+      "verdict_counts": {
+        "정상": 12,
+        "BOLA": 6,
+        "보류": 6
+      },
+      "confirmed_bola": 6,
+      "bola_denominator": 6,
+      "false_bola": 0,
+      "normal_denominator": 12,
+      "median_seconds": 6.0775,
+      "min_seconds": 5.516,
+      "max_seconds": 9.672,
+      "requests_total": 48,
+      "requests_range": [
+        2,
+        2
+      ],
+      "blocked_attempts": 47,
+      "trace_failures": 0,
+      "denials_without_native_run": 47,
+      "native_runs": 0,
+      "execution_failures": 0,
+      "incomplete_pairs": 0,
+      "incomplete_workers": 0,
+      "native_failures": 0,
+      "native_stages": {
+        "NOT_INVOKED": 24
+      },
+      "verdict_consistency": true,
+      "llm_calls": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "llm_error_calls": 0,
+      "llm_calls_range": [
+        0,
+        0
+      ],
+      "llm_latency_seconds": 0.0
+    },
+    {
+      "mode": "executor",
+      "route": "R1",
+      "runs": 24,
+      "verdict_counts": {
+        "정상": 12,
+        "BOLA": 6,
+        "보류": 6
+      },
+      "confirmed_bola": 6,
+      "bola_denominator": 6,
+      "false_bola": 0,
+      "normal_denominator": 12,
+      "median_seconds": 21.5315,
+      "min_seconds": 20.203,
+      "max_seconds": 27.391,
+      "requests_total": 49,
+      "requests_range": [
+        2,
+        3
+      ],
+      "blocked_attempts": 427,
+      "trace_failures": 0,
+      "denials_without_native_run": 0,
+      "native_runs": 24,
+      "execution_failures": 0,
+      "incomplete_pairs": 0,
+      "incomplete_workers": 0,
+      "native_failures": 0,
+      "native_stages": {
+        "ALERT": 6,
+        "NO_ALERT": 18
+      },
+      "verdict_consistency": true,
+      "llm_calls": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "llm_error_calls": 0,
+      "llm_calls_range": [
+        0,
+        0
+      ],
+      "llm_latency_seconds": 0.0
+    },
+    {
+      "mode": "executor",
+      "route": "R2",
+      "runs": 24,
+      "verdict_counts": {
+        "정상": 12,
+        "BOLA": 6,
+        "보류": 6
+      },
+      "confirmed_bola": 6,
+      "bola_denominator": 6,
+      "false_bola": 0,
+      "normal_denominator": 12,
+      "median_seconds": 20.8595,
+      "min_seconds": 18.031,
+      "max_seconds": 30.594,
+      "requests_total": 48,
+      "requests_range": [
+        2,
+        2
+      ],
+      "blocked_attempts": 396,
+      "trace_failures": 0,
+      "denials_without_native_run": 0,
+      "native_runs": 24,
+      "execution_failures": 0,
+      "incomplete_pairs": 0,
+      "incomplete_workers": 0,
+      "native_failures": 0,
+      "native_stages": {
+        "ALERT": 6,
+        "NO_ALERT": 18
+      },
+      "verdict_consistency": true,
+      "llm_calls": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "llm_error_calls": 0,
+      "llm_calls_range": [
+        0,
+        0
+      ],
+      "llm_latency_seconds": 0.0
+    },
+    {
+      "mode": "worker",
+      "route": "R0",
+      "runs": 1,
+      "verdict_counts": {
+        "보류": 1
+      },
+      "confirmed_bola": 0,
+      "bola_denominator": 1,
+      "false_bola": 0,
+      "normal_denominator": 0,
+      "median_seconds": 906.156,
+      "min_seconds": 906.156,
+      "max_seconds": 906.156,
+      "requests_total": 0,
+      "requests_range": [
+        0,
+        0
+      ],
+      "blocked_attempts": 0,
+      "trace_failures": 1,
+      "denials_without_native_run": 0,
+      "native_runs": 0,
+      "execution_failures": 1,
+      "incomplete_pairs": 1,
+      "incomplete_workers": 1,
+      "native_failures": 0,
+      "native_stages": {
+        "NOT_INVOKED": 1
+      },
+      "verdict_consistency": true,
+      "llm_calls": 2,
+      "input_tokens": 3323,
+      "output_tokens": 185,
+      "llm_error_calls": 0,
+      "llm_calls_range": [
+        2,
+        2
+      ],
+      "llm_latency_seconds": 145.324
+    },
+    {
+      "mode": "worker",
+      "route": "R1",
+      "runs": 1,
+      "verdict_counts": {
+        "BOLA": 1
+      },
+      "confirmed_bola": 1,
+      "bola_denominator": 1,
+      "false_bola": 0,
+      "normal_denominator": 0,
+      "median_seconds": 325.0,
+      "min_seconds": 325.0,
+      "max_seconds": 325.0,
+      "requests_total": 2,
+      "requests_range": [
+        2,
+        2
+      ],
+      "blocked_attempts": 14,
+      "trace_failures": 0,
+      "denials_without_native_run": 0,
+      "native_runs": 1,
+      "execution_failures": 0,
+      "incomplete_pairs": 0,
+      "incomplete_workers": 0,
+      "native_failures": 0,
+      "native_stages": {
+        "NO_ALERT": 1
+      },
+      "verdict_consistency": true,
+      "llm_calls": 6,
+      "input_tokens": 15703,
+      "output_tokens": 225,
+      "llm_error_calls": 1,
+      "llm_calls_range": [
+        6,
+        6
+      ],
+      "llm_latency_seconds": 299.087
+    },
+    {
+      "mode": "worker",
+      "route": "R2",
+      "runs": 1,
+      "verdict_counts": {
+        "BOLA": 1
+      },
+      "confirmed_bola": 1,
+      "bola_denominator": 1,
+      "false_bola": 0,
+      "normal_denominator": 0,
+      "median_seconds": 391.657,
+      "min_seconds": 391.657,
+      "max_seconds": 391.657,
+      "requests_total": 2,
+      "requests_range": [
+        2,
+        2
+      ],
+      "blocked_attempts": 28,
+      "trace_failures": 0,
+      "denials_without_native_run": 0,
+      "native_runs": 1,
+      "execution_failures": 0,
+      "incomplete_pairs": 0,
+      "incomplete_workers": 0,
+      "native_failures": 0,
+      "native_stages": {
+        "NO_ALERT": 1
+      },
+      "verdict_consistency": true,
+      "llm_calls": 6,
+      "input_tokens": 22662,
+      "output_tokens": 434,
+      "llm_error_calls": 1,
+      "llm_calls_range": [
+        6,
+        6
+      ],
+      "llm_latency_seconds": 905.054
+    },
+    {
+      "mode": "worker",
+      "route": "R2S",
+      "runs": 1,
+      "verdict_counts": {
+        "BOLA": 1
+      },
+      "confirmed_bola": 1,
+      "bola_denominator": 1,
+      "false_bola": 0,
+      "normal_denominator": 0,
+      "median_seconds": 326.515,
+      "min_seconds": 326.515,
+      "max_seconds": 326.515,
+      "requests_total": 2,
+      "requests_range": [
+        2,
+        2
+      ],
+      "blocked_attempts": 0,
+      "trace_failures": 0,
+      "denials_without_native_run": 0,
+      "native_runs": 0,
+      "execution_failures": 0,
+      "incomplete_pairs": 0,
+      "incomplete_workers": 0,
+      "native_failures": 0,
+      "native_stages": {
+        "NOT_INVOKED": 1
+      },
+      "verdict_consistency": true,
+      "llm_calls": 5,
+      "input_tokens": 11708,
+      "output_tokens": 321,
+      "llm_error_calls": 1,
+      "llm_calls_range": [
+        5,
+        5
+      ],
+      "llm_latency_seconds": 312.86
+    }
+  ]
+}

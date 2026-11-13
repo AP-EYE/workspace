@@ -965,6 +965,7 @@ class OpsIntegrationTests(unittest.TestCase):
             admin=self.login('root')
             with patch.dict(os.environ,{'AP_EYE_TARGET_WRITER':'owner-secret-123','AP_EYE_TARGET_READER':'reader-secret-456'}):
                 plan=admin.post('/api/scans/preview',json={'config':config}).json()
+                self.assertEqual(plan['execution'], {'scanner': 'configured', 'llm_used': False})
                 self.assertEqual(calls,[])
                 self.assertIn('api_key=query-secret-5928', plan['apis'][0]['path'])
                 with connect(DSN) as conn:
@@ -1024,6 +1025,9 @@ class OpsIntegrationTests(unittest.TestCase):
                 self.assertEqual(admin.post('/api/scans/preview',json={'config':config}).status_code,200)
                 self.assertEqual(admin.get('/api/operations').json()['scans'][0]['payload']['result'],saved)
                 self.assertEqual(len(calls),2)
+                execution = data['scans'][0]['payload']['result']['execution']
+                self.assertEqual(execution['scanner'], 'configured')
+                self.assertIs(execution['llm_used'], False)
                 self.assertNotIn('owner-secret-123',json.dumps(data))
                 self.assertNotIn('private-body-never-store',json.dumps(data))
         finally:
