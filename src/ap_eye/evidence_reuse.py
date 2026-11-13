@@ -198,7 +198,10 @@ def assess_reuse(scan: dict, *, expected_context: dict, api_key: str, object_id:
             return hold("redacted_context")
         if not context["target"]["revision"]:
             return hold("target_revision_not_recorded")
-        if runtime == RUNTIME_VERSION and any(
+        # This is a context-4 guarantee shared by every supporting producer,
+        # not just today's runtime. Two unavailable proofs cannot establish
+        # equality of the protected values hidden behind null placeholders.
+        if context["version"] == 4 and any(
                 a["query_proof"]["state"] == "unavailable" for c in (context, expected_context)
                 for a in c["apis"] if a["key"] == api_key):
             return hold("query_comparison_key_unavailable")
@@ -225,8 +228,6 @@ def assess_reuse(scan: dict, *, expected_context: dict, api_key: str, object_id:
         api = next(a for a in context["apis"] if a["key"] == api_key)
         if runtime == "configured/4" and api["query"]:
             return hold("query_values_not_preserved")
-        if runtime == RUNTIME_VERSION and api["query_proof"]["state"] == "unavailable":
-            return hold("query_comparison_key_unavailable")
         if "visibility" in required_by_subject["owner"] and api["mapping"]["visibility"] is None:
             return hold("visibility_not_configured")
         findings = [f for f in scan["findings"] if f["api_key"] == api_key

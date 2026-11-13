@@ -66,6 +66,45 @@ class QueryEvidenceTests(unittest.TestCase):
         request['expected_context'] = self.expected(data, QueryKeys('key2', (('key2', b'b'*32),)), 'key1')
         self.assertEqual(assess_reuse(saved, **request)['reasons'], ['query_comparison_key_unavailable'])
 
+    def test_all_hmac_context_versions_hold_when_either_comparison_key_is_missing(self):
+        # runtime 5 and 6 share context 4. Losing a key must never turn the
+        # identical null query placeholders into evidence of equal conditions.
+        for runtime in ('configured/5', 'configured/6'):
+            for stored_keys, expected_keys in ((QueryKeys(), QueryKeys()),
+                                               (KEYS, QueryKeys()), (QueryKeys(), KEYS)):
+                for same_query in (True, False):
+                    with self.subTest(runtime=runtime, stored_key=stored_keys.active_id,
+                                      expected_key=expected_keys.active_id, same_query=same_query):
+                        data = self.config()
+                        saved = extended_scan(data=data, query_keys=stored_keys)
+                        saved['execution']['runtime_version'] = runtime
+                        saved['evidence_digest'] = evidence_digest(saved)
+                        candidate = deepcopy(data)
+                        if not same_query:
+                            candidate['apis'][0]['query']['token'] = 'different-protected-query'
+                        request = requirements_v3(saved)
+                        request['expected_context'] = self.expected(candidate, expected_keys)
+                        result = assess_reuse(saved, **request)
+                        self.assertFalse(result['compatible'])
+                        self.assertEqual(result['reasons'], ['query_comparison_key_unavailable'])
+
+    def test_all_hmac_context_versions_compare_available_keys_and_allow_public_queries(self):
+        for runtime in ('configured/5', 'configured/6'):
+            for public in (False, True):
+                data = self.config()
+                keys = QueryKeys() if public else KEYS
+                if public:
+                    data['apis'][0]['public_query_keys'] = ['view', 'token']
+                saved = extended_scan(data=data, query_keys=keys)
+                saved['execution']['runtime_version'] = runtime
+                saved['evidence_digest'] = evidence_digest(saved)
+                request = requirements_v3(saved)
+                request['expected_context'] = self.expected(data, keys)
+                self.assertTrue(assess_reuse(saved, **request)['compatible'])
+                data['apis'][0]['query']['token'] = 'different-query'
+                request['expected_context'] = self.expected(data, keys)
+                self.assertEqual(assess_reuse(saved, **request)['reasons'], ['context_mismatch'])
+
     def test_public_filter_preserves_observed_policy_field(self):
         data = self.config()
         data['apis'][0].update(query={'visibility':'PRIVATE', 'creatorId':'42'}, public_query_keys=['visibility','creatorId'])
