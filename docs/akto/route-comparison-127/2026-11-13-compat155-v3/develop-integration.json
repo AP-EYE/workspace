@@ -1,0 +1,8 @@
+{
+  "integrated_head": "fbd5245f75a7b2799d523b8344638c6090156adb",
+  "develop": "9bff65e33577a2a965f856bd8effb1d732e6d0a3",
+  "tested_combined_tree": "6cb74951be89d8fac63aa6bebe2946b747ca4315",
+  "source_differences": [],
+  "all_src_files_match_tested_tree": true,
+  "note": "Git tree comparison includes all src files, not only Python; documentation additions are separate."
+}

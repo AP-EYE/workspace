@@ -12,3 +12,5 @@
 [사전 검사 실패](../2026-11-13-compat155-v3-precheck/README.md)를 지우지 않았다. 수정은 합성 Memos의 알려진 공개 필터를 명시하고, v3의 queryless finding 경로를 공개 context 쿼리와 결합해 대조하는 것이다. 임의 쿼리를 공개로 바꾸거나 HMAC-only 값을 추정하지 않는다. 앞으로 만드는 manifest의 configured 근거 버전과 쿼리 의존 파일 해시도 실제 제품에 맞춘다. 이미 수집한 v1 manifest는 변경하지 않았다.
 
 [테스트](tests.txt), [재생](replay.json), [트리·소스 해시](compatibility.json)를 보존한다. 단위 검사 일부는 loopback HTTP를 사용하고 재생은 네트워크를 차단한다. 실제 v3 Worker/모델/Akto 재실행, 검증된 신원, 새 정책 판정 채택, 현재 대상 상태 확인을 입증하는 결과는 아니다. 이전 [v2 확인](../2026-11-13-compat155-confirm/README.md)은 별도 역사 기록이다.
+
+검사 후 #155가 develop `9bff65e`에 병합된 것을 확인하고 #138 작업 브랜치에 정식 반영했다. 통합 커밋 `fbd5245`의 **전체 `src/` Git 트리**는 위 170개 테스트·Node 검사를 통과한 결합 트리와 차이가 0개다. [통합 대조 기록](develop-integration.json)을 남겼으며 소스가 같아 같은 검사를 반복 실행한 것으로 세지 않는다. 실제 Memos/wger 실측은 이 통합 전의 v1 기록이다.
