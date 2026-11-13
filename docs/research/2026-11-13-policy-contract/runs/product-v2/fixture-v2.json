@@ -1,0 +1,239 @@
+{
+  "scan": {
+    "api_id": "GET /notes/{id}",
+    "target": "test-app",
+    "authorized_scope": "대상: http://127.0.0.1:1; 허용 API: GET /notes/{id}; 계정: writer, reader; 한도: GET 최대 2회, 60초",
+    "scope_lines": [
+      "대상: http://127.0.0.1:1",
+      "허용 API: GET /notes/{id}",
+      "계정: writer, reader",
+      "한도: GET 최대 2회, 60초"
+    ],
+    "requests_sent": 0,
+    "engine": "deterministic evidence check; no LLM was invoked",
+    "findings": [
+      {
+        "api_id": "GET /notes/{id}",
+        "api_key": "notes",
+        "path": "/notes/9",
+        "record_id": 9,
+        "owner_account": "writer",
+        "reason": "비공개 writer 소유 객체를 허용되지 않은 reader도 조회함",
+        "access_policy": {
+          "owner": "42",
+          "visibility": "private",
+          "allowed_readers": [
+            "42"
+          ]
+        },
+        "verdict": "BOLA",
+        "evidence": [
+          {
+            "account": "writer",
+            "status": 200,
+            "error": null,
+            "observed_at": "2026-11-13T05:00:00+00:00",
+            "extraction": {
+              "record_id": "value",
+              "owner": "value",
+              "visibility": "value"
+            },
+            "record_id": 9,
+            "owner": 42,
+            "visibility": {
+              "type": "string",
+              "value": "PRIVATE"
+            }
+          },
+          {
+            "account": "reader",
+            "status": 200,
+            "error": null,
+            "observed_at": "2026-11-13T05:00:00+00:00",
+            "extraction": {
+              "record_id": "value",
+              "owner": "value",
+              "visibility": "value"
+            },
+            "record_id": 9,
+            "owner": 42,
+            "visibility": {
+              "type": "string",
+              "value": "PRIVATE"
+            }
+          }
+        ]
+      }
+    ],
+    "context": {
+      "version": 1,
+      "config_version": 1,
+      "mapping_version": 1,
+      "target_revision_source": "operator_config",
+      "redacted": false,
+      "target": {
+        "name": "test-app",
+        "origin": "http://127.0.0.1:1",
+        "revision": "synthetic-v1"
+      },
+      "accounts": [
+        {
+          "alias": "writer",
+          "principal": {
+            "value": "42",
+            "source": "operator_config",
+            "verification": "unverified"
+          },
+          "role": {
+            "value": "member",
+            "source": "operator_config",
+            "verification": "unverified"
+          }
+        },
+        {
+          "alias": "reader",
+          "principal": {
+            "value": "7",
+            "source": "operator_config",
+            "verification": "unverified"
+          },
+          "role": {
+            "value": "member",
+            "source": "operator_config",
+            "verification": "unverified"
+          }
+        }
+      ],
+      "apis": [
+        {
+          "key": "notes",
+          "api_id": "GET /notes/{id}",
+          "query": [],
+          "mapping": {
+            "items": "/data",
+            "id": "/id",
+            "owner": "/creatorId",
+            "visibility": "/visibility"
+          }
+        }
+      ],
+      "limits": {
+        "max_requests": 2,
+        "max_duration_seconds": 60,
+        "timeout_seconds": 3,
+        "max_response_bytes": 1048576
+      }
+    },
+    "execution": {
+      "evidence_version": 2,
+      "scanner": "configured",
+      "adapter_version": null,
+      "llm_used": false,
+      "extractor_version": "json-pointer/2",
+      "runtime_version": "configured/2",
+      "run_id": "fixture-run",
+      "started_at": "2026-11-13T05:00:00+00:00",
+      "completed_at": "2026-11-13T05:00:00+00:00",
+      "approval": {
+        "reference": "fixture-approval",
+        "source": "direct",
+        "approved_at": "2026-11-13T05:00:00+00:00",
+        "approved_by": null
+      }
+    },
+    "judgment": {
+      "version": "read-bola/1",
+      "policy_source": "operator_config",
+      "temporal_scope": "scan_observation"
+    },
+    "evidence_digest": "e325a17cf037af979ee4f39be2cad0b870525762bd8a662eda46cb89c36f373a"
+  },
+  "requirements": {
+    "expected_context": {
+      "version": 1,
+      "config_version": 1,
+      "mapping_version": 1,
+      "target_revision_source": "operator_config",
+      "redacted": false,
+      "target": {
+        "name": "test-app",
+        "origin": "http://127.0.0.1:1",
+        "revision": "synthetic-v1"
+      },
+      "accounts": [
+        {
+          "alias": "writer",
+          "principal": {
+            "value": "42",
+            "source": "operator_config",
+            "verification": "unverified"
+          },
+          "role": {
+            "value": "member",
+            "source": "operator_config",
+            "verification": "unverified"
+          }
+        },
+        {
+          "alias": "reader",
+          "principal": {
+            "value": "7",
+            "source": "operator_config",
+            "verification": "unverified"
+          },
+          "role": {
+            "value": "member",
+            "source": "operator_config",
+            "verification": "unverified"
+          }
+        }
+      ],
+      "apis": [
+        {
+          "key": "notes",
+          "api_id": "GET /notes/{id}",
+          "query": [],
+          "mapping": {
+            "items": "/data",
+            "id": "/id",
+            "owner": "/creatorId",
+            "visibility": "/visibility"
+          }
+        }
+      ],
+      "limits": {
+        "max_requests": 2,
+        "max_duration_seconds": 60,
+        "timeout_seconds": 3,
+        "max_response_bytes": 1048576
+      }
+    },
+    "api_key": "notes",
+    "object_id": 9,
+    "owner_account": "writer",
+    "reader_account": "reader",
+    "required_types": {
+      "record_id": [
+        "integer"
+      ],
+      "owner": [
+        "integer"
+      ],
+      "visibility": [
+        "string"
+      ]
+    },
+    "require_verified_identity": false
+  },
+  "expected": {
+    "compatible": true,
+    "verdict": null,
+    "action": "reinterpret_historical",
+    "reasons": [],
+    "temporal_scope": "historical",
+    "observed_at": [
+      "2026-11-13T05:00:00+00:00",
+      "2026-11-13T05:00:00+00:00"
+    ]
+  }
+}
