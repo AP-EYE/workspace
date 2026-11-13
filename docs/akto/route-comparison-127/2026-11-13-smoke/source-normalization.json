@@ -1,0 +1,152 @@
+{
+  "scopeweaver_lab/__init__.py": {
+    "measured_bytes_sha256": "f98a0587f17d840ba05809fb28f709df14d85a32a6deabd53c8b0a53478faa74",
+    "lf_normalized_sha256": "e9a815a42b6c45aa7e48e1ba0c98efb4ecd98b1d28b9e2d50aae19fbbc500b67",
+    "crlf_lines": 1
+  },
+  "scopeweaver_lab/bridge.py": {
+    "measured_bytes_sha256": "96fc08ceb54cc169fa5b608a0c6dfd13a3b1fd49b0098a20cc00b291ede1279b",
+    "lf_normalized_sha256": "d01635840ba1d40960c046a4d70ef54489c205d4d3bfea50f85484e480b58afb",
+    "crlf_lines": 71
+  },
+  "scopeweaver_lab/lab.py": {
+    "measured_bytes_sha256": "3e318640d79e5449d36ac0b77f64ddcdb342e7425a9d37cd1550adbd25316de1",
+    "lf_normalized_sha256": "64502574f18766af8b3c96e7dee1c61eee30ab68511b4fc6b684816977190a56",
+    "crlf_lines": 398
+  },
+  "scopeweaver_lab/model.py": {
+    "measured_bytes_sha256": "fd27de3b54d0ca9cd711424c6d28f6fdb8357195e25559acf37f0a3da37cf606",
+    "lf_normalized_sha256": "a48dda290d314af024ef90f6f998b4f7c87a9e4f983f7838003b10d921e54cfd",
+    "crlf_lines": 112
+  },
+  "scopeweaver_lab/model_budget.py": {
+    "measured_bytes_sha256": "9bacbe69a36acba109d5aa5346c3b29953269e6216e88ff3358942ce2f66bad9",
+    "lf_normalized_sha256": "9bacbe69a36acba109d5aa5346c3b29953269e6216e88ff3358942ce2f66bad9",
+    "crlf_lines": 0
+  },
+  "scopeweaver_lab/policy.py": {
+    "measured_bytes_sha256": "77f2bb81019dd3d74b3604344e5ae347b4265efb8337ef2cb76f5820ce7f7914",
+    "lf_normalized_sha256": "6bc16f2b443b6e15629de94a7f673d87539f3c1300fc82619fa87710a5245b7e",
+    "crlf_lines": 103
+  },
+  "scopeweaver_lab/probe.py": {
+    "measured_bytes_sha256": "d3319bf089ce898d52248dbfcf887a82bd519ef2f5f18e20342693c4a9db8cd3",
+    "lf_normalized_sha256": "12c8266701b3aafeda3595a368a561bea1bb77b8eecf077ea90c437f57ee5ee4",
+    "crlf_lines": 196
+  },
+  "scopeweaver_lab/routes_cases.py": {
+    "measured_bytes_sha256": "de84fed6ae819f885c8ef0fec61e68336357b9f0c1980b445f2c197b1242496b",
+    "lf_normalized_sha256": "de84fed6ae819f885c8ef0fec61e68336357b9f0c1980b445f2c197b1242496b",
+    "crlf_lines": 0
+  },
+  "scopeweaver_lab/routes_experiment.py": {
+    "measured_bytes_sha256": "4e01771f9d62acdc3c77ef370d414bedd95ddeeec61e10d84f34dd425035c3fe",
+    "lf_normalized_sha256": "4e01771f9d62acdc3c77ef370d414bedd95ddeeec61e10d84f34dd425035c3fe",
+    "crlf_lines": 0
+  },
+  "scopeweaver_lab/routes_isolation.py": {
+    "measured_bytes_sha256": "67d4dcad3dec8a86aa4ce1162f31294034a4d040a7df4616c8f919630b438b77",
+    "lf_normalized_sha256": "67d4dcad3dec8a86aa4ce1162f31294034a4d040a7df4616c8f919630b438b77",
+    "crlf_lines": 0
+  },
+  "scopeweaver_lab/routes_lab.py": {
+    "measured_bytes_sha256": "2d9b504bac72672fd3dbe965e2e49371ef5f9514211fa1723a257b71a7885046",
+    "lf_normalized_sha256": "2d9b504bac72672fd3dbe965e2e49371ef5f9514211fa1723a257b71a7885046",
+    "crlf_lines": 0
+  },
+  "scopeweaver_lab/routes_run.py": {
+    "measured_bytes_sha256": "7d18ed5ab84705c6cdfc4b0dde0c29567dea256096ad9d8e77c602a8c6a38754",
+    "lf_normalized_sha256": "7d18ed5ab84705c6cdfc4b0dde0c29567dea256096ad9d8e77c602a8c6a38754",
+    "crlf_lines": 0
+  },
+  "scopeweaver_lab/routes_service.py": {
+    "measured_bytes_sha256": "13d2cb4772defc64867460b0213f09d80a9194b7039cd7ee742f91c8aa6728a5",
+    "lf_normalized_sha256": "13d2cb4772defc64867460b0213f09d80a9194b7039cd7ee742f91c8aa6728a5",
+    "crlf_lines": 0
+  },
+  "scopeweaver_lab/routes_validate.py": {
+    "measured_bytes_sha256": "a7fa2a5b7fe8878a59bd6ac1b426e551ca99676470e3b99c2247d9039128a3b3",
+    "lf_normalized_sha256": "a7fa2a5b7fe8878a59bd6ac1b426e551ca99676470e3b99c2247d9039128a3b3",
+    "crlf_lines": 0
+  },
+  "scopeweaver_lab/routes_worker.py": {
+    "measured_bytes_sha256": "94c68c77fdd3e1a5f48fba83569a6fd87bd7ba65f3f34029a3233eb7de23fac1",
+    "lf_normalized_sha256": "94c68c77fdd3e1a5f48fba83569a6fd87bd7ba65f3f34029a3233eb7de23fac1",
+    "crlf_lines": 0
+  },
+  "scopeweaver_lab/service.py": {
+    "measured_bytes_sha256": "716a78dea359b95b653f6e29479e5d7cae4b4b78a410936321c155ca10bff130",
+    "lf_normalized_sha256": "b3ab777f7ec2a6a181c0878f97f8b1ad7830aee3d89c606b4e35f63101ff1733",
+    "crlf_lines": 286
+  },
+  "scopeweaver_lab/worker_audit.py": {
+    "measured_bytes_sha256": "2687bdffb5642b61d2549cabf2e8891905317b2e402f5764f6401ea175349e8d",
+    "lf_normalized_sha256": "57d66352a0f742b2fc0b279059d7dbdf3c433c25fbd71e0986c089376e17ae19",
+    "crlf_lines": 94
+  },
+  "scopeweaver_lab/worker_lab.py": {
+    "measured_bytes_sha256": "a88d369add94b7bd986a8af4d5cce6de6600d12fdad82614ee8ce329fb38bb05",
+    "lf_normalized_sha256": "64caecf1541d0a1ee64e4acfd19dec289a23ae9f0342380a25508e53adda3752",
+    "crlf_lines": 104
+  },
+  "scopeweaver_lab/worker_limits.py": {
+    "measured_bytes_sha256": "79b38622ba19f76cfde560d26c31258df6c839f6ffceb998113a150221a6e357",
+    "lf_normalized_sha256": "ac47abc7d9f61b4c6f3863982e188d4da22a569b74d83e017164d36da1504caa",
+    "crlf_lines": 7
+  },
+  "scopeweaver_lab/worker_probe.py": {
+    "measured_bytes_sha256": "32559b0b64714b08a432a50cce663d22548919779e0f23d3978622a57c0ca4ce",
+    "lf_normalized_sha256": "98f3af3f02195b9d0594f820df6762909dcfc4cea937cfb62688226004080ee4",
+    "crlf_lines": 154
+  },
+  "scopeweaver_lab/worker_service.py": {
+    "measured_bytes_sha256": "10b6c2ab911c0a29160368ada57a7b06b64e51123dbc33898aba3e25cb6f0b6a",
+    "lf_normalized_sha256": "2685ef086ad668e9dbd367236a45a6cec1df1a7190e2379932f3a6b2b3d8eb3d",
+    "crlf_lines": 121
+  },
+  "scopeweaver_lab/worker_verify.py": {
+    "measured_bytes_sha256": "7ba8a2b608883bfcfd4bc09bb78ef815c3901bfc093dcc5b6da1629ae870031a",
+    "lf_normalized_sha256": "7744a5b0f1672ca25e9a68540bf5acd34d299cacc14a4a9d2e99aab2c46c1c53",
+    "crlf_lines": 138
+  },
+  "ap_eye/targets.py": {
+    "measured_bytes_sha256": "f64f6b729ed081655c71a98364de502d43b6a7ab6c05388e70760ee1d75e209d",
+    "lf_normalized_sha256": "2a8a50b0c2f3d446ab7393ed9121c203baf2b02f7e738158a464940c8950832a",
+    "crlf_lines": 217
+  },
+  "ap_eye/evidence.py": {
+    "measured_bytes_sha256": "2d6057576a77a0f8a9be8e9860275615bd3a99d33a929144322f6342aa342b85",
+    "lf_normalized_sha256": "44e83769336cce794e47e18c59f34c4b7f3af8d9a4ab6a4cd3d7fa5769e205c5",
+    "crlf_lines": 116
+  },
+  "ap_eye/scan.py": {
+    "measured_bytes_sha256": "2336bb9a5f36e68bdd282fd23a26e39f19ab6c77f27302d7456abe741b3fbe61",
+    "lf_normalized_sha256": "bc5d644870fd14fd393b0a4672ab2934b09023deb0dcb47138e350aa7f6b5fc2",
+    "crlf_lines": 99
+  },
+  "ap_eye/guard/boundary.py": {
+    "measured_bytes_sha256": "fc581e3ec7e78b4819f0aa97bdd18c4222e65aa8165e74ab117b819f926f790a",
+    "lf_normalized_sha256": "388235e4b8ae7b30cdf8aae7ca941da397782e50a563b3924ad6d2ad5dde7128",
+    "crlf_lines": 138
+  },
+  "ap_eye/scanner/run.py": {
+    "measured_bytes_sha256": "19ded526de8e177c357d6c0817e5092f5530f8ae301560e6361c59599f18f9fe",
+    "lf_normalized_sha256": "68a0f8c1222a626badd16841db7d526c32cccff839e949e3cafd738986c40b71",
+    "crlf_lines": 145
+  },
+  "ap_eye/scanner/http.py": {
+    "measured_bytes_sha256": "b944f70848df61546bbe424ae179dd9e404e9ef37150bf7300a6d9df7b654f5d",
+    "lf_normalized_sha256": "c1a46f7e6e1be7220dd2fd96be457c497e0c7291eac439eef5e392ca3de85e31",
+    "crlf_lines": 199
+  },
+  "ap_eye/scanner/scopeweaver.py": {
+    "measured_bytes_sha256": "8969d0c6c788ba88c407cc44883d304229d705ba080f291180a4fb33620a85b6",
+    "lf_normalized_sha256": "7daca167c52d944407c8ecb550134c4ed5d8a6a28e85c6494238a7a7ce950e08",
+    "crlf_lines": 112
+  },
+  "ap_eye/verdict/read_bola.py": {
+    "measured_bytes_sha256": "d3493dbbb0c9f7d0931c28c941e728d2fa3f18f80a810bf47fdf90ecf496705d",
+    "lf_normalized_sha256": "36da7824dac75b378062af70d45be0d9896e2fac9146932d422a30afd92dddb3",
+    "crlf_lines": 48
+  }
+}

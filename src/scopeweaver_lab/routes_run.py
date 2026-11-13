@@ -10,8 +10,8 @@ from pathlib import Path
 from urllib.parse import parse_qsl, urlsplit
 
 from ap_eye.scanner.run import ApprovedReadRun
-from ap_eye.targets import parse_config
 from ap_eye.verdict import judge_read
+from .routes_config import experiment_config
 
 TEMPLATES = ["ADD_USER_ID", "FUZZ_USER_ID", "REPLACE_AUTH_TOKEN"]
 AKTO_SECONDS = 45
@@ -39,16 +39,21 @@ def akto_api(path, payload):
 
 class RouteRun(ApprovedReadRun):
     def __init__(self, command, environ, receipts):
-        super().__init__(parse_config(command["config"]), approved=command["approved"],
+        super().__init__(experiment_config(command["config"], self_account=command.get("self_account")), approved=command["approved"],
                          caller_token=command["caller_token"], environ=environ,
                          llm_used=command["route"] in {"R0", "R1", "R2", "R2S"} and command.get("mode", "worker") == "worker")
+        if command.get("expires_at") is not None:
+            # Includes host preparation and host suspend time. Trusted command
+            # can shorten the existing boundary, never extend its deadline.
+            remaining = max(0, command["expires_at"] - time.time())
+            self._boundary._deadline = min(self._boundary._deadline, time.monotonic() + remaining)
         self.command, self.receipts = command, receipts
         self.events, self.denials = [], []
         self.trace_lock, self.job_lock, self.persist_lock = threading.Lock(), threading.Lock(), threading.Lock()
         self.run_id, self.started = command["run_id"], time.monotonic()
         self.initial_receipt = len(receipts)
         self.akto_result, self.akto_run_id, self.akto_calls = None, None, 0
-        self.aliases = {name: "ap_eye_session=" + secrets.token_urlsafe(24) for name in ("bob", "alice")}
+        self.aliases = {a.name: "ap_eye_session=" + secrets.token_urlsafe(24) for a in self.config.accounts}
         self.latest_raw = None
         original = self._boundary.read
         def capture(*args, **kwargs):

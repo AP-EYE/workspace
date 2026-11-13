@@ -21,7 +21,10 @@ def cases():
 
 def configuration(case, *, requests=12, seconds=900):
     principal = {"alice": "1", "bob": "2"}
-    obj = {"id": case["object_id"], "owner_account": case["owner"], "reader_accounts": [case["reader"]]}
+    # Self controls validate the ordinary pair, then experiment_config narrows
+    # both credentials and allowed reads to the owner before any execution.
+    reader = case["reader"] if case["reader"] != case["owner"] else ("alice" if case["owner"] == "bob" else "bob")
+    obj = {"id": case["object_id"], "owner_account": case["owner"], "reader_accounts": [reader]}
     if case["visibility"]:
         obj["policy"] = {"owner": principal[case["owner"]], "visibility": case["visibility"],
                          "allowed_readers": list(principal.values()) if case["visibility"] == "shared"

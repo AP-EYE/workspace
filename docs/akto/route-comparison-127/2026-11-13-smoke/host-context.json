@@ -1,0 +1,25 @@
+{
+  "observed_at": "2026-11-13T04:48:51.642491+00:00",
+  "other_containers_running": 6,
+  "other_container_cpu_percent": [
+    "3.55%",
+    "794.23%",
+    "0.39%",
+    "0.00%",
+    "0.27%",
+    "0.00%"
+  ],
+  "other_container_memory": [
+    "118.6MiB / 15.38GiB",
+    "4.827GiB / 8GiB",
+    "85.57MiB / 15.38GiB",
+    "14.77MiB / 15.38GiB",
+    "141.5MiB / 15.38GiB",
+    "35.68MiB / 15.38GiB"
+  ],
+  "timing_limit": "Shared host with active unrelated CPU inference; no historical latency ranking. Unrelated services were not stopped.",
+  "new_paid_services": false,
+  "model_cache_reused": true,
+  "contract": "evidence_version=1 / adapter_version=1; #155 product changes not yet available at remote ec08d27",
+  "source_commit": "a1ba2ae238f8fc34c7d81d0a226510258fe5b239"
+}

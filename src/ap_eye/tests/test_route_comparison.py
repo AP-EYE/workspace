@@ -3,6 +3,7 @@
 import json
 import secrets
 import threading
+import time
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from unittest.mock import patch
@@ -103,6 +104,30 @@ class RouteComparisonTests(unittest.TestCase):
         self.assertEqual(code, 409)
         self.assertIsNone(body["target_status"])
         self.assertEqual(self.receipts, [])
+
+    def test_host_deadline_includes_preparation_and_cannot_be_extended(self):
+        config = configuration(cases()[4])
+        config["base_url"] = f"http://127.0.0.1:{self.server.server_port}"
+        command = {"config": config, "approved": True, "caller_token": secrets.token_urlsafe(48),
+                   "case_id": "C05", "run_id": "test", "route": "R0", "expires_at": time.time() - 1}
+        run = RouteRun(command, {"AP_EYE_MEMOS_ALICE_COOKIE": "real=alice-private",
+                                "AP_EYE_MEMOS_BOB_COOKIE": "real=bob-private"}, self.receipts)
+        status, _, _ = run.read_public({"api_key": "read", "object_id": "6", "account": "bob"})
+        self.assertEqual(status, 409)
+        self.assertEqual(self.receipts, [])
+
+    def test_self_control_native_and_worker_cannot_select_other_account(self):
+        config = configuration(cases()[4])
+        config["base_url"] = f"http://127.0.0.1:{self.server.server_port}"
+        command = {"config": config, "approved": True, "caller_token": secrets.token_urlsafe(48),
+                   "case_id": "C09", "run_id": "self", "route": "R1", "self_account": "bob"}
+        run = RouteRun(command, {"AP_EYE_MEMOS_BOB_COOKIE": "real=bob-private"}, self.receipts)
+        self.assertEqual(set(run.aliases), {"bob"})
+        self.assertEqual(run.read_public({"api_key": "read", "object_id": "6", "account": "alice"})[0], 403)
+        self.assertEqual(self.receipts, [])
+        self.assertEqual(run.read_public({"api_key": "read", "object_id": "6", "account": "bob"})[0], 200)
+        self.assertEqual(run.verdict()["verdict"], "정상")
+        self.assertTrue(run.verdict()["pair_complete"])
 
 
 if __name__ == "__main__":

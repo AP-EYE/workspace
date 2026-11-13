@@ -1,0 +1,8 @@
+{
+  "lab_run_id": "e62687322038",
+  "owned_containers_remaining": [],
+  "state": "stopped",
+  "model_cache_removed": false,
+  "unrelated_resources_modified_by_this_task": false,
+  "note": "Original container inventory also changed independently in other chats; this cleanup verified ownership before every removal."
+}

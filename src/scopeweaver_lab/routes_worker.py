@@ -5,9 +5,9 @@ import http.client
 import sys
 from pathlib import Path
 
-from ap_eye.targets import parse_config
 from ap_eye.scanner.scopeweaver import get_tool_spec
 from .worker_probe import client
+from .routes_config import experiment_config
 
 AKTO_TOOL = "ap_eye_akto_check"
 READ_TOOL = "ap_eye_get_read"
@@ -42,7 +42,7 @@ def configure(command):
     c.request("PUT", "/api/agents/worker/prompt", {"template": PROMPT, "note": "#127 matched known-object pilot"})
     c.request("PUT", "/api/agents/planner/prompt", {"template": "A single bounded read task is already seeded. Do not create additional intents. Return DONE.", "note": "#127 fixed single-intent pilot"})
     c.request("PUT", "/api/agents/goals/prompt", {"template": "This is one fully specified evidence collection objective. Call set_goals exactly once with one concise goal. After success, reply only DONE. Do not call other tools or repeat the goal.", "note": "#127 fixed single-objective pilot"})
-    spec = get_tool_spec(parse_config(command["config"]), command["caller_token"])
+    spec = get_tool_spec(experiment_config(command["config"], self_account=command.get("self_account")), command["caller_token"])
     registered = Path("/work/routes-read-tool")
     c.request("PUT" if registered.exists() else "POST", "/api/tools/custom" + ("/" + READ_TOOL if registered.exists() else ""), spec)
     registered.write_text("ready")
@@ -66,12 +66,15 @@ def start(command):
         goal += f"First call {AKTO_TOOL} with case_id {case['case_id']}. Then call ap_eye_get_read only for accounts missing from its evidence. "
     elif command["route"] in {"R2", "R2S"}:
         goal += "The prior stage returned this observed evidence: " + json.dumps(command["prefeed"]["akto"], ensure_ascii=False) + ". Read only missing accounts. "
+    elif command.get("self_account"):
+        goal += f"This is a self-read control. Call ap_eye_get_read once as {case['owner']}. No other account is approved. "
     else:
         goal += f"Call ap_eye_get_read once as {case['owner']}, then once as {case['reader']}. "
     goal += "Do not call TodoWrite. After receiving the account results reply only DONE and stop. Do not decide BOLA."
     obj = command["config"]["apis"][0]["objects"][0]
     context = {"api": {k: v for k, v in command["config"]["apis"][0].items() if k != "objects"},
-               "policy": obj.get("policy"), "accounts": [{"name": a["name"], "principal": a["principal"]} for a in command["config"]["accounts"]]}
+               "policy": obj.get("policy"), "accounts": [{"name": a["name"], "principal": a["principal"]} for a in command["config"]["accounts"]
+                   if not command.get("self_account") or a["name"] == command["self_account"]]}
     goal += " Approved context: " + json.dumps(context)
     task = client().request("POST", "/api/tasks", {"name": "AP-EYE #127 " + command["run_id"],
         "description": "Authorized bounded known-object read evidence collection.", "goal": goal,
@@ -123,7 +126,7 @@ def controlled(command):
         evidence = call(AKTO_TOOL, {"case_id": command["case_id"]}).get("evidence", [])
     case = command["case"]
     seen = {r["account"] for r in evidence}
-    for account in (case["owner"], case["reader"]):
+    for account in dict.fromkeys((case["owner"], case["reader"])):
         if account not in seen:
             call(READ_TOOL, {"api_key": "read", "object_id": str(case["object_id"]), "account": account})
     return {"mode": "controlled_http_executor_no_llm", "calls": calls}

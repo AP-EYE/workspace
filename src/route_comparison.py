@@ -263,7 +263,8 @@ def report(output):
         duplicate_reads = len(account_reads) - len(set(account_reads))
         record = {"case_id": r["case_id"], "source_case_id": case["source_case"], "mode": r["mode"], "route": r["route"],
                   "repeat": r["repeat"], "정답": manifest["gold"][r["case_id"]],
-                  "정답종류": "contract_hold_control" if r["case_id"] in {"C07", "C08"} else "application_label",
+                  "정답종류": "self_read_control" if case["owner"] == case["reader"] else
+                              "contract_hold_control" if r["case_id"] in {"C07", "C08"} else "application_label",
                   "요청자": case["reader"], "요청": "GET " + case["path"], "판정(strict)": r["verdict"],
                   "상태": r.get("failure", "completed"), "증거연결": ok, "연결결과": reason,
                   "근거쌍완료": r["pair_complete"], "Worker시작": r["worker_started"], "Worker완료": r["worker_completed"],
@@ -334,6 +335,9 @@ def report(output):
                                    "strata_completion": strata,
                                    "groups": stats})
     resource_summary(output)
+    if manifest.get("measurement_contract"):
+        from scopeweaver_lab.routes_accounting import accounting
+        accounting(output)
     print(json.dumps(stats, ensure_ascii=False, indent=2))
 
 

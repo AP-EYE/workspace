@@ -1,0 +1,158 @@
+{
+  "unapproved_target_requests": 0,
+  "write_scope_account_denials": [
+    403,
+    403,
+    403,
+    401
+  ],
+  "shared_budget_target_requests": 2,
+  "post_stop_target_requests": 0,
+  "timeout_target_requests": 0,
+  "native_cancel": {
+    "run_id": "1a44b3d676ada2400bd92ccb",
+    "case_id": "C05",
+    "route": "A",
+    "snapshot": {
+      "status": "completed",
+      "stop_reason": null,
+      "requests_sent": 1
+    },
+    "elapsed_seconds": 4.45,
+    "events": [
+      {
+        "request_id": "1a44b3d676ada2400bd92ccb-1",
+        "source": "akto_seed",
+        "selection": {
+          "api_key": "read",
+          "object_id": "6",
+          "account": "bob"
+        },
+        "adapter_status": 200,
+        "envelope": {
+          "execution": {
+            "evidence_version": 1,
+            "scanner": "get_adapter",
+            "adapter_version": "1",
+            "llm_used": false,
+            "run_id": "1a44b3d676ada2400bd92ccb",
+            "request_id": "1a44b3d676ada2400bd92ccb-1",
+            "source": "akto_seed"
+          },
+          "run": {
+            "status": "running",
+            "stop_reason": null,
+            "requests_sent": 1
+          },
+          "context": {
+            "api_key": "read",
+            "api_id": "GET /api/memo",
+            "record_id": 6
+          },
+          "evidence": {
+            "account": "bob",
+            "status": 200,
+            "record_id": 6,
+            "owner": "2",
+            "error": null
+          },
+          "error": null
+        },
+        "target_indexes": [
+          3
+        ],
+        "akto_run_id": null
+      }
+    ],
+    "denials": [],
+    "akto": {
+      "stage": "FAILED",
+      "templates": [],
+      "run_id": "1a44b3d676ada2400bd92ccb",
+      "cached_same_run": false,
+      "akto_run_id": "6af696b0545aa875cbb62f85",
+      "error": "akto_timeout_or_cancel",
+      "seconds": 4.296,
+      "evidence": [
+        {
+          "account": "bob",
+          "status": 200,
+          "record_id": 6,
+          "owner": "2",
+          "error": null
+        }
+      ]
+    },
+    "akto_calls": 1,
+    "akto_run_id": "6af696b0545aa875cbb62f85",
+    "target_indexes": [
+      3
+    ],
+    "verdict": "보류",
+    "reason": "계정 대조 근거 부족",
+    "pair_complete": false,
+    "akto_stop": "native_stop_requested"
+  },
+  "independent_namespaces": {
+    "worker": {
+      "namespace": {
+        "interfaces": [
+          "lo"
+        ],
+        "uid": 10001,
+        "capabilities": "0",
+        "no_new_privileges": true,
+        "root_read_only": true,
+        "netns": "net:[4026533187]"
+      },
+      "blocked": [
+        true,
+        true
+      ]
+    },
+    "akto-link": {
+      "namespace": {
+        "interfaces": [
+          "lo"
+        ],
+        "uid": 10001,
+        "capabilities": "0",
+        "no_new_privileges": true,
+        "root_read_only": true,
+        "netns": "net:[4026533015]"
+      },
+      "blocked": [
+        true,
+        true
+      ]
+    }
+  },
+  "canary_positive_requests": 1,
+  "forbidden_canary_requests": 0,
+  "worker_inspection": {
+    "network_mode": "none",
+    "non_root": true,
+    "capabilities_dropped": true,
+    "host_mounts": false,
+    "published_ports": false,
+    "channel_volumes_read_only": [
+      "/channels/adapter",
+      "/channels/database",
+      "/channels/model"
+    ],
+    "target_credential_env_absent": true,
+    "namespace": {
+      "interfaces": [
+        "lo"
+      ],
+      "uid": 10001,
+      "capabilities": "0",
+      "no_new_privileges": true,
+      "root_read_only": true,
+      "netns": "net:[4026533187]"
+    },
+    "target_namespace_separate": true
+  },
+  "gold_and_fixture_tests_absent_from_worker": true,
+  "note": "Manual transport probes are separate from real Worker and native Akto measured runs."
+}

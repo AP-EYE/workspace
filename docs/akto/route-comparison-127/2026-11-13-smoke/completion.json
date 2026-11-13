@@ -1,0 +1,12 @@
+{
+  "collected_at": "2026-11-13T05:10:29.842755+00:00",
+  "runs": 6,
+  "planned_runs": 6,
+  "complete_schedule": true,
+  "native_templates_unchanged": true,
+  "frozen_sources_unchanged": true,
+  "model_weights_unchanged": true,
+  "target_receipt_ledger_matched": true,
+  "executor_llm_ledger_rows": 0,
+  "llm_ledger_rows": 18
+}

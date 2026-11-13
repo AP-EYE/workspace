@@ -21,10 +21,11 @@ class RoutesLab(WorkerLab):
     def runtime_files(self, role, files):
         # Evaluation labels and host scheduling are never supplied to either engine.
         files = {k: v for k, v in files.items() if k not in {
-            "scopeweaver_lab/routes_experiment.py", "scopeweaver_lab/routes_isolation.py"}}
+            "scopeweaver_lab/" + name for name in ("routes_experiment.py", "routes_isolation.py",
+                "routes_catalog.py", "routes_accounting.py", "routes_journal.py", "routes_wger.py", "routes_compat.py")}}
         if role != "worker":
             return files
-        modules = {"__init__.py", "service.py", "bridge.py", "policy.py", "worker_probe.py", "worker_limits.py", "routes_worker.py"}
+        modules = {"__init__.py", "service.py", "bridge.py", "policy.py", "worker_probe.py", "worker_limits.py", "routes_worker.py", "routes_config.py"}
         return {k: v for k, v in files.items()
                 if not k.startswith("ap_eye/tests/") and k != "memos-local.json"
                 and (not k.startswith("scopeweaver_lab/") or k.split("/")[-1] in modules or k.endswith(".lock.json"))}

@@ -20,6 +20,25 @@ from route_comparison import compare, report
 
 
 class RouteScheduleTests(unittest.TestCase):
+    def test_interrupted_worker_is_recorded_after_target_revocation(self):
+        with tempfile.TemporaryDirectory() as folder:
+            writes = []
+            lab = SimpleNamespace(name=lambda role: role, docker=SimpleNamespace(
+                write=lambda name, path, *args: writes.append(path), read=lambda *args: []))
+            final = {"verdict": "보류", "snapshot": {"requests_sent": 0}, "pair_complete": False, "target_indexes": []}
+            with patch("scopeweaver_lab.routes_experiment.isolation.prepare", return_value={}), \
+                 patch("scopeweaver_lab.routes_experiment.isolation.model_budget", return_value={"limit_denials": 0}), \
+                 patch("scopeweaver_lab.routes_experiment.isolation.finish", return_value={"llm_call_budget": {"active": False}}), \
+                 patch("scopeweaver_lab.routes_experiment.worker", side_effect=KeyboardInterrupt), \
+                 patch("scopeweaver_lab.routes_experiment.wait_for", side_effect=[{}, final]), \
+                 contextlib.redirect_stdout(io.StringIO()), self.assertRaises(KeyboardInterrupt):
+                one(lab, cases()[0], "R0", 1, Path(folder))
+            result = json.loads(next(Path(folder).glob("*.json")).read_text(encoding="utf-8"))
+            self.assertEqual(result["failure"], "interrupted")
+            attempt = json.loads(next((Path(folder) / "attempts").glob("*.json")).read_text())
+            self.assertEqual(attempt["state"], "failed")
+            self.assertTrue(any(p.startswith("/runtime/route-stop-") for p in writes))
+
     def test_controller_stops_target_on_budget_denial_or_control_failure(self):
         for failure in ("limit", "control"):
             with self.subTest(failure=failure), tempfile.TemporaryDirectory() as folder:
