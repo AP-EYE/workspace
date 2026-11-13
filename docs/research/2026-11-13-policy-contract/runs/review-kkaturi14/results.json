@@ -1,0 +1,1506 @@
+{
+  "generated_at": "2026-11-13T07:34:05.259523+00:00",
+  "design_head": "79863835648d9da5d8635026d8f2949f3fd4bc63",
+  "develop_base": "3b169e76c1be4eb0068f4a5917097c26360466c1",
+  "checkout_head": "aba3b32c05782197a7d62ecc18ed3745ea386532",
+  "source_sha256_lf": {
+    "src/ap_eye/evidence.py": "af57530f80a9c565db92dd04ebcc1b1240446355d1279f2fabc0eecb426923cc",
+    "src/ap_eye/evidence_reuse.py": "b6a94db6f5570cbb600733269d5f3a5e6e2d704e4df22091176a6834c5248dec",
+    "src/ap_eye/targets.py": "42d93ec8bca5c5bb1976404686fe858619eba489beeac96a49f307ddc73af4cd",
+    "src/ap_eye/scan.py": "e34cc75f2ffcdbb777c7da5fed48890fff0d224ed18dbab9e723caac757f4d97",
+    "src/ap_eye/scanner/run.py": "62725ec5e0b342b741722b61bafee2d933a38bb79fc9510a071a7b2078bc1fca",
+    "src/ap_eye/scanner/scopeweaver.py": "7daca167c52d944407c8ecb550134c4ed5d8a6a28e85c6494238a7a7ce950e08",
+    "src/ap_eye/ops/operations.py": "bf3fafec637b5dcec7006df324170999d9a6b381ca5649a3b4a8772da4ddb309",
+    "src/ap_eye/ops/server.py": "e7b8fee36cbafab6b9e97ec4b5aaddd06d518c197939cdd547e350ffb0fcef20",
+    "src/ap_eye/query_evidence.py": "9894f3cbb5fcdcd292aca127b8ba245332b79ec11ddaedd5b9555c870b6b269a",
+    "src/ap_eye/verdict/read_bola.py": "36da7824dac75b378062af70d45be0d9896e2fac9146932d422a30afd92dddb3",
+    "src/ap_eye/tests/test_evidence_v2.py": "15aa31c486eb240e6610d58f8c83e0d13882d375c3c62197149f20c64f368cf2",
+    "src/ap_eye/tests/test_evidence_v3.py": "cc896fabd4b79776bcb867b8e6518043485ae440e876ac020edba3c81066086d",
+    "src/ap_eye/tests/test_query_evidence.py": "3c66030a0918788a6b879dfdfc67e17524837d4ecf26f0e6201fd0c17520c0e5",
+    "src/ap_eye/tests/test_ops_integration.py": "bd3e615e5b3f54709490489f8d623d67ee131f3965297872214775ae354448b7",
+    "src/ap_eye/tests/test_configured_scan.py": "9bfec7039d0e41da35342ce0d0c47346b9d66a2c01c3bdbb61a0c4f31c6f3f91",
+    "src/ap_eye/guard/boundary.py": "388235e4b8ae7b30cdf8aae7ca941da397782e50a563b3924ad6d2ad5dde7128",
+    "src/policy_contract_lab/product_check.py": "4b33a765e15e4f1bfec8ec933edc5ae4f0f6e5505d85fd8053cb496e57a8752b",
+    "src/policy_contract_lab/model.py": "4f1fbd80fcc86952c715ff353d7c905710a787dc203051646d614f8aa4bea808",
+    "src/policy_contract_lab/cases.json": "5a8c2292d2ab74c89a2bc1f7d6ccdeb72cde83a660fb11a2b16c624aab476315",
+    "src/ap_eye/ops/web/operations.js": "fa5310d3549c84e57ed021809150d5bcd4b31cbd6686ea61e5544798660d011f",
+    "src/platform_demo/test_ops_scan.mjs": "c94de368ccb5b1f7eab1d6c1a8dd39842ce10c9ac3acadf9318a63e31195489d"
+  },
+  "python": "3.12.10",
+  "scope": "synthetic product function/JSON checks; no sockets, actual Worker, model or detection accuracy measurement",
+  "old_prototype_replay": [
+    {
+      "id": "C01",
+      "old_guarded_prototype": {
+        "verdict": "BOLA",
+        "reason": "비공개 owner 소유 객체를 허용되지 않은 reader도 조회함",
+        "action": "historical_verdict"
+      },
+      "latest_typed_projection": {
+        "verdict": "BOLA",
+        "reason": "비공개 owner 소유 객체를 허용되지 않은 reader도 조회함",
+        "action": "historical_verdict"
+      },
+      "passed": true
+    },
+    {
+      "id": "C02",
+      "old_guarded_prototype": {
+        "verdict": "정상",
+        "reason": "소유자는 조회하고 다른 계정의 조회는 차단됨",
+        "action": "historical_verdict"
+      },
+      "latest_typed_projection": {
+        "verdict": "정상",
+        "reason": "소유자는 조회하고 다른 계정의 조회는 차단됨",
+        "action": "historical_verdict"
+      },
+      "passed": true
+    },
+    {
+      "id": "C03",
+      "old_guarded_prototype": {
+        "verdict": "정상",
+        "reason": "소유자는 조회하고 다른 계정의 조회는 차단됨",
+        "action": "historical_verdict"
+      },
+      "latest_typed_projection": {
+        "verdict": "정상",
+        "reason": "소유자는 조회하고 다른 계정의 조회는 차단됨",
+        "action": "historical_verdict"
+      },
+      "passed": true
+    },
+    {
+      "id": "C04",
+      "old_guarded_prototype": {
+        "verdict": "정상",
+        "reason": "공개·공유 정책에서 reader의 조회를 허용함",
+        "action": "historical_verdict"
+      },
+      "latest_typed_projection": {
+        "verdict": "정상",
+        "reason": "공개·공유 정책에서 reader의 조회를 허용함",
+        "action": "historical_verdict"
+      },
+      "passed": true
+    },
+    {
+      "id": "C05",
+      "old_guarded_prototype": {
+        "verdict": "정상",
+        "reason": "공개·공유 정책에서 reader의 조회를 허용함",
+        "action": "historical_verdict"
+      },
+      "latest_typed_projection": {
+        "verdict": "정상",
+        "reason": "공개·공유 정책에서 reader의 조회를 허용함",
+        "action": "historical_verdict"
+      },
+      "passed": true
+    },
+    {
+      "id": "C06",
+      "old_guarded_prototype": {
+        "verdict": "BOLA",
+        "reason": "owner 소유 공유 객체를 공유 대상이 아닌 reader도 조회함",
+        "action": "historical_verdict"
+      },
+      "latest_typed_projection": {
+        "verdict": "BOLA",
+        "reason": "owner 소유 공유 객체를 공유 대상이 아닌 reader도 조회함",
+        "action": "historical_verdict"
+      },
+      "passed": true
+    },
+    {
+      "id": "C07",
+      "old_guarded_prototype": {
+        "verdict": "보류",
+        "reason": "소유자 계정의 응답 객체가 요청·정책과 일치하지 않음",
+        "action": "rescan"
+      },
+      "latest_typed_projection": {
+        "verdict": "보류",
+        "reason": "소유자 계정의 응답 객체가 요청·정책과 일치하지 않음",
+        "action": "rescan"
+      },
+      "passed": true
+    },
+    {
+      "id": "C08",
+      "old_guarded_prototype": {
+        "verdict": "보류",
+        "reason": "다른 계정의 응답 객체가 요청·정책과 일치하지 않음",
+        "action": "rescan"
+      },
+      "latest_typed_projection": {
+        "verdict": "보류",
+        "reason": "다른 계정의 응답 객체가 요청·정책과 일치하지 않음",
+        "action": "rescan"
+      },
+      "passed": true
+    },
+    {
+      "id": "C09",
+      "old_guarded_prototype": {
+        "verdict": "보류",
+        "reason": "요청 또는 응답 해석 실패로 접근 근거가 충분하지 않음",
+        "action": "rescan"
+      },
+      "latest_typed_projection": {
+        "verdict": "보류",
+        "reason": "요청 또는 응답 해석 실패로 접근 근거가 충분하지 않음",
+        "action": "rescan"
+      },
+      "passed": true
+    },
+    {
+      "id": "C10",
+      "old_guarded_prototype": {
+        "verdict": "보류",
+        "reason": "요청 또는 응답 해석 실패로 접근 근거가 충분하지 않음",
+        "action": "rescan"
+      },
+      "latest_typed_projection": {
+        "verdict": "보류",
+        "reason": "요청 또는 응답 해석 실패로 접근 근거가 충분하지 않음",
+        "action": "rescan"
+      },
+      "passed": true
+    },
+    {
+      "id": "U01",
+      "old_guarded_prototype": {
+        "verdict": "보류",
+        "reason": "relevant_exception_unknown_or_unsupported",
+        "action": "review_policy"
+      },
+      "latest_typed_projection": {
+        "verdict": "BOLA",
+        "reason": "비공개 owner 소유 객체를 허용되지 않은 reader도 조회함",
+        "action": "historical_verdict"
+      },
+      "passed": true
+    },
+    {
+      "id": "U02",
+      "old_guarded_prototype": {
+        "verdict": "보류",
+        "reason": "relevant_exception_unknown_or_unsupported",
+        "action": "review_policy"
+      },
+      "latest_typed_projection": {
+        "verdict": "BOLA",
+        "reason": "비공개 owner 소유 객체를 허용되지 않은 reader도 조회함",
+        "action": "historical_verdict"
+      },
+      "passed": true
+    },
+    {
+      "id": "U03",
+      "old_guarded_prototype": {
+        "verdict": "보류",
+        "reason": "unsupported_or_incomplete_policy",
+        "action": "review_policy"
+      },
+      "latest_typed_projection": {
+        "verdict": "정상",
+        "reason": "공개·공유 정책에서 reader의 조회를 허용함",
+        "action": "historical_verdict"
+      },
+      "passed": true
+    },
+    {
+      "id": "U04",
+      "old_guarded_prototype": {
+        "verdict": "보류",
+        "reason": "policy_not_adopted",
+        "action": "review_policy"
+      },
+      "latest_typed_projection": {
+        "verdict": "보류",
+        "reason": "객체의 소유·공개·공유 정책이 확인되지 않음",
+        "action": "review_policy"
+      },
+      "passed": true
+    },
+    {
+      "id": "U05",
+      "old_guarded_prototype": {
+        "verdict": "보류",
+        "reason": "객체의 소유·공개·공유 정책이 확인되지 않음",
+        "action": "review_policy"
+      },
+      "latest_typed_projection": {
+        "verdict": "보류",
+        "reason": "객체의 소유·공개·공유 정책이 확인되지 않음",
+        "action": "review_policy"
+      },
+      "passed": true
+    },
+    {
+      "id": "U06",
+      "old_guarded_prototype": {
+        "verdict": "BOLA",
+        "reason": "비공개 owner 소유 객체를 허용되지 않은 reader도 조회함",
+        "action": "historical_verdict"
+      },
+      "latest_typed_projection": {
+        "verdict": "BOLA",
+        "reason": "비공개 owner 소유 객체를 허용되지 않은 reader도 조회함",
+        "action": "historical_verdict"
+      },
+      "passed": true
+    },
+    {
+      "id": "U07",
+      "old_guarded_prototype": {
+        "verdict": "보류",
+        "reason": "policy_allows_but_app_denies",
+        "action": "review_policy"
+      },
+      "latest_typed_projection": {
+        "verdict": "보류",
+        "reason": "policy_allows_but_app_denies",
+        "action": "review_policy"
+      },
+      "passed": true
+    },
+    {
+      "id": "U08",
+      "old_guarded_prototype": {
+        "verdict": "보류",
+        "reason": "policy_allows_but_app_denies",
+        "action": "review_policy"
+      },
+      "latest_typed_projection": {
+        "verdict": "보류",
+        "reason": "policy_allows_but_app_denies",
+        "action": "review_policy"
+      },
+      "passed": true
+    },
+    {
+      "id": "S01",
+      "old_guarded_prototype": {
+        "verdict": "정상",
+        "reason": "공개·공유 정책에서 reader의 조회를 허용함",
+        "action": "historical_verdict"
+      },
+      "latest_typed_projection": {
+        "verdict": "정상",
+        "reason": "공개·공유 정책에서 reader의 조회를 허용함",
+        "action": "historical_verdict"
+      },
+      "passed": true
+    },
+    {
+      "id": "S02",
+      "old_guarded_prototype": {
+        "verdict": "BOLA",
+        "reason": "비공개 owner 소유 객체를 허용되지 않은 reader도 조회함",
+        "action": "historical_verdict"
+      },
+      "latest_typed_projection": {
+        "verdict": "BOLA",
+        "reason": "비공개 owner 소유 객체를 허용되지 않은 reader도 조회함",
+        "action": "historical_verdict"
+      },
+      "passed": true
+    },
+    {
+      "id": "S03",
+      "old_guarded_prototype": {
+        "verdict": "보류",
+        "reason": "context_changed:api_id",
+        "action": "review_policy"
+      },
+      "latest_typed_projection": {
+        "verdict": "정상",
+        "reason": "공개·공유 정책에서 reader의 조회를 허용함",
+        "action": "historical_verdict"
+      },
+      "passed": true
+    },
+    {
+      "id": "S04",
+      "old_guarded_prototype": {
+        "verdict": "보류",
+        "reason": "context_changed:object_id",
+        "action": "review_policy"
+      },
+      "latest_typed_projection": {
+        "verdict": "정상",
+        "reason": "공개·공유 정책에서 reader의 조회를 허용함",
+        "action": "historical_verdict"
+      },
+      "passed": true
+    },
+    {
+      "id": "S05",
+      "old_guarded_prototype": {
+        "verdict": "보류",
+        "reason": "unsupported_or_incomplete_policy",
+        "action": "review_policy"
+      },
+      "latest_typed_projection": {
+        "verdict": "BOLA",
+        "reason": "비공개 owner 소유 객체를 허용되지 않은 reader도 조회함",
+        "action": "historical_verdict"
+      },
+      "passed": true
+    },
+    {
+      "id": "S06",
+      "old_guarded_prototype": {
+        "verdict": "정상",
+        "reason": "공개·공유 정책에서 reader의 조회를 허용함",
+        "action": "historical_verdict"
+      },
+      "latest_typed_projection": {
+        "verdict": "정상",
+        "reason": "공개·공유 정책에서 reader의 조회를 허용함",
+        "action": "historical_verdict"
+      },
+      "passed": true
+    },
+    {
+      "id": "S07",
+      "old_guarded_prototype": {
+        "verdict": "보류",
+        "reason": "login_not_verified",
+        "action": "rescan"
+      },
+      "latest_typed_projection": {
+        "verdict": "정상",
+        "reason": "공개·공유 정책에서 reader의 조회를 허용함",
+        "action": "historical_verdict"
+      },
+      "passed": true
+    },
+    {
+      "id": "S08",
+      "old_guarded_prototype": {
+        "verdict": "보류",
+        "reason": "relevant_exception_unknown_or_unsupported",
+        "action": "review_policy"
+      },
+      "latest_typed_projection": {
+        "verdict": "BOLA",
+        "reason": "비공개 owner 소유 객체를 허용되지 않은 reader도 조회함",
+        "action": "historical_verdict"
+      },
+      "passed": true
+    },
+    {
+      "id": "R01",
+      "old_guarded_prototype": {
+        "verdict": "정상",
+        "reason": "공개·공유 정책에서 reader의 조회를 허용함",
+        "action": "historical_verdict"
+      },
+      "latest_typed_projection": {
+        "verdict": "정상",
+        "reason": "공개·공유 정책에서 reader의 조회를 허용함",
+        "action": "historical_verdict"
+      },
+      "passed": true
+    },
+    {
+      "id": "R02",
+      "old_guarded_prototype": {
+        "verdict": "보류",
+        "reason": "context_changed:mapping",
+        "action": "rescan"
+      },
+      "latest_typed_projection": {
+        "verdict": "BOLA",
+        "reason": "비공개 owner 소유 객체를 허용되지 않은 reader도 조회함",
+        "action": "historical_verdict"
+      },
+      "passed": true
+    },
+    {
+      "id": "R03",
+      "old_guarded_prototype": {
+        "verdict": "보류",
+        "reason": "context_changed:mapping",
+        "action": "rescan"
+      },
+      "latest_typed_projection": {
+        "verdict": "BOLA",
+        "reason": "비공개 owner 소유 객체를 허용되지 않은 reader도 조회함",
+        "action": "historical_verdict"
+      },
+      "passed": true
+    },
+    {
+      "id": "R04",
+      "old_guarded_prototype": {
+        "verdict": "보류",
+        "reason": "context_changed:principals",
+        "action": "rescan"
+      },
+      "latest_typed_projection": {
+        "verdict": "BOLA",
+        "reason": "비공개 owner 소유 객체를 허용되지 않은 reader도 조회함",
+        "action": "historical_verdict"
+      },
+      "passed": true
+    },
+    {
+      "id": "R05",
+      "old_guarded_prototype": {
+        "verdict": "보류",
+        "reason": "context_changed:roles",
+        "action": "rescan"
+      },
+      "latest_typed_projection": {
+        "verdict": "BOLA",
+        "reason": "비공개 owner 소유 객체를 허용되지 않은 reader도 조회함",
+        "action": "historical_verdict"
+      },
+      "passed": true
+    },
+    {
+      "id": "R06",
+      "old_guarded_prototype": {
+        "verdict": "보류",
+        "reason": "context_changed:target_revision",
+        "action": "rescan"
+      },
+      "latest_typed_projection": {
+        "verdict": "BOLA",
+        "reason": "비공개 owner 소유 객체를 허용되지 않은 reader도 조회함",
+        "action": "historical_verdict"
+      },
+      "passed": true
+    },
+    {
+      "id": "R07",
+      "old_guarded_prototype": {
+        "verdict": "보류",
+        "reason": "context_changed:target",
+        "action": "rescan"
+      },
+      "latest_typed_projection": {
+        "verdict": "BOLA",
+        "reason": "비공개 owner 소유 객체를 허용되지 않은 reader도 조회함",
+        "action": "historical_verdict"
+      },
+      "passed": true
+    },
+    {
+      "id": "R08",
+      "old_guarded_prototype": {
+        "verdict": "보류",
+        "reason": "unsupported_evidence_version",
+        "action": "rescan"
+      },
+      "latest_typed_projection": {
+        "verdict": "보류",
+        "reason": "객체의 소유·공개·공유 정책이 확인되지 않음",
+        "action": "review_policy"
+      },
+      "passed": true
+    },
+    {
+      "id": "R09",
+      "old_guarded_prototype": {
+        "verdict": "보류",
+        "reason": "missing_context:principals",
+        "action": "rescan"
+      },
+      "latest_typed_projection": {
+        "verdict": "보류",
+        "reason": "객체의 소유·공개·공유 정책이 확인되지 않음",
+        "action": "review_policy"
+      },
+      "passed": true
+    },
+    {
+      "id": "R10",
+      "old_guarded_prototype": {
+        "verdict": "보류",
+        "reason": "context_changed:extractor_version",
+        "action": "rescan"
+      },
+      "latest_typed_projection": {
+        "verdict": "BOLA",
+        "reason": "비공개 owner 소유 객체를 허용되지 않은 reader도 조회함",
+        "action": "historical_verdict"
+      },
+      "passed": true
+    },
+    {
+      "id": "R11",
+      "old_guarded_prototype": {
+        "verdict": "보류",
+        "reason": "객체의 소유·공개·공유 정책이 확인되지 않음",
+        "action": "review_policy"
+      },
+      "latest_typed_projection": {
+        "verdict": "보류",
+        "reason": "객체의 소유·공개·공유 정책이 확인되지 않음",
+        "action": "review_policy"
+      },
+      "passed": true
+    },
+    {
+      "id": "R12",
+      "old_guarded_prototype": {
+        "verdict": "BOLA",
+        "reason": "비공개 owner 소유 객체를 허용되지 않은 reader도 조회함",
+        "action": "historical_verdict"
+      },
+      "latest_typed_projection": {
+        "verdict": "BOLA",
+        "reason": "비공개 owner 소유 객체를 허용되지 않은 reader도 조회함",
+        "action": "historical_verdict"
+      },
+      "passed": true
+    },
+    {
+      "id": "R13",
+      "old_guarded_prototype": {
+        "verdict": "보류",
+        "reason": "evidence_changed",
+        "action": "rescan"
+      },
+      "latest_typed_projection": {
+        "verdict": "정상",
+        "reason": "공개·공유 정책에서 reader의 조회를 허용함",
+        "action": "historical_verdict"
+      },
+      "passed": true
+    },
+    {
+      "id": "R14",
+      "old_guarded_prototype": {
+        "verdict": "BOLA",
+        "reason": "비공개 owner 소유 객체를 허용되지 않은 reader도 조회함",
+        "action": "historical_verdict"
+      },
+      "latest_typed_projection": {
+        "verdict": "BOLA",
+        "reason": "비공개 owner 소유 객체를 허용되지 않은 reader도 조회함",
+        "action": "historical_verdict"
+      },
+      "passed": true
+    }
+  ],
+  "product_reuse_cases": [
+    {
+      "id": "exact_historical",
+      "expected_compatible": true,
+      "result": {
+        "compatible": true,
+        "verdict": null,
+        "action": "reinterpret_historical",
+        "reasons": [],
+        "temporal_scope": "historical",
+        "observed_at": [
+          "2026-11-13T05:00:00+00:00",
+          "2026-11-13T05:00:00+00:00"
+        ]
+      },
+      "passed": true
+    },
+    {
+      "id": "policy_only_change",
+      "expected_compatible": true,
+      "result": {
+        "compatible": true,
+        "verdict": null,
+        "action": "reinterpret_historical",
+        "reasons": [],
+        "temporal_scope": "historical",
+        "observed_at": [
+          "2026-11-13T05:00:00+00:00",
+          "2026-11-13T05:00:00+00:00"
+        ]
+      },
+      "passed": true
+    },
+    {
+      "id": "typed_boolean_False",
+      "expected_compatible": true,
+      "result": {
+        "compatible": true,
+        "verdict": null,
+        "action": "reinterpret_historical",
+        "reasons": [],
+        "temporal_scope": "historical",
+        "observed_at": [
+          "2026-11-13T05:00:00+00:00",
+          "2026-11-13T05:00:00+00:00"
+        ]
+      },
+      "passed": true
+    },
+    {
+      "id": "wrong_type_boolean_False",
+      "expected_compatible": false,
+      "result": {
+        "compatible": false,
+        "verdict": "보류",
+        "action": "additional_evidence_or_approved_rescan",
+        "reasons": [
+          "required_type_mismatch"
+        ],
+        "temporal_scope": "historical",
+        "observed_at": []
+      },
+      "passed": true
+    },
+    {
+      "id": "typed_boolean_True",
+      "expected_compatible": true,
+      "result": {
+        "compatible": true,
+        "verdict": null,
+        "action": "reinterpret_historical",
+        "reasons": [],
+        "temporal_scope": "historical",
+        "observed_at": [
+          "2026-11-13T05:00:00+00:00",
+          "2026-11-13T05:00:00+00:00"
+        ]
+      },
+      "passed": true
+    },
+    {
+      "id": "wrong_type_boolean_True",
+      "expected_compatible": false,
+      "result": {
+        "compatible": false,
+        "verdict": "보류",
+        "action": "additional_evidence_or_approved_rescan",
+        "reasons": [
+          "required_type_mismatch"
+        ],
+        "temporal_scope": "historical",
+        "observed_at": []
+      },
+      "passed": true
+    },
+    {
+      "id": "typed_null_None",
+      "expected_compatible": true,
+      "result": {
+        "compatible": true,
+        "verdict": null,
+        "action": "reinterpret_historical",
+        "reasons": [],
+        "temporal_scope": "historical",
+        "observed_at": [
+          "2026-11-13T05:00:00+00:00",
+          "2026-11-13T05:00:00+00:00"
+        ]
+      },
+      "passed": true
+    },
+    {
+      "id": "wrong_type_null_None",
+      "expected_compatible": false,
+      "result": {
+        "compatible": false,
+        "verdict": "보류",
+        "action": "additional_evidence_or_approved_rescan",
+        "reasons": [
+          "required_type_mismatch"
+        ],
+        "temporal_scope": "historical",
+        "observed_at": []
+      },
+      "passed": true
+    },
+    {
+      "id": "typed_integer_1",
+      "expected_compatible": true,
+      "result": {
+        "compatible": true,
+        "verdict": null,
+        "action": "reinterpret_historical",
+        "reasons": [],
+        "temporal_scope": "historical",
+        "observed_at": [
+          "2026-11-13T05:00:00+00:00",
+          "2026-11-13T05:00:00+00:00"
+        ]
+      },
+      "passed": true
+    },
+    {
+      "id": "wrong_type_integer_1",
+      "expected_compatible": false,
+      "result": {
+        "compatible": false,
+        "verdict": "보류",
+        "action": "additional_evidence_or_approved_rescan",
+        "reasons": [
+          "required_type_mismatch"
+        ],
+        "temporal_scope": "historical",
+        "observed_at": []
+      },
+      "passed": true
+    },
+    {
+      "id": "typed_number_1.0",
+      "expected_compatible": true,
+      "result": {
+        "compatible": true,
+        "verdict": null,
+        "action": "reinterpret_historical",
+        "reasons": [],
+        "temporal_scope": "historical",
+        "observed_at": [
+          "2026-11-13T05:00:00+00:00",
+          "2026-11-13T05:00:00+00:00"
+        ]
+      },
+      "passed": true
+    },
+    {
+      "id": "wrong_type_number_1.0",
+      "expected_compatible": false,
+      "result": {
+        "compatible": false,
+        "verdict": "보류",
+        "action": "additional_evidence_or_approved_rescan",
+        "reasons": [
+          "required_type_mismatch"
+        ],
+        "temporal_scope": "historical",
+        "observed_at": []
+      },
+      "passed": true
+    },
+    {
+      "id": "reader_status_403",
+      "expected_compatible": true,
+      "result": {
+        "compatible": true,
+        "verdict": null,
+        "action": "reinterpret_historical",
+        "reasons": [],
+        "temporal_scope": "historical",
+        "observed_at": [
+          "2026-11-13T05:00:00+00:00",
+          "2026-11-13T05:00:00+00:00"
+        ]
+      },
+      "passed": true
+    },
+    {
+      "id": "reader_status_404",
+      "expected_compatible": true,
+      "result": {
+        "compatible": true,
+        "verdict": null,
+        "action": "reinterpret_historical",
+        "reasons": [],
+        "temporal_scope": "historical",
+        "observed_at": [
+          "2026-11-13T05:00:00+00:00",
+          "2026-11-13T05:00:00+00:00"
+        ]
+      },
+      "passed": true
+    },
+    {
+      "id": "reader_status_401",
+      "expected_compatible": false,
+      "result": {
+        "compatible": false,
+        "verdict": "보류",
+        "action": "additional_evidence_or_approved_rescan",
+        "reasons": [
+          "insufficient_response_status"
+        ],
+        "temporal_scope": "historical",
+        "observed_at": []
+      },
+      "passed": true
+    },
+    {
+      "id": "reader_status_500",
+      "expected_compatible": false,
+      "result": {
+        "compatible": false,
+        "verdict": "보류",
+        "action": "additional_evidence_or_approved_rescan",
+        "reasons": [
+          "insufficient_response_status"
+        ],
+        "temporal_scope": "historical",
+        "observed_at": []
+      },
+      "passed": true
+    },
+    {
+      "id": "mapping_items",
+      "expected_compatible": false,
+      "result": {
+        "compatible": false,
+        "verdict": "보류",
+        "action": "additional_evidence_or_approved_rescan",
+        "reasons": [
+          "context_mismatch"
+        ],
+        "temporal_scope": "historical",
+        "observed_at": []
+      },
+      "passed": true
+    },
+    {
+      "id": "mapping_id",
+      "expected_compatible": false,
+      "result": {
+        "compatible": false,
+        "verdict": "보류",
+        "action": "additional_evidence_or_approved_rescan",
+        "reasons": [
+          "context_mismatch"
+        ],
+        "temporal_scope": "historical",
+        "observed_at": []
+      },
+      "passed": true
+    },
+    {
+      "id": "mapping_owner",
+      "expected_compatible": false,
+      "result": {
+        "compatible": false,
+        "verdict": "보류",
+        "action": "additional_evidence_or_approved_rescan",
+        "reasons": [
+          "context_mismatch"
+        ],
+        "temporal_scope": "historical",
+        "observed_at": []
+      },
+      "passed": true
+    },
+    {
+      "id": "mapping_visibility",
+      "expected_compatible": false,
+      "result": {
+        "compatible": false,
+        "verdict": "보류",
+        "action": "additional_evidence_or_approved_rescan",
+        "reasons": [
+          "context_mismatch"
+        ],
+        "temporal_scope": "historical",
+        "observed_at": []
+      },
+      "passed": true
+    },
+    {
+      "id": "changed_principal",
+      "expected_compatible": false,
+      "result": {
+        "compatible": false,
+        "verdict": "보류",
+        "action": "additional_evidence_or_approved_rescan",
+        "reasons": [
+          "context_mismatch"
+        ],
+        "temporal_scope": "historical",
+        "observed_at": []
+      },
+      "passed": true
+    },
+    {
+      "id": "changed_role",
+      "expected_compatible": false,
+      "result": {
+        "compatible": false,
+        "verdict": "보류",
+        "action": "additional_evidence_or_approved_rescan",
+        "reasons": [
+          "context_mismatch"
+        ],
+        "temporal_scope": "historical",
+        "observed_at": []
+      },
+      "passed": true
+    },
+    {
+      "id": "changed_api_id",
+      "expected_compatible": false,
+      "result": {
+        "compatible": false,
+        "verdict": "보류",
+        "action": "additional_evidence_or_approved_rescan",
+        "reasons": [
+          "context_mismatch"
+        ],
+        "temporal_scope": "historical",
+        "observed_at": []
+      },
+      "passed": true
+    },
+    {
+      "id": "changed_query",
+      "expected_compatible": false,
+      "result": {
+        "compatible": false,
+        "verdict": "보류",
+        "action": "additional_evidence_or_approved_rescan",
+        "reasons": [
+          "missing_or_unsupported_context"
+        ],
+        "temporal_scope": "historical",
+        "observed_at": []
+      },
+      "passed": true
+    },
+    {
+      "id": "verified_identity_required",
+      "expected_compatible": false,
+      "result": {
+        "compatible": false,
+        "verdict": "보류",
+        "action": "additional_evidence_or_approved_rescan",
+        "reasons": [
+          "identity_not_verified"
+        ],
+        "temporal_scope": "historical",
+        "observed_at": []
+      },
+      "passed": true
+    },
+    {
+      "id": "current_state_requested",
+      "expected_compatible": false,
+      "result": {
+        "compatible": false,
+        "verdict": "보류",
+        "action": "new_scan_requires_approval",
+        "reasons": [
+          "current_state_requires_new_observation"
+        ],
+        "temporal_scope": "historical",
+        "observed_at": []
+      },
+      "passed": true
+    },
+    {
+      "id": "object_type_changed",
+      "expected_compatible": false,
+      "result": {
+        "compatible": false,
+        "verdict": "보류",
+        "action": "additional_evidence_or_approved_rescan",
+        "reasons": [
+          "finding_scope_mismatch"
+        ],
+        "temporal_scope": "historical",
+        "observed_at": []
+      },
+      "passed": true
+    },
+    {
+      "id": "object_sharing_not_collected",
+      "expected_compatible": false,
+      "result": {
+        "compatible": false,
+        "verdict": "보류",
+        "action": "additional_evidence_or_approved_rescan",
+        "reasons": [
+          "unsupported_required_field"
+        ],
+        "temporal_scope": "historical",
+        "observed_at": []
+      },
+      "passed": true
+    },
+    {
+      "id": "missing_evidence_version",
+      "expected_compatible": false,
+      "result": {
+        "compatible": false,
+        "verdict": "보류",
+        "action": "additional_evidence_or_approved_rescan",
+        "reasons": [
+          "incomplete_or_malformed_evidence"
+        ],
+        "temporal_scope": "historical",
+        "observed_at": []
+      },
+      "passed": true
+    },
+    {
+      "id": "missing_extractor_version",
+      "expected_compatible": false,
+      "result": {
+        "compatible": false,
+        "verdict": "보류",
+        "action": "additional_evidence_or_approved_rescan",
+        "reasons": [
+          "incomplete_or_malformed_evidence"
+        ],
+        "temporal_scope": "historical",
+        "observed_at": []
+      },
+      "passed": true
+    },
+    {
+      "id": "missing_runtime_version",
+      "expected_compatible": false,
+      "result": {
+        "compatible": false,
+        "verdict": "보류",
+        "action": "additional_evidence_or_approved_rescan",
+        "reasons": [
+          "incomplete_or_malformed_evidence"
+        ],
+        "temporal_scope": "historical",
+        "observed_at": []
+      },
+      "passed": true
+    },
+    {
+      "id": "missing_approval",
+      "expected_compatible": false,
+      "result": {
+        "compatible": false,
+        "verdict": "보류",
+        "action": "additional_evidence_or_approved_rescan",
+        "reasons": [
+          "incomplete_or_malformed_evidence"
+        ],
+        "temporal_scope": "historical",
+        "observed_at": []
+      },
+      "passed": true
+    },
+    {
+      "id": "missing_started_at",
+      "expected_compatible": false,
+      "result": {
+        "compatible": false,
+        "verdict": "보류",
+        "action": "additional_evidence_or_approved_rescan",
+        "reasons": [
+          "incomplete_or_malformed_evidence"
+        ],
+        "temporal_scope": "historical",
+        "observed_at": []
+      },
+      "passed": true
+    },
+    {
+      "id": "missing_run_id",
+      "expected_compatible": false,
+      "result": {
+        "compatible": false,
+        "verdict": "보류",
+        "action": "additional_evidence_or_approved_rescan",
+        "reasons": [
+          "incomplete_or_malformed_evidence"
+        ],
+        "temporal_scope": "historical",
+        "observed_at": []
+      },
+      "passed": true
+    },
+    {
+      "id": "legacy_worker_v1",
+      "expected_compatible": false,
+      "result": {
+        "compatible": false,
+        "verdict": "보류",
+        "action": "additional_evidence_or_approved_rescan",
+        "reasons": [
+          "legacy_or_unsupported_evidence_version"
+        ],
+        "temporal_scope": "historical",
+        "observed_at": []
+      },
+      "passed": true
+    },
+    {
+      "id": "extended_owner_facts_reader_access",
+      "expected_compatible": true,
+      "result": {
+        "compatible": true,
+        "verdict": null,
+        "action": "reinterpret_historical",
+        "reasons": [],
+        "temporal_scope": "historical",
+        "observed_at": [
+          "2026-11-13T05:00:00+00:00",
+          "2026-11-13T05:00:00+00:00"
+        ]
+      },
+      "passed": true
+    },
+    {
+      "id": "reader_visibility_explicitly_required",
+      "expected_compatible": false,
+      "result": {
+        "compatible": false,
+        "verdict": "보류",
+        "action": "additional_evidence_or_approved_rescan",
+        "reasons": [
+          "required_value_unavailable"
+        ],
+        "temporal_scope": "historical",
+        "observed_at": []
+      },
+      "passed": true
+    },
+    {
+      "id": "shared_list_empty",
+      "expected_compatible": true,
+      "result": {
+        "compatible": true,
+        "verdict": null,
+        "action": "reinterpret_historical",
+        "reasons": [],
+        "temporal_scope": "historical",
+        "observed_at": [
+          "2026-11-13T05:00:00+00:00",
+          "2026-11-13T05:00:00+00:00"
+        ]
+      },
+      "passed": true
+    },
+    {
+      "id": "shared_list_null",
+      "expected_compatible": false,
+      "result": {
+        "compatible": false,
+        "verdict": "보류",
+        "action": "additional_evidence_or_approved_rescan",
+        "reasons": [
+          "required_type_mismatch"
+        ],
+        "temporal_scope": "historical",
+        "observed_at": []
+      },
+      "passed": true
+    },
+    {
+      "id": "shared_list_object",
+      "expected_compatible": false,
+      "result": {
+        "compatible": false,
+        "verdict": "보류",
+        "action": "additional_evidence_or_approved_rescan",
+        "reasons": [
+          "required_value_unavailable"
+        ],
+        "temporal_scope": "historical",
+        "observed_at": []
+      },
+      "passed": true
+    },
+    {
+      "id": "shared_list_nested",
+      "expected_compatible": false,
+      "result": {
+        "compatible": false,
+        "verdict": "보류",
+        "action": "additional_evidence_or_approved_rescan",
+        "reasons": [
+          "required_value_unavailable"
+        ],
+        "temporal_scope": "historical",
+        "observed_at": []
+      },
+      "passed": true
+    },
+    {
+      "id": "shared_list_over_limit",
+      "expected_compatible": false,
+      "result": {
+        "compatible": false,
+        "verdict": "보류",
+        "action": "additional_evidence_or_approved_rescan",
+        "reasons": [
+          "required_value_unavailable"
+        ],
+        "temporal_scope": "historical",
+        "observed_at": []
+      },
+      "passed": true
+    },
+    {
+      "id": "extended_missing_writer_sharedWith",
+      "expected_compatible": false,
+      "result": {
+        "compatible": false,
+        "verdict": "보류",
+        "action": "additional_evidence_or_approved_rescan",
+        "reasons": [
+          "required_value_unavailable"
+        ],
+        "temporal_scope": "historical",
+        "observed_at": []
+      },
+      "passed": true
+    },
+    {
+      "id": "extended_missing_writer_tenantId",
+      "expected_compatible": false,
+      "result": {
+        "compatible": false,
+        "verdict": "보류",
+        "action": "additional_evidence_or_approved_rescan",
+        "reasons": [
+          "required_value_unavailable"
+        ],
+        "temporal_scope": "historical",
+        "observed_at": []
+      },
+      "passed": true
+    },
+    {
+      "id": "extended_missing_reader_content",
+      "expected_compatible": false,
+      "result": {
+        "compatible": false,
+        "verdict": "보류",
+        "action": "additional_evidence_or_approved_rescan",
+        "reasons": [
+          "required_value_unavailable"
+        ],
+        "temporal_scope": "historical",
+        "observed_at": []
+      },
+      "passed": true
+    },
+    {
+      "id": "extended_status_403",
+      "expected_compatible": true,
+      "result": {
+        "compatible": true,
+        "verdict": null,
+        "action": "reinterpret_historical",
+        "reasons": [],
+        "temporal_scope": "historical",
+        "observed_at": [
+          "2026-11-13T05:00:00+00:00",
+          "2026-11-13T05:00:00+00:00"
+        ]
+      },
+      "passed": true
+    },
+    {
+      "id": "extended_status_404",
+      "expected_compatible": true,
+      "result": {
+        "compatible": true,
+        "verdict": null,
+        "action": "reinterpret_historical",
+        "reasons": [],
+        "temporal_scope": "historical",
+        "observed_at": [
+          "2026-11-13T05:00:00+00:00",
+          "2026-11-13T05:00:00+00:00"
+        ]
+      },
+      "passed": true
+    },
+    {
+      "id": "extended_status_401",
+      "expected_compatible": false,
+      "result": {
+        "compatible": false,
+        "verdict": "보류",
+        "action": "additional_evidence_or_approved_rescan",
+        "reasons": [
+          "insufficient_response_status"
+        ],
+        "temporal_scope": "historical",
+        "observed_at": []
+      },
+      "passed": true
+    },
+    {
+      "id": "extended_changed_fact_pointer",
+      "expected_compatible": false,
+      "result": {
+        "compatible": false,
+        "verdict": "보류",
+        "action": "additional_evidence_or_approved_rescan",
+        "reasons": [
+          "context_mismatch"
+        ],
+        "temporal_scope": "historical",
+        "observed_at": []
+      },
+      "passed": true
+    },
+    {
+      "id": "extended_changed_representation",
+      "expected_compatible": false,
+      "result": {
+        "compatible": false,
+        "verdict": "보류",
+        "action": "additional_evidence_or_approved_rescan",
+        "reasons": [
+          "context_mismatch"
+        ],
+        "temporal_scope": "historical",
+        "observed_at": []
+      },
+      "passed": true
+    },
+    {
+      "id": "extended_changed_account_tenant",
+      "expected_compatible": false,
+      "result": {
+        "compatible": false,
+        "verdict": "보류",
+        "action": "additional_evidence_or_approved_rescan",
+        "reasons": [
+          "context_mismatch"
+        ],
+        "temporal_scope": "historical",
+        "observed_at": []
+      },
+      "passed": true
+    },
+    {
+      "id": "extended_changed_assertion_ref",
+      "expected_compatible": false,
+      "result": {
+        "compatible": false,
+        "verdict": "보류",
+        "action": "additional_evidence_or_approved_rescan",
+        "reasons": [
+          "context_mismatch"
+        ],
+        "temporal_scope": "historical",
+        "observed_at": []
+      },
+      "passed": true
+    },
+    {
+      "id": "account_groups_not_recorded",
+      "expected_compatible": false,
+      "result": {
+        "compatible": false,
+        "verdict": "보류",
+        "action": "additional_evidence_or_approved_rescan",
+        "reasons": [
+          "account_attribute_not_recorded"
+        ],
+        "temporal_scope": "historical",
+        "observed_at": []
+      },
+      "passed": true
+    },
+    {
+      "id": "extended_identity_not_verified",
+      "expected_compatible": false,
+      "result": {
+        "compatible": false,
+        "verdict": "보류",
+        "action": "additional_evidence_or_approved_rescan",
+        "reasons": [
+          "identity_not_verified"
+        ],
+        "temporal_scope": "historical",
+        "observed_at": []
+      },
+      "passed": true
+    },
+    {
+      "id": "stored_v2_still_reusable",
+      "expected_compatible": true,
+      "result": {
+        "compatible": true,
+        "verdict": null,
+        "action": "reinterpret_historical",
+        "reasons": [],
+        "temporal_scope": "historical",
+        "observed_at": [
+          "2026-11-13T05:00:00+00:00",
+          "2026-11-13T05:00:00+00:00"
+        ]
+      },
+      "passed": true
+    },
+    {
+      "id": "stored_v2_new_facts_uncollected",
+      "expected_compatible": false,
+      "result": {
+        "compatible": false,
+        "verdict": "보류",
+        "action": "additional_evidence_or_approved_rescan",
+        "reasons": [
+          "extended_field_not_collected"
+        ],
+        "temporal_scope": "historical",
+        "observed_at": []
+      },
+      "passed": true
+    }
+  ],
+  "old_collision_followups": [
+    {
+      "id": "E01",
+      "check": "string_visibility_preserved",
+      "passed": true
+    },
+    {
+      "id": "E02",
+      "check": "boolean_visibility_preserved",
+      "passed": true
+    },
+    {
+      "id": "E03",
+      "check": "sharing_list_not_collected_hold",
+      "passed": true
+    },
+    {
+      "id": "E04",
+      "check": "new_owner_mapping_hold",
+      "passed": true
+    },
+    {
+      "id": "E05",
+      "check": "new_visibility_mapping_hold",
+      "passed": true
+    },
+    {
+      "id": "E06",
+      "check": "changed_principal_hold",
+      "passed": true
+    }
+  ],
+  "parser_checks": [
+    {
+      "id": "visibility_mapping",
+      "accepted": true,
+      "passed": true
+    },
+    {
+      "id": "unknown_policy_exception",
+      "accepted": false,
+      "passed": true
+    },
+    {
+      "id": "config_v2",
+      "accepted": false,
+      "passed": true
+    }
+  ],
+  "legacy_consumer": {
+    "v1_accepted": true,
+    "current_rejected_by_v1_decoder": true,
+    "legacy_display_visibility_state": "legacy_uncollected"
+  },
+  "evidence_version": 3,
+  "passed": true,
+  "external_fixture_matches": true
+}
