@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "name": "research_url_signature_candidate_v1",
+  "source_discovery": "FUR-API test.csv raw request_url payload inspection (status-independent)",
+  "feature": "url_signature_candidate",
+  "condition": "equals true",
+  "unit": "request",
+  "description": "요청 경로+쿼리(최대 4회 percent-decoding)에 알려진 공격 토큰(.., <script, UNION SELECT, OR 1=1류, etc/passwd, javascript:, log4j JNDI)이 하나라도 있으면 발화. 상태코드와 무관하게 평가 — #168 리뷰에서 200으로 성공하는 공격은 API2/API9류가 못 잡는다는 점에 대한 대응 후보",
+  "label_target": "FUR-API/ATRDF request original_label == anomaly (any attack type)",
+  "evaluation_results": {
+    "fur_train_plus_test": {"tp": 64, "fn": 146, "fp": 0, "tn": 20961, "precision": 1.0, "recall": 0.305,
+                            "note": "21,171행 전체, 오탐 0"},
+    "atrdf1_train_discovery": {"tp": 358, "fn": 1906, "fp": 0, "tn": 2018, "precision": 1.0, "recall": 0.158,
+                               "note": "다른 생성기(ATRDF)에서도 오탐 0 — train 내부에서는 두 서로 다른 생성기 모두 FP 없음",
+                               "by_attack_type_catch_rate": {"Directory Traversal": 1.0, "RCE": 0.33, "Cookie Injection": 0.0,
+                                                             "LOG4J": 0.0, "Log Forging": 0.0, "SQL Injection": 0.0}},
+    "atrdf1_val_same_generator": {"unlabelled_alerts": 66, "unlabelled_no_alerts": 689,
+                                  "note": "Attack_Tag 필드가 val 전체에 없어 TP/FP 계산 불가, 경고 수만 기록"}
+  },
+  "status": "NOT ADOPTED — 독립 정답 부재로 채택 보류 (train 쌍에서 FP=0은 고무적이나 외부 검증 아님)",
+  "limitations": [
+    "FUR/ATRDF 두 서로 다른 생성기 train에서 공격별 FP=0이지만, 둘 다 같은 생성기의 '발견용(train)' 자료이고 독립 검증(블라인드 val/다른 출처)에서 FP=0을 확인하지 못했다",
+    "ATRDF val은 Attack_Tag 자체가 없어 여기서도 TP/FP 계산 불가 — path_dotdot_candidate와 같은 한계",
+    "SQL Injection/Cookie Injection/LOG4J/Log Forging은 recall 0% — 이 공격들의 페이로드가 URL이 아니라 쿠키·헤더·본문에 있어서 경로+쿼리만 보는 이 신호로는 원천적으로 못 잡는다",
+    "알려진 공격 어휘집(.., <script, UNION SELECT 등) 매칭이라 실제 공격자가 알려진 패턴을 피하는 우회에는 그대로 뚫릴 수 있다 — 일반 WAF 서명 세트가 아니다",
+    "쿼리 문자열까지 검사하므로 일부 정상 요청의 검색어 등 개인정보가 매칭 대상에 들어갈 수 있어 매칭 텍스트 자체는 저장하지 않고 불리언만 남긴다"
+  ]
+}

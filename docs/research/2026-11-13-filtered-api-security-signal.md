@@ -1,5 +1,7 @@
 # 필터링된 API 보안 신호: 요청별 경로 탐색 시도
 
+> **상태 교차 참조(2026-11-13 추가):** 이 `path_traversal_attempt`는 ATRDF train 같은 생성기 내부 완전 일치(270/270, 1270/1270)로만 뒷받침되며 독립 검증 자료가 없다. `docs/research/api-corpus/05-rule-cards.md`의 `research_path_dotdot_candidate_v1`과 **근거 수준이 동일**하고, 그 연구 파이프라인은 같은 이유로 이 신호를 신규 "채택"으로 기록하지 않았다(채택 기준은 그 파이프라인 전용 `rules.frozen.json`이며, 운영 코드를 끄거나 빼지 않았다). 독립 검증 자료가 확보되면 이 문서와 그쪽 규칙 카드를 함께 갱신한다.
+
 ## 범위와 판단
 
 기존 `baseline-rules`는 API·가명 요청자·구간의 **트래픽 집계**를 평가한다. 인증 요청자가 없는 공격 요청을 합치거나 버리지 않도록, 이 변경은 `security_features.py`의 **별도 요청별 평가**를 수집 경계에 연결한다. 지금 켜진 보안 규칙은 `path_traversal_attempt` 한 가지이며 `rules.json` 편집기의 임의 조건으로 이 특징들을 설정하는 기능은 아직 없다. `window_seconds`와 최근 N건 규칙의 의미는 바꾸지 않는다.
