@@ -1,0 +1,288 @@
+"""Actual HTTP target + PostgreSQL lifecycle tests; runtime fixture performs no inference."""
+import json
+import os
+import threading
+import time
+import unittest
+from copy import deepcopy
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from unittest.mock import patch
+
+from psycopg.types.json import Jsonb
+
+from ap_eye.inventory.store import connect
+from ap_eye.tests.test_inventory_store import DSN, database_up
+from ap_eye.tests import test_ops
+from ap_eye.tests.test_configured_scan import configuration
+from ap_eye.evidence import evidence_digest
+
+
+class RuntimeFixture:
+    mode = 'complete'
+    confirmed = True
+    instances = []
+    recovered = []
+
+    def __init__(self, run_id, cancelled, deadline):
+        self.run_id, self.cancelled, self.deadline = run_id, cancelled, deadline
+        self.usage = {'admitted_calls': 3, 'input_tokens': None, 'output_tokens': None, 'accounting_complete': False}
+        self.instances.append(self)
+
+    def prepare(self, config, max_calls, broker):
+        self.broker = broker
+        selections = sorted(broker.required, key=lambda s: s[2] != config.apis[0].objects[0].owner_account)
+        self.selections = [dict(api_key=a, object_id=o, account=c) for a, o, c in selections]
+        self.first = broker.execute(self.selections[0])
+        if self.mode == 'fail':
+            raise RuntimeError('private-upstream-details-never-save')
+        if self.mode == 'complete':
+            for selection in self.selections[1:]:
+                broker.execute(selection)
+        return 'fixture-task'
+
+    def snapshot(self):
+        return {'task_id': 'fixture-task', 'usage': self.usage}
+
+    def close(self):
+        # The gate must already be closed even when native termination cannot be confirmed.
+        self.after_stop = self.broker.execute(self.selections[-1])[0]
+        return self.confirmed
+
+    @classmethod
+    def recover(cls, run_id):
+        cls.recovered.append(run_id)
+        return cls.confirmed
+
+
+@unittest.skipUnless(database_up(), 'isolated PostgreSQL required')
+class ArtexOpsTests(unittest.TestCase):
+    client = test_ops.OpsServerTests.client
+    login = test_ops.OpsServerTests.login
+
+    def setUp(self):
+        test_ops.OpsServerTests.setUp(self)
+        RuntimeFixture.mode, RuntimeFixture.confirmed = 'complete', True
+        RuntimeFixture.instances, RuntimeFixture.recovered = [], []
+        self.app.state.artex_runs.runtime_factory = RuntimeFixture
+        self.calls = []
+        calls = self.calls
+        class Target(BaseHTTPRequestHandler):
+            def do_GET(self):
+                calls.append(self.path)
+                raw = json.dumps({'data': {'id': 9, 'creatorId': '42', 'visibility': 'PRIVATE',
+                                         'content': 'private-response-content'}}).encode()
+                self.send_response(200)
+                self.send_header('Content-Length', str(len(raw)))
+                self.end_headers()
+                self.wfile.write(raw)
+            def log_message(self, *_):
+                pass
+        self.server = ThreadingHTTPServer(('127.0.0.1', 0), Target)
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
+        self.config = configuration()
+        self.config['base_url'] = f'http://127.0.0.1:{self.server.server_port}'
+        self.config['target_revision'] = 'fixture-revision'
+        self.config['accounts'][0]['auth']['env'] = 'AP_EYE_TARGET_WRITER'
+        self.config['accounts'][1]['auth']['env'] = 'AP_EYE_TARGET_READER'
+        self.config['apis'][0]['response']['visibility'] = '/visibility'
+        self.config['apis'][0]['query'] = {'token': 'protected-query-fixture'}
+        self.environment = patch.dict(os.environ, {'AP_EYE_TARGET_WRITER': 'owner-fixture-token',
+                                      'AP_EYE_TARGET_READER': 'reader-fixture-token'})
+        self.environment.start()
+        self.admin = self.login('root')
+
+    def tearDown(self):
+        self.app.state.artex_runs.close()
+        self.app.state.clear_query_plans()
+        self.environment.stop()
+        self.server.shutdown()
+        self.server.server_close()
+        self.thread.join()
+
+    def start(self):
+        preview = self.admin.post('/api/scans/preview', json={'config': self.config, 'engine': 'artex', 'max_llm_calls': 7})
+        self.assertEqual(preview.status_code, 200, preview.text)
+        self.assertEqual(self.calls, [])
+        body = {'plan_id': preview.json()['plan_id'], 'approved': True}
+        response = self.admin.post('/api/scans/run', json=body)
+        self.assertEqual(response.status_code, 202, response.text)
+        self.assertEqual(self.admin.post('/api/scans/run', json=body).status_code, 409)
+        return response.json()['id']
+
+    def wait(self, run_id, terminal=True):
+        deadline = time.monotonic() + 6
+        while time.monotonic() < deadline:
+            value = self.admin.get('/api/scans/' + run_id).json()
+            if value['payload'].get('termination_checked_at') if terminal else value['payload'].get('result', {}).get('requests_sent', 0) > 0:
+                return value
+            time.sleep(.02)
+        self.fail('Run did not reach expected state')
+
+    def test_actual_gets_immutable_references_and_history(self):
+        run_id = self.start()
+        value = self.wait(run_id)
+        payload = value['payload']
+        self.assertEqual(payload['status'], 'completed')
+        self.assertTrue(payload['termination_confirmed'])
+        self.assertEqual(len(self.calls), 2)
+        self.assertTrue(all('token=protected-query-fixture' in p for p in self.calls))
+        self.assertEqual(payload['result']['execution']['evidence_version'], 3)
+        self.assertEqual(payload['result']['execution']['scanner'], 'artex')
+        self.assertEqual(payload['result']['findings'][0]['verdict'], 'BOLA')
+        self.assertEqual(RuntimeFixture.instances[0].after_stop, 409)
+        self.assertEqual(payload['result']['evidence_digest'], evidence_digest(payload['result']))
+        self.assertEqual(len(value['judgments']), 1)
+        with connect(DSN) as conn:
+            raw = json.dumps([r['payload'] for r in conn.execute('SELECT payload FROM ops_records')])
+        for secret in ('protected-query-fixture', 'owner-fixture-token', 'reader-fixture-token', 'private-response-content'):
+            self.assertNotIn(secret, raw)
+        self.assertEqual(self.login('view').get('/api/scans/' + run_id).status_code, 200)
+        self.admin.get('/api/operations')
+        self.assertEqual(len(self.calls), 2)
+
+    def test_cancel_partial_idempotent_and_role_checked(self):
+        RuntimeFixture.mode = 'partial'
+        run_id = self.start()
+        self.wait(run_id, terminal=False)
+        for username in ('view', 'ana'):
+            self.assertEqual(self.login(username).post(f'/api/scans/{run_id}/cancel', json={}).status_code, 403)
+        for _ in range(2):
+            self.assertEqual(self.admin.post(f'/api/scans/{run_id}/cancel', json={}).status_code, 200)
+        value = self.wait(run_id)['payload']
+        self.assertEqual(value['status'], 'cancelled')
+        self.assertEqual(len(self.calls), 1)
+        self.assertEqual(len(value['result']['findings'][0]['evidence']), 1)
+        self.assertEqual(value['result']['findings'][0]['verdict'], '보류')
+        self.assertIsNotNone(value['cancel_requested_at'])
+        self.assertIsNone(value['usage']['output_tokens'])
+
+    def test_deadline_keeps_partial_evidence(self):
+        RuntimeFixture.mode = 'partial'
+        self.config['max_duration_seconds'] = 1
+        run_id = self.start()
+        self.assertEqual(self.wait(run_id)['payload']['status'], 'timed_out')
+        self.assertEqual(len(self.calls), 1)
+
+    def test_service_shutdown_is_not_attributed_to_operator(self):
+        RuntimeFixture.mode = 'partial'
+        run_id = self.start()
+        self.wait(run_id, terminal=False)
+        self.app.state.artex_runs.close()
+        payload = self.wait(run_id)['payload']
+        self.assertEqual(payload['status'], 'interrupted')
+        self.assertEqual(payload['stop_reason'], 'service_shutdown')
+        self.assertIsNone(payload['cancel_requested_at'])
+        self.assertEqual(len(self.calls), 1)
+
+    def test_runtime_failure_keeps_observed_evidence_and_sanitizes_error(self):
+        RuntimeFixture.mode = 'fail'
+        value = self.wait(self.start())
+        self.assertEqual(value['payload']['status'], 'failed')
+        self.assertEqual(len(value['payload']['result']['findings'][0]['evidence']), 1)
+        self.assertNotIn('private-upstream-details', json.dumps(value))
+
+    def test_unconfirmed_termination_blocks_new_run_and_recovery_preserves_budget(self):
+        RuntimeFixture.confirmed = False
+        run_id = self.start()
+        value = self.wait(run_id)['payload']
+        self.assertEqual(value['status'], 'termination_unconfirmed')
+        plan = self.admin.post('/api/scans/preview', json={'config': self.config, 'engine': 'artex'}).json()
+        self.assertEqual(self.admin.post('/api/scans/run', json={'plan_id': plan['plan_id'], 'approved': True}).status_code, 409)
+        RuntimeFixture.confirmed = True
+        self.app.state.artex_runs.recover()
+        recovered = self.admin.get('/api/scans/' + run_id).json()['payload']
+        self.assertEqual(recovered['status'], 'interrupted')
+        self.assertEqual(recovered['usage'], value['usage'])
+        self.assertEqual(recovered['result'], value['result'])
+        self.assertEqual(len(self.calls), 2)
+
+    def test_rejudgment_appends_hold_without_target_requests_or_identity_promotion(self):
+        self.config['apis'][0]['query'] = {}
+        run_id = self.start()
+        original = self.wait(run_id)
+        body = {'historical_config': self.config, 'policy_id': 'fixture', 'policy_version': 1,
+                'source_ref': 'operator:fixture', 'adopt': False}
+        self.assertEqual(self.admin.post(f'/api/scans/{run_id}/judgments', json=body).status_code, 400)
+        body['adopt'] = True
+        response = self.admin.post(f'/api/scans/{run_id}/judgments', json=body)
+        self.assertEqual(response.status_code, 200, response.text)
+        findings = response.json()['payload']['findings']
+        self.assertEqual(findings[0]['verdict'], '보류')
+        self.assertEqual(findings[0]['reuse']['reasons'], ['identity_not_verified'])
+        after = self.admin.get('/api/scans/' + run_id).json()
+        self.assertEqual(len(after['judgments']), 2)
+        self.assertEqual(len(after['policies']), 2)
+        self.assertEqual(after['payload']['result'], original['payload']['result'])
+        self.assertEqual(len(self.calls), 2)
+        body['historical_config'] = deepcopy(self.config)
+        body['source_ref'] = 'changed-source-same-version'
+        self.assertEqual(self.admin.post(f'/api/scans/{run_id}/judgments', json=body).status_code, 409)
+        self.assertEqual(len(self.admin.get('/api/scans/' + run_id).json()['judgments']), 2)
+
+    def test_duplicate_and_unapproved_worker_selections_do_not_add_gets(self):
+        RuntimeFixture.mode = 'partial'
+        run_id = self.start()
+        self.wait(run_id, terminal=False)
+        runtime = RuntimeFixture.instances[0]
+        self.assertEqual(runtime.broker.execute(runtime.selections[0]), runtime.first)
+        self.assertEqual(runtime.broker.execute({**runtime.selections[0], 'account': 'unapproved'})[0], 403)
+        self.assertEqual(runtime.broker.execute({**runtime.selections[0], 'url': 'http://unapproved'})[0], 400)
+        self.assertEqual(len(self.calls), 1)
+        self.admin.post(f'/api/scans/{run_id}/cancel', json={})
+        self.wait(run_id)
+
+    def test_recovery_freezes_last_partial_without_recreating_runtime(self):
+        run_id = self.start()
+        original = self.wait(run_id)['payload']
+        with connect(DSN) as conn:
+            conn.execute("DELETE FROM ops_records WHERE kind IN ('scan_evidence','scan_policy','scan_judgment')")
+            partial = deepcopy(original)
+            for key in ('evidence_ref', 'policy_ref', 'judgment_ref'):
+                partial.pop(key)
+            partial.update(status='running', termination_confirmed=False, termination_checked_at=None)
+            partial['result']['findings'][0]['evidence'].pop()
+            partial['result']['findings'][0].update(verdict='보류', reason='계정 대조 근거 부족')
+            partial['result']['execution']['completed_at'] = None
+            conn.execute('UPDATE ops_records SET payload=%s WHERE id=%s', (Jsonb(partial), run_id))
+        self.app.state.artex_runs.recover()
+        after = self.admin.get('/api/scans/' + run_id).json()
+        self.assertEqual(after['payload']['status'], 'interrupted')
+        self.assertEqual(len(after['judgments']), 1)
+        self.assertEqual(len(RuntimeFixture.instances), 1)
+        self.assertEqual(len(self.calls), 2)
+        self.assertEqual(after['payload']['result']['evidence_digest'], evidence_digest(after['payload']['result']))
+
+    def test_second_service_cannot_recover_another_live_services_runs(self):
+        from ap_eye.ops.artex_runs import RunManager
+        self.app.state.artex_runs.recover()
+        other = RunManager(DSN, runtime_factory=RuntimeFixture)
+        with self.assertRaises(RuntimeError):
+            other.recover()
+        self.assertEqual(RuntimeFixture.recovered, [])
+
+    def test_no_approval_and_wrong_actor_make_no_requests(self):
+        self.assertEqual(self.login('ana').post('/api/scans/preview', json={'config': self.config, 'engine': 'artex'}).status_code, 403)
+        plan = self.admin.post('/api/scans/preview', json={'config': self.config, 'engine': 'artex'}).json()
+        self.assertEqual(self.admin.post('/api/scans/run', json={'plan_id': plan['plan_id'], 'approved': False}).status_code, 400)
+        self.assertEqual(self.calls, [])
+
+
+class ModelLeaseTests(unittest.TestCase):
+    def test_stale_controller_and_deadline_cannot_admit_or_reset_budget(self):
+        import tempfile
+        from pathlib import Path
+        from ap_eye.scanner.artex_model import LeasedBudget
+        with tempfile.TemporaryDirectory() as directory:
+            budget = LeasedBudget(Path(directory) / 'budget.sqlite3')
+            run_id = 'a' * 24
+            budget.arm(run_id, 1)
+            for lease in ({'deadline': 99, 'heartbeat': 100}, {'deadline': 200, 'heartbeat': 89}):
+                with patch('ap_eye.scanner.artex_model.Path.read_text', return_value=json.dumps(lease)), patch('ap_eye.scanner.artex_model.time.time', return_value=100):
+                    self.assertEqual(budget.admit(), (False, 'llm_run_not_active'))
+            with patch('ap_eye.scanner.artex_model.Path.read_text', return_value='{"deadline":200,"heartbeat":100}'), patch('ap_eye.scanner.artex_model.time.time', return_value=100):
+                self.assertTrue(budget.admit()[0])
+                self.assertEqual(budget.admit(), (False, 'llm_call_budget_exceeded'))
+            with self.assertRaises(ValueError):
+                budget.arm(run_id, 1)
+            self.assertEqual(budget.snapshot(run_id)['admitted_calls'], 1)

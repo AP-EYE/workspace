@@ -19,4 +19,7 @@ assert.match(render({ scanner: 'get_adapter', llm_used: 'false' }), /검사 중 
 assert.match(render({ scanner: '<img src=x>', llm_used: null }), /&lt;img/);
 assert.doesNotMatch(render({ scanner: '<img src=x>' }), /<img/);
 assert.match(context.opsScanForm({ role: 'admin' }), /AI를 호출하지 않습니다/);
-console.log('PASS: scan provenance, legacy unknowns, escaping and configured-only form');
+assert.match(context.opsScanForm({role:'admin'}), /ARTEX Worker/);
+assert.match(context.opsScanForm({role:'admin'}), /모델 호출 상한/);
+assert.match(render({scanner:'artex',llm_used:true}), /ARTEX Worker · 검사 중 AI: 사용/);
+console.log('PASS: provenance, legacy unknowns, escaping and ARTEX form');

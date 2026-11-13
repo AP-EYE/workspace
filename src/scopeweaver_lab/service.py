@@ -137,7 +137,8 @@ def worker(settings):
     executable = Path("/runtime/scopeweaver")
     if hashlib.sha256(executable.read_bytes()).hexdigest() != pin["binary_sha256"]:
         raise ValueError("Pinned ScopeWeaver executable is required")
-    links = [start_link(name, frontend=True) for name in CHANNELS]
+    links = [start_link(name, frontend=True) for name in CHANNELS
+             if not (settings.get("ops_artex") and name == "adapter")]
     Path("/work/empty-skills").mkdir()
     Path("/work/config.json").write_text(json.dumps({"skill_dir": "/work/empty-skills"}))
     env = {**os.environ, "ARTEX_PG_DSN": settings["postgres_dsn"],
@@ -239,7 +240,12 @@ def main():
         model_probe()
     elif role == "model-link":
         proxy = None
-        if settings.get("route_model_budget"):
+        if settings.get("ops_artex"):
+            from .bridge import fixed_link
+            from ap_eye.scanner.artex_model import start_proxy
+            proxy = start_proxy()
+            channel = fixed_link("model", 11435, frontend=False, idle_timeout=600)
+        elif settings.get("route_model_budget"):
             from .bridge import fixed_link
             from .model_budget import start_model_proxy
             proxy = start_model_proxy()

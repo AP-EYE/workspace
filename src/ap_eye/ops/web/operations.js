@@ -10,7 +10,7 @@ async function opsPost(url, body) {
 const opsJson = (value) => `<pre class="ops-json">${safe(JSON.stringify(value, null, 2))}</pre>`;
 const opsTime = (record) => record ? kst(record.at) : '미입력';
 const opsState = { open: '미검토', reviewing: '검토 중', resolved: '조치 완료' };
-const opsStatus = { ok: '평가 완료', insufficient_data: '자료 부족', disabled: '알림 기준 없음 · 관측 전용', completed: '검사 완료', failed: '검사 실패', running: '검사 중' };
+const opsStatus = { ok: '평가 완료', insufficient_data: '자료 부족', disabled: '알림 기준 없음 · 관측 전용', completed: '검사 완료', failed: '검사 실패', running: '검사 중', queued: '준비 대기', stopping: '종료 확인 중', cancelled: '취소됨', timed_out: '기한 초과', interrupted: '재시작으로 중단', termination_unconfirmed: '실제 종료 미확인' };
 const opsAnalysisOrigin = { manual_replay: '수동 재생 검증', import_window: '수집 반영 시 평가', auto_window: '자동 수집 평가' };
 
 function trafficChartPanel() {
@@ -166,7 +166,7 @@ function opsBindExplain(explanations, redraw) {
 
 function opsScanExecution(result) {
   const execution = result?.execution;
-  const names = { configured: '설정 기반 두 계정 GET', get_adapter: 'GET 어댑터' };
+  const names = { configured: '설정 기반 두 계정 GET', get_adapter: 'GET 어댑터', artex: 'ARTEX Worker' };
   const scanner = Object.hasOwn(names, execution?.scanner) ? names[execution.scanner] : (execution?.scanner || '미기록');
   const model = execution?.llm_used === true ? '사용' : execution?.llm_used === false ? '사용 안 함' : '미기록';
   return `<p class="hint" data-scan-execution>검사 방식: ${safe(scanner)} · 검사 중 AI: ${model}</p>`;
@@ -192,8 +192,58 @@ function opsResults(rows, kind, user, ruleHistory = [], explanations = {}) {
     const coverage = kind === 'analysis' && result?.status === 'insufficient_data' &&
       (data.origin === 'import_window' || data.origin === 'auto_window')
       ? '<p class="hint">구간 완결성 미확인 · 이상 징후 부재나 정상 판정이 아닌 평가 유보입니다.</p>' : '';
-    return `<article class="inventory-row"><div class="inventory-heading"><strong>${safe(title)}</strong><span>${safe(opsStatus[result?.status || data.status] || '')}</span>${control}<span class="save-status" role="status"></span></div><p class="hint">${safe(kst(row.at))} · ${kind === 'analysis' ? safe(origin) : '실행'}${data.source_name ? ' · 출처 ' + safe(data.source_name) : ''}${data.start ? ' · 구간 ' + safe(kst(data.start)) : ''}${data.revised ? ' · 새 입력으로 재평가됨(조치 상태 재확인 필요)' : ''} · 실행자 ${safe(row.username)}${data.batch_id ? ' · 입력 배치 ' + safe(data.batch_id) : ''}${kind === 'analysis' && data.rules_digest ? ' · 규칙 해시 ' + safe(data.rules_digest) : ''}${kind === 'analysis' && data.rules_revision ? ' · 평가 당시 적용본 ' + safe(data.rules_revision) : ''}</p>${coverage}${execution}<details><summary>근거 보기</summary>${kind === 'scan' && result ? `<p>${safe(result.authorized_scope)} · 실제 GET ${safe(result.requests_sent)}회</p>` : ''}${evidence}</details>${kind === 'analysis' ? opsExplain(row.id, explanations[row.id], user) : ''}</article>`;
+    return `<article class="inventory-row"><div class="inventory-heading"><strong>${safe(title)}</strong><span>${safe(opsStatus[result?.status || data.status] || '')}</span>${control}<span class="save-status" role="status"></span></div><p class="hint">${safe(kst(row.at))} · ${kind === 'analysis' ? safe(origin) : '실행'}${data.source_name ? ' · 출처 ' + safe(data.source_name) : ''}${data.start ? ' · 구간 ' + safe(kst(data.start)) : ''}${data.revised ? ' · 새 입력으로 재평가됨(조치 상태 재확인 필요)' : ''} · 실행자 ${safe(row.username)}${data.batch_id ? ' · 입력 배치 ' + safe(data.batch_id) : ''}${kind === 'analysis' && data.rules_digest ? ' · 규칙 해시 ' + safe(data.rules_digest) : ''}${kind === 'analysis' && data.rules_revision ? ' · 평가 당시 적용본 ' + safe(data.rules_revision) : ''}</p>${coverage}${execution}${kind === 'scan' ? opsScanLifecycle(row, user) : ''}<details><summary>근거 보기</summary>${kind === 'scan' && result ? `<p>${safe(result.authorized_scope)} · 실제 GET ${safe(result.requests_sent)}회</p>` : ''}${evidence}</details>${kind === 'analysis' ? opsExplain(row.id, explanations[row.id], user) : ''}</article>`;
   }).join('');
+}
+
+function opsScanLifecycle(row, user) {
+  const p = row.payload;
+  if (p.engine !== 'artex') return '';
+  const cancel = user.role === 'admin' && !p.termination_confirmed && p.status !== 'termination_unconfirmed'
+    ? `<button type="button" data-scan-cancel="${safe(row.id)}">취소 요청</button>` : '';
+  return `<section data-run-id="${safe(row.id)}"><p>실행 ID <code>${safe(row.id)}</code> · 실제 종료 ${p.termination_confirmed ? '확인' : '미확인'} · 모델 호출 ${safe(p.usage?.admitted_calls ?? '미확인')} / ${safe(p.max_llm_calls)} · 토큰/비용 ${p.usage?.accounting_complete ? '기록됨' : '미확인'}</p><p>${p.cancel_requested_at ? '취소 접수됨 · ' : ''}${p.admission_closed_at ? '추가 대상 요청 차단됨 · ' : ''}${safe(p.stop_reason || '')}</p>${cancel}<button type="button" data-scan-history="${safe(row.id)}">정책·판정 이력 보기</button><div data-scan-history-result="${safe(row.id)}"></div>${user.role === 'admin' && p.evidence_ref ? `<details><summary>과거 근거와 새 객체 정책 대조</summary><p>새 검사를 실행하지 않습니다. 독립적으로 확인한 당시 설정과 객체 정책을 입력하세요. 현재 신원은 운영자 입력으로만 기록되어 있어 새 정책 판정은 보류되며, 정책 소비자·신원 검증 연결이 필요합니다.</p><form data-rejudge="${safe(row.id)}"><label>과거 설정과 새 객체 정책 JSON<textarea name="historical_config" rows="6" required></textarea></label><label>정책 ID<input name="policy_id" pattern="[A-Za-z0-9_-]+" required></label><label>새 정책 버전<input name="policy_version" type="number" min="1" required></label><label>확인 근거 참조<input name="source_ref" required></label><label><input name="adopt" type="checkbox" required> 검사 실행 승인과 별도로 이 객체 정책을 채택합니다</label><button>정책·보류 판정 이력 저장</button><p role="status"></p></form></details>` : ''}</section>`;
+}
+
+function opsBindScanActions(user) {
+  document.querySelectorAll('[data-scan-cancel]').forEach((button) => button.addEventListener('click', async () => {
+    button.disabled = true;
+    try { await opsPost(`/api/scans/${encodeURIComponent(button.dataset.scanCancel)}/cancel`, {}); button.textContent = '취소 접수 · 종료 확인 중'; }
+    catch (error) { button.textContent = error.message; button.disabled = false; }
+  }));
+  document.querySelectorAll('[data-scan-history]').forEach((button) => button.addEventListener('click', async () => {
+    try {
+      const result = await api(`/api/scans/${encodeURIComponent(button.dataset.scanHistory)}`);
+      button.parentElement.querySelector('[data-scan-history-result]').innerHTML = opsJson({evidence_ref: result.payload.evidence_ref, policies: result.policies, judgments: result.judgments});
+    } catch (error) { button.parentElement.querySelector('[data-scan-history-result]').textContent = error.message; }
+  }));
+  document.querySelectorAll('[data-rejudge]').forEach((form) => form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const status = form.querySelector('[role=status]'); const fields = form.elements;
+    try {
+      const result = await opsPost(`/api/scans/${encodeURIComponent(form.dataset.rejudge)}/judgments`, {
+        historical_config: JSON.parse(fields.historical_config.value), policy_id: fields.policy_id.value,
+        policy_version: Number(fields.policy_version.value), source_ref: fields.source_ref.value, adopt: fields.adopt.checked});
+      status.textContent = `정책과 판정 이력 저장됨 · ${result.id} · 원래 검사 근거는 유지됩니다`;
+    } catch (error) { status.textContent = error.message; }
+  }));
+}
+
+function opsWatchScans(user) {
+  clearTimeout(window.opsScanTimer);
+  window.opsScanTimer = setTimeout(async () => {
+    if (location.pathname !== '/scan') return;
+    try {
+      const data = await api('/api/operations');
+      const active = data.scans.some((r) => r.payload.engine === 'artex' && !r.payload.termination_confirmed && r.payload.status !== 'termination_unconfirmed');
+      const area = $('#ops-scan-results');
+      const editing = area?.contains(document.activeElement) && document.activeElement.matches('input,textarea,select');
+      if (area && !editing) {
+        area.innerHTML = opsResults(data.scans, 'scan', user);
+        opsBindScanActions(user); opsBindStates();
+      }
+      if (active || editing) opsWatchScans(user);
+    } catch (_) { opsWatchScans(user); }
+  }, 2000);
 }
 
 function opsBindStates() {
@@ -1024,7 +1074,7 @@ function opsBindReplay(data, editRules, draft = null, activeRules = null) {
 
 function opsScanForm(user) {
   if (user.role !== 'admin') return '<p class="hint">검사 설정 확인·승인·실행은 관리자만 할 수 있습니다.</p>';
-  return `<form id="ops-scan" class="ops-form"><label>검사 대상 설정 JSON<input type="file" accept=".json"><textarea name="config" rows="12" required placeholder="로컬 대상 설정 JSON을 선택하거나 붙여 넣으세요"></textarea></label><p class="hint">인증값은 입력하지 않습니다. 인증 환경변수 이름은 AP_EYE_TARGET_로 시작해야 하며 서버를 켤 때 설정해야 합니다. 로컬 GET 최대 200회·60초만 허용합니다. 계정 신원과 객체 접근 정책은 운영자가 확인해야 합니다. 현재 검사는 두 계정의 GET 응답과 정책을 비교하며 AI를 호출하지 않습니다.</p><button type="submit">허용 범위 미리보기</button><div id="ops-scan-preview"></div><label><input type="checkbox" id="ops-approve"> 표시된 대상·경로·객체·계정·정책·요청 한도를 확인하고 이번 검사를 승인합니다</label><button type="button" id="ops-run-scan" disabled>승인한 읽기 검사 실행</button><p id="ops-scan-status" class="save-status" role="status"></p></form>`;
+  return `<form id="ops-scan" class="ops-form"><label>검사 방식<select name="engine"><option value="configured">설정 기반 GET (기존)</option><option value="artex">ARTEX Worker</option></select></label><label>ARTEX 모델 호출 상한<input name="max_llm_calls" type="number" min="1" max="1000" value="20"></label><label>검사 대상 설정 JSON<input type="file" accept=".json"><textarea name="config" rows="12" required placeholder="로컬 대상 설정 JSON을 선택하거나 붙여 넣으세요"></textarea></label><p class="hint">인증값은 입력하지 않습니다. 인증 환경변수 이름은 AP_EYE_TARGET_로 시작해야 하며 서버를 켤 때 설정해야 합니다. 로컬 GET은 최대 200회입니다. 설정 기반 GET은 60초, ARTEX는 준비 시간을 포함해 최대 900초까지 승인할 수 있습니다. 실제 기한은 설정 JSON을 따릅니다. 설정 기반 GET은 AI를 호출하지 않습니다. ARTEX는 로컬 AI를 사용하며 계정 신원과 접근 정책은 운영자가 확인해야 합니다.</p><button type="submit">허용 범위 미리보기</button><div id="ops-scan-preview"></div><label><input type="checkbox" id="ops-approve"> 표시된 대상·경로·객체·계정·정책·요청 한도를 확인하고 이번 검사를 승인합니다</label><button type="button" id="ops-run-scan" disabled>승인한 읽기 검사 실행</button><p id="ops-scan-status" class="save-status" role="status"></p></form>`;
 }
 
 function opsBindScan() {
@@ -1033,7 +1083,7 @@ function opsBindScan() {
   const approve = $('#ops-approve'); const run = $('#ops-run-scan');
   const status = $('#ops-scan-status');
   let plan = null;
-  config.addEventListener('input', () => { plan = null; approve.checked = false; run.disabled = true; $('#ops-scan-preview').innerHTML = ''; });
+  form.addEventListener('input', (event) => { if (event.target === approve) return; plan = null; approve.checked = false; run.disabled = true; $('#ops-scan-preview').innerHTML = ''; });
   form.querySelector('[type=file]').addEventListener('change', async (event) => {
     try { await opsLoadFile(event.target, config); } catch (error) { status.textContent = error.message; }
   });
@@ -1041,7 +1091,7 @@ function opsBindScan() {
   form.addEventListener('submit', async (event) => {
     event.preventDefault(); plan = null; run.disabled = true; approve.checked = false;
     try {
-      const preview = await opsPost('/api/scans/preview', { config: JSON.parse(config.value) });
+      const preview = await opsPost('/api/scans/preview', { config: JSON.parse(config.value), engine: form.elements.engine.value, max_llm_calls: Number(form.elements.max_llm_calls.value) });
       $('#ops-scan-preview').innerHTML = opsJson(preview);
       if (preview.accounts.every((account) => account.configured)) { plan = preview.plan_id; status.textContent = '위 범위를 확인한 뒤 승인하세요'; }
       else { status.textContent = '인증 환경변수가 설정되지 않았습니다. 서버에 설정한 뒤 다시 확인하세요'; }
@@ -1051,7 +1101,7 @@ function opsBindScan() {
     if (!plan || !approve.checked) return;
     const id = plan; plan = null; run.disabled = true;
     status.textContent = '검사 중입니다. 같은 승인을 재사용할 수 없습니다.';
-    try { const result = await opsPost('/api/scans/run', { plan_id: id, approved: true }); status.textContent = `검사 완료 · 실제 GET ${result.result.requests_sent}회. 결과를 불러옵니다.`; location.reload(); }
+    try { const result = await opsPost('/api/scans/run', { plan_id: id, approved: true }); status.textContent = result.status === 'queued' ? `ARTEX 실행 접수 · ${result.id}` : `검사 완료 · 실제 GET ${result.result.requests_sent}회. 결과를 불러옵니다.`; location.reload(); }
     catch (error) { status.textContent = error.message + '. 범위 미리보기부터 다시 확인하세요.'; }
   });
 }
@@ -1237,8 +1287,8 @@ async function renderOps(user, path) {
     opsBindReplay(data, user.role === 'admin', draft, activeRules);
   } else {
     $('#page-title').textContent = '능동 검사';
-    $('#page').innerHTML = card('허용 범위 확인과 검사 승인', opsScanForm(user)) + card('읽기 검사 결과와 근거', '<p class="hint">정상·보류·BOLA는 두 계정 응답과 별도 접근 정책에 따른 판정입니다. 분석 알림이 검사를 자동 실행하지 않습니다. 최근 50개 실행을 표시합니다.</p>' + opsResults(data.scans, 'scan', user));
-    opsBindScan();
+    $('#page').innerHTML = card('허용 범위 확인과 검사 승인', opsScanForm(user)) + card('읽기 검사 결과와 근거', '<p class="hint">정상·보류·BOLA는 두 계정 응답과 별도 접근 정책에 따른 판정입니다. 분석 알림이 검사를 자동 실행하지 않습니다. 최근 50개 실행을 표시합니다.</p>' + `<div id="ops-scan-results">${opsResults(data.scans, 'scan', user)}</div>`);
+    opsBindScan(); opsBindScanActions(user); opsWatchScans(user);
   }
   if (path !== '/traffic') opsBindStates();
 }

@@ -92,6 +92,9 @@ def create_app(dsn: str, *, test_source: str | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(_app):
+        with connect(dsn) as conn:
+            auth.ensure_schema(conn)
+        _app.state.artex_runs.recover()
         stopped = threading.Event()
         worker = None
         if enabled:
@@ -104,12 +107,15 @@ def create_app(dsn: str, *, test_source: str | None = None) -> FastAPI:
             yield
         finally:
             stopped.set()
+            _app.state.artex_runs.close()
             _app.state.clear_query_plans()
             if worker is not None:
                 worker.join(timeout=10)
 
     # 자동 문서(/docs, /openapi.json)는 로그인 없이 API 목록을 보여주므로 끈다
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
+    from .artex_runs import RunManager
+    app.state.artex_runs = RunManager(dsn)
     environment = {'kind': 'test' if test_source else 'observed', 'source': test_source}
     cookie_name = 'ap_eye_test_session' if test_source else COOKIE
     failures: dict[str, list[float]] = {}
@@ -261,7 +267,7 @@ def serve(dsn: str, port: int = 52180, *, test_source: str | None = None) -> Non
     with connect(dsn) as conn:  # 표가 없으면 만든다
         auth.ensure_schema(conn)
         # This app runs one uvicorn worker. A previous process cannot still own these runs.
-        interrupted = conn.execute("UPDATE ops_records SET payload=payload || '{\"status\":\"failed\",\"error\":\"서버가 재시작되어 완료를 확인하지 못했습니다\"}'::jsonb WHERE kind='scan' AND payload->>'status'='running' RETURNING id, username")
+        interrupted = conn.execute("UPDATE ops_records SET payload=payload || '{\"status\":\"failed\",\"error\":\"서버가 재시작되어 완료를 확인하지 못했습니다\"}'::jsonb WHERE kind='scan' AND payload->>'status'='running' AND COALESCE(payload->>'engine','configured') <> 'artex' RETURNING id, username")
         for row in interrupted:
             auth.audit(conn, row['username'], 'scan.interrupted', 'failed', row['id'])
     print(f"AP-EYE ops: http://127.0.0.1:{port}", flush=True)
