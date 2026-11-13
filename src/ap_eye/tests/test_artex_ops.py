@@ -128,6 +128,7 @@ class ArtexOpsTests(unittest.TestCase):
         self.assertEqual(payload['status'], 'completed')
         self.assertTrue(payload['termination_confirmed'])
         self.assertEqual(len(self.calls), 2)
+
         self.assertTrue(all('token=protected-query-fixture' in p for p in self.calls))
         self.assertEqual(payload['result']['execution']['evidence_version'], 3)
         self.assertEqual(payload['result']['execution']['scanner'], 'artex')
@@ -142,6 +143,19 @@ class ArtexOpsTests(unittest.TestCase):
         self.assertEqual(self.login('view').get('/api/scans/' + run_id).status_code, 200)
         self.admin.get('/api/operations')
         self.assertEqual(len(self.calls), 2)
+
+    def test_changed_model_requires_new_approval_and_external_preview_has_no_key(self):
+        settings={'AP_EYE_ARTEX_MODEL_PROVIDER':'openrouter','AP_EYE_ARTEX_MODEL':'vendor/first:free',
+                  'OPENROUTER_API_KEY':'private-provider-key'}
+        with patch.dict(os.environ,settings):
+            preview=self.admin.post('/api/scans/preview',json={'config':self.config,'engine':'artex'})
+            self.assertEqual(preview.status_code,200)
+            self.assertTrue(preview.json()['model']['external_api'])
+            self.assertNotIn('private-provider-key',preview.text)
+            os.environ['AP_EYE_ARTEX_MODEL']='vendor/second:free'
+            result=self.admin.post('/api/scans/run',json={'plan_id':preview.json()['plan_id'],'approved':True})
+            self.assertEqual(result.status_code,409)
+        self.assertEqual(self.calls,[])
 
     def test_short_protected_query_survives_actual_get_storage_and_reuse(self):
         from ap_eye.ops.server import create_app

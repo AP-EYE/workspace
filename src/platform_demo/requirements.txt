@@ -4,7 +4,7 @@ scikit-learn>=1.3
 psycopg[binary]>=3.3
 # YAML 명세 읽기 (#68)
 PyYAML>=6.0
-# 운영 화면 서버(#80). httpx는 테스트용 TestClient가 쓴다
+# 운영 화면 서버(#80). httpx는 TestClient와 선택적 OpenRouter 모델 전송에 쓴다
 fastapi>=0.135
 uvicorn>=0.44
 httpx>=0.28

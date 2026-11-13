@@ -569,6 +569,13 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
 
     @app.post("/api/scans/preview")
     def preview_scan(body: ScanPlan, user=Depends(require("admin")), conn=Depends(db)):
+        model_config = None
+        if body.engine == 'artex':
+            from ap_eye.scanner.model_settings import ModelSettings
+            try:
+                model_config = ModelSettings.from_environment(require_key=True).public()
+            except ValueError:
+                raise HTTPException(400, '서버의 ARTEX 모델 제공자·모델·인증 설정을 확인하세요') from None
         try:
             config = parse_config(body.config)
             if config.max_requests > 200 or config.max_duration_seconds > (900 if body.engine == 'artex' else 60):
@@ -601,7 +608,7 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
                 if len(query_plans) >= 100:
                     raise HTTPException(429, "대기 중인 검사 미리보기가 너무 많습니다. 잠시 후 다시 시도하세요")
                 key = save(conn, "scan_plan", user, {"query_plan_in_memory": True, "engine": body.engine,
-                                                    "max_llm_calls": body.max_llm_calls})
+                                                    "max_llm_calls": body.max_llm_calls, "model_config": model_config})
                 timer = threading.Timer(600, expire_query_plan, args=(key,))
                 timer.daemon = True
                 query_plans[key] = (user["username"], config, time.monotonic() + 600, timer)
@@ -609,6 +616,7 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
         else:
             key = save(conn, "scan_plan", user, {"config": body.config})
         return {"plan_id": key, "target": config.base_url, "requests": config.request_count, "warnings": warnings,
+                "model": model_config,
                 "execution": {"scanner": body.engine, "llm_used": False if body.engine == 'configured' else None},
                 "max_llm_calls": body.max_llm_calls if body.engine == 'artex' else 0,
                 "max_requests": config.max_requests, "seconds": config.max_duration_seconds,
@@ -659,11 +667,18 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
                             raise HTTPException(409, "검사 미리보기가 만료됐습니다. 다시 확인하세요")
                         stored[3].cancel()
             if plan.get('engine') == 'artex':
+                from ap_eye.scanner.model_settings import ModelSettings
+                try:
+                    selected_model = ModelSettings.from_environment(require_key=True).public()
+                except ValueError:
+                    raise HTTPException(409, '서버 모델 설정을 확인하고 미리보기를 다시 만드세요') from None
+                if plan.get('model_config') != selected_model:
+                    raise HTTPException(409, '모델 설정이 바뀌었습니다. 미리보기부터 다시 승인하세요')
                 try:
                     payload = app.state.artex_runs.start(conn, config=config, username=user['username'],
                         approval_ref=body.plan_id, approved_at=approved_at, query_keys=query_keys,
                         environ={a.auth_env: os.environ.get(a.auth_env, '') for a in config.accounts},
-                        max_llm_calls=plan['max_llm_calls'], context=context, consume=consume)
+                        max_llm_calls=plan['max_llm_calls'], context={**context, 'model': selected_model}, consume=consume)
                 except ValueError:
                     raise HTTPException(409, '실행 중인 검사·인증 설정·승인 범위를 확인하세요') from None
                 from fastapi.responses import JSONResponse

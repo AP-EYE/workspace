@@ -37,7 +37,8 @@ def main(argv: list[str]) -> int:
     if argv:
         print(__doc__, file=sys.stderr)
         return 2
-    serve(dsn, int(os.environ.get("AP_EYE_OPS_PORT", "52180")))
+    serve(dsn, int(os.environ.get("AP_EYE_OPS_PORT", "52180")),
+          test_source=os.environ.get('AP_EYE_OPS_TEST_SOURCE') or None)
     return 0
 
 

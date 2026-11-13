@@ -34,6 +34,10 @@ class ControlledDocker(Docker):
 
 
 class OpsLab(WorkerLab):
+    model_settings = None
+    remote_model = None
+    max_model_calls = 20
+
     def runtime_files(self, role, files):
         # This is an immutable source bundle, not a mounted checkout or a target setting.
         for path in (ROOT / 'ap_eye').rglob('*.py'):
@@ -45,7 +49,20 @@ class OpsLab(WorkerLab):
         return {'ops_artex': True}
 
     def worker_settings(self):
+        if self.model_settings:
+            return {'model_config': self.model_settings.worker_config(), 'ops_artex': True}
         return {**super().worker_settings(), 'ops_artex': True}
+
+    def start_model(self):
+        if not self.model_settings or self.model_settings.provider == 'local':
+            return super().start_model()
+        from .remote_model import RemoteModel
+        self.python_role('model-link', channels=['model'], settings=self.model_link_settings())
+        self.remote_model = RemoteModel(self.docker, self.directory, self.model_settings, self.max_model_calls)
+        self.remote_model.start(self.name('model-link'))
+        self.wait_model()
+        self.state['model_runtime'] = self.model_settings.public()
+        self.remember()
 
     def check_worker(self):
         return inspect_worker(self.docker.inspect(self.name('worker')), run_id=self.state['run_id'],
@@ -87,6 +104,10 @@ class OpsLab(WorkerLab):
         return super().run_container(role, *args, **kwargs)
 
     def down(self):
+        try:
+            bridge_closed = self.remote_model.close() if self.remote_model else True
+        except Exception:
+            bridge_closed = False
         super().down()
         if self.state:
             # A failed inspect is not sufficient evidence of absence.
@@ -96,6 +117,8 @@ class OpsLab(WorkerLab):
                                              '--filter', 'label=' + ownership, '-q')
                 if remaining:
                     raise RuntimeError('Owned resources remain after cleanup')
+        if not bridge_closed:
+            raise RuntimeError('Model transport has not terminated')
 
 
 class DockerArtex:
@@ -113,6 +136,9 @@ class DockerArtex:
                       'accounting_complete': False}
 
     def prepare(self, config, max_llm_calls, broker):
+        from .model_settings import ModelSettings
+        self.lab.model_settings = ModelSettings.from_environment(require_key=True)
+        self.lab.max_model_calls = max_llm_calls
         pin = self.lab.lock['scopeweaver']
         cache = Path(os.environ.get('AP_EYE_ARTEX_RELEASE', str(ROOT / '.runtime/scopeweaver-releases' / (pin['archive_sha256'] + '.zip'))))
         binary = verified_binary(cache.read_bytes(), pin)  # No runtime downloads/installations.
@@ -173,6 +199,10 @@ class DockerArtex:
         value = self.docker.execute(self.lab.name('model-link'),
                                    'import json; from scopeweaver_lab.model_budget import ModelCallBudget; print(json.dumps(ModelCallBudget().snapshot(' + repr(self.run_id) + ')))')
         self.usage.update(json.loads(value.stdout))
+        if self.lab.remote_model:
+            self.usage.update(self.lab.remote_model.summary())
+            if self.lab.remote_model.error:
+                raise RuntimeError('Remote model failed')
         return {'task_id': self.task_id, 'usage': dict(self.usage)}
 
     def close(self):
@@ -192,6 +222,13 @@ class DockerArtex:
         except Exception:
             confirmed = False
         finally:
+            if self.lab.remote_model:
+                self.usage.update(self.lab.remote_model.summary())
+            elif self.lab.state and self.lab.state.get('model_runtime', {}).get('provider') == 'openrouter':
+                try:
+                    self.usage.update(json.loads((self.lab.directory / 'model-usage.json').read_text(encoding='utf-8')))
+                except (OSError, ValueError):
+                    self.usage.update(accounting_complete=False, upstream_request_state='unknown')
             if self.pipe:
                 if self.pipe.poll() is None:
                     self.pipe.terminate()
