@@ -11,3 +11,5 @@
 세 결과 모두 공통 판정은 보류다. 실제 응답에 `/user` 소유자 필드가 없어서이며, 준비 DB에서 소유자를 알고 있다는 이유로 HTTP 근거에 소유자를 만들어 넣지 않았다. Worker 호출은 없다.
 
 고정된 wger 이미지 안의 `wger/manager/models/routine.py::Routine.save`는 `is_public=True`이면서 `is_template=False`인 routine을 저장할 때 `is_public=False`로 바꾼다. 준비 코드가 `is_template`을 설정하지 않은 것이 원인이다. 이 소스와 관측을 근거로 공개 template 조건을 명시하고 실제 응답에서 공개 여부와 타 계정 접근을 대조하는 새 시도를 별도 디렉터리에 남긴다. 기존 [manifest](manifest.json)·[W02 원본](W02.json)·[정리](cleanup.json)는 수정하지 않는다.
+
+수정 후 새 DB에서 공개 상태·200/200 접근까지 검증한 결과는 [wger-public](../2026-11-13-wger-public/README.md)에 따로 보존했다. 이 실패/잘못된 fixture 기록은 대체하거나 삭제하지 않는다.

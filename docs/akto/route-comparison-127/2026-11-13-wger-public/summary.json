@@ -1,0 +1,15 @@
+{
+  "planned": 3,
+  "completed": 3,
+  "worker_runs": 0,
+  "fixture_access_validated": true,
+  "target_gets": 6,
+  "setup_seconds": 31.70299999997951,
+  "elapsed_seconds_before_cleanup": 35.765000000130385,
+  "verdicts": {
+    "W01": "보류",
+    "W02": "보류",
+    "W03": "보류"
+  },
+  "limitation": "Mapping portability check only; no cross-app detection-rate or Worker-performance claim"
+}

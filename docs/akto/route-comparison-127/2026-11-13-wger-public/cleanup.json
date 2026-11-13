@@ -1,0 +1,6 @@
+{
+  "owned_container_removed": true,
+  "unrelated_original_ids_still_present": 38,
+  "original_count": 38,
+  "note": "Concurrent chats may independently finish their own containers; this runner removes only its labeled name."
+}
