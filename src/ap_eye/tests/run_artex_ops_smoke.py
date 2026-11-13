@@ -51,13 +51,15 @@ ThreadingHTTPServer(('127.0.0.1',11434),Model).serve_forever()
 
 class SmokeLab(OpsLab):
     partial = False
+    short_query = False
 
     def start_model(self):
         self.python_role('model-link', channels=['model'], settings=self.model_link_settings())
         self.run_container('model', self.lock['images']['python'],
                            network='container:' + self.name('model-link'),
                            command=['python', '-c', MODEL_FIXTURE.replace('Model.calls<2',
-                                    'Model.calls<1' if self.partial else 'Model.calls<2')])
+                                    'Model.calls<1' if self.partial else 'Model.calls<2').replace(
+                                    "'object_id':'9'", "'object_id':'10'" if self.short_query else "'object_id':'9'")])
         self.wait_model()
 
 
@@ -66,6 +68,7 @@ def main():
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--approve-local', action='store_true')
     parser.add_argument('--scenario', choices=['complete', 'cancel', 'deadline', 'recovery', 'orphan'], default='complete')
+    parser.add_argument('--short-query', action='store_true', help='Exercise protected page=1 with ID/owner 10')
     args = parser.parse_args()
     dsn = os.environ.get('AP_EYE_TEST_DATABASE_URL')
     if not args.approve_local or not dsn or not dsn.endswith('/ap_eye_test'):
@@ -73,7 +76,8 @@ def main():
     if args.scenario == 'recovery':
         # Abruptly exit a separate controller after its first durable observation.
         child = subprocess.run([sys.executable, '-B', '-m', __name__ if __name__ != '__main__' else
-            'ap_eye.tests.run_artex_ops_smoke', '--output', str(args.output), '--approve-local', '--scenario', 'orphan'],
+            'ap_eye.tests.run_artex_ops_smoke', '--output', str(args.output), '--approve-local', '--scenario', 'orphan']
+            + (['--short-query'] if args.short_query else []),
             timeout=210)
         assert child.returncode == 0
     else:
@@ -83,6 +87,7 @@ def main():
             super().__init__(*values, state_root=args.output / 'runtime')
             self.lab = SmokeLab(self.docker, self.root / self.run_id)
             self.lab.partial = args.scenario != 'complete'
+            self.lab.short_query = args.short_query
     if args.scenario == 'recovery':
         before = json.loads((args.output / 'before-crash.json').read_text())
         app = create_app(dsn)
@@ -103,7 +108,8 @@ def main():
     class Target(BaseHTTPRequestHandler):
         def do_GET(self):
             calls.append({'path': self.path, 'method': self.command})
-            body = json.dumps({'data': {'id': 9, 'creatorId': '42', 'visibility': 'PRIVATE'}}).encode()
+            body = json.dumps({'data': {'id': 10 if args.short_query else 9,
+                                       'creatorId': 10 if args.short_query else '42', 'visibility': 'PRIVATE'}}).encode()
             self.send_response(200); self.send_header('Content-Length', str(len(body))); self.end_headers(); self.wfile.write(body)
         def log_message(self, *_):
             pass
@@ -120,6 +126,10 @@ def main():
     config['target_revision'] = 'synthetic-smoke'
     config['max_duration_seconds'] = 30 if args.scenario == 'deadline' else 180
     config['apis'][0]['response']['visibility'] = '/visibility'
+    if args.short_query:
+        config['apis'][0]['query'] = {'page':'1'}
+        config['apis'][0]['objects'][0].update(id=10, policy={'owner':'10','visibility':'private','allowed_readers':['10']})
+        config['accounts'][0]['principal'] = '10'
     for index, account in enumerate(config['accounts']):
         account['auth']['env'] = f'AP_EYE_TARGET_SMOKE_{index}'
         os.environ[account['auth']['env']] = f'synthetic-smoke-token-{index}'
@@ -155,6 +165,13 @@ def main():
             assert len(calls) == (2 if args.scenario == 'complete' else 1), calls
             assert result['payload']['result']['findings'][0]['verdict'] == ('BOLA' if args.scenario == 'complete' else '보류')
             assert result['payload']['result']['execution']['evidence_version'] == 3
+            if args.short_query:
+                saved = result['payload']['result']
+                assert saved['execution']['runtime_version'] == 'artex/2'
+                assert saved['context']['target']['origin'] == config['base_url']
+                assert all(c['path'] == '/notes/10?page=1' for c in calls)
+                assert all((r['record_id'],r['owner']) == (10,10) for r in saved['findings'][0]['evidence'])
+                assert 'page=1' not in json.dumps(saved)
             assert result['payload']['usage']['admitted_calls'] > 0
             print(f'PASS: actual ARTEX Worker {args.scenario} -> {len(calls)} local GETs -> v3 storage/termination; synthetic model only')
     finally:

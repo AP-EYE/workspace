@@ -66,11 +66,13 @@ class ArtexOpsTests(unittest.TestCase):
         self.app.state.artex_runs.runtime_factory = RuntimeFixture
         self.calls = []
         calls = self.calls
+        self.target_body = {'data': {'id': 9, 'creatorId': '42', 'visibility': 'PRIVATE',
+                                    'content': 'private-response-content'}}
+        target_body = self.target_body
         class Target(BaseHTTPRequestHandler):
             def do_GET(self):
                 calls.append(self.path)
-                raw = json.dumps({'data': {'id': 9, 'creatorId': '42', 'visibility': 'PRIVATE',
-                                         'content': 'private-response-content'}}).encode()
+                raw = json.dumps(target_body).encode()
                 self.send_response(200)
                 self.send_header('Content-Length', str(len(raw)))
                 self.end_headers()
@@ -140,6 +142,58 @@ class ArtexOpsTests(unittest.TestCase):
         self.assertEqual(self.login('view').get('/api/scans/' + run_id).status_code, 200)
         self.admin.get('/api/operations')
         self.assertEqual(len(self.calls), 2)
+
+    def test_short_protected_query_survives_actual_get_storage_and_reuse(self):
+        from ap_eye.ops.server import create_app
+        from ap_eye.evidence import capture_context
+        from ap_eye.evidence_reuse import assess_reuse
+        from ap_eye.query_evidence import QueryKeys
+        from ap_eye.targets import parse_config
+        environment = {'AP_EYE_QUERY_EVIDENCE_KEYS':json.dumps({'fixture':'71'*32}),
+                       'AP_EYE_QUERY_EVIDENCE_ACTIVE':'fixture'}
+        with patch.dict(os.environ, environment):
+            self.app = create_app(DSN)
+        self.app.state.artex_runs.runtime_factory = RuntimeFixture
+        self.admin = self.login('root')
+        self.config['apis'][0]['query'] = {'page':'1'}
+        self.config['apis'][0]['objects'][0].update(id=10, policy={'owner':'10','visibility':'private','allowed_readers':['10']})
+        self.config['accounts'][0]['principal'] = '10'
+        self.target_body['data'].update(id=10, creatorId=10)
+        preview = self.admin.post('/api/scans/preview', json={'config':self.config,'engine':'artex','max_llm_calls':7}).json()
+        self.assertEqual(preview['execution']['scanner'], 'artex')
+        self.assertEqual(preview['max_llm_calls'], 7)
+        self.assertEqual(preview['target'], self.config['base_url'])
+        self.assertTrue(any('짧은 보호 쿼리(page)' in message for message in preview['warnings']))
+        saved = self.wait(self.start())['payload']['result']
+        self.assertEqual(saved['execution']['runtime_version'], 'artex/2')
+        self.assertEqual(self.calls, ['/notes/10?page=1', '/notes/10?page=1'])
+        self.assertEqual(saved['context']['target']['origin'], self.config['base_url'])
+        row = saved['findings'][0]['evidence'][0]
+        self.assertEqual((row['record_id'], row['owner']), (10,10))
+        decision = assess_reuse(saved, expected_context=capture_context(parse_config(self.config),
+            redact=lambda v:v, query_keys=QueryKeys.from_environment(environment)), api_key='notes',object_id=10,
+            owner_account='writer',reader_account='reader',require_roles=False,require_verified_identity=False,
+            required_types={'record_id':['integer'],'owner':['integer']})
+        self.assertTrue(decision['compatible'], decision)
+        self.assertIsNone(decision['verdict'])
+        with connect(DSN) as conn:
+            plans = conn.execute("SELECT payload FROM ops_records WHERE kind='scan_plan'").fetchall()
+        self.assertTrue(all('config' not in p['payload'] for p in plans))
+        self.assertNotIn('page=1', json.dumps(saved))
+
+    def test_expired_artex_plan_reference_cleanup_keeps_current_and_final_records(self):
+        from ap_eye.ops.operations import put
+        with connect(DSN) as conn:
+            user = {'username':'root'}
+            old = put(conn,'scan_plan',user,{'query_plan_in_memory':True,'engine':'artex'})
+            current = put(conn,'scan_plan',user,{'query_plan_in_memory':True,'engine':'artex'})
+            history = put(conn,'scan_judgment',user,{'query_plan_in_memory':True})
+            conn.execute("UPDATE ops_records SET at=now()-interval '11 minutes' WHERE id=ANY(%s)",([old,history],))
+        self.assertEqual(self.admin.post('/api/scans/preview',json={'config':self.config,'engine':'artex'}).status_code,200)
+        with connect(DSN) as conn:
+            ids = {r['id'] for r in conn.execute('SELECT id FROM ops_records')}
+        self.assertNotIn(old,ids)
+        self.assertTrue({current,history} <= ids)
 
     def test_cancel_partial_idempotent_and_role_checked(self):
         RuntimeFixture.mode = 'partial'

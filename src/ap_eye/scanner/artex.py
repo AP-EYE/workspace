@@ -8,12 +8,12 @@ from ap_eye.evidence import (EVIDENCE_VERSION, EXTRACTOR_VERSION, capture_contex
                              evidence_digest, interpret_response, interpret_response_v3,
                              serialize_evidence, serialize_evidence_v3)
 from ap_eye.guard import ScanBoundary, ScopeDenied
-from ap_eye.query_evidence import QueryKeys
+from ap_eye.query_evidence import QueryKeys, observation_redactor
 from ap_eye.targets import identifier
 from ap_eye.verdict import judge_read
 from .run import valid_selection
 
-RUNTIME_VERSION = "artex/1"
+RUNTIME_VERSION = "artex/2"
 
 
 def now():
@@ -37,21 +37,9 @@ class ArtexReadRun:
                           "run_id": run_id, "started_at": self.started_at, "completed_at": None,
                           "approval": {"reference": approval_ref, "source": "ops",
                                        "approved_at": approved_at, "approved_by": approved_by}}
-        protected = sorted({v for api in config.apis for k, v in api.query
-                            if v and k not in api.public_query_keys}, key=len, reverse=True)
-
-        def redact(value):
-            value = self.boundary.redact(value)
-            if isinstance(value, str):
-                for secret in protected:
-                    value = value.replace(secret, "[REDACTED]")
-            elif isinstance(value, list):
-                return [redact(child) for child in value]
-            elif isinstance(value, dict):
-                return {key: redact(child) for key, child in value.items()}
-            return value
-        self.redact = redact
-        self.context = capture_context(config, redact=redact, query_keys=query_keys)
+        self.redact = self.boundary.redact
+        self.redact_observation = observation_redactor(config, self.redact)
+        self.context = capture_context(config, redact=self.redact, query_keys=query_keys)
         self.required = {(api.key, identifier(obj.object_id), name)
                          for api in config.apis for obj in api.objects
                          for name in (obj.owner_account, *obj.reader_accounts)}
@@ -91,9 +79,19 @@ class ArtexReadRun:
                 self.revoke()
                 return 409, {"error": "run_budget_exhausted"}
             row = interpret_response_v3(raw, api, obj.object_id, observed_at=now())
-            public = serialize_evidence_v3(row, account=account, redact=self.redact)
+            public = serialize_evidence_v3(row, account=account, redact=self.redact,
+                                           redact_value=self.redact_observation)
+            def redact_legacy(value):
+                value = self.redact(value)
+                # Keep the exact five-field v1 wire contract, including its masking marker.
+                # Account aliases are configuration; only ID/owner are observed values.
+                for field in ('record_id', 'owner'):
+                    item = value[field]
+                    if item is not None and self.redact_observation(str(item)) != str(item):
+                        value[field] = '[REDACTED]'
+                return value
             legacy = serialize_evidence(interpret_response(raw, api, obj.object_id),
-                                        account=account, redact=self.redact)
+                                        account=account, redact=redact_legacy)
             envelope = {"execution": {"evidence_version": 1, "scanner": "artex",
                                       "adapter_version": "ops/1", "llm_used": True,
                                       "run_id": self.execution["run_id"],

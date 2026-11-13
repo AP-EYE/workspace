@@ -24,7 +24,8 @@ await page.route('http://127.0.0.1:59912/**', async route => {
   if (path === '/api/scans/preview') {
     const request = route.request().postDataJSON();
     assert.equal(request.engine,'artex'); assert.equal(request.max_llm_calls,7);
-    return json({plan_id:'fixture-plan',accounts:[{configured:true}],max_llm_calls:7});
+    return json({plan_id:'fixture-plan',accounts:[{configured:true}],max_llm_calls:7,
+      warnings:['짧은 보호 쿼리(page)는 응답 값과 겹칠 수 있습니다.','<img src=x onerror=bad>']});
   }
   if (path === '/api/scans/run') {
     assert.deepEqual(route.request().postDataJSON(),{plan_id:'fixture-plan',approved:true});
@@ -51,6 +52,8 @@ try {
   assert.equal(await page.locator('#ops-run-scan').isDisabled(),true);
   await page.getByRole('button',{name:'허용 범위 미리보기'}).click();
   await page.waitForFunction(() => document.querySelector('#ops-scan-status').textContent.includes('위 범위'));
+  assert.ok((await page.locator('#ops-scan-preview [role=alert]').innerText()).includes('짧은 보호 쿼리(page)'));
+  assert.equal(await page.locator('#ops-scan-preview img').count(),0);
   assert.equal(started,0);
   await page.locator('#ops-approve').check();
   await page.locator('[name=config]').fill('{"changed":true}');

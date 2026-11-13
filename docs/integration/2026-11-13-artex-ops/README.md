@@ -2,6 +2,8 @@
 
 2026-11-13, 별도 `feature/164-artex-ops` 사본에서 검증했다. [계약과 인계](../../../arch/164-artex-ops.md)가 기능 범위의 원본이다. 기존 작업 공간과 #138 실험의 컨테이너·미공개 커밋을 변경하지 않았다.
 
+**후속 갱신:** 수정된 #155 `0f4b73c`와 ARTEX `artex/2`의 검증은 [update-155](update-155/README.md)에 있다. 아래 기록과 JSON은 최초 `artex/1` 실행 이력으로 보존하며 최신 실행으로 덮어쓰지 않는다.
+
 ## 확인 결과
 
 실제 고정 ARTEX 0.9.0 Worker·전용 PostgreSQL·Docker 격리 자원·호스트 승인 broker·로컬 HTTP 대상을 사용했다. **모델 응답은 합성 OpenAI 호환 fixture**다. 실제 LLM 추론·탐지 성능·모델 비용이나 #138 비교 실험 완료를 증명하지 않는다. ARTEX 운영 경로에는 Akto 컨테이너/호출이 없다.

@@ -7,6 +7,24 @@ import hmac
 import json
 import os
 import re
+from urllib.parse import unquote_plus
+
+
+def observation_redactor(config, credential_redact):
+    """Shared configured/ARTEX query protection for extracted scalar strings only."""
+    protected = {value for api in config.apis for key, value in api.query
+                 if value and key not in api.public_query_keys}
+
+    def redact(value):
+        # Do not apply query-value matching to independently configured context.
+        if value in protected:
+            return '[REDACTED]'
+        query = value.partition('?')[2].split('#', 1)[0]
+        decoded_query = unquote_plus(query)
+        if query and any(secret in query or secret in decoded_query for secret in protected):
+            return '[REDACTED]'
+        return credential_redact(value)
+    return redact
 
 
 @dataclass(frozen=True)
