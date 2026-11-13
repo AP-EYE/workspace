@@ -214,7 +214,7 @@ function opsSecurityStatus(batch, stale = false) {
   if (!security) return '<p class="hint">이 입력에는 요청별 보안 징후 평가가 없습니다. 기존 반영분은 다시 반영해야 합니다.</p>';
   const count = (value) => Number.isInteger(value) && value >= 0 ? `${safe(value)}건` : '미집계';
   const alerts = Array.isArray(security.alerts) ? security.alerts.slice(-10) : [];
-  return `<p class="hint">원본 경로·쿼리·인증값 없이 필터링한 신호입니다. 공격 시도 후보이며 취약점 확정 아님. 다른 공격 유형은 이 규칙의 대상이 아닙니다.</p><p>경로 탐색 시도 ${count(security.alert_count)} · 평가 요청 ${count(security.evaluated)} · 입력 불명 ${count(security.unavailable)}</p>`
+  return `<p class="hint">원본 경로·쿼리·인증값 없이 필터링한 신호입니다. 공격 시도 후보이며 취약점 확정 아님. 경로 탐색은 요청 경로(path)만 검사하며 쿼리 값의 ../는 평가하지 않습니다. 다른 공격 유형은 이 규칙의 대상이 아닙니다.</p><p>경로 탐색 시도 ${count(security.alert_count)} · 평가 요청 ${count(security.evaluated)} · 입력 불명 ${count(security.unavailable)}</p>`
     + (alerts.length ? `<p class="hint">최근 ${alerts.length}건만 표시합니다.</p><ul>${alerts.map((row) => `<li>경로 탐색 시도 · ${safe(kst(row.timestamp))} · ${safe(row.method)} · HTTP ${safe(row.http_status)}</li>`).join('')}</ul>` : '<p class="hint">일치한 경로 탐색 시도 없음. 안전 판정은 아닙니다.</p>');
 }
 

@@ -62,6 +62,23 @@ class SecurityFeatureTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             evaluate_filtered(data)
 
+    def test_single_and_double_percent_encoded_traversal_alerts(self):
+        for path in ('/api/%2e%2e/x', '/api/%252e%252e/x'):
+            data = filter_event({'time': '2026-11-13T00:00:00Z', 'method': 'GET',
+                                 'path': path, 'query': '', 'status': 200})
+            self.assertEqual(evaluate_filtered(data)['status'], 'alert', path)
+
+    def test_triple_percent_encoded_traversal_is_undecided(self):
+        data = filter_event({'time': '2026-11-13T00:00:00Z', 'method': 'GET',
+                             'path': '/api/%25252e%25252e/x', 'query': '', 'status': 200})
+        self.assertEqual(evaluate_filtered(data)['status'], 'insufficient_data')
+
+    def test_backslash_traversal_is_detected(self):
+        data = filter_event({'time': '2026-11-13T00:00:00Z', 'method': 'GET',
+                             'path': '/api/..\\secret', 'query': '', 'status': 200})
+        self.assertTrue(data['features']['path_traversal'])
+        self.assertEqual(evaluate_filtered(data)['status'], 'alert')
+
     @unittest.skipUnless(which('node'), 'Node.js required for security UI')
     def test_security_signal_renders_in_operations_ui(self):
         script = Path(__file__).with_name('security_ui.mjs')
