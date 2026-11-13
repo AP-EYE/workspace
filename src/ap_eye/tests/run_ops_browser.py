@@ -136,6 +136,8 @@ def main():
                 assert imported.json()['evaluations'] >= 1
                 page.reload()
                 expect(page.locator('#analysis-results')).to_contain_text('수집 반영 시 평가')
+                expect(page.locator('#traffic-security')).to_contain_text('경로 탐색 시도')
+                expect(page.locator('#traffic-security')).to_contain_text('취약점 확정 아님')
                 page.screenshot(path=str(args.output / 'traffic-auto.png'), full_page=True)
                 page.set_viewport_size({'width': 1920, 'height': 1080})
 

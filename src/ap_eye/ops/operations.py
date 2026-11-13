@@ -18,6 +18,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from ap_eye.analyzers.behavior_rules import run_replay
 from ap_eye.analyzers.contract import build_event_input, validate_input
 from ap_eye.analyzers.rule_config import load_rules, rule_info, validate_rules
+from ap_eye.analyzers.security_features import summarize_security
 from ap_eye.collector.gateway import read_gateway_log
 from ap_eye.inventory.openapi import import_spec, parse_spec, read_spec
 from ap_eye.inventory.store import list_apis
@@ -204,7 +205,7 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
     auto_enabled = os.environ.get('AP_EYE_AUTO_INGEST') == '1'
     auto_source = os.environ.get('AP_EYE_TRAFFIC_SOURCE', '').strip() if auto_enabled else ''
 
-    def read_ingest_status(conn):
+    def read_ingest_status(conn, batch_id=None):
         from .auto_ingest import _cursor_id
         if auto_enabled and gateway_path is not None:
             row = conn.execute("SELECT payload FROM ops_records WHERE kind='ingest_cursor' AND id=%s",
@@ -219,6 +220,10 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
         payload = row['payload']
         visible = {key: payload.get(key) for key in ('state', 'source_name', 'received', 'parsed',
                    'failed', 'last_seen', 'checked_at', 'reason')}
+        if batch_id is not None:
+            visible['security_stale'] = bool(auto_enabled and (
+                payload.get('discarded_batch_id') == batch_id or
+                (payload.get('state') == 'gap' and payload.get('batch_id') == batch_id)))
         if visible['state'] == 'gap' and auto_enabled and gateway_path is not None:
             try:
                 from .auto_ingest import recovery_token
@@ -236,6 +241,13 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
     @app.get('/api/traffic/ingest-status')
     def ingest_status(_user=Depends(require('viewer')), conn=Depends(db)):
         return read_ingest_status(conn)
+
+    @app.get('/api/traffic/security')
+    def security_status(_user=Depends(require('viewer')), conn=Depends(db)):
+        batch = current_traffic(conn)
+        stale = read_ingest_status(conn, batch['id'] if batch else None).get('security_stale', False)
+        return {'security': None if not batch or stale else batch['payload'].get('security'),
+                'stale': stale}
 
     @app.post('/api/traffic/ingest-recover')
     def ingest_recover(body: IngestRecover, user=Depends(require('admin')), conn=Depends(db)):
@@ -294,11 +306,18 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
             # A legacy saved config (e.g. old baseline/limit keys) must not crash the dashboard.
             active_config, active_revision = load_rules(), None
         analyses = real_analyses(conn, test_source=test_source)
+        ingest = read_ingest_status(conn, batch['id'] if batch else None)
+        traffic = ({**batch, "payload": {k: v for k, v in batch["payload"].items()
+                                       if k not in {"events", "chart_events"}}, "stale": stale,
+                    "security_stale": ingest.get('security_stale', False)} if batch else None)
+        if traffic and traffic['security_stale']:
+            # Preserve the historical DB row, but do not present its previous
+            # generation's alert count as the current collector snapshot.
+            traffic['payload']['security'] = None
         return {"environment": context['environment'], "source_name": test_source,
-                "ingest": read_ingest_status(conn),
+                "ingest": ingest,
                 "local_gateway_available": gateway_path is not None and gateway_path.is_file(),
-                "input": {"spec": latest(conn, "spec"),
-                           "traffic": {**batch, "payload": {k: v for k, v in batch["payload"].items() if k not in {"events", "chart_events"}}, "stale": stale} if batch else None},
+                "input": {"spec": latest(conn, "spec"), "traffic": traffic},
                 "groups": list(groups.values()), "rules": active_config,
                 "rules_revision": active_revision,
                 "rule_history": rule_history,
@@ -342,6 +361,7 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
             normalized, anonymous = normalize_events(conn, events)
             record_traffic(conn, events)
             payload = {**counts, "anonymous": anonymous, "analyzable": len(normalized), "events": normalized,
+                       "security": summarize_security(events),
                        "source_name": test_source or body.source_name.strip(), "source_id": source_id,
                        "confirmed_real": not bool(test_source),
                        "last_seen": max(event['time'] for event in events),

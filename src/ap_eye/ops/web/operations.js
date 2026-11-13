@@ -68,6 +68,16 @@ function bindTrafficChart() {
       if (current === request) $('#chart-summary').textContent = `그래프를 불러오지 못했습니다: ${error.message}`;
     }
   }
+  async function refreshSecurity() {
+    try {
+      const data = await api('/api/traffic/security');
+      const target = $('#traffic-security');
+      if (target) target.innerHTML = opsSecurityStatus({security: data.security}, data.stale);
+    } catch {
+      const target = $('#traffic-security');
+      if (target) target.innerHTML = '<p class="hint">요청별 보안 신호를 읽을 수 없습니다. 이전 값으로 판단하지 마세요.</p>';
+    }
+  }
   document.querySelectorAll('[data-chart-range]').forEach((button) => button.addEventListener('click', () => {
     minutes = button.dataset.chartRange;
     document.querySelectorAll('[data-chart-range]').forEach((item) => item.setAttribute('aria-pressed', String(item === button)));
@@ -78,8 +88,8 @@ function bindTrafficChart() {
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(() => { if (chartData) drawTrafficChart(chartData); }, 150);
   });
-  refresh();
-  setInterval(() => { if (!document.hidden) refresh(); }, 15000);
+  refresh(); refreshSecurity();
+  setInterval(() => { if (!document.hidden) { refresh(); refreshSecurity(); } }, 15000);
 }
 
 function opsEvidenceValue(metric, value) {
@@ -198,6 +208,16 @@ async function opsLoadFile(input, textarea) {
   textarea.dispatchEvent(new Event('input'));
 }
 
+function opsSecurityStatus(batch, stale = false) {
+  if (stale) return '<p class="hint">수집 갭 뒤 이전 수집 세대의 경고는 현재 신호가 아닙니다. 새 요청 반영 전까지 평가 유보입니다.</p>';
+  const security = batch?.security;
+  if (!security) return '<p class="hint">이 입력에는 요청별 보안 징후 평가가 없습니다. 기존 반영분은 다시 반영해야 합니다.</p>';
+  const count = (value) => Number.isInteger(value) && value >= 0 ? `${safe(value)}건` : '미집계';
+  const alerts = Array.isArray(security.alerts) ? security.alerts.slice(-10) : [];
+  return `<p class="hint">원본 경로·쿼리·인증값 없이 필터링한 신호입니다. 공격 시도 후보이며 취약점 확정 아님. 경로 탐색은 요청 경로(path)만 검사하며 쿼리 값의 ../는 평가하지 않습니다. 다른 공격 유형은 이 규칙의 대상이 아닙니다.</p><p>경로 탐색 시도 ${count(security.alert_count)} · 평가 요청 ${count(security.evaluated)} · 입력 불명 ${count(security.unavailable)}</p>`
+    + (alerts.length ? `<p class="hint">최근 ${alerts.length}건만 표시합니다.</p><ul>${alerts.map((row) => `<li>경로 탐색 시도 · ${safe(kst(row.timestamp))} · ${safe(row.method)} · HTTP ${safe(row.http_status)}</li>`).join('')}</ul>` : '<p class="hint">일치한 경로 탐색 시도 없음. 안전 판정은 아닙니다.</p>');
+}
+
 function opsInputStatus(data) {
   const spec = data.input.spec;
   const traffic = data.input.traffic;
@@ -212,7 +232,8 @@ function opsInputStatus(data) {
     + `<section class="input-status-card" aria-label="게이트웨이 입력 상태"><header><h3>게이트웨이 로그</h3><span class="input-state${traffic?.stale ? ' input-state-warning' : ''}">${safe(gatewayState)}</span></header><p class="input-source">출처 ${safe(source)}</p><div class="input-counts"><div><span>${hasIngest ? '받은 로그 누적' : '받은 로그'}</span><strong data-input-count="received">${count(hasIngest ? ingest.received : batch?.received, '줄')}</strong></div><div><span>${hasIngest ? '해석 성공 누적' : '해석 성공'}</span><strong data-input-count="parsed">${count(hasIngest ? ingest.parsed : batch?.parsed, '건')}</strong></div><div><span>${hasIngest ? '해석 실패 누적' : '해석 실패'}</span><strong data-input-count="failed">${count(hasIngest ? ingest.failed : batch?.failed, '줄')}</strong></div><div><span>${hasIngest ? '보존된 분석용 입력' : '분석용 입력'}</span><strong data-input-count="analyzable">${count(hasIngest ? batch?.events_retained : batch?.analyzable, '건')}</strong></div></div><dl><dt>마지막 요청</dt><dd>${(ingest.last_seen || batch?.last_seen) ? safe(kst(ingest.last_seen || batch.last_seen)) : '관측 기록 없음'}</dd><dt>마지막 반영</dt><dd>${safe(opsTime(traffic))}</dd><dt>로컬 로그 파일</dt><dd>${data.local_gateway_available ? '파일 확인됨·수동 반영' : '미설정 또는 파일 없음'}</dd></dl></section></div>`
     + (hasIngest ? '<p class="input-status-note">누적 건수는 자동 수집 커서 기준이고, 보존 건수는 현재 분석 스냅샷 기준입니다. 누락·기준 부족은 정상 판정하지 않으며 화면 조회는 수집을 실행하지 않습니다.</p>' : '<p class="input-status-note">건수는 최근 반영한 입력 기준이며 누적 수집량이 아닙니다. 자동 수집이 중단됐거나 설정되지 않은 경우 차트 조회로 수집이 시작되지 않습니다.</p>')
     + (['gap', 'error', 'stalled'].includes(ingest.state) ? '<p class="form-error">자동 수집에 문제가 있습니다. 수집원과 서비스 상태를 확인하세요. 누락 구간을 정상으로 판단하지 않습니다.</p>' : '')
-    + (traffic?.stale ? '<p class="form-error">명세 경로가 변경됐습니다. 분석 전에 게이트웨이 로그를 다시 반영하세요.</p>' : '');
+    + (traffic?.stale ? '<p class="form-error">명세 경로가 변경됐습니다. 분석 전에 게이트웨이 로그를 다시 반영하세요.</p>' : '')
+    + ((batch?.security || traffic?.security_stale) ? `<section class="input-status-card" aria-label="요청별 API 보안 징후"><header><h3>요청별 API 보안 징후</h3></header>${opsSecurityStatus(batch, traffic?.security_stale)}</section>` : '');
 }
 
 async function opsRefreshInputStatus() {
@@ -1179,6 +1200,7 @@ async function renderOps(user, path) {
       ? '<div class="analysis-notice"><strong>게이트웨이 요청 자동 수집</strong><span>설정된 로그의 새 요청을 백그라운드에서 반영합니다. 닫힌 구간을 규칙으로 평가하며, 이상 징후는 BOLA 확정 판정이 아닙니다.</span></div>'
       : '<div class="analysis-notice"><strong>수집 반영 시 규칙 평가</strong><span>게이트웨이 로그를 반영할 때 설정된 기간의 변수를 집계하고 완료된 구간을 평가합니다. 자동 수집은 실행 중이지 않으며 BOLA 판정은 아닙니다.</span></div>')
       + card('API 요청 추이', trafficChartPanel())
+      + card('요청별 API 보안 징후', `<div id="traffic-security" role="status">${opsSecurityStatus(data.input.traffic?.payload, data.input.traffic?.security_stale)}</div>`)
       + card('규칙 평가 결과와 조치 상태', '<p class="hint">최근 50개 평가 기준입니다. 평가 유보는 정상 판정이 아니며 알림도 BOLA 확정 판정이 아닙니다.</p>' + filters + '<div id="analysis-results"></div>', { period: '트래픽 규칙', href: '/analyzers' });
     const drawResults = () => {
       const rows = data.analyses.filter((row) => ($('#analysis-api').value === 'all' || row.payload.result?.api_id === $('#analysis-api').value)
