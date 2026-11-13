@@ -10,6 +10,7 @@ import time
 from collections import Counter, defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
+from urllib.parse import parse_qsl, urlencode, urlsplit
 
 from scopeweaver_lab.lab import Docker, save, wait_for
 from scopeweaver_lab.routes_lab import RoutesLab
@@ -253,7 +254,8 @@ def report(output):
         calls = [u for u in ledger if (u.get("run_id") == r["run_id"] if "run_id" in u else u["task_id"] == task_id)] if task_id else []
         case = cases[r["case_id"]]
         raw = r["final"].get("akto") or {}
-        expected_path = case["path"]
+        parts = urlsplit(case["path"])
+        expected_path = parts.path + ("?" + urlencode(dict(parse_qsl(parts.query))) if parts.query else "")
         if any(x["path"] != expected_path for x in r["target_receipts"]):
             ok, reason = False, "target_path_outside_case"
         akto_invoked = raw.get("akto_run_id") is not None
