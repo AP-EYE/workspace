@@ -7,6 +7,7 @@ It does not replace #39/#59 evaluation or infer an absent response owner.
 import argparse
 import hashlib
 import json
+import re
 import secrets
 import subprocess
 import time
@@ -23,7 +24,11 @@ import datetime,json
 from pathlib import Path
 from django.contrib.auth.models import User
 from rest_framework.authtoken.models import Token
+from wger.core.models import Language,License
 from wger.manager.models import Routine
+for ident,short,full in ((1,'en','English'),(2,'de','German')):
+ Language.objects.get_or_create(id=ident,defaults={'short_name':short,'full_name':full,'full_name_en':full})
+License.objects.get_or_create(id=2,defaults={'full_name':'Synthetic fixture license','short_name':'synthetic'})
 users={name:User.objects.create(username='route127_'+name) for name in ('alice','bob')}
 objects={}
 for name,public in (('private',False),('public',True)):
@@ -90,7 +95,12 @@ def run(output):
                    *[arg for k, v in env.items() for arg in ("-e", k + "=" + v)], IMAGE, "-f", "/dev/null")
         started = True
         docker.run("exec", name, "python3", "manage.py", "migrate", "--noinput", "--verbosity", "0")
-        docker.run("exec", name, "python3", "manage.py", "shell", "-c", SETUP)
+        setup = docker.run("exec", name, "python3", "manage.py", "shell", "-c", SETUP, check=False)
+        if setup.returncode:
+            detail = setup.stderr.decode(errors="replace").splitlines()[-1:]
+            # Synthetic setup only; never emit a possible generated token.
+            print(re.sub(r"[A-Za-z0-9_-]{24,}", "[redacted]", " ".join(detail)), flush=True)
+            raise RuntimeError("Fresh wger fixture setup failed")
         fixture = json.loads(docker.text("exec", name, "cat", "/tmp/route-fixture.json"))
         # Only this experiment's source is copied; no host secrets or datasets.
         root = Path(__file__).resolve().parents[1]
