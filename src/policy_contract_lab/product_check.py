@@ -154,6 +154,7 @@ def run() -> dict:
     files = ["src/ap_eye/" + p for p in ("evidence.py", "evidence_reuse.py", "targets.py", "scan.py",
              "scanner/run.py", "scanner/scopeweaver.py", "ops/operations.py", "ops/server.py", "query_evidence.py", "verdict/read_bola.py", "tests/test_evidence_v2.py", "tests/test_evidence_v3.py", "tests/test_query_evidence.py", "tests/test_ops_integration.py", "tests/test_configured_scan.py", "guard/boundary.py")]
     files += ["src/policy_contract_lab/" + p for p in ("product_check.py", "model.py", "cases.json")]
+    files += ["src/ap_eye/ops/web/operations.js", "src/platform_demo/test_ops_scan.mjs"]
     hashes = {p: hashlib.sha256((ROOT / p).read_bytes().replace(b"\r\n", b"\n")).hexdigest() for p in files}
     return {"generated_at": datetime.now(timezone.utc).isoformat(), "design_head": DESIGN, "develop_base": DEVELOP,
             "checkout_head": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
