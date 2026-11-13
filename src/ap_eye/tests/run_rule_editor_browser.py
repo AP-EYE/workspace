@@ -44,6 +44,18 @@ with sync_playwright() as playwright:
       const api = async () => ({rules_revision: null});
     ''')
     page.add_script_tag(path=str(JS))
+    page.evaluate('''() => {
+      document.querySelector('#page').innerHTML = opsSecurityStatus({security:{
+        evaluated:2, alert_count:1, unavailable:0,
+        alerts:[{timestamp:'2026-11-13T00:00:00Z', method:'GET', http_status:200,
+                 path:'<script>bad</script>'}]}});
+    }''')
+    expect(page.locator('#page')).to_contain_text('경로 탐색 시도 1건')
+    expect(page.locator('#page')).to_contain_text('취약점 확정 아님')
+    expect(page.locator('#page script')).to_have_count(0)
+    page.set_viewport_size({'width': 390, 'height': 844})
+    assert page.evaluate('document.documentElement.scrollWidth <= window.innerWidth + 1'), 'security status mobile overflow'
+    page.set_viewport_size({'width': 1280, 'height': 900})
     data = {'rules': RULES, 'rules_revision': None, 'groups': []}
     page.evaluate('''(data) => {
       document.querySelector('#page').innerHTML = opsReplayForm({role:'admin'}, data, true);
