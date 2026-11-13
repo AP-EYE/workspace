@@ -8,6 +8,8 @@ from collections import Counter
 from email.utils import parsedate_to_datetime
 from urllib.parse import unquote, urlsplit
 
+from ..signatures import url_signature_match
+
 ATTACK_TYPES = {"SQL Injection", "Directory Traversal", "RCE", "Log Forging", "LOG4J", "Cookie Injection"}
 
 
@@ -26,6 +28,12 @@ def path_dotdot(url: str) -> bool:
 def parse_atrdf(rows: list[dict], dataset_id: str, key: bytes, *, source_digest: str) -> tuple[list[dict], list[dict], dict]:
     if not key or not dataset_id or not source_digest:
         raise ValueError("source identity and local pseudonymization key required")
+    # This source marks attacks by adding an Attack_Tag key only to the attack
+    # request; a benign request simply has no such key at all (verified: key
+    # count + no-key count reproduces the known 2264/2018 train split). If NO
+    # row in the whole file ever carries the key (e.g. the val export), the
+    # file was never tagged and every row is genuinely unlabelled, not normal.
+    any_tag_present = any("Attack_Tag" in row.get("request", {}) for row in rows)
     events, labels, excluded = [], [], Counter()
     for index, row in enumerate(rows, 1):
         try:
@@ -55,12 +63,13 @@ def parse_atrdf(rows: list[dict], dataset_id: str, key: bytes, *, source_digest:
                  "api_key": method + " path_sha256:" + hashlib.sha256(path.encode()).hexdigest()[:24],
                  "route_mapping_status": "no_spec", "principal_key": principal,
                  "principal_kind": "cookie_fingerprint_not_account" if principal else "unavailable",
-                 "record_key": None, "features": {"path_dotdot_segment": path_dotdot(url)}}
-        tag_present = "Attack_Tag" in req
+                 "record_key": None, "features": {"path_dotdot_segment": path_dotdot(url),
+                                                   "url_signature_candidate": url_signature_match(url)}}
+        tagged = "Attack_Tag" in req
         tag = req.get("Attack_Tag")
         events.append(event)
         labels.append({"event_id": event_id,
-                       "original_label": ("anomaly" if tag else "normal") if tag_present else None,
-                       "original_attack_type": tag if tag in ATTACK_TYPES else ("unrecognized_tag" if tag else None),
-                       "label_unit": "request" if tag_present else "unlabelled", "label_source": dataset_id})
+                       "original_label": ("anomaly" if tagged else "normal") if any_tag_present else None,
+                       "original_attack_type": (tag if tag in ATTACK_TYPES else "unrecognized_tag") if tagged else None,
+                       "label_unit": "request" if any_tag_present else "unlabelled", "label_source": dataset_id})
     return events, labels, dict(excluded)

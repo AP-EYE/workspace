@@ -10,6 +10,8 @@ from collections import Counter
 from datetime import datetime, timezone
 from urllib.parse import urlsplit
 
+from ..signatures import url_signature_match
+
 
 def parse_fur(data: bytes, dataset_id: str, key: bytes, *, source_digest: str) -> tuple[list[dict], list[dict], dict]:
     if not key or not dataset_id or not source_digest:
@@ -48,7 +50,8 @@ def parse_fur(data: bytes, dataset_id: str, key: bytes, *, source_digest: str) -
                        "api_key": method + " path_sha256:" + hashlib.sha256(path.encode()).hexdigest()[:24],
                        "route_mapping_status": "no_spec", "principal_key": principal,
                        "principal_kind": "source_ip_proxy" if principal else "unavailable",
-                       "record_key": None, "status": status})
+                       "record_key": None, "status": status,
+                       "features": {"url_signature_candidate": url_signature_match(row["request_url"].strip())}})
         labels.append({"event_id": event_id, "original_label": label, "label_unit": "request",
                        "label_source": dataset_id})
     return events, labels, dict(excluded)

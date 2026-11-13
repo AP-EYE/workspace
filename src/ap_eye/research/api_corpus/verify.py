@@ -7,7 +7,7 @@ from pathlib import Path
 
 ARTIFACTS = {"events.jsonl", "labels.jsonl", "audit.json", "splits.json", "manifest.json", "exclusions.csv"}
 FORBIDDEN_EVENT_KEYS = {"label", "original_label", "Attack_Tag", "request_url", "headers", "body", "source_ip", "cookie", "authorization"}
-ALLOWED_FEATURES = {"path_dotdot_segment", "spec_operation_mismatch"}
+ALLOWED_FEATURES = {"path_dotdot_segment", "spec_operation_mismatch", "url_signature_candidate"}
 
 
 def verify_run(root: Path) -> dict:

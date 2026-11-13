@@ -1,5 +1,15 @@
 # 규칙 카드
 
+## research_url_signature_candidate_v1 — NOT ADOPTED
+
+- **배경:** #168 리뷰("200인데 잡을 수 있는 규칙 없을까")에 대한 응답. 상태코드와 무관하게 요청 경로+쿼리(최대 4회 percent-decoding)에서 알려진 공격 토큰(`..`, `<script`, `UNION SELECT`, `OR 1=1`류, `etc/passwd`, `javascript:`, log4j JNDI)을 찾는다. 매칭된 원문은 저장하지 않고 불리언 특징만 남긴다(`signatures.py`).
+- **평가 결과(`rules.frozen.url_signature.json`):**
+  - FUR-API 전체(21,171행): tp=64, fp=0, fn=146 → precision 1.0, recall 0.305
+  - ATRDF-1 train(4,282행, **다른 생성기**): tp=358, fp=0, fn=1,906 → precision 1.0, recall 0.158. 공격 유형별로 극단적 차이: Directory Traversal 100%, RCE 33%, 나머지(SQL Injection/Cookie Injection/LOG4J/Log Forging) **0%** — 이 공격들의 페이로드가 쿠키·헤더·본문에 있어 URL만 보는 신호로는 원천적으로 못 잡는다.
+  - ATRDF-1 val: Attack_Tag 필드가 없어 TP/FP 계산 불가. 경고 66건만 기록(`unlabelled_alerts`).
+- **긍정적 신호:** 서로 다른 두 생성기(FUR, ATRDF)의 train에서 모두 **오탐 0건**. `path_dotdot_candidate`가 ATRDF 한 곳에서만 검증된 것보다 범위가 넓다.
+- **판단:** 그래도 둘 다 발견용(train) 자료이고, 독립 블라인드 평가(val/제3의 출처)에서 FP=0을 확인하지 못했다. 알려진 토큰 매칭이라 실제 공격자의 우회에 뚫릴 수 있다. 독립 검증 전까지 보류.
+
 ## research_path_dotdot_candidate_v1 — NOT ADOPTED (research pipeline에서)
 
 - **조건:** 요청 경로를 최대 4회 percent-decoding 후 독립된 `..` 세그먼트가 하나라도 있으면 발화. 단일 요청 단위, 인증 요청자 불필요.

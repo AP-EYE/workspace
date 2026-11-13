@@ -9,6 +9,8 @@ from collections import Counter
 from email.utils import parsedate_to_datetime
 from urllib.parse import urlsplit
 
+from ..signatures import url_signature_match
+
 
 def _headers(text: str) -> dict[str, str]:
     headers = {}
@@ -71,7 +73,8 @@ def parse_restcov(pairs: list[tuple[str, str]], spec: dict, key: bytes, *, sourc
                        "route_mapping_status": "matched" if matched else "unmatched", "spec_id": spec_id,
                        "principal_key": principal,
                        "principal_kind": "authorization_fingerprint_not_account" if principal else "unavailable",
-                       "record_key": None, "features": {"spec_operation_mismatch": matched is None}})
+                       "record_key": None, "features": {"spec_operation_mismatch": matched is None,
+                                                         "url_signature_candidate": url_signature_match(url)}})
         labels.append({"event_id": event_id, "original_label": None, "original_attack_type": None,
                        "label_unit": "unlabelled", "label_source": "no_attack_labels"})
     return events, labels, dict(excluded)
