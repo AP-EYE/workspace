@@ -1,0 +1,10 @@
+{
+  "source_commit": "4f57f4c7ce58cd791b822fd24985bf8dc8a620d9",
+  "baseline": "docs/target-connection/2026-11-02-memos-issue103/report.json",
+  "baseline_sha256": "a99c75a1b43d9d17e035f95a205941556e34077be27214ff26ae200eb9b53c44",
+  "report": "memos-report.json",
+  "report_sha256": "14845ff182e11c6fbee5bf1210fb265a2f5ee6fab05850a0762e76208e51180d",
+  "validated_common_rows": 10,
+  "matches": true,
+  "scope": "actual disposable Memos GET observations; v1-v3 core comparison only, not actual Worker/model execution"
+}

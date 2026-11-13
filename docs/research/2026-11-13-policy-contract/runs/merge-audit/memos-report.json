@@ -1,0 +1,487 @@
+{
+  "mode": "configured_scan",
+  "run_enabled": false,
+  "generated_at": "2026-11-13T07:50:17.264461+00:00",
+  "input": {
+    "target": "memos-090-local"
+  },
+  "inventory": [
+    {
+      "api_id": "GET /api/memo",
+      "observed": false
+    },
+    {
+      "api_id": "GET /api/memo/{id}",
+      "observed": false
+    }
+  ],
+  "anomaly": null,
+  "analyzers": [],
+  "active_scan": {
+    "api_id": "configured read APIs",
+    "target": "memos-090-local",
+    "authorized_scope": "대상: http://127.0.0.1:62063; 허용 API: GET /api/memo, GET /api/memo/{id}, GET /api/memo/{id}; 계정: bob, alice; 한도: GET 최대 10회, 60초",
+    "scope_lines": [
+      "대상: http://127.0.0.1:62063",
+      "허용 API: GET /api/memo, GET /api/memo/{id}, GET /api/memo/{id}",
+      "계정: bob, alice",
+      "한도: GET 최대 10회, 60초"
+    ],
+    "requests_sent": 10,
+    "engine": "deterministic evidence check; no LLM was invoked",
+    "findings": [
+      {
+        "api_id": "GET /api/memo",
+        "api_key": "private-list",
+        "path": "/api/memo",
+        "record_id": 6,
+        "owner_account": "bob",
+        "reason": "비공개 bob 소유 객체를 허용되지 않은 alice도 조회함",
+        "access_policy": {
+          "owner": "2",
+          "visibility": "private",
+          "allowed_readers": [
+            "2"
+          ]
+        },
+        "verdict": "BOLA",
+        "evidence": [
+          {
+            "account": "bob",
+            "status": 200,
+            "error": null,
+            "observed_at": "2026-11-13T07:50:17.115343+00:00",
+            "extraction": {
+              "record_id": "value",
+              "owner": "value",
+              "visibility": "not_configured"
+            },
+            "record_id": 6,
+            "owner": 2,
+            "visibility": null,
+            "facts": [],
+            "fields": []
+          },
+          {
+            "account": "alice",
+            "status": 200,
+            "error": null,
+            "observed_at": "2026-11-13T07:50:17.143431+00:00",
+            "extraction": {
+              "record_id": "value",
+              "owner": "value",
+              "visibility": "not_configured"
+            },
+            "record_id": 6,
+            "owner": 2,
+            "visibility": null,
+            "facts": [],
+            "fields": []
+          }
+        ]
+      },
+      {
+        "api_id": "GET /api/memo/{id}",
+        "api_key": "detail",
+        "path": "/api/memo/6",
+        "record_id": 6,
+        "owner_account": "bob",
+        "reason": "소유자는 조회하고 다른 계정의 조회는 차단됨",
+        "access_policy": {
+          "owner": "2",
+          "visibility": "private",
+          "allowed_readers": [
+            "2"
+          ]
+        },
+        "verdict": "정상",
+        "evidence": [
+          {
+            "account": "bob",
+            "status": 200,
+            "error": null,
+            "observed_at": "2026-11-13T07:50:17.171045+00:00",
+            "extraction": {
+              "record_id": "value",
+              "owner": "value",
+              "visibility": "not_configured"
+            },
+            "record_id": 6,
+            "owner": 2,
+            "visibility": null,
+            "facts": [],
+            "fields": []
+          },
+          {
+            "account": "alice",
+            "status": 403,
+            "error": null,
+            "observed_at": "2026-11-13T07:50:17.190498+00:00",
+            "extraction": {
+              "record_id": "not_observed",
+              "owner": "not_observed",
+              "visibility": "not_observed"
+            },
+            "record_id": null,
+            "owner": null,
+            "visibility": null,
+            "facts": [],
+            "fields": []
+          }
+        ]
+      },
+      {
+        "api_id": "GET /api/memo/{id}",
+        "api_key": "detail",
+        "path": "/api/memo/4",
+        "record_id": 4,
+        "owner_account": "bob",
+        "reason": "공개·공유 정책에서 alice의 조회를 허용함",
+        "access_policy": {
+          "owner": "2",
+          "visibility": "public",
+          "allowed_readers": [
+            "2"
+          ]
+        },
+        "verdict": "정상",
+        "evidence": [
+          {
+            "account": "bob",
+            "status": 200,
+            "error": null,
+            "observed_at": "2026-11-13T07:50:17.212708+00:00",
+            "extraction": {
+              "record_id": "value",
+              "owner": "value",
+              "visibility": "not_configured"
+            },
+            "record_id": 4,
+            "owner": 2,
+            "visibility": null,
+            "facts": [],
+            "fields": []
+          },
+          {
+            "account": "alice",
+            "status": 200,
+            "error": null,
+            "observed_at": "2026-11-13T07:50:17.217006+00:00",
+            "extraction": {
+              "record_id": "value",
+              "owner": "value",
+              "visibility": "not_configured"
+            },
+            "record_id": 4,
+            "owner": 2,
+            "visibility": null,
+            "facts": [],
+            "fields": []
+          }
+        ]
+      },
+      {
+        "api_id": "GET /api/memo/{id}",
+        "api_key": "detail",
+        "path": "/api/memo/5",
+        "record_id": 5,
+        "owner_account": "bob",
+        "reason": "공개·공유 정책에서 alice의 조회를 허용함",
+        "access_policy": {
+          "owner": "2",
+          "visibility": "shared",
+          "allowed_readers": [
+            "2",
+            "1"
+          ]
+        },
+        "verdict": "정상",
+        "evidence": [
+          {
+            "account": "bob",
+            "status": 200,
+            "error": null,
+            "observed_at": "2026-11-13T07:50:17.227011+00:00",
+            "extraction": {
+              "record_id": "value",
+              "owner": "value",
+              "visibility": "not_configured"
+            },
+            "record_id": 5,
+            "owner": 2,
+            "visibility": null,
+            "facts": [],
+            "fields": []
+          },
+          {
+            "account": "alice",
+            "status": 200,
+            "error": null,
+            "observed_at": "2026-11-13T07:50:17.255286+00:00",
+            "extraction": {
+              "record_id": "value",
+              "owner": "value",
+              "visibility": "not_configured"
+            },
+            "record_id": 5,
+            "owner": 2,
+            "visibility": null,
+            "facts": [],
+            "fields": []
+          }
+        ]
+      },
+      {
+        "api_id": "GET /api/memo/{id}",
+        "api_key": "unknown-policy",
+        "path": "/api/memo/6",
+        "record_id": 6,
+        "owner_account": "bob",
+        "reason": "객체의 소유·공개·공유 정책이 확인되지 않음",
+        "access_policy": null,
+        "verdict": "보류",
+        "evidence": [
+          {
+            "account": "bob",
+            "status": 200,
+            "error": null,
+            "observed_at": "2026-11-13T07:50:17.260109+00:00",
+            "extraction": {
+              "record_id": "value",
+              "owner": "value",
+              "visibility": "not_configured"
+            },
+            "record_id": 6,
+            "owner": 2,
+            "visibility": null,
+            "facts": [],
+            "fields": []
+          },
+          {
+            "account": "alice",
+            "status": 403,
+            "error": null,
+            "observed_at": "2026-11-13T07:50:17.263936+00:00",
+            "extraction": {
+              "record_id": "not_observed",
+              "owner": "not_observed",
+              "visibility": "not_observed"
+            },
+            "record_id": null,
+            "owner": null,
+            "visibility": null,
+            "facts": [],
+            "fields": []
+          }
+        ]
+      }
+    ],
+    "context": {
+      "version": 4,
+      "config_version": 1,
+      "mapping_version": 2,
+      "target_revision_source": "not_recorded",
+      "redacted": false,
+      "target": {
+        "name": "memos-090-local",
+        "origin": "http://127.0.0.1:62063",
+        "revision": null
+      },
+      "accounts": [
+        {
+          "alias": "bob",
+          "assertion_ref": null,
+          "principal": {
+            "value": "2",
+            "source": "operator_config",
+            "verification": "unverified"
+          },
+          "role": {
+            "value": null,
+            "source": "not_recorded",
+            "verification": "unverified"
+          },
+          "tenant_id": {
+            "value": null,
+            "source": "not_recorded",
+            "verification": "unverified"
+          },
+          "groups": {
+            "value": null,
+            "source": "not_recorded",
+            "verification": "unverified"
+          }
+        },
+        {
+          "alias": "alice",
+          "assertion_ref": null,
+          "principal": {
+            "value": "1",
+            "source": "operator_config",
+            "verification": "unverified"
+          },
+          "role": {
+            "value": null,
+            "source": "not_recorded",
+            "verification": "unverified"
+          },
+          "tenant_id": {
+            "value": null,
+            "source": "not_recorded",
+            "verification": "unverified"
+          },
+          "groups": {
+            "value": null,
+            "source": "not_recorded",
+            "verification": "unverified"
+          }
+        }
+      ],
+      "apis": [
+        {
+          "key": "private-list",
+          "api_id": "GET /api/memo",
+          "query": [
+            [
+              "creatorId",
+              "2"
+            ],
+            [
+              "visibility",
+              "PRIVATE"
+            ]
+          ],
+          "mapping": {
+            "items": "/data",
+            "id": "/id",
+            "owner": "/creatorId",
+            "visibility": null
+          },
+          "facts": [],
+          "fields": [],
+          "query_proof": {
+            "state": "empty",
+            "algorithm": "hmac-sha256",
+            "key_id": null,
+            "digest": null
+          },
+          "scope": {
+            "object_type": null,
+            "representation": null,
+            "source": "operator_config"
+          }
+        },
+        {
+          "key": "detail",
+          "api_id": "GET /api/memo/{id}",
+          "query": [],
+          "mapping": {
+            "items": "/data",
+            "id": "/id",
+            "owner": "/creatorId",
+            "visibility": null
+          },
+          "facts": [],
+          "fields": [],
+          "query_proof": {
+            "state": "empty",
+            "algorithm": "hmac-sha256",
+            "key_id": null,
+            "digest": null
+          },
+          "scope": {
+            "object_type": null,
+            "representation": null,
+            "source": "operator_config"
+          }
+        },
+        {
+          "key": "unknown-policy",
+          "api_id": "GET /api/memo/{id}",
+          "query": [],
+          "mapping": {
+            "items": "/data",
+            "id": "/id",
+            "owner": "/creatorId",
+            "visibility": null
+          },
+          "facts": [],
+          "fields": [],
+          "query_proof": {
+            "state": "empty",
+            "algorithm": "hmac-sha256",
+            "key_id": null,
+            "digest": null
+          },
+          "scope": {
+            "object_type": null,
+            "representation": null,
+            "source": "operator_config"
+          }
+        }
+      ],
+      "limits": {
+        "max_requests": 10,
+        "max_duration_seconds": 60,
+        "timeout_seconds": 3,
+        "max_response_bytes": 1048576
+      }
+    },
+    "execution": {
+      "evidence_version": 3,
+      "scanner": "configured",
+      "adapter_version": null,
+      "llm_used": false,
+      "extractor_version": "json-pointer/3",
+      "runtime_version": "configured/6",
+      "run_id": "670005ca74854cfd89e843a40de3cc2a",
+      "started_at": "2026-11-13T07:50:17.100744+00:00",
+      "completed_at": "2026-11-13T07:50:17.263936+00:00",
+      "approval": {
+        "reference": "approval:670005ca74854cfd89e843a40de3cc2a",
+        "source": "cli",
+        "approved_at": "2026-11-13T07:50:17.100744+00:00",
+        "approved_by": null
+      }
+    },
+    "judgment": {
+      "version": "read-bola/1",
+      "policy_source": "operator_config",
+      "temporal_scope": "scan_observation"
+    },
+    "evidence_digest": "af5b2a5a05e3b7dc4ca2edf498c43cee6e0355c3dc3f2083ec021fac22329db3"
+  },
+  "flow": [
+    {
+      "stage": 1,
+      "name": "대상 설정",
+      "api_id": "configured read APIs"
+    },
+    {
+      "stage": 2,
+      "name": "허용 범위",
+      "api_id": "configured read APIs"
+    },
+    {
+      "stage": 3,
+      "name": "계정별 요청",
+      "api_id": "configured read APIs"
+    },
+    {
+      "stage": 4,
+      "name": "판정",
+      "api_id": "configured read APIs"
+    },
+    {
+      "stage": 5,
+      "name": "근거·보고서",
+      "api_id": "configured read APIs"
+    }
+  ],
+  "limitations": [
+    "local test target only",
+    "operator-provided identity and access policy",
+    "no traffic collection or anomaly analysis",
+    "no LLM invocation"
+  ]
+}
