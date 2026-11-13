@@ -354,15 +354,15 @@ class OpsIntegrationTests(unittest.TestCase):
         ready = other.post('/api/analyzers/replay', json={**payload, 'config': winning})
         self.assertEqual(ready.status_code, 200, ready.text)
 
-        from ap_eye.analyzers.behavior_rules import run_replay as actual_replay
+        from ap_eye.analyzers.behavior_rules import evaluate_events as actual_evaluate_events
 
         def concurrent_save(*args, **kwargs):
             saved = other.post('/api/analyzers/rules', json={
                 'verification_id': ready.json()['verification_id']})
             self.assertEqual(saved.status_code, 200, saved.text)
-            return actual_replay(*args, **kwargs)
+            return actual_evaluate_events(*args, **kwargs)
 
-        with patch('ap_eye.ops.operations.run_replay', side_effect=concurrent_save):
+        with patch('ap_eye.ops.operations.evaluate_events', side_effect=concurrent_save):
             late = admin.post('/api/analyzers/replay', json={**payload, 'rules_revision': None})
         self.assertEqual(late.status_code, 200, late.text)
         self.assertIsNone(late.json()['rules_revision'])

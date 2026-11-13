@@ -15,7 +15,7 @@ from fastapi import Depends, FastAPI, HTTPException, Response
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field
 
-from ap_eye.analyzers.behavior_rules import evaluate_events, run_replay
+from ap_eye.analyzers.behavior_rules import evaluate_events, observed_variables
 from ap_eye.analyzers.contract import build_event_input, validate_input
 from ap_eye.analyzers.rule_config import load_rules, rule_info, validate_rules
 from ap_eye.analyzers.security_features import summarize_security
@@ -418,10 +418,10 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
             data = build_event_input(batch["payload"]["events"], api_id=body.api_id, actor=body.actor,
                                      observed_start=body.observed_start)
             validate_input(data)
-            result = run_replay(data["events"], api_id=body.api_id, actor=body.actor,
-                                observed_start=body.observed_start, config=config)
-            _, _, consumed = evaluate_events(data['events'], api_id=body.api_id, actor=body.actor,
-                                             start=body.observed_start, seconds=config['window_seconds'], config=config)
+            observed, decision, consumed = evaluate_events(data["events"], api_id=body.api_id, actor=body.actor,
+                start=body.observed_start, seconds=config["window_seconds"], config=config)
+            result = {**decision, "observed": {"requests": observed["requests"], "distinct_ids": observed["distinct_ids"]},
+                      "observed_variables": observed_variables(observed, config)}
             input_digest = hashlib.sha256(json.dumps(
                 sorted(consumed, key=lambda event: json.dumps(event, sort_keys=True)),
                 sort_keys=True, separators=(',', ':')).encode()).hexdigest()
