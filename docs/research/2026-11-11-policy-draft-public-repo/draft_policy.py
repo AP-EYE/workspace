@@ -197,8 +197,9 @@ def similar_in(quote: str, line: str) -> bool:
 
 def verified(quotes: list[str], sent: dict, only: dict | None = None) -> list[str]:
     """Quotes that really appear in the code we sent (optionally only inside the target unit)."""
-    pool = only if only is not None else {n: t for body in sent.values() for n, t in body.items()}
-    lines = [squash(t) for t in pool.values() if squash(t)]
+    # 파일마다 줄을 따로 모은다. 줄 번호만 키로 합치면 다른 파일의 같은 줄 번호가 덮어써져 맞는 인용이 버려졌다(#151 리뷰)
+    pool = list(only.values()) if only is not None else [t for body in sent.values() for t in body.values()]
+    lines = [squash(t) for t in pool if squash(t)]
     keep = []
     for quote in quotes:
         q = squash(quote)

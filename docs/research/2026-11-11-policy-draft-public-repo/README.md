@@ -37,5 +37,6 @@
 
 - 소스는 태그로 받아 읽기만 했다: Memos `v0.9.0`(`c0cb01b`), wger `2.4`(`9f76bde`), wger `2.5`(`c1fca6b`).
 - 로컬 모델은 Ollama로 돌렸다. 4차는 내장 GPU(Intel Arc 140V, `OLLAMA_IGPU_ENABLE=1`)에서 경로당 약 6~8초 걸렸다.
-- 이 폴더의 `draft_policy.py`, `tune_check.py`는 4차 기준이고, `select_evidence.py`, `check_drafts.py`는 3차 이후 바꾸지 않았다. 각 차수 폴더에 그때 쓴 사본이 있다.
+- 이 폴더의 `draft_policy.py`, `tune_check.py`는 4차 기준이고, `select_evidence.py`, `check_drafts.py`는 3차 이후 바꾸지 않았다. 각 차수 폴더에 그때 쓴 사본이 있다. 상위 `draft_policy.py`는 4차 뒤 인용 검증의 줄 번호 충돌 버그만 고쳤다(판정 결과는 같음).
+- 인용 검증 회귀 시험: `python test_draft_policy.py`(모델을 부르지 않음).
 - 70개 전체 실행은 하지 않았다.
