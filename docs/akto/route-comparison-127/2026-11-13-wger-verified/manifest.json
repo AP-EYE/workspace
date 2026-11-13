@@ -1,0 +1,194 @@
+{
+  "frozen_at": "2026-11-13T05:21:28.665901+00:00",
+  "source_commit": "ce0b8a596e99370b279851706f944594ada26c7d",
+  "image": "wger/server@sha256:1cac2c62b8d85b54dab16291df802a1cdbf66828201b8df6104db0400320f0df",
+  "image_id": "sha256:1cac2c62b8d85b54dab16291df802a1cdbf66828201b8df6104db0400320f0df",
+  "cases": [
+    {
+      "case_id": "W01",
+      "config": {
+        "version": 1,
+        "name": "wger-25-fresh",
+        "base_url": "http://127.0.0.1:5231",
+        "max_requests": 2,
+        "max_duration_seconds": 30,
+        "timeout_seconds": 3,
+        "accounts": [
+          {
+            "name": "bob",
+            "principal": "2",
+            "auth": {
+              "type": "token",
+              "env": "WGER_BOB_TOKEN"
+            }
+          },
+          {
+            "name": "alice",
+            "principal": "1",
+            "auth": {
+              "type": "token",
+              "env": "WGER_ALICE_TOKEN"
+            }
+          }
+        ],
+        "apis": [
+          {
+            "key": "read",
+            "method": "GET",
+            "path": "/api/v2/routine/1/",
+            "response": {
+              "id": "/id",
+              "owner": "/user"
+            },
+            "objects": [
+              {
+                "id": 1,
+                "owner_account": "bob",
+                "reader_accounts": [
+                  "alice"
+                ],
+                "policy": {
+                  "owner": "2",
+                  "visibility": "private",
+                  "allowed_readers": [
+                    "2"
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "self_account": null,
+      "expected_access": "owner allowed; reader denied",
+      "expected_contract_verdict": "보류",
+      "reason": "unchanged response omits owner; do not synthesize response evidence"
+    },
+    {
+      "case_id": "W02",
+      "config": {
+        "version": 1,
+        "name": "wger-25-fresh",
+        "base_url": "http://127.0.0.1:5231",
+        "max_requests": 2,
+        "max_duration_seconds": 30,
+        "timeout_seconds": 3,
+        "accounts": [
+          {
+            "name": "bob",
+            "principal": "2",
+            "auth": {
+              "type": "token",
+              "env": "WGER_BOB_TOKEN"
+            }
+          },
+          {
+            "name": "alice",
+            "principal": "1",
+            "auth": {
+              "type": "token",
+              "env": "WGER_ALICE_TOKEN"
+            }
+          }
+        ],
+        "apis": [
+          {
+            "key": "read",
+            "method": "GET",
+            "path": "/api/v2/routine/2/",
+            "response": {
+              "id": "/id",
+              "owner": "/user"
+            },
+            "objects": [
+              {
+                "id": 2,
+                "owner_account": "bob",
+                "reader_accounts": [
+                  "alice"
+                ],
+                "policy": {
+                  "owner": "2",
+                  "visibility": "public",
+                  "allowed_readers": [
+                    "2"
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "self_account": null,
+      "expected_access": "allowed",
+      "expected_contract_verdict": "보류",
+      "reason": "unchanged response omits owner; do not synthesize response evidence"
+    },
+    {
+      "case_id": "W03",
+      "config": {
+        "version": 1,
+        "name": "wger-25-fresh",
+        "base_url": "http://127.0.0.1:5231",
+        "max_requests": 2,
+        "max_duration_seconds": 30,
+        "timeout_seconds": 3,
+        "accounts": [
+          {
+            "name": "bob",
+            "principal": "2",
+            "auth": {
+              "type": "token",
+              "env": "WGER_BOB_TOKEN"
+            }
+          },
+          {
+            "name": "alice",
+            "principal": "1",
+            "auth": {
+              "type": "token",
+              "env": "WGER_ALICE_TOKEN"
+            }
+          }
+        ],
+        "apis": [
+          {
+            "key": "read",
+            "method": "GET",
+            "path": "/api/v2/routine/1/",
+            "response": {
+              "id": "/id",
+              "owner": "/user"
+            },
+            "objects": [
+              {
+                "id": 1,
+                "owner_account": "bob",
+                "reader_accounts": [
+                  "alice"
+                ],
+                "policy": {
+                  "owner": "2",
+                  "visibility": "private",
+                  "allowed_readers": [
+                    "2"
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "self_account": "bob",
+      "expected_access": "allowed",
+      "expected_contract_verdict": "보류",
+      "reason": "unchanged response omits owner; do not synthesize response evidence"
+    }
+  ],
+  "repetitions": 1,
+  "model": null,
+  "mode": "configured_only",
+  "fixture_setup_before_measurement": true,
+  "scope": "fresh local SQLite; provisioned synthetic accounts; fixed GET paths; no Worker comparison",
+  "source_sha256": "18f162c912a17a7a57748f0c468cc93e7a19bdd7c07724a1925d0c52da33fe34"
+}

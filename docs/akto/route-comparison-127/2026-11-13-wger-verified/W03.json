@@ -1,0 +1,98 @@
+{
+  "case_id": "W03",
+  "result": {
+    "api_id": "GET /api/v2/routine/1/",
+    "target": "wger-25-fresh",
+    "authorized_scope": "대상: http://127.0.0.1:5231; 허용 API: GET /api/v2/routine/1/; 계정: bob; 한도: GET 최대 2회, 30초",
+    "scope_lines": [
+      "대상: http://127.0.0.1:5231",
+      "허용 API: GET /api/v2/routine/1/",
+      "계정: bob",
+      "한도: GET 최대 2회, 30초"
+    ],
+    "requests_sent": 2,
+    "engine": "deterministic evidence check; no LLM was invoked",
+    "findings": [
+      {
+        "api_id": "GET /api/v2/routine/1/",
+        "api_key": "read",
+        "path": "/api/v2/routine/1/",
+        "record_id": 1,
+        "reason": "요청 또는 응답 해석 실패로 접근 근거가 충분하지 않음",
+        "access_policy": {
+          "owner": "2",
+          "visibility": "private",
+          "allowed_readers": [
+            "2"
+          ]
+        },
+        "verdict": "보류",
+        "evidence": [
+          {
+            "account": "bob",
+            "status": 200,
+            "record_id": null,
+            "owner": null,
+            "error": "response_mapping_failed"
+          },
+          {
+            "account": "bob",
+            "status": 200,
+            "record_id": null,
+            "owner": null,
+            "error": "response_mapping_failed"
+          }
+        ]
+      }
+    ],
+    "execution": {
+      "evidence_version": 1,
+      "scanner": "configured",
+      "adapter_version": null,
+      "llm_used": false
+    }
+  },
+  "target_receipts": [
+    {
+      "method": "GET",
+      "path": "/api/v2/routine/1/",
+      "status": 200,
+      "response_keys": [
+        "created",
+        "description",
+        "end",
+        "fit_in_week",
+        "id",
+        "is_public",
+        "is_template",
+        "name",
+        "start"
+      ],
+      "is_public": false,
+      "owner_field_present": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v2/routine/1/",
+      "status": 200,
+      "response_keys": [
+        "created",
+        "description",
+        "end",
+        "fit_in_week",
+        "id",
+        "is_public",
+        "is_template",
+        "name",
+        "start"
+      ],
+      "is_public": false,
+      "owner_field_present": false
+    }
+  ],
+  "elapsed_seconds": 0.02949151600478217,
+  "llm_calls": 0,
+  "llm_tokens": 0,
+  "electricity_cost": null,
+  "hardware_cost": null
+}

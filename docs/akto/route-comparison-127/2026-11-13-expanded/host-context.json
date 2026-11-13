@@ -1,0 +1,10 @@
+{
+  "observed_at": "2026-11-13T05:38:18.355588+00:00",
+  "shared_host": true,
+  "lab_id": "551a771cc22b",
+  "owned_active_containers": 11,
+  "other_active_containers": 5,
+  "own_cpu_percent_sample": 18.72,
+  "other_container_cpu_percent_sample": 3.69,
+  "note": "One Docker sample, not total host CPU or continuous contention measurement. Other chats may run and stop their own services. This experiment does not alter them; between-date latency is not a controlled benchmark."
+}
