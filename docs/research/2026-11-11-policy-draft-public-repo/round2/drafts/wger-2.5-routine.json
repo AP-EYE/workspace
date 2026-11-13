@@ -1,0 +1,593 @@
+{
+ "app": "wger-2.5",
+ "group": "routine",
+ "model": "exaone3.5:2.4b",
+ "num_ctx": 16384,
+ "endpoints": [
+  {
+   "endpoint": "RoutineViewSet.get_queryset",
+   "file": "wger/manager/api/views.py",
+   "lines": [
+    108,
+    119
+   ],
+   "sent_units": [
+    "wger/manager/api/views.py:90-107",
+    "wger/manager/api/views.py:203-212",
+    "wger/manager/api/views.py:225-234",
+    "wger/manager/api/views.py:319-335",
+    "wger/manager/api/views.py:80-89",
+    "wger/manager/models/day.py:109-116",
+    "wger/manager/models/routine.py:151-156",
+    "wger/manager/models/routine.py:157-163",
+    "wger/manager/api/serializers.py:43-62",
+    "wger/manager/api/serializers.py:63-82",
+    "wger/manager/api/serializers.py:299-319",
+    "wger/manager/api/serializers.py:380-391",
+    "wger/manager/api/serializers.py:392-403",
+    "wger/manager/api/serializers.py:454-462",
+    "wger/manager/api/serializers.py:486-493",
+    "wger/manager/api/views.py:108-119"
+   ],
+   "sent_chars": 7004,
+   "sent_sha256": "c93c7478dce44dd62ab119d49aa5209043636a3dc573cf05cab69053f187068e",
+   "prompt_tokens": 2909,
+   "output_tokens": 252,
+   "done_reason": "stop",
+   "seconds": 59.8,
+   "http_error": null,
+   "parse_error": null,
+   "answer": {
+    "who_can_read": "owner_or_listed",
+    "condition": "The `get_queryset` method in RoutineViewSet restricts access based on user permissions and visibility settings. Specifically, it allows access to routines that are either owned by the requesting user or are marked as public (`is_public=True`).",
+    "owner_field": "owner",
+    "visibility_field": "is_public",
+    "visibility_rules": [
+     {
+      "value": "public",
+      "who": "owner_or_listed"
+     },
+     {
+      "value": "private",
+      "who": "anyone"
+     }
+    ],
+    "exceptions": [
+     "swagger_fake_view",
+     "When `swagger_fake_view` is True, the method returns an empty queryset (`Routine.objects.none()`), effectively denying access regardless of user permissions or visibility settings."
+    ],
+    "evidence": [
+     {
+      "file": "wger/manager/api/views.py",
+      "line": 108
+     }
+    ],
+    "question": ""
+   }
+  },
+  {
+   "endpoint": "RoutineViewSet.date_sequence_display_mode",
+   "file": "wger/manager/api/views.py",
+   "lines": [
+    126,
+    143
+   ],
+   "sent_units": [
+    "wger/manager/api/views.py:90-107",
+    "wger/manager/api/views.py:203-212",
+    "wger/manager/api/views.py:225-234",
+    "wger/manager/api/views.py:319-335",
+    "wger/manager/api/views.py:80-89",
+    "wger/manager/models/day.py:109-116",
+    "wger/manager/models/routine.py:151-156",
+    "wger/manager/models/routine.py:157-163",
+    "wger/manager/api/serializers.py:43-62",
+    "wger/manager/api/serializers.py:63-82",
+    "wger/manager/api/serializers.py:299-319",
+    "wger/manager/api/serializers.py:380-391",
+    "wger/manager/api/serializers.py:392-403",
+    "wger/manager/api/serializers.py:454-462",
+    "wger/manager/api/serializers.py:486-493",
+    "wger/manager/api/views.py:126-143"
+   ],
+   "sent_chars": 7334,
+   "sent_sha256": "48f5de9dcfc53259e97c1a667dbf19efedaebcf1359c2bceba1e82ebf53767ab",
+   "prompt_tokens": 3033,
+   "output_tokens": 227,
+   "done_reason": "stop",
+   "seconds": 27.2,
+   "http_error": null,
+   "parse_error": null,
+   "answer": {
+    "who_can_read": "owner_or_listed",
+    "condition": "The endpoint '/api/routine/{pk}/date-sequence-display/' returns cached or newly generated data about the day sequence of a routine object. The access control is determined by the visibility settings and caching mechanism rather than explicit permission classes defined in the provided code snippet. However, based on typical API design practices and the absence of specific permission classes tied to visibility control directly within the given code:",
+    "owner_field": "",
+    "visibility_field": "",
+    "visibility_rules": [
+     {
+      "value": "public",
+      "who": "anyone"
+     },
+     {
+      "value": "private",
+      "who": "owner"
+     },
+     {
+      "value": "owner_or_listed",
+      "who": "owner_or_listed"
+     }
+    ],
+    "exceptions": [],
+    "evidence": [
+     {
+      "file": "wger/manager/api/views.py",
+      "line": 126
+     }
+    ],
+    "question": ""
+   }
+  },
+  {
+   "endpoint": "RoutineViewSet.date_sequence_gym_mode",
+   "file": "wger/manager/api/views.py",
+   "lines": [
+    144,
+    158
+   ],
+   "sent_units": [
+    "wger/manager/api/views.py:90-107",
+    "wger/manager/api/views.py:203-212",
+    "wger/manager/api/views.py:225-234",
+    "wger/manager/api/views.py:319-335",
+    "wger/manager/api/views.py:80-89",
+    "wger/manager/models/day.py:109-116",
+    "wger/manager/models/routine.py:151-156",
+    "wger/manager/models/routine.py:157-163",
+    "wger/manager/api/serializers.py:43-62",
+    "wger/manager/api/serializers.py:63-82",
+    "wger/manager/api/serializers.py:299-319",
+    "wger/manager/api/serializers.py:380-391",
+    "wger/manager/api/serializers.py:392-403",
+    "wger/manager/api/serializers.py:454-462",
+    "wger/manager/api/serializers.py:486-493",
+    "wger/manager/api/views.py:144-158"
+   ],
+   "sent_chars": 7264,
+   "sent_sha256": "0b411ff5f5738f993f6f36207cc61744282190dba46ab3b893887218d68bbaf7",
+   "prompt_tokens": 3019,
+   "output_tokens": 122,
+   "done_reason": "stop",
+   "seconds": 16.7,
+   "http_error": null,
+   "parse_error": null,
+   "answer": {
+    "who_can_read": "unclear",
+    "condition": "The provided code snippet for `RoutineViewSet.date_sequence_gym_mode` does not explicitly define visibility rules or permissions directly within the method itself. However, based on the context and typical API design practices:",
+    "owner_field": "",
+    "visibility_field": "",
+    "visibility_rules": [],
+    "exceptions": [],
+    "evidence": [
+     {
+      "file": "wger/manager/api/views.py",
+      "line": 144
+     }
+    ],
+    "question": ""
+   }
+  },
+  {
+   "endpoint": "RoutineViewSet.structure",
+   "file": "wger/manager/api/views.py",
+   "lines": [
+    159,
+    172
+   ],
+   "sent_units": [
+    "wger/manager/api/views.py:90-107",
+    "wger/manager/api/views.py:203-212",
+    "wger/manager/api/views.py:225-234",
+    "wger/manager/api/views.py:319-335",
+    "wger/manager/api/views.py:80-89",
+    "wger/manager/models/day.py:109-116",
+    "wger/manager/models/routine.py:151-156",
+    "wger/manager/models/routine.py:157-163",
+    "wger/manager/api/serializers.py:43-62",
+    "wger/manager/api/serializers.py:63-82",
+    "wger/manager/api/serializers.py:299-319",
+    "wger/manager/api/serializers.py:380-391",
+    "wger/manager/api/serializers.py:392-403",
+    "wger/manager/api/serializers.py:454-462",
+    "wger/manager/api/serializers.py:486-493",
+    "wger/manager/api/views.py:159-172"
+   ],
+   "sent_chars": 7174,
+   "sent_sha256": "f6dfadb2cb3e2539d5868f87b817eb50f1c30f54433fce1b6b15c4ab865abe4d",
+   "prompt_tokens": 2971,
+   "output_tokens": 296,
+   "done_reason": "stop",
+   "seconds": 33.8,
+   "http_error": null,
+   "parse_error": null,
+   "answer": {
+    "who_can_read": "owner_or_listed",
+    "condition": "The endpoint `/api/routine/{pk}/structure` allows access based on the visibility rules defined within the `Routine` model's `visibility_rules` attribute and the permissions configured in `RoutinePermission`. Specifically, if `visibility_rules` includes settings that permit listing or viewing routines based on roles such as administrators or shared users alongside the owner, then `owner_or_listed` applies.",
+    "owner_field": "visibility_rules",
+    "visibility_field": "visibility_rules",
+    "visibility_rules": [
+     {
+      "value": "public",
+      "who": "anyone"
+     },
+     {
+      "value": "private",
+      "who": "owner"
+     },
+     {
+      "value": "owner_or_listed",
+      "who": "owner_or_listed"
+     },
+     {
+      "value": "team",
+      "who": "owner_or_listed"
+     },
+     {
+      "value": "private_team",
+      "who": "owner_or_listed"
+     }
+    ],
+    "exceptions": [],
+    "evidence": [
+     {
+      "file": "wger/manager/api/views.py",
+      "line": 159
+     },
+     {
+      "file": "wger/manager/models/routine.py",
+      "line": 151
+     }
+    ],
+    "question": ""
+   }
+  },
+  {
+   "endpoint": "RoutineViewSet.logs",
+   "file": "wger/manager/api/views.py",
+   "lines": [
+    173,
+    186
+   ],
+   "sent_units": [
+    "wger/manager/api/views.py:90-107",
+    "wger/manager/api/views.py:203-212",
+    "wger/manager/api/views.py:225-234",
+    "wger/manager/api/views.py:319-335",
+    "wger/manager/api/views.py:80-89",
+    "wger/manager/models/day.py:109-116",
+    "wger/manager/models/routine.py:151-156",
+    "wger/manager/models/routine.py:157-163",
+    "wger/manager/api/serializers.py:43-62",
+    "wger/manager/api/serializers.py:63-82",
+    "wger/manager/api/serializers.py:299-319",
+    "wger/manager/api/serializers.py:380-391",
+    "wger/manager/api/serializers.py:392-403",
+    "wger/manager/api/serializers.py:454-462",
+    "wger/manager/api/serializers.py:486-493",
+    "wger/manager/api/views.py:173-186"
+   ],
+   "sent_chars": 7176,
+   "sent_sha256": "dfd18f6f5f5d52d9816296f3c0c8562087650c84a1b59f8de24cd046cb55b00d",
+   "prompt_tokens": 2982,
+   "output_tokens": 198,
+   "done_reason": "stop",
+   "seconds": 26.5,
+   "http_error": null,
+   "parse_error": null,
+   "answer": {
+    "who_can_read": "owner_or_listed",
+    "condition": "The endpoint `/routine/<pk>/logs` returns logs for a specific routine object. The access control seems to be based on caching mechanisms initially checking a cache for cached logs, which could be invalidated or bypassed based on user permissions or cache settings. However, the provided code snippet does not explicitly define visibility rules (like `visibility_rules`) or clear permission classes beyond caching behavior.",
+    "owner_field": "",
+    "visibility_field": "",
+    "visibility_rules": [],
+    "exceptions": [
+     "cache_key_mapper_logic_not_clear_beyond_caching",
+     "permission_class_not_explicitly_defined_beyond_cache_behavior"
+    ],
+    "evidence": [
+     {
+      "file": "wger/manager/api/views.py",
+      "line": 173
+     }
+    ],
+    "question": ""
+   }
+  },
+  {
+   "endpoint": "RoutineViewSet.stats",
+   "file": "wger/manager/api/views.py",
+   "lines": [
+    187,
+    202
+   ],
+   "sent_units": [
+    "wger/manager/api/views.py:90-107",
+    "wger/manager/api/views.py:203-212",
+    "wger/manager/api/views.py:225-234",
+    "wger/manager/api/views.py:319-335",
+    "wger/manager/api/views.py:80-89",
+    "wger/manager/models/day.py:109-116",
+    "wger/manager/models/routine.py:151-156",
+    "wger/manager/models/routine.py:157-163",
+    "wger/manager/api/serializers.py:43-62",
+    "wger/manager/api/serializers.py:63-82",
+    "wger/manager/api/serializers.py:299-319",
+    "wger/manager/api/serializers.py:380-391",
+    "wger/manager/api/serializers.py:392-403",
+    "wger/manager/api/serializers.py:454-462",
+    "wger/manager/api/serializers.py:486-493",
+    "wger/manager/api/views.py:187-202"
+   ],
+   "sent_chars": 7195,
+   "sent_sha256": "d00e4442fac4197ed7a7b6c4d0cb2aca22946cb4e52a93fa15935d4ad8d66742",
+   "prompt_tokens": 2995,
+   "output_tokens": 190,
+   "done_reason": "stop",
+   "seconds": 24.9,
+   "http_error": null,
+   "parse_error": null,
+   "answer": {
+    "who_can_read": "owner_or_listed",
+    "condition": "The endpoint `/routines/{pk}/stats` allows access based on the user's relationship with the routine object. Specifically, it checks if the requesting user is either the owner of the routine or has been listed in the visibility settings (e.g., administrators or shared users).",
+    "owner_field": "owner",
+    "visibility_field": "visibility_rules",
+    "visibility_rules": [
+     {
+      "value": "public",
+      "who": "anyone"
+     },
+     {
+      "value": "private",
+      "who": "owner"
+     },
+     {
+      "value": "owner_or_listed",
+      "who": "owner_or_listed"
+     }
+    ],
+    "exceptions": [],
+    "evidence": [
+     {
+      "file": "wger/manager/api/views.py",
+      "line": 187
+     }
+    ],
+    "question": ""
+   }
+  },
+  {
+   "endpoint": "UserRoutineTemplateViewSet.get_queryset",
+   "file": "wger/manager/api/views.py",
+   "lines": [
+    213,
+    224
+   ],
+   "sent_units": [
+    "wger/manager/api/views.py:90-107",
+    "wger/manager/api/views.py:203-212",
+    "wger/manager/api/views.py:225-234",
+    "wger/manager/api/views.py:319-335",
+    "wger/manager/api/views.py:80-89",
+    "wger/manager/models/day.py:109-116",
+    "wger/manager/models/routine.py:151-156",
+    "wger/manager/models/routine.py:157-163",
+    "wger/manager/api/serializers.py:43-62",
+    "wger/manager/api/serializers.py:63-82",
+    "wger/manager/api/serializers.py:299-319",
+    "wger/manager/api/serializers.py:380-391",
+    "wger/manager/api/serializers.py:392-403",
+    "wger/manager/api/serializers.py:454-462",
+    "wger/manager/api/serializers.py:486-493",
+    "wger/manager/api/views.py:213-224"
+   ],
+   "sent_chars": 7050,
+   "sent_sha256": "368e8d1aa63f45a6d2ba0b65cac1fbca3e9fc99008aefe341dd3d0c278f644df",
+   "prompt_tokens": 2916,
+   "output_tokens": 235,
+   "done_reason": "stop",
+   "seconds": 26.6,
+   "http_error": null,
+   "parse_error": null,
+   "answer": {
+    "who_can_read": "owner_or_listed",
+    "condition": "The `get_queryset` method in `UserRoutineTemplateViewSet` checks if the current user is a trainer using `request_user_or_trainer_q`. If the user is authenticated and meets the criteria (either they are logged in or they are identified as a trainer), they are granted access to routine templates. However, the specific logic for `owner_or_listed` suggests that even if the user is authenticated, additional criteria beyond just being logged in might be required to fully qualify them as having read access, particularly considering the context of templates which could imply ownership or specific permissions beyond just authentication.",
+    "owner_field": "None",
+    "visibility_field": "None",
+    "visibility_rules": [],
+    "exceptions": [
+     "If `swagger_fake_view` is `True`, the queryset returns an empty set, effectively denying access to any user."
+    ],
+    "evidence": [
+     {
+      "file": "wger/manager/api/views.py",
+      "line": 213
+     }
+    ],
+    "question": ""
+   }
+  },
+  {
+   "endpoint": "PublicRoutineTemplateViewSet.get_queryset",
+   "file": "wger/manager/api/views.py",
+   "lines": [
+    235,
+    241
+   ],
+   "sent_units": [
+    "wger/manager/api/views.py:90-107",
+    "wger/manager/api/views.py:203-212",
+    "wger/manager/api/views.py:225-234",
+    "wger/manager/api/views.py:319-335",
+    "wger/manager/api/views.py:80-89",
+    "wger/manager/models/day.py:109-116",
+    "wger/manager/models/routine.py:151-156",
+    "wger/manager/models/routine.py:157-163",
+    "wger/manager/api/serializers.py:43-62",
+    "wger/manager/api/serializers.py:63-82",
+    "wger/manager/api/serializers.py:299-319",
+    "wger/manager/api/serializers.py:380-391",
+    "wger/manager/api/serializers.py:392-403",
+    "wger/manager/api/serializers.py:454-462",
+    "wger/manager/api/serializers.py:486-493",
+    "wger/manager/api/views.py:235-241"
+   ],
+   "sent_chars": 6774,
+   "sent_sha256": "10bc89a1757aa58315a1a559b15894624212bdcf8d897da89e33be97986e1a77",
+   "prompt_tokens": 2828,
+   "output_tokens": 128,
+   "done_reason": "stop",
+   "seconds": 14.0,
+   "http_error": null,
+   "parse_error": null,
+   "answer": {
+    "who_can_read": "owner_or_listed",
+    "condition": "PublicRoutineTemplateViewSet의 get_queryset 메서드에서 Routine.public.all()을 반환하는 로직에 따라 판단됩니다.",
+    "owner_field": "",
+    "visibility_field": "public",
+    "visibility_rules": [
+     {
+      "value": "public",
+      "who": "owner_or_listed"
+     }
+    ],
+    "exceptions": [],
+    "evidence": [
+     {
+      "file": "wger/manager/api/views.py",
+      "line": 235
+     }
+    ],
+    "question": ""
+   }
+  },
+  {
+   "endpoint": "RoutineDayViewSet.get_queryset",
+   "file": "wger/manager/api/views.py",
+   "lines": [
+    336,
+    345
+   ],
+   "sent_units": [
+    "wger/manager/api/views.py:90-107",
+    "wger/manager/api/views.py:203-212",
+    "wger/manager/api/views.py:225-234",
+    "wger/manager/api/views.py:319-335",
+    "wger/manager/api/views.py:80-89",
+    "wger/manager/models/day.py:109-116",
+    "wger/manager/models/routine.py:151-156",
+    "wger/manager/models/routine.py:157-163",
+    "wger/manager/api/serializers.py:43-62",
+    "wger/manager/api/serializers.py:63-82",
+    "wger/manager/api/serializers.py:299-319",
+    "wger/manager/api/serializers.py:380-391",
+    "wger/manager/api/serializers.py:392-403",
+    "wger/manager/api/serializers.py:454-462",
+    "wger/manager/api/serializers.py:486-493",
+    "wger/manager/api/views.py:336-345"
+   ],
+   "sent_chars": 6931,
+   "sent_sha256": "53f7ba76f9a83a04f128a753a6ba7bf3a32ca0266d49509283035ca912061c8b",
+   "prompt_tokens": 2882,
+   "output_tokens": 116,
+   "done_reason": "stop",
+   "seconds": 14.4,
+   "http_error": null,
+   "parse_error": null,
+   "answer": {
+    "who_can_read": "owner_or_listed",
+    "condition": "The method `get_queryset` in RoutineDayViewSet restricts access based on user authentication status and filters days associated with the logged-in user's routines.",
+    "owner_field": "user",
+    "visibility_field": "routine",
+    "visibility_rules": [],
+    "exceptions": [],
+    "evidence": [
+     {
+      "file": "wger/manager/api/views.py",
+      "line": 336
+     }
+    ],
+    "question": ""
+   }
+  },
+  {
+   "endpoint": "RoutineDayViewSet.get_owner_objects",
+   "file": "wger/manager/api/views.py",
+   "lines": [
+    346,
+    352
+   ],
+   "sent_units": [
+    "wger/manager/api/views.py:90-107",
+    "wger/manager/api/views.py:203-212",
+    "wger/manager/api/views.py:225-234",
+    "wger/manager/api/views.py:319-335",
+    "wger/manager/api/views.py:80-89",
+    "wger/manager/models/day.py:109-116",
+    "wger/manager/models/routine.py:151-156",
+    "wger/manager/models/routine.py:157-163",
+    "wger/manager/api/serializers.py:43-62",
+    "wger/manager/api/serializers.py:63-82",
+    "wger/manager/api/serializers.py:299-319",
+    "wger/manager/api/serializers.py:380-391",
+    "wger/manager/api/serializers.py:392-403",
+    "wger/manager/api/serializers.py:454-462",
+    "wger/manager/api/serializers.py:486-493",
+    "wger/manager/api/views.py:346-352"
+   ],
+   "sent_chars": 6783,
+   "sent_sha256": "c289a0d1aba71ee136acd9eac88259d2af09c6b19d5bb6e1a27d05a53a20b101",
+   "prompt_tokens": 2834,
+   "output_tokens": 135,
+   "done_reason": "stop",
+   "seconds": 14.8,
+   "http_error": null,
+   "parse_error": null,
+   "answer": {
+    "who_can_read": "anyone",
+    "condition": "The method `get_owner_objects` in RoutineDayViewSet returns a list containing tuples where each tuple consists of a model class (`Routine`) and its field name ('routine'). This configuration does not restrict access based on user permissions or visibility settings directly within the provided code snippet.",
+    "owner_field": "",
+    "visibility_field": "",
+    "visibility_rules": [],
+    "exceptions": [],
+    "evidence": [
+     {
+      "file": "wger/manager/api/views.py",
+      "line": 346
+     }
+    ],
+    "question": ""
+   }
+  }
+ ],
+ "inconsistencies": [
+  {
+   "by": "code",
+   "groups": {
+    "owner_or_listed": [
+     "RoutineViewSet.get_queryset",
+     "RoutineViewSet.date_sequence_display_mode",
+     "RoutineViewSet.structure",
+     "RoutineViewSet.logs",
+     "RoutineViewSet.stats",
+     "UserRoutineTemplateViewSet.get_queryset",
+     "PublicRoutineTemplateViewSet.get_queryset",
+     "RoutineDayViewSet.get_queryset"
+    ],
+    "anyone": [
+     "RoutineDayViewSet.get_owner_objects"
+    ]
+   },
+   "description": "같은 객체 묶음인데 경로마다 읽을 수 있는 범위가 다르다. 운영자 확인 필요"
+  }
+ ],
+ "questions": []
+}

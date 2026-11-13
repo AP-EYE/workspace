@@ -1,0 +1,415 @@
+{
+ "model": "qwen2.5:3b",
+ "summary": {
+  "tune": {
+   "n": 6,
+   "correct": 2,
+   "correct_linked": 3,
+   "seconds_avg": 14.4
+  },
+  "holdout": {
+   "n": 6,
+   "correct": 1,
+   "correct_linked": 2,
+   "seconds_avg": 11.1
+  },
+  "link": {
+   "n": 3,
+   "correct": 2,
+   "correct_linked": 2,
+   "seconds_avg": 14.5
+  }
+ },
+ "rows": [
+  {
+   "app": "wger-2.5",
+   "endpoint": "NutritionPlanViewSet.get_queryset",
+   "class": "NutritionPlanViewSet",
+   "uses_get_object": false,
+   "seconds": 23.5,
+   "prompt_tokens": 1011,
+   "output_tokens": 40,
+   "answer_text": "1. 모름 `get_queryset`\n2. 모름 `get_queryset`\n3. 아니오 `get_queryset`\n4. 아니오 `get_queryset`\n5. 예 `get_queryset`",
+   "decision": {
+    "coarse": "restricted",
+    "detail": "owner",
+    "facts": {
+     "user": "unknown",
+     "visibility": "no",
+     "client": "no",
+     "denial": "yes"
+    },
+    "fetch_in_target": true,
+    "quotes": 5,
+    "quotes_verified": 5
+   },
+   "set": "link",
+   "expected": "restricted",
+   "coarse_linked": "restricted"
+  },
+  {
+   "app": "wger-2.5",
+   "endpoint": "MealViewSet.get_queryset",
+   "class": "MealViewSet",
+   "uses_get_object": false,
+   "seconds": 7.1,
+   "prompt_tokens": 971,
+   "output_tokens": 42,
+   "answer_text": "1. 모름 `get_queryset`\n2. 모름 `swagger_fake_view`\n3. 아니오 `get_queryset`\n4. 아니오 `get_queryset`\n5. 아니오 `get_queryset`",
+   "decision": {
+    "coarse": "unclear",
+    "detail": "근거가 확인된 사실이 부족함",
+    "facts": {
+     "user": "unknown",
+     "visibility": "no",
+     "client": "no",
+     "denial": "no"
+    },
+    "fetch_in_target": true,
+    "quotes": 5,
+    "quotes_verified": 5
+   },
+   "set": "link",
+   "expected": "restricted",
+   "coarse_linked": "unclear"
+  },
+  {
+   "app": "wger-2.4",
+   "endpoint": "RoutineViewSet.get_queryset",
+   "class": "RoutineViewSet",
+   "uses_get_object": false,
+   "seconds": 12.9,
+   "prompt_tokens": 1332,
+   "output_tokens": 28,
+   "answer_text": "1. 아니오\n2. 아니오\n3. 아니오\n4. 아니오\n5. 예 `get_queryset`",
+   "decision": {
+    "coarse": "restricted",
+    "detail": "owner",
+    "facts": {
+     "user": "no",
+     "visibility": "no",
+     "client": "no",
+     "denial": "yes"
+    },
+    "fetch_in_target": false,
+    "quotes": 1,
+    "quotes_verified": 1
+   },
+   "set": "link",
+   "expected": "restricted",
+   "coarse_linked": "restricted"
+  },
+  {
+   "app": "wger-2.4",
+   "endpoint": "NutritionPlanViewSet.nutritional_values",
+   "class": "NutritionPlanViewSet",
+   "uses_get_object": false,
+   "seconds": 13.7,
+   "prompt_tokens": 1147,
+   "output_tokens": 51,
+   "answer_text": "1. 모름 `300: serializer = NutritionalValuesSerializer`\n2. 모름 ``\n3. 모름 ``\n4. 모름 ``\n5. 아니오 `300: serializer = NutritionalValuesSerializer`",
+   "decision": {
+    "coarse": "unclear",
+    "detail": "근거가 확인된 사실이 부족함",
+    "facts": {
+     "user": "unknown",
+     "visibility": "unknown",
+     "client": "unknown",
+     "denial": "no"
+    },
+    "fetch_in_target": true,
+    "quotes": 2,
+    "quotes_verified": 2
+   },
+   "set": "tune",
+   "expected": "open",
+   "coarse_linked": "unclear"
+  },
+  {
+   "app": "wger-2.5",
+   "endpoint": "NutritionPlanViewSet.nutritional_values",
+   "class": "NutritionPlanViewSet",
+   "uses_get_object": true,
+   "seconds": 13.7,
+   "prompt_tokens": 1144,
+   "output_tokens": 76,
+   "answer_text": "1. 모름 `222:     @action(detail=True)`\n2. 모름 `222:     @action(detail=True)`\n3. 모름 `222:     @action(detail=True)`\n4. 모름 `222:     @action(detail=True)`\n5. 아니오 `222:     @action(detail=True)`",
+   "decision": {
+    "coarse": "unclear",
+    "detail": "근거가 확인된 사실이 부족함",
+    "facts": {
+     "user": "unknown",
+     "visibility": "unknown",
+     "client": "unknown",
+     "denial": "no"
+    },
+    "fetch_in_target": true,
+    "quotes": 5,
+    "quotes_verified": 5
+   },
+   "set": "tune",
+   "expected": "restricted",
+   "coarse_linked": "restricted"
+  },
+  {
+   "app": "wger-2.4",
+   "endpoint": "RepetitionsConfigViewSet.get_queryset",
+   "class": "RepetitionsConfigViewSet",
+   "uses_get_object": false,
+   "seconds": 6.6,
+   "prompt_tokens": 936,
+   "output_tokens": 41,
+   "answer_text": "1. 모름 `get_queryset`\n2. 모름 `get_queryset`\n3. 아니오 `get_queryset`\n4. 아니오 `get_queryset`\n5. 아니오 `get_queryset`",
+   "decision": {
+    "coarse": "unclear",
+    "detail": "근거가 확인된 사실이 부족함",
+    "facts": {
+     "user": "unknown",
+     "visibility": "no",
+     "client": "no",
+     "denial": "no"
+    },
+    "fetch_in_target": true,
+    "quotes": 5,
+    "quotes_verified": 5
+   },
+   "set": "tune",
+   "expected": "open",
+   "coarse_linked": "unclear"
+  },
+  {
+   "app": "wger-2.5",
+   "endpoint": "RepetitionsConfigViewSet.get_queryset",
+   "class": "RepetitionsConfigViewSet",
+   "uses_get_object": false,
+   "seconds": 6.9,
+   "prompt_tokens": 961,
+   "output_tokens": 40,
+   "answer_text": "1. 모름 `get_queryset`\n2. 모름 `get_queryset`\n3. 모름 `get_queryset`\n4. 모름 `get_queryset`\n5. 예 `get_queryset`",
+   "decision": {
+    "coarse": "restricted",
+    "detail": "owner",
+    "facts": {
+     "user": "unknown",
+     "visibility": "unknown",
+     "client": "unknown",
+     "denial": "yes"
+    },
+    "fetch_in_target": true,
+    "quotes": 5,
+    "quotes_verified": 5
+   },
+   "set": "tune",
+   "expected": "restricted",
+   "coarse_linked": "restricted"
+  },
+  {
+   "app": "memos-0.9.0",
+   "endpoint": "GET /memo",
+   "class": null,
+   "uses_get_object": false,
+   "seconds": 28.5,
+   "prompt_tokens": 1875,
+   "output_tokens": 121,
+   "answer_text": "1. 아니오 `144: \tg.GET(\"/memo\", func(c echo.Context) error {`\n2. 아니오 `144: \tg.GET(\"/memo\", func(c echo.Context) error {`\n3. 아니오 `144: \tg.GET(\"/memo\", func(c echo.Context) error {`\n4. 아니오 `144: \tg.GET(\"/memo\", func(c echo.Context) error {`\n5. 예 `196: \t\t\treturn echo.NewHTTPError(http.StatusInternalServerError, \"Failed to fetch memo list\").SetInternal(err)`",
+   "decision": {
+    "coarse": "restricted",
+    "detail": "owner",
+    "facts": {
+     "user": "no",
+     "visibility": "no",
+     "client": "no",
+     "denial": "yes"
+    },
+    "fetch_in_target": true,
+    "quotes": 5,
+    "quotes_verified": 5
+   },
+   "set": "tune",
+   "expected": "open",
+   "coarse_linked": "restricted"
+  },
+  {
+   "app": "memos-0.9.0",
+   "endpoint": "GET /memo/:memoId",
+   "class": null,
+   "uses_get_object": false,
+   "seconds": 17.0,
+   "prompt_tokens": 1250,
+   "output_tokens": 110,
+   "answer_text": "1. 아니오 `362: memo, err := s.Store.FindMemo(ctx, memoFind)`\n2. 아니오 `362: memo, err := s.Store.FindMemo(ctx, memoFind)`\n3. 아니오 `365: memo, err := s.Store.FindMemo(ctx, memoFind)`\n4. 아니오 `365: memo, err := s.Store.FindMemo(ctx, memoFind)`\n5. 예 `365: memo, err := s.Store.FindMemo(ctx, memoFind)`",
+   "decision": {
+    "coarse": "restricted",
+    "detail": "owner",
+    "facts": {
+     "user": "no",
+     "visibility": "no",
+     "client": "no",
+     "denial": "yes"
+    },
+    "fetch_in_target": true,
+    "quotes": 5,
+    "quotes_verified": 5
+   },
+   "set": "tune",
+   "expected": "restricted",
+   "coarse_linked": "restricted"
+  },
+  {
+   "app": "wger-2.4",
+   "endpoint": "MealViewSet.nutritional_values",
+   "class": "MealViewSet",
+   "uses_get_object": false,
+   "seconds": 16.5,
+   "prompt_tokens": 1091,
+   "output_tokens": 146,
+   "answer_text": "1. 모름 `356: serializer = NutritionalValuesSerializer(Meal.objects.get(pk=pk).get_nutritional_values())`\n2. 모름 `356: serializer = NutritionalValuesSerializer(Meal.objects.get(pk=pk).get_nutritional_values())`\n3. 모름 `356: serializer = NutritionalValuesSerializer(Meal.objects.get(pk=pk).get_nutritional_values())`\n4. 모름 `356: serializer = NutritionalValuesSerializer(Meal.objects.get(pk=pk).get_nutritional_values())`\n5. 모름 `356: serializer = NutritionalValuesSerializer(Meal.objects.get(pk=pk).get_nutritional_values())`",
+   "decision": {
+    "coarse": "unclear",
+    "detail": "근거가 확인된 사실이 부족함",
+    "facts": {
+     "user": "unknown",
+     "visibility": "unknown",
+     "client": "unknown",
+     "denial": "unknown"
+    },
+    "fetch_in_target": true,
+    "quotes": 5,
+    "quotes_verified": 5
+   },
+   "set": "holdout",
+   "expected": "open",
+   "coarse_linked": "unclear"
+  },
+  {
+   "app": "wger-2.4",
+   "endpoint": "LogItemViewSet.nutritional_values",
+   "class": "LogItemViewSet",
+   "uses_get_object": false,
+   "seconds": 10.5,
+   "prompt_tokens": 1074,
+   "output_tokens": 61,
+   "answer_text": "1. 아니오 `437: return Response`\n2. 아니오 `437: return Response`\n3. 아니오 `437: return Response`\n4. 아니오 `437: return Response`\n5. 아니오 `437: return Response`",
+   "decision": {
+    "coarse": "open",
+    "detail": "가져오는 줄에 사용자·공개 범위 조건과 거부 검사가 없음",
+    "facts": {
+     "user": "no",
+     "visibility": "no",
+     "client": "no",
+     "denial": "no"
+    },
+    "fetch_in_target": true,
+    "quotes": 5,
+    "quotes_verified": 5
+   },
+   "set": "holdout",
+   "expected": "restricted",
+   "coarse_linked": "open"
+  },
+  {
+   "app": "wger-2.5",
+   "endpoint": "MealViewSet.nutritional_values",
+   "class": "MealViewSet",
+   "uses_get_object": true,
+   "seconds": 9.7,
+   "prompt_tokens": 1088,
+   "output_tokens": 46,
+   "answer_text": "1. 모름 `근거 코드`\n2. 모름 `근거 코드`\n3. 모름 `근거 코드`\n4. 모름 `근거 코드`\n5. 모름 `근거 코드`",
+   "decision": {
+    "coarse": "unclear",
+    "detail": "근거가 확인된 사실이 부족함",
+    "facts": {
+     "user": "unknown",
+     "visibility": "unknown",
+     "client": "unknown",
+     "denial": "unknown"
+    },
+    "fetch_in_target": false,
+    "quotes": 5,
+    "quotes_verified": 0
+   },
+   "set": "holdout",
+   "expected": "restricted",
+   "coarse_linked": "unclear"
+  },
+  {
+   "app": "wger-2.4",
+   "endpoint": "WeightConfigViewSet.get_queryset",
+   "class": "WeightConfigViewSet",
+   "uses_get_object": false,
+   "seconds": 8.7,
+   "prompt_tokens": 937,
+   "output_tokens": 67,
+   "answer_text": "1. 모름 `WeightConfigViewSet.get_queryset`\n2. 모름 `WeightConfigViewSet.get_queryset`\n3. 예 `WeightConfig.objects.filter(slot_entry__slot__day__routine__user=self.request.user)`\n4. 모름 `WeightConfigViewSet.get_queryset`\n5. 모름 `WeightConfigViewSet.get_queryset`",
+   "decision": {
+    "coarse": "restricted",
+    "detail": "by_visibility",
+    "facts": {
+     "user": "unknown",
+     "visibility": "yes",
+     "client": "unknown",
+     "denial": "unknown"
+    },
+    "fetch_in_target": false,
+    "quotes": 5,
+    "quotes_verified": 1
+   },
+   "set": "holdout",
+   "expected": "restricted",
+   "coarse_linked": "restricted"
+  },
+  {
+   "app": "wger-2.4",
+   "endpoint": "MaxRepetitionsConfigViewSet.get_queryset",
+   "class": "MaxRepetitionsConfigViewSet",
+   "uses_get_object": false,
+   "seconds": 6.8,
+   "prompt_tokens": 943,
+   "output_tokens": 41,
+   "answer_text": "1. 모름 `get_queryset`\n2. 모름 `get_queryset`\n3. 모름 `get_queryset`\n4. 모름 `get_queryset`\n5. 모름 `get_queryset`",
+   "decision": {
+    "coarse": "unclear",
+    "detail": "근거가 확인된 사실이 부족함",
+    "facts": {
+     "user": "unknown",
+     "visibility": "unknown",
+     "client": "unknown",
+     "denial": "unknown"
+    },
+    "fetch_in_target": true,
+    "quotes": 5,
+    "quotes_verified": 5
+   },
+   "set": "holdout",
+   "expected": "open",
+   "coarse_linked": "unclear"
+  },
+  {
+   "app": "wger-2.4",
+   "endpoint": "RoutineViewSet.structure",
+   "class": "RoutineViewSet",
+   "uses_get_object": true,
+   "seconds": 14.6,
+   "prompt_tokens": 1388,
+   "output_tokens": 25,
+   "answer_text": "1. 아니오\n2. 아니오\n3. 아니오\n4. 아니오\n5. 아니오",
+   "decision": {
+    "coarse": "unclear",
+    "detail": "근거가 확인된 사실이 부족함",
+    "facts": {
+     "user": "no",
+     "visibility": "no",
+     "client": "no",
+     "denial": "no"
+    },
+    "fetch_in_target": false,
+    "quotes": 0,
+    "quotes_verified": 0
+   },
+   "set": "holdout",
+   "expected": "restricted",
+   "coarse_linked": "restricted"
+  }
+ ]
+}

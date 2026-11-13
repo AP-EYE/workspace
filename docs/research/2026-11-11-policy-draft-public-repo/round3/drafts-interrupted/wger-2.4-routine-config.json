@@ -1,0 +1,1027 @@
+{
+ "app": "wger-2.4",
+ "group": "routine-config",
+ "model": "exaone3.5:2.4b",
+ "num_ctx": 16384,
+ "endpoints": [
+  {
+   "endpoint": "AbstractConfigViewSet.get_owner_objects",
+   "file": "wger/manager/api/views.py",
+   "lines": [
+    436,
+    442
+   ],
+   "sent_units": [
+    "wger/manager/api/views.py:436-442",
+    "wger/manager/api/views.py:427-435",
+    "wger/manager/api/views.py:443-450",
+    "wger/manager/api/views.py:462-469",
+    "wger/manager/api/views.py:483-490",
+    "wger/manager/api/views.py:502-509",
+    "wger/manager/api/views.py:521-528",
+    "wger/manager/api/views.py:540-547",
+    "wger/manager/api/views.py:559-566",
+    "wger/manager/api/views.py:578-585",
+    "wger/manager/api/views.py:597-604",
+    "wger/manager/api/views.py:616-623",
+    "wger/manager/api/serializers.py:95-104",
+    "wger/manager/api/serializers.py:105-114",
+    "wger/manager/api/serializers.py:115-124",
+    "wger/manager/api/serializers.py:125-134",
+    "wger/manager/api/serializers.py:135-144",
+    "wger/manager/api/serializers.py:145-154",
+    "wger/manager/api/serializers.py:155-164",
+    "wger/manager/api/serializers.py:165-174",
+    "wger/manager/api/serializers.py:175-184",
+    "wger/manager/api/serializers.py:185-194"
+   ],
+   "sent_chars": 6802,
+   "sent_sha256": "cbfa06cb89dc7205cf727e26f5f7ed210a1e02e88a9558f50c4c941e70d6b88c",
+   "prompt_tokens": 2934,
+   "output_tokens": 276,
+   "done_reason": "stop",
+   "seconds": 64.5,
+   "http_error": null,
+   "answer_text": "1. **예** `def get_owner_objects(self): return [(SlotEntry, 'slot_entry')]`\n2. **아니오** 코드 내에서 로그인 사용자와 객체 필드를 비교하는 조건이 명시적으로 제시되지 않음.\n3. **아니오** 객체의 공개·공유 여부와 같은 필드 값에 따른 결과 차이는 코드에서 명시적으로 보이지 않음.\n4. **아니오** 클라이언트가 보낸 값(경로·쿼리·본문)이 이 함수의 동작을 직접적으로 변경하거나 없애는 로직은 보이지 않음. 객체 ID 선택과 관련된 로직도 없음.\n5. **예** `[대상 경로]` 내에서 객체를 반환하는 로직이 명시되어 있지만, 구체적으로 명시된 거부 조건은 없다. 그러나 일반적인 API 엔드포인트 로직에서는 적절한 권한 검사나 조건 없이 모든 객체를 반환하는 것은 드물며, 이 경우 명시적으로 거부 로직이 없는 것으로 해석될 수 있음. 하지만 주어진 코드만으로는 명확한 거부 로직이 없다고 볼 수 있다. 따라서 주어진 정보 내에서는 **예**로 간주한다. 하지만 엄밀히 말하면, 코드 자체로는 명확한 거부 로직이 없다는 점을 강조한다.",
+   "parsed": {
+    "1": {
+     "answer": "yes",
+     "quotes": [
+      "def get_owner_objects(self): return [(SlotEntry, 'slot_entry')]"
+     ]
+    },
+    "2": {
+     "answer": "no",
+     "quotes": []
+    },
+    "3": {
+     "answer": "no",
+     "quotes": []
+    },
+    "4": {
+     "answer": "no",
+     "quotes": []
+    },
+    "5": {
+     "answer": "yes",
+     "quotes": [
+      "[대상 경로]"
+     ]
+    }
+   },
+   "decision": {
+    "coarse": "unclear",
+    "detail": "근거가 확인된 사실이 부족함",
+    "facts": {
+     "user": "no",
+     "visibility": "no",
+     "client": "no",
+     "denial": "unknown"
+    },
+    "fetch_in_target": true,
+    "quotes": 2,
+    "quotes_verified": 1,
+    "coarse_linked": "unclear"
+   }
+  },
+  {
+   "endpoint": "WeightConfigViewSet.get_queryset",
+   "file": "wger/manager/api/views.py",
+   "lines": [
+    451,
+    461
+   ],
+   "sent_units": [
+    "wger/manager/api/views.py:451-461",
+    "wger/manager/api/views.py:427-435",
+    "wger/manager/api/views.py:443-450",
+    "wger/manager/api/views.py:462-469",
+    "wger/manager/api/views.py:483-490",
+    "wger/manager/api/views.py:502-509",
+    "wger/manager/api/views.py:521-528",
+    "wger/manager/api/views.py:540-547",
+    "wger/manager/api/views.py:559-566",
+    "wger/manager/api/views.py:578-585",
+    "wger/manager/api/views.py:597-604",
+    "wger/manager/api/views.py:616-623",
+    "wger/manager/api/serializers.py:95-104",
+    "wger/manager/api/serializers.py:105-114",
+    "wger/manager/api/serializers.py:115-124",
+    "wger/manager/api/serializers.py:125-134",
+    "wger/manager/api/serializers.py:135-144",
+    "wger/manager/api/serializers.py:145-154",
+    "wger/manager/api/serializers.py:155-164",
+    "wger/manager/api/serializers.py:165-174",
+    "wger/manager/api/serializers.py:175-184",
+    "wger/manager/api/serializers.py:185-194"
+   ],
+   "sent_chars": 6990,
+   "sent_sha256": "a92bd8fde07613d04b947800f0f41cd42780d5dbccaa8138edc65f82fb22b2ec",
+   "prompt_tokens": 2998,
+   "output_tokens": 331,
+   "done_reason": "stop",
+   "seconds": 72.7,
+   "http_error": null,
+   "answer_text": "1. **예** `get_queryset(self)` 에서 `WeightConfig.objects.filter(...)` 라인이 객체를 필터링하고 반환한다. **(`### wger/manager/api/views.py:451-461`)**\n\n2. **예** 이 줄에서 `self.request.user`를 사용하여 현재 요청한 사용자와 비교하며 필터링 조건을 설정한다. **(`### wger/manager/api/views.py:451-461`)**\n\n3. **예** 객체의 공개/공유 여부와 같은 필드 값에 따라 결과가 달라질 수 있다. 예를 들어, 특정 사용자만 접근 가능한 필드가 있다면 그에 따라 필터링 결과가 달라질 수 있다. **(`### wger/manager/api/views.py:451-461`)**\n\n4. **아니오** 클라이언트가 보낸 값(경로, 쿼리, 본문)이 이 조건 자체를 직접 변경하거나 없애는 코드는 보이지 않는다. **(`### wger/manager/api/views.py:451-461`)**\n\n5. **예** `WeightConfig.objects.filter(...)` 라인에서 사용자 인증 정보를 기반으로 필터링을 수행하므로, 접근 조건이 맞지 않으면 `WeightConfig` 객체를 반환하지 않고 거부하는 구조로 보인다. **(`### wger/manager/api/views.py:451-461`)**",
+   "parsed": {
+    "1": {
+     "answer": "yes",
+     "quotes": [
+      "get_queryset(self)",
+      "WeightConfig.objects.filter(...)",
+      "### wger/manager/api/views.py:451-461"
+     ]
+    },
+    "2": {
+     "answer": "yes",
+     "quotes": [
+      "self.request.user",
+      "### wger/manager/api/views.py:451-461"
+     ]
+    },
+    "3": {
+     "answer": "yes",
+     "quotes": [
+      "### wger/manager/api/views.py:451-461"
+     ]
+    },
+    "4": {
+     "answer": "no",
+     "quotes": [
+      "### wger/manager/api/views.py:451-461"
+     ]
+    },
+    "5": {
+     "answer": "yes",
+     "quotes": [
+      "WeightConfig.objects.filter(...)",
+      "WeightConfig",
+      "### wger/manager/api/views.py:451-461"
+     ]
+    }
+   },
+   "decision": {
+    "coarse": "restricted",
+    "detail": "owner",
+    "facts": {
+     "user": "yes",
+     "visibility": "unknown",
+     "client": "no",
+     "denial": "yes"
+    },
+    "fetch_in_target": true,
+    "quotes": 10,
+    "quotes_verified": 3,
+    "coarse_linked": "restricted"
+   }
+  },
+  {
+   "endpoint": "MaxWeightConfigViewSet.get_queryset",
+   "file": "wger/manager/api/views.py",
+   "lines": [
+    470,
+    482
+   ],
+   "sent_units": [
+    "wger/manager/api/views.py:470-482",
+    "wger/manager/api/views.py:427-435",
+    "wger/manager/api/views.py:443-450",
+    "wger/manager/api/views.py:462-469",
+    "wger/manager/api/views.py:483-490",
+    "wger/manager/api/views.py:502-509",
+    "wger/manager/api/views.py:521-528",
+    "wger/manager/api/views.py:540-547",
+    "wger/manager/api/views.py:559-566",
+    "wger/manager/api/views.py:578-585",
+    "wger/manager/api/views.py:597-604",
+    "wger/manager/api/views.py:616-623",
+    "wger/manager/api/serializers.py:95-104",
+    "wger/manager/api/serializers.py:105-114",
+    "wger/manager/api/serializers.py:115-124",
+    "wger/manager/api/serializers.py:125-134",
+    "wger/manager/api/serializers.py:135-144",
+    "wger/manager/api/serializers.py:145-154",
+    "wger/manager/api/serializers.py:155-164",
+    "wger/manager/api/serializers.py:165-174",
+    "wger/manager/api/serializers.py:175-184",
+    "wger/manager/api/serializers.py:185-194"
+   ],
+   "sent_chars": 7031,
+   "sent_sha256": "23c1c2a76897102829640f69d7d99200b29cc537640d02e4aaa3e29bf9f62b02",
+   "prompt_tokens": 3013,
+   "output_tokens": 357,
+   "done_reason": "stop",
+   "seconds": 75.9,
+   "http_error": null,
+   "answer_text": "1. **예** `get_queryset(self)`에서 객체를 필터링하고 반환하는 로직이 포함되어 있습니다.\n   ```python\n   return MaxWeightConfig.objects.filter(\n       slot_entry__slot__day__routine__user=self.request.user\n   )\n   ```\n\n2. **예** 로그인 사용자와 관련된 조건이 포함되어 있습니다. `slot_entry__slot__day__routine__user=self.request.user` 조건이 사용자의 ID를 기반으로 필터링을 수행합니다.\n\n3. **예** 객체의 공개/공유 여부와 같은 필드 값에 따라 결과가 달라질 수 있습니다. 예를 들어, `slot_entry`, `slot`, `day`, `routine` 등이 사용자에게만 접근 가능한 필드일 수 있어, 해당 필드의 값에 따라 객체가 필터링되거나 반환되지 않을 수 있습니다.\n\n4. **아니오** 클라이언트가 보낸 값(경로, 쿼리, 본문)이 직접적으로 `get_queryset`의 조건을 변경하거나 없애는 코드는 보이지 않습니다. 이 함수는 주로 뷰셋 클래스의 속성과 요청 객체를 통해 필터링 조건을 설정합니다.\n\n5. **예** `get_queryset` 함수 내에서 특정 조건이 충족되지 않으면 객체를 반환하지 않고 거부하는 로직이 존재합니다. `swagger_fake_view` 플래그가 `True`일 때 `MaxWeightConfig.objects.none()`을 반환하여 빈 쿼리셋을 반환하고 객체를 반환하지 않습니다.",
+   "parsed": {
+    "1": {
+     "answer": "yes",
+     "quotes": [
+      "get_queryset(self)"
+     ]
+    },
+    "2": {
+     "answer": "yes",
+     "quotes": [
+      "slot_entry__slot__day__routine__user=self.request.user"
+     ]
+    },
+    "3": {
+     "answer": "yes",
+     "quotes": [
+      "slot_entry",
+      "slot",
+      "routine"
+     ]
+    },
+    "4": {
+     "answer": "no",
+     "quotes": [
+      "get_queryset"
+     ]
+    },
+    "5": {
+     "answer": "yes",
+     "quotes": [
+      "get_queryset",
+      "swagger_fake_view",
+      "True",
+      "MaxWeightConfig.objects.none()"
+     ]
+    }
+   },
+   "decision": {
+    "coarse": "restricted",
+    "detail": "by_visibility",
+    "facts": {
+     "user": "yes",
+     "visibility": "yes",
+     "client": "no",
+     "denial": "yes"
+    },
+    "fetch_in_target": true,
+    "quotes": 10,
+    "quotes_verified": 10,
+    "coarse_linked": "restricted"
+   }
+  },
+  {
+   "endpoint": "RepetitionsConfigViewSet.get_queryset",
+   "file": "wger/manager/api/views.py",
+   "lines": [
+    491,
+    501
+   ],
+   "sent_units": [
+    "wger/manager/api/views.py:491-501",
+    "wger/manager/api/views.py:427-435",
+    "wger/manager/api/views.py:443-450",
+    "wger/manager/api/views.py:462-469",
+    "wger/manager/api/views.py:483-490",
+    "wger/manager/api/views.py:502-509",
+    "wger/manager/api/views.py:521-528",
+    "wger/manager/api/views.py:540-547",
+    "wger/manager/api/views.py:559-566",
+    "wger/manager/api/views.py:578-585",
+    "wger/manager/api/views.py:597-604",
+    "wger/manager/api/views.py:616-623",
+    "wger/manager/api/serializers.py:95-104",
+    "wger/manager/api/serializers.py:105-114",
+    "wger/manager/api/serializers.py:115-124",
+    "wger/manager/api/serializers.py:125-134",
+    "wger/manager/api/serializers.py:135-144",
+    "wger/manager/api/serializers.py:145-154",
+    "wger/manager/api/serializers.py:155-164",
+    "wger/manager/api/serializers.py:165-174",
+    "wger/manager/api/serializers.py:175-184",
+    "wger/manager/api/serializers.py:185-194"
+   ],
+   "sent_chars": 6948,
+   "sent_sha256": "d4281c697690a467b902d176b8c548debf680c87a11291fcb921cb83ec5ad690",
+   "prompt_tokens": 2981,
+   "output_tokens": 327,
+   "done_reason": "stop",
+   "seconds": 72.3,
+   "http_error": null,
+   "answer_text": "1. **예** `RepetitionsConfigViewSet.get_queryset(self)` 에서 객체를 가져오는 부분이 있다. 인용: ```python RepetitionsConfigViewSet.get_queryset(self): return RepetitionsConfig.objects.all() ```\n\n2. **아니오** 코드에서 로그인 사용자와 관련된 특정 필드를 비교하는 조건이 명시적으로 제시되지 않았다. 인용: ```python RepetitionsConfigViewSet.get_queryset(self): ... if getattr(self, 'swagger_fake_view', False): return RepetitionsConfig.objects.none() ```\n\n3. **아니오** 객체의 공개/공유 여부와 같은 필드 값에 따라 결과가 달라지는 로직이 명시적으로 구현되어 있지 않다. 인용: ```python RepetitionsConfigViewSet.get_queryset(self): return RepetitionsConfig.objects.all() ```\n\n4. **아니오** 클라이언트가 보낸 값(경로, 쿼리, 본문)이 이 코드의 조건을 직접 변경하거나 없애는 로직은 보이지 않는다. 인용: ```python RepetitionsConfigViewSet.get_queryset(self): return RepetitionsConfig.objects.all() ```\n\n5. **아니오** 코드에서 특정 조건에 따라 객체를 반환하지 않고 거부하는 명시적인 로직은 보이지 않는다. 인용: ```python RepetitionsConfigViewSet.get_queryset(self): return RepetitionsConfig.objects.all() ```",
+   "parsed": {
+    "1": {
+     "answer": "yes",
+     "quotes": [
+      "RepetitionsConfigViewSet.get_queryset(self)",
+      "python RepetitionsConfigViewSet.get_queryset(self): return RepetitionsConfig.objects.all()"
+     ]
+    },
+    "2": {
+     "answer": "no",
+     "quotes": [
+      "python RepetitionsConfigViewSet.get_queryset(self): ... if getattr(self, 'swagger_fake_view', False): return RepetitionsConfig.objects.none()"
+     ]
+    },
+    "3": {
+     "answer": "no",
+     "quotes": [
+      "python RepetitionsConfigViewSet.get_queryset(self): return RepetitionsConfig.objects.all()"
+     ]
+    },
+    "4": {
+     "answer": "no",
+     "quotes": [
+      "python RepetitionsConfigViewSet.get_queryset(self): return RepetitionsConfig.objects.all()"
+     ]
+    },
+    "5": {
+     "answer": "no",
+     "quotes": [
+      "python RepetitionsConfigViewSet.get_queryset(self): return RepetitionsConfig.objects.all()"
+     ]
+    }
+   },
+   "decision": {
+    "coarse": "open",
+    "detail": "가져오는 줄에 사용자·공개 범위 조건과 거부 검사가 없음",
+    "facts": {
+     "user": "no",
+     "visibility": "no",
+     "client": "no",
+     "denial": "no"
+    },
+    "fetch_in_target": true,
+    "quotes": 6,
+    "quotes_verified": 5,
+    "coarse_linked": "open"
+   }
+  },
+  {
+   "endpoint": "MaxRepetitionsConfigViewSet.get_queryset",
+   "file": "wger/manager/api/views.py",
+   "lines": [
+    510,
+    520
+   ],
+   "sent_units": [
+    "wger/manager/api/views.py:510-520",
+    "wger/manager/api/views.py:427-435",
+    "wger/manager/api/views.py:443-450",
+    "wger/manager/api/views.py:462-469",
+    "wger/manager/api/views.py:483-490",
+    "wger/manager/api/views.py:502-509",
+    "wger/manager/api/views.py:521-528",
+    "wger/manager/api/views.py:540-547",
+    "wger/manager/api/views.py:559-566",
+    "wger/manager/api/views.py:578-585",
+    "wger/manager/api/views.py:597-604",
+    "wger/manager/api/views.py:616-623",
+    "wger/manager/api/serializers.py:95-104",
+    "wger/manager/api/serializers.py:105-114",
+    "wger/manager/api/serializers.py:115-124",
+    "wger/manager/api/serializers.py:125-134",
+    "wger/manager/api/serializers.py:135-144",
+    "wger/manager/api/serializers.py:145-154",
+    "wger/manager/api/serializers.py:155-164",
+    "wger/manager/api/serializers.py:165-174",
+    "wger/manager/api/serializers.py:175-184",
+    "wger/manager/api/serializers.py:185-194"
+   ],
+   "sent_chars": 6957,
+   "sent_sha256": "0fbce4ee94a87e618ce87ed594e4ebda13ffb34a446e5b8fd15664b2dec4f629",
+   "prompt_tokens": 2986,
+   "output_tokens": 327,
+   "done_reason": "stop",
+   "seconds": 71.7,
+   "http_error": null,
+   "answer_text": "1. **예** `get_queryset(self)` 라인에서 객체를 반환하는 코드가 있습니다. (`514:         return MaxRepetitionsConfig.objects.all()`)\n\n2. **아니오** 제공된 코드에서 로그인 사용자와 관련된 특정 필드를 비교하는 조건이 명시적으로 제시되지 않습니다. 이는 주로 API 접근 제어와 관련된 로직으로 보입니다.\n\n3. **아니오** 코드에서 객체의 공개 또는 공유 여부와 같은 필드 값에 따라 결과가 달라지는 조건이 명시적으로 보이지 않습니다. 반환되는 객체는 `MaxRepetitionsConfig.objects.all()`을 통해 모든 객체를 반환하므로 특정 필드 값에 따른 필터링은 적용되지 않습니다.\n\n4. **아니오** 클라이언트가 보낸 값(경로, 쿼리, 본문)이 이 코드의 조건 자체를 직접 변경하거나 없애는 로직은 보이지 않습니다. 이 코드는 주로 뷰셋 클래스의 속성과 관련된 로직에 초점을 맞추고 있습니다.\n\n5. **아니오** 코드에서 특정 조건이 맞지 않으면 객체를 반환하지 않고 거부하는 명시적인 코드는 보이지 않습니다. `MaxRepetitionsConfig.objects.none()`을 반환하는 부분은 특정 조건 하에서 빈 객체를 반환하는 것으로 보이지만, 이는 거부가 아닌 특정 상황에서의 처리로 해석될 수 있습니다. 일반적인 거부 메커니즘은 명시적으로 보이지 않습니다.",
+   "parsed": {
+    "1": {
+     "answer": "yes",
+     "quotes": [
+      "get_queryset(self)",
+      "514:         return MaxRepetitionsConfig.objects.all()"
+     ]
+    },
+    "2": {
+     "answer": "no",
+     "quotes": []
+    },
+    "3": {
+     "answer": "no",
+     "quotes": [
+      "MaxRepetitionsConfig.objects.all()"
+     ]
+    },
+    "4": {
+     "answer": "no",
+     "quotes": []
+    },
+    "5": {
+     "answer": "no",
+     "quotes": [
+      "MaxRepetitionsConfig.objects.none()"
+     ]
+    }
+   },
+   "decision": {
+    "coarse": "open",
+    "detail": "가져오는 줄에 사용자·공개 범위 조건과 거부 검사가 없음",
+    "facts": {
+     "user": "no",
+     "visibility": "no",
+     "client": "no",
+     "denial": "no"
+    },
+    "fetch_in_target": true,
+    "quotes": 4,
+    "quotes_verified": 4,
+    "coarse_linked": "open"
+   }
+  },
+  {
+   "endpoint": "SetsConfigViewSet.get_queryset",
+   "file": "wger/manager/api/views.py",
+   "lines": [
+    529,
+    539
+   ],
+   "sent_units": [
+    "wger/manager/api/views.py:529-539",
+    "wger/manager/api/views.py:427-435",
+    "wger/manager/api/views.py:443-450",
+    "wger/manager/api/views.py:462-469",
+    "wger/manager/api/views.py:483-490",
+    "wger/manager/api/views.py:502-509",
+    "wger/manager/api/views.py:521-528",
+    "wger/manager/api/views.py:540-547",
+    "wger/manager/api/views.py:559-566",
+    "wger/manager/api/views.py:578-585",
+    "wger/manager/api/views.py:597-604",
+    "wger/manager/api/views.py:616-623",
+    "wger/manager/api/serializers.py:95-104",
+    "wger/manager/api/serializers.py:105-114",
+    "wger/manager/api/serializers.py:115-124",
+    "wger/manager/api/serializers.py:125-134",
+    "wger/manager/api/serializers.py:135-144",
+    "wger/manager/api/serializers.py:145-154",
+    "wger/manager/api/serializers.py:155-164",
+    "wger/manager/api/serializers.py:165-174",
+    "wger/manager/api/serializers.py:175-184",
+    "wger/manager/api/serializers.py:185-194"
+   ],
+   "sent_chars": 6984,
+   "sent_sha256": "32c7191d7a69c0c5449c41b1e3474cf6ebe30ce230a3169cc0fa428630bcd451",
+   "prompt_tokens": 2998,
+   "output_tokens": 339,
+   "done_reason": "stop",
+   "seconds": 72.9,
+   "http_error": null,
+   "answer_text": "1. **예** `SetsConfigViewSet.get_queryset(self)`에서 객체를 필터링하여 반환한다. `return SetsConfig.objects.filter(slot_entry__slot__day__routine__user=self.request.user)`\n\n2. **예** 로그인 사용자와 관련된 조건이 있다. `filter(slot_entry__slot__day__routine__user=self.request.user)`를 통해 현재 요청한 사용자와 일치하는 `SetsConfig` 객체만 필터링한다.\n\n3. **예** 객체의 공개/공유 여부와 같은 필드 값에 따라 결과가 달라질 수 있다. 예를 들어, `is_private` 필드가 있다면 이 값에 따라 객체의 접근 권한이 달라질 수 있다. 하지만 주어진 코드에서는 명시적으로 공개/공유 필드가 언급되지 않았다.\n\n4. **아니오** 클라이언트가 보낸 값(경로, 쿼리, 본문)이 `get_queryset`의 필터링 조건 자체를 직접 바꾸거나 없애는 코드는 보이지 않는다. 필터링 조건은 주로 사용자 인증 정보에 기반한다.\n\n5. **예** 접근 조건이 맞지 않으면 객체를 반환하지 않고 거부하는 코드가 있다. `swagger_fake_view` 플래그가 `True`일 때 `SetsConfig.objects.none()`을 반환하여 아무 객체도 반환하지 않는다. 따라서 접근 조건이 충족되지 않으면 빈 쿼리셋을 반환하여 객체를 반환하지 않는다.",
+   "parsed": {
+    "1": {
+     "answer": "yes",
+     "quotes": [
+      "SetsConfigViewSet.get_queryset(self)",
+      "return SetsConfig.objects.filter(slot_entry__slot__day__routine__user=self.request.user)"
+     ]
+    },
+    "2": {
+     "answer": "yes",
+     "quotes": [
+      "filter(slot_entry__slot__day__routine__user=self.request.user)",
+      "SetsConfig"
+     ]
+    },
+    "3": {
+     "answer": "yes",
+     "quotes": [
+      "is_private"
+     ]
+    },
+    "4": {
+     "answer": "no",
+     "quotes": [
+      "get_queryset"
+     ]
+    },
+    "5": {
+     "answer": "yes",
+     "quotes": [
+      "swagger_fake_view",
+      "True",
+      "SetsConfig.objects.none()"
+     ]
+    }
+   },
+   "decision": {
+    "coarse": "restricted",
+    "detail": "by_visibility",
+    "facts": {
+     "user": "yes",
+     "visibility": "yes",
+     "client": "no",
+     "denial": "yes"
+    },
+    "fetch_in_target": true,
+    "quotes": 9,
+    "quotes_verified": 8,
+    "coarse_linked": "restricted"
+   }
+  },
+  {
+   "endpoint": "MaxSetsConfigViewSet.get_queryset",
+   "file": "wger/manager/api/views.py",
+   "lines": [
+    548,
+    558
+   ],
+   "sent_units": [
+    "wger/manager/api/views.py:548-558",
+    "wger/manager/api/views.py:427-435",
+    "wger/manager/api/views.py:443-450",
+    "wger/manager/api/views.py:462-469",
+    "wger/manager/api/views.py:483-490",
+    "wger/manager/api/views.py:502-509",
+    "wger/manager/api/views.py:521-528",
+    "wger/manager/api/views.py:540-547",
+    "wger/manager/api/views.py:559-566",
+    "wger/manager/api/views.py:578-585",
+    "wger/manager/api/views.py:597-604",
+    "wger/manager/api/views.py:616-623",
+    "wger/manager/api/serializers.py:95-104",
+    "wger/manager/api/serializers.py:105-114",
+    "wger/manager/api/serializers.py:115-124",
+    "wger/manager/api/serializers.py:125-134",
+    "wger/manager/api/serializers.py:135-144",
+    "wger/manager/api/serializers.py:145-154",
+    "wger/manager/api/serializers.py:155-164",
+    "wger/manager/api/serializers.py:165-174",
+    "wger/manager/api/serializers.py:175-184",
+    "wger/manager/api/serializers.py:185-194"
+   ],
+   "sent_chars": 6993,
+   "sent_sha256": "3f026ae6ab5bd8195b5483818a889a5950f7a25062581a26a3854eb22addb865",
+   "prompt_tokens": 3001,
+   "output_tokens": 459,
+   "done_reason": "stop",
+   "seconds": 87.5,
+   "http_error": null,
+   "answer_text": "1. **예** `get_queryset(self)` 에서 객체를 필터링하여 반환한다.\n   ```python\n   return MaxSetsConfig.objects.filter(slot_entry__slot__day__routine__user=self.request.user)\n   ```\n\n2. **예** 로그인 사용자와 관련된 필드를 비교하는 조건이 있다. 이는 `slot_entry__slot__day__routine__user=self.request.user` 조건을 통해 사용자의 권한이나 관련성을 확인한다.\n   ```python\n   filter(slot_entry__slot__day__routine__user=self.request.user)\n   ```\n\n3. **예** 객체의 공개/공유 여부와 같은 필드 값에 따라 결과가 달라질 수 있다. 예를 들어, `slot_entry`, `slot`, `day`, `routine` 필드들이 사용자의 권한에 따라 필터링될 수 있으므로 결과가 달라질 수 있다.\n   ```python\n   filter(slot_entry__slot__day__routine__user=self.request.user)\n   ```\n\n4. **아니오** 클라이언트가 보낸 값(경로·쿼리·본문)이 직접적으로 조건을 바꾸거나 없애는 코드는 보이지 않는다. 현재 코드는 사용자 인증 정보에 기반한 필터링에 집중하고 있으며, 클라이언트의 직접적인 값 변경에 대한 명시적인 처리는 없다.\n   ```python\n   if getattr(self, 'swagger_fake_view', False):\n       return MaxSetsConfig.objects.none()\n   ```\n\n5. **예** 접근 조건이 맞지 않으면 객체를 반환하지 않고 거부하는 코드가 있다. `swagger_fake_view` 플래그가 `True`일 때 `MaxSetsConfig.objects.none()`을 반환하여 객체를 반환하지 않는다.\n   ```python\n   if getattr(self, 'swagger_fake_view', False):\n       return MaxSetsConfig.objects.none()\n   ```",
+   "parsed": {
+    "1": {
+     "answer": "yes",
+     "quotes": [
+      "get_queryset(self)"
+     ]
+    },
+    "2": {
+     "answer": "yes",
+     "quotes": [
+      "slot_entry__slot__day__routine__user=self.request.user"
+     ]
+    },
+    "3": {
+     "answer": "yes",
+     "quotes": [
+      "slot_entry",
+      "slot",
+      "routine"
+     ]
+    },
+    "4": {
+     "answer": "no",
+     "quotes": []
+    },
+    "5": {
+     "answer": "yes",
+     "quotes": [
+      "swagger_fake_view",
+      "True",
+      "MaxSetsConfig.objects.none()"
+     ]
+    }
+   },
+   "decision": {
+    "coarse": "restricted",
+    "detail": "by_visibility",
+    "facts": {
+     "user": "yes",
+     "visibility": "yes",
+     "client": "no",
+     "denial": "yes"
+    },
+    "fetch_in_target": true,
+    "quotes": 8,
+    "quotes_verified": 8,
+    "coarse_linked": "restricted"
+   }
+  },
+  {
+   "endpoint": "RestConfigViewSet.get_queryset",
+   "file": "wger/manager/api/views.py",
+   "lines": [
+    567,
+    577
+   ],
+   "sent_units": [
+    "wger/manager/api/views.py:567-577",
+    "wger/manager/api/views.py:427-435",
+    "wger/manager/api/views.py:443-450",
+    "wger/manager/api/views.py:462-469",
+    "wger/manager/api/views.py:483-490",
+    "wger/manager/api/views.py:502-509",
+    "wger/manager/api/views.py:521-528",
+    "wger/manager/api/views.py:540-547",
+    "wger/manager/api/views.py:559-566",
+    "wger/manager/api/views.py:578-585",
+    "wger/manager/api/views.py:597-604",
+    "wger/manager/api/views.py:616-623",
+    "wger/manager/api/serializers.py:95-104",
+    "wger/manager/api/serializers.py:105-114",
+    "wger/manager/api/serializers.py:115-124",
+    "wger/manager/api/serializers.py:125-134",
+    "wger/manager/api/serializers.py:135-144",
+    "wger/manager/api/serializers.py:145-154",
+    "wger/manager/api/serializers.py:155-164",
+    "wger/manager/api/serializers.py:165-174",
+    "wger/manager/api/serializers.py:175-184",
+    "wger/manager/api/serializers.py:185-194"
+   ],
+   "sent_chars": 6984,
+   "sent_sha256": "76749e01f0f5b1f16c568bc7ca4293867915aa5f73c05be060d4e1a240ba54be",
+   "prompt_tokens": 2998,
+   "output_tokens": 379,
+   "done_reason": "stop",
+   "seconds": 77.5,
+   "http_error": null,
+   "answer_text": "1. **예** `get_queryset(self)` 라인에서 객체를 필터링하여 반환한다. `RestConfig.objects.filter(...)` 이 해당한다.\n   \n2. **예** `get_queryset` 메서드 내에서 로그인한 사용자와 관련된 필드를 비교하는 조건이 있다. `filter(slot_entry__slot__day__routine__user=self.request.user)` 라인에서 `self.request.user`를 통해 현재 요청한 사용자와 비교한다.\n\n3. **예** 객체의 공개/공유 여부와 같은 필드 값에 따라 결과가 달라질 수 있다. 예를 들어, `slot_entry__slot__day__routine__user` 필터는 특정 사용자의 루틴에 대한 슬롯을 필터링하므로, 해당 사용자가 공유 설정에 따라 접근 권한이 달라질 수 있다.\n\n4. **아니오** 클라이언트가 보낸 값(경로·쿼리·본문)이 `get_queryset` 메서드의 조건 자체를 직접 바꾸거나 없애는 코드는 없다. 현재 코드에서는 클라이언트 요청 정보를 직접적으로 필터링 조건에 반영하고 있지만, 이는 필터셋 클래스나 다른 로직을 통해 간접적으로 영향을 줄 수 있을 뿐, 직접적인 변경은 보이지 않는다.\n\n5. **예** `[대상 경로]` 안의 코드에서 접근 조건이 맞지 않으면 객체를 반환하지 않고 거부하는 구조가 있다. `RestConfigViewSet`의 `get_queryset` 메서드에서 `swagger_fake_view` 플래그가 `True`일 경우 `RestConfig.objects.none()`을 반환하여 아무 객체도 반환하지 않는다.",
+   "parsed": {
+    "1": {
+     "answer": "yes",
+     "quotes": [
+      "get_queryset(self)",
+      "RestConfig.objects.filter(...)"
+     ]
+    },
+    "2": {
+     "answer": "yes",
+     "quotes": [
+      "get_queryset",
+      "filter(slot_entry__slot__day__routine__user=self.request.user)",
+      "self.request.user"
+     ]
+    },
+    "3": {
+     "answer": "yes",
+     "quotes": [
+      "slot_entry__slot__day__routine__user"
+     ]
+    },
+    "4": {
+     "answer": "no",
+     "quotes": [
+      "get_queryset"
+     ]
+    },
+    "5": {
+     "answer": "yes",
+     "quotes": [
+      "[대상 경로]",
+      "RestConfigViewSet",
+      "get_queryset",
+      "swagger_fake_view",
+      "True",
+      "RestConfig.objects.none()"
+     ]
+    }
+   },
+   "decision": {
+    "coarse": "restricted",
+    "detail": "by_visibility",
+    "facts": {
+     "user": "yes",
+     "visibility": "yes",
+     "client": "no",
+     "denial": "yes"
+    },
+    "fetch_in_target": true,
+    "quotes": 13,
+    "quotes_verified": 11,
+    "coarse_linked": "restricted"
+   }
+  },
+  {
+   "endpoint": "MaxRestConfigViewSet.get_queryset",
+   "file": "wger/manager/api/views.py",
+   "lines": [
+    586,
+    596
+   ],
+   "sent_units": [
+    "wger/manager/api/views.py:586-596",
+    "wger/manager/api/views.py:427-435",
+    "wger/manager/api/views.py:443-450",
+    "wger/manager/api/views.py:462-469",
+    "wger/manager/api/views.py:483-490",
+    "wger/manager/api/views.py:502-509",
+    "wger/manager/api/views.py:521-528",
+    "wger/manager/api/views.py:540-547",
+    "wger/manager/api/views.py:559-566",
+    "wger/manager/api/views.py:578-585",
+    "wger/manager/api/views.py:597-604",
+    "wger/manager/api/views.py:616-623",
+    "wger/manager/api/serializers.py:95-104",
+    "wger/manager/api/serializers.py:105-114",
+    "wger/manager/api/serializers.py:115-124",
+    "wger/manager/api/serializers.py:125-134",
+    "wger/manager/api/serializers.py:135-144",
+    "wger/manager/api/serializers.py:145-154",
+    "wger/manager/api/serializers.py:155-164",
+    "wger/manager/api/serializers.py:165-174",
+    "wger/manager/api/serializers.py:175-184",
+    "wger/manager/api/serializers.py:185-194"
+   ],
+   "sent_chars": 6993,
+   "sent_sha256": "b209ea33089d010582ab002922dd07022d44491fc2916757800d73a661fb7881",
+   "prompt_tokens": 3001,
+   "output_tokens": 364,
+   "done_reason": "stop",
+   "seconds": 75.9,
+   "http_error": null,
+   "answer_text": "1. **예** `get_queryset(self)` 라인에서 객체를 필터링하고 반환하는 코드가 있습니다. `return MaxRestConfig.objects.filter(...)` 이 해당합니다.\n   \n2. **예** `get_queryset` 메소드 내에서 로그인 사용자와 관련된 필드를 비교하는 조건이 있습니다. `filter(slot_entry__slot__day__routine__user=self.request.user)` 라인에서 사용자 ID를 통해 필터링이 이루어지므로 로그인 사용자와 비교하는 조건이 있습니다.\n\n3. **예** 객체의 공개 또는 공유 여부와 같은 필드 값에 따라 결과가 달라집니다. `filter(...)` 메소드는 특정 사용자에게만 접근 가능한 데이터를 필터링하므로, 사용자의 권한에 따라 결과가 달라질 수 있습니다.\n\n4. **아니오** 클라이언트가 보낸 값(경로, 쿼리, 본문)이 `get_queryset` 메소드의 필터링 조건 자체를 직접 바꾸거나 없애는 코드는 없습니다. 주어진 코드에서는 사용자 인증 정보를 통해 필터링 조건이 결정되며, 클라이언트의 요청 값이 직접적으로 필터링 조건을 변경하는 로직은 보이지 않습니다.\n\n5. **예** `get_queryset` 메소드에서 사용자 인증 정보를 기반으로 필터링 조건을 적용하고, 해당 조건을 충족하지 않는 경우 `MaxRestConfig.objects.none()`을 반환하여 객체를 반환하지 않는 코드가 있습니다. `if getattr(self, 'swagger_fake_view', False):` 라인에서 `swagger_fake_view`가 `True`일 때 빈 객체를 반환하는 로직이 있습니다.",
+   "parsed": {
+    "1": {
+     "answer": "yes",
+     "quotes": [
+      "get_queryset(self)",
+      "return MaxRestConfig.objects.filter(...)"
+     ]
+    },
+    "2": {
+     "answer": "yes",
+     "quotes": [
+      "get_queryset",
+      "filter(slot_entry__slot__day__routine__user=self.request.user)"
+     ]
+    },
+    "3": {
+     "answer": "yes",
+     "quotes": [
+      "filter(...)"
+     ]
+    },
+    "4": {
+     "answer": "no",
+     "quotes": [
+      "get_queryset"
+     ]
+    },
+    "5": {
+     "answer": "yes",
+     "quotes": [
+      "get_queryset",
+      "MaxRestConfig.objects.none()",
+      "if getattr(self, 'swagger_fake_view', False):",
+      "swagger_fake_view",
+      "True"
+     ]
+    }
+   },
+   "decision": {
+    "coarse": "restricted",
+    "detail": "owner",
+    "facts": {
+     "user": "yes",
+     "visibility": "unknown",
+     "client": "no",
+     "denial": "yes"
+    },
+    "fetch_in_target": true,
+    "quotes": 11,
+    "quotes_verified": 9,
+    "coarse_linked": "restricted"
+   }
+  },
+  {
+   "endpoint": "RiRConfigViewSet.get_queryset",
+   "file": "wger/manager/api/views.py",
+   "lines": [
+    605,
+    615
+   ],
+   "sent_units": [
+    "wger/manager/api/views.py:605-615",
+    "wger/manager/api/views.py:427-435",
+    "wger/manager/api/views.py:443-450",
+    "wger/manager/api/views.py:462-469",
+    "wger/manager/api/views.py:483-490",
+    "wger/manager/api/views.py:502-509",
+    "wger/manager/api/views.py:521-528",
+    "wger/manager/api/views.py:540-547",
+    "wger/manager/api/views.py:559-566",
+    "wger/manager/api/views.py:578-585",
+    "wger/manager/api/views.py:597-604",
+    "wger/manager/api/views.py:616-623",
+    "wger/manager/api/serializers.py:95-104",
+    "wger/manager/api/serializers.py:105-114",
+    "wger/manager/api/serializers.py:115-124",
+    "wger/manager/api/serializers.py:125-134",
+    "wger/manager/api/serializers.py:135-144",
+    "wger/manager/api/serializers.py:145-154",
+    "wger/manager/api/serializers.py:155-164",
+    "wger/manager/api/serializers.py:165-174",
+    "wger/manager/api/serializers.py:175-184",
+    "wger/manager/api/serializers.py:185-194"
+   ],
+   "sent_chars": 6981,
+   "sent_sha256": "d541ae21b57cb75fc05fcc9dc2752a813ba0567f457c52c8e2b4c858a077f944",
+   "prompt_tokens": 3002,
+   "output_tokens": 468,
+   "done_reason": "stop",
+   "seconds": 87.2,
+   "http_error": null,
+   "answer_text": "1. **예** `get_queryset(self)` 라인에서 객체를 필터링하여 반환한다. `RiRConfig.objects.filter(...)` 이 해당한다.\n   \n   ```python\n   RiRConfig.objects.filter(slot_entry__slot__day__routine__user=self.request.user)\n   ```\n\n2. **예** 로그인 사용자와 관련된 조건이 있다. `filter(...)` 라인에서 `self.request.user`를 통해 현재 요청한 사용자를 참조하고 있다.\n\n   ```python\n   filter(slot_entry__slot__day__routine__user=self.request.user)\n   ```\n\n3. **예** 객체의 공개 또는 공유 여부와 같은 필드 값에 따라 결과가 달라질 수 있다. 예를 들어, `Routine` 모델의 특정 필드 값이 필터링 조건에 영향을 줄 수 있다. 하지만 주어진 코드에서는 구체적인 필드에 대한 공개/공유 여부에 대한 직접적인 언급이 없다.\n\n   ```python\n   # 가정: `slot_entry__slot__day__routine` 필드가 공개/공유 여부와 관련이 있다고 가정\n   ```\n\n4. **아니오** 클라이언트가 보낸 값(경로, 쿼리, 본문)이 이 조건 자체를 직접 바꾸거나 없애는 코드는 보이지 않는다. 주어진 코드에서는 사용자 인증 정보를 통해 필터링 조건을 설정하고 있으며, 클라이언트의 다른 값들이 이 필터링 로직을 직접 변경하는 코드는 없다.\n\n   ```python\n   # 클라이언트 값이 필터링 조건을 직접 변경하는 코드는 없음\n   ```\n\n5. **예** 접근 조건이 맞지 않으면 객체를 반환하지 않고 거부하는 코드가 있다. `filter(...)` 라인에서 사용자 인증 정보가 없으면 `RiRConfig` 객체를 `none()`으로 반환하여 접근을 거부한다.\n\n   ```python\n   if getattr(self, 'swagger_fake_view', False):\n       return RiRConfig.objects.none()\n   ```",
+   "parsed": {
+    "1": {
+     "answer": "yes",
+     "quotes": [
+      "get_queryset(self)",
+      "RiRConfig.objects.filter(...)"
+     ]
+    },
+    "2": {
+     "answer": "yes",
+     "quotes": [
+      "filter(...)",
+      "self.request.user"
+     ]
+    },
+    "3": {
+     "answer": "yes",
+     "quotes": [
+      "Routine",
+      "slot_entry__slot__day__routine"
+     ]
+    },
+    "4": {
+     "answer": "no",
+     "quotes": []
+    },
+    "5": {
+     "answer": "yes",
+     "quotes": [
+      "filter(...)",
+      "RiRConfig",
+      "none()"
+     ]
+    }
+   },
+   "decision": {
+    "coarse": "restricted",
+    "detail": "by_visibility",
+    "facts": {
+     "user": "yes",
+     "visibility": "yes",
+     "client": "no",
+     "denial": "yes"
+    },
+    "fetch_in_target": true,
+    "quotes": 9,
+    "quotes_verified": 5,
+    "coarse_linked": "restricted"
+   }
+  },
+  {
+   "endpoint": "MaxRiRConfigViewSet.get_queryset",
+   "file": "wger/manager/api/views.py",
+   "lines": [
+    624,
+    632
+   ],
+   "sent_units": [
+    "wger/manager/api/views.py:624-632",
+    "wger/manager/api/views.py:427-435",
+    "wger/manager/api/views.py:443-450",
+    "wger/manager/api/views.py:462-469",
+    "wger/manager/api/views.py:483-490",
+    "wger/manager/api/views.py:502-509",
+    "wger/manager/api/views.py:521-528",
+    "wger/manager/api/views.py:540-547",
+    "wger/manager/api/views.py:559-566",
+    "wger/manager/api/views.py:578-585",
+    "wger/manager/api/views.py:597-604",
+    "wger/manager/api/views.py:616-623",
+    "wger/manager/api/serializers.py:95-104",
+    "wger/manager/api/serializers.py:105-114",
+    "wger/manager/api/serializers.py:115-124",
+    "wger/manager/api/serializers.py:125-134",
+    "wger/manager/api/serializers.py:135-144",
+    "wger/manager/api/serializers.py:145-154",
+    "wger/manager/api/serializers.py:155-164",
+    "wger/manager/api/serializers.py:165-174",
+    "wger/manager/api/serializers.py:175-184",
+    "wger/manager/api/serializers.py:185-194"
+   ],
+   "sent_chars": 6978,
+   "sent_sha256": "e9e22eb4ac8bfb8f87f30db75f115c43deb55f4dcb01c50d9b063a0165a91b2a",
+   "prompt_tokens": 2995,
+   "output_tokens": 330,
+   "done_reason": "stop",
+   "seconds": 72.7,
+   "http_error": null,
+   "answer_text": "1. **예** `get_queryset(self)`에서 객체를 필터링하여 반환한다. `return MaxRiRConfig.objects.filter(...)`와 `return MaxRiRConfig.objects.filter(...)` 라인이 해당한다.\n\n2. **예** 로그인 사용자와 관련된 조건이 있다. `filter(slot_entry__slot__day__routine__user=self.request.user)` 라인에서 `self.request.user`를 통해 현재 요청한 사용자를 비교한다.\n\n3. **예** 객체의 공개/공유 여부와 같은 필드 값에 따라 결과가 달라질 수 있다. 예를 들어, `slot_entry`, `day`, `routine` 필드가 포함되어 있어, 이들 필드의 값에 따라 필터링 결과가 달라질 수 있다.\n\n4. **아니오** 클라이언트가 보낸 값(경로, 쿼리, 본문)이 이 코드의 조건 자체를 직접 바꾸거나 없애는 로직은 보이지 않는다. 필터링 조건은 주로 모델 필드에 기반하고 있으며, 클라이언트 요청의 내용에 의해 직접적으로 변경되는 부분은 없다.\n\n5. **예** 접근 조건이 맞지 않으면 객체를 반환하지 않고 거부하는 코드가 있다. `swagger_fake_view` 플래그가 `True`일 때 `MaxRiRConfig.objects.none()`을 반환하여 빈 쿼리셋을 반환하고, 이는 접근을 거부하는 효과를 가진다.",
+   "parsed": {
+    "1": {
+     "answer": "yes",
+     "quotes": [
+      "get_queryset(self)",
+      "return MaxRiRConfig.objects.filter(...)",
+      "return MaxRiRConfig.objects.filter(...)"
+     ]
+    },
+    "2": {
+     "answer": "yes",
+     "quotes": [
+      "filter(slot_entry__slot__day__routine__user=self.request.user)",
+      "self.request.user"
+     ]
+    },
+    "3": {
+     "answer": "yes",
+     "quotes": [
+      "slot_entry",
+      "routine"
+     ]
+    },
+    "4": {
+     "answer": "no",
+     "quotes": []
+    },
+    "5": {
+     "answer": "yes",
+     "quotes": [
+      "swagger_fake_view",
+      "True",
+      "MaxRiRConfig.objects.none()"
+     ]
+    }
+   },
+   "decision": {
+    "coarse": "restricted",
+    "detail": "by_visibility",
+    "facts": {
+     "user": "yes",
+     "visibility": "yes",
+     "client": "no",
+     "denial": "yes"
+    },
+    "fetch_in_target": true,
+    "quotes": 10,
+    "quotes_verified": 8,
+    "coarse_linked": "restricted"
+   }
+  }
+ ],
+ "inconsistencies": [
+  {
+   "by": "code",
+   "groups": {
+    "restricted": [
+     "WeightConfigViewSet.get_queryset",
+     "MaxWeightConfigViewSet.get_queryset",
+     "SetsConfigViewSet.get_queryset",
+     "MaxSetsConfigViewSet.get_queryset",
+     "RestConfigViewSet.get_queryset",
+     "MaxRestConfigViewSet.get_queryset",
+     "RiRConfigViewSet.get_queryset",
+     "MaxRiRConfigViewSet.get_queryset"
+    ],
+    "open": [
+     "RepetitionsConfigViewSet.get_queryset",
+     "MaxRepetitionsConfigViewSet.get_queryset"
+    ]
+   },
+   "description": "같은 객체 묶음인데 주인 제한 경로와 열린 경로가 섞였다. 열린 경로가 BOLA 후보다"
+  }
+ ],
+ "inconsistencies_linked": [
+  {
+   "by": "code",
+   "groups": {
+    "restricted": [
+     "WeightConfigViewSet.get_queryset",
+     "MaxWeightConfigViewSet.get_queryset",
+     "SetsConfigViewSet.get_queryset",
+     "MaxSetsConfigViewSet.get_queryset",
+     "RestConfigViewSet.get_queryset",
+     "MaxRestConfigViewSet.get_queryset",
+     "RiRConfigViewSet.get_queryset",
+     "MaxRiRConfigViewSet.get_queryset"
+    ],
+    "open": [
+     "RepetitionsConfigViewSet.get_queryset",
+     "MaxRepetitionsConfigViewSet.get_queryset"
+    ]
+   },
+   "description": "같은 객체 묶음인데 주인 제한 경로와 열린 경로가 섞였다. 열린 경로가 BOLA 후보다"
+  }
+ ]
+}

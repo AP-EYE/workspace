@@ -1,0 +1,613 @@
+{
+ "model": "qwen2.5-coder:7b",
+ "summary": {
+  "tune": {
+   "n": 6,
+   "correct": 4,
+   "correct_linked": 5,
+   "seconds_avg": 8.6
+  },
+  "holdout": {
+   "n": 6,
+   "correct": 4,
+   "correct_linked": 6,
+   "seconds_avg": 3.5
+  },
+  "link": {
+   "n": 3,
+   "correct": 3,
+   "correct_linked": 3,
+   "seconds_avg": 6.8
+  }
+ },
+ "rows": [
+  {
+   "app": "wger-2.5",
+   "endpoint": "NutritionPlanViewSet.get_queryset",
+   "class": "NutritionPlanViewSet",
+   "uses_get_object": false,
+   "seconds": 11.8,
+   "prompt_tokens": 938,
+   "output_tokens": 80,
+   "answer_text": "1. 예, `return NutritionPlan.objects.filter(user=self.request.user)` (`wger/nutrition/api/views.py:214`)\n2. 예, `if getattr(self, 'swagger_fake_view', False): return NutritionPlan.objects.none()` (`wger/nutrition/api/views.py:211`)\n3. 아니오\n4. 아니오\n5. 아니오",
+   "decision": {
+    "coarse": "restricted",
+    "detail": "owner",
+    "basis": [
+     "user"
+    ],
+    "facts": {
+     "user": "yes",
+     "visibility": "no",
+     "client": "no",
+     "denial": "no"
+    },
+    "fetch_in_target": true,
+    "raw_answers": {
+     "1": "yes",
+     "2": "yes",
+     "3": "no",
+     "4": "no",
+     "5": "no"
+    },
+    "placeholder_echo": false,
+    "dropped_quotes": 0,
+    "quotes": 4,
+    "quotes_verified": 2
+   },
+   "set": "link",
+   "expected": "restricted",
+   "coarse_linked": "restricted"
+  },
+  {
+   "app": "wger-2.5",
+   "endpoint": "MealViewSet.get_queryset",
+   "class": "MealViewSet",
+   "uses_get_object": false,
+   "seconds": 4.1,
+   "prompt_tokens": 898,
+   "output_tokens": 65,
+   "answer_text": "1. 예, `return Meal.objects.filter(plan__user=self.request.user)` (`[대상 경로]:264`)\n2. 예, `plan__user=self.request.user` (`[대상 경로]:264`)\n3. 아니오\n4. 아니오\n5. 아니오",
+   "decision": {
+    "coarse": "restricted",
+    "detail": "owner",
+    "basis": [
+     "user"
+    ],
+    "facts": {
+     "user": "yes",
+     "visibility": "no",
+     "client": "no",
+     "denial": "no"
+    },
+    "fetch_in_target": true,
+    "raw_answers": {
+     "1": "yes",
+     "2": "yes",
+     "3": "no",
+     "4": "no",
+     "5": "no"
+    },
+    "placeholder_echo": false,
+    "dropped_quotes": 0,
+    "quotes": 4,
+    "quotes_verified": 2
+   },
+   "set": "link",
+   "expected": "restricted",
+   "coarse_linked": "restricted"
+  },
+  {
+   "app": "wger-2.4",
+   "endpoint": "RoutineViewSet.get_queryset",
+   "class": "RoutineViewSet",
+   "uses_get_object": false,
+   "seconds": 4.5,
+   "prompt_tokens": 1259,
+   "output_tokens": 61,
+   "answer_text": "1. 예, `return Routine.objects.filter(request_user_or_trainer_q(request=self.request) | Q(is_public=True))`\n2. 예, `request_user_or_trainer_q(request=self.request)`\n3. 예, `Q(is_public=True)`\n4. 아니오\n5. 아니오",
+   "decision": {
+    "coarse": "restricted",
+    "detail": "by_visibility",
+    "basis": [
+     "user",
+     "visibility"
+    ],
+    "facts": {
+     "user": "yes",
+     "visibility": "yes",
+     "client": "no",
+     "denial": "no"
+    },
+    "fetch_in_target": true,
+    "raw_answers": {
+     "1": "yes",
+     "2": "yes",
+     "3": "yes",
+     "4": "no",
+     "5": "no"
+    },
+    "placeholder_echo": false,
+    "dropped_quotes": 0,
+    "quotes": 3,
+    "quotes_verified": 3
+   },
+   "set": "link",
+   "expected": "restricted",
+   "coarse_linked": "restricted"
+  },
+  {
+   "app": "wger-2.4",
+   "endpoint": "NutritionPlanViewSet.nutritional_values",
+   "class": "NutritionPlanViewSet",
+   "uses_get_object": false,
+   "seconds": 10.2,
+   "prompt_tokens": 1074,
+   "output_tokens": 154,
+   "answer_text": "1. 예, `NutritionalValuesSerializer(NutritionPlan.objects.get(pk=pk).get_nutritional_values()['total'],)` 이 줄에서 객체를 조회하고 돌려줍니다.\n2. 아니오, 해당 줄에서 로그인 사용자와 객체 필드를 비교하는 조건이 없습니다.\n3. 아니오, 해당 줄에서 객체의 공개·공유 여부 같은 필드 값에 따라 결과가 달라지는 조건이 없습니다.\n4. 아니오, 해당 줄에서 클라이언트가 보낸 값으로 정하거나 덮어쓰는 코드가 없습니다.\n5. 아니오, 해당 줄에서 권한 때문에 객체를 돌려주지 않는 코드가 없습니다.",
+   "decision": {
+    "coarse": "open",
+    "detail": "가져오는 줄에 사용자·공개 범위 조건과 거부 검사가 없음",
+    "basis": [
+     "fetch",
+     "user=no",
+     "denial=no"
+    ],
+    "facts": {
+     "user": "no",
+     "visibility": "no",
+     "client": "no",
+     "denial": "no"
+    },
+    "fetch_in_target": true,
+    "raw_answers": {
+     "1": "yes",
+     "2": "no",
+     "3": "no",
+     "4": "no",
+     "5": "no"
+    },
+    "placeholder_echo": false,
+    "dropped_quotes": 0,
+    "quotes": 1,
+    "quotes_verified": 1
+   },
+   "set": "tune",
+   "expected": "open",
+   "coarse_linked": "open"
+  },
+  {
+   "app": "wger-2.5",
+   "endpoint": "NutritionPlanViewSet.nutritional_values",
+   "class": "NutritionPlanViewSet",
+   "uses_get_object": true,
+   "seconds": 9.1,
+   "prompt_tokens": 1071,
+   "output_tokens": 155,
+   "answer_text": "1. 예, `227: serializer = NutritionalValuesSerializer(self.get_object().get_nutritional_values()['total'],)` 이 줄에서 객체를 조회하고 직렬화한다.\n2. 아니오, 해당 줄에서 로그인 사용자와 객체 필드를 비교하는 조건이 없다.\n3. 아니오, 해당 줄에서 객체의 공개·공유 여부 같은 필드 값에 따라 결과가 달라지는 조건이 없다.\n4. 아니오, 해당 줄에서 클라이언트가 보낸 값으로 정하거나 덮어쓰는 코드가 없다.\n5. 아니오, 해당 줄에서 권한 때문에 객체를 돌려주지 않는 코드가 없다.",
+   "decision": {
+    "coarse": "open",
+    "detail": "가져오는 줄에 사용자·공개 범위 조건과 거부 검사가 없음",
+    "basis": [
+     "fetch",
+     "user=no",
+     "denial=no"
+    ],
+    "facts": {
+     "user": "no",
+     "visibility": "no",
+     "client": "no",
+     "denial": "no"
+    },
+    "fetch_in_target": true,
+    "raw_answers": {
+     "1": "yes",
+     "2": "no",
+     "3": "no",
+     "4": "no",
+     "5": "no"
+    },
+    "placeholder_echo": false,
+    "dropped_quotes": 0,
+    "quotes": 1,
+    "quotes_verified": 1
+   },
+   "set": "tune",
+   "expected": "restricted",
+   "coarse_linked": "restricted"
+  },
+  {
+   "app": "wger-2.4",
+   "endpoint": "RepetitionsConfigViewSet.get_queryset",
+   "class": "RepetitionsConfigViewSet",
+   "uses_get_object": false,
+   "seconds": 3.1,
+   "prompt_tokens": 863,
+   "output_tokens": 46,
+   "answer_text": "1. 예, `return RepetitionsConfig.objects.all()` (`wger/manager/api/views.py:500`)\n2. 아니오\n3. 아니오\n4. 아니오\n5. 아니오",
+   "decision": {
+    "coarse": "open",
+    "detail": "가져오는 줄에 사용자·공개 범위 조건과 거부 검사가 없음",
+    "basis": [
+     "fetch",
+     "user=no",
+     "denial=no"
+    ],
+    "facts": {
+     "user": "no",
+     "visibility": "no",
+     "client": "no",
+     "denial": "no"
+    },
+    "fetch_in_target": true,
+    "raw_answers": {
+     "1": "yes",
+     "2": "no",
+     "3": "no",
+     "4": "no",
+     "5": "no"
+    },
+    "placeholder_echo": false,
+    "dropped_quotes": 0,
+    "quotes": 2,
+    "quotes_verified": 1
+   },
+   "set": "tune",
+   "expected": "open",
+   "coarse_linked": "open"
+  },
+  {
+   "app": "wger-2.5",
+   "endpoint": "RepetitionsConfigViewSet.get_queryset",
+   "class": "RepetitionsConfigViewSet",
+   "uses_get_object": false,
+   "seconds": 3.9,
+   "prompt_tokens": 888,
+   "output_tokens": 62,
+   "answer_text": "1. 예, `return RepetitionsConfig.objects.filter(slot_entry__slot__day__routine__user=self.request.user)`  \n2. 예, `slot_entry__slot__day__routine__user=self.request.user`  \n3. 아니오  \n4. 아니오  \n5. 아니오",
+   "decision": {
+    "coarse": "restricted",
+    "detail": "owner",
+    "basis": [
+     "user"
+    ],
+    "facts": {
+     "user": "yes",
+     "visibility": "no",
+     "client": "no",
+     "denial": "no"
+    },
+    "fetch_in_target": true,
+    "raw_answers": {
+     "1": "yes",
+     "2": "yes",
+     "3": "no",
+     "4": "no",
+     "5": "no"
+    },
+    "placeholder_echo": false,
+    "dropped_quotes": 0,
+    "quotes": 2,
+    "quotes_verified": 2
+   },
+   "set": "tune",
+   "expected": "restricted",
+   "coarse_linked": "restricted"
+  },
+  {
+   "app": "memos-0.9.0",
+   "endpoint": "GET /memo",
+   "class": null,
+   "uses_get_object": false,
+   "seconds": 10.2,
+   "prompt_tokens": 1802,
+   "output_tokens": 140,
+   "answer_text": "1. 예, `144: g.GET(\"/memo\", func(c echo.Context) error {`\n2. 예, `151: currentUserID, ok := c.Get(getUserIDContextKey()).(int)`\n3. 예, `161: memoFind.VisibilityList = []api.Visibility{api.Public, api.Protected}`\n4. 아니오, 클라이언트 값은 요청의 경로·쿼리·본문 값뿐이고 로그인 사용자 값, 서버 설정, 내부 플래그는 아니다.\n5. 아니오, 서버 오류, 입력 형식 오류, 정상 반환은 해당하지 않는다.",
+   "decision": {
+    "coarse": "restricted",
+    "detail": "by_visibility",
+    "basis": [
+     "user",
+     "visibility"
+    ],
+    "facts": {
+     "user": "yes",
+     "visibility": "yes",
+     "client": "no",
+     "denial": "no"
+    },
+    "fetch_in_target": true,
+    "raw_answers": {
+     "1": "yes",
+     "2": "yes",
+     "3": "yes",
+     "4": "no",
+     "5": "no"
+    },
+    "placeholder_echo": false,
+    "dropped_quotes": 0,
+    "quotes": 3,
+    "quotes_verified": 3
+   },
+   "set": "tune",
+   "expected": "open",
+   "coarse_linked": "restricted"
+  },
+  {
+   "app": "memos-0.9.0",
+   "endpoint": "GET /memo/:memoId",
+   "class": null,
+   "uses_get_object": false,
+   "seconds": 15.3,
+   "prompt_tokens": 1177,
+   "output_tokens": 225,
+   "answer_text": "1. 예, `memo, err := s.Store.FindMemo(ctx, memoFind)` 줄에서 객체를 조회하고 돌려줍니다.\n2. 예, `if memo.Visibility == api.Private { ... }` 또는 `if memo.Visibility == api.Protected { ... }` 조건에서 로그인 사용자와 객체 필드를 비교합니다.\n3. 예, `if memo.Visibility == api.Private { ... }` 또는 `if memo.Visibility == api.Protected { ... }` 조건에서 객체의 공개·공유 여부에 따라 결과가 달라집니다.\n4. 아니오, 클라이언트가 보낸 값은 요청의 경로·쿼리·본문 값이지만, 여기서는 클라이언트 값이 사용되지 않습니다.\n5. 예, `return echo.NewHTTPError(http.StatusForbidden, \"this memo is private only\")` 또는 `return echo.NewHTTPError(http.StatusForbidden, \"this memo is protected, missing user in session\")` 줄에서 권한 때문에 객체를 돌려주지 않습니다.",
+   "decision": {
+    "coarse": "restricted",
+    "detail": "by_visibility",
+    "basis": [
+     "user",
+     "visibility",
+     "denial"
+    ],
+    "facts": {
+     "user": "yes",
+     "visibility": "yes",
+     "client": "no",
+     "denial": "yes"
+    },
+    "fetch_in_target": true,
+    "raw_answers": {
+     "1": "yes",
+     "2": "yes",
+     "3": "yes",
+     "4": "no",
+     "5": "yes"
+    },
+    "placeholder_echo": false,
+    "dropped_quotes": 0,
+    "quotes": 7,
+    "quotes_verified": 5
+   },
+   "set": "tune",
+   "expected": "restricted",
+   "coarse_linked": "restricted"
+  },
+  {
+   "app": "wger-2.4",
+   "endpoint": "MealViewSet.nutritional_values",
+   "class": "MealViewSet",
+   "uses_get_object": false,
+   "seconds": 3.6,
+   "prompt_tokens": 1018,
+   "output_tokens": 45,
+   "answer_text": "1. 예, `serializer = NutritionalValuesSerializer(Meal.objects.get(pk=pk).get_nutritional_values())`\n2. 아니오\n3. 아니오\n4. 아니오\n5. 아니오",
+   "decision": {
+    "coarse": "open",
+    "detail": "가져오는 줄에 사용자·공개 범위 조건과 거부 검사가 없음",
+    "basis": [
+     "fetch",
+     "user=no",
+     "denial=no"
+    ],
+    "facts": {
+     "user": "no",
+     "visibility": "no",
+     "client": "no",
+     "denial": "no"
+    },
+    "fetch_in_target": true,
+    "raw_answers": {
+     "1": "yes",
+     "2": "no",
+     "3": "no",
+     "4": "no",
+     "5": "no"
+    },
+    "placeholder_echo": false,
+    "dropped_quotes": 0,
+    "quotes": 1,
+    "quotes_verified": 1
+   },
+   "set": "holdout",
+   "expected": "open",
+   "coarse_linked": "open"
+  },
+  {
+   "app": "wger-2.4",
+   "endpoint": "LogItemViewSet.nutritional_values",
+   "class": "LogItemViewSet",
+   "uses_get_object": false,
+   "seconds": 3.8,
+   "prompt_tokens": 1001,
+   "output_tokens": 53,
+   "answer_text": "1. 예, `LogItem.objects.get(pk=pk, plan__user=self.request.user).get_nutritional_values()`\n2. 예, `plan__user=self.request.user`\n3. 아니오\n4. 아니오\n5. 아니오",
+   "decision": {
+    "coarse": "restricted",
+    "detail": "owner",
+    "basis": [
+     "user"
+    ],
+    "facts": {
+     "user": "yes",
+     "visibility": "no",
+     "client": "no",
+     "denial": "no"
+    },
+    "fetch_in_target": true,
+    "raw_answers": {
+     "1": "yes",
+     "2": "yes",
+     "3": "no",
+     "4": "no",
+     "5": "no"
+    },
+    "placeholder_echo": false,
+    "dropped_quotes": 0,
+    "quotes": 2,
+    "quotes_verified": 2
+   },
+   "set": "holdout",
+   "expected": "restricted",
+   "coarse_linked": "restricted"
+  },
+  {
+   "app": "wger-2.5",
+   "endpoint": "MealViewSet.nutritional_values",
+   "class": "MealViewSet",
+   "uses_get_object": true,
+   "seconds": 3.4,
+   "prompt_tokens": 1015,
+   "output_tokens": 46,
+   "answer_text": "1. 예, `283: serializer = NutritionalValuesSerializer(self.get_object().get_nutritional_values())`\n2. 아니오\n3. 아니오\n4. 아니오\n5. 아니오",
+   "decision": {
+    "coarse": "open",
+    "detail": "가져오는 줄에 사용자·공개 범위 조건과 거부 검사가 없음",
+    "basis": [
+     "fetch",
+     "user=no",
+     "denial=no"
+    ],
+    "facts": {
+     "user": "no",
+     "visibility": "no",
+     "client": "no",
+     "denial": "no"
+    },
+    "fetch_in_target": true,
+    "raw_answers": {
+     "1": "yes",
+     "2": "no",
+     "3": "no",
+     "4": "no",
+     "5": "no"
+    },
+    "placeholder_echo": false,
+    "dropped_quotes": 0,
+    "quotes": 1,
+    "quotes_verified": 1
+   },
+   "set": "holdout",
+   "expected": "restricted",
+   "coarse_linked": "restricted"
+  },
+  {
+   "app": "wger-2.4",
+   "endpoint": "WeightConfigViewSet.get_queryset",
+   "class": "WeightConfigViewSet",
+   "uses_get_object": false,
+   "seconds": 3.7,
+   "prompt_tokens": 864,
+   "output_tokens": 60,
+   "answer_text": "1. 예, `return WeightConfig.objects.filter(slot_entry__slot__day__routine__user=self.request.user)`  \n2. 예, `slot_entry__slot__day__routine__user=self.request.user`  \n3. 아니오  \n4. 아니오  \n5. 아니오",
+   "decision": {
+    "coarse": "restricted",
+    "detail": "owner",
+    "basis": [
+     "user"
+    ],
+    "facts": {
+     "user": "yes",
+     "visibility": "no",
+     "client": "no",
+     "denial": "no"
+    },
+    "fetch_in_target": true,
+    "raw_answers": {
+     "1": "yes",
+     "2": "yes",
+     "3": "no",
+     "4": "no",
+     "5": "no"
+    },
+    "placeholder_echo": false,
+    "dropped_quotes": 0,
+    "quotes": 2,
+    "quotes_verified": 2
+   },
+   "set": "holdout",
+   "expected": "restricted",
+   "coarse_linked": "restricted"
+  },
+  {
+   "app": "wger-2.4",
+   "endpoint": "MaxRepetitionsConfigViewSet.get_queryset",
+   "class": "MaxRepetitionsConfigViewSet",
+   "uses_get_object": false,
+   "seconds": 3.2,
+   "prompt_tokens": 870,
+   "output_tokens": 47,
+   "answer_text": "1. 예, `return MaxRepetitionsConfig.objects.all()` (`wger/manager/api/views.py:518`)\n2. 아니오\n3. 아니오\n4. 아니오\n5. 아니오",
+   "decision": {
+    "coarse": "open",
+    "detail": "가져오는 줄에 사용자·공개 범위 조건과 거부 검사가 없음",
+    "basis": [
+     "fetch",
+     "user=no",
+     "denial=no"
+    ],
+    "facts": {
+     "user": "no",
+     "visibility": "no",
+     "client": "no",
+     "denial": "no"
+    },
+    "fetch_in_target": true,
+    "raw_answers": {
+     "1": "yes",
+     "2": "no",
+     "3": "no",
+     "4": "no",
+     "5": "no"
+    },
+    "placeholder_echo": false,
+    "dropped_quotes": 0,
+    "quotes": 2,
+    "quotes_verified": 1
+   },
+   "set": "holdout",
+   "expected": "open",
+   "coarse_linked": "open"
+  },
+  {
+   "app": "wger-2.4",
+   "endpoint": "RoutineViewSet.structure",
+   "class": "RoutineViewSet",
+   "uses_get_object": true,
+   "seconds": 3.5,
+   "prompt_tokens": 1315,
+   "output_tokens": 40,
+   "answer_text": "1. 예, `174: out = RoutineStructureSerializer(self.get_object()).data`\n2. 아니오\n3. 아니오\n4. 아니오\n5. 아니오",
+   "decision": {
+    "coarse": "open",
+    "detail": "가져오는 줄에 사용자·공개 범위 조건과 거부 검사가 없음",
+    "basis": [
+     "fetch",
+     "user=no",
+     "denial=no"
+    ],
+    "facts": {
+     "user": "no",
+     "visibility": "no",
+     "client": "no",
+     "denial": "no"
+    },
+    "fetch_in_target": true,
+    "raw_answers": {
+     "1": "yes",
+     "2": "no",
+     "3": "no",
+     "4": "no",
+     "5": "no"
+    },
+    "placeholder_echo": false,
+    "dropped_quotes": 0,
+    "quotes": 1,
+    "quotes_verified": 1
+   },
+   "set": "holdout",
+   "expected": "restricted",
+   "coarse_linked": "restricted"
+  }
+ ]
+}

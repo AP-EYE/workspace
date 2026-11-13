@@ -1,0 +1,79 @@
+{
+ "app": "wger-2.4",
+ "group": "nutrition",
+ "model": "exaone3.5:2.4b",
+ "num_ctx": 16384,
+ "sent_units": [
+  "wger/nutrition/api/views.py:279-288",
+  "wger/nutrition/api/views.py:289-294",
+  "wger/nutrition/api/views.py:295-305",
+  "wger/nutrition/api/views.py:329-338",
+  "wger/nutrition/api/views.py:351-359",
+  "wger/nutrition/api/views.py:376-385",
+  "wger/nutrition/api/views.py:398-405",
+  "wger/nutrition/api/views.py:416-425",
+  "wger/nutrition/api/views.py:432-439"
+ ],
+ "sent_chars": 3636,
+ "sent_sha256": "35aa8dc81ba99b7ca21f68d3a0935f9d5d7557fd7f6983af405b018c292d7b9c",
+ "prompt_tokens": 1639,
+ "output_tokens": 363,
+ "done_reason": "stop",
+ "seconds": 30.2,
+ "parse_error": null,
+ "http_error": null,
+ "error_detail": null,
+ "draft": {
+  "object_type": "NutritionPlan",
+  "owner_field": "user",
+  "visibility_field": null,
+  "rules": {
+   "get_queryset": {
+    "anyone": false,
+    "signed_in": true
+   },
+   "perform_create": {
+    "anyone": false,
+    "signed_in": true
+   },
+   "nutritional_values": {
+    "anyone": false,
+    "signed_in": true
+   }
+  },
+  "endpoints": [
+   {
+    "name": "get_queryset",
+    "who_can_read": "signed_in",
+    "evidence": [
+     "파일:lines 287",
+     "파일:lines 337",
+     "파일:lines 384",
+     "파일:lines 425"
+    ]
+   },
+   {
+    "name": "perform_create",
+    "who_can_read": "signed_in",
+    "evidence": [
+     "파일:lines 294"
+    ]
+   },
+   {
+    "name": "nutritional_values",
+    "who_can_read": "signed_in",
+    "evidence": [
+     "파일:lines 303",
+     "파일:lines 357",
+     "파일:lines 438"
+    ]
+   }
+  ],
+  "inconsistencies": [],
+  "questions": [
+   "get_queryset에서 'swagger_fake_view' 조건이 적용되는 경우와 그렇지 않은 경우의 접근 권한 차이는 무엇인가요?",
+   "perform_create 메소드에서 사용자 인증 상태에 따른 접근 권한이 일관되게 적용되는지 확인해야 합니다."
+  ]
+ },
+ "raw": null
+}

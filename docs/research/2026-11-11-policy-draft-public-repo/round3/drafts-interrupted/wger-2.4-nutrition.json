@@ -1,0 +1,875 @@
+{
+ "app": "wger-2.4",
+ "group": "nutrition",
+ "model": "exaone3.5:2.4b",
+ "num_ctx": 16384,
+ "endpoints": [
+  {
+   "endpoint": "NutritionPlanViewSet.get_queryset",
+   "file": "wger/nutrition/api/views.py",
+   "lines": [
+    279,
+    288
+   ],
+   "sent_units": [
+    "wger/nutrition/api/views.py:279-288",
+    "wger/nutrition/api/views.py:264-278",
+    "wger/nutrition/api/views.py:315-328",
+    "wger/nutrition/api/views.py:360-375",
+    "wger/nutrition/api/views.py:406-415",
+    "wger/nutrition/api/serializers.py:208-226",
+    "wger/nutrition/api/serializers.py:227-244",
+    "wger/nutrition/api/serializers.py:273-287",
+    "wger/nutrition/api/serializers.py:288-302",
+    "wger/nutrition/api/serializers.py:328-352"
+   ],
+   "sent_chars": 5171,
+   "sent_sha256": "790de751d02c13b49e4139f9c5d56588b791486402ed4f43e5c4fa73c82e31d7",
+   "prompt_tokens": 2299,
+   "output_tokens": 192,
+   "done_reason": "stop",
+   "seconds": 44.4,
+   "http_error": null,
+   "answer_text": "1. **예** `return NutritionPlan.objects.filter(user=self.request.user);`\n2. **예** `filter(user=self.request.user)` 조건이 로그인된 사용자와 일치하는지 확인합니다.\n3. **예** 객체의 `user` 필드 값에 따라 결과가 달라집니다. 현재 필터는 사용자에게만 접근 가능한 `NutritionPlan` 객체를 반환합니다.\n4. **아니오** 클라이언트가 보낸 값이 이 조건을 직접 변경하거나 없애는 코드는 없습니다. 필터 조건은 뷰셋 클래스와 관련된 설정에 의해 결정됩니다.\n5. **예** 객체를 필터링하거나 반환하지 않고 거부하는 코드가 있습니다. `swagger_fake_view` 플래그가 `True`일 때 `NutritionPlan.objects.none()`을 반환하여 접근을 차단합니다.",
+   "parsed": {
+    "1": {
+     "answer": "yes",
+     "quotes": [
+      "return NutritionPlan.objects.filter(user=self.request.user);"
+     ]
+    },
+    "2": {
+     "answer": "yes",
+     "quotes": [
+      "filter(user=self.request.user)"
+     ]
+    },
+    "3": {
+     "answer": "yes",
+     "quotes": [
+      "user",
+      "NutritionPlan"
+     ]
+    },
+    "4": {
+     "answer": "no",
+     "quotes": []
+    },
+    "5": {
+     "answer": "yes",
+     "quotes": [
+      "swagger_fake_view",
+      "True",
+      "NutritionPlan.objects.none()"
+     ]
+    }
+   },
+   "decision": {
+    "coarse": "restricted",
+    "detail": "by_visibility",
+    "facts": {
+     "user": "unknown",
+     "visibility": "yes",
+     "client": "no",
+     "denial": "yes"
+    },
+    "fetch_in_target": true,
+    "quotes": 7,
+    "quotes_verified": 2,
+    "coarse_linked": "restricted"
+   }
+  },
+  {
+   "endpoint": "NutritionPlanViewSet.nutritional_values",
+   "file": "wger/nutrition/api/views.py",
+   "lines": [
+    295,
+    305
+   ],
+   "sent_units": [
+    "wger/nutrition/api/views.py:295-305",
+    "wger/nutrition/api/views.py:264-278",
+    "wger/nutrition/api/views.py:315-328",
+    "wger/nutrition/api/views.py:360-375",
+    "wger/nutrition/api/views.py:406-415",
+    "wger/nutrition/api/serializers.py:208-226",
+    "wger/nutrition/api/serializers.py:227-244",
+    "wger/nutrition/api/serializers.py:273-287",
+    "wger/nutrition/api/serializers.py:288-302",
+    "wger/nutrition/api/serializers.py:328-352",
+    "wger/nutrition/api/views.py:279-288"
+   ],
+   "sent_chars": 5648,
+   "sent_sha256": "252a34031cf05627a8864b5001a1115fe9b5ecc62c78f024cf8eb69e6031d6e7",
+   "prompt_tokens": 2469,
+   "output_tokens": 375,
+   "done_reason": "stop",
+   "seconds": 64.4,
+   "http_error": null,
+   "answer_text": "1. `def nutritional_values(self, request, pk):`  \n   ```python\n   serializer = NutritionalValuesSerializer(\n       NutritionPlan.objects.get(pk=pk).get_nutritional_values()['total'],\n   )\n   ```\n\n2. **아니오**  \n   코드에서 로그인 사용자와 관련된 특정 필드 비교 조건은 명시적으로 제시되지 않았습니다. 이 함수는 특정 사용자의 영양 계획에 대한 정보를 반환하는 것으로 보이지만, 로그인 상태나 사용자 ID와 직접 연관된 필드 비교 조건은 보이지 않습니다.\n\n3. **아니오**  \n   `get_nutritional_values()` 메서드 호출 결과인 `['total']`이 객체로 전달되지만, 이 코드에서는 해당 객체의 공개/공유 설정이나 다른 필드 값에 따라 결과가 달라지는 로직은 보이지 않습니다.\n\n4. **아니오**  \n   클라이언트가 보낸 요청의 경로, 쿼리 파라미터, 본문 내용이 이 함수의 동작을 직접 변경하거나 조건을 없애는 코드는 보이지 않습니다. 이 함수는 주로 특정 영양 계획의 총 영양 정보를 반환하는 역할을 합니다.\n\n5. **아니오**  \n   코드에서 특정 조건이 맞지 않으면 객체를 반환하지 않고 거부하는 로직은 명시적으로 보이지 않습니다. `NutritionPlan.objects.get(pk=pk)` 호출은 해당 ID에 대한 객체를 가져오려고 시도하지만, 만약 해당 ID가 존재하지 않으면 예외 처리나 다른 방식으로 거부 메커니즘이 구현되어 있을 수 있지만, 현재 코드에서는 그러한 명시적인 거부 메커니즘이 보이지 않습니다.",
+   "parsed": {
+    "1": {
+     "answer": "unknown",
+     "quotes": [
+      "def nutritional_values(self, request, pk):"
+     ]
+    },
+    "2": {
+     "answer": "no",
+     "quotes": []
+    },
+    "3": {
+     "answer": "no",
+     "quotes": [
+      "get_nutritional_values()",
+      "['total']"
+     ]
+    },
+    "4": {
+     "answer": "no",
+     "quotes": []
+    },
+    "5": {
+     "answer": "no",
+     "quotes": [
+      "NutritionPlan.objects.get(pk=pk)"
+     ]
+    }
+   },
+   "decision": {
+    "coarse": "open",
+    "detail": "가져오는 줄에 사용자·공개 범위 조건과 거부 검사가 없음",
+    "facts": {
+     "user": "no",
+     "visibility": "no",
+     "client": "no",
+     "denial": "no"
+    },
+    "fetch_in_target": true,
+    "quotes": 4,
+    "quotes_verified": 0,
+    "coarse_linked": "open"
+   }
+  },
+  {
+   "endpoint": "MealViewSet.get_queryset",
+   "file": "wger/nutrition/api/views.py",
+   "lines": [
+    329,
+    338
+   ],
+   "sent_units": [
+    "wger/nutrition/api/views.py:329-338",
+    "wger/nutrition/api/views.py:264-278",
+    "wger/nutrition/api/views.py:315-328",
+    "wger/nutrition/api/views.py:360-375",
+    "wger/nutrition/api/views.py:406-415",
+    "wger/nutrition/api/serializers.py:208-226",
+    "wger/nutrition/api/serializers.py:227-244",
+    "wger/nutrition/api/serializers.py:273-287",
+    "wger/nutrition/api/serializers.py:288-302",
+    "wger/nutrition/api/serializers.py:328-352"
+   ],
+   "sent_chars": 5150,
+   "sent_sha256": "ffba3c71acecb0a18eba648c30ea2ff586e340ce1ac69419f878832dbe93c9da",
+   "prompt_tokens": 2298,
+   "output_tokens": 372,
+   "done_reason": "stop",
+   "seconds": 59.8,
+   "http_error": null,
+   "answer_text": "1. **예** `return Meal.objects.filter(plan__user=self.request.user);`  \n   **근거 코드**: `return Meal.objects.filter(plan__user=self.request.user);`\n\n2. **예** 객체 필드 비교 조건이 있습니다.  \n   **근거 코드**: `filter(plan__user=self.request.user)` 여기서 `plan__user`는 사용자와 연결된 계획을 필터링하는 조건입니다.\n\n3. **예** 객체의 공개/공유 여부와 관련된 필드 값에 따라 결과가 달라질 수 있습니다. 특히 `is_private` 속성이 `True`일 때, 해당 객체의 공개 여부에 따라 접근 권한이 결정될 수 있습니다.  \n   **근거 코드**: `is_private = True` (여러 뷰셋 클래스에서 공통적으로 사용됨)\n\n4. **아니오** 클라이언트가 보낸 값(경로, 쿼리, 본문)이 이 코드의 조건 자체를 직접 바꾸거나 없애는 직접적인 예시는 보이지 않습니다. 주로 사용자 인증 정보나 필터 조건에 따라 객체를 필터링하는데 사용됩니다.  \n   **근거 코드**: 없음 (직접적인 예시는 없으나, 인증 정보나 필터 조건이 간접적으로 영향을 미칠 수 있음)\n\n5. **예** 접근 조건이 맞지 않으면 객체를 반환하지 않고 거부하는 코드가 있습니다. `Meal.objects.none()`을 반환하는 부분이 해당됩니다.  \n   **근거 코드**: `if getattr(self, 'swagger_fake_view', False): return Meal.objects.none();`",
+   "parsed": {
+    "1": {
+     "answer": "yes",
+     "quotes": [
+      "return Meal.objects.filter(plan__user=self.request.user);",
+      "return Meal.objects.filter(plan__user=self.request.user);"
+     ]
+    },
+    "2": {
+     "answer": "yes",
+     "quotes": [
+      "filter(plan__user=self.request.user)",
+      "plan__user"
+     ]
+    },
+    "3": {
+     "answer": "yes",
+     "quotes": [
+      "is_private",
+      "True",
+      "is_private = True"
+     ]
+    },
+    "4": {
+     "answer": "no",
+     "quotes": []
+    },
+    "5": {
+     "answer": "yes",
+     "quotes": [
+      "Meal.objects.none()",
+      "if getattr(self, 'swagger_fake_view', False): return Meal.objects.none();"
+     ]
+    }
+   },
+   "decision": {
+    "coarse": "restricted",
+    "detail": "by_visibility",
+    "facts": {
+     "user": "unknown",
+     "visibility": "yes",
+     "client": "no",
+     "denial": "unknown"
+    },
+    "fetch_in_target": true,
+    "quotes": 9,
+    "quotes_verified": 3,
+    "coarse_linked": "restricted"
+   }
+  },
+  {
+   "endpoint": "MealViewSet.get_owner_objects",
+   "file": "wger/nutrition/api/views.py",
+   "lines": [
+    345,
+    350
+   ],
+   "sent_units": [
+    "wger/nutrition/api/views.py:345-350",
+    "wger/nutrition/api/views.py:264-278",
+    "wger/nutrition/api/views.py:315-328",
+    "wger/nutrition/api/views.py:360-375",
+    "wger/nutrition/api/views.py:406-415",
+    "wger/nutrition/api/serializers.py:208-226",
+    "wger/nutrition/api/serializers.py:227-244",
+    "wger/nutrition/api/serializers.py:273-287",
+    "wger/nutrition/api/serializers.py:288-302",
+    "wger/nutrition/api/serializers.py:328-352",
+    "wger/nutrition/api/views.py:329-338"
+   ],
+   "sent_chars": 5409,
+   "sent_sha256": "f45902497899f6b2cd4f09756ead13f3ef6408a0cb97c8c9da30bd17978726fb",
+   "prompt_tokens": 2396,
+   "output_tokens": 382,
+   "done_reason": "stop",
+   "seconds": 64.8,
+   "http_error": null,
+   "answer_text": "1. **예** `return [(NutritionPlan, 'plan')]` - 이 줄은 객체를 리스트 형태로 반환하며, 각 요소는 `(모델 클래스, 필드 이름)` 쌍을 포함하고 있습니다. 여기서 `NutritionPlan` 모델 클래스와 `'plan'` 필드 이름이 명시되어 있습니다.\n\n2. **아니오** - 코드에서 로그인 사용자와 관련된 특정 필드나 조건에 대한 직접적인 비교는 명시되지 않았습니다. 주어진 코드는 주로 객체 목록을 반환하는 역할에 초점을 맞추고 있습니다.\n\n3. **아니오** - 객체의 공개 또는 공유 여부와 같은 필드 값에 따른 결과 변화에 대한 직접적인 로직은 코드에서 명시되지 않았습니다. 반환되는 객체 목록은 특정 조건 없이 단순히 지정된 필드를 포함하고 있습니다.\n\n4. **아니오** - 클라이언트가 보낸 값(경로, 쿼리, 본문)이 이 코드의 실행 흐름이나 조건을 직접 변경하거나 없애는 부분은 보이지 않습니다. 이 함수는 주로 내부 로직에 따라 객체 목록을 반환하는 역할을 합니다.\n\n5. **아니오** - `[대상 경로]` 안의 코드에서 접근 조건이 맞지 않으면 객체를 반환하지 않고 거부하는 명시적인 코드는 보이지 않습니다. 반환되는 객체 목록은 항상 `[(NutritionPlan, 'plan')]` 형태로 일관되게 반환되고 있습니다. 만약 조건이 맞지 않으면 `Meal.objects.none()`을 반환하는 로직이 있지만, 이는 `get_queryset` 메서드에서의 부분이며, `get_owner_objects` 메서드 자체에서는 명시적으로 거부 로직이 없습니다.",
+   "parsed": {
+    "1": {
+     "answer": "yes",
+     "quotes": [
+      "return [(NutritionPlan, 'plan')]",
+      "(모델 클래스, 필드 이름)",
+      "NutritionPlan",
+      "'plan'"
+     ]
+    },
+    "2": {
+     "answer": "no",
+     "quotes": []
+    },
+    "3": {
+     "answer": "no",
+     "quotes": []
+    },
+    "4": {
+     "answer": "no",
+     "quotes": []
+    },
+    "5": {
+     "answer": "no",
+     "quotes": [
+      "[대상 경로]",
+      "[(NutritionPlan, 'plan')]",
+      "Meal.objects.none()",
+      "get_queryset",
+      "get_owner_objects"
+     ]
+    }
+   },
+   "decision": {
+    "coarse": "open",
+    "detail": "가져오는 줄에 사용자·공개 범위 조건과 거부 검사가 없음",
+    "facts": {
+     "user": "no",
+     "visibility": "no",
+     "client": "no",
+     "denial": "no"
+    },
+    "fetch_in_target": true,
+    "quotes": 9,
+    "quotes_verified": 2,
+    "coarse_linked": "open"
+   }
+  },
+  {
+   "endpoint": "MealViewSet.nutritional_values",
+   "file": "wger/nutrition/api/views.py",
+   "lines": [
+    351,
+    359
+   ],
+   "sent_units": [
+    "wger/nutrition/api/views.py:351-359",
+    "wger/nutrition/api/views.py:264-278",
+    "wger/nutrition/api/views.py:315-328",
+    "wger/nutrition/api/views.py:360-375",
+    "wger/nutrition/api/views.py:406-415",
+    "wger/nutrition/api/serializers.py:208-226",
+    "wger/nutrition/api/serializers.py:227-244",
+    "wger/nutrition/api/serializers.py:273-287",
+    "wger/nutrition/api/serializers.py:288-302",
+    "wger/nutrition/api/serializers.py:328-352",
+    "wger/nutrition/api/views.py:329-338"
+   ],
+   "sent_chars": 5567,
+   "sent_sha256": "1130d3d5e80ab1e450f54ac4fb83c4586ad9f7ee4aa22e4f3f03e1e95d91f40b",
+   "prompt_tokens": 2450,
+   "output_tokens": 365,
+   "done_reason": "stop",
+   "seconds": 64.4,
+   "http_error": null,
+   "answer_text": "1. **예** `serializer = NutritionalValuesSerializer(Meal.objects.get(pk=pk).get_nutritional_values())`\n2. **모름** 코드에서 직접 로그인 사용자와 관련된 필드 비교 조건이 명시적으로 제시되지 않음. `get_nutritional_values()` 메서드 호출은 Meal 객체의 특정 필드를 반환하지만, 로그인 사용자와의 직접적인 비교 조건은 보이지 않음.\n3. **모름** 객체의 공개/공유 여부와 같은 필드 값에 따른 결과 변화에 대한 직접적인 코드 예시가 없음. `get_nutritional_values()` 메서드 호출 이후의 로직에서는 이러한 필드 값에 따른 결과 차이를 확인할 수 있는 코드가 보이지 않음.\n4. **예** 클라이언트가 보낸 `pk` 값이 Meal 객체를 정확히 지정하는 경우, 해당 객체의 `get_nutritional_values()` 메서드 호출이 수행되며, 이는 객체의 접근 조건에 따라 결과가 달라질 수 있음. 만약 `pk`가 유효하지 않거나 접근 권한이 없는 경우, 객체 접근이 거부될 수 있음.\n5. **예** `Meal.objects.get(pk=pk)` 호출은 `pk` 값이 유효하지 않거나 해당 객체가 존재하지 않을 경우 `None`을 반환하며, 이는 객체 접근 조건이 맞지 않으면 객체를 반환하지 않고 거부하는 코드 구조를 반영함. 실제로 `get` 메서드의 결과가 `None`일 경우, `serializer` 생성 과정에서 오류가 발생할 가능성이 높음.",
+   "parsed": {
+    "1": {
+     "answer": "yes",
+     "quotes": [
+      "serializer = NutritionalValuesSerializer(Meal.objects.get(pk=pk).get_nutritional_values())"
+     ]
+    },
+    "2": {
+     "answer": "unknown",
+     "quotes": [
+      "get_nutritional_values()"
+     ]
+    },
+    "3": {
+     "answer": "unknown",
+     "quotes": [
+      "get_nutritional_values()"
+     ]
+    },
+    "4": {
+     "answer": "yes",
+     "quotes": [
+      "값이 Meal 객체를 정확히 지정하는 경우, 해당 객체의",
+      "메서드 호출이 수행되며, 이는 객체의 접근 조건에 따라 결과가 달라질 수 있음. 만약"
+     ]
+    },
+    "5": {
+     "answer": "yes",
+     "quotes": [
+      "Meal.objects.get(pk=pk)",
+      "값이 유효하지 않거나 해당 객체가 존재하지 않을 경우",
+      "을 반환하며, 이는 객체 접근 조건이 맞지 않으면 객체를 반환하지 않고 거부하는 코드 구조를 반영함. 실제로",
+      "메서드의 결과가",
+      "일 경우,"
+     ]
+    }
+   },
+   "decision": {
+    "coarse": "restricted",
+    "detail": "owner",
+    "facts": {
+     "user": "unknown",
+     "visibility": "unknown",
+     "client": "unknown",
+     "denial": "yes"
+    },
+    "fetch_in_target": true,
+    "quotes": 10,
+    "quotes_verified": 4,
+    "coarse_linked": "restricted"
+   }
+  },
+  {
+   "endpoint": "MealItemViewSet.get_queryset",
+   "file": "wger/nutrition/api/views.py",
+   "lines": [
+    376,
+    385
+   ],
+   "sent_units": [
+    "wger/nutrition/api/views.py:376-385",
+    "wger/nutrition/api/views.py:264-278",
+    "wger/nutrition/api/views.py:315-328",
+    "wger/nutrition/api/views.py:360-375",
+    "wger/nutrition/api/views.py:406-415",
+    "wger/nutrition/api/serializers.py:208-226",
+    "wger/nutrition/api/serializers.py:227-244",
+    "wger/nutrition/api/serializers.py:273-287",
+    "wger/nutrition/api/serializers.py:288-302",
+    "wger/nutrition/api/serializers.py:328-352"
+   ],
+   "sent_chars": 5168,
+   "sent_sha256": "26c90c59722d89f6a66f1c48586148b57faee869542c684436290051c9c2f99a",
+   "prompt_tokens": 2303,
+   "output_tokens": 252,
+   "done_reason": "stop",
+   "seconds": 49.7,
+   "http_error": null,
+   "answer_text": "1. **예** `return MealItem.objects.filter(meal__plan__user=self.request.user);`\n2. **아니오** 코드에서 로그인 사용자와 객체 필드 간의 직접적인 비교 조건은 명시적으로 제시되지 않음. 주로 사용자 인증 정보를 통해 접근 권한을 제한하는 방식으로 해석됨.\n3. **아니오** 객체의 공개/공유 여부와 같은 필드 값에 따른 결과 변화는 코드에서 명시적으로 언급되지 않음. 필터링 조건은 주로 사용자와 관련된 필드에 초점을 맞춤.\n4. **아니오** 클라이언트가 보낸 값(경로, 쿼리, 본문)이 필터링 조건(예: `meal__plan__user`) 자체를 직접 변경하거나 없애는 코드는 보이지 않음. 필터링은 주로 뷰셋 클래스 내에서 정의된 로직에 의해 수행됨.\n5. **예** 객체의 접근 조건이 맞지 않으면, 즉 `meal__plan__user`가 현재 요청 사용자와 일치하지 않을 경우, `MealItem.objects.none()`을 반환하여 객체를 반환하지 않고 거부하는 방식으로 처리됨.",
+   "parsed": {
+    "1": {
+     "answer": "yes",
+     "quotes": [
+      "return MealItem.objects.filter(meal__plan__user=self.request.user);"
+     ]
+    },
+    "2": {
+     "answer": "no",
+     "quotes": []
+    },
+    "3": {
+     "answer": "no",
+     "quotes": []
+    },
+    "4": {
+     "answer": "no",
+     "quotes": [
+      "meal__plan__user"
+     ]
+    },
+    "5": {
+     "answer": "yes",
+     "quotes": [
+      "meal__plan__user",
+      "MealItem.objects.none()"
+     ]
+    }
+   },
+   "decision": {
+    "coarse": "restricted",
+    "detail": "owner",
+    "facts": {
+     "user": "no",
+     "visibility": "no",
+     "client": "no",
+     "denial": "yes"
+    },
+    "fetch_in_target": true,
+    "quotes": 4,
+    "quotes_verified": 4,
+    "coarse_linked": "restricted"
+   }
+  },
+  {
+   "endpoint": "MealItemViewSet.get_owner_objects",
+   "file": "wger/nutrition/api/views.py",
+   "lines": [
+    392,
+    397
+   ],
+   "sent_units": [
+    "wger/nutrition/api/views.py:392-397",
+    "wger/nutrition/api/views.py:264-278",
+    "wger/nutrition/api/views.py:315-328",
+    "wger/nutrition/api/views.py:360-375",
+    "wger/nutrition/api/views.py:406-415",
+    "wger/nutrition/api/serializers.py:208-226",
+    "wger/nutrition/api/serializers.py:227-244",
+    "wger/nutrition/api/serializers.py:273-287",
+    "wger/nutrition/api/serializers.py:288-302",
+    "wger/nutrition/api/serializers.py:328-352",
+    "wger/nutrition/api/views.py:376-385"
+   ],
+   "sent_chars": 5422,
+   "sent_sha256": "f3ae10fa3d5011ef7cbe4ade543dbc1d87916e0226d61b96ad850583c5e518e2",
+   "prompt_tokens": 2401,
+   "output_tokens": 360,
+   "done_reason": "stop",
+   "seconds": 64.1,
+   "http_error": null,
+   "answer_text": "1. **예** `return [(Meal, 'meal')]` - 이 줄은 `MealItemViewSet` 클래스 내에서 객체를 직접적으로 반환하는 부분으로, `Meal` 모델과 관련된 정보를 포함하는 튜플 리스트를 생성합니다.\n\n2. **아니오** - 제공된 코드에서 로그인 사용자와 관련된 특정 필드 비교 조건은 명시적으로 제시되지 않았습니다. 코드는 주로 객체 반환에 초점을 맞추고 있으며, 사용자 인증과 관련된 필드 비교 로직은 보이지 않습니다.\n\n3. **아니오** - 객체의 공개/공유 여부와 같은 필드 값에 따라 결과가 달라지는 로직은 이 코드에서 명시적으로 나타나지 않습니다. 반환되는 객체 리스트는 특정 필드 값에 따라 필터링되거나 제한되는 구조가 보이지 않습니다.\n\n4. **아니오** - 클라이언트가 보낸 값(경로, 쿼리, 본문)이 이 코드의 조건을 직접적으로 변경하거나 없애는 로직은 보이지 않습니다. 반환되는 객체 리스트는 주로 사용자 인증 상태에 따라 필터링되며, 클라이언트 요청의 내용이 이 로직에 영향을 미치는 부분은 없습니다.\n\n5. **아니오** - `[대상 경로]` 코드에서 객체 접근 조건에 따라 객체를 거부하거나 반환하지 않는 명시적인 코드는 보이지 않습니다. `get_queryset` 메서드에서 사용자 인증 상태에 따라 필터링을 수행하지만, 이는 조건에 따라 객체를 거부하는 것이 아니라 특정 사용자에게만 접근을 허용하는 방식입니다. 따라서, 거부하는 코드가 있다고 단정하기는 어렵습니다.",
+   "parsed": {
+    "1": {
+     "answer": "yes",
+     "quotes": [
+      "return [(Meal, 'meal')]",
+      "MealItemViewSet",
+      "Meal"
+     ]
+    },
+    "2": {
+     "answer": "no",
+     "quotes": []
+    },
+    "3": {
+     "answer": "no",
+     "quotes": []
+    },
+    "4": {
+     "answer": "no",
+     "quotes": []
+    },
+    "5": {
+     "answer": "no",
+     "quotes": [
+      "[대상 경로]",
+      "get_queryset"
+     ]
+    }
+   },
+   "decision": {
+    "coarse": "open",
+    "detail": "가져오는 줄에 사용자·공개 범위 조건과 거부 검사가 없음",
+    "facts": {
+     "user": "no",
+     "visibility": "no",
+     "client": "no",
+     "denial": "no"
+    },
+    "fetch_in_target": true,
+    "quotes": 5,
+    "quotes_verified": 4,
+    "coarse_linked": "open"
+   }
+  },
+  {
+   "endpoint": "MealItemViewSet.nutritional_values",
+   "file": "wger/nutrition/api/views.py",
+   "lines": [
+    398,
+    405
+   ],
+   "sent_units": [
+    "wger/nutrition/api/views.py:398-405",
+    "wger/nutrition/api/views.py:264-278",
+    "wger/nutrition/api/views.py:315-328",
+    "wger/nutrition/api/views.py:360-375",
+    "wger/nutrition/api/views.py:406-415",
+    "wger/nutrition/api/serializers.py:208-226",
+    "wger/nutrition/api/serializers.py:227-244",
+    "wger/nutrition/api/serializers.py:273-287",
+    "wger/nutrition/api/serializers.py:288-302",
+    "wger/nutrition/api/serializers.py:328-352",
+    "wger/nutrition/api/views.py:376-385"
+   ],
+   "sent_chars": 5522,
+   "sent_sha256": "3036db5fd7a439beaa42b84a7623a64e6e829dd4b1253872bf9ede9f990fafc7",
+   "prompt_tokens": 2440,
+   "output_tokens": 455,
+   "done_reason": "stop",
+   "seconds": 71.8,
+   "http_error": null,
+   "answer_text": "1. **예** `def nutritional_values(self, request, pk):`  \n   - **근거 코드**: `return Response(MealItem.objects.get(pk=pk).get_nutritional_values())`\n\n2. **아니오**  \n   - **근거 코드**: 해당 코드에서 로그인 사용자와 관련된 필드 비교 조건은 명시적으로 보이지 않음. 주로 MealItem 객체의 `pk`를 통해 특정 MealItem을 가져오고 그 객체의 `get_nutritional_values()` 메서드를 호출하여 결과를 반환하는 구조로, 사용자 인증 상태와 직접적인 비교는 보이지 않음.\n\n3. **아니오**  \n   - **근거 코드**: 코드에서 객체의 공개/공유 여부와 같은 필드 값에 따른 결과의 차이를 판단할 수 있는 로직은 명시적으로 나타나지 않음. 주로 MealItem 객체의 특정 필드 값에 대한 처리는 `get_nutritional_values()` 메서드 호출을 통해 이루어지며, 이는 객체의 공개/공유 설정과 직접적인 연관성이 없어 보임.\n\n4. **아니오**  \n   - **근거 코드**: 클라이언트가 보낸 값(경로, 쿼리, 본문)이 이 뷰셋 메서드 내에서 객체 선택이나 필터링 조건을 직접 변경하거나 없애는 로직은 보이지 않음. 클라이언트 요청의 내용이 필터링 필드나 접근 조건에 영향을 미치는 구조는 명시적으로 제시되지 않음.\n\n5. **예**  \n   - **근거 코드**: `def get_queryset(self):`  \n     - **근거 코드**: `return MealItem.objects.filter(meal__plan__user=self.request.user)`  \n     - **설명**: 이 코드는 사용자 인증 상태에 따라 접근 가능한 MealItem 객체를 필터링하여 반환하는 로직을 포함하고 있어, 접근 조건이 맞지 않으면 해당 사용자에게 해당 객체를 반환하지 않고 거부하는 구조를 가짐을 의미함.",
+   "parsed": {
+    "1": {
+     "answer": "yes",
+     "quotes": [
+      "def nutritional_values(self, request, pk):",
+      "return Response(MealItem.objects.get(pk=pk).get_nutritional_values())"
+     ]
+    },
+    "2": {
+     "answer": "no",
+     "quotes": [
+      "를 통해 특정 MealItem을 가져오고 그 객체의"
+     ]
+    },
+    "3": {
+     "answer": "no",
+     "quotes": [
+      "get_nutritional_values()"
+     ]
+    },
+    "4": {
+     "answer": "no",
+     "quotes": []
+    },
+    "5": {
+     "answer": "yes",
+     "quotes": [
+      "def get_queryset(self):",
+      "return MealItem.objects.filter(meal__plan__user=self.request.user)"
+     ]
+    }
+   },
+   "decision": {
+    "coarse": "restricted",
+    "detail": "owner",
+    "facts": {
+     "user": "no",
+     "visibility": "no",
+     "client": "no",
+     "denial": "yes"
+    },
+    "fetch_in_target": true,
+    "quotes": 6,
+    "quotes_verified": 5,
+    "coarse_linked": "restricted"
+   }
+  },
+  {
+   "endpoint": "LogItemViewSet.get_queryset",
+   "file": "wger/nutrition/api/views.py",
+   "lines": [
+    416,
+    425
+   ],
+   "sent_units": [
+    "wger/nutrition/api/views.py:416-425",
+    "wger/nutrition/api/views.py:264-278",
+    "wger/nutrition/api/views.py:315-328",
+    "wger/nutrition/api/views.py:360-375",
+    "wger/nutrition/api/views.py:406-415",
+    "wger/nutrition/api/serializers.py:208-226",
+    "wger/nutrition/api/serializers.py:227-244",
+    "wger/nutrition/api/serializers.py:273-287",
+    "wger/nutrition/api/serializers.py:288-302",
+    "wger/nutrition/api/serializers.py:328-352"
+   ],
+   "sent_chars": 5182,
+   "sent_sha256": "99d4ca9f1324d8ca0c2f760a415ebb689046ab688d317a922f438faf84f6b0c7",
+   "prompt_tokens": 2306,
+   "output_tokens": 389,
+   "done_reason": "stop",
+   "seconds": 62.4,
+   "http_error": null,
+   "answer_text": "1. **예** `return LogItem.objects.select_related('plan').filter(plan__user=self.request.user);`\n   - **근거 코드**: `return LogItem.objects.select_related('plan').filter(plan__user=self.request.user);`\n\n2. **예** 객체 필드 비교 조건이 있다. `filter(plan__user=self.request.user)` 부분에서 로그인한 사용자와 연결된 `plan` 객체를 필터링하고 있다.\n   - **근거 코드**: `filter(plan__user=self.request.user)`\n\n3. **예** 객체의 공개/공유 여부와 관련된 필드 값에 따라 결과가 달라질 수 있다. `select_related('plan')`은 관련된 `plan` 객체를 함께 가져오므로, `plan`의 공개/공유 설정에 따라 결과가 달라질 수 있다.\n   - **근거 코드**: `select_related('plan')`\n\n4. **아니오** 클라이언트가 보낸 값이 직접적으로 객체 ID 선택 조건을 바꾸거나 없애는 코드는 보이지 않는다. 클라이언트의 요청 값은 주로 필터 조건에 영향을 미치지만, 객체 ID 선택 자체를 직접 변경하는 코드는 없다.\n   - **근거 코드**: 없음\n\n5. **예** 접근 조건이 맞지 않으면 객체를 반환하지 않고 거부하는 코드가 있다. `filter(plan__user=self.request.user)` 조건이 실패하면 `LogItem` 객체를 반환하지 않고 `none()`을 반환한다.\n   - **근거 코드**: `if getattr(self, 'swagger_fake_view', False): return LogItem.objects.none();`",
+   "parsed": {
+    "1": {
+     "answer": "yes",
+     "quotes": [
+      "return LogItem.objects.select_related('plan').filter(plan__user=self.request.user);",
+      "return LogItem.objects.select_related('plan').filter(plan__user=self.request.user);"
+     ]
+    },
+    "2": {
+     "answer": "yes",
+     "quotes": [
+      "filter(plan__user=self.request.user)",
+      "plan",
+      "filter(plan__user=self.request.user)"
+     ]
+    },
+    "3": {
+     "answer": "yes",
+     "quotes": [
+      "select_related('plan')",
+      "plan",
+      "plan",
+      "select_related('plan')"
+     ]
+    },
+    "4": {
+     "answer": "no",
+     "quotes": []
+    },
+    "5": {
+     "answer": "yes",
+     "quotes": [
+      "filter(plan__user=self.request.user)",
+      "LogItem",
+      "none()",
+      "if getattr(self, 'swagger_fake_view', False): return LogItem.objects.none();"
+     ]
+    }
+   },
+   "decision": {
+    "coarse": "restricted",
+    "detail": "by_visibility",
+    "facts": {
+     "user": "yes",
+     "visibility": "yes",
+     "client": "no",
+     "denial": "yes"
+    },
+    "fetch_in_target": true,
+    "quotes": 13,
+    "quotes_verified": 13,
+    "coarse_linked": "restricted"
+   }
+  },
+  {
+   "endpoint": "LogItemViewSet.get_owner_objects",
+   "file": "wger/nutrition/api/views.py",
+   "lines": [
+    426,
+    431
+   ],
+   "sent_units": [
+    "wger/nutrition/api/views.py:426-431",
+    "wger/nutrition/api/views.py:264-278",
+    "wger/nutrition/api/views.py:315-328",
+    "wger/nutrition/api/views.py:360-375",
+    "wger/nutrition/api/views.py:406-415",
+    "wger/nutrition/api/serializers.py:208-226",
+    "wger/nutrition/api/serializers.py:227-244",
+    "wger/nutrition/api/serializers.py:273-287",
+    "wger/nutrition/api/serializers.py:288-302",
+    "wger/nutrition/api/serializers.py:328-352",
+    "wger/nutrition/api/views.py:416-425"
+   ],
+   "sent_chars": 5460,
+   "sent_sha256": "5b5f4b98ab3368c2944d9f7e3c079e68a12c800418fa32436a85c0b92b5e497a",
+   "prompt_tokens": 2411,
+   "output_tokens": 257,
+   "done_reason": "stop",
+   "seconds": 53.0,
+   "http_error": null,
+   "answer_text": "1. **예** `return [(NutritionPlan, 'plan'), (Meal, 'meal')]`\n2. **아니오** 코드에서 직접 로그인 사용자와 관련된 필드 비교 조건은 명시되지 않았습니다. 주어진 코드는 단순히 객체 타입과 관련 필드를 반환하는 역할만 수행하고 있습니다.\n3. **아니오** 객체의 공개/공유 여부와 같은 필드 값에 따른 결과 변화는 코드에서 명시적으로 언급되지 않았습니다. 반환되는 객체 타입과 필드만 정의되어 있습니다.\n4. **아니오** 클라이언트가 보낸 값(경로, 쿼리, 본문)이 이 코드의 조건을 직접 변경하거나 없애는 부분은 코드에서 확인되지 않습니다. 이 코드는 주로 뷰셋의 로직에 따라 객체를 필터링하고 반환하는 역할을 합니다.\n5. **아니오** 코드에서 접근 조건이 맞지 않으면 객체를 돌려주지 않고 거부하는 명시적인 코드는 보이지 않습니다. 반환하는 객체 리스트 `[(NutritionPlan, 'plan'), (Meal, 'meal')]`는 특정 조건 없이 단순히 타입과 관련 필드를 반환하는 것으로 보입니다.",
+   "parsed": {
+    "1": {
+     "answer": "yes",
+     "quotes": [
+      "return [(NutritionPlan, 'plan'), (Meal, 'meal')]"
+     ]
+    },
+    "2": {
+     "answer": "no",
+     "quotes": []
+    },
+    "3": {
+     "answer": "no",
+     "quotes": []
+    },
+    "4": {
+     "answer": "no",
+     "quotes": []
+    },
+    "5": {
+     "answer": "no",
+     "quotes": [
+      "[(NutritionPlan, 'plan'), (Meal, 'meal')]"
+     ]
+    }
+   },
+   "decision": {
+    "coarse": "open",
+    "detail": "가져오는 줄에 사용자·공개 범위 조건과 거부 검사가 없음",
+    "facts": {
+     "user": "no",
+     "visibility": "no",
+     "client": "no",
+     "denial": "no"
+    },
+    "fetch_in_target": true,
+    "quotes": 2,
+    "quotes_verified": 2,
+    "coarse_linked": "open"
+   }
+  },
+  {
+   "endpoint": "LogItemViewSet.nutritional_values",
+   "file": "wger/nutrition/api/views.py",
+   "lines": [
+    432,
+    439
+   ],
+   "sent_units": [
+    "wger/nutrition/api/views.py:432-439",
+    "wger/nutrition/api/views.py:264-278",
+    "wger/nutrition/api/views.py:315-328",
+    "wger/nutrition/api/views.py:360-375",
+    "wger/nutrition/api/views.py:406-415",
+    "wger/nutrition/api/serializers.py:208-226",
+    "wger/nutrition/api/serializers.py:227-244",
+    "wger/nutrition/api/serializers.py:273-287",
+    "wger/nutrition/api/serializers.py:288-302",
+    "wger/nutrition/api/serializers.py:328-352",
+    "wger/nutrition/api/views.py:416-425"
+   ],
+   "sent_chars": 5584,
+   "sent_sha256": "b7b8ce4214b9118fce9f9a728855d37458603a5978b5bd0897bafa43ceddb5bc",
+   "prompt_tokens": 2451,
+   "output_tokens": 304,
+   "done_reason": "stop",
+   "seconds": 57.7,
+   "http_error": null,
+   "answer_text": "1. **예** `return Response(LogItem.objects.get(pk=pk, plan__user=self.request.user).get_nutritional_values())`\n2. **아니오** 코드에서 직접 로그인 사용자와 관련된 필드 비교 조건은 명시적으로 보이지 않음. `plan__user=self.request.user` 조건만 존재하지만, 이는 객체 필드 비교보다는 사용자 권한 확인에 더 초점을 맞추고 있음.\n3. **아니오** 객체의 공개/공유 여부 같은 필드 값에 따른 결과 변화는 코드에서 명시적으로 보이지 않음. 주로 사용자 권한 확인에 초점이 맞춰져 있음.\n4. **아니오** 클라이언트가 보낸 값(경로, 쿼리, 본문)이 이 코드의 조건을 직접 변경하거나 없애는 부분은 보이지 않음. 이 코드는 주로 사용자 인증과 관련된 필터링에 집중되어 있음.\n5. **예** `LogItem.objects.get(pk=pk, plan__user=self.request.user)` 부분에서 `pk` 값이 일치하지 않거나 사용자 권한이 없는 경우 `get` 메서드는 `None`을 반환하며, 이는 객체 접근 조건이 맞지 않으면 객체를 반환하지 않고 거부하는 방식으로 해석될 수 있음. 따라서 객체 접근이 부적절한 경우 즉시 거부되는 구조를 가짐.",
+   "parsed": {
+    "1": {
+     "answer": "yes",
+     "quotes": [
+      "return Response(LogItem.objects.get(pk=pk, plan__user=self.request.user).get_nutritional_values())"
+     ]
+    },
+    "2": {
+     "answer": "no",
+     "quotes": [
+      "plan__user=self.request.user"
+     ]
+    },
+    "3": {
+     "answer": "no",
+     "quotes": []
+    },
+    "4": {
+     "answer": "no",
+     "quotes": []
+    },
+    "5": {
+     "answer": "yes",
+     "quotes": [
+      "LogItem.objects.get(pk=pk, plan__user=self.request.user)",
+      "값이 일치하지 않거나 사용자 권한이 없는 경우",
+      "메서드는"
+     ]
+    }
+   },
+   "decision": {
+    "coarse": "restricted",
+    "detail": "owner",
+    "facts": {
+     "user": "no",
+     "visibility": "no",
+     "client": "no",
+     "denial": "yes"
+    },
+    "fetch_in_target": true,
+    "quotes": 5,
+    "quotes_verified": 3,
+    "coarse_linked": "restricted"
+   }
+  }
+ ],
+ "inconsistencies": [
+  {
+   "by": "code",
+   "groups": {
+    "restricted": [
+     "NutritionPlanViewSet.get_queryset",
+     "MealViewSet.get_queryset",
+     "MealViewSet.nutritional_values",
+     "MealItemViewSet.get_queryset",
+     "MealItemViewSet.nutritional_values",
+     "LogItemViewSet.get_queryset",
+     "LogItemViewSet.nutritional_values"
+    ],
+    "open": [
+     "NutritionPlanViewSet.nutritional_values",
+     "MealViewSet.get_owner_objects",
+     "MealItemViewSet.get_owner_objects",
+     "LogItemViewSet.get_owner_objects"
+    ]
+   },
+   "description": "같은 객체 묶음인데 주인 제한 경로와 열린 경로가 섞였다. 열린 경로가 BOLA 후보다"
+  }
+ ],
+ "inconsistencies_linked": [
+  {
+   "by": "code",
+   "groups": {
+    "restricted": [
+     "NutritionPlanViewSet.get_queryset",
+     "MealViewSet.get_queryset",
+     "MealViewSet.nutritional_values",
+     "MealItemViewSet.get_queryset",
+     "MealItemViewSet.nutritional_values",
+     "LogItemViewSet.get_queryset",
+     "LogItemViewSet.nutritional_values"
+    ],
+    "open": [
+     "NutritionPlanViewSet.nutritional_values",
+     "MealViewSet.get_owner_objects",
+     "MealItemViewSet.get_owner_objects",
+     "LogItemViewSet.get_owner_objects"
+    ]
+   },
+   "description": "같은 객체 묶음인데 주인 제한 경로와 열린 경로가 섞였다. 열린 경로가 BOLA 후보다"
+  }
+ ]
+}

@@ -1,0 +1,152 @@
+{
+ "app": "wger-2.4",
+ "group": "routine-config",
+ "model": "exaone3.5:2.4b",
+ "num_ctx": 16384,
+ "sent_units": [
+  "wger/manager/api/views.py:451-461",
+  "wger/manager/api/views.py:470-482",
+  "wger/manager/api/views.py:491-501",
+  "wger/manager/api/views.py:510-520",
+  "wger/manager/api/views.py:529-539",
+  "wger/manager/api/views.py:548-558",
+  "wger/manager/api/views.py:567-577",
+  "wger/manager/api/views.py:586-596",
+  "wger/manager/api/views.py:605-615",
+  "wger/manager/api/views.py:624-632"
+ ],
+ "sent_chars": 4602,
+ "sent_sha256": "256abe10814158d2ab165f0bcc0034a87f922759944dfca69272f42297520fb6",
+ "prompt_tokens": 2015,
+ "output_tokens": 779,
+ "done_reason": "stop",
+ "seconds": 97.4,
+ "parse_error": null,
+ "http_error": null,
+ "error_detail": null,
+ "draft": {
+  "object_type": "Weight Configurations, Repetitions Configurations, Sets Configurations, Max Configurations, RiR Configurations",
+  "owner_field": null,
+  "visibility_field": null,
+  "rules": {
+   "WeightConfig": {
+    "public": "anyone",
+    "private": "owner"
+   },
+   "MaxWeightConfig": {
+    "public": "anyone",
+    "private": "owner"
+   },
+   "RepetitionsConfig": {
+    "public": "anyone",
+    "private": null
+   },
+   "MaxRepetitionsConfig": {
+    "public": "anyone",
+    "private": null
+   },
+   "SetsConfig": {
+    "public": "anyone",
+    "private": "owner"
+   },
+   "MaxSetsConfig": {
+    "public": "anyone",
+    "private": "owner"
+   },
+   "RestConfig": {
+    "public": "anyone",
+    "private": "owner"
+   },
+   "MaxRestConfig": {
+    "public": "anyone",
+    "private": "owner"
+   },
+   "RiRConfig": {
+    "public": "anyone",
+    "private": "owner"
+   },
+   "MaxRiRConfig": {
+    "public": "anyone",
+    "private": "owner"
+   }
+  },
+  "endpoints": [
+   {
+    "name": "WeightConfig",
+    "who_can_read": "owner",
+    "evidence": [
+     "파일:459"
+    ]
+   },
+   {
+    "name": "MaxWeightConfig",
+    "who_can_read": "owner",
+    "evidence": [
+     "파일:476"
+    ]
+   },
+   {
+    "name": "RepetitionsConfig",
+    "who_can_read": "anyone",
+    "evidence": [
+     "파일:498"
+    ]
+   },
+   {
+    "name": "MaxRepetitionsConfig",
+    "who_can_read": "anyone",
+    "evidence": [
+     "파일:517"
+    ]
+   },
+   {
+    "name": "SetsConfig",
+    "who_can_read": "owner",
+    "evidence": [
+     "파일:535"
+    ]
+   },
+   {
+    "name": "MaxSetsConfig",
+    "who_can_read": "owner",
+    "evidence": [
+     "파일:554"
+    ]
+   },
+   {
+    "name": "RestConfig",
+    "who_can_read": "owner",
+    "evidence": [
+     "파일:573"
+    ]
+   },
+   {
+    "name": "MaxRestConfig",
+    "who_can_read": "owner",
+    "evidence": [
+     "파일:593"
+    ]
+   },
+   {
+    "name": "RiRConfig",
+    "who_can_read": "owner",
+    "evidence": [
+     "파일:611"
+    ]
+   },
+   {
+    "name": "MaxRiRConfig",
+    "who_can_read": "owner",
+    "evidence": [
+     "파일:630"
+    ]
+   }
+  ],
+  "inconsistencies": [],
+  "questions": [
+   "Why is there no explicit rule for 'listed' visibility for RepetitionsConfig and MaxRepetitionsConfig if they are accessible to 'anyone'?",
+   "Is there a specific reason why 'owner' access is required for WeightConfig, MaxWeightConfig, SetsConfig, and MaxSetsConfig, while 'anyone' access is allowed for RepetitionsConfig and MaxRepetitionsConfig?"
+  ]
+ },
+ "raw": null
+}
