@@ -175,6 +175,96 @@ class RuleTests(unittest.TestCase):
 
 
 class ReplayTests(unittest.TestCase):
+    def test_empty_shorter_rule_scope_is_not_clean(self):
+        config = make_config({'recent': {'enabled': True, 'alert': True,
+            'scope': {'type': 'time_window', 'seconds': 10},
+            'all': [{'metric': 'requests', 'op': 'gte', 'value': 1}]}})
+        result = run_replay([event(1, 1)], api_id=API, actor='alice', observed_start=START, config=config)
+        self.assertEqual((result['status'], result['alert'], result['signals']['recent']['matched']),
+                         ('insufficient_data', None, None))
+
+    def test_single_request_detects_earlier_request_in_current_bucket(self):
+        config = make_config({'denied': {'enabled': True, 'alert': True,
+            'scope': {'type': 'last_requests', 'count': 1},
+            'all': [{'metric': 'fixed_status_404_count', 'op': 'eq', 'value': 1}]}})
+        result = run_replay([event(1, 1, status=404), event(2, 2, status=200)],
+                            api_id=API, actor='alice', observed_start=START, config=config)
+        self.assertEqual((result['status'], result['alert']), ('ok', True))
+        self.assertEqual(result['signals']['denied']['observed']['fixed_status_404_count'], 1)
+        self.assertEqual(result['signals']['denied']['evidence']['requests'], 1)
+        self.assertEqual(result['signals']['denied']['evidence']['start'], event(1, 1)['timestamp'])
+
+    def test_last_n_without_enough_requests_is_not_a_clean_verdict(self):
+        config = make_config({'sequence': {'enabled': True, 'alert': True,
+            'scope': {'type': 'last_requests', 'count': 3},
+            'all': [{'metric': 'fixed_status_404_count', 'op': 'gte', 'value': 1}]}})
+        result = run_replay([event(1, 1), event(2, 2)],
+                            api_id=API, actor='alice', observed_start=START, config=config)
+        self.assertEqual((result['status'], result['alert'], result['signals']['sequence']['matched']),
+                         ('insufficient_data', None, None))
+
+    def test_last_n_uses_prior_requests_and_defers_when_retention_is_short(self):
+        from ap_eye.analyzers.behavior_rules import evaluate_events
+        config = make_config({'pair': {'enabled': True, 'alert': True,
+            'scope': {'type': 'last_requests', 'count': 2},
+            'all': [{'metric': 'fixed_status_404_count', 'op': 'gte', 'value': 1}]}})
+        prior = {**event(1, 1, status=404), 'timestamp': '2026-09-30T23:58:00+00:00'}
+        current = event(2, 2)
+        _, positive, used = evaluate_events([current, prior], api_id=API, actor='alice',
+            start=START, seconds=300, config=config, min_valid_start='2026-09-30T23:57:00+00:00')
+        self.assertEqual((positive['status'], positive['alert']), ('ok', True))
+        self.assertEqual(len(used), 2)
+        _, unknown, _ = evaluate_events([current, prior], api_id=API, actor='alice',
+            start=START, seconds=300, config=config, min_valid_start='2026-09-30T23:59:00+00:00')
+        self.assertEqual((unknown['status'], unknown['alert'], unknown['signals']['pair']['matched']),
+                         ('insufficient_data', None, None))
+
+    def test_import_uses_prior_history_and_revises_evidence_digest(self):
+        from ap_eye.ops.live_analysis import evaluate_import
+
+        class Connection:
+            def __init__(self):
+                self.rows = []
+            def execute(self, statement, args):
+                self.rows.append(args[2].obj)
+                return self
+            def fetchone(self):
+                return {'id': 'saved'}
+
+        config = make_config({'prior': {'enabled': True, 'alert': True,
+            'scope': {'type': 'time_window', 'seconds': 600},
+            'all': [{'metric': 'fixed_status_404_count', 'op': 'gte', 'value': 1}]}})
+        prior = {**event(1, 1, status=404), 'timestamp': '2026-09-30T23:58:00+00:00'}
+        current = event(1, 2)
+        batch = {'events': [prior, current], 'environment': 'test', 'source_id': 'source',
+                 'source_name': 'fixture'}
+        conn = Connection()
+        self.assertEqual(evaluate_import(conn, 'batch', batch, 'tester', config, None), 1)
+        first = conn.rows[-1]
+        self.assertEqual((first['result']['status'], first['result']['alert']), ('ok', True))
+        self.assertEqual(first['result']['signals']['prior']['observed']['fixed_status_404_count'], 1)
+        batch['events'] = [{**prior, 'status': 200}, current]
+        evaluate_import(conn, 'batch', batch, 'tester', config, None)
+        self.assertNotEqual(first['input_digest'], conn.rows[-1]['input_digest'])
+        self.assertEqual((conn.rows[-1]['result']['status'], conn.rows[-1]['result']['alert']),
+                         ('insufficient_data', None))
+
+    def test_independent_time_and_last_request_scopes_include_history(self):
+        config = make_config({
+            'long': {'enabled': True, 'alert': True, 'scope': {'type': 'time_window', 'seconds': 600},
+                     'all': [{'metric': 'requests', 'op': 'eq', 'value': 3}]},
+            'single': {'enabled': True, 'alert': True, 'scope': {'type': 'last_requests', 'count': 1},
+                       'all': [{'metric': 'fixed_status_404_count', 'op': 'eq', 'value': 1}]},
+            'legacy': {'enabled': True, 'alert': True, 'all': [{'metric': 'requests', 'op': 'eq', 'value': 2}]}})
+        events = [{**event(1, 1), 'timestamp': '2026-09-30T23:58:00+00:00'},
+                  event(1, 2), event(299, 3, status=404), event(299, 4, actor='bob'), event(300, 5)]
+        result = run_replay(events, api_id=API, actor='alice', observed_start=START, config=config)
+        self.assertEqual((result['status'], result['alert']), ('ok', True))
+        self.assertEqual(result['signals']['long']['observed']['requests'], 3)
+        self.assertEqual(result['signals']['single']['observed']['fixed_status_404_count'], 1)
+        self.assertEqual(result['signals']['legacy']['observed']['requests'], 2)
+        self.assertEqual(result['observed']['requests'], 2)
+
     def test_replay_evaluates_fixed_rule_on_the_observed_window(self):
         config = make_config({'spike': {'enabled': True, 'alert': True, 'all': [
             {'metric': 'requests', 'op': 'gte', 'value': 5}]}})

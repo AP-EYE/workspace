@@ -15,7 +15,7 @@ from fastapi import Depends, FastAPI, HTTPException, Response
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field
 
-from ap_eye.analyzers.behavior_rules import run_replay
+from ap_eye.analyzers.behavior_rules import evaluate_events, run_replay
 from ap_eye.analyzers.contract import build_event_input, validate_input
 from ap_eye.analyzers.rule_config import load_rules, rule_info, validate_rules
 from ap_eye.analyzers.security_features import summarize_security
@@ -420,11 +420,17 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
             validate_input(data)
             result = run_replay(data["events"], api_id=body.api_id, actor=body.actor,
                                 observed_start=body.observed_start, config=config)
+            _, _, consumed = evaluate_events(data['events'], api_id=body.api_id, actor=body.actor,
+                                             start=body.observed_start, seconds=config['window_seconds'], config=config)
+            input_digest = hashlib.sha256(json.dumps(
+                sorted(consumed, key=lambda event: json.dumps(event, sort_keys=True)),
+                sort_keys=True, separators=(',', ':')).encode()).hexdigest()
         except (ValueError, TypeError, KeyError, OverflowError, RecursionError):
             raise HTTPException(400, "규칙·구간을 확인해야 합니다") from None
         with conn.transaction():
             key = save(conn, "analysis", user, {"origin": "manual_replay", "result": result,
                                                 "batch_id": batch["id"], "state": "open",
+                                                "input_digest": input_digest,
                                                 "rule_info": rule_info(config),
                                                 "rules_revision": revision,
                                                 "rules_digest": hashlib.sha256(json.dumps(config, sort_keys=True).encode()).hexdigest()})

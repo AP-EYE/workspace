@@ -60,6 +60,37 @@ def wide_gateway_log():
 
 @unittest.skipUnless(database_up(), "separate PostgreSQL test database required")
 class OpsIntegrationTests(unittest.TestCase):
+    def test_rule_scope_replay_save_and_import_keep_independent_evidence(self):
+        admin, payload = self.prepare()
+        config = deepcopy(payload['config'])
+        config['rules'] = {
+            'single_denial': {'enabled': True, 'alert': True,
+                              'scope': {'type': 'last_requests', 'count': 1},
+                              'all': [{'metric': 'fixed_status_404_count', 'op': 'eq', 'value': 1}]},
+            'long_count': {'enabled': True, 'alert': True,
+                           'scope': {'type': 'time_window', 'seconds': 600},
+                           'all': [{'metric': 'requests', 'op': 'gte', 'value': 20}]}}
+        preview = admin.post('/api/analyzers/replay', json={**payload, 'config': config})
+        self.assertEqual(preview.status_code, 200, preview.text)
+        self.assertTrue(preview.json()['result']['signals']['single_denial']['matched'])
+        self.assertTrue(preview.json()['result']['signals']['long_count']['matched'])
+        first_payload = next(row['payload'] for row in admin.get('/api/operations').json()['analyses']
+                             if row['id'] == preview.json()['id'])
+        self.assertEqual(len(first_payload['input_digest']), 64)
+        self.assertEqual(admin.post('/api/analyzers/rules', json={
+            'verification_id': preview.json()['verification_id']}).status_code, 200)
+        self.assertEqual(admin.get('/api/operations').json()['rules']['rules'], config['rules'])
+        imported = admin.post('/api/inputs/gateway', json=real_gateway_body(gateway_log()))
+        self.assertEqual(imported.status_code, 200, imported.text)
+        rows = [row['payload'] for row in admin.get('/api/operations').json()['analyses']
+                if row['payload'].get('origin') == 'import_window'
+                and row['payload']['batch_id'] == imported.json()['id']]
+        self.assertEqual(len(rows), 1)
+        self.assertTrue(rows[0]['result']['signals']['single_denial']['matched'])
+        self.assertTrue(rows[0]['result']['signals']['long_count']['matched'])
+        self.assertEqual(rows[0]['rule_info']['long_count']['scope'],
+                         {'type': 'time_window', 'seconds': 600})
+
     def setUp(self):
         self._legacy_defaults = patch('ap_eye.ops.operations.load_rules', legacy_rules)
         self._legacy_defaults.start()
