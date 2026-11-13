@@ -1,0 +1,1 @@
+Scan preview: protected-query warnings, escaped operator input and optional warning list passed

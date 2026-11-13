@@ -83,7 +83,9 @@ def check(product_ref, output, measurements, *, merge_tree=False):
     work.mkdir(parents=True)
     fixture_paths = ["docs/research/2026-11-13-policy-contract/runs/product-v2/fixture-v2.json"]
     if merge_tree:
-        for path in ("docs/research/2026-11-13-policy-contract/runs/merge-audit/fixture-v3.json",
+        for path in ("docs/research/2026-11-13-policy-contract/runs/product-v3/fixture-v3.json",
+                     "docs/research/2026-11-13-policy-contract/runs/review-final/fixture-v3.json",
+                     "docs/research/2026-11-13-policy-contract/runs/merge-audit/fixture-v3.json",
                      "docs/research/2026-11-13-policy-contract/runs/review-final/query-fixture.json"):
             exists = subprocess.run(["git", "cat-file", "-e", ref + ":" + path], cwd=root,
                                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
