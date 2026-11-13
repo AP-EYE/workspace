@@ -26,7 +26,7 @@ from ap_eye.model import analyze_anomaly
 from ap_eye.scan import scan_target
 from ap_eye.targets import parse_config
 from . import auth
-from .live_analysis import evaluate_import, retained_input_start, select_baseline
+from .live_analysis import evaluate_import, retained_input_start
 from .traffic_chart import read_local, summarize
 
 
@@ -46,17 +46,9 @@ class GatewayInput(TextInput):
 class ReplayInput(Body):
     api_id: str = Field(min_length=1, max_length=2048)
     actor: str = Field(min_length=1, max_length=128)
-    normal_starts: list[str] = Field(min_length=1, max_length=100)
     observed_start: str = Field(min_length=1, max_length=80)
     config: dict
     rules_revision: str | None = None
-
-
-class BaselineInput(Body):
-    api_id: str = Field(min_length=1, max_length=2048)
-    actor: str = Field(min_length=1, max_length=128)
-    normal_starts: list[str] = Field(min_length=1, max_length=100)
-    complete_windows_confirmed: bool = False
 
 
 class IngestRecover(Body):
@@ -143,13 +135,24 @@ def lookup(conn, key: str, kind: str, user: dict) -> dict:
 
 
 def rule_config(conn) -> dict:
+    """Active saved config, falling back to the shipped default when it no longer validates."""
     saved = latest(conn, "rules")
-    return saved["payload"]["config"] if saved else load_rules()
+    if saved:
+        try:
+            return validate_rules(saved["payload"]["config"])
+        except (ValueError, TypeError, KeyError, OverflowError, RecursionError):
+            pass
+    return load_rules()
 
 
 def rule_snapshot(conn) -> tuple[dict, str | None]:
     saved = latest(conn, 'rules')
-    return (saved['payload']['config'], saved['id']) if saved else (load_rules(), None)
+    if saved:
+        try:
+            return validate_rules(saved['payload']['config']), saved['id']
+        except (ValueError, TypeError, KeyError, OverflowError, RecursionError):
+            pass
+    return load_rules(), None
 
 
 def fingerprint(value: object) -> str:
@@ -284,14 +287,20 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
                 group["requests"] += 1
         rule_history = records(conn, "rules")
         active_rule = rule_history[0] if rule_history else None
+        try:
+            active_config = validate_rules(active_rule['payload']['config']) if active_rule else load_rules()
+            active_revision = active_rule['id'] if active_rule else None
+        except (ValueError, TypeError, KeyError, OverflowError, RecursionError):
+            # A legacy saved config (e.g. old baseline/limit keys) must not crash the dashboard.
+            active_config, active_revision = load_rules(), None
         analyses = real_analyses(conn, test_source=test_source)
         return {"environment": context['environment'], "source_name": test_source,
                 "ingest": read_ingest_status(conn),
                 "local_gateway_available": gateway_path is not None and gateway_path.is_file(),
                 "input": {"spec": latest(conn, "spec"),
                            "traffic": {**batch, "payload": {k: v for k, v in batch["payload"].items() if k not in {"events", "chart_events"}}, "stale": stale} if batch else None},
-                "groups": list(groups.values()), "rules": active_rule['payload']['config'] if active_rule else load_rules(),
-                "rules_revision": active_rule['id'] if active_rule else None,
+                "groups": list(groups.values()), "rules": active_config,
+                "rules_revision": active_revision,
                 "rule_history": rule_history,
                 "analyses": analyses, "explanations": explanations(conn, analyses), "scans": records(conn, "scan"),
                 "analyzers": [{"name": "baseline-rules", "status": "available", "meaning": "정규화 이벤트 규칙 분석"},
@@ -374,26 +383,6 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
         except (OSError, UnicodeError, ValueError):
             raise HTTPException(400, "로컬 게이트웨이 로그를 읽을 수 없습니다. 게이트웨이와 로그 경로를 확인하세요") from None
 
-    @app.post('/api/analyzers/baseline')
-    def baseline(body: BaselineInput, user=Depends(require('analyst')), conn=Depends(db)):
-        if not body.complete_windows_confirmed:
-            raise HTTPException(400, '선택한 정상 구간의 로그가 빠짐없이 수집됐는지 운영자가 확인해야 합니다')
-        batch = current_traffic(conn)
-        if not batch:
-            raise HTTPException(409, '먼저 게이트웨이 로그를 반영하세요')
-        if batch['payload'].get('inventory_signature') != inventory_signature(conn):
-            raise HTTPException(409, '명세 경로가 바뀌었습니다. 게이트웨이 로그를 다시 반영하세요')
-        try:
-            with conn.transaction():
-                rules, revision = rule_snapshot(conn)
-                result = select_baseline(conn, batch['payload'], user, body.api_id, body.actor,
-                                         body.normal_starts, rules, revision)
-                auth.audit(conn, user['username'], 'analysis.baseline', 'ok', result['id'],
-                           {'api_id': body.api_id, 'windows': len(body.normal_starts)})
-        except (ValueError, TypeError, KeyError, OverflowError):
-            raise HTTPException(400, '정상 기준 구간을 확인하세요. 같은 출처·사용자의 겹치지 않는 과거 구간이 필요합니다') from None
-        return result
-
     @app.post("/api/analyzers/replay")
     def replay(body: ReplayInput, user=Depends(require("analyst")), conn=Depends(db)):
         batch = current_traffic(conn)
@@ -407,12 +396,12 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
         try:
             config = validate_rules(body.config)
             data = build_event_input(batch["payload"]["events"], api_id=body.api_id, actor=body.actor,
-                                     normal_starts=body.normal_starts, observed_start=body.observed_start)
+                                     observed_start=body.observed_start)
             validate_input(data)
             result = run_replay(data["events"], api_id=body.api_id, actor=body.actor,
-                                normal_starts=body.normal_starts, observed_start=body.observed_start, config=config)
+                                observed_start=body.observed_start, config=config)
         except (ValueError, TypeError, KeyError, OverflowError, RecursionError):
-            raise HTTPException(400, "규칙·구간을 확인해야 합니다. 정상 구간은 겹치지 않는 과거 구간이어야 합니다") from None
+            raise HTTPException(400, "규칙·구간을 확인해야 합니다") from None
         with conn.transaction():
             key = save(conn, "analysis", user, {"origin": "manual_replay", "result": result,
                                                 "batch_id": batch["id"], "state": "open",
@@ -513,9 +502,14 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
         except (ValueError, TypeError, KeyError, OverflowError, RecursionError):
             raise HTTPException(400, '규칙 백업 파일의 설정을 확인하세요') from None
         active_rule = latest(conn, 'rules')
+        try:
+            active_config = validate_rules(active_rule['payload']['config']) if active_rule else load_rules()
+            active_revision = active_rule['id'] if active_rule else None
+        except (ValueError, TypeError, KeyError, OverflowError, RecursionError):
+            active_config, active_revision = load_rules(), None
         return {'config': config,
-                'active_config': validate_rules(active_rule['payload']['config'] if active_rule else load_rules()),
-                'rules_revision': active_rule['id'] if active_rule else None}
+                'active_config': active_config,
+                'rules_revision': active_revision}
 
     @app.delete('/api/analyzers/backups/{key}')
     def delete_rule_backup(key: str, user=Depends(require('admin')), conn=Depends(db)):
