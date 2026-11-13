@@ -1,0 +1,415 @@
+{
+ "model": "exaone3.5:2.4b",
+ "summary": {
+  "tune": {
+   "n": 6,
+   "correct": 2,
+   "correct_linked": 3,
+   "seconds_avg": 7.0
+  },
+  "holdout": {
+   "n": 6,
+   "correct": 3,
+   "correct_linked": 4,
+   "seconds_avg": 6.8
+  },
+  "link": {
+   "n": 3,
+   "correct": 3,
+   "correct_linked": 3,
+   "seconds_avg": 9.5
+  }
+ },
+ "rows": [
+  {
+   "app": "wger-2.5",
+   "endpoint": "NutritionPlanViewSet.get_queryset",
+   "class": "NutritionPlanViewSet",
+   "uses_get_object": false,
+   "seconds": 13.4,
+   "prompt_tokens": 969,
+   "output_tokens": 212,
+   "answer_text": "1. `<예>` `return NutritionPlan.objects.filter(user=self.request.user);`\n2. `<예>` `filter(user=self.request.user);` 여기서 `self.request.user`와 비교되는 조건이 있다.\n3. `<예>` `filter(user=self.request.user);` 객체의 공개/공유 여부와 같은 필드 값에 따른 결과 변화는 보이지 않지만, 사용자 인증에 따른 필터링이 적용된다.\n4. `<아니오>` `self.request.user` 값은 클라이언트 요청에서 온 것이며, 서버 설정이나 내부 플래그에 의존하지 않고 직접 사용된다.\n5. `<아니오>` `return NutritionPlan.objects.filter(user=self.request.user);` 코드는 특정 사용자에게만 해당 객체를 반환하므로, 권한 문제로 인한 접근 거부 상태나 빈 결과 반환은 해당되지 않는다.",
+   "decision": {
+    "coarse": "restricted",
+    "detail": "owner",
+    "facts": {
+     "user": "yes",
+     "visibility": "unknown",
+     "client": "no",
+     "denial": "no"
+    },
+    "fetch_in_target": true,
+    "quotes": 8,
+    "quotes_verified": 4
+   },
+   "set": "link",
+   "expected": "restricted",
+   "coarse_linked": "restricted"
+  },
+  {
+   "app": "wger-2.5",
+   "endpoint": "MealViewSet.get_queryset",
+   "class": "MealViewSet",
+   "uses_get_object": false,
+   "seconds": 8.0,
+   "prompt_tokens": 921,
+   "output_tokens": 219,
+   "answer_text": "1. **예** `return Meal.objects.filter(plan__user=self.request.user);`\n2. **예** `filter(plan__user=self.request.user)` 조건 내에서 `self.request.user`와 비교되는 필드가 존재한다.\n3. **예** 객체의 공개/공유 여부와 같은 필드 값에 따라 결과가 달라질 수 있다 (`plan__user` 비교에 따라 필터링).\n4. **아니오** 클라이언트가 보낸 값으로 직접 설정하거나 덮어쓰는 부분은 없다. 이 코드는 서버 측 로직에 의존한다.\n5. **아니오** 현재 코드는 객체를 필터링하는 로직만 포함하고 있으며, 권한 때문에 객체를 돌려주지 않는 명시적인 코드는 보이지 않는다. 단, `swagger_fake_view` 플래그를 통해 가짜 뷰에서는 빈 결과를 반환하는 로직이 있지만, 이는 접근 거부 상태나 빈 결과 반환과는 다르다.",
+   "decision": {
+    "coarse": "restricted",
+    "detail": "by_visibility",
+    "facts": {
+     "user": "yes",
+     "visibility": "yes",
+     "client": "no",
+     "denial": "no"
+    },
+    "fetch_in_target": true,
+    "quotes": 5,
+    "quotes_verified": 5
+   },
+   "set": "link",
+   "expected": "restricted",
+   "coarse_linked": "restricted"
+  },
+  {
+   "app": "wger-2.4",
+   "endpoint": "RoutineViewSet.get_queryset",
+   "class": "RoutineViewSet",
+   "uses_get_object": false,
+   "seconds": 7.0,
+   "prompt_tokens": 1394,
+   "output_tokens": 202,
+   "answer_text": "1. `<예> ``return Routine.objects.filter(...)` `\n2. `<예> ``Q(user=request_user_or_trainer_q(request)) | Q(is_public=True)` `\n3. `<예> ``Q(user=request_user_or_trainer_q(request)) | Q(is_public=True)` `\n4. `<아니오> ```request_user_or_trainer_q(request)` 값은 직접 클라이언트 요청에서 설정되며, 서버 내부 로직에 의해 결정된다.` `\n5. `<예> ```Q(user=request_user_or_trainer_q(request))` 조건이 없으면 `is_public=True`만으로 필터링이 이루어지며, 이는 `is_public=True` 필드 값에 따라 결과가 달라질 수 있다.` `",
+   "decision": {
+    "coarse": "restricted",
+    "detail": "owner",
+    "facts": {
+     "user": "unknown",
+     "visibility": "unknown",
+     "client": "no",
+     "denial": "yes"
+    },
+    "fetch_in_target": true,
+    "quotes": 12,
+    "quotes_verified": 4
+   },
+   "set": "link",
+   "expected": "restricted",
+   "coarse_linked": "restricted"
+  },
+  {
+   "app": "wger-2.4",
+   "endpoint": "NutritionPlanViewSet.nutritional_values",
+   "class": "NutritionPlanViewSet",
+   "uses_get_object": false,
+   "seconds": 7.0,
+   "prompt_tokens": 1139,
+   "output_tokens": 126,
+   "answer_text": "1. `<예|아니오|모름> `def nutritional_values(self, request, pk): ...` `\n2. `<아니오|모름|모름> `비교 조건이 보이지 않음`\n3. `<아니오|모름|모름> `공개/공유 필드 관련 결과 차이 코드 없음`\n4. `<아니오|모름|모름> `클라이언트 값으로 설정 또는 덮어쓰는 부분 없음`\n5. `<아니오|모름|모름> `권한 관련 객체 반환 코드 명시 없음`",
+   "decision": {
+    "coarse": "unclear",
+    "detail": "근거가 확인된 사실이 부족함",
+    "facts": {
+     "user": "no",
+     "visibility": "no",
+     "client": "no",
+     "denial": "no"
+    },
+    "fetch_in_target": false,
+    "quotes": 5,
+    "quotes_verified": 0
+   },
+   "set": "tune",
+   "expected": "open",
+   "coarse_linked": "unclear"
+  },
+  {
+   "app": "wger-2.5",
+   "endpoint": "NutritionPlanViewSet.nutritional_values",
+   "class": "NutritionPlanViewSet",
+   "uses_get_object": true,
+   "seconds": 5.9,
+   "prompt_tokens": 1134,
+   "output_tokens": 134,
+   "answer_text": "1. `<예|아니오|모름> `def nutritional_values(self, request, pk):`\n2. `<예|아니오|모름> `not explicitly comparing login user with object fields via condition`\n3. `<예|아니오|모름> `not determining result based on object's public/shared status fields directly`\n4. `<예|아니오|모름> `not overriding client sent values for conditions or results`\n5. `<예|아니오|모름> `not explicitly returning unauthorized access errors like 403 or 404 within this snippet`",
+   "decision": {
+    "coarse": "unclear",
+    "detail": "근거가 확인된 사실이 부족함",
+    "facts": {
+     "user": "unknown",
+     "visibility": "unknown",
+     "client": "unknown",
+     "denial": "unknown"
+    },
+    "fetch_in_target": false,
+    "quotes": 5,
+    "quotes_verified": 0
+   },
+   "set": "tune",
+   "expected": "restricted",
+   "coarse_linked": "restricted"
+  },
+  {
+   "app": "wger-2.4",
+   "endpoint": "RepetitionsConfigViewSet.get_queryset",
+   "class": "RepetitionsConfigViewSet",
+   "uses_get_object": false,
+   "seconds": 4.8,
+   "prompt_tokens": 869,
+   "output_tokens": 112,
+   "answer_text": "1. **예** `RepetitionsConfig.objects.all()`\n2. **아니오** `No explicit comparison with login user and object fields mentioned`\n3. **아니오** `No indication of conditional logic based on object's public/shared status fields`\n4. **아니오** `No client input values being set or overriding internal logic based on client request parameters`\n5. **아니오** `No explicit code indicating unauthorized access leading to 403 or 404 errors`",
+   "decision": {
+    "coarse": "open",
+    "detail": "가져오는 줄에 사용자·공개 범위 조건과 거부 검사가 없음",
+    "facts": {
+     "user": "no",
+     "visibility": "no",
+     "client": "no",
+     "denial": "no"
+    },
+    "fetch_in_target": true,
+    "quotes": 5,
+    "quotes_verified": 1
+   },
+   "set": "tune",
+   "expected": "open",
+   "coarse_linked": "open"
+  },
+  {
+   "app": "wger-2.5",
+   "endpoint": "RepetitionsConfigViewSet.get_queryset",
+   "class": "RepetitionsConfigViewSet",
+   "uses_get_object": false,
+   "seconds": 3.4,
+   "prompt_tokens": 902,
+   "output_tokens": 105,
+   "answer_text": "1. <예|아니오|모름> `return RepetitionsConfig.objects.filter(...)`\n2. <예|아니오|모름> `slot_entry__slot__day__routine__user=self.request.user`\n3. <예|아니오|모름> `예`\n4. <예|아니오|모름> `아니오`\n5. <예|아니오|모름> `아니오`",
+   "decision": {
+    "coarse": "restricted",
+    "detail": "owner",
+    "facts": {
+     "user": "yes",
+     "visibility": "unknown",
+     "client": "unknown",
+     "denial": "unknown"
+    },
+    "fetch_in_target": true,
+    "quotes": 2,
+    "quotes_verified": 2
+   },
+   "set": "tune",
+   "expected": "restricted",
+   "coarse_linked": "restricted"
+  },
+  {
+   "app": "memos-0.9.0",
+   "endpoint": "GET /memo",
+   "class": null,
+   "uses_get_object": false,
+   "seconds": 8.3,
+   "prompt_tokens": 2071,
+   "output_tokens": 205,
+   "answer_text": "1. <예> `194: list, err := s.Store.FindMemoList(ctx, memoFind);`\n2. <예> `currentUserID, ok := c.Get(getUserIDContextKey()).(int);`\n3. <예> `memoFind.VisibilityList = []api.Visibility{api.Public};` 만약 `memoFind.CreatorID`가 `nil`이면, 이 설정이 적용된다.\n4. <아니오> `memoFind.CreatorID` 값은 클라이언트 쿼리 파라미터나 본문에서 설정되지 않고, 서버 내부 로직에 의해 결정된다.\n5. <아니오> `코드에서 객체 반환을 거부하는 명시적인 조건은 보이지 않으며, 에러 처리를 통해 빈 결과나 접근 거부 상태를 반환할 수 있지만, 직접적인 권한 기반 거부 코드는 확인되지 않음.`",
+   "decision": {
+    "coarse": "restricted",
+    "detail": "by_visibility",
+    "facts": {
+     "user": "yes",
+     "visibility": "yes",
+     "client": "no",
+     "denial": "no"
+    },
+    "fetch_in_target": true,
+    "quotes": 6,
+    "quotes_verified": 5
+   },
+   "set": "tune",
+   "expected": "open",
+   "coarse_linked": "restricted"
+  },
+  {
+   "app": "memos-0.9.0",
+   "endpoint": "GET /memo/:memoId",
+   "class": null,
+   "uses_get_object": false,
+   "seconds": 12.5,
+   "prompt_tokens": 1313,
+   "output_tokens": 299,
+   "answer_text": "1. <예|아니오|모름> `365: memo, err := s.Store.FindMemo(ctx, memoFind);`\n2. <예|아니오|모름> `374: userID, ok := c.Get(getUserIDContextKey()).(int);`\n3. <예|아니오|모름> `376: if memo.Visibility == api.Private { if !ok || memo.CreatorID != userID { return echo.NewHTTPError(http.StatusForbidden, \"this memo is private only\"); }; };`\n4. <예|아니오|모름> `376: if memo.Visibility == api.Private { if !ok || memo.CreatorID != userID { return echo.NewHTTPError(http.StatusForbidden, \"this memo is private only\"); }; };`\n   `380: if memo.Visibility == api.Protected { if !ok { return echo.NewHTTPError(http.StatusForbidden, \"this memo is protected, missing user in session\"); }; };`\n5. <예|아니오|모름> `368: return echo.NewHTTPError(http.StatusNotFound, fmt.Sprintf(\"Memo ID not found: %d\", memoID)).SetInternal(err);`",
+   "decision": {
+    "coarse": "open",
+    "detail": "클라이언트가 보낸 값이 접근 조건을 바꿈",
+    "facts": {
+     "user": "yes",
+     "visibility": "yes",
+     "client": "yes",
+     "denial": "yes"
+    },
+    "fetch_in_target": true,
+    "quotes": 6,
+    "quotes_verified": 6
+   },
+   "set": "tune",
+   "expected": "restricted",
+   "coarse_linked": "open"
+  },
+  {
+   "app": "wger-2.4",
+   "endpoint": "MealViewSet.nutritional_values",
+   "class": "MealViewSet",
+   "uses_get_object": false,
+   "seconds": 10.3,
+   "prompt_tokens": 1073,
+   "output_tokens": 244,
+   "answer_text": "1. `<예|아니오|모름> `def nutritional_values(self, request, pk):`\n2. `<아니오|모름|모름> `현재 코드에서 직접 로그인 사용자와 객체 필드를 비교하는 조건은 명시적으로 보이지 않음.\n3. `<예|모름|모름> `객체의 공개/공유 여부와 같은 필드 값에 따른 결과 변화는 코드에서 직접적으로 언급되지 않음. 주로 `Meal` 객체의 특정 메서드 호출에 의존.\n4. `<아니오|모름|모름> `클라이언트가 보낸 값으로 설정하거나 덮어쓰는 부분은 코드에서 명시적으로 보이지 않음. 객체 조회는 `pk`를 통해 이루어지며, 이는 클라이언트 요청의 일부일 뿐 직접 덮어쓰는 부분은 없음.\n5. `<아니오|모름|모름> `코드에서 권한 관련 접근 거부 상태나 빈 결과를 반환하는 명시적인 코드는 보이지 않음. 서버 오류나 입력 오류 처리는 언급되지 않았으며, 정상적인 반환만 언급됨.",
+   "decision": {
+    "coarse": "restricted",
+    "detail": "by_visibility",
+    "facts": {
+     "user": "no",
+     "visibility": "yes",
+     "client": "no",
+     "denial": "no"
+    },
+    "fetch_in_target": false,
+    "quotes": 6,
+    "quotes_verified": 1
+   },
+   "set": "holdout",
+   "expected": "open",
+   "coarse_linked": "restricted"
+  },
+  {
+   "app": "wger-2.4",
+   "endpoint": "LogItemViewSet.nutritional_values",
+   "class": "LogItemViewSet",
+   "uses_get_object": false,
+   "seconds": 6.7,
+   "prompt_tokens": 1046,
+   "output_tokens": 153,
+   "answer_text": "1. `<예|아니오|모름> `def nutritional_values(self, request, pk):`\n2. `<예|아니오|모름> `LogItem.objects.get(pk=pk, plan__user=self.request.user).get_nutritional_values()` 비교 조건 없음\n3. `<예|아니오|모름> `객체의 공개·공유 여부 필드 값에 따른 결과 변화 없음`\n4. `<예|아니오|모름> `클라이언트 값으로 설정되거나 덮어쓰지 않음`\n5. `<예|아니오|모름> `권한 관련 코드로 객체 반환 거부는 없음`",
+   "decision": {
+    "coarse": "unclear",
+    "detail": "근거가 확인된 사실이 부족함",
+    "facts": {
+     "user": "unknown",
+     "visibility": "unknown",
+     "client": "unknown",
+     "denial": "unknown"
+    },
+    "fetch_in_target": false,
+    "quotes": 5,
+    "quotes_verified": 0
+   },
+   "set": "holdout",
+   "expected": "restricted",
+   "coarse_linked": "unclear"
+  },
+  {
+   "app": "wger-2.5",
+   "endpoint": "MealViewSet.nutritional_values",
+   "class": "MealViewSet",
+   "uses_get_object": true,
+   "seconds": 5.3,
+   "prompt_tokens": 1069,
+   "output_tokens": 123,
+   "answer_text": "1. `<예|아니오|모름> `def nutritional_values(self, request, pk):`\n2. `<아니오|모름|모름> `비교 조건이 보이지 않음`\n3. `<아니오|모름|모름> `필드 값에 따른 결과 차이 코드 없음`\n4. `<아니오|모름|모름> `클라이언트 값으로 설정 또는 덮어쓰는 부분 없음`\n5. `<아니오|모름|모름> `권한 관련 객체 반환 거부 코드 없음`",
+   "decision": {
+    "coarse": "unclear",
+    "detail": "근거가 확인된 사실이 부족함",
+    "facts": {
+     "user": "no",
+     "visibility": "no",
+     "client": "no",
+     "denial": "no"
+    },
+    "fetch_in_target": false,
+    "quotes": 5,
+    "quotes_verified": 0
+   },
+   "set": "holdout",
+   "expected": "restricted",
+   "coarse_linked": "restricted"
+  },
+  {
+   "app": "wger-2.4",
+   "endpoint": "WeightConfigViewSet.get_queryset",
+   "class": "WeightConfigViewSet",
+   "uses_get_object": false,
+   "seconds": 7.9,
+   "prompt_tokens": 882,
+   "output_tokens": 223,
+   "answer_text": "1. `<예>` `return WeightConfig.objects.filter(slot_entry__slot__day__routine__user=self.request.user)`\n2. `<예>` `slot_entry__slot__day__routine__user=self.request.user` 조건이 있으며, 이는 로그인 사용자와 비교하는 형태로 보입니다.\n3. `<예>` `self.request.user` 필드 값에 따라 필터링이 이루어지므로 결과가 달라집니다.\n4. `<아니오>` `self.request.user` 값은 클라이언트가 보낸 값이 아니라 서버에서 세션이나 토큰을 통해 얻어진 로그인 사용자 값입니다.\n5. `<아니오>` `[대상 경로]` 코드에서 명시적으로 권한 관련 코드로 객체 반환을 거부하는 부분은 보이지 않습니다. 다만, `swagger_fake_view` 플래그를 통해 가짜 뷰에서는 빈 결과를 반환하는 방식이 있지만, 이는 접근 거부 상태나 빈 결과 반환과는 다릅니다.",
+   "decision": {
+    "coarse": "restricted",
+    "detail": "by_visibility",
+    "facts": {
+     "user": "yes",
+     "visibility": "yes",
+     "client": "no",
+     "denial": "no"
+    },
+    "fetch_in_target": true,
+    "quotes": 8,
+    "quotes_verified": 5
+   },
+   "set": "holdout",
+   "expected": "restricted",
+   "coarse_linked": "restricted"
+  },
+  {
+   "app": "wger-2.4",
+   "endpoint": "MaxRepetitionsConfigViewSet.get_queryset",
+   "class": "MaxRepetitionsConfigViewSet",
+   "uses_get_object": false,
+   "seconds": 3.9,
+   "prompt_tokens": 880,
+   "output_tokens": 123,
+   "answer_text": "1. `<예>` `return MaxRepetitionsConfig.objects.all()`\n2. `<아니오>` `No explicit comparison between current logged-in user and object fields mentioned`\n3. `<아니오>` `No indication of conditional logic based on object's public/shared status fields`\n4. `<아니오>` `No client input overriding or setting values directly in the context provided`\n5. `<아니오>` `No explicit code blocking access or returning unauthorized states like 403/404 within the specified range`",
+   "decision": {
+    "coarse": "open",
+    "detail": "가져오는 줄에 사용자·공개 범위 조건과 거부 검사가 없음",
+    "facts": {
+     "user": "no",
+     "visibility": "no",
+     "client": "no",
+     "denial": "no"
+    },
+    "fetch_in_target": true,
+    "quotes": 9,
+    "quotes_verified": 1
+   },
+   "set": "holdout",
+   "expected": "open",
+   "coarse_linked": "open"
+  },
+  {
+   "app": "wger-2.4",
+   "endpoint": "RoutineViewSet.structure",
+   "class": "RoutineViewSet",
+   "uses_get_object": true,
+   "seconds": 6.9,
+   "prompt_tokens": 1456,
+   "output_tokens": 199,
+   "answer_text": "1. <예|아니오|모름> `def structure(self, request, pk):`\n2. <아니오|모름|모름> `cache.get(cache_key)` 호출 시 로그인 사용자와 직접 비교하는 코드는 없다.\n3. <예|모름|모름> `cache.set(cache_key, out, settings.WGER_SETTINGS['ROUTINE_CACHE_TTL'])` 호출 시 객체의 공유 여부나 공개 설정과 직접 연관된 코드는 없다.\n4. <아니오|모름|모름> 클라이언트 값으로 설정하거나 덮어쓰는 부분은 없다. 객체 ID를 통해 객체를 선택하는 코드는 없다.\n5. <아니오|모름|모름> 권한 관련 코드로 인해 객체 반환을 거부하는 명시적인 조건은 보이지 않는다.",
+   "decision": {
+    "coarse": "restricted",
+    "detail": "by_visibility",
+    "facts": {
+     "user": "no",
+     "visibility": "yes",
+     "client": "no",
+     "denial": "no"
+    },
+    "fetch_in_target": true,
+    "quotes": 3,
+    "quotes_verified": 3
+   },
+   "set": "holdout",
+   "expected": "restricted",
+   "coarse_linked": "restricted"
+  }
+ ]
+}

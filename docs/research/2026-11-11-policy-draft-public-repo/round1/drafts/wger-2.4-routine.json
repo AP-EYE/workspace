@@ -1,0 +1,145 @@
+{
+ "app": "wger-2.4",
+ "group": "routine",
+ "model": "exaone3.5:2.4b",
+ "num_ctx": 16384,
+ "sent_units": [
+  "wger/manager/api/views.py:108-119",
+  "wger/manager/api/views.py:120-125",
+  "wger/manager/api/views.py:126-149",
+  "wger/manager/api/views.py:150-164",
+  "wger/manager/api/views.py:165-178",
+  "wger/manager/api/views.py:179-192",
+  "wger/manager/api/views.py:193-208",
+  "wger/manager/api/views.py:219-230",
+  "wger/manager/api/views.py:241-247",
+  "wger/manager/api/views.py:342-351",
+  "wger/manager/managers.py:72-73",
+  "wger/manager/models/routine.py:156-162"
+ ],
+ "sent_chars": 6151,
+ "sent_sha256": "c55b6c67a11edc05b96c0a9c0559d889f3fa07e1b824f40c1bf37f842658e96c",
+ "prompt_tokens": 2629,
+ "output_tokens": 788,
+ "done_reason": "stop",
+ "seconds": 117.2,
+ "parse_error": null,
+ "http_error": null,
+ "error_detail": null,
+ "draft": {
+  "object_type": "Routine",
+  "owner_field": "request.user",
+  "visibility_field": "is_public",
+  "rules": {
+   "endpoints": {
+    "get_queryset": {
+     "RoutineViewSet.get_queryset": {
+      "who_can_read": "signed_in",
+      "evidence": [
+       "lines:108-119"
+      ]
+     },
+     "UserRoutineTemplateViewSet.get_queryset": {
+      "who_can_read": "owner",
+      "evidence": [
+       "lines:228"
+      ]
+     },
+     "PublicRoutineTemplateViewSet.get_queryset": {
+      "who_can_read": "anyone",
+      "evidence": [
+       "lines:245"
+      ]
+     },
+     "RoutineDayViewSet.get_queryset": {
+      "who_can_read": "signed_in",
+      "evidence": [
+       "lines:349"
+      ]
+     },
+     "PublicRoutineTemplateManager.get_queryset": {
+      "who_can_read": "owner",
+      "evidence": [
+       "lines:73"
+      ]
+     }
+    },
+    "create": {
+     "RoutineViewSet.perform_create": {
+      "who_can_read": "owner",
+      "evidence": [
+       "lines:125"
+      ]
+     }
+    },
+    "date_sequence_display_mode": {
+     "RoutineViewSet.date_sequence_display_mode": {
+      "who_can_read": "anyone",
+      "evidence": [
+       "lines:134-149"
+      ]
+     }
+    },
+    "date_sequence_gym_mode": {
+     "RoutineViewSet.date_sequence_gym_mode": {
+      "who_can_read": "anyone",
+      "evidence": [
+       "lines:159-164"
+      ]
+     }
+    },
+    "structure": {
+     "RoutineViewSet.structure": {
+      "who_can_read": "anyone",
+      "evidence": [
+       "lines:174-178"
+      ]
+     }
+    },
+    "logs": {
+     "RoutineViewSet.logs": {
+      "who_can_read": "anyone",
+      "evidence": [
+       "lines:187-191"
+      ]
+     }
+    },
+    "stats": {
+     "RoutineViewSet.stats": {
+      "who_can_read": "anyone",
+      "evidence": [
+       "lines:202-205"
+      ]
+     }
+    }
+   },
+   "inconsistencies": [
+    {
+     "description": "RoutineViewSet.get_queryset does not consistently apply 'is_public' filter across endpoints without specific conditions.",
+     "endpoints": [
+      "RoutineViewSet.get_queryset",
+      "RoutineDayViewSet.get_queryset"
+     ],
+     "evidence": [
+      "lines:108-119",
+      "lines:349"
+     ]
+    },
+    {
+     "description": "RoutineViewSet.perform_create explicitly sets ownership to request.user but does not enforce visibility rules elsewhere.",
+     "endpoints": [
+      "RoutineViewSet.perform_create"
+     ],
+     "evidence": [
+      "lines:125"
+     ]
+    }
+   ],
+   "questions": [
+    "Why does RoutineViewSet.get_queryset allow access to routines based solely on 'is_public' flag without additional checks for template status?",
+    "Why does RoutineDayViewSet.get_queryset return templates regardless of user permissions if 'request_user_or_trainer_q' is used?"
+   ]
+  }
+ },
+ "raw": null
+}

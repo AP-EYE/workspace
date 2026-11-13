@@ -67,7 +67,7 @@ element('.nav-toggle').listeners.click();
 assert.equal(element('.rail').dataset.open, 'true');
 assert.equal(element('.nav-toggle')['aria-expanded'], 'true');
 assert.match(element('#traffic-chart').innerHTML, /현재/);
-assert.equal((element('#traffic-chart').innerHTML.match(/class="bar-col"/g) || []).length, 9);
+assert.equal((element('#traffic-chart').innerHTML.match(/class="bar-col"/g) || []).length, 1);
 assert.match(element('#findings').innerHTML, /BOLA/);
 assert.match(element('#findings').innerHTML, /정상/);
 assert.match(element('#findings').innerHTML, /보류/);

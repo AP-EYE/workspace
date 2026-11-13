@@ -16,6 +16,7 @@
 | 의심 구간 → LLM | 평가 ID, 규칙별 관측값·기준값, 의심 사유 | 4.의 설명 레코드. BOLA 판정은 포함하지 않음 | 곽민경 #95 → 심재훈 #99, 제안 |
 | 운영자 승인 → 검사 | `TargetConfig`, 서버 측 승인·실행 한도, 인증 환경변수 참조 | 같은 실행의 모든 요청을 `ScanBoundary.read()`로 전송 | 양유상 #94/#104, 현재 설정 기반 `scan_target()` 재사용 |
 | 검사 → 근거·판정 | 계정별 응답에서 확인한 객체 ID·소유자와 별도 접근 정책 | `findings[].api_id, api_key, path, record_id, evidence, access_policy, verdict, reason`; `evidence`는 5. 참고 | 양유상 #103, 공통 추출은 `evidence.py`(#103, 병합됨); 판정 사례 검증은 곽민경 #96 |
+| 모델 연결부 → 정책 초안 → 검토 화면 → 채택 정책 → 판정 | 코드로 거른 정책 근거(명세·소스 조각, 계정별 검사 근거), 운영자 답 | 초안과 채택 정책은 같은 형식(`arch/access-policy-draft/README.md` 3절)이고 `status`(`draft`, `adopted`)로만 구분. 판정은 채택 정책의 확인된 항목만 읽고 나머지는 보류 | @kkaturi14 #148(설계, PR #149), 검토 화면 @J4EH00N, 제안 |
 | 결과 → 운영 화면 | 평가·설명·검사 레코드와 각각의 ID | API·근거·실행 상태·조치 상태를 분리해서 표시 | 심재훈 #99; 수동 평가·검사 조회와 조치 변경은 `develop`(#102, 병합됨)에 있음 |
 
 현재 코드: [수집기](../src/ap_eye/collector/gateway.py), [인벤토리](../src/ap_eye/inventory/store.py), [분석기 계약](../src/ap_eye/analyzers/contract.py), [규칙 평가](../src/ap_eye/analyzers/behavior_rules.py), [검사](../src/ap_eye/scan.py), [판정](../src/ap_eye/verdict/read_bola.py). 운영 연결 코드(#102): [operations.py](../src/ap_eye/ops/operations.py).

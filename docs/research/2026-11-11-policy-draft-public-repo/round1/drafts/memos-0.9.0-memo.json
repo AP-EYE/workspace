@@ -1,0 +1,123 @@
+{
+ "app": "memos-0.9.0",
+ "group": "memo",
+ "model": "exaone3.5:2.4b",
+ "num_ctx": 16384,
+ "sent_units": [
+  "server/memo.go:20-87",
+  "server/memo.go:89-142",
+  "server/memo.go:144-230",
+  "server/memo.go:232-252",
+  "server/memo.go:254-293",
+  "server/memo.go:295-353",
+  "server/memo.go:355-390",
+  "server/memo.go:392-432",
+  "server/memo.go:434-467",
+  "server/memo.go:469-489",
+  "server/memo.go:513-544"
+ ],
+ "sent_chars": 20791,
+ "sent_sha256": "f4d2fcb7f034581517bd627d184ba87820d7423e4e23c1737e7b7ec20f75ed27",
+ "prompt_tokens": 9286,
+ "output_tokens": 656,
+ "done_reason": "stop",
+ "seconds": 402.7,
+ "parse_error": null,
+ "draft": {
+  "object_type": "Memo",
+  "owner_field": "userID",
+  "visibility_field": "memoVisibility",
+  "rules": {
+   "public": "anyone",
+   "protected": "signed_in",
+   "private": "owner",
+   "listed": "listed"
+  },
+  "endpoints": [
+   {
+    "name": "/memo",
+    "who_can_read": "anyone",
+    "evidence": [
+     "server/memo.go:144-230"
+    ]
+   },
+   {
+    "name": "/memo/amount",
+    "who_can_read": "anyone",
+    "evidence": [
+     "server/memo.go:232-252"
+    ]
+   },
+   {
+    "name": "/memo/stats",
+    "who_can_read": "anyone",
+    "evidence": [
+     "server/memo.go:254-293"
+    ]
+   },
+   {
+    "name": "/memo/all",
+    "who_can_read": "anyone",
+    "evidence": [
+     "server/memo.go:295-353"
+    ]
+   },
+   {
+    "name": "/memo/:memoId",
+    "who_can_read": "owner",
+    "evidence": [
+     "server/memo.go:355-390"
+    ]
+   },
+   {
+    "name": "/memo/:memoId/organizer",
+    "who_can_read": "owner",
+    "evidence": [
+     "server/memo.go:392-432"
+    ]
+   },
+   {
+    "name": "/memo/:memoId/resource",
+    "who_can_read": "owner",
+    "evidence": [
+     "server/memo.go:434-467"
+    ]
+   },
+   {
+    "name": "/memo/:memoId",
+    "who_can_read": "owner",
+    "evidence": [
+     "server/memo.go:513-544"
+    ]
+   }
+  ],
+  "inconsistencies": [
+   {
+    "description": "Visibility handling inconsistency between PATCH and GET endpoints",
+    "endpoints": [
+     "server/memo.go:96-110",
+     "server/memo.go:149-162",
+     "server/memo.go:259-268"
+    ],
+    "evidence": [
+     "Visibility setting retrieval and default assignment logic differs between PATCH and GET operations."
+    ]
+   },
+   {
+    "description": "Access control for private memos",
+    "endpoints": [
+     "server/memo.go:517-524",
+     "server/memo.go:392-402"
+    ],
+    "evidence": [
+     "Private memo access requires both user session and creator identity matching, inconsistent with other visibility levels."
+    ]
+   }
+  ],
+  "questions": [
+   "Why does the visibility handling differ between PATCH and GET endpoints for memo creation and retrieval?",
+   "Is there a specific reason for the stricter access control for private memos compared to other visibility levels?"
+  ]
+ },
+ "raw": null
+}

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 from copy import deepcopy
-from math import ceil, isfinite
+from math import isfinite
 from operator import add, mul, sub, truediv
 from statistics import median
 
@@ -26,39 +26,6 @@ def _safe_arithmetic(op: str, left: float, right: float) -> float:
         return result
     except (ZeroDivisionError, OverflowError) as error:
         raise UndefinedDerivedMetric("undefined arithmetic result") from error
-
-
-def _references(node: dict, kind: str):
-    if kind in node:
-        yield node[kind]
-    for arg in node.get("args", []):
-        yield from _references(arg, kind)
-
-
-def _used_metrics_and_limits(config: dict) -> tuple[set[str], set[str]]:
-    """Only active rules determine which data is required for an evaluation."""
-    metrics, limits = set(), set()
-    for rule in config["rules"].values():
-        if not rule["enabled"]:
-            continue
-        if "when" in rule:
-            metrics.update(_references(rule["when"], "metric"))
-            limits.update(_references(rule["when"], "limit"))
-        else:
-            for condition in rule["all"]:
-                metrics.add(condition["metric"])
-                if "limit" in condition:
-                    limits.add(condition["limit"])
-    metrics.update(config["limits"][name]["metric"] for name in limits)
-    pending = list(metrics)
-    while pending:
-        name = pending.pop()
-        if name in config["derived_metrics"]:
-            for source in _references(config["derived_metrics"][name], "metric"):
-                if source not in metrics:
-                    metrics.add(source)
-                    pending.append(source)
-    return metrics, limits
 
 
 def _needs_complete_record_ids(config: dict, used_metrics: set[str]) -> bool:
@@ -94,22 +61,12 @@ def _metric_value(name: str, values: dict, config: dict, *, ids_complete: bool =
     return values[name]
 
 
-def _window_values(window: dict, config: dict, *, calibrating: bool = False) -> dict:
-    """Resolve limits only on baseline windows; observed rule metrics stay lazy."""
-    try:
-        values = {name: window[name] for name in METRICS | config["event_variables"].keys() if name in window}
-    except KeyError as error:
-        raise UndefinedDerivedMetric("missing window variable") from error
-
-    if calibrating:
-        _, needed_limits = _used_metrics_and_limits(config)
-        for name in needed_limits:
-            _metric_value(config["limits"][name]["metric"], values, config,
-                          ids_complete=window.get("identified_requests") == window["requests"])
-    return values
+def _window_values(window: dict, config: dict) -> dict:
+    """Resolve the observed metrics present on the window; rule metrics stay lazy."""
+    return {name: window[name] for name in METRICS | config["event_variables"].keys() if name in window}
 
 
-def _evaluate_when(node: dict, values: dict, limits: dict, config: dict,
+def _evaluate_when(node: dict, values: dict, config: dict,
                    observed_refs: set[str], ids_complete: bool) -> bool:
     """Interpret a prevalidated boolean tree without Python eval or code injection."""
     def numeric(operand: dict) -> float:
@@ -117,8 +74,6 @@ def _evaluate_when(node: dict, values: dict, limits: dict, config: dict,
             result = _metric_value(operand["metric"], values, config, ids_complete=ids_complete)
             observed_refs.add(operand["metric"])
             return result
-        if "limit" in operand:
-            return limits[operand["limit"]]
         if "const" in operand:
             return operand["const"]
         left, right = (numeric(arg) for arg in operand["args"])
@@ -130,7 +85,7 @@ def _evaluate_when(node: dict, values: dict, limits: dict, config: dict,
         unknown = False
         for arg in args:
             try:
-                result = _evaluate_when(arg, values, limits, config, observed_refs, ids_complete)
+                result = _evaluate_when(arg, values, config, observed_refs, ids_complete)
             except UndefinedDerivedMetric:
                 unknown = True
                 continue
@@ -140,7 +95,7 @@ def _evaluate_when(node: dict, values: dict, limits: dict, config: dict,
             raise UndefinedDerivedMetric("boolean result needs an undefined branch")
         return not decisive
     if op == "not":
-        return not _evaluate_when(args[0], values, limits, config, observed_refs, ids_complete)
+        return not _evaluate_when(args[0], values, config, observed_refs, ids_complete)
     left, right = (numeric(arg) for arg in args)
     return _COMPARE[op](left, right)
 
@@ -185,13 +140,15 @@ def _event_variable(matching: list[tuple[datetime, dict]], spec: dict) -> float:
 
 
 def aggregate_window(events: list[dict], api_id: str, actor: str, start: str,
-                     duration_seconds: int = 300, *, config: dict | None = None) -> dict:
+                     duration_seconds: int = 300, *, config: dict | None = None,
+                     min_valid_start: str | None = None) -> dict:
     """Summarize *one* API/actor/time window from replayed events; do not store raw IDs."""
     if not api_id or not actor or duration_seconds <= 0:
         raise ValueError("api_id, actor and a positive duration are required")
     begin = _time(start)
     end = begin + timedelta(seconds=duration_seconds)
     matching = []
+    rules_config = validate_rules(config) if config is not None else None
     for item in events:
         if item["api_id"] != api_id or item["actor"] != actor:
             continue
@@ -211,89 +168,36 @@ def aggregate_window(events: list[dict], api_id: str, actor: str, start: str,
             "distinct_ids": len(set(ids)), "distinct_ratio": len(set(ids)) / count if count else None,
             "median_gap_seconds": median(gaps) if gaps else None,
             "error_ratio": sum(item["status"] in (403, 404) for _, item in matching) / count if count else None}
-    if config is not None:
-        rules_config = validate_rules(config)
+    if rules_config is not None:
         window.update({name: _event_variable(matching, spec)
                        for name, spec in FIXED_EVENT_METRICS.items()})
-        window.update({name: _event_variable(matching, spec)
+        def custom_value(name: str, spec: dict) -> float | None:
+            if min_valid_start is not None and begin < _time(min_valid_start):
+                return None
+            if (_needs_complete_record_ids(rules_config, {name}) and
+                    any(item.get("record_id") is None for _, item in matching)):
+                return None
+            return _event_variable(matching, spec)
+        window.update({name: custom_value(name, spec)
                        for name, spec in rules_config["event_variables"].items()})
     return window
 
-
-def _quantile(values: list[float], fraction: float) -> float:
-    ordered = sorted(values)
-    return ordered[max(0, ceil(fraction * len(ordered)) - 1)]
-
-
-def calibrate(normal_windows: list[dict], *, api_id: str, actor: str,
-              duration_seconds: int = 300, min_windows: int | None = None,
-              config: dict | None = None) -> dict:
-    """Use *separate normal windows* for empirical upper/lower limits (prototype, no accuracy claim)."""
-    rules_config = deepcopy(validate_rules(config)) if config is not None else load_rules()
-    if min_windows is None:
-        min_windows = rules_config["min_normal_windows"]
-    if not api_id or not actor or duration_seconds <= 0 or min_windows < 1:
-        raise ValueError("invalid calibration scope")
-    scope = {"api_id": api_id, "actor": actor, "duration_seconds": duration_seconds}
-    for window in normal_windows:
-        if any(window.get(key) != value for key, value in scope.items()):
-            raise ValueError("normal windows must have the same API, actor and duration")
-    if len(normal_windows) < min_windows:
-        return {**scope, "status": "insufficient_baseline", "reason": "too few normal windows",
-                "baseline_count": len(normal_windows), "min_windows": min_windows, "limits": None,
-                "rules_config": rules_config}
-    used_metrics, needed_limits = _used_metrics_and_limits(rules_config)
-    base_metrics = (used_metrics & METRICS) | {"requests"}
-    for window in normal_windows:
-        try:
-            if (window["requests"] < 1 or
-                    (_needs_complete_record_ids(rules_config, used_metrics) and
-                     window["identified_requests"] != window["requests"])):
-                return {**scope, "status": "insufficient_baseline", "reason": "normal windows lack required data",
-                        "baseline_count": len(normal_windows), "min_windows": min_windows, "limits": None,
-                        "rules_config": rules_config}
-            if not all(isinstance(window.get(m), (int, float)) and not isinstance(window.get(m), bool)
-                       and isfinite(window[m]) for m in base_metrics):
-                return {**scope, "status": "insufficient_baseline", "reason": "normal windows lack required metrics",
-                        "baseline_count": len(normal_windows), "min_windows": min_windows, "limits": None,
-                        "rules_config": rules_config}
-            if _time(window["end"]) - _time(window["start"]) != timedelta(seconds=duration_seconds):
-                raise ValueError("normal-window duration is inconsistent")
-        except (KeyError, TypeError) as error:
-            raise ValueError("invalid normal window") from error
-    intervals = sorted((_time(w["start"]), _time(w["end"])) for w in normal_windows)
-    if any(previous[1] > current[0] for previous, current in zip(intervals, intervals[1:])):
-        raise ValueError("normal windows must not overlap")
-    try:
-        normal_values = [_window_values(window, rules_config, calibrating=True) for window in normal_windows]
-    except UndefinedDerivedMetric:
-        return {**scope, "status": "insufficient_baseline", "reason": "undefined derived metric in normal windows",
-                "baseline_count": len(normal_windows), "min_windows": min_windows, "limits": None,
-                "rules_config": rules_config}
-    return {**scope, "status": "ok", "baseline_count": len(normal_windows), "min_windows": min_windows,
-            "latest_normal_end": max(_time(w["end"]) for w in normal_windows).isoformat(),
-            "rules_config": rules_config,
-            "limits": {name: _quantile([w[rules_config["limits"][name]["metric"]] for w in normal_values],
-                                       rules_config["limits"][name]["quantile"])
-                       for name in needed_limits}}
+def observed_variables(window: dict, config: dict) -> dict:
+    """Expose observed metrics on the common evaluation window, not alert decisions."""
+    return {name: {'value': window[name],
+                   'window_seconds': config['window_seconds']}
+            for name in config['event_variables']}
 
 
-def evaluate(observed: dict, profile: dict) -> dict:
-    """Apply the calibrated rule snapshot without executing arbitrary JSON expressions."""
-    scope = {key: profile[key] for key in ("api_id", "actor", "duration_seconds")}
-    if any(observed.get(key) != value for key, value in scope.items()):
-        raise ValueError("observed window must match the calibration scope")
-    common = {**scope, "start": observed["start"],
+def evaluate(observed: dict, rules_config: dict) -> dict:
+    """Evaluate fixed numeric conditions on a single observed window; no calibration."""
+    common = {"api_id": observed["api_id"], "actor": observed["actor"],
+              "duration_seconds": observed["duration_seconds"], "start": observed["start"],
               "meaning": "traffic anomaly, not an authorization verdict"}
-    if profile["status"] != "ok":
-        return {**common, "status": "insufficient_baseline", "alert": None,
-                "reason": profile["reason"], "signals": {}}
-    if not any(rule["enabled"] and rule["alert"] for rule in profile["rules_config"]["rules"].values()):
+    if not any(rule["enabled"] and rule["alert"] for rule in rules_config["rules"].values()):
         return {**common, "status": "disabled", "alert": None,
                 "reason": "no alert rules are enabled", "signals": {}}
-    if _time(observed["start"]) < _time(profile["latest_normal_end"]):
-        raise ValueError("normal windows must end before the observed window")
-    if _time(observed["end"]) - _time(observed["start"]) != timedelta(seconds=profile["duration_seconds"]):
+    if _time(observed["end"]) - _time(observed["start"]) != timedelta(seconds=observed["duration_seconds"]):
         raise ValueError("observed window duration is inconsistent")
     requests = observed["requests"]
     if requests < 1:
@@ -301,42 +205,37 @@ def evaluate(observed: dict, profile: dict) -> dict:
                 "reason": "needs at least one request", "signals": {}}
     ids_complete = observed["identified_requests"] == requests
     try:
-        observed_values = _window_values(observed, profile["rules_config"])
+        observed_values = _window_values(observed, rules_config)
     except UndefinedDerivedMetric:
         return {**common, "status": "insufficient_data", "alert": None,
                 "reason": "undefined derived metric in observed window", "signals": {}}
-    limits = profile["limits"]
     signals = {}
     alert = False
     undecided_reason = None
-    for name, rule in profile["rules_config"]["rules"].items():
+    for name, rule in rules_config["rules"].items():
         if not rule["enabled"]:
-            signals[name] = {"matched": False, "observed": {}, "limits": {}}
+            signals[name] = {"matched": False, "observed": {}}
             continue
         try:
             if "when" in rule:
                 observed_refs: set[str] = set()
-                matched = _evaluate_when(rule["when"], observed_values, limits,
-                                         profile["rules_config"], observed_refs, ids_complete)
+                matched = _evaluate_when(rule["when"], observed_values, rules_config,
+                                         observed_refs, ids_complete)
                 observed_metrics = {metric: observed_values[metric] for metric in observed_refs}
-                used_limits = {limit: limits[limit] for limit in set(_references(rule["when"], "limit"))}
             else:
                 observed_metrics = {condition["metric"]: _metric_value(
-                    condition["metric"], observed_values, profile["rules_config"],
+                    condition["metric"], observed_values, rules_config,
                     ids_complete=ids_complete) for condition in rule["all"]}
-                used_limits = {condition["metric"]: limits[condition["limit"]]
-                               for condition in rule["all"] if "limit" in condition}
                 matched = all(_COMPARE[condition["op"]](
-                    observed_metrics[condition["metric"]],
-                    limits[condition["limit"]] if "limit" in condition else condition["value"])
+                    observed_metrics[condition["metric"]], condition["value"])
                     for condition in rule["all"])
         except UndefinedDerivedMetric:
             # An unrelated undefined rule cannot erase a conclusive positive alert.
-            signals[name] = {"matched": None, "observed": {}, "limits": {}}
+            signals[name] = {"matched": None, "observed": {}}
             undecided_reason = ("undefined rule arithmetic in observed window" if "when" in rule
                                 else "observed window lacks required rule metrics")
             continue
-        signals[name] = {"matched": matched, "observed": observed_metrics, "limits": used_limits}
+        signals[name] = {"matched": matched, "observed": observed_metrics}
         alert = alert or (matched and rule["alert"])
     if undecided_reason and not alert:
         return {**common, "status": "insufficient_data", "alert": None,
@@ -344,16 +243,13 @@ def evaluate(observed: dict, profile: dict) -> dict:
     return {**common, "status": "ok", "alert": alert, "reason": None, "signals": signals}
 
 
-def run_replay(events: list[dict], *, api_id: str, actor: str, normal_starts: list[str],
+def run_replay(events: list[dict], *, api_id: str, actor: str,
                observed_start: str, duration_seconds: int | None = None, config: dict | None = None) -> dict:
-    """Evaluate one event batch using prior normal windows; no network requests."""
+    """Evaluate one observed window against fixed rules; no network requests, no baseline."""
     rules_config = deepcopy(validate_rules(config)) if config is not None else load_rules()
     if duration_seconds is None:
         duration_seconds = rules_config["window_seconds"]
-    normal = [aggregate_window(events, api_id, actor, start, duration_seconds, config=rules_config)
-              for start in normal_starts]
-    profile = calibrate(normal, api_id=api_id, actor=actor, duration_seconds=duration_seconds, config=rules_config)
     observed = aggregate_window(events, api_id, actor, observed_start, duration_seconds, config=rules_config)
-    return {**evaluate(observed, profile),
-            "normal_request_counts": [window["requests"] for window in normal],
-            "observed": {"requests": observed["requests"], "distinct_ids": observed["distinct_ids"]}}
+    return {**evaluate(observed, rules_config),
+            "observed": {"requests": observed["requests"], "distinct_ids": observed["distinct_ids"]},
+            "observed_variables": observed_variables(observed, rules_config)}

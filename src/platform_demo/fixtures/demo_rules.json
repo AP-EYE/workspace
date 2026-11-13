@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "window_seconds": 300,
+  "event_variables": {},
+  "derived_metrics": {},
+  "rules": {
+    "many_objects": {
+      "description": "Synthetic demo only: at least 10 requests for 10 distinct objects in five minutes",
+      "enabled": true,
+      "alert": true,
+      "all": [
+        {"metric": "requests", "op": "gte", "value": 10},
+        {"metric": "distinct_ids", "op": "gte", "value": 10}
+      ]
+    }
+  }
+}

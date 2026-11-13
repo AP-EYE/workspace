@@ -1,0 +1,161 @@
+{
+ "app": "wger-2.5",
+ "group": "routine-config",
+ "model": "exaone3.5:2.4b",
+ "num_ctx": 16384,
+ "sent_units": [
+  "wger/manager/api/views.py:445-455",
+  "wger/manager/api/views.py:464-476",
+  "wger/manager/api/views.py:485-497",
+  "wger/manager/api/views.py:506-518",
+  "wger/manager/api/views.py:527-537",
+  "wger/manager/api/views.py:546-556",
+  "wger/manager/api/views.py:565-575",
+  "wger/manager/api/views.py:584-594",
+  "wger/manager/api/views.py:603-613",
+  "wger/manager/api/views.py:622-630"
+ ],
+ "sent_chars": 4780,
+ "sent_sha256": "ca2b6c0538fb766557918bdb1a83c39e2a116b5e35aadedb8e84b2c60e462cf8",
+ "prompt_tokens": 2081,
+ "output_tokens": 827,
+ "done_reason": "stop",
+ "seconds": 107.0,
+ "parse_error": null,
+ "http_error": null,
+ "error_detail": null,
+ "draft": {
+  "object_type": "Weight Configurations, Repetitions Configurations, Sets Configurations, Max Configurations, RiR Configurations, Max Configurations",
+  "owner_field": null,
+  "visibility_field": null,
+  "rules": {
+   "WeightConfig": {
+    "public": "unclear",
+    "access": "owner"
+   },
+   "MaxWeightConfig": {
+    "public": "unclear",
+    "access": "owner"
+   },
+   "RepetitionsConfig": {
+    "public": "unclear",
+    "access": "owner"
+   },
+   "MaxRepetitionsConfig": {
+    "public": "unclear",
+    "access": "owner"
+   },
+   "SetsConfig": {
+    "public": "unclear",
+    "access": "owner"
+   },
+   "MaxSetsConfig": {
+    "public": "unclear",
+    "access": "owner"
+   },
+   "RestConfig": {
+    "public": "unclear",
+    "access": "owner"
+   },
+   "MaxRestConfig": {
+    "public": "unclear",
+    "access": "owner"
+   },
+   "RiRConfig": {
+    "public": "unclear",
+    "access": "owner"
+   },
+   "MaxRiRConfig": {
+    "public": "unclear",
+    "access": "owner"
+   }
+  },
+  "endpoints": [
+   {
+    "name": "WeightConfig",
+    "who_can_read": "owner",
+    "evidence": [
+     "파일:449",
+     "파일:453"
+    ]
+   },
+   {
+    "name": "MaxWeightConfig",
+    "who_can_read": "owner",
+    "evidence": [
+     "파일:469",
+     "파일:470"
+    ]
+   },
+   {
+    "name": "RepetitionsConfig",
+    "who_can_read": "owner",
+    "evidence": [
+     "파일:485",
+     "파일:491"
+    ]
+   },
+   {
+    "name": "MaxRepetitionsConfig",
+    "who_can_read": "owner",
+    "evidence": [
+     "파일:506",
+     "파일:512"
+    ]
+   },
+   {
+    "name": "SetsConfig",
+    "who_can_read": "owner",
+    "evidence": [
+     "파일:527",
+     "파일:533"
+    ]
+   },
+   {
+    "name": "MaxSetsConfig",
+    "who_can_read": "owner",
+    "evidence": [
+     "파일:546",
+     "파일:552"
+    ]
+   },
+   {
+    "name": "RestConfig",
+    "who_can_read": "owner",
+    "evidence": [
+     "파일:565",
+     "파일:571"
+    ]
+   },
+   {
+    "name": "MaxRestConfig",
+    "who_can_read": "owner",
+    "evidence": [
+     "파일:584",
+     "파일:590"
+    ]
+   },
+   {
+    "name": "RiRConfig",
+    "who_can_read": "owner",
+    "evidence": [
+     "파일:603",
+     "파일:609"
+    ]
+   },
+   {
+    "name": "MaxRiRConfig",
+    "who_can_read": "owner",
+    "evidence": [
+     "파일:622",
+     "파일:628"
+    ]
+   }
+  ],
+  "inconsistencies": [],
+  "questions": [
+   "왜 특정 관리자만이 WeightConfig, RepetitionsConfig, SetsConfig, MaxWeightConfig, MaxRepetitionsConfig, SetsConfig, RestConfig, MaxRestConfig, RiRConfig, MaxRiRConfig에 접근할 수 있는지에 대한 명확한 정책이 필요한가?"
+  ]
+ },
+ "raw": null
+}

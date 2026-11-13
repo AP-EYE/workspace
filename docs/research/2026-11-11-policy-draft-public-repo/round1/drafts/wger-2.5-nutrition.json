@@ -1,0 +1,64 @@
+{
+ "app": "wger-2.5",
+ "group": "nutrition",
+ "model": "exaone3.5:2.4b",
+ "num_ctx": 16384,
+ "sent_units": [
+  "wger/nutrition/api/views.py:206-215",
+  "wger/nutrition/api/views.py:216-221",
+  "wger/nutrition/api/views.py:222-232",
+  "wger/nutrition/api/views.py:256-265",
+  "wger/nutrition/api/views.py:278-286",
+  "wger/nutrition/api/views.py:303-312",
+  "wger/nutrition/api/views.py:325-332",
+  "wger/nutrition/api/views.py:343-352",
+  "wger/nutrition/api/views.py:359-366"
+ ],
+ "sent_chars": 3605,
+ "sent_sha256": "e1efaa014570fd990c181adf7f104ee95590c5f480e3b7bfa5c2373e3cc1036d",
+ "prompt_tokens": 1625,
+ "output_tokens": 254,
+ "done_reason": "stop",
+ "seconds": 37.5,
+ "parse_error": null,
+ "http_error": null,
+ "error_detail": null,
+ "draft": {
+  "object_type": "NutritionPlan",
+  "owner_field": "user",
+  "visibility_field": null,
+  "rules": {
+   "get_queryset": "owner",
+   "perform_create": "owner",
+   "nutritional_values": "owner"
+  },
+  "endpoints": [
+   {
+    "name": "get_queryset",
+    "who_can_read": "owner",
+    "evidence": [
+     "파일:214"
+    ]
+   },
+   {
+    "name": "perform_create",
+    "who_can_read": "owner",
+    "evidence": [
+     "파일:220"
+    ]
+   },
+   {
+    "name": "nutritional_values",
+    "who_can_read": "owner",
+    "evidence": [
+     "파일:227"
+    ]
+   }
+  ],
+  "inconsistencies": [],
+  "questions": [
+   "왜 `get_queryset` 메서드에서 `swagger_fake_view` 조건이 적용되는 경우가 있는데, 이는 실제 사용자 접근과 관련된 정책에 어떤 영향을 미치나요?"
+  ]
+ },
+ "raw": null
+}
