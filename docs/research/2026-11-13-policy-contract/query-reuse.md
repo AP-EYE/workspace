@@ -63,3 +63,5 @@ decision = assess_reuse(saved_scan, expected_context=expected, ...)
 현재 evidence 3 / context 4 / mapping 2 / extractor `json-pointer/3` / runtime `configured/5`다. v1 Worker 번들은 새 모듈 없이도 기존 근거 함수를 import할 수 있다. 저장된 v2, context 2/runtime 3, context 3/runtime 4는 당시 형식으로 읽으며 없는 비교값을 생성하지 않는다. runtime 4의 값 없는 쿼리 기록은 계속 보류된다.
 
 최종 회귀: 제품 145개, 운영 기본/통합 17개, #138 고정 커밋 소비자 16개. 동일 조건의 독립 문맥 생성, 다른 값/순서/대상/키, 키 교체·유실, 보호 원문 반사, 공개 조건의 관측 보존, 실제 GET의 쿼리 전달·DB 원문 미저장·저장 결과 재사용, 다른 운영자·만료·재시작·중복 실행, 새 모듈 없는 v1 번들의 격리 import를 검사한다. 합성/loopback 시험이며 실제 모델 호출·독립 탐지율 검증은 아니다. 기존 실험/fixture/로그는 덮어쓰지 않는다.
+
+근거: [145개 회귀 로그](runs/review-final/regression.txt), [17개 운영 로그](runs/review-final/ops.txt), [소비자 16개 로그](runs/consumer-review-final/tests.txt), [제품 사례 및 소스 해시](runs/review-final/results.json), [공개/보호 쿼리 fixture](runs/review-final/query-fixture.json). 실행 방법은 [산출물 설명](runs/review-final/README.md)을 따른다.
