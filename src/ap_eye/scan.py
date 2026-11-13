@@ -14,8 +14,8 @@ from .verdict import judge_read
 
 
 def scan_target(config: TargetConfig, *, approved: bool = False,
-                environ: Mapping[str, str] | None = None) -> dict:
-    boundary = ScanBoundary(config, approved=approved, environ=environ)
+                environ: Mapping[str, str] | None = None, boundary: ScanBoundary | None = None) -> dict:
+    boundary = boundary or ScanBoundary(config, approved=approved, environ=environ)
     findings = []
     for api in config.apis:
         for obj in api.objects:

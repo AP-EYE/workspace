@@ -32,6 +32,8 @@ class ScanBoundary:
         self.config = config
         self._lock = threading.Lock()
         self._requests = 0
+        self._cancelled = threading.Event()
+        self._next_request = 0.0
         self._deadline = time.monotonic() + config.max_duration_seconds
         environment = os.environ if environ is None else environ
         self._headers = {}
@@ -63,9 +65,20 @@ class ScanBoundary:
         """The same deadline used by read(); inspecting it never renews it."""
         return max(0.0, self._deadline - time.monotonic())
 
+    def cancel(self) -> None:
+        # Wake rate-limit waits immediately, then drain the current request.
+        self._cancelled.set()
+        with self._lock:
+            pass
+
     def read(self, api_key: str, object_id: str | int, account: str, *, method: str = "GET") -> dict:
         """Callers select approved entries, never arbitrary URLs or headers."""
         with self._lock:
+            if self._cancelled.is_set():
+                deny("run_cancelled")
+            wait = max(0, self._next_request - time.monotonic())
+            if self._cancelled.wait(min(wait, self.remaining_seconds)):
+                deny("run_cancelled")
             api = next((a for a in self.config.apis if a.key == api_key), None)
             if method != "GET":
                 deny("method_not_allowed")
@@ -83,6 +96,7 @@ class ScanBoundary:
             remaining = self._deadline - time.monotonic()
             if remaining <= 0:
                 deny("time_budget_exceeded")
+            self._next_request = time.monotonic() + self.config.request_interval_ms / 1000
             self._requests += 1  # Failed attempts consume the budget too.
             connection_type = http.client.HTTPSConnection if self.config.https else http.client.HTTPConnection
             connection = connection_type(self.config.host, self.config.port,
