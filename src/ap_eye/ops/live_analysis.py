@@ -14,7 +14,7 @@ from datetime import datetime, timedelta, timezone
 
 from psycopg.types.json import Jsonb
 
-from ap_eye.analyzers.behavior_rules import aggregate_window, evaluate, observed_variables
+from ap_eye.analyzers.behavior_rules import evaluate_events, observed_variables
 from ap_eye.analyzers.contract import build_event_input, validate_input
 from ap_eye.analyzers.rule_config import rule_info, validate_rules
 
@@ -76,19 +76,19 @@ def evaluate_import(conn, batch_id: str, batch: dict, username: str, default_rul
         complete = complete[-1:]  # one explicit unevaluated status, not a wall of historical false negatives
         for start in complete:
             validate_input(build_event_input(scoped, api_id=api_id, actor=actor, observed_start=start))
-            observed = aggregate_window(scoped, api_id, actor, start, seconds, config=rules,
-                                        min_valid_start=batch.get('min_valid_start'))
-            result = {**evaluate(observed, rules),
+            observed, decision, used = evaluate_events(scoped, api_id=api_id, actor=actor,
+                start=start, seconds=seconds, config=rules, min_valid_start=batch.get('min_valid_start'))
+            result = {**decision,
                       'observed': {'requests': observed['requests'], 'distinct_ids': observed['distinct_ids']}}
             result['observed_variables'] = observed_variables(observed, rules)
-            used = [event for event in scoped if _utc(start) <= _utc(event['timestamp']) <
-                    _utc(start) + timedelta(seconds=seconds)]
+
             # One review record per source/window. New evidence revises the same record,
             # rather than creating a second open alert beside a reviewed one.
             scope = {'environment': batch['environment'], 'source_id': batch['source_id'],
                      'api_id': api_id, 'actor': actor, 'start': start, 'seconds': seconds}
             key = _digest(scope)
-            input_digest = _digest(sorted(used, key=lambda event: json.dumps(event, sort_keys=True)))
+            input_digest = _digest({'events': sorted(used, key=lambda event: json.dumps(event, sort_keys=True)),
+                                    'min_valid_start': batch.get('min_valid_start')})
             if result['status'] == 'ok' and result['alert'] is False:
                 # A past timestamp is not proof that every request in that window arrived.
                 result = {**result, 'status': 'insufficient_data', 'alert': None,

@@ -141,7 +141,8 @@ def _event_variable(matching: list[tuple[datetime, dict]], spec: dict) -> float:
 
 def aggregate_window(events: list[dict], api_id: str, actor: str, start: str,
                      duration_seconds: int = 300, *, config: dict | None = None,
-                     min_valid_start: str | None = None) -> dict:
+                     min_valid_start: str | None = None, last_requests: int | None = None,
+                     lookback_start: str | None = None) -> dict:
     """Summarize *one* API/actor/time window from replayed events; do not store raw IDs."""
     if not api_id or not actor or duration_seconds <= 0:
         raise ValueError("api_id, actor and a positive duration are required")
@@ -153,12 +154,14 @@ def aggregate_window(events: list[dict], api_id: str, actor: str, start: str,
         if item["api_id"] != api_id or item["actor"] != actor:
             continue
         stamp = _time(item["timestamp"])
-        if begin <= stamp < end:
+        if (begin if lookback_start is None else _time(lookback_start)) <= stamp < end:
             status = item["status"]
             if isinstance(status, bool) or not isinstance(status, int) or not 100 <= status <= 599:
                 raise ValueError("status must be an HTTP status code")
             matching.append((stamp, item))
     matching.sort(key=lambda pair: pair[0])
+    if last_requests is not None:
+        matching = matching[-last_requests:]
     ids = [str(item["record_id"]) for _, item in matching if item.get("record_id") is not None]
     count = len(matching)
     gaps = [(matching[i][0] - matching[i - 1][0]).total_seconds() for i in range(1, count)]
@@ -172,7 +175,7 @@ def aggregate_window(events: list[dict], api_id: str, actor: str, start: str,
         window.update({name: _event_variable(matching, spec)
                        for name, spec in FIXED_EVENT_METRICS.items()})
         def custom_value(name: str, spec: dict) -> float | None:
-            if min_valid_start is not None and begin < _time(min_valid_start):
+            if min_valid_start is not None and (begin if lookback_start is None else _time(lookback_start)) < _time(min_valid_start):
                 return None
             if (_needs_complete_record_ids(rules_config, {name}) and
                     any(item.get("record_id") is None for _, item in matching)):
@@ -189,7 +192,7 @@ def observed_variables(window: dict, config: dict) -> dict:
             for name in config['event_variables']}
 
 
-def evaluate(observed: dict, rules_config: dict) -> dict:
+def evaluate(observed: dict, rules_config: dict, *, scoped: dict | None = None) -> dict:
     """Evaluate fixed numeric conditions on a single observed window; no calibration."""
     common = {"api_id": observed["api_id"], "actor": observed["actor"],
               "duration_seconds": observed["duration_seconds"], "start": observed["start"],
@@ -203,12 +206,6 @@ def evaluate(observed: dict, rules_config: dict) -> dict:
     if requests < 1:
         return {**common, "status": "insufficient_data", "alert": None,
                 "reason": "needs at least one request", "signals": {}}
-    ids_complete = observed["identified_requests"] == requests
-    try:
-        observed_values = _window_values(observed, rules_config)
-    except UndefinedDerivedMetric:
-        return {**common, "status": "insufficient_data", "alert": None,
-                "reason": "undefined derived metric in observed window", "signals": {}}
     signals = {}
     alert = False
     undecided_reason = None
@@ -216,31 +213,91 @@ def evaluate(observed: dict, rules_config: dict) -> dict:
         if not rule["enabled"]:
             signals[name] = {"matched": False, "observed": {}}
             continue
-        try:
-            if "when" in rule:
-                observed_refs: set[str] = set()
-                matched = _evaluate_when(rule["when"], observed_values, rules_config,
-                                         observed_refs, ids_complete)
-                observed_metrics = {metric: observed_values[metric] for metric in observed_refs}
-            else:
-                observed_metrics = {condition["metric"]: _metric_value(
-                    condition["metric"], observed_values, rules_config,
-                    ids_complete=ids_complete) for condition in rule["all"]}
-                matched = all(_COMPARE[condition["op"]](
-                    observed_metrics[condition["metric"]], condition["value"])
-                    for condition in rule["all"])
-        except UndefinedDerivedMetric:
-            # An unrelated undefined rule cannot erase a conclusive positive alert.
-            signals[name] = {"matched": None, "observed": {}}
-            undecided_reason = ("undefined rule arithmetic in observed window" if "when" in rule
-                                else "observed window lacks required rule metrics")
-            continue
-        signals[name] = {"matched": matched, "observed": observed_metrics}
-        alert = alert or (matched and rule["alert"])
+        candidates = (scoped or {}).get(name, [(observed, False)])
+        signal = {"matched": False, "observed": {}}
+        uncertain = False
+        for rule_window, missing_history in candidates:
+            try:
+                if missing_history or rule_window['requests'] < 1:
+                    raise UndefinedDerivedMetric("incomplete or empty rule scope")
+                ids_complete = rule_window['identified_requests'] == rule_window['requests']
+                observed_values = _window_values(rule_window, rules_config)
+                if "when" in rule:
+                    observed_refs: set[str] = set()
+                    matched = _evaluate_when(rule["when"], observed_values, rules_config,
+                                             observed_refs, ids_complete)
+                    observed_metrics = {metric: observed_values[metric] for metric in observed_refs}
+                else:
+                    observed_metrics = {condition["metric"]: _metric_value(
+                        condition["metric"], observed_values, rules_config,
+                        ids_complete=ids_complete) for condition in rule["all"]}
+                    matched = all(_COMPARE[condition["op"]](
+                        observed_metrics[condition["metric"]], condition["value"])
+                        for condition in rule["all"])
+            except UndefinedDerivedMetric:
+                uncertain = True
+                continue
+            signal = {"matched": matched, "observed": observed_metrics}
+            if 'scope' in rule:
+                signal['evidence'] = {'requests': rule_window['requests'],
+                                      'start': rule_window.get('selected_start', rule_window['start']),
+                                      'end': rule_window.get('selected_end', rule_window['end'])}
+            if matched:
+                break
+        if not signal['matched'] and uncertain:
+            signal = {"matched": None, "observed": {}}
+            undecided_reason = "rule scope lacks complete history or required metrics"
+        if 'scope' in rule:
+            signal['scope'] = deepcopy(rule['scope'])
+        signals[name] = signal
+        alert = alert or (signal['matched'] is True and rule['alert'])
     if undecided_reason and not alert:
         return {**common, "status": "insufficient_data", "alert": None,
                 "reason": undecided_reason, "signals": signals}
     return {**common, "status": "ok", "alert": alert, "reason": None, "signals": signals}
+
+
+def evaluate_events(events: list[dict], *, api_id: str, actor: str, start: str,
+                    seconds: int, config: dict, min_valid_start: str | None = None) -> tuple[dict, dict, list[dict]]:
+    """Evaluate independent rule scopes at a fixed bucket end and return consumed events."""
+    observed = aggregate_window(events, api_id, actor, start, seconds, config=config,
+                                min_valid_start=min_valid_start)
+    end = _time(start) + timedelta(seconds=seconds)
+    scoped = {}
+    used = [item for item in events if item['api_id'] == api_id and item['actor'] == actor
+            and _time(start) <= _time(item['timestamp']) < end]
+    for name, rule in config['rules'].items():
+        if not rule['enabled'] or 'scope' not in rule:
+            continue
+        scope = rule['scope']
+        if scope['type'] == 'time_window':
+            begin = end - timedelta(seconds=scope['seconds'])
+            window = aggregate_window(events, api_id, actor, begin.isoformat(), scope['seconds'], config=config)
+            scoped[name] = [(window, bool(min_valid_start and begin < _time(min_valid_start)))]
+            used.extend(item for item in events if item['api_id'] == api_id and item['actor'] == actor
+                        and begin <= _time(item['timestamp']) < end)
+        else:
+            eligible = [item for item in events if item['api_id'] == api_id and item['actor'] == actor
+                        and _time(item['timestamp']) < end
+                        and (not min_valid_start or _time(item['timestamp']) >= _time(min_valid_start))]
+            ordered = sorted(eligible, key=lambda item: (_time(item['timestamp']), str(item.get('record_id')),
+                                                       item['status']))
+            scoped[name] = []
+            for index, item in enumerate(ordered):
+                stamp = _time(item['timestamp'])
+                if not _time(start) <= stamp < end:
+                    continue
+                selected = ordered[max(0, index + 1 - scope['count']):index + 1]
+                window = aggregate_window(selected, api_id, actor, start, seconds, config=config,
+                                          last_requests=scope['count'], lookback_start='0001-01-01T00:00:00+00:00')
+                window['selected_start'] = selected[0]['timestamp']
+                window['selected_end'] = selected[-1]['timestamp']
+                scoped[name].append((window, len(selected) < scope['count']))
+                used.extend(selected)
+    result = evaluate(observed, config, scoped=scoped)
+    # Repeated equal-valued requests retain their multiplicity; shared scope evidence is counted once.
+    used_ids = {id(item) for item in used}
+    return observed, result, [item for item in events if id(item) in used_ids]
 
 
 def run_replay(events: list[dict], *, api_id: str, actor: str,
@@ -249,7 +306,8 @@ def run_replay(events: list[dict], *, api_id: str, actor: str,
     rules_config = deepcopy(validate_rules(config)) if config is not None else load_rules()
     if duration_seconds is None:
         duration_seconds = rules_config["window_seconds"]
-    observed = aggregate_window(events, api_id, actor, observed_start, duration_seconds, config=rules_config)
-    return {**evaluate(observed, rules_config),
+    observed, result, _ = evaluate_events(events, api_id=api_id, actor=actor, start=observed_start,
+                                          seconds=duration_seconds, config=rules_config)
+    return {**result,
             "observed": {"requests": observed["requests"], "distinct_ids": observed["distinct_ids"]},
             "observed_variables": observed_variables(observed, rules_config)}
