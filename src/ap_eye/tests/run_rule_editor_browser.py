@@ -85,6 +85,24 @@ with sync_playwright() as playwright:
     page.locator('.ops-variable-panel summary').click()
     page.locator('[data-rule-edit="many_objects"]').click()
     expect(page.locator('#ops-rule-edit-form')).to_be_visible()
+    page.locator('#ops-rule-edit-form [name=scope_type]').select_option('last_requests')
+    page.locator('#ops-rule-edit-form [name=scope_value]').fill('1')
+    page.locator('#ops-rule-edit-form [name=description]').fill('단일 요청 감시')
+    page.locator('#ops-rule-edit-form button[type=submit]').click()
+    assert page.evaluate('JSON.parse(document.querySelector("[name=config]").value).rules.many_objects.scope') == {
+        'type': 'last_requests', 'count': 1}
+    rendered = page.evaluate('''() => opsRuleReplayResult({alert:true, signals:{many_objects:{
+      matched:true, observed:{requests:1}, scope:{type:'last_requests', count:1},
+      evidence:{requests:1, start:'2026-10-01T00:01:00Z', end:'2026-10-01T00:01:00Z'}}}})''')
+    assert '최근 1건' in rendered and '2026-10-01T00:01:00Z' in rendered
+    page.locator('[data-rule-edit="many_objects"]').click()
+    expect(page.locator('#ops-rule-edit-form [name=scope_type]')).to_have_value('last_requests')
+    page.locator('#ops-rule-edit-form [name=scope_type]').select_option('time_window')
+    page.locator('#ops-rule-edit-form [name=scope_value]').fill('600')
+    page.locator('#ops-rule-edit-form button[type=submit]').click()
+    assert page.evaluate('JSON.parse(document.querySelector("[name=config]").value).rules.many_objects.scope') == {
+        'type': 'time_window', 'seconds': 600}
+    page.locator('[data-rule-edit="many_objects"]').click()
     page.locator('[data-condition]').first.locator('[data-metric-help-current]').click()
     expect(page.locator('#ops-metric-dialog')).to_contain_text('객체 ID가 식별되지 않으면')
     page.locator('#ops-metric-dialog form button').click()

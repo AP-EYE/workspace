@@ -36,6 +36,8 @@ def rule_info(config: dict) -> dict:
         shape = 'all' if 'all' in rule else 'when'
         result[rule_id] = {'name': rule.get('description', ''), 'enabled': rule['enabled'],
                            'alert': rule['alert'], shape: deepcopy(rule[shape])}
+        if 'scope' in rule:
+            result[rule_id]['scope'] = deepcopy(rule['scope'])
     return result
 
 
@@ -213,12 +215,21 @@ def validate_rules(config: dict) -> dict:
         raise ValueError("invalid rule names")
     for name, rule in rules.items():
         if (not isinstance(name, str) or not IDENTIFIER.fullmatch(name)
-                or not isinstance(rule, dict) or set(rule) - {"description"} not in ({"enabled", "alert", "all"},
+                or not isinstance(rule, dict) or set(rule) - {"description", "scope"} not in ({"enabled", "alert", "all"},
                                                                                      {"enabled", "alert", "when"})
                 or ("description" in rule and (not isinstance(rule["description"], str)
                                                or not 1 <= len(rule["description"].strip()) <= 200))
                 or type(rule["enabled"]) is not bool or type(rule["alert"]) is not bool):
             raise ValueError(f"invalid rule {name}")
+        if 'scope' in rule:
+            scope = rule['scope']
+            if not isinstance(scope, dict) or not (
+                set(scope) == {'type', 'seconds'} and scope['type'] == 'time_window'
+                and type(scope['seconds']) is int and 1 <= scope['seconds'] <= 86400
+                or set(scope) == {'type', 'count'} and scope['type'] == 'last_requests'
+                and type(scope['count']) is int and 1 <= scope['count'] <= 5000
+            ):
+                raise ValueError(f"invalid scope in {name}")
         if "when" in rule:
             _validate_when(rule["when"], metrics)
             continue
