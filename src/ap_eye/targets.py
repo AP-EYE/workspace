@@ -49,6 +49,7 @@ class Account:
     principal: str
     auth_type: str
     auth_env: str
+    role: str | None = None
 
 
 @dataclass(frozen=True)
@@ -79,6 +80,7 @@ class API:
     id_pointer: str
     owner_pointer: str
     objects: tuple[ScanObject, ...]
+    visibility_pointer: str | None = None
 
     @property
     def api_id(self) -> str:
@@ -102,6 +104,7 @@ class TargetConfig:
     max_response_bytes: int
     accounts: tuple[Account, ...]
     apis: tuple[API, ...]
+    target_revision: str | None = None
 
     @property
     def request_count(self) -> int:
@@ -118,10 +121,13 @@ def parse_config(data: dict) -> TargetConfig:
     to 127.0.0.1) avoid DNS changes and accidental production destinations.
     """
     _keys(data, {"version", "name", "base_url", "max_requests", "accounts", "apis"},
-          {"timeout_seconds", "max_duration_seconds", "max_response_bytes"}, "target")
+          {"timeout_seconds", "max_duration_seconds", "max_response_bytes", "target_revision"}, "target")
     if type(data["version"]) is not int or data["version"] != 1:
         raise ValueError("Unsupported target configuration version")
     name = _text(data["name"], "target name")
+    revision = data.get("target_revision")
+    if revision is not None:
+        revision = _text(revision, "target revision", r"[A-Za-z0-9_.:@/-]{1,128}")
     base_url = data["base_url"]
     if not isinstance(base_url, str) or re.search(r"[\s\\]", base_url):
         raise ValueError("Invalid base URL")
@@ -146,13 +152,16 @@ def parse_config(data: dict) -> TargetConfig:
         raise ValueError("Configure 2..20 distinct authenticated test accounts")
     accounts = []
     for item in data["accounts"]:
-        _keys(item, {"name", "principal", "auth"}, set(), "account")
+        _keys(item, {"name", "principal", "auth"}, {"role"}, "account")
+        role = item.get("role")
+        if role is not None:
+            role = _text(role, "target account role")
         auth = _keys(item["auth"], {"type", "env"}, set(), "auth")
         if not isinstance(auth["type"], str) or auth["type"] not in {"bearer", "token", "cookie"}:
             raise ValueError("Authentication type must be bearer, token or cookie")
         accounts.append(Account(_text(item["name"], "account name"), identifier(item["principal"]),
                                 auth["type"], _text(auth["env"], "secret environment reference",
-                                                      r"[A-Za-z_][A-Za-z0-9_]{0,127}")))
+                                                      r"[A-Za-z_][A-Za-z0-9_]{0,127}"), role))
     if len({a.name for a in accounts}) != len(accounts) or len({a.principal for a in accounts}) != len(accounts):
         raise ValueError("Account names and principal IDs must be distinct")
     names = {a.name for a in accounts}
@@ -176,7 +185,7 @@ def parse_config(data: dict) -> TargetConfig:
             _text(key, "query parameter", r"[A-Za-z_][A-Za-z0-9_]{0,79}")
             if not isinstance(value, str) or len(value) > 512 or re.search(r"[\x00-\x1f\x7f]", value):
                 raise ValueError("Invalid query value")
-        response = _keys(item["response"], {"id", "owner"}, {"items"}, "response selectors")
+        response = _keys(item["response"], {"id", "owner"}, {"items", "visibility"}, "response selectors")
         if not isinstance(item["objects"], list) or not 1 <= len(item["objects"]) <= 1000:
             raise ValueError("Configure 1..1000 objects per API")
         objects = []
@@ -203,11 +212,12 @@ def parse_config(data: dict) -> TargetConfig:
             raise ValueError("Duplicate object ID in API")
         apis.append(API(_text(item["key"], "API key"), path, tuple(query.items()),
                         _pointer(response.get("items", "")), _pointer(response["id"]),
-                        _pointer(response["owner"]), tuple(objects)))
+                        _pointer(response["owner"]), tuple(objects),
+                        _pointer(response["visibility"]) if "visibility" in response else None))
     if len({a.key for a in apis}) != len(apis):
         raise ValueError("Duplicate API key")
     config = TargetConfig(name, base_url.rstrip("/"), host, port, url.scheme == "https", max_requests,
-                          timeout, duration, max_bytes, tuple(accounts), tuple(apis))
+                          timeout, duration, max_bytes, tuple(accounts), tuple(apis), revision)
     if config.request_count > config.max_requests:
         raise ValueError("Planned requests exceed max_requests")
     return config

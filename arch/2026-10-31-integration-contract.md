@@ -81,13 +81,20 @@ digest는 해당 JSON을 키 순서 정렬, UTF-8, 불필요한 공백 없이 �
 
 ## 5. 계정별 검사 근거와 상태
 
-현재 `scan_target(config, approved=True, environ=...)`는 `target, findings, authorized_scope, scope_lines, requests_sent, engine` 등을 반환한다. 각 `evidence`는 아래 형식을 유지한다. #103(PR #110, 병합됨)은 기존 함수를 `ap_eye/evidence.py`로 추출했고 이 형식의 호환성을 보존한다. 바깥 JSON에는 `execution`(`evidence_version, scanner, adapter_version, llm_used`)이 추가됐다.
+`scan_target(config, approved=True, environ=...)`는 `target, findings, authorized_scope, scope_lines, requests_sent, engine` 등을 반환한다. #154 / PR #155에서 configured 생산자는 **evidence v2**로 확장했다. 전체 필드·소비자 API·대표 fixture·시험 결과는 [제품 검사 근거 v2 계약](../docs/research/2026-11-13-policy-contract/product-v2.md)에 있다. #149의 정책 생성/채택/변환·새 판정 전체를 구현한 것은 아니다.
+
+- v2 행: 기존 5필드 + typed `visibility`, `extraction`, `observed_at`. ID와 owner의 원래 문자열/정수 타입을 보존한다. 누락·실제 null·잘못된 타입·미설정·마스킹을 구별한다.
+- 실행당 `context` 1개에 당시 계정/principal/역할과 출처·미검증 상태, 대상/revision, API/query와 items/id/owner/visibility 매핑·버전·한도를 저장한다. 기존 findings의 객체/정책 정보를 활용한다.
+- `execution`에 실행/승인 참조·관측 구간·추출/실행 버전을 남긴다. ops의 소비된 승인 plan이 없어도 성공 scan 결과 자체로 당시 문맥을 읽을 수 있다. 원본 비밀값/응답 전문은 추가 저장하지 않는다.
+- `assess_reuse`는 필수 값/타입/문맥/버전이 맞지 않으면 보류한다. 재사용 가능은 과거 시점에 한정하며 정책 판정이 아니다. 현재 상태는 별도 승인 후 새 검사 대상이다. 인증된 신원이 필요한 기본 요청은 운영자 입력만으로 만족되지 않는다.
+
+다음은 **v1 호환 형식**이다. #103(PR #110)이 추출한 기존 `interpret_response`/`serialize_evidence`와 `ApprovedReadRun` 어댑터는 이 형식을 유지하며 `LEGACY_EVIDENCE_VERSION=1`로 표시한다. v1을 최신 설정으로 채워 v2 근거처럼 사용하지 않는다. `read_evidence(..., evidence_version=1)`는 새 정보에 `legacy_uncollected`를 표시하고, v2 재사용 검사는 이를 보류한다.
 
 ```json
 {"account":"bob","status":200,"record_id":6,"owner":"2","error":null}
 ```
 
-`findings[].record_id`는 요청한 객체, `evidence[].record_id`는 응답에서 실제 확인한 객체다. 확인된 ID는 문자열 또는 정수이며, `null`·불리언·실수는 일치하는 ID로 취급하지 않는다. 객체를 확인하지 못한 근거의 `record_id, owner`는 `null`을 허용한다. 응답을 저장할 때 원래 ID 자료형은 보존하고 비교는 기존 `targets.identifier()`로 문자열로 정규화한다. 확인된 `owner`는 문자열로 정규화한 응답 소유자다. 운영자가 별도로 입력한 `access_policy`와 일치해야 판정에 사용한다. 응답 전문이나 인증값은 근거 형식에 추가하지 않는다.
+`findings[].record_id`는 요청한 객체, `evidence[].record_id`는 응답에서 실제 확인한 객체다. 확인된 ID는 문자열 또는 정수이며, `null`·불리언·실수는 일치하는 ID로 취급하지 않는다. 객체를 확인하지 못한 근거의 `record_id, owner`는 `null`을 허용한다. 응답을 저장할 때 원래 ID 자료형은 보존하고 기존 판정 비교는 `targets.identifier()`로 문자열로 정규화한다. **v1의** 확인된 `owner`는 문자열로 정규화한 응답 소유자다(v2는 원래 타입 보존). 운영자가 별도로 입력한 `access_policy`와 일치해야 기존 판정에 사용한다. 응답 전문이나 인증값은 근거 형식에 추가하지 않는다.
 
 ARTEX 어댑터는 #104/#106(병합됨)에서 같은 근거를 반환하되 경계·승인·한도를 공유한다. 요청마다 경계를 새로 만들지 않는다. `engine`과 어댑터 버전 등 실행 출처는 바깥 실행 기록의 `execution`에 남긴다(#103). ARTEX가 준비되지 않으면 현재 설정 기반 검사로 통합하되 ARTEX 연동 성공으로 표시하지 않는다.
 

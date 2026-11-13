@@ -576,7 +576,9 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
             key = save(conn, "scan", user, {"status": "running", "state": "open", "result": None})
             auth.audit(conn, user["username"], "scan.start", "ok", key)
             try:
-                result = scan_target(config, approved=True, environ={a.auth_env: os.environ.get(a.auth_env, "") for a in config.accounts})
+                result = scan_target(config, approved=True, run_id=key, approval_ref=body.plan_id,
+                                     approval_source="ops", approved_by=user["username"],
+                                     environ={a.auth_env: os.environ.get(a.auth_env, "") for a in config.accounts})
             except Exception:  # Persist a sanitized failure; never expose transport/credential exception text.
                 conn.execute("UPDATE ops_records SET payload=%s WHERE id=%s", (Jsonb({**context, "status": "failed", "state": "open", "result": None, "error": "실행 경계·인증 환경변수·대상 연결을 확인하세요"}), key))
                 auth.audit(conn, user["username"], "scan.finish", "failed", key)

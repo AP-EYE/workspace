@@ -889,13 +889,16 @@ class OpsIntegrationTests(unittest.TestCase):
         class Target(BaseHTTPRequestHandler):
             def do_GET(self):
                 calls.append(self.path)
-                body=json.dumps({'data':{'id':9,'creatorId':'42','content':'private-body-never-store'}}).encode()
+                body=json.dumps({'data':{'id':9,'creatorId':'42','visibility':False,'content':'private-body-never-store'}}).encode()
                 self.send_response(200); self.send_header('Content-Length',str(len(body))); self.end_headers(); self.wfile.write(body)
             def log_message(self,*args): pass
         server=ThreadingHTTPServer(('127.0.0.1',0),Target)
         worker=threading.Thread(target=server.serve_forever,daemon=True);worker.start()
         try:
             config=configuration(server.server_port)
+            config['target_revision']='ops-synthetic-v1'
+            config['apis'][0]['response']['visibility']='/visibility'
+            for account in config['accounts']: account['role']='member'
             for account in config['accounts']: account['auth']['env']='AP_EYE_TARGET_'+account['name'].upper()
             admin=self.login('root')
             with patch.dict(os.environ,{'AP_EYE_TARGET_WRITER':'owner-secret-123','AP_EYE_TARGET_READER':'reader-secret-456'}):
@@ -910,6 +913,24 @@ class OpsIntegrationTests(unittest.TestCase):
                 data=admin.get('/api/operations').json()
                 self.assertEqual(len(calls),2)
                 self.assertEqual(data['scans'][0]['payload']['status'],'completed')
+                saved=data['scans'][0]['payload']['result']
+                self.assertEqual(saved,result.json()['result'])
+                self.assertEqual(saved['execution']['run_id'],data['scans'][0]['id'])
+                self.assertEqual(saved['execution']['evidence_version'],2)
+                self.assertEqual(saved['execution']['approval']['reference'],plan['plan_id'])
+                self.assertEqual(saved['execution']['approval']['source'],'ops')
+                self.assertEqual(saved['execution']['approval']['approved_by'],'root')
+                self.assertEqual(saved['findings'][0]['evidence'][0]['visibility'],{'type':'boolean','value':False})
+                self.assertEqual(saved['context']['accounts'][0]['role'],
+                                 {'value':'member','source':'operator_config','verification':'unverified'})
+                with connect(DSN) as conn:
+                    self.assertEqual(conn.execute("SELECT count(*) AS n FROM ops_records WHERE kind='scan_plan'").fetchone()['n'],0)
+                # Later preview/config changes cannot rewrite the already saved run.
+                config['accounts'][1]['principal']='99'
+                config['apis'][0]['response']['visibility']='/new'
+                self.assertEqual(admin.post('/api/scans/preview',json={'config':config}).status_code,200)
+                self.assertEqual(admin.get('/api/operations').json()['scans'][0]['payload']['result'],saved)
+                self.assertEqual(len(calls),2)
                 self.assertNotIn('owner-secret-123',json.dumps(data))
                 self.assertNotIn('private-body-never-store',json.dumps(data))
         finally:
