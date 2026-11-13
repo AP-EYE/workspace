@@ -1,6 +1,6 @@
 # 정책에 필요한 추가 근거와 주인·독자별 재사용 요건 (#154 / PR #155)
 
-> 리뷰 반영: 현재 생산자는 evidence v3 / context 3 / runtime `configured/4`다. `approved_at`은 브라우저 클릭 시각이 아니라 서버 또는 실행 경계의 승인 요청 수락 시각이다. 운영 검사도 쿼리를 사용할 수 있다. 쿼리가 있는 미리보기 설정은 서버 메모리에 최대 10분 보관하고 DB에는 값 없는 식별자만 기록한다. 실행 결과에는 쿼리 값을 저장하지 않으므로 쿼리가 있는 근거의 재사용은 보류한다. 서버 재시작이나 유효기간 만료 시 미리보기부터 다시 해야 한다. 이전 형식으로 DB에 저장된 쿼리 계획은 실행하지 않으며 자동 삭제하지 않는다. 기존 v2 및 context 2 / `configured/3` 기록은 이력 그대로 읽는다.
+> 최종 리뷰 반영: evidence v3 / context 4 / runtime `configured/5`. 공개 조건은 명시적으로 보존하고 보호할 조건은 서버 키 기반 비교값으로 대조한다. 쿼리가 있다는 이유만으로 재사용을 보류하지 않는다. 키 설정·교체·과거 형식 호환·승인 계획 수명·검증 결과는 [현재 쿼리 재사용 계약](query-reuse.md)을 따른다. 아래 최초 v3 fixture/로그는 당시 이력으로 보존한다.
 
 공개 범위만 저장하면 객체별 공유 대상·테넌트·역할 조건을 쓰는 정책에 근거가 부족하다. 주인의 정책 속성과 독자의 접근 관측에 같은 필수 필드를 요구하면, 주인 응답에 공개 범위가 있어도 독자 응답에 없다는 이유로 불필요하게 보류된다. v3는 **설정한 추가 사실과 필드 존재 여부를 수집하고, 주인·독자별로 필요한 근거를 지정**한다.
 
@@ -103,7 +103,7 @@ principal/role/tenant/groups는 항상 `operator_config` 또는 `not_recorded`, 
 |---|---|
 | v1 | 기존 `interpret_response`/`serialize_evidence`/`ApprovedReadRun`과 decoder 유지. 표시 가능하나 재사용 보류. |
 | 저장된 v2 | 기존 core/visibility 및 context 1/mapping 1/`json-pointer/2`/`configured/2` 그대로 검증. 옛 fixture 수정 없이 재사용 가능. 추가 fact/presence 요구는 미수집으로 보류. |
-| configured v3 | 현재 context 3/mapping 2/`json-pointer/3`/`configured/4`. 쿼리 키만 보존하고 값이 필요한 경우 호환성 확인을 보류. 기존 context 2/`configured/3`도 형식대로 읽음. |
+| configured v3 | 현재 context 4/mapping 2/`json-pointer/3`/`configured/5`. 공개 조건 및 HMAC 비교값 보존. context 2/`configured/3`, context 3/`configured/4`도 당시 형식대로 읽음. |
 
 v1 decoder는 v3를 명시적으로 거절한다. #138 고정 커밋 `899d35b16052d9e644c79f084caf22680eeffe62`의 소비자와 테스트 소스를 임시 사본에 읽어 현재 제품과 결합했다. 원래 작업 폴더·측정 결과는 수정하지 않았다. 실제 Worker가 v3를 생산하거나 모델·Akto를 실행했다는 의미는 아니다.
 
@@ -122,6 +122,6 @@ Set-Location src
 | [제품 계약](runs/product-v3/results.json) | 56건 기대 호환/보류 일치, 기존 실험 40건 재실행·반례 후속 6건·파서 3건. 기존 v2 fixture 외부 재읽기 일치. 소켓 생성 차단. 소스별 LF 정규화 SHA-256 포함. |
 | [#138 소비자 결합](runs/consumer-899d35b-v3/compatibility.json) | [16개 통과](runs/consumer-899d35b-v3/tests.txt). 고정 커밋의 경로·예산·중단·계획·집계와 v1 경계 검증. |
 
-이 결과는 동일 작성자의 계약·회귀 시험이며 독립적인 탐지 정확도를 측정하지 않았다. 정책→요건 변환, 정책 생성·확인·채택과 새 판정, 실제 신원 검증원은 후속 연결 사항이다. #164의 실행·취소·부분 실패 보존·Worker/Akto 운영 연결·새 저장 구조/이력 화면은 #155와 #138 둘 다 develop 병합 후 진행한다. 팀 승인 전 이 PR은 Draft를 유지한다.
+이 결과는 동일 작성자의 계약·회귀 시험이며 독립적인 탐지 정확도를 측정하지 않았다. 정책→요건 변환, 정책 생성·확인·채택과 새 판정, 실제 신원 검증원은 별도 작업이며 이 PR의 완료 조건이 아니다. #164의 실행·취소·부분 실패 보존·Worker/Akto 운영 연결·새 저장 구조/이력 화면은 #155와 #138 둘 다 develop 병합 후 진행한다. 병합에는 작성자 외 팀원 승인이 필요하다.
 
 관련: [#148](https://github.com/AP-EYE/workspace/issues/148), [#149](https://github.com/AP-EYE/workspace/pull/149), [#154](https://github.com/AP-EYE/workspace/issues/154), [#155](https://github.com/AP-EYE/workspace/pull/155), [#164](https://github.com/AP-EYE/workspace/issues/164).

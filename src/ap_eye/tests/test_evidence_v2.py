@@ -195,7 +195,7 @@ class ReuseTests(unittest.TestCase):
                    lambda c: c["accounts"][1]["role"].update(value="admin"),
                    lambda c: c["target"].update(revision="v2"), lambda c: c["target"].update(origin="http://127.0.0.1:2"),
                    lambda c: c["apis"][0].update(api_id="GET /notes"),
-                   lambda c: c["apis"][0].update(query=[["view", None]])]
+                   lambda c: c["apis"][0].update(query=[["view", "summary"]])]
         changes += [lambda c, k=k: c["apis"][0]["mapping"].update({k: "/new"}) for k in ("items", "id", "owner", "visibility")]
         for change in changes:
             expected = deepcopy(self.scan["context"])

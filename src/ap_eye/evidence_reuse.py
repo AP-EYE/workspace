@@ -6,11 +6,13 @@ No network, credential resolution, migration or automatic rescan occurs here.
 from __future__ import annotations
 
 from datetime import datetime
+import hmac
 
 from .evidence import (EVIDENCE_VERSION, EXTRACTOR_VERSION, CONTEXT_VERSION, MAPPING_VERSION,
                        RUNTIME_VERSION, canonical, evidence_digest, json_type, read_evidence, valid_timestamp,
                        extended_type, valid_fact)
 from .targets import identifier, _pointer, parse_fact_mappings, parse_presence_mappings
+from .query_evidence import valid_query_proof
 
 def _context_valid(context: object, evidence_version: int, runtime: str) -> bool:
     if not isinstance(context, dict) or set(context) != {
@@ -18,7 +20,7 @@ def _context_valid(context: object, evidence_version: int, runtime: str) -> bool
         "target", "accounts", "apis", "limits"
     }:
         return False
-    context_version = 1 if evidence_version == 2 else (2 if runtime == "configured/3" else CONTEXT_VERSION)
+    context_version = {"configured/2": 1, "configured/3": 2, "configured/4": 3, "configured/5": 4}[runtime]
     mapping_version = 1 if evidence_version == 2 else MAPPING_VERSION
     for key, expected in (("version", context_version), ("config_version", 1), ("mapping_version", mapping_version)):
         if type(context[key]) is not int or context[key] != expected:
@@ -60,14 +62,19 @@ def _context_valid(context: object, evidence_version: int, runtime: str) -> bool
     if len({a["alias"] for a in accounts}) != len(accounts):
         return False
     for api in apis:
-        if not isinstance(api, dict) or set(api) != ({"key", "api_id", "query", "mapping"} | ({"facts", "fields", "scope"} if evidence_version == 3 else set())):
+        if not isinstance(api, dict) or set(api) != ({"key", "api_id", "query", "mapping"} | ({"facts", "fields", "scope"} if evidence_version == 3 else set()) | ({"query_proof"} if context_version == 4 else set())):
             return False
         if any(not isinstance(api[k], str) or not api[k] for k in ("key", "api_id")):
             return False
         if not api["api_id"].startswith("GET /"):
             return False
         if not isinstance(api["query"], list) or any(not isinstance(p, list) or len(p) != 2 or
-                not isinstance(p[0], str) or (p[1] is not None if context_version == 3 else not isinstance(p[1], str)) for p in api["query"]):
+                not isinstance(p[0], str) or (p[1] is not None if context_version == 3 else
+                    not (isinstance(p[1], str) or (context_version == 4 and p[1] is None))) for p in api["query"]):
+            return False
+        if len(api["query"]) > 20 or len({p[0] for p in api["query"]}) != len(api["query"]):
+            return False
+        if context_version == 4 and not valid_query_proof(api["query"], api["query_proof"]):
             return False
         mapping = api["mapping"]
         if not isinstance(mapping, dict) or set(mapping) != {"items", "id", "owner", "visibility"}:
@@ -165,7 +172,7 @@ def assess_reuse(scan: dict, *, expected_context: dict, api_key: str, object_id:
             return hold("legacy_or_unsupported_evidence_version")
         runtime = execution["runtime_version"]
         extractor = "json-pointer/2" if version == 2 else EXTRACTOR_VERSION
-        if execution["extractor_version"] != extractor or runtime not in (("configured/2",) if version == 2 else ("configured/3", RUNTIME_VERSION)):
+        if execution["extractor_version"] != extractor or runtime not in (("configured/2",) if version == 2 else ("configured/3", "configured/4", RUNTIME_VERSION)):
             return hold("unsupported_producer_version")
         if execution["scanner"] != "configured" or execution["adapter_version"] is not None or execution["llm_used"] is not False:
             return hold("unsupported_producer")
@@ -191,7 +198,11 @@ def assess_reuse(scan: dict, *, expected_context: dict, api_key: str, object_id:
             return hold("redacted_context")
         if not context["target"]["revision"]:
             return hold("target_revision_not_recorded")
-        if canonical(context) != canonical(expected_context):
+        if runtime == RUNTIME_VERSION and any(
+                a["query_proof"]["state"] == "unavailable" for c in (context, expected_context)
+                for a in c["apis"] if a["key"] == api_key):
+            return hold("query_comparison_key_unavailable")
+        if not hmac.compare_digest(canonical(context).encode("utf-8"), canonical(expected_context).encode("utf-8")):
             return hold("context_mismatch")
         if scan["evidence_digest"] != evidence_digest(scan):
             return hold("evidence_digest_mismatch")
@@ -212,8 +223,10 @@ def assess_reuse(scan: dict, *, expected_context: dict, api_key: str, object_id:
         if accounts[owner_account]["principal"]["value"] == accounts[reader_account]["principal"]["value"]:
             return hold("identities_not_distinct")
         api = next(a for a in context["apis"] if a["key"] == api_key)
-        if runtime == RUNTIME_VERSION and api["query"]:
+        if runtime == "configured/4" and api["query"]:
             return hold("query_values_not_preserved")
+        if runtime == RUNTIME_VERSION and api["query_proof"]["state"] == "unavailable":
+            return hold("query_comparison_key_unavailable")
         if "visibility" in required_by_subject["owner"] and api["mapping"]["visibility"] is None:
             return hold("visibility_not_configured")
         findings = [f for f in scan["findings"] if f["api_key"] == api_key

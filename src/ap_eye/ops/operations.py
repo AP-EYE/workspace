@@ -27,6 +27,7 @@ from ap_eye.inventory.traffic import normalize_path, record_traffic, spec_templa
 from ap_eye.model import analyze_anomaly
 from ap_eye.scan import scan_target
 from ap_eye.targets import parse_config
+from ap_eye.query_evidence import QueryKeys
 from . import auth
 from .live_analysis import evaluate_import, retained_input_start
 from .traffic_chart import read_local, summarize
@@ -193,11 +194,20 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
     explain_lock = threading.Lock()
     query_plan_lock = threading.Lock()
     query_plans = {}
+    query_keys = QueryKeys.from_environment()
     context = {'environment': 'test', 'source_name': test_source} if test_source else {'environment': 'observed'}
 
     def expire_query_plan(key):
         with query_plan_lock:
             query_plans.pop(key, None)
+
+    def clear_query_plans():
+        with query_plan_lock:
+            for stored in query_plans.values():
+                stored[3].cancel()
+            query_plans.clear()
+
+    app.state.clear_query_plans = clear_query_plans
 
     def save(conn, kind, user, payload):
         return put(conn, kind, user, {**payload, **context})
@@ -572,6 +582,8 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
         return {"plan_id": key, "target": config.base_url, "requests": config.request_count,
                 "max_requests": config.max_requests, "seconds": config.max_duration_seconds,
                 "apis": [{"key": api.key, "path": api.request_path(obj.object_id),
+                          "public_query_keys": list(api.public_query_keys),
+                          "query_reuse_ready": (all(k in api.public_query_keys for k, _ in api.query) or query_keys.active_id is not None),
                           "object": obj.object_id, "owner": obj.owner_account, "readers": list(obj.reader_accounts),
                           "response": api.evidence_fields(), "object_type": api.object_type,
                           "representation": api.representation,
@@ -618,6 +630,7 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
             try:
                 result = scan_target(config, approved=True, run_id=key, approval_ref=body.plan_id,
                                      approval_source="ops", approved_by=user["username"], approved_at=approved_at,
+                                     query_keys=query_keys,
                                      environ={a.auth_env: os.environ.get(a.auth_env, "") for a in config.accounts})
             except Exception:  # Persist a sanitized failure; never expose transport/credential exception text.
                 conn.execute("UPDATE ops_records SET payload=%s WHERE id=%s", (Jsonb({**context, "status": "failed", "state": "open", "result": None, "error": "실행 경계·인증 환경변수·대상 연결을 확인하세요"}), key))

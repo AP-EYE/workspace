@@ -116,6 +116,7 @@ class API:
     fields: tuple[tuple[str, str], ...] = ()
     object_type: str | None = None
     representation: str | None = None
+    public_query_keys: tuple[str, ...] = ()
 
     @property
     def api_id(self) -> str:
@@ -224,7 +225,7 @@ def parse_config(data: dict) -> TargetConfig:
         raise ValueError("Configure 1..100 approved APIs")
     apis = []
     for item in data["apis"]:
-        _keys(item, {"key", "method", "path", "response", "objects"}, {"query", "object_type", "representation"}, "API")
+        _keys(item, {"key", "method", "path", "response", "objects"}, {"query", "object_type", "representation", "public_query_keys"}, "API")
         object_type, representation = item.get("object_type"), item.get("representation")
         if object_type is not None:
             object_type = _text(object_type, "object type")
@@ -245,6 +246,10 @@ def parse_config(data: dict) -> TargetConfig:
             _text(key, "query parameter", r"[A-Za-z_][A-Za-z0-9_]{0,79}")
             if not isinstance(value, str) or len(value) > 512 or re.search(r"[\x00-\x1f\x7f]", value):
                 raise ValueError("Invalid query value")
+        public_keys = item.get("public_query_keys", [])
+        if (not isinstance(public_keys, list) or any(not isinstance(k, str) or k not in query for k in public_keys)
+                or len(set(public_keys)) != len(public_keys)):
+            raise ValueError("Public query keys must be distinct configured query names")
         response = _keys(item["response"], {"id", "owner"}, {"items", "visibility", "facts", "fields"}, "response selectors")
         facts = parse_fact_mappings(response.get("facts", {}))
         fields = parse_presence_mappings(response.get("fields", {}))
@@ -276,7 +281,7 @@ def parse_config(data: dict) -> TargetConfig:
                         _pointer(response.get("items", "")), _pointer(response["id"]),
                         _pointer(response["owner"]), tuple(objects),
                         _pointer(response["visibility"]) if "visibility" in response else None,
-                        facts, fields, object_type, representation))
+                        facts, fields, object_type, representation, tuple(public_keys)))
     if len({a.key for a in apis}) != len(apis):
         raise ValueError("Duplicate API key")
     config = TargetConfig(name, base_url.rstrip("/"), host, port, url.scheme == "https", max_requests,

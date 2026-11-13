@@ -40,7 +40,7 @@ def responses():
     return {"writer": owner, "reader": reader}
 
 
-def extended_scan(*, data=None, bodies=None, reader_status=200, environ=None):
+def extended_scan(*, data=None, bodies=None, reader_status=200, environ=None, query_keys=None):
     bodies = deepcopy(responses() if bodies is None else bodies)
     def read(_boundary, api, obj, account):
         return {"account": account, "status": reader_status if account == "reader" else 200,
@@ -51,7 +51,7 @@ def extended_scan(*, data=None, bodies=None, reader_status=200, environ=None):
             return datetime.fromisoformat(AT)
     with patch.object(ScanBoundary, "read", read), patch("ap_eye.scan.datetime", Clock), patch("socket.socket", side_effect=AssertionError("offline")):
         return scan_target(parse_config(data or v3_config()), approved=True, environ=environ or SECRETS,
-                           run_id="extended-fixture-run", approval_ref="extended-fixture-approval")
+                           run_id="extended-fixture-run", approval_ref="extended-fixture-approval", query_keys=query_keys)
 
 
 def requirements_v3(scan):
@@ -73,7 +73,7 @@ class ExtendedEvidenceTests(unittest.TestCase):
     def test_selected_values_types_and_provenance_survive_json(self):
         scan = json.loads(json.dumps(extended_scan()))
         self.assertEqual(scan["execution"]["evidence_version"], 3)
-        self.assertEqual(scan["context"]["version"], 3)
+        self.assertEqual(scan["context"]["version"], 4)
         facts = entries(scan)
         self.assertEqual(facts["shared_with"], {"name": "shared_with", "state": "value", "type": "array", "value": [7, "8"]})
         self.assertIs(type(facts["shared_with"]["value"][0]), int)
@@ -213,10 +213,13 @@ class SubjectReuseTests(unittest.TestCase):
         self.assertNotIn("query-secret-5928", json.dumps(scan))
         self.assertEqual(scan["context"]["apis"][0]["query"], [["api_key", None]])
         self.assertEqual(entries(scan)["state"]["state"], "redacted")
-        self.assertEqual(assess_reuse(scan, **requirements_v3(scan))["reasons"], ["query_values_not_preserved"])
+        self.assertEqual(assess_reuse(scan, **requirements_v3(scan))["reasons"], ["query_comparison_key_unavailable"])
 
     def test_approval_acceptance_time_is_distinct_and_checked(self):
         with patch.object(ScanBoundary, "read") as read:
+            with self.assertRaises(ValueError):
+                scan_target(parse_config(v3_config()), approved=True, environ=SECRETS,
+                            approval_source="ops", approved_by="operator")
             with self.assertRaises(ValueError):
                 scan_target(parse_config(v3_config()), approved=True, environ=SECRETS, approved_at="2999-01-01T00:00:00+00:00")
             read.assert_not_called()

@@ -13,6 +13,7 @@ from .evidence import (EVIDENCE_VERSION, EXTRACTOR_VERSION, RUNTIME_VERSION, cap
 from .guard import ScanBoundary
 from .targets import TargetConfig, load_config
 from .verdict import judge_read
+from .query_evidence import QueryKeys
 
 _parse_timestamp = datetime.fromisoformat
 
@@ -20,9 +21,14 @@ _parse_timestamp = datetime.fromisoformat
 def scan_target(config: TargetConfig, *, approved: bool = False,
                 environ: Mapping[str, str] | None = None, run_id: str | None = None,
                 approval_ref: str | None = None, approval_source: str = "direct",
-                approved_by: str | None = None, approved_at: str | None = None) -> dict:
+                approved_by: str | None = None, approved_at: str | None = None,
+                query_keys: QueryKeys | None = None) -> dict:
     boundary = ScanBoundary(config, approved=approved, environ=environ)
-    query_values = sorted({value for api in config.apis for _, value in api.query if value}, key=len, reverse=True)
+    if approval_source == "ops" and approved_at is None:
+        raise ValueError("Ops approval acceptance time is required")
+    query_keys = QueryKeys.from_environment() if query_keys is None else query_keys
+    query_values = sorted({value for api in config.apis for key, value in api.query
+                           if value and key not in api.public_query_keys}, key=len, reverse=True)
     def redact(value):
         value = boundary.redact(value)
         def omit_query(item):
@@ -47,7 +53,7 @@ def scan_target(config: TargetConfig, *, approved: bool = False,
     started_at = datetime.now(timezone.utc).isoformat()
     if not valid_timestamp(approved_at) or _parse_timestamp(approved_at.replace("Z", "+00:00")) > _parse_timestamp(started_at):
         raise ValueError("Invalid approval acceptance time")
-    execution_context = capture_context(config, redact=redact)
+    execution_context = capture_context(config, redact=redact, query_keys=query_keys)
 
     def observe(api, obj, account):
         raw = boundary.read(api.key, obj.object_id, account)

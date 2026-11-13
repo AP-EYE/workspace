@@ -7,6 +7,10 @@ from datetime import datetime
 import math
 import hashlib
 import json
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from .query_evidence import QueryKeys
 
 from .targets import API, Account, TargetConfig, identifier
 
@@ -14,9 +18,9 @@ from .targets import API, Account, TargetConfig, identifier
 LEGACY_EVIDENCE_VERSION = 1
 EVIDENCE_VERSION = 3
 EXTRACTOR_VERSION = "json-pointer/3"
-CONTEXT_VERSION = 3
+CONTEXT_VERSION = 4
 MAPPING_VERSION = 2
-RUNTIME_VERSION = "configured/4"
+RUNTIME_VERSION = "configured/5"
 
 # Fixed codes only: exception messages can contain URLs, bodies or credentials.
 _FAILURE_REASONS = {
@@ -432,8 +436,11 @@ def serialize_evidence_v3(response: dict, *, account: Account, redact: Callable)
     return read_evidence(row, evidence_version=3)
 
 
-def capture_context(config: TargetConfig, *, redact: Callable) -> dict:
+def capture_context(config: TargetConfig, *, redact: Callable, query_keys: QueryKeys | None = None,
+                    query_key_id: str | None = None) -> dict:
     """A detached, secret-free snapshot. It does not assert authenticated identity."""
+    # Legacy Worker bundles import v1 helpers without the configured-only module.
+    from .query_evidence import QueryKeys
     def assertion(value):
         return {"value": value, "source": "operator_config" if value is not None else "not_recorded",
                 "verification": "unverified"}
@@ -444,7 +451,9 @@ def capture_context(config: TargetConfig, *, redact: Callable) -> dict:
                       "tenant_id": assertion(a.tenant_id), "groups": assertion(list(a.groups) if a.groups is not None else None),
                       "assertion_ref": a.assertion_ref}
                      for a in config.accounts],
-        "apis": [{"key": a.key, "api_id": a.api_id, "query": [[key, None] for key, _ in a.query],
+        "apis": [{"key": a.key, "api_id": a.api_id,
+                  "query": [[key, value if key in a.public_query_keys else None] for key, value in a.query],
+                  "query_proof": (query_keys or QueryKeys()).proof(config, a, key_id=query_key_id),
                   "mapping": {"items": a.items_pointer, "id": a.id_pointer, "owner": a.owner_pointer,
                               "visibility": a.visibility_pointer},
                   "facts": [{"name": f.name, "pointer": f.pointer, "kind": f.kind} for f in a.facts],
@@ -457,7 +466,8 @@ def capture_context(config: TargetConfig, *, redact: Callable) -> dict:
             "accounts": [{"alias": redact(a["alias"]), "assertion_ref": redact(a["assertion_ref"]), **{
                 key: {**a[key], "value": redact_fact(a[key]["value"], redact)} for key in ("principal", "role", "tenant_id", "groups")}}
                          for a in content["accounts"]],
-            "apis": [{**redact({k: v for k, v in a.items() if k != "scope"}),
+            "apis": [{**redact({k: v for k, v in a.items() if k not in {"scope", "query_proof"}}),
+                      "query_proof": a["query_proof"],
                       "scope": {**redact(a["scope"]), "source": "operator_config"}} for a in content["apis"]]}
     return {"version": CONTEXT_VERSION, "config_version": 1, "mapping_version": MAPPING_VERSION,
             "target_revision_source": "operator_config" if config.target_revision else "not_recorded",

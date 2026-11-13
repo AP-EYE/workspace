@@ -803,6 +803,29 @@ class OpsIntegrationTests(unittest.TestCase):
         with connect(DSN) as conn:
             self.assertIsNotNone(conn.execute("SELECT id FROM ops_records WHERE id=%s AND kind='scan_plan'", (old_plan,)).fetchone())
 
+    def test_query_plan_expiry_shutdown_and_other_operator_do_not_execute(self):
+        config = configuration()
+        for account in config['accounts']:
+            account['auth']['env'] = 'AP_EYE_TARGET_' + account['name'].upper()
+        config['apis'][0]['query'] = {'token': 'synthetic-secret'}
+        admin = self.login('root')
+        with connect(DSN) as conn:
+            auth.create_user(conn, 'secondadmin', test_ops.PASSWORD, 'admin')
+        other = self.login('secondadmin')
+        with patch('ap_eye.ops.operations.threading.Timer') as timer:
+            plan = admin.post('/api/scans/preview', json={'config':config}).json()['plan_id']
+            with patch('ap_eye.ops.operations.scan_target') as scan:
+                self.assertEqual(other.post('/api/scans/run', json={'plan_id':plan,'approved':True}).status_code,409)
+                callback = timer.call_args.args[1]
+                callback(*timer.call_args.kwargs['args'])
+                self.assertEqual(admin.post('/api/scans/run', json={'plan_id':plan,'approved':True}).status_code,409)
+                scan.assert_not_called()
+        plan = admin.post('/api/scans/preview', json={'config':config}).json()['plan_id']
+        self.app.state.clear_query_plans()
+        with patch('ap_eye.ops.operations.scan_target') as scan:
+            self.assertEqual(admin.post('/api/scans/run', json={'plan_id':plan,'approved':True}).status_code,409)
+            scan.assert_not_called()
+
     def test_invalid_spec_is_atomic_and_failed_records_are_counted(self):
         admin,_ = self.prepare()
         before = admin.get('/api/inventory').json()['apis']
@@ -932,6 +955,13 @@ class OpsIntegrationTests(unittest.TestCase):
             for account in config['accounts']: account['role']='member'
             for account in config['accounts']: account.update(tenant_id='tenant-a',groups=['team-a'],assertion_ref='operator:17')
             for account in config['accounts']: account['auth']['env']='AP_EYE_TARGET_'+account['name'].upper()
+            from ap_eye.query_evidence import QueryKeys
+            from ap_eye.targets import parse_config
+            from ap_eye.evidence import capture_context
+            from ap_eye.evidence_reuse import assess_reuse
+            with patch.dict(os.environ, {'AP_EYE_QUERY_EVIDENCE_KEYS':json.dumps({'testkey':'61'*32}),
+                                         'AP_EYE_QUERY_EVIDENCE_ACTIVE':'testkey'}):
+                self.app = create_app(DSN)
             admin=self.login('root')
             with patch.dict(os.environ,{'AP_EYE_TARGET_WRITER':'owner-secret-123','AP_EYE_TARGET_READER':'reader-secret-456'}):
                 plan=admin.post('/api/scans/preview',json={'config':config}).json()
@@ -960,6 +990,15 @@ class OpsIntegrationTests(unittest.TestCase):
                 self.assertEqual(saved,result.json()['result'])
                 self.assertNotIn('query-secret-5928', json.dumps(saved))
                 self.assertEqual(saved['context']['apis'][0]['query'], [['api_key', None]])
+                self.assertEqual(saved['context']['apis'][0]['query_proof']['state'], 'recorded')
+                self.assertTrue(plan['apis'][0]['query_reuse_ready'])
+                expected = capture_context(parse_config(config), redact=lambda value:value,
+                                           query_keys=QueryKeys('testkey', (('testkey', b'a'*32),)))
+                reuse = assess_reuse(saved, expected_context=expected, api_key='notes', object_id=9,
+                                     owner_account='writer', reader_account='reader',
+                                     required_types={'record_id':['integer'],'owner':['string'],'visibility':['boolean']},
+                                     require_verified_identity=False)
+                self.assertTrue(reuse['compatible'], reuse)
                 self.assertEqual(saved['execution']['run_id'],data['scans'][0]['id'])
                 self.assertEqual(saved['execution']['evidence_version'],3)
                 self.assertEqual(saved['execution']['approval']['reference'],plan['plan_id'])

@@ -104,6 +104,7 @@ def create_app(dsn: str, *, test_source: str | None = None) -> FastAPI:
             yield
         finally:
             stopped.set()
+            _app.state.clear_query_plans()
             if worker is not None:
                 worker.join(timeout=10)
 
