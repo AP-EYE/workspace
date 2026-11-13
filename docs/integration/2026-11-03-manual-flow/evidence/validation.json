@@ -1,0 +1,487 @@
+{
+  "source_commit": "2eb35c49a5d803a28ddb1da28f0dae502e71207a",
+  "tested_at": "2026-11-03T10:23:37.553814+00:00",
+  "source_kind": "local Memos test requests recorded by the real gateway",
+  "automatic_analysis_issue97": "excluded",
+  "status": "manual_paths_verified_with_explicit_integration_gaps",
+  "regression_reused_same_source_commit": true,
+  "no_traffic": "409; no analysis result manufactured",
+  "spec_import": {
+    "apis": 5,
+    "failures": 0
+  },
+  "traffic": {
+    "generated_gets": 44,
+    "statuses": {
+      "200": 41,
+      "403": 3
+    },
+    "import": {
+      "id": "82527ed8bde3c6478e18a2ac3e0ef8f3",
+      "received": 45,
+      "parsed": 45,
+      "failed": 0,
+      "failures": [],
+      "anonymous": 1,
+      "analyzable": 44
+    },
+    "normal_starts": [
+      "2026-11-03T10:23:53+00:00",
+      "2026-11-03T10:24:00+00:00",
+      "2026-11-03T10:24:07+00:00"
+    ],
+    "observed_start": "2026-11-03T10:24:15+00:00",
+    "window_seconds": 2,
+    "min_normal_windows": 3,
+    "actor_api_requests": 44,
+    "test_configuration_only": true
+  },
+  "manual_replay": {
+    "id": "15d77d9aab02ca4ec312de0d4e87c151",
+    "verification_id": "9a9ff8e6ba5447f9e82557a2d46fb60c",
+    "result": {
+      "api_id": "GET /api/memo/{id}",
+      "actor": "1c1faa05e50df0d01a3639b8",
+      "duration_seconds": 2,
+      "start": "2026-11-03T10:24:15+00:00",
+      "meaning": "traffic anomaly, not an authorization verdict",
+      "status": "ok",
+      "alert": true,
+      "reason": null,
+      "signals": {
+        "many_objects": {
+          "matched": true,
+          "observed": {
+            "distinct_ids": 6,
+            "distinct_ratio": 0.3
+          },
+          "limits": {
+            "distinct_ids": 1,
+            "distinct_ratio": 0.125
+          }
+        },
+        "burst": {
+          "matched": false,
+          "observed": {
+            "requests": 20,
+            "median_gap_seconds": 0.0
+          },
+          "limits": {
+            "requests": 8,
+            "median_gap_seconds": 0.0
+          }
+        },
+        "denials": {
+          "matched": true,
+          "observed": {
+            "distinct_ids": 6,
+            "error_ratio": 0.15
+          },
+          "limits": {
+            "distinct_ids": 1,
+            "error_ratio": 0.0
+          }
+        }
+      },
+      "normal_request_counts": [
+        8,
+        8,
+        8
+      ],
+      "observed": {
+        "requests": 20,
+        "distinct_ids": 6
+      }
+    },
+    "rules_revision": null
+  },
+  "missing_baseline": {
+    "id": "6017201edb81d01909f6c8775d3827ac",
+    "verification_id": "6cfb87bc0eb28a15813332009db0c050",
+    "result": {
+      "api_id": "GET /api/memo/{id}",
+      "actor": "1c1faa05e50df0d01a3639b8",
+      "duration_seconds": 2,
+      "start": "2026-11-03T10:24:15+00:00",
+      "meaning": "traffic anomaly, not an authorization verdict",
+      "status": "insufficient_baseline",
+      "alert": null,
+      "reason": "normal windows lack required data",
+      "signals": {},
+      "normal_request_counts": [
+        0,
+        0,
+        0
+      ],
+      "observed": {
+        "requests": 20,
+        "distinct_ids": 6
+      }
+    },
+    "rules_revision": null
+  },
+  "model_unavailable": {
+    "status": "unavailable",
+    "model": "ollama:exaone3.5:2.4b",
+    "explanation": null,
+    "sent": {
+      "api_id": "GET /api/memo/{id}",
+      "window_seconds": 2,
+      "anomaly": true,
+      "suspected_rules": [
+        {
+          "rule": "many_objects",
+          "observed": {
+            "distinct_ids": 6,
+            "distinct_ratio": 0.3
+          },
+          "limits": {
+            "distinct_ids": 1,
+            "distinct_ratio": 0.125
+          }
+        },
+        {
+          "rule": "denials",
+          "observed": {
+            "distinct_ids": 6,
+            "error_ratio": 0.15
+          },
+          "limits": {
+            "distinct_ids": 1,
+            "error_ratio": 0.0
+          }
+        }
+      ]
+    },
+    "error": "Ollama unreachable at http://127.0.0.1:21256: <urlopen error timed out>",
+    "meaning": "LLM 보조 설명이며 BOLA 판정이 아님"
+  },
+  "missing_baseline_model": {
+    "status": "skipped",
+    "model": null,
+    "explanation": null,
+    "sent": {},
+    "error": "1차 분석 insufficient_baseline: 자료 부족/비활성이라 설명 생략",
+    "meaning": "LLM 보조 설명이며 BOLA 판정이 아님"
+  },
+  "installed_models": [
+    "qwen3.5:4b",
+    "qwen3.5:4b-q4_K_M",
+    "qwen3.5:9b"
+  ],
+  "default_model": {
+    "status": "unavailable",
+    "model": "ollama:exaone3.5:2.4b",
+    "explanation": null,
+    "sent": {
+      "api_id": "GET /api/memo/{id}",
+      "window_seconds": 2,
+      "anomaly": true,
+      "suspected_rules": [
+        {
+          "rule": "many_objects",
+          "observed": {
+            "distinct_ids": 6,
+            "distinct_ratio": 0.3
+          },
+          "limits": {
+            "distinct_ids": 1,
+            "distinct_ratio": 0.125
+          }
+        },
+        {
+          "rule": "denials",
+          "observed": {
+            "distinct_ids": 6,
+            "error_ratio": 0.15
+          },
+          "limits": {
+            "distinct_ids": 1,
+            "error_ratio": 0.0
+          }
+        }
+      ]
+    },
+    "error": "Ollama unreachable at http://127.0.0.1:21258: HTTP Error 404: Not Found",
+    "meaning": "LLM 보조 설명이며 BOLA 판정이 아님"
+  },
+  "alternate_model_configuration": {
+    "model": "qwen3.5:4b-q4_K_M",
+    "max_output_tokens": 1200,
+    "timeout_seconds": 90
+  },
+  "alternate_model": {
+    "status": "error",
+    "model": "ollama:qwen3.5:4b-q4_K_M",
+    "explanation": null,
+    "sent": {
+      "api_id": "GET /api/memo/{id}",
+      "window_seconds": 2,
+      "anomaly": true,
+      "suspected_rules": [
+        {
+          "rule": "many_objects",
+          "observed": {
+            "distinct_ids": 6,
+            "distinct_ratio": 0.3
+          },
+          "limits": {
+            "distinct_ids": 1,
+            "distinct_ratio": 0.125
+          }
+        },
+        {
+          "rule": "denials",
+          "observed": {
+            "distinct_ids": 6,
+            "error_ratio": 0.15
+          },
+          "limits": {
+            "distinct_ids": 1,
+            "error_ratio": 0.0
+          }
+        }
+      ]
+    },
+    "error": "ValueError: model response was truncated (done_reason=length)",
+    "meaning": "LLM 보조 설명이며 BOLA 판정이 아님"
+  },
+  "approved_scan": {
+    "id": "a59e57a4f0c023d9e8e824ced5dbef44",
+    "environment": "test",
+    "source_name": "Memos integration100 test",
+    "status": "completed",
+    "state": "open",
+    "result": {
+      "api_id": "configured read APIs",
+      "target": "memos-090-local",
+      "authorized_scope": "대상: http://127.0.0.1:14152; 허용 API: GET /api/memo, GET /api/memo/{id}, GET /api/memo/{id}; 계정: bob, alice; 한도: GET 최대 10회, 60초",
+      "scope_lines": [
+        "대상: http://127.0.0.1:14152",
+        "허용 API: GET /api/memo, GET /api/memo/{id}, GET /api/memo/{id}",
+        "계정: bob, alice",
+        "한도: GET 최대 10회, 60초"
+      ],
+      "requests_sent": 10,
+      "engine": "deterministic evidence check; no LLM was invoked",
+      "findings": [
+        {
+          "api_id": "GET /api/memo",
+          "api_key": "private-list",
+          "path": "/api/memo?creatorId=2&visibility=PRIVATE",
+          "record_id": 6,
+          "reason": "비공개 bob 소유 객체를 허용되지 않은 alice도 조회함",
+          "access_policy": {
+            "owner": "2",
+            "visibility": "private",
+            "allowed_readers": [
+              "2"
+            ]
+          },
+          "verdict": "BOLA",
+          "evidence": [
+            {
+              "account": "bob",
+              "status": 200,
+              "record_id": 6,
+              "owner": "2",
+              "error": null
+            },
+            {
+              "account": "alice",
+              "status": 200,
+              "record_id": 6,
+              "owner": "2",
+              "error": null
+            }
+          ]
+        },
+        {
+          "api_id": "GET /api/memo/{id}",
+          "api_key": "detail",
+          "path": "/api/memo/6",
+          "record_id": 6,
+          "reason": "소유자는 조회하고 다른 계정의 조회는 차단됨",
+          "access_policy": {
+            "owner": "2",
+            "visibility": "private",
+            "allowed_readers": [
+              "2"
+            ]
+          },
+          "verdict": "정상",
+          "evidence": [
+            {
+              "account": "bob",
+              "status": 200,
+              "record_id": 6,
+              "owner": "2",
+              "error": null
+            },
+            {
+              "account": "alice",
+              "status": 403,
+              "record_id": null,
+              "owner": null,
+              "error": null
+            }
+          ]
+        },
+        {
+          "api_id": "GET /api/memo/{id}",
+          "api_key": "detail",
+          "path": "/api/memo/4",
+          "record_id": 4,
+          "reason": "공개·공유 정책에서 alice의 조회를 허용함",
+          "access_policy": {
+            "owner": "2",
+            "visibility": "public",
+            "allowed_readers": [
+              "2"
+            ]
+          },
+          "verdict": "정상",
+          "evidence": [
+            {
+              "account": "bob",
+              "status": 200,
+              "record_id": 4,
+              "owner": "2",
+              "error": null
+            },
+            {
+              "account": "alice",
+              "status": 200,
+              "record_id": 4,
+              "owner": "2",
+              "error": null
+            }
+          ]
+        },
+        {
+          "api_id": "GET /api/memo/{id}",
+          "api_key": "detail",
+          "path": "/api/memo/5",
+          "record_id": 5,
+          "reason": "공개·공유 정책에서 alice의 조회를 허용함",
+          "access_policy": {
+            "owner": "2",
+            "visibility": "shared",
+            "allowed_readers": [
+              "2",
+              "1"
+            ]
+          },
+          "verdict": "정상",
+          "evidence": [
+            {
+              "account": "bob",
+              "status": 200,
+              "record_id": 5,
+              "owner": "2",
+              "error": null
+            },
+            {
+              "account": "alice",
+              "status": 200,
+              "record_id": 5,
+              "owner": "2",
+              "error": null
+            }
+          ]
+        },
+        {
+          "api_id": "GET /api/memo/{id}",
+          "api_key": "unknown-policy",
+          "path": "/api/memo/6",
+          "record_id": 6,
+          "reason": "객체의 소유·공개·공유 정책이 확인되지 않음",
+          "access_policy": null,
+          "verdict": "보류",
+          "evidence": [
+            {
+              "account": "bob",
+              "status": 200,
+              "record_id": 6,
+              "owner": "2",
+              "error": null
+            },
+            {
+              "account": "alice",
+              "status": 403,
+              "record_id": null,
+              "owner": null,
+              "error": null
+            }
+          ]
+        }
+      ],
+      "execution": {
+        "evidence_version": 1,
+        "scanner": "configured",
+        "adapter_version": null,
+        "llm_used": false
+      }
+    }
+  },
+  "gold_comparisons": [
+    {
+      "case_id": "Memos-011",
+      "expected": "BOLA",
+      "actual": "BOLA"
+    },
+    {
+      "case_id": "Memos-009",
+      "expected": "정상",
+      "actual": "정상"
+    },
+    {
+      "case_id": "Memos-007",
+      "expected": "정상",
+      "actual": "정상"
+    },
+    {
+      "case_id": "Memos-008",
+      "expected": "정상",
+      "actual": "정상"
+    }
+  ],
+  "boundary_controls": {
+    "unapproved_status": 400,
+    "viewer_preview_status": 403,
+    "reused_plan_status": 409,
+    "viewer_state_change_status": 403,
+    "denied_additional_gets": 0,
+    "approved_target_gets": 10,
+    "persisted_state": "reviewing"
+  },
+  "browser": {
+    "pages": [
+      "inventory",
+      "traffic",
+      "scan",
+      "analyzers"
+    ],
+    "viewport": [
+      1920,
+      1080
+    ],
+    "javascript_errors": [],
+    "additional_target_gets": 0
+  },
+  "gateway_requests": 55,
+  "gaps": [
+    "issue97 automatic analysis/alert storage excluded",
+    "replay is API-only; operations UI has no replay input form",
+    "LLM is manually called with the same replay result; no operations model endpoint or AI explanation persistence/UI",
+    "scan approval is separate from replay/LLM; actor-to-test-account and object selection are manual",
+    "no automatic anomaly-to-Worker or model-based BOLA verdict",
+    "2-second windows and three controlled normal periods are test settings, not production calibration or performance evidence",
+    "No complete live-model explanation was obtained in this run; check model availability/output budget"
+  ],
+  "cleanup": {
+    "owned_test_resources_removed": true,
+    "original_containers_preserved": true
+  },
+  "llm_explanation_success_verified": false
+}

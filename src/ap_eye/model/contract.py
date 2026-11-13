@@ -5,11 +5,12 @@ pipeline ``anomaly`` dict) and asks a model to explain, in words, why the window
 
 Two rules this module enforces in code, not just by convention:
 
-1. **Data scope.** Only an allowlisted *summary* leaves the machine: the API id, the window
-   length, and, per suspected rule, the numeric observed metrics and their calibrated limits.
-   Raw request/response bodies, auth values, headers and raw object ids are never built into the
-   summary, so they cannot be sent even if a caller passes a richer anomaly dict. Every observed
-   and limit value must be a finite number; anything else is dropped.
+1. **Data scope.** Only an allowlisted *summary* leaves the machine: per suspected rule, the
+   rule name (the reason), its numeric observed metrics and their calibrated limits. The API id,
+   window, actor, raw request/response bodies, auth values, headers and raw object ids are never
+   built into the summary, so they cannot be sent even if a caller passes a richer anomaly dict.
+   Every observed and limit value must be a finite number; anything else is dropped. The result
+   records which scope was used (``transfer_policy``), not a copy of what was sent.
 2. **Explanation is not a verdict.** The result carries an ``explanation`` (the model's words) and
    never a ``verdict`` field. The BOLA verdict (정상 / 보류 / BOLA) is made elsewhere
    (``ap_eye/verdict/read_bola.py``) from request evidence, and callers keep the two in separate
@@ -19,6 +20,7 @@ Two rules this module enforces in code, not just by convention:
 from __future__ import annotations
 
 import re
+from datetime import datetime, timezone
 from math import isfinite
 from typing import Any
 
@@ -35,6 +37,18 @@ _SAFE_NAME = re.compile(r"^[A-Za-z0-9_]{1,64}$")
 
 MEANING = "LLM 보조 설명이며 BOLA 판정이 아님"
 
+#: Fixed error codes (#107 계약 4절). Status says how to treat the result, the code says why.
+#: The same list is documented in ``src/README.md`` for the screen (#99).
+ERROR_CODES = {
+    "unavailable": ("config_invalid", "model_unreachable", "model_timeout", "model_error",
+                    "invalid_model_response"),
+    "error": ("invalid_input", "response_truncated", "empty_response",
+              "backend_error"),
+    "skipped": ("skipped_insufficient_baseline", "skipped_insufficient_data", "skipped_disabled",
+                "skipped_no_alert", "skipped_no_signals"),
+}
+UNKNOWN = "unknown"
+
 
 def _numbers_only(values: Any) -> dict:
     """Keep only finite numeric entries under safe names; drop anything that could smuggle text."""
@@ -45,12 +59,6 @@ def _numbers_only(values: Any) -> dict:
             and isinstance(value, (int, float)) and not isinstance(value, bool) and isfinite(value)}
 
 
-def _route_only(api_id: str) -> str:
-    """Keep only the method + path template; drop any query string or fragment that could carry
-    a real id or token (e.g. ``?token=...``). The analyzer/inventory already templates the path."""
-    return api_id.split("?", 1)[0].split("#", 1)[0].strip()
-
-
 def build_summary(anomaly: dict, *, data_scope: str = "summary") -> dict:
     """Reduce an anomaly result to the allowlisted summary that may be sent to a model.
 
@@ -59,10 +67,8 @@ def build_summary(anomaly: dict, *, data_scope: str = "summary") -> dict:
     """
     if data_scope not in DATA_SCOPES:
         raise ValueError(f"unsupported data scope {data_scope!r}")
-    api_id = anomaly.get("api_id")
-    if not isinstance(api_id, str) or not _route_only(api_id):
-        raise ValueError("anomaly needs a string api_id")
-    api_id = _route_only(api_id)
+    if not isinstance(anomaly, dict):
+        raise ValueError("anomaly must be an object")
     signals = anomaly.get("signals")
     if not isinstance(signals, dict):
         signals = {}
@@ -77,43 +83,171 @@ def build_summary(anomaly: dict, *, data_scope: str = "summary") -> dict:
             "observed": _numbers_only(signal.get("observed")),
             "limits": _numbers_only(signal.get("limits")),
         })
-    window_seconds = anomaly.get("duration_seconds")
-    summary = {"api_id": api_id,
-               "window_seconds": window_seconds if isinstance(window_seconds, int) else None,
-               "anomaly": bool(anomaly.get("alert") or anomaly.get("anomalous")),
-               "suspected_rules": suspected}
-    return summary
+    # 관측값·기준값·사유(발동 규칙)만 보낸다. API 이름·구간·이상 여부 표시는 넣지 않는다.
+    return {"suspected_rules": suspected}
+
+
+#: 지표·규칙의 한글 이름. 운영 화면(`ops/web/operations.js`의 opsMetricNames·opsRuleNames)과 같다.
+#: 소형 모델이 지표 뜻을 짐작하다 틀리지 않게(예: 요청 간격을 "응답 지연"으로) 뜻을 같이 준다 (#142).
+METRIC_NAMES = {
+    "requests": "요청 수", "distinct_ids": "서로 다른 객체 수", "distinct_ratio": "서로 다른 객체 비율",
+    "median_gap_seconds": "요청 사이 간격의 중앙값, 초 단위", "error_ratio": "오류 응답 비율",
+    "fixed_status_401_count": "401 응답 수", "fixed_status_403_count": "403 응답 수",
+    "fixed_status_404_count": "404 응답 수", "fixed_status_5xx_count": "5xx 서버 오류 수",
+    "fixed_missing_object_id_count": "객체 ID 없는 요청 수", "fixed_distinct_status_count": "상태 코드 종류 수",
+    "fixed_request_span_seconds": "첫 요청부터 마지막 요청까지 걸린 시간, 초 단위", "fixed_avg_status": "평균 상태 코드",
+    "fixed_min_status": "최소 상태 코드", "fixed_max_status": "최대 상태 코드",
+}
+RULE_NAMES = {"many_objects": "여러 객체 조회", "burst": "요청 급증", "denials": "거부 응답 증가"}
+#: 기본 규칙(`analyzers/rules.json`)이 뜻하는 상황. 모델이 지표를 거꾸로 해석하지 않게(예: 서로 다른 객체가
+#: 많은 것을 "중복 요청"으로) 규칙의 뜻을 한 줄로 준다. 규칙을 바꾸면 여기도 같이 고친다.
+RULE_MEANINGS = {
+    "many_objects": "한 요청자가 한 구간에서 서로 다른 객체를 평소보다 많이 조회함",
+    "burst": "요청 수가 평소보다 많고 요청 사이 간격이 평소보다 짧음",
+    "denials": "서로 다른 객체를 평소보다 많이 조회하면서 오류 응답 비율도 평소보다 높음",
+}
+#: 0~1 사이 비율 지표. 모델이 0.25를 "0.25%"로 쓰지 않게 퍼센트로 바꿔 준다.
+RATIO_METRICS = {"distinct_ratio", "error_ratio"}
+
+
+def _limit_metric(limit_name: str, observed: dict) -> str | None:
+    """Which observed metric a limit belongs to.
+
+    ``evaluate`` keys limits by the metric itself; hand-made or ``when`` rules use the limit name
+    (``distinct_ids_high``, ``median_gap_low``), so match the name without its ``_high``/``_low``.
+    """
+    if limit_name in observed:
+        return limit_name
+    stem = re.sub(r"_(high|low)$", "", limit_name)
+    matches = [metric for metric in observed if metric == stem or metric.startswith(stem + "_")]
+    return matches[0] if len(matches) == 1 else None
+
+
+def _number(value: float) -> str:
+    """Short number for the prompt. Values below 1 keep two significant digits so 0.04 is not "0".
+
+    Very large or non-finite values are written in short form (``1e+07``, ``inf``) instead of
+    hundreds of digits or an ``OverflowError`` from ``int()`` (#143 리뷰).
+    """
+    if not isfinite(value) or abs(value) >= 1e6:
+        return f"{value:.3g}"
+    rounded = round(value, 1) if abs(value) >= 1 else float(f"{value:.2g}")
+    return str(int(rounded)) if rounded == int(rounded) else f"{rounded:.10g}"
+
+
+def _shown(metric: str, value: float) -> str:
+    """How a value is written for the model: ratios as percent, seconds with the unit."""
+    if metric in RATIO_METRICS:
+        return f"{_number(value * 100)}%"
+    if metric.endswith("_seconds"):
+        return f"{_number(value)}초"
+    return _number(value)
+
+
+def _comparison(observed: float, limit: float) -> str:
+    """Compare in code so the model only has to phrase it; 2B models get ratios wrong (#137)."""
+    if observed == limit:
+        return "관측이 기준과 같음"
+    direction = "높음" if observed > limit else "낮음"
+    if limit == 0:
+        # 기준이 0이면 배율이 없다. 적어 두지 않으면 모델이 "기준의 100배"처럼 지어냈다
+        return f"관측이 기준보다 {direction}, 기준이 0이라 배율 없음"
+    if observed == 0:
+        # 기준의 0배·"1/무한대"는 뜻이 없다. 요청 간격 0초(같은 초에 몰린 요청)에서 0으로 나눴다 (#143 리뷰)
+        return f"관측이 기준보다 {direction}, 관측이 0이라 배율 없음"
+    if limit < 0 or observed < 0:
+        return f"관측이 기준보다 {direction}, 배율 없음"
+    try:
+        ratio = observed / limit
+        inverse = 1 / ratio
+    except (ZeroDivisionError, OverflowError):  # 극단값에서 나눗셈이 넘치거나 0이 됨
+        return f"관측이 기준보다 {direction}, 배율 없음"
+    if not (isfinite(ratio) and isfinite(inverse)):
+        return f"관측이 기준보다 {direction}, 배율 없음"
+    if ratio >= 1:
+        return f"관측이 기준보다 {direction}, 기준의 {_number(ratio)}배"
+    return f"관측이 기준보다 {direction}, 기준의 약 1/{_number(inverse)}"
+
+
+def _describe(item: dict) -> list[str]:
+    lines = []
+    paired = set()
+    for limit_name, limit in item["limits"].items():
+        metric = _limit_metric(limit_name, item["observed"])
+        if metric is None:
+            continue
+        paired.add(metric)
+        observed = item["observed"][metric]
+        lines.append(f"  - {metric}={observed} ({METRIC_NAMES.get(metric, metric)}): 관측 {_shown(metric, observed)},"
+                     f" 기준 {_shown(metric, limit)} → {_comparison(observed, limit)}")
+    for metric, observed in item["observed"].items():
+        if metric not in paired:
+            lines.append(f"  - {metric}={observed} ({METRIC_NAMES.get(metric, metric)}):"
+                         f" 관측 {_shown(metric, observed)}, 기준 없음")
+    return lines or ["  - 관측값과 기준값 없음"]
 
 
 def render_prompt(summary: dict) -> tuple[str, str]:
-    """Turn the allowlisted summary into (system, user) text. Only summary values appear here."""
+    """Turn the allowlisted summary into (system, user) text. Only summary values appear here.
+
+    Comparisons, percents and rule meanings are derived from those same numbers and fixed rule
+    names, so nothing beyond the summary is added.
+    """
     system = (
         "너는 API 트래픽 이상 징후를 한국어로 간단히 설명하는 보조자다. "
-        "주어진 요약 수치(관측값과 기준값)만 근거로 2~4문장으로 왜 의심스러운지 설명한다. "
+        "주어진 요약 수치(관측값과 기준값)만 근거로 왜 의심스러운지 설명한다. "
+        "비교 결과(높음·낮음, 몇 배)와 퍼센트는 이미 계산해 주었으니 그대로 쓰고 직접 다시 계산하지 마라. "
+        "지표와 규칙은 준 뜻대로만 설명한다. "
+        "발동한 규칙마다 한 문장씩 쓰고, 마지막에 종합 한 문장을 쓴다. 그 밖의 문장은 쓰지 마라. "
+        "배율이 없다고 한 지표에는 배율을 말하지 마라. "
+        "번호·제목·마크다운 기호(**, #, `)·목록 기호 없이 평문으로 쓴다. "
+        # 형식 예시 문장은 넣지 않는다. qwen2.5:3b가 예시와 지시문을 그대로 베꼈다 (#142 확인)
         "정상/보류/BOLA 같은 인가 판정을 내리지 말고, 수치에 없는 내용을 지어내지 마라."
     )
-    lines = [f"대상 API: {summary['api_id']}"]
-    if summary.get("window_seconds"):
-        lines.append(f"관측 구간 길이: {summary['window_seconds']}초")
+    lines = []
     if not summary["suspected_rules"]:
         lines.append("발동한 규칙 없음(관측값과 기준값 요약만 제공됨).")
     for item in summary["suspected_rules"]:
-        observed = ", ".join(f"{k}={v}" for k, v in item["observed"].items()) or "없음"
-        limits = ", ".join(f"{k}={v}" for k, v in item["limits"].items()) or "없음"
-        lines.append(f"- 규칙 '{item['rule']}': 관측값({observed}) / 기준값({limits})")
+        rule = item["rule"]
+        label = f"{RULE_NAMES[rule]}({rule})" if rule in RULE_NAMES else rule
+        meaning = f": {RULE_MEANINGS[rule]}" if rule in RULE_MEANINGS else ""
+        lines.append(f"- 규칙 {label}{meaning}")
+        lines.extend(_describe(item))
     lines.append("위 수치가 왜 의심스러운지 설명해줘.")
     return system, "\n".join(lines)
 
 
-def make_result(status: str, *, model: str | None = None, explanation: str | None = None,
-                sent: dict | None = None, error: str | None = None) -> dict:
-    """Build a connector result. ``explanation`` is the model's words, never a verdict."""
+# 줄 머리의 제목(#)·목록 기호(-, *, •)·번호("1. ")만 지운다. "1.0초"처럼 점 뒤에 공백이 없는 숫자는 남긴다.
+_MARKUP_LINE = re.compile(r"^\s*(?:#{1,6}\s+|[-*•]\s+|\d{1,2}\.\s+)")
+
+
+def clean_explanation(text: str) -> str:
+    """Drop markdown marks the screen would show literally (``**``, headings, bullets, numbering, backticks)."""
+    text = text.replace("**", "").replace("__", "").replace("`", "")
+    return "\n".join(_MARKUP_LINE.sub("", line) for line in text.splitlines()).strip()
+
+
+def make_result(status: str, *, analysis_id: str | int | None = None, explanation: str | None = None,
+                error_code: str | None = None, model: str | None = None, model_version: str | None = None,
+                transfer_policy: str | None = None) -> dict:
+    """Build a connector result in the #107 contract shape. ``explanation`` is never a verdict.
+
+    ``suggested_checks`` is always ``[]`` for now: the connector only writes an explanation.
+    """
     if status not in STATUSES:
         raise ValueError(f"unknown status {status!r}")
-    if status != "ok" and not error:
-        raise ValueError(f"{status} result needs an error reason")
-    return {"status": status, "model": model, "explanation": explanation if status == "ok" else None,
-            "sent": sent or {}, "error": error, "meaning": MEANING}
+    if status == "ok":
+        if error_code is not None:
+            raise ValueError("ok result must not carry an error_code")
+    elif error_code not in ERROR_CODES[status]:
+        raise ValueError(f"{status} result needs a fixed error_code, got {error_code!r}")
+    return {"analysis_id": analysis_id, "status": status,
+            "explanation": explanation if status == "ok" else None,
+            "suggested_checks": [], "error_code": error_code,
+            "model": model or UNKNOWN, "model_version": model_version or UNKNOWN,
+            "transfer_policy": transfer_policy,
+            "created_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "meaning": MEANING}
 
 
 def separate_fields(anomaly: dict | None, model_result: dict | None, verdict: dict | None) -> dict:

@@ -11,12 +11,14 @@
 
 | 파일 | 역할 |
 |---|---|
-| `contract.py` | 전송 요약 구성(`build_summary`, 데이터 범위 강제), 프롬프트 렌더(`render_prompt`), 결과 형식(`make_result`), 설명·판정 분리(`separate_fields`). |
+| `contract.py` | 전송 요약 구성(`build_summary`, 데이터 범위 강제), 프롬프트 렌더(`render_prompt`), 설명의 마크다운 제거(`clean_explanation`), 결과 형식(`make_result`), 설명·판정 분리(`separate_fields`). |
 | `connector.py` | 설정 로드·검증(`load_config`), 백엔드 선택(`default_backend`), 이상 징후 분석(`analyze_anomaly`). 예외를 던지지 않고 `unavailable`/`error` 결과로 바꾼다. |
 | `backends/ollama.py` | 로컬 Ollama HTTP API 호출(`OllamaBackend`, stdlib `urllib`). 연결 실패·시간 초과는 `ModelUnavailable`로 올린다. |
 | `config.json` | 백엔드·모델·엔드포인트·타임아웃·전송 범위 설정. |
 
 흐름: **이상 징후 → `build_summary`(범위 강제) → `render_prompt` → 백엔드 `generate` → 결과(`explanation`/`status`)**. 백엔드는 주입 가능해서 테스트는 모델 없이 돈다.
+
+프롬프트는 요약 수치만 쓰되, 관측값과 기준값의 비교(높음·낮음, 몇 배)를 코드가 미리 계산하고 지표의 한글 뜻과 기본 규칙의 뜻을 같이 준다. 비율은 퍼센트로, 초 단위 지표는 "초"를 붙여 주고, 기준값이나 관측값이 0이거나 나눗셈이 넘치는 극단값이면 배율 없이 높음·낮음만 적는다. 소형 모델이 배율을 틀리게 계산하거나(1.0 대 30.0을 "절반") 요청 간격을 "응답 지연"으로 읽었기 때문이다(#142). 형식 예시 문장은 넣지 않는다(qwen2.5:3b가 그대로 베꼈다). 모델 답의 `**`·`#`·`` ` ``·목록 기호·줄 머리 번호는 `clean_explanation`이 지운다. 규칙을 바꾸면 `contract.py`의 `RULE_MEANINGS`도 같이 고친다. 실제 모델 설명은 `../tests/check_explanations.py`로 확인하고, 전후 비교는 [`../../../docs/model-local-setup.md`](../../../docs/model-local-setup.md)의 "설명 보완"에 있다.
 
 ## 왜 로컬 + Ollama (런타임 선택)
 
@@ -53,11 +55,11 @@
 | `error` | 입력 오류·빈 응답·**잘린(중간에 끊긴) 응답**·백엔드 예외 | `null` |
 | `skipped` | 1차 분석이 **자료 부족**(`insufficient_*`)이거나 **이상이 아니라** 설명을 생략함 | `null` |
 
-`status`가 `ok`가 아니어도 예외는 없다. 1차 분석과 능동 검사는 그대로 동작한다. 자료 부족(`skipped`)과 모델 못 씀(`unavailable`)을 **다른 상태로 구분**해, 자료 부족을 이상으로 오해하지 않는다.
+`status`가 `ok`가 아니어도 예외는 없다. 1차 분석과 능동 검사는 그대로 동작한다. 자료 부족(`skipped`)과 모델 못 씀(`unavailable`)을 **다른 상태로 구분**해, 자료 부족을 이상으로 오해하지 않는다. 이유는 문장이 아니라 고정 `error_code`로 남는다. 결과 필드 전체(`analysis_id`·`suggested_checks`·`model_version`·`created_at` 등)와 코드 목록은 [`src/README.md`](../../README.md)의 "모델 연결부"에 있다.
 
 **안전장치 요약**
 - **로컬 전용:** Ollama `endpoint`는 HTTP(S) 루프백 origin(`localhost`/`127.0.0.1`/`[::1]`)만 허용한다. 인증정보·경로 접두사·쿼리·fragment는 받지 않으며, `localhost`는 `127.0.0.1`로 고정한다. 설정 파일을 읽거나 설정을 직접 전달하는 경우와 실제 전송 직전에 같은 주소 검증을 적용한다. 환경·시스템 프록시를 사용하지 않고 HTTP 리다이렉트도 따르지 않는다.
-- **전송 제한:** `api_id`는 메서드+경로만(쿼리스트링 제거), 규칙·지표 이름은 안전한 식별자만, 관측값·기준값은 유한 숫자만 보낸다.
+- **전송 제한:** 모델에는 발동 규칙 이름(의심 사유)과 관측값·기준값만 보낸다. API 이름(`api_id`)·구간 길이·이상 여부 표시·요청자는 보내지 않는다. 규칙·지표 이름은 안전한 식별자만, 관측값·기준값은 유한 숫자만 통과한다. 결과에는 보낸 내용의 사본 대신 적용한 범위(`transfer_policy`)만 남긴다.
 - **잘림 거부:** Ollama 응답이 토큰 한도로 잘리면(`done_reason="length"`) 성공으로 저장하지 않고 `error`로 남긴다.
 - **설정 오류 내성:** 설정 파일이 없거나 항목이 빠져도 터지지 않고 `unavailable`로 내려간다.
 

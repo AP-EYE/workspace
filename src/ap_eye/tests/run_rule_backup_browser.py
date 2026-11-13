@@ -23,6 +23,7 @@ if not database_up():
 case = OpsServerTests('test_pages_and_apis_need_login')
 case.setUp()
 client = case.login('root')
+original_revision = client.get('/api/operations').json()['rules_revision']
 sock = socket.socket()
 sock.bind(('127.0.0.1', 0))
 sock.listen(128)
@@ -131,8 +132,16 @@ try:
         page.screenshot(path=str(Path(__file__).resolve().parents[2] / '.runtime/rule-backup-mobile.png'))
         page.locator('#ops-cancel-backup-load').click()
         page.locator('[data-backup-delete]').click()
-        expect(page.locator('[data-backup-delete]')).to_have_text('삭제 확인')
+        expect(page.locator('#ops-backup-delete-confirm')).to_be_visible()
+        expect(page.locator('#ops-backup-delete-confirm')).to_contain_text(download.suggested_filename)
+        expect(page.locator('#ops-backup-delete-confirm')).to_contain_text('되돌릴 수 없습니다')
+        assert page.evaluate('document.documentElement.scrollWidth <= window.innerWidth + 1'), 'mobile delete warning overflow'
+        page.screenshot(path=str(Path(__file__).resolve().parents[2] / '.runtime/rule-backup-delete-warning.png'))
+        page.locator('#ops-cancel-backup-delete').click()
+        expect(page.locator('#ops-backup-delete-confirm')).to_be_hidden()
+        expect(page.locator('[data-backup-delete]')).to_have_count(1)
         page.locator('[data-backup-delete]').click()
+        page.locator('#ops-confirm-backup-delete').click()
         expect(page.locator('#ops-backups-list')).to_contain_text('백업이 없어요')
         assert not errors, errors
         browser.close()

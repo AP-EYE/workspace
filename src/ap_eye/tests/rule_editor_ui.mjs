@@ -4,11 +4,40 @@ import vm from 'node:vm';
 const code = fs.readFileSync(new URL('../ops/web/operations.js', import.meta.url), 'utf8');
 const safe = (value) => String(value ?? '').replace(/[&<>"']/g, (char) =>
   ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
-const context = vm.createContext({safe, kst: String, card: (_title, html) => html});
+const context = vm.createContext({safe, kst: String, opsTime: () => '방금', card: (_title, html) => html});
 vm.runInContext(code, context);
+
 const initial = {version: 1, window_seconds: 300, min_normal_windows: 8,
   event_variables: {}, derived_metrics: {}, limits: {requests_high: {metric: 'requests', quantile: .95}},
   rules: {old: {enabled: true, alert: false, all: [{metric: 'requests', op: 'gt', limit: 'requests_high'}]}}};
+const builtins = ['requests', 'distinct_ids', 'distinct_ratio', 'median_gap_seconds', 'error_ratio',
+  'fixed_status_401_count', 'fixed_status_403_count', 'fixed_status_404_count', 'fixed_status_5xx_count',
+  'fixed_missing_object_id_count', 'fixed_distinct_status_count', 'fixed_request_span_seconds',
+  'fixed_avg_status', 'fixed_min_status', 'fixed_max_status'];
+assert.deepEqual([...vm.runInContext('Object.keys(opsMetricNames)', context)].sort(), [...builtins].sort());
+assert.deepEqual([...vm.runInContext('Object.keys(opsBuiltinHelp)', context)].sort(), [...builtins].sort());
+for (const name of builtins) {
+  const help = context.opsMetricHelp(initial, name);
+  assert.match(help, /계산|집계/);
+  assert.match(help, /단위/);
+  assert.match(help, /자료 부족/);
+  assert.match(help, /API|요청자/);
+}
+assert.match(context.opsMetricHelp(initial, 'error_ratio'), /403·404.*÷.*요청 수/);
+assert.match(context.opsMetricHelp(initial, 'distinct_ids'), /객체 ID.*식별되지 않으면.*유보/);
+assert.match(context.opsMetricHelp(initial, 'median_gap_seconds'), /요청.*1건.*유보/);
+assert.match(context.opsMetricHelp(initial, 'fixed_missing_object_id_count'), /객체 ID.*없는 요청/);
+const withCustomHelp = JSON.parse(JSON.stringify(initial));
+withCustomHelp.event_variables.missing_ids = {aggregate:'count_if', field:'record_id', compare:'eq', value:null};
+withCustomHelp.derived_metrics.missing_rate = {op:'div', args:[{metric:'missing_ids'}, {metric:'requests'}]};
+assert.match(context.opsMetricHelp(withCustomHelp, 'missing_ids'), /객체 ID가 없는 요청/);
+assert.match(context.opsMetricHelp(withCustomHelp, 'missing_rate'), /missing_ids.*÷.*requests/);
+assert.match(context.opsMetricHelp(withCustomHelp, 'missing_rate'), /0.*유보/);
+withCustomHelp.event_variables.hostile = {aggregate:'count_if', field:'actor', compare:'eq', value:'<img src=x onerror=alert(1)>'};
+assert.doesNotMatch(context.opsMetricHelp(withCustomHelp, 'hostile'), /<img/);
+assert.match(context.opsMetricHelp(withCustomHelp, 'hostile'), /&lt;img/);
+assert.match(context.opsVariableList(initial, true), /data-metric-help="error_ratio"/);
+assert.match(context.opsVariableList(withCustomHelp, true), /data-metric-help="missing_rate"/);
 const added = context.opsRuleEditorAdd(initial, 'new_burst', 'old');
 assert.deepEqual(Object.keys(added.rules), ['old', 'new_burst']);
 assert.notEqual(added.rules.old, added.rules.new_burst);
@@ -60,6 +89,62 @@ assert.doesNotMatch(html, /id="ops-save-rules"[^>]*disabled/);
 assert.match(html, /data-rule-edit="old"/);
 assert.match(html, /요청 수/);
 assert.doesNotMatch(html, /JSON|<textarea name="config"/);
+const importedResult = context.opsResults([{id: 'window-1', at: '2026-11-02T00:00:00Z', username: 'analyst', payload: {
+  origin: 'import_window', source_name: 'actual-api', start: '2026-11-02T00:00:00Z',
+  state: 'open', result: {api_id: 'GET /records/{id}', status: 'ok', alert: true, signals: {}}
+}}], 'analysis', {role: 'viewer'});
+assert.match(importedResult, /수집 반영 시 평가/);
+assert.match(importedResult, /actual-api/);
+const autoResult = context.opsResults([{id: 'window-2', at: '2026-11-02T00:00:00Z', username: 'gateway-worker', payload: {
+  origin: 'auto_window', source_name: 'trusted-gateway', start: '2026-11-02T00:00:00Z',
+  state: 'open', result: {api_id: 'GET /records/{id}', status: 'insufficient_baseline', alert: null}
+}}], 'analysis', {role: 'viewer'});
+assert.match(autoResult, /자동 수집 평가/);
+assert.match(autoResult, /평가 유보/);
+const partiallyKnown = context.opsRuleReplayResult({status:'ok', alert:true, signals:{
+  server_error: {matched:true, observed:{fixed_status_5xx_count:1}, limits:{}},
+  gap_needed: {matched:null, observed:{}, limits:{}}
+}});
+assert.match(partiallyKnown, /server_error<\/strong><span>조건 일치/);
+assert.match(partiallyKnown, /gap_needed<\/strong><span>판정 유보/);
+assert.doesNotMatch(partiallyKnown, /gap_needed<\/strong><span>조건 미일치/);
+const inputStatus = vm.runInContext('opsInputStatus', context);
+const waiting = inputStatus({environment:'test', input:{spec:null, traffic:null}, ingest:{state:'gap', source_name:'trusted-gateway', failed:1}});
+assert.match(waiting, /로그 누락·자동 수집 중단/);
+assert.doesNotMatch(waiting, /자동 수집 중<\/span>/);
+const running = inputStatus({environment:'test', input:{spec:null, traffic:{payload:{source_name:'trusted-gateway', received:2, parsed:2, failed:0, analyzable:2, events_retained:2, last_seen:'2026-11-03T01:00:00Z'}}}, ingest:{state:'running', source_name:'trusted-gateway', received:8, parsed:7, failed:1}});
+assert.match(running, /data-input-count="received">8줄/);
+assert.match(running, /data-input-count="parsed">7건/);
+assert.match(running, /data-input-count="failed">1줄/);
+assert.match(running, /보존된 분석용 입력/);
+assert.match(running, /data-input-count="analyzable">2건/);
+const deferred = context.opsResults([{id: 'window-2', at: '2026-11-02T00:00:00Z', username: 'analyst', payload: {
+  origin: 'import_window', state: 'open', result: {api_id: 'GET /records/{id}', status: 'insufficient_data', alert: null, reason: 'window coverage unconfirmed'}
+}}], 'analysis', {role: 'viewer'});
+assert.match(deferred, /구간 완결성 미확인/);
+assert.doesNotMatch(deferred, /알림 없음/);
+const automatic = context.opsResults([{id: 'window-3', at: '2026-11-02T00:00:00Z', username: 'analyst', payload: {
+  origin: 'auto_window', state: 'open', result: {api_id: 'GET /records/{id}', status: 'insufficient_data', alert: null}
+}}], 'analysis', {role: 'viewer'});
+assert.match(automatic, /자동 수집 평가/);
+assert.doesNotMatch(automatic, /수동 검증/);
+const manual = context.opsResults([{id: 'replay-1', at: '2026-11-02T00:00:00Z', username: 'analyst', payload: {
+  origin: 'manual_replay', state: 'open', result: {api_id: 'GET /records/{id}', status: 'ok', alert: false}
+}}], 'analysis', {role: 'viewer'});
+assert.match(manual, /수동 재생 검증/);
+assert.match(manual, /알림 없음/);
+const unknownOrigin = context.opsResults([{id: 'legacy-1', at: '2026-11-02T00:00:00Z', username: 'analyst', payload: {
+  state: 'open', result: {api_id: 'GET /records/{id}', status: 'ok', alert: false}
+}}], 'analysis', {role: 'viewer'});
+assert.match(unknownOrigin, /출처 미기록/);
+const explained = context.opsResults([{id: 'replay-2', at: '2026-11-02T00:00:00Z', username: 'analyst', payload: {
+  origin: 'manual_replay', state: 'open', result: {api_id: 'GET /records/{id}', status: 'ok', alert: true,
+    signals: {server_error: {matched: true, observed: {fixed_status_5xx_count: 1}, limits: {}}}},
+  rule_info: {server_error: {enabled: true, alert: true, description: '서버 오류 관측', all: [
+    {metric: 'fixed_status_5xx_count', op: 'gte', value: 1}]}}
+}}], 'analysis', {role: 'analyst'}, [], {});
+assert.match(explained, /서버 오류 관측/);
+assert.match(explained, /LLM 상세 분석/);
 const navigation = fs.readFileSync(new URL('../ops/web/index.html', import.meta.url), 'utf8');
 assert.doesNotMatch(navigation, /href="\/analyzers\/backups"/);
 assert.match(fs.readFileSync(new URL('../ops/web/operations.js', import.meta.url), 'utf8'), /backup-shortcut/);
@@ -112,6 +197,7 @@ assert.match(editHtml, /요청 수 \(requests\).*95백분위/);
 assert.doesNotMatch(editHtml, /새 기준 만들기|__new__/);
 assert.match(editHtml, /data-quantile/);
 assert.match(editHtml, /data-add-condition/);
+assert.match(editHtml, /data-metric-help-current/);
 assert.doesNotMatch(editHtml, /전체 조건 결합|name="join"/);
 const orConditions = [
   {metric: 'requests', op: 'gt', source: 'normal', limit: 'requests_high', quantile: 95},
@@ -324,4 +410,112 @@ const row = context.opsResults([{id: 'x', at: '2026-11-01T00:00:00Z', username: 
 }}], 'analysis', {role: 'viewer'});
 assert.match(row, /revision-123/);
 assert.match(row, /digest-abc/);
+const evidenceConfig = {rules: {server_error: {description: '서버 오류 감시', enabled: true, alert: true},
+  skipped: {description: '비활성 규칙', enabled: false, alert: false}}};
+const ruleHistory = [{id: 'older-revision', payload: {config: evidenceConfig}}];
+const evidenceRows = [{id: 'evidence', at: '2026-11-01T00:00:00Z', username: 'u', payload: {
+  origin: 'auto_window', rules_revision: 'older-revision', result: {api_id: 'GET /notes', status: 'ok', alert: true,
+    signals: {server_error: {matched: true, observed: {fixed_status_5xx_count: 2},
+      limits: {fixed_status_5xx_count: 0}}}}}}];
+const evidenceHtml = context.opsResults(evidenceRows, 'analysis', {role: 'viewer'}, ruleHistory);
+assert.match(evidenceHtml, /server_error/);
+assert.match(evidenceHtml, /서버 오류 감시/);
+assert.match(evidenceHtml, /조건 일치/);
+assert.match(evidenceHtml, /5xx 서버 오류 수.*2/);
+assert.doesNotMatch(evidenceHtml, /비활성 규칙|<pre|"signals"|"matched"/);
+const manualUnpinned = context.opsResults([{id: 'preview', at: '2026-11-01T00:00:00Z', username: 'u', payload: {
+  rules_revision: 'older-revision', result: {api_id: 'GET /notes', status: 'ok', alert: true,
+    signals: {server_error: {matched: true, observed: {requests: 1}, limits: {}}}}}}],
+  'analysis', {role: 'viewer'}, ruleHistory);
+assert.match(manualUnpinned, /server_error/);
+assert.doesNotMatch(manualUnpinned, /서버 오류 감시/);
+const disabledSignal = context.opsResults([{id: 'disabled', at: '2026-11-01T00:00:00Z', username: 'u', payload: {
+  rule_info: {skipped: {name: '비활성 규칙', enabled: false, alert: false}},
+  result: {api_id: 'GET /notes', status: 'ok', alert: false,
+    signals: {skipped: {matched: false, observed: {}, limits: {}}}}}}], 'analysis', {role: 'viewer'});
+assert.doesNotMatch(disabledSignal, /비활성 규칙|<code>skipped<\/code>/);
+const pendingHtml = context.opsResults([{id: 'pending', at: '2026-11-01T00:00:00Z', username: 'u', payload: {
+  origin: 'auto_window', rules_revision: 'older-revision', result: {api_id: 'GET /notes', status: 'insufficient_baseline',
+    alert: null, signals: {}}}}], 'analysis', {role: 'viewer'}, ruleHistory);
+assert.match(pendingHtml, /server_error.*서버 오류 감시|서버 오류 감시.*server_error/s);
+assert.match(pendingHtml, /정상 기준 부족|판정 유보/);
+assert.doesNotMatch(pendingHtml, /비활성 규칙|<pre|&quot;status&quot;/);
+const escaped = context.opsResults([{id: 'unsafe', at: '2026-11-01T00:00:00Z', username: 'u', payload: {
+  rule_info: {server_error: {name: '<img src=x onerror=alert(1)>', enabled: true, alert: true}},
+  result: {api_id: 'GET /notes', status: 'ok', alert: true,
+    signals: {server_error: {matched: true, observed: {requests: 1}, limits: {}}}}}}], 'analysis', {role: 'viewer'});
+assert.match(escaped, /&lt;img/);
+assert.doesNotMatch(escaped, /<img|<pre/);
+const quantitative = context.opsResults([{id: 'quantitative', at: '2026-11-01T00:00:00Z', username: 'u', payload: {
+  rule_info: {
+    percent: {name: '오류 응답 감시', enabled: true, alert: true,
+      all: [{metric: 'error_ratio', op: 'gte', value: .2}]},
+    count: {name: '서버 오류 감시', enabled: true, alert: true,
+      all: [{metric: 'fixed_status_5xx_count', op: 'gte', value: 1}]},
+    calibrated: {name: '오류 정상 기준', enabled: true, alert: true,
+      all: [{metric: 'error_ratio', op: 'gt', limit: 'error_ratio_high'}],
+      limit_definitions: {error_ratio_high: {metric: 'error_ratio', quantile: .95}}}},
+  result: {api_id: 'GET /notes', status: 'ok', alert: true, signals: {
+    percent: {matched: true, observed: {error_ratio: .25}, limits: {}},
+    count: {matched: true, observed: {fixed_status_5xx_count: 2}, limits: {}},
+    calibrated: {matched: true, observed: {error_ratio: .25}, limits: {error_ratio: .125}}}}}}],
+  'analysis', {role: 'viewer'});
+assert.match(quantitative, /오류 응답 비율 25% ≥ 고정 기준 20%/);
+assert.match(quantitative, /5xx 서버 오류 수 2건 ≥ 고정 기준 1건/);
+assert.match(quantitative, /오류 응답 비율 25% &gt; 정상 기준 12\.5% \(95백분위\)/);
+assert.doesNotMatch(quantitative, /오류 응답 비율 0\.25|&quot;signals&quot;|<pre/);
+const undefinedPercent = context.opsResults([{id: 'undefined-percent', at: '2026-11-01T00:00:00Z', username: 'u', payload: {
+  rule_info: {percent: {name: '오류 응답 감시', enabled: true, alert: true,
+    all: [{metric: 'error_ratio', op: 'gte', value: .2}]}},
+  result: {api_id: 'GET /notes', status: 'insufficient_data', alert: null,
+    signals: {percent: {matched: null, observed: {}, limits: {}}}}}}], 'analysis', {role: 'viewer'});
+assert.match(undefinedPercent, /판정 유보/);
+assert.match(undefinedPercent, /오류 응답 비율.*관측값 없음.*고정 기준 20%/);
+assert.doesNotMatch(undefinedPercent, /오류 응답 비율 0%|오류 응답 비율.*≥.*고정 기준/);
+const pendingCalibrated = context.opsResults([{id: 'pending-calibrated', at: '2026-11-01T00:00:00Z', username: 'u', payload: {
+  rule_info: {ratio: {name: '비율 감시', enabled: true, alert: true,
+    all: [{metric: 'error_ratio', op: 'gt', limit: 'error_ratio_high'}],
+    limit_definitions: {error_ratio_high: {metric: 'error_ratio', quantile: .95}}}},
+  result: {api_id: 'GET /notes', status: 'insufficient_baseline', alert: null, signals: {}}}}],
+  'analysis', {role: 'viewer'});
+assert.match(pendingCalibrated, /오류 응답 비율.*관측값 없음.*정상 기준 미산출.*95백분위/);
+assert.doesNotMatch(pendingCalibrated, /정상 기준 0%|정상 기준 95%|<pre/);
+const oldSnapshotWithRules = context.opsResults([{id: 'old-snapshot', at: '2026-11-01T00:00:00Z', username: 'u', payload: {
+  origin: 'auto_window', rules_revision: 'old-with-rules',
+  rule_info: {ratio: {name: '당시 이름', enabled: true, alert: true}},
+  result: {api_id: 'GET /notes', status: 'ok', alert: true,
+    signals: {ratio: {matched: true, observed: {error_ratio: .125}, limits: {}}}}}}],
+  'analysis', {role: 'viewer'}, [{id: 'old-with-rules', payload: {config: {
+    limits: {}, rules: {ratio: {description: '현재 이름 아님', enabled: true, alert: true,
+      all: [{metric: 'error_ratio', op: 'gte', value: .1}]}}}}}]);
+assert.match(oldSnapshotWithRules, /당시 이름.*오류 응답 비율 12\.5% ≥ 고정 기준 10%/s);
+assert.doesNotMatch(oldSnapshotWithRules, /현재 이름 아님/);
+const oldPercent = context.opsResults([{id: 'old-percent', at: '2026-11-01T00:00:00Z', username: 'u', payload: {
+  origin: 'auto_window', rules_revision: 'percent-revision',
+  result: {api_id: 'GET /notes', status: 'ok', alert: true,
+    signals: {ratio: {matched: true, observed: {distinct_ratio: .375}, limits: {distinct_ratio: .25}}}}}}],
+  'analysis', {role: 'viewer'}, [{id: 'percent-revision', payload: {config: {
+    limits: {distinct_ratio_high: {metric: 'distinct_ratio', quantile: .95}},
+    rules: {ratio: {description: '객체 비율 감시', enabled: true, alert: true,
+      all: [{metric: 'distinct_ratio', op: 'gt', limit: 'distinct_ratio_high'}]}}}}}]);
+assert.match(oldPercent, /객체 비율 감시/);
+assert.match(oldPercent, /서로 다른 객체 비율 37\.5% &gt; 정상 기준 25% \(95백분위\)/);
+const whenPercent = context.opsResults([{id: 'when-percent', at: '2026-11-01T00:00:00Z', username: 'u', payload: {
+  rule_info: {ratio: {name: '오류율 확인', enabled: true, alert: true,
+    when: {op: 'gte', args: [{metric: 'error_ratio'}, {const: .1}]}, limit_definitions: {}}},
+  result: {api_id: 'GET /notes', status: 'ok', alert: true,
+    signals: {ratio: {matched: true, observed: {error_ratio: .125}, limits: {}}}}}}],
+  'analysis', {role: 'viewer'});
+assert.match(whenPercent, /오류 응답 비율 12\.5% ≥ 고정 기준 10%/);
+const joinedPercent = context.opsResults([{id: 'joined-percent', at: '2026-11-01T00:00:00Z', username: 'u', payload: {
+  rule_info: {mix: {name: '복합 규칙', enabled: true, alert: true,
+    when: {op: 'or', args: [
+      {op: 'gte', args: [{metric: 'requests'}, {const: 10}]},
+      {op: 'gt', args: [{metric: 'error_ratio'}, {limit: 'error_ratio_high'}]}]},
+    limit_definitions: {error_ratio_high: {metric: 'error_ratio', quantile: .9}}}},
+  result: {api_id: 'GET /notes', status: 'ok', alert: true,
+    signals: {mix: {matched: true, observed: {requests: 12, error_ratio: .3},
+      limits: {error_ratio_high: .2}}}}}}], 'analysis', {role: 'viewer'});
+assert.match(joinedPercent, /요청 수 12건 ≥ 고정 기준 10건/);
+assert.match(joinedPercent, /오류 응답 비율 30% &gt; 정상 기준 20% \(90백분위\)/);
 assert.doesNotMatch(context.opsReplayForm({role: 'viewer'}, {groups: [], rules: initial}, false), /ops-add-rule/);

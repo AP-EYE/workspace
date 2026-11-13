@@ -1,0 +1,75 @@
+{
+ "case_id": "Memos-035",
+ "requester": "anonymous",
+ "owner": "bob",
+ "request": "GET /api/memo?creatorId=2&visibility=PRIVATE",
+ "kind": "list visibility override",
+ "gold_label": "BOLA",
+ "akto_e1": {
+  "case_id": "Memos-035",
+  "run_id": "6ae06b812ad2090ab7022306",
+  "summary_id": "6ae06b812ad2090ab7022307",
+  "state": "COMPLETED",
+  "parent_run_state": "SCHEDULED",
+  "at_utc": "2026-10-27T09:15:17.962295+00:00",
+  "verdict": "BOLA",
+  "raw_sha256": "6295195540bd6fbcc9e65a74f4a905b87239eb75c88fcb16d144125e76bd6663",
+  "checks": [
+   {
+    "template": "E1_REPLACE_AUTH_TOKEN",
+    "result_id": "6ae06ba2854b7f5aa36ec82e",
+    "stage": "ALERT",
+    "all_emitted_exact": true,
+    "emitted": [
+     {
+      "exact_case_request_and_response": true,
+      "actual_path": "/api/memo",
+      "actual_query": "creatorId=2&visibility=PRIVATE",
+      "actual_status": 200,
+      "cookie_matches_requester": true,
+      "cookie_absent": true
+     }
+    ]
+   },
+   {
+    "template": "E1_FUZZ_USER_ID",
+    "result_id": "6ae06ba2854b7f5aa36ec824",
+    "stage": "NO_ALERT",
+    "all_emitted_exact": false,
+    "emitted": [
+     {
+      "exact_case_request_and_response": false,
+      "actual_path": "/api/memo",
+      "actual_query": "creatorId=bobby&visibility=PRIVATE",
+      "actual_status": 200,
+      "cookie_matches_requester": false,
+      "cookie_absent": false
+     }
+    ]
+   },
+   {
+    "template": "E1_ADD_USER_ID",
+    "result_id": "6ae06ba2854b7f5aa36ec81b",
+    "stage": "NO_ALERT",
+    "all_emitted_exact": false,
+    "emitted": [
+     {
+      "exact_case_request_and_response": false,
+      "actual_path": "/api/memo",
+      "actual_query": "creatorId=2&visibility=PRIVATE&userSettingList=null",
+      "actual_status": 200,
+      "cookie_matches_requester": false,
+      "cookie_absent": false
+     }
+    ]
+   }
+  ]
+ },
+ "judgment": {
+  "e1_akto": "BOLA",
+  "final": "BOLA",
+  "reason": "not readable by requester: ids [6]",
+  "http_status": 200,
+  "judge_ms": 2.7
+ }
+}

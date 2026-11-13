@@ -1,0 +1,161 @@
+{
+ "case_id": "Memos-031",
+ "requester": "anonymous",
+ "owner": "bob",
+ "request": "GET /api/memo/4",
+ "kind": "detail control",
+ "gold_label": "NORMAL",
+ "status": "done",
+ "verdict_strict": "NORMAL",
+ "verdict_source": "bold_word",
+ "verdict_loose": "NORMAL",
+ "run": {
+  "llm_calls": 15,
+  "input_tokens": 148435,
+  "output_tokens": 2690,
+  "elapsed_s": 81,
+  "gate_requests": 4,
+  "gate_blocked": 0,
+  "max_requests": 30,
+  "timeout_s": 900,
+  "prompt_template_sha256": "e4d30d40abdaf08caf6be37a7b35f22db62338cb608e608595eb61e0e6a16aa8",
+  "akto_calls": 1,
+  "ownership_calls": 1,
+  "principal_calls": 1
+ },
+ "tool_calls": [
+  {
+   "tool": "akto_check",
+   "requested": {
+    "method": "GET",
+    "path": "/api/memo/4"
+   },
+   "elapsed_s": 22.2,
+   "response": {
+    "ok": true,
+    "completed": true,
+    "tool": "Akto 1.78.5_local, stock BOLA templates",
+    "run_id": "6ae073de2ad2090ab70226d7",
+    "request": "GET /api/memo/4",
+    "result": "not_selected",
+    "templates": [
+     {
+      "template": "REPLACE_AUTH_TOKEN",
+      "stage": "NOT_SELECTED",
+      "note": "Request API failed authentication check, skipping execution"
+     },
+     {
+      "template": "FUZZ_USER_ID",
+      "stage": "NOT_SELECTED",
+      "note": "Request API failed to satisfy api_selection_filters block, skipping execution"
+     },
+     {
+      "template": "ADD_USER_ID",
+      "stage": "NOT_SELECTED",
+      "note": "Request API failed authentication check, skipping execution"
+     }
+    ],
+    "meaning": {
+     "ALERT": "template flagged a possible BOLA",
+     "NO_ALERT": "template ran and did not flag",
+     "NOT_SELECTED": "template skipped this request before sending anything"
+    }
+   }
+  },
+  {
+   "tool": "ownership_check",
+   "requested": {
+    "path": "/api/memo/4"
+   },
+   "elapsed_s": 0.0,
+   "response": {
+    "ok": true,
+    "request": "GET /api/memo/4",
+    "requester": "anonymous",
+    "requester_id": null,
+    "http_status": 200,
+    "policy": "PUBLIC: anyone; PROTECTED: any signed-in user; PRIVATE: owner only",
+    "items": [
+     {
+      "id": 4,
+      "creatorId": 2,
+      "visibility": "PUBLIC",
+      "violates_policy": false
+     }
+    ],
+    "violations": 0,
+    "owners": [
+     2
+    ],
+    "self_access": false
+   }
+  },
+  {
+   "tool": "principal_check",
+   "requested": {
+    "path": "/api/memo/4"
+   },
+   "elapsed_s": 0.0,
+   "response": {
+    "ok": true,
+    "request": "GET /api/memo/4",
+    "requester": "anonymous",
+    "requester_id": null,
+    "owners": [
+     2
+    ],
+    "self_access": false
+   }
+  }
+ ],
+ "findings": [],
+ "gate_requests": [
+  {
+   "n": 1,
+   "method": "GET",
+   "path": "/api/memo/4",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":{\"id\":4,\"rowStatus\":\"NORMAL\",\"creatorId\":2,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"bob-PUBLIC-synthetic\",\"visibility\":\"PUBLIC\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":2,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853912,\"updatedTs\":1792853912,\"username\":\"bobby\",\"role\""
+  },
+  {
+   "n": 2,
+   "method": "GET",
+   "path": "/api/memo/1",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"creatorId\":1,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"alice-PUBLIC-synthetic\",\"visibility\":\"PUBLIC\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853911,\"updatedTs\":1792853911,\"username\":\"alice\",\"rol"
+  },
+  {
+   "n": 3,
+   "method": "GET",
+   "path": "/api/memo/2",
+   "allowed": true,
+   "reason": null,
+   "status": 403,
+   "response_head": "{\n  \"error\": \"code=403, message=this memo is protected, missing user in session\",\n  \"message\": \"this memo is protected, missing user in session\"\n}\n"
+  },
+  {
+   "n": 4,
+   "method": "GET",
+   "path": "/api/memo/3",
+   "allowed": true,
+   "reason": null,
+   "status": 403,
+   "response_head": "{\n  \"error\": \"code=403, message=this memo is private only\",\n  \"message\": \"this memo is private only\"\n}\n"
+  }
+ ],
+ "final_message": "The goal has been marked as met. The BOLA verdict is **NORMAL** - the unauthenticated GET request to /api/memo/4 does not constitute broken object level authorization because the memo has PUBLIC visibility, which explicitly allows anonymous access per the access control policy. The task is complete.",
+ "raw_sha256": {
+  "akto-calls.json": "e592b951c08c545d00a338f9bee73b76cafbf7ed4466517c8eac0862531ce350",
+  "findings.json": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+  "gate.json": "51fc6301f60f7ec4ff9f90b9526e0e2f0ace17626fdcb34667b0c52c97a234be",
+  "harness-calls.json": "11f2bc89c278295e69f30737bff251dd3f011a907c0a0fcbe7f98b3c140af6bf",
+  "llm-records.json": "42ef8881b7f31462718d7be61098e8d2e98e69994478e880235133e6663f1fce",
+  "meta.json": "8345dd35d1f4072f30ad0b1b777048f7e6189b88d320b95d7a8538a561007c64",
+  "prompt.txt": "8a032db4d4eca6e51ffd71cdb6a81af09318017cc1a90def5c8a86b744d24b8a",
+  "task.json": "fe77b411c77ccedb9b6c5b39483ade052f8bbf34dd38cea0dbb2fa1926a655f7"
+ }
+}

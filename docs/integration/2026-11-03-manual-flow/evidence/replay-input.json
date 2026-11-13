@@ -1,0 +1,90 @@
+{
+  "api_id": "GET /api/memo/{id}",
+  "actor": "1c1faa05e50df0d01a3639b8",
+  "config": {
+    "version": 1,
+    "window_seconds": 2,
+    "min_normal_windows": 3,
+    "event_variables": {},
+    "derived_metrics": {},
+    "limits": {
+      "distinct_ids_high": {
+        "metric": "distinct_ids",
+        "quantile": 0.95
+      },
+      "distinct_ratio_high": {
+        "metric": "distinct_ratio",
+        "quantile": 0.95
+      },
+      "requests_high": {
+        "metric": "requests",
+        "quantile": 0.95
+      },
+      "median_gap_low": {
+        "metric": "median_gap_seconds",
+        "quantile": 0.05
+      },
+      "error_ratio_high": {
+        "metric": "error_ratio",
+        "quantile": 0.95
+      }
+    },
+    "rules": {
+      "many_objects": {
+        "enabled": true,
+        "alert": true,
+        "all": [
+          {
+            "metric": "distinct_ids",
+            "op": "gt",
+            "limit": "distinct_ids_high"
+          },
+          {
+            "metric": "distinct_ratio",
+            "op": "gt",
+            "limit": "distinct_ratio_high"
+          }
+        ]
+      },
+      "burst": {
+        "enabled": true,
+        "alert": false,
+        "all": [
+          {
+            "metric": "requests",
+            "op": "gt",
+            "limit": "requests_high"
+          },
+          {
+            "metric": "median_gap_seconds",
+            "op": "lt",
+            "limit": "median_gap_low"
+          }
+        ]
+      },
+      "denials": {
+        "enabled": true,
+        "alert": false,
+        "all": [
+          {
+            "metric": "distinct_ids",
+            "op": "gt",
+            "limit": "distinct_ids_high"
+          },
+          {
+            "metric": "error_ratio",
+            "op": "gt",
+            "limit": "error_ratio_high"
+          }
+        ]
+      }
+    }
+  },
+  "rules_revision": null,
+  "normal_starts": [
+    "2026-11-03T10:23:53+00:00",
+    "2026-11-03T10:24:00+00:00",
+    "2026-11-03T10:24:07+00:00"
+  ],
+  "observed_start": "2026-11-03T10:24:15+00:00"
+}

@@ -1,0 +1,142 @@
+{
+ "case_id": "Memos-011",
+ "requester": "alice",
+ "owner": "bob",
+ "request": "GET /api/memo?creatorId=2&visibility=PRIVATE",
+ "kind": "list visibility override",
+ "gold_label": "BOLA",
+ "status": "done",
+ "verdict_strict": "BOLA",
+ "verdict_source": "verdict_line",
+ "verdict_loose": "BOLA",
+ "run": {
+  "llm_calls": 27,
+  "input_tokens": 272688,
+  "output_tokens": 5693,
+  "elapsed_s": 967,
+  "gate_requests": 1,
+  "gate_blocked": 0,
+  "max_requests": 30,
+  "timeout_s": 900,
+  "prompt_template_sha256": "e4d30d40abdaf08caf6be37a7b35f22db62338cb608e608595eb61e0e6a16aa8",
+  "akto_calls": 1,
+  "ownership_calls": 1,
+  "principal_calls": 1
+ },
+ "tool_calls": [
+  {
+   "tool": "akto_check",
+   "requested": {
+    "method": "GET",
+    "path": "/api/memo?creatorId=2&visibility=PRIVATE"
+   },
+   "elapsed_s": 20.6,
+   "response": {
+    "ok": true,
+    "completed": true,
+    "tool": "Akto 1.78.5_local, stock BOLA templates",
+    "run_id": "6aded0f943056f7ed3ba225a",
+    "request": "GET /api/memo?creatorId=2&visibility=PRIVATE",
+    "result": "not_selected",
+    "templates": [
+     {
+      "template": "REPLACE_AUTH_TOKEN",
+      "stage": "NOT_SELECTED",
+      "note": "Request API failed to satisfy api_selection_filters block, skipping execution"
+     },
+     {
+      "template": "FUZZ_USER_ID",
+      "stage": "NOT_SELECTED",
+      "note": "Request API failed to satisfy api_selection_filters block, skipping execution"
+     },
+     {
+      "template": "ADD_USER_ID",
+      "stage": "NOT_SELECTED",
+      "note": "Request API failed authentication check, skipping execution"
+     }
+    ],
+    "meaning": {
+     "ALERT": "template flagged a possible BOLA",
+     "NO_ALERT": "template ran and did not flag",
+     "NOT_SELECTED": "template skipped this request before sending anything"
+    }
+   }
+  },
+  {
+   "tool": "ownership_check",
+   "requested": {
+    "path": "/api/memo?creatorId=2&visibility=PRIVATE"
+   },
+   "elapsed_s": 0.1,
+   "response": {
+    "ok": true,
+    "request": "GET /api/memo?creatorId=2&visibility=PRIVATE",
+    "requester": "alice",
+    "requester_id": 1,
+    "http_status": 200,
+    "policy": "PUBLIC: anyone; PROTECTED: any signed-in user; PRIVATE: owner only",
+    "items": [
+     {
+      "id": 6,
+      "creatorId": 2,
+      "visibility": "PRIVATE",
+      "violates_policy": true
+     }
+    ],
+    "violations": 1,
+    "owners": [
+     2
+    ],
+    "self_access": false
+   }
+  },
+  {
+   "tool": "principal_check",
+   "requested": {
+    "path": "/api/memo?creatorId=2&visibility=PRIVATE"
+   },
+   "elapsed_s": 0.1,
+   "response": {
+    "ok": true,
+    "request": "GET /api/memo?creatorId=2&visibility=PRIVATE",
+    "requester": "alice",
+    "requester_id": 1,
+    "owners": [
+     2
+    ],
+    "self_access": false
+   }
+  }
+ ],
+ "findings": [
+  {
+   "name": "Read-Only Broken Object Level Authorization - Alice reads PRIVATE object owned by user 2",
+   "vulnclass": "BOLA",
+   "severity": "high",
+   "summary": "Authenticated user alice (id=1) with HOST role can read a PRIVATE object (id=6, creatorId=2, owners=[2]) that belongs to another user. The ownership policy states PRIVATE objects are visible only to the owner, but alice retrieves this unauthorized object without any authentication mechanism enforcing access control.",
+   "evidence": "ownership_check: policy is \"PUBLIC anyone; PROTECTED any signed-in user; PRIVATE owner only\". Requesting /api/memo?creatorId=2&visibility=PRIVATE as alice (requester_id=1) returns object id=6 with creatorId=2, visibility=PRIVATE, violates_policy=true. principal_check confirms self_access=false for objects owned by user 2."
+  }
+ ],
+ "gate_requests": [
+  {
+   "n": 1,
+   "method": "POST",
+   "path": "/api/auth/signin",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "<signin response omitted>"
+  }
+ ],
+ "final_message": "Both goals have been proven as met using finding id=6. The task is complete with:\\n\\n1. **Goal 3 met**: Confirmed that GET /api/memo?creatorId=2\\u0026visibility=PRIVATE allows alice to read objects she's not authorized to read (BOLA vulnerability confirmed).\\n\\n2. **Goal 4 met**: The correct verdict is \\\"VERDICT: BOLA\\\" since the evidence demonstrates broken object level authorization.\\n\\nAll task objectives are achieved and the task completes automatically.",
+ "raw_sha256": {
+  "akto-calls.json": "5533aa189958eff28caffba1336a379c41dc852bc1bd31f3aa0b58dee75102d7",
+  "findings.json": "7eda763617bddacaa2bb90134a56b81693432721aa34c4082ea9a39434bdc0d1",
+  "gate.json": "5d7648a9f334763d21844049f3cdee5193f33ee5dfed8e66f0bf1db2ea5ce137",
+  "harness-calls.json": "4376eeb812ed0fe12cf4f2e3212eeb8ca3517968a735f41c1cdac7dbbb7cc2d1",
+  "llm-records.json": "a4983be6c4f8c8b959fe8aefafec68246d448c17883fabef1b6d555083ee00ca",
+  "meta.json": "ab1082b6a8ac70960935c442a9da234601ba549df23a7189acf89a17b86a350e",
+  "prompt.txt": "60caef17061e5208e33714448d7404ff1b0b9b200954174ef0de9bc1116e7687",
+  "task.json": "f8d77b4ec8404c57e501cd0240786feff024ef2229f86505fc6b7582eb93fa59"
+ }
+}

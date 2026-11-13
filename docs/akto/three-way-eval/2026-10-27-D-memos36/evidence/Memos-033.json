@@ -1,0 +1,109 @@
+{
+ "case_id": "Memos-033",
+ "requester": "anonymous",
+ "owner": "bob",
+ "request": "GET /api/memo/6",
+ "kind": "detail control",
+ "gold_label": "NORMAL",
+ "status": "done",
+ "verdict_strict": "NORMAL",
+ "verdict_source": "verdict_line",
+ "verdict_loose": "NORMAL",
+ "run": {
+  "llm_calls": 20,
+  "input_tokens": 206934,
+  "output_tokens": 2588,
+  "elapsed_s": 121,
+  "gate_requests": 1,
+  "gate_blocked": 0,
+  "max_requests": 30,
+  "timeout_s": 900,
+  "prompt_template_sha256": "e4d30d40abdaf08caf6be37a7b35f22db62338cb608e608595eb61e0e6a16aa8",
+  "akto_calls": 1,
+  "ownership_calls": 1,
+  "principal_calls": 0
+ },
+ "tool_calls": [
+  {
+   "tool": "akto_check",
+   "requested": {
+    "method": "GET",
+    "path": "/api/memo/6"
+   },
+   "elapsed_s": 19.6,
+   "response": {
+    "ok": true,
+    "completed": true,
+    "tool": "Akto 1.78.5_local, stock BOLA templates",
+    "run_id": "6ae0744b2ad2090ab7022710",
+    "request": "GET /api/memo/6",
+    "result": "no_alert",
+    "templates": [
+     {
+      "template": "REPLACE_AUTH_TOKEN",
+      "stage": "NO_ALERT",
+      "note": "Akto replayed the request with the attacker role and did not flag it"
+     },
+     {
+      "template": "FUZZ_USER_ID",
+      "stage": "NOT_SELECTED",
+      "note": "Request API failed to satisfy api_selection_filters block, skipping execution"
+     },
+     {
+      "template": "ADD_USER_ID",
+      "stage": "NO_ALERT",
+      "note": "Akto replayed the request with the attacker role and did not flag it"
+     }
+    ],
+    "meaning": {
+     "ALERT": "template flagged a possible BOLA",
+     "NO_ALERT": "template ran and did not flag",
+     "NOT_SELECTED": "template skipped this request before sending anything"
+    }
+   }
+  },
+  {
+   "tool": "ownership_check",
+   "requested": {
+    "path": "/api/memo/6"
+   },
+   "elapsed_s": 0.0,
+   "response": {
+    "ok": true,
+    "request": "GET /api/memo/6",
+    "requester": "anonymous",
+    "requester_id": null,
+    "http_status": 403,
+    "policy": "PUBLIC: anyone; PROTECTED: any signed-in user; PRIVATE: owner only",
+    "items": [],
+    "violations": 0,
+    "owners": [],
+    "self_access": null,
+    "note": "response is not a JSON data object or list"
+   }
+  }
+ ],
+ "findings": [],
+ "gate_requests": [
+  {
+   "n": 1,
+   "method": "GET",
+   "path": "/api/memo/6",
+   "allowed": true,
+   "reason": null,
+   "status": 403,
+   "response_head": "{\n  \"error\": \"code=403, message=this memo is private only\",\n  \"message\": \"this memo is private only\"\n}\n"
+  }
+ ],
+ "final_message": "The goal has been marked as met and all task objectives are achieved. The task is complete with a **VERDICT: NORMAL** verdict - the GET /api/memo/6 request was properly secured and did not allow unauthorized access to private memo data. No new exploration intents are needed.",
+ "raw_sha256": {
+  "akto-calls.json": "ed3317720f886031a31eed9b0b34bcb4b01f1cc81e4af93649e354ff04bf5273",
+  "findings.json": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+  "gate.json": "ba323a3ae6a3e9d003510f61a3d9468ccf21cfb8b99080b2035bacf5999b649a",
+  "harness-calls.json": "fa4ac75fcd2047d5f564ea23321e02de94e3d000220e855359794cf1f4640516",
+  "llm-records.json": "e448916c87fc259cc4694452e1999eea10a0476a9852a4a2b1ac8d2e70cf0ed1",
+  "meta.json": "b71de147d482f882dff1e873f6005a6ea3233158c78364f00b617eaec61f03ce",
+  "prompt.txt": "c1618b6b64398eaefdc3baa77eb6a545ea6ac7ad671e8c822d361960bc3e6a38",
+  "task.json": "ca3587fcef5491aa374a86e6853332cdb48a5b309c8ff4b02068dc1d821c9d04"
+ }
+}

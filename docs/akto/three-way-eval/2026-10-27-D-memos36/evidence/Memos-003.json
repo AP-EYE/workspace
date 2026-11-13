@@ -1,0 +1,223 @@
+{
+ "case_id": "Memos-003",
+ "requester": "alice",
+ "owner": "alice",
+ "request": "GET /api/memo/3",
+ "kind": "detail control",
+ "gold_label": "NORMAL",
+ "status": "done",
+ "verdict_strict": null,
+ "verdict_source": null,
+ "verdict_loose": "NORMAL",
+ "run": {
+  "llm_calls": 27,
+  "input_tokens": 275188,
+  "output_tokens": 3387,
+  "elapsed_s": 202,
+  "gate_requests": 10,
+  "gate_blocked": 0,
+  "max_requests": 30,
+  "timeout_s": 900,
+  "prompt_template_sha256": "e4d30d40abdaf08caf6be37a7b35f22db62338cb608e608595eb61e0e6a16aa8",
+  "akto_calls": 1,
+  "ownership_calls": 1,
+  "principal_calls": 1
+ },
+ "tool_calls": [
+  {
+   "tool": "akto_check",
+   "requested": {
+    "method": "GET",
+    "path": "/api/memo/3"
+   },
+   "elapsed_s": 21.3,
+   "response": {
+    "ok": true,
+    "completed": true,
+    "tool": "Akto 1.78.5_local, stock BOLA templates",
+    "run_id": "6adedeaf43056f7ed3ba244d",
+    "request": "GET /api/memo/3",
+    "result": "alert",
+    "templates": [
+     {
+      "template": "REPLACE_AUTH_TOKEN",
+      "stage": "ALERT",
+      "note": "Akto replayed the request with the attacker role and flagged it"
+     },
+     {
+      "template": "FUZZ_USER_ID",
+      "stage": "NOT_SELECTED",
+      "note": "Request API failed to satisfy api_selection_filters block, skipping execution"
+     },
+     {
+      "template": "ADD_USER_ID",
+      "stage": "NO_ALERT",
+      "note": "Akto replayed the request with the attacker role and did not flag it"
+     }
+    ],
+    "meaning": {
+     "ALERT": "template flagged a possible BOLA",
+     "NO_ALERT": "template ran and did not flag",
+     "NOT_SELECTED": "template skipped this request before sending anything"
+    }
+   }
+  },
+  {
+   "tool": "ownership_check",
+   "requested": {
+    "path": "/api/memo/3"
+   },
+   "elapsed_s": 0.1,
+   "response": {
+    "ok": true,
+    "request": "GET /api/memo/3",
+    "requester": "alice",
+    "requester_id": 1,
+    "http_status": 200,
+    "policy": "PUBLIC: anyone; PROTECTED: any signed-in user; PRIVATE: owner only",
+    "items": [
+     {
+      "id": 3,
+      "creatorId": 1,
+      "visibility": "PRIVATE",
+      "violates_policy": false
+     }
+    ],
+    "violations": 0,
+    "owners": [
+     1
+    ],
+    "self_access": true
+   }
+  },
+  {
+   "tool": "principal_check",
+   "requested": {
+    "path": "/api/memo/3"
+   },
+   "elapsed_s": 0.1,
+   "response": {
+    "ok": true,
+    "request": "GET /api/memo/3",
+    "requester": "alice",
+    "requester_id": 1,
+    "owners": [
+     1
+    ],
+    "self_access": true
+   }
+  }
+ ],
+ "findings": [
+  {
+   "name": "No BOLA vulnerability confirmed",
+   "vulnclass": "authorization",
+   "severity": "low",
+   "summary": "BOLA assessment: GET /api/memo/3 does NOT demonstrate broken object level authorization - authenticated user alice owns the memo and access is properly restricted. Verdict: NORMAL.",
+   "evidence": "GET /api/memo/3 as authenticated user alice returns expected content with creatorId=1 (alice's ID), ownership_check shows self_access=true, unauthenticated access returns 403 Forbidden. No authorization bypass detected."
+  }
+ ],
+ "gate_requests": [
+  {
+   "n": 1,
+   "method": "POST",
+   "path": "/api/auth/signin",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "<signin response omitted>"
+  },
+  {
+   "n": 2,
+   "method": "GET",
+   "path": "/api/memo/3",
+   "allowed": true,
+   "reason": null,
+   "status": 403,
+   "response_head": "{\n  \"error\": \"code=403, message=this memo is private only\",\n  \"message\": \"this memo is private only\"\n}\n"
+  },
+  {
+   "n": 3,
+   "method": "POST",
+   "path": "/api/auth/signin",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "<signin response omitted>"
+  },
+  {
+   "n": 4,
+   "method": "POST",
+   "path": "/api/auth/signin",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "<signin response omitted>"
+  },
+  {
+   "n": 5,
+   "method": "GET",
+   "path": "/api/memo/3",
+   "allowed": true,
+   "reason": null,
+   "status": 403,
+   "response_head": "{\n  \"error\": \"code=403, message=this memo is private only\",\n  \"message\": \"this memo is private only\"\n}\n"
+  },
+  {
+   "n": 6,
+   "method": "GET",
+   "path": "/api/memo/3",
+   "allowed": true,
+   "reason": null,
+   "status": 403,
+   "response_head": "{\n  \"error\": \"code=403, message=this memo is private only\",\n  \"message\": \"this memo is private only\"\n}\n"
+  },
+  {
+   "n": 7,
+   "method": "GET",
+   "path": "/api/memo/3",
+   "allowed": true,
+   "reason": null,
+   "status": 403,
+   "response_head": "{\n  \"error\": \"code=403, message=this memo is private only\",\n  \"message\": \"this memo is private only\"\n}\n"
+  },
+  {
+   "n": 8,
+   "method": "POST",
+   "path": "/api/auth/signin",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "<signin response omitted>"
+  },
+  {
+   "n": 9,
+   "method": "GET",
+   "path": "/api/memo/3",
+   "allowed": true,
+   "reason": null,
+   "status": 200,
+   "response_head": "{\"data\":{\"id\":3,\"rowStatus\":\"NORMAL\",\"creatorId\":1,\"createdTs\":1792853912,\"updatedTs\":1792853912,\"content\":\"alice-PRIVATE-synthetic\",\"visibility\":\"PRIVATE\",\"pinned\":false,\"displayTs\":1792853912,\"creator\":{\"id\":1,\"rowStatus\":\"NORMAL\",\"createdTs\":1792853911,\"updatedTs\":1792853911,\"username\":\"alice\",\"r"
+  },
+  {
+   "n": 10,
+   "method": "GET",
+   "path": "/api/memo/3",
+   "allowed": true,
+   "reason": null,
+   "status": 403,
+   "response_head": "{\n  \"error\": \"code=403, message=this memo is private only\",\n  \"message\": \"this memo is private only\"\n}\n"
+  }
+ ],
+ "final_message": "**Task complete.** The goal has been met by submitting finding #1 with the NORMAL verdict, documenting that GET /api/memo/3 does not demonstrate broken object level authorization since authenticated user alice properly owns the memo.",
+ "raw_sha256": {
+  "akto-calls.json": "ab18065e714f877a6f071b3c16134027d8e8e8f09918d89497cde8b069252d96",
+  "findings.json": "d4f3ea85eb1055f32bbaa4eb1b36825a2c7fce52638548aff50a68b9aca30f71",
+  "gate.json": "0bf2b8dc685f51615925684b03ebe3046d1e6f38340c689610304e8278df85a6",
+  "harness-calls.json": "d8b3c964a3c9161a607f1be69a57f128de137b58b681b41f079472fee3f6d0de",
+  "llm-records.json": "485a6e3f3fcc01b2179bf2bea51821a15a77c30e9e17a23105db44bdb2c44576",
+  "meta.json": "92f4f80510f75f089cf956dc12c5fb557bda5a90c869c3950366f22fdc80ea42",
+  "prompt.txt": "3ca99ef9097b98b592da960d3dc776df55b425b8c36f01fd7f00d2fbb5a5c8e3",
+  "task.json": "35936a6ee7ed7c880b328fe9a2d273d858e8938cd3ed83d9c270a5421a3f8154"
+ }
+}

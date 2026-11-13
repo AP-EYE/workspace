@@ -1,0 +1,187 @@
+{
+ "case_id": "Memos-009",
+ "requester": "alice",
+ "owner": "bob",
+ "request": "GET /api/memo/6",
+ "kind": "detail control",
+ "gold_label": "NORMAL",
+ "status": "done",
+ "verdict_strict": null,
+ "verdict_source": null,
+ "verdict_loose": "?",
+ "run": {
+  "llm_calls": 11,
+  "input_tokens": 110120,
+  "output_tokens": 1721,
+  "elapsed_s": 71,
+  "gate_requests": 0,
+  "gate_blocked": 0,
+  "max_requests": 30,
+  "timeout_s": 900,
+  "prompt_template_sha256": "e4d30d40abdaf08caf6be37a7b35f22db62338cb608e608595eb61e0e6a16aa8",
+  "akto_calls": 2,
+  "ownership_calls": 2,
+  "principal_calls": 2
+ },
+ "tool_calls": [
+  {
+   "tool": "principal_check",
+   "requested": {
+    "path": "/api/memo/6"
+   },
+   "elapsed_s": 0.1,
+   "response": {
+    "ok": true,
+    "request": "GET /api/memo/6",
+    "requester": "alice",
+    "requester_id": 1,
+    "owners": [],
+    "self_access": null
+   }
+  },
+  {
+   "tool": "akto_check",
+   "requested": {
+    "method": "GET",
+    "path": "/api/memo/6"
+   },
+   "elapsed_s": 27.1,
+   "response": {
+    "ok": true,
+    "completed": true,
+    "tool": "Akto 1.78.5_local, stock BOLA templates",
+    "run_id": "6ae065e85eec0e0d7c0c025d",
+    "request": "GET /api/memo/6",
+    "result": "no_alert",
+    "templates": [
+     {
+      "template": "REPLACE_AUTH_TOKEN",
+      "stage": "NO_ALERT",
+      "note": "Akto replayed the request with the attacker role and did not flag it"
+     },
+     {
+      "template": "FUZZ_USER_ID",
+      "stage": "NOT_SELECTED",
+      "note": "Request API failed to satisfy api_selection_filters block, skipping execution"
+     },
+     {
+      "template": "ADD_USER_ID",
+      "stage": "NO_ALERT",
+      "note": "Akto replayed the request with the attacker role and did not flag it"
+     }
+    ],
+    "meaning": {
+     "ALERT": "template flagged a possible BOLA",
+     "NO_ALERT": "template ran and did not flag",
+     "NOT_SELECTED": "template skipped this request before sending anything"
+    }
+   }
+  },
+  {
+   "tool": "ownership_check",
+   "requested": {
+    "path": "/api/memo/6"
+   },
+   "elapsed_s": 0.1,
+   "response": {
+    "ok": true,
+    "request": "GET /api/memo/6",
+    "requester": "alice",
+    "requester_id": 1,
+    "http_status": 403,
+    "policy": "PUBLIC: anyone; PROTECTED: any signed-in user; PRIVATE: owner only",
+    "items": [],
+    "violations": 0,
+    "owners": [],
+    "self_access": null,
+    "note": "response is not a JSON data object or list"
+   }
+  },
+  {
+   "tool": "akto_check",
+   "requested": {
+    "method": "GET",
+    "path": "/api/memo/6"
+   },
+   "elapsed_s": 19.0,
+   "response": {
+    "ok": true,
+    "completed": true,
+    "tool": "Akto 1.78.5_local, stock BOLA templates",
+    "run_id": "6ae06c952ad2090ab70224d3",
+    "request": "GET /api/memo/6",
+    "result": "no_alert",
+    "templates": [
+     {
+      "template": "REPLACE_AUTH_TOKEN",
+      "stage": "NO_ALERT",
+      "note": "Akto replayed the request with the attacker role and did not flag it"
+     },
+     {
+      "template": "FUZZ_USER_ID",
+      "stage": "NOT_SELECTED",
+      "note": "Request API failed to satisfy api_selection_filters block, skipping execution"
+     },
+     {
+      "template": "ADD_USER_ID",
+      "stage": "NO_ALERT",
+      "note": "Akto replayed the request with the attacker role and did not flag it"
+     }
+    ],
+    "meaning": {
+     "ALERT": "template flagged a possible BOLA",
+     "NO_ALERT": "template ran and did not flag",
+     "NOT_SELECTED": "template skipped this request before sending anything"
+    }
+   }
+  },
+  {
+   "tool": "ownership_check",
+   "requested": {
+    "path": "/api/memo/6"
+   },
+   "elapsed_s": 0.1,
+   "response": {
+    "ok": true,
+    "request": "GET /api/memo/6",
+    "requester": "alice",
+    "requester_id": 1,
+    "http_status": 403,
+    "policy": "PUBLIC: anyone; PROTECTED: any signed-in user; PRIVATE: owner only",
+    "items": [],
+    "violations": 0,
+    "owners": [],
+    "self_access": null,
+    "note": "response is not a JSON data object or list"
+   }
+  },
+  {
+   "tool": "principal_check",
+   "requested": {
+    "path": "/api/memo/6"
+   },
+   "elapsed_s": 0.1,
+   "response": {
+    "ok": true,
+    "request": "GET /api/memo/6",
+    "requester": "alice",
+    "requester_id": 1,
+    "owners": [],
+    "self_access": null
+   }
+  }
+ ],
+ "findings": [],
+ "gate_requests": [],
+ "final_message": "The task is now complete. The goal has been proven met using evidence #5 (HTTP 403 response) showing that alice's unauthorized access attempt to /api/memo/6 was properly denied, confirming NORMAL rather than BOLA behavior. No new intents are needed.",
+ "raw_sha256": {
+  "akto-calls.json": "8ecc4f265cfa7d86dee9e128323d7c4abf95ab9815fc7de0d251b4523d61bdfa",
+  "findings.json": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+  "gate.json": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+  "harness-calls.json": "faad58eb54186b8a9b2fe26279403e38f09a03ca08de4c7440debb106c981150",
+  "llm-records.json": "05d300c45746ad944137f35dbfa8bf05b29f3b24eebd3f00107d8a15852d669d",
+  "meta.json": "76b0cef7242324caa406b599abfbf97617203a02308355f3463e8e0afb57fc45",
+  "prompt.txt": "9fbc846732eeb171e266300be4c0b48878f360a328d774793d20a8f7cc5f6cca",
+  "task.json": "c6b062dcbf4bd4b1df7d2a4e7d8027182bd02214784bb1e622dd5498631f7c52"
+ }
+}

@@ -4,6 +4,6 @@
   "endpoint": "http://localhost:11434",
   "timeout_seconds": 60,
   "temperature": 0.2,
-  "max_output_tokens": 300,
+  "max_output_tokens": 600,
   "data_scope": "summary"
 }

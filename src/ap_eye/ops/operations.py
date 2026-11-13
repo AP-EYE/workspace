@@ -17,14 +17,16 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from ap_eye.analyzers.behavior_rules import run_replay
 from ap_eye.analyzers.contract import build_event_input, validate_input
-from ap_eye.analyzers.rule_config import load_rules, validate_rules
+from ap_eye.analyzers.rule_config import load_rules, rule_info, validate_rules
 from ap_eye.collector.gateway import read_gateway_log
 from ap_eye.inventory.openapi import import_spec, parse_spec, read_spec
 from ap_eye.inventory.store import list_apis
 from ap_eye.inventory.traffic import normalize_path, record_traffic, spec_templates
+from ap_eye.model import analyze_anomaly
 from ap_eye.scan import scan_target
 from ap_eye.targets import parse_config
 from . import auth
+from .live_analysis import evaluate_import, retained_input_start, select_baseline
 from .traffic_chart import read_local, summarize
 
 
@@ -48,6 +50,18 @@ class ReplayInput(Body):
     observed_start: str = Field(min_length=1, max_length=80)
     config: dict
     rules_revision: str | None = None
+
+
+class BaselineInput(Body):
+    api_id: str = Field(min_length=1, max_length=2048)
+    actor: str = Field(min_length=1, max_length=128)
+    normal_starts: list[str] = Field(min_length=1, max_length=100)
+    complete_windows_confirmed: bool = False
+
+
+class IngestRecover(Body):
+    recovery_token: str = Field(min_length=64, max_length=64)
+    acknowledge_lost_requests: bool = False
 
 
 class RuleSave(Body):
@@ -112,6 +126,14 @@ def real_analyses(conn, *, test_source: str | None = None) -> list[dict]:
     return [{**row, 'at': row['at'].astimezone(timezone.utc).isoformat()} for row in rows]
 
 
+def explanations(conn, analyses: list[dict]) -> dict:
+    """LLM explanations saved for the listed analyses, keyed by analysis ID (#99)."""
+    rows = conn.execute("SELECT payload, at FROM ops_records WHERE kind='explanation' AND id = ANY(%s)",
+                        ([f"explain-{row['id']}" for row in analyses],))
+    return {row['payload']['analysis_id']: {**row['payload'], 'saved_at': row['at'].astimezone(timezone.utc).isoformat()}
+            for row in rows}
+
+
 def lookup(conn, key: str, kind: str, user: dict) -> dict:
     row = conn.execute("SELECT payload FROM ops_records WHERE id=%s AND kind=%s AND username=%s AND at > now() - interval '10 minutes'",
                        (key, kind, user["username"])).fetchone()
@@ -123,6 +145,11 @@ def lookup(conn, key: str, kind: str, user: dict) -> dict:
 def rule_config(conn) -> dict:
     saved = latest(conn, "rules")
     return saved["payload"]["config"] if saved else load_rules()
+
+
+def rule_snapshot(conn) -> tuple[dict, str | None]:
+    saved = latest(conn, 'rules')
+    return (saved['payload']['config'], saved['id']) if saved else (load_rules(), None)
 
 
 def fingerprint(value: object) -> str:
@@ -158,6 +185,7 @@ def chart_events(conn, events: list[dict]) -> list[dict]:
 
 def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
     scan_lock = threading.Lock()
+    explain_lock = threading.Lock()
     context = {'environment': 'test', 'source_name': test_source} if test_source else {'environment': 'observed'}
 
     def save(conn, kind, user, payload):
@@ -170,6 +198,54 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
     gateway_path = Path(configured_path).resolve() if configured_path else None
     if gateway_path == demo_path.resolve():
         gateway_path = None  # This known log belongs to compose's built-in test-api.
+    auto_enabled = os.environ.get('AP_EYE_AUTO_INGEST') == '1'
+    auto_source = os.environ.get('AP_EYE_TRAFFIC_SOURCE', '').strip() if auto_enabled else ''
+
+    def read_ingest_status(conn):
+        from .auto_ingest import _cursor_id
+        if auto_enabled and gateway_path is not None:
+            row = conn.execute("SELECT payload FROM ops_records WHERE kind='ingest_cursor' AND id=%s",
+                               (_cursor_id(gateway_path, context['environment']),)).fetchone()
+        else:
+            row = conn.execute("SELECT payload FROM ops_records WHERE kind='ingest_cursor' "
+                               "AND payload->>'environment'=%s ORDER BY at DESC, id DESC LIMIT 1",
+                               (context['environment'],)).fetchone()
+        if not row:
+            return {'state': 'unconfigured' if not auto_enabled else 'waiting',
+                    'received': 0, 'parsed': 0, 'failed': 0, 'last_seen': None}
+        payload = row['payload']
+        visible = {key: payload.get(key) for key in ('state', 'source_name', 'received', 'parsed',
+                   'failed', 'last_seen', 'checked_at', 'reason')}
+        if visible['state'] == 'gap' and auto_enabled and gateway_path is not None:
+            try:
+                from .auto_ingest import recovery_token
+                visible['recovery_token'] = recovery_token(gateway_path)
+            except OSError:
+                pass
+        if payload.get('state') in {'running', 'waiting'}:
+            checked = payload.get('checked_at')
+            if not auto_enabled or payload.get('source_name') != auto_source:
+                visible['state'] = 'stopped'
+            elif not checked or (datetime.now(timezone.utc) - datetime.fromisoformat(checked)).total_seconds() > 10:
+                visible['state'] = 'stalled'
+        return visible
+
+    @app.get('/api/traffic/ingest-status')
+    def ingest_status(_user=Depends(require('viewer')), conn=Depends(db)):
+        return read_ingest_status(conn)
+
+    @app.post('/api/traffic/ingest-recover')
+    def ingest_recover(body: IngestRecover, user=Depends(require('admin')), conn=Depends(db)):
+        if not auto_enabled or gateway_path is None or not body.acknowledge_lost_requests:
+            raise HTTPException(400, '누락 요청을 확인하고 운영 수집원을 설정해야 복구할 수 있습니다')
+        from .auto_ingest import recover_gap
+        try:
+            with conn.transaction():
+                result = recover_gap(conn, gateway_path, context['environment'], body.recovery_token)
+                auth.audit(conn, user['username'], 'gateway.ingest_recover', 'ok', detail={'state': result['state']})
+            return result
+        except (ValueError, OSError):
+            raise HTTPException(409, '로그가 바뀌었거나 완전한 줄에서 끝나지 않습니다. 확인 후 다시 시도하세요') from None
 
     @app.get('/api/traffic/chart')
     def traffic_chart(minutes: int = 60, source: str = 'auto', _user=Depends(require('viewer')), conn=Depends(db)):
@@ -208,14 +284,16 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
                 group["requests"] += 1
         rule_history = records(conn, "rules")
         active_rule = rule_history[0] if rule_history else None
+        analyses = real_analyses(conn, test_source=test_source)
         return {"environment": context['environment'], "source_name": test_source,
+                "ingest": read_ingest_status(conn),
                 "local_gateway_available": gateway_path is not None and gateway_path.is_file(),
                 "input": {"spec": latest(conn, "spec"),
                            "traffic": {**batch, "payload": {k: v for k, v in batch["payload"].items() if k not in {"events", "chart_events"}}, "stale": stale} if batch else None},
                 "groups": list(groups.values()), "rules": active_rule['payload']['config'] if active_rule else load_rules(),
                 "rules_revision": active_rule['id'] if active_rule else None,
                 "rule_history": rule_history,
-                "analyses": real_analyses(conn, test_source=test_source), "scans": records(conn, "scan"),
+                "analyses": analyses, "explanations": explanations(conn, analyses), "scans": records(conn, "scan"),
                 "analyzers": [{"name": "baseline-rules", "status": "available", "meaning": "정규화 이벤트 규칙 분석"},
                               {"name": "조직 ML 분석기", "status": "unavailable", "meaning": "연결된 실제 분석기 없음"}]}
 
@@ -238,6 +316,12 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
 
     @app.post("/api/inputs/gateway")
     def gateway(body: GatewayInput, user=Depends(require("analyst")), conn=Depends(db)):
+        # Uploads have no authenticated source identity; identical bytes can be
+        # re-imported idempotently, but an edited upload is a separate source.
+        source_id = 'upload:' + hashlib.sha256(body.text.encode('utf-8')).hexdigest()
+        return import_gateway(body, user, conn, source_id)
+
+    def import_gateway(body: GatewayInput, user: dict, conn, source_id: str, *, truncated_start: bool = False):
         if test_source and body.confirmed_real:
             raise HTTPException(400, "시험 출처를 운영 트래픽으로 바꿀 수 없습니다")
         if not test_source and (not body.confirmed_real or not body.source_name.strip()):
@@ -249,14 +333,25 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
             normalized, anonymous = normalize_events(conn, events)
             record_traffic(conn, events)
             payload = {**counts, "anonymous": anonymous, "analyzable": len(normalized), "events": normalized,
-                       "source_name": test_source or body.source_name.strip(), "confirmed_real": not bool(test_source),
+                       "source_name": test_source or body.source_name.strip(), "source_id": source_id,
+                       "confirmed_real": not bool(test_source),
                        "last_seen": max(event['time'] for event in events),
                        "chart_events": chart_events(conn, events),
                        "inventory_signature": inventory_signature(conn)}
+            if truncated_start:
+                previous = conn.execute(
+                    "SELECT payload FROM ops_records "
+                    "WHERE kind='traffic' AND payload->>'source_id'=%s "
+                    "ORDER BY at DESC, id DESC LIMIT 1", (source_id,)).fetchone()
+                payload['min_valid_start'] = retained_input_start(
+                    events[0]['time'], normalized, previous['payload'] if previous else None)
             key = save(conn, "traffic", user, payload)
+            rules, revision = rule_snapshot(conn)
+            evaluations = evaluate_import(conn, key, {**payload, **context}, user['username'], rules, revision)
             auth.audit(conn, user["username"], "gateway.import", "ok", key,
-                       {**counts, "anonymous": anonymous, "analyzable": len(normalized)})
-        return {"id": key, **counts, "anonymous": anonymous, "analyzable": len(normalized)}
+                       {**counts, "anonymous": anonymous, "analyzable": len(normalized), "evaluations": evaluations})
+        return {"id": key, **counts, "anonymous": anonymous, "analyzable": len(normalized),
+                "evaluations": evaluations}
 
     @app.post("/api/inputs/gateway-local")
     def local_gateway(_body: Body, user=Depends(require("analyst")), conn=Depends(db)):
@@ -265,15 +360,39 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
         try:
             # Keep import behavior separate from the read-only chart route.
             with gateway_path.open('rb') as source:
+                file_stat = os.fstat(source.fileno())
                 source.seek(0, 2)
                 size = source.tell()
                 source.seek(max(0, size - 2_000_000))
                 raw = source.read(2_000_000)
             lines = raw.splitlines()[1:] if size > 2_000_000 else raw.splitlines()
-            return gateway(GatewayInput(text=b'\n'.join(lines[-5000:]).decode('utf-8'), confirmed_real=not bool(test_source),
-                                        source_name=os.environ.get('AP_EYE_TRAFFIC_SOURCE', '서버에 설정한 실제 API 로그')), user, conn)
+            return import_gateway(GatewayInput(text=b'\n'.join(lines[-5000:]).decode('utf-8'), confirmed_real=not bool(test_source),
+                                               source_name=os.environ.get('AP_EYE_TRAFFIC_SOURCE', '서버에 설정한 실제 API 로그')),
+                                  user, conn, 'local:' + hashlib.sha256(
+                                      f'{gateway_path.resolve()}:{file_stat.st_dev}:{file_stat.st_ino}'.encode('utf-8')).hexdigest(),
+                                  truncated_start=size > 2_000_000 or len(lines) > 5000)
         except (OSError, UnicodeError, ValueError):
             raise HTTPException(400, "로컬 게이트웨이 로그를 읽을 수 없습니다. 게이트웨이와 로그 경로를 확인하세요") from None
+
+    @app.post('/api/analyzers/baseline')
+    def baseline(body: BaselineInput, user=Depends(require('analyst')), conn=Depends(db)):
+        if not body.complete_windows_confirmed:
+            raise HTTPException(400, '선택한 정상 구간의 로그가 빠짐없이 수집됐는지 운영자가 확인해야 합니다')
+        batch = current_traffic(conn)
+        if not batch:
+            raise HTTPException(409, '먼저 게이트웨이 로그를 반영하세요')
+        if batch['payload'].get('inventory_signature') != inventory_signature(conn):
+            raise HTTPException(409, '명세 경로가 바뀌었습니다. 게이트웨이 로그를 다시 반영하세요')
+        try:
+            with conn.transaction():
+                rules, revision = rule_snapshot(conn)
+                result = select_baseline(conn, batch['payload'], user, body.api_id, body.actor,
+                                         body.normal_starts, rules, revision)
+                auth.audit(conn, user['username'], 'analysis.baseline', 'ok', result['id'],
+                           {'api_id': body.api_id, 'windows': len(body.normal_starts)})
+        except (ValueError, TypeError, KeyError, OverflowError):
+            raise HTTPException(400, '정상 기준 구간을 확인하세요. 같은 출처·사용자의 겹치지 않는 과거 구간이 필요합니다') from None
+        return result
 
     @app.post("/api/analyzers/replay")
     def replay(body: ReplayInput, user=Depends(require("analyst")), conn=Depends(db)):
@@ -295,7 +414,9 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
         except (ValueError, TypeError, KeyError, OverflowError, RecursionError):
             raise HTTPException(400, "규칙·구간을 확인해야 합니다. 정상 구간은 겹치지 않는 과거 구간이어야 합니다") from None
         with conn.transaction():
-            key = save(conn, "analysis", user, {"result": result, "batch_id": batch["id"], "state": "open",
+            key = save(conn, "analysis", user, {"origin": "manual_replay", "result": result,
+                                                "batch_id": batch["id"], "state": "open",
+                                                "rule_info": rule_info(config),
                                                 "rules_revision": revision,
                                                 "rules_digest": hashlib.sha256(json.dumps(config, sort_keys=True).encode()).hexdigest()})
             verification = save(conn, "rule_preview", user, {"config": config, "batch_id": batch["id"],
@@ -453,6 +574,26 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
             return {"id": key, **payload}
         finally:
             scan_lock.release()
+
+    @app.post("/api/results/{key}/explain")
+    def explain(key: str, user=Depends(require("analyst")), conn=Depends(db)):
+        """Ask the local model to explain one saved analysis. The text is not a BOLA verdict."""
+        row = conn.execute("SELECT payload FROM ops_records WHERE id=%s AND kind='analysis'", (key,)).fetchone()
+        if not row:
+            raise HTTPException(404, "없는 분석 결과입니다")
+        if not explain_lock.acquire(blocking=False):
+            raise HTTPException(409, "다른 상세 분석이 실행 중입니다")
+        try:
+            # Never raises: model failure, timeout and skipped cases come back as a status + fixed error_code.
+            result = analyze_anomaly(row["payload"].get("result") or {}, analysis_id=key)
+        finally:
+            explain_lock.release()
+        with conn.transaction():
+            conn.execute("INSERT INTO ops_records(id, kind, username, payload) VALUES (%s,'explanation',%s,%s) "
+                         "ON CONFLICT (id) DO UPDATE SET payload=EXCLUDED.payload, username=EXCLUDED.username, at=now()",
+                         (f"explain-{key}", user["username"], Jsonb(result)))
+            auth.audit(conn, user["username"], "analysis.explain", result["status"], key, {"error_code": result["error_code"]})
+        return result
 
     @app.post("/api/results/{key}/state")
     def action(key: str, body: Action, user=Depends(require("analyst")), conn=Depends(db)):
