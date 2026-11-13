@@ -1,0 +1,25 @@
+======================================================================
+ERROR: test_configured_scan (unittest.loader._FailedTest.test_configured_scan)
+----------------------------------------------------------------------
+ImportError: Failed to import test module: test_configured_scan
+Traceback (most recent call last):
+  File "[python]\Lib\unittest\loader.py", line 137, in loadTestsFromName
+    module = __import__(module_name)
+             ^^^^^^^^^^^^^^^^^^^^^^^
+  File "[repo]\src\ap_eye\tests\test_configured_scan.py", line 20, in <module>
+    from ap_eye.dashboard.server import make_handler
+  File "[repo]\src\ap_eye\dashboard\__init__.py", line 3, in <module>
+    from .server import serve
+  File "[repo]\src\ap_eye\dashboard\server.py", line 19, in <module>
+    from ap_eye.inventory.store import annotate_api, connect, list_apis, list_changes
+  File "[repo]\src\ap_eye\inventory\__init__.py", line 5, in <module>
+    from .openapi import read_spec
+  File "[repo]\src\ap_eye\inventory\openapi.py", line 13, in <module>
+    import yaml
+ModuleNotFoundError: No module named 'yaml'
+
+
+----------------------------------------------------------------------
+Ran 29 tests in 0.014s
+
+FAILED (errors=1)
