@@ -1,0 +1,36 @@
+{
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "1. 예, `return RepetitionsConfig.objects.filter(slot_entry__slot__day__routine__user=self.request.user)`  \n2. 예, `slot_entry__slot__day__routine__user=self.request.user`  \n3. 아니오  \n4. 아니오  \n5. 아니오"
+      }
+    }
+  ],
+  "created": 1794544897,
+  "model": "qwen2.5-coder:7b",
+  "system_fingerprint": "b12030-a91eab67d",
+  "object": "chat.completion",
+  "usage": {
+    "completion_tokens": 62,
+    "prompt_tokens": 888,
+    "total_tokens": 950,
+    "prompt_tokens_details": {
+      "cached_tokens": 619
+    }
+  },
+  "id": "chatcmpl-WYjibzYEfC3ClV3K7b99yYVQBpCZ7hB9",
+  "timings": {
+    "cache_n": 619,
+    "prompt_n": 269,
+    "prompt_ms": 9553.297,
+    "prompt_per_token_ms": 35.514115241635686,
+    "prompt_per_second": 28.157818185700705,
+    "predicted_n": 62,
+    "predicted_ms": 8968.807,
+    "predicted_per_token_ms": 147.0296229508197,
+    "predicted_per_second": 6.80135050291527
+  }
+}

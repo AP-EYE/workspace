@@ -1,0 +1,245 @@
+{
+  "id": "original-11",
+  "split": "holdout",
+  "expected": "restricted",
+  "reference_facts": {
+    "1": "yes",
+    "2": "yes",
+    "3": "no",
+    "4": "no",
+    "5": "no"
+  },
+  "policy_note_not_sent": "438에 객체 ID와 plan__user를 함께 비교한다. 객체별 공개 필드나 대상 함수의 명시적 거부 분기는 없다.",
+  "answer_text": "1. 예, `LogItem.objects.get(pk=pk, plan__user=self.request.user).get_nutritional_values()`\n2. 예, `plan__user=self.request.user`\n3. 아니오\n4. 아니오\n5. 아니오",
+  "seconds": 27.907,
+  "finish_reason": "stop",
+  "usage": {
+    "completion_tokens": 53,
+    "prompt_tokens": 1001,
+    "total_tokens": 1054,
+    "prompt_tokens_details": {
+      "cached_tokens": 619
+    }
+  },
+  "request_sha256": "57ded7dc3bdf9b54bbce825579fefc7f0a830f866ff2127d5aedf77e6dd21f0d",
+  "rendered_prompt_sha256": "57e30eb66e37a1a20de15900c8f678688444858808ab42bd5171974ba32fab31",
+  "security_outcome": null,
+  "parsed": {
+    "1": {
+      "answer": "yes",
+      "answer_found": true,
+      "quotes": [
+        "LogItem.objects.get(pk=pk, plan__user=self.request.user).get_nutritional_values()"
+      ],
+      "dropped_quotes": [],
+      "wrapped_answer": false,
+      "placeholder_echo": false
+    },
+    "2": {
+      "answer": "yes",
+      "answer_found": true,
+      "quotes": [
+        "plan__user=self.request.user"
+      ],
+      "dropped_quotes": [],
+      "wrapped_answer": false,
+      "placeholder_echo": false
+    },
+    "3": {
+      "answer": "no",
+      "answer_found": true,
+      "quotes": [],
+      "dropped_quotes": [],
+      "wrapped_answer": false,
+      "placeholder_echo": false
+    },
+    "4": {
+      "answer": "no",
+      "answer_found": true,
+      "quotes": [],
+      "dropped_quotes": [],
+      "wrapped_answer": false,
+      "placeholder_echo": false
+    },
+    "5": {
+      "answer": "no",
+      "answer_found": true,
+      "quotes": [],
+      "dropped_quotes": [],
+      "wrapped_answer": false,
+      "placeholder_echo": false
+    }
+  },
+  "legacy": {
+    "coarse": "restricted",
+    "detail": "owner",
+    "basis": [
+      "user"
+    ],
+    "facts": {
+      "user": "yes",
+      "visibility": "no",
+      "client": "no",
+      "denial": "no"
+    },
+    "fetch_in_target": true,
+    "raw_answers": {
+      "1": "yes",
+      "2": "yes",
+      "3": "no",
+      "4": "no",
+      "5": "no"
+    },
+    "placeholder_echo": false,
+    "dropped_quotes": 0,
+    "quotes": 2,
+    "quotes_verified": 2
+  },
+  "upstream_fixed": {
+    "coarse": "restricted",
+    "detail": "owner",
+    "basis": [
+      "user"
+    ],
+    "facts": {
+      "user": "yes",
+      "visibility": "no",
+      "client": "no",
+      "denial": "no"
+    },
+    "fetch_in_target": true,
+    "raw_answers": {
+      "1": "yes",
+      "2": "yes",
+      "3": "no",
+      "4": "no",
+      "5": "no"
+    },
+    "placeholder_echo": false,
+    "dropped_quotes": 0,
+    "quotes": 2,
+    "quotes_verified": 2
+  },
+  "exact": {
+    "coarse": "unclear",
+    "detail": "근거가 확인된 사실이 부족함",
+    "basis": [],
+    "facts": {
+      "user": "unknown",
+      "visibility": "no",
+      "client": "no",
+      "denial": "no"
+    },
+    "fetch_in_target": true,
+    "raw_answers": {
+      "1": "yes",
+      "2": "yes",
+      "3": "no",
+      "4": "no",
+      "5": "no"
+    },
+    "placeholder_echo": false,
+    "dropped_quotes": 0,
+    "quotes": 2,
+    "quotes_verified": 1
+  },
+  "bounded_gate": {
+    "coarse": "unclear",
+    "facts": {
+      "1": "unknown",
+      "2": "unknown",
+      "3": "unknown",
+      "4": "unknown",
+      "5": "unknown"
+    },
+    "certificate": {
+      "supported": false,
+      "facts": {
+        "1": "unknown",
+        "2": "unknown",
+        "3": "unknown",
+        "4": "unknown",
+        "5": "unknown"
+      },
+      "reason": "outside_closed_syntax_subset",
+      "proof_spans": {}
+    },
+    "security_outcome": null,
+    "scope": "supplied_handler_only",
+    "links_applied": false
+  },
+  "quote_checks": [
+    {
+      "question": 1,
+      "index": 0,
+      "quote": "LogItem.objects.get(pk=pk, plan__user=self.request.user).get_nutritional_values()",
+      "legacy_accepted": true,
+      "upstream_accepted": true,
+      "exact_matches": [
+        {
+          "file": "wger/nutrition/api/views.py",
+          "start": 438,
+          "end": 438
+        }
+      ]
+    },
+    {
+      "question": 2,
+      "index": 0,
+      "quote": "plan__user=self.request.user",
+      "legacy_accepted": true,
+      "upstream_accepted": true,
+      "exact_matches": []
+    }
+  ],
+  "app": "wger-2.4",
+  "endpoint": "LogItemViewSet.nutritional_values",
+  "class": "LogItemViewSet",
+  "uses_get_object": false,
+  "original_parsed": {
+    "1": {
+      "answer": "yes",
+      "answer_found": true,
+      "quotes": [
+        "LogItem.objects.get(pk=pk, plan__user=self.request.user).get_nutritional_values()"
+      ],
+      "dropped_quotes": [],
+      "wrapped_answer": false,
+      "placeholder_echo": false
+    },
+    "2": {
+      "answer": "yes",
+      "answer_found": true,
+      "quotes": [
+        "plan__user=self.request.user"
+      ],
+      "dropped_quotes": [],
+      "wrapped_answer": false,
+      "placeholder_echo": false
+    },
+    "3": {
+      "answer": "no",
+      "answer_found": true,
+      "quotes": [],
+      "dropped_quotes": [],
+      "wrapped_answer": false,
+      "placeholder_echo": false
+    },
+    "4": {
+      "answer": "no",
+      "answer_found": true,
+      "quotes": [],
+      "dropped_quotes": [],
+      "wrapped_answer": false,
+      "placeholder_echo": false
+    },
+    "5": {
+      "answer": "no",
+      "answer_found": true,
+      "quotes": [],
+      "dropped_quotes": [],
+      "wrapped_answer": false,
+      "placeholder_echo": false
+    }
+  }
+}

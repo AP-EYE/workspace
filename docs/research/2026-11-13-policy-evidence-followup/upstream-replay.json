@@ -1,0 +1,21 @@
+{
+  "upstream_head": "6b32291047e323a493da15022b66dab2e9d61a6a",
+  "script_sha256": "25bb60634b9ecc426b95cebdd321a57db1bddf757f9a91f560c6aec521cee34c",
+  "saved_answer_replays": 30,
+  "saved_decision_mismatches": [],
+  "collision_both_files_preserved": true,
+  "fresh_saved_response_replays": 10,
+  "fresh_label_changes": [],
+  "fresh_decision_field_changes": [
+    {
+      "case": "eval-uncalled-context-collision",
+      "field": "quotes_verified",
+      "old": 0,
+      "new": 1
+    }
+  ],
+  "evaluation_quotes_verified_after_fix": 9,
+  "evaluation_quotes_total": 9,
+  "new_model_calls": 0,
+  "operator_inversion_still_accepted": true
+}

@@ -1,0 +1,36 @@
+{
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "1. .아니오, `return Document.objects.filter(Q(user=self.request.user) | Q(shared_with=self.request.user))`  \n2. .아니오, 코드에 비교 조건이 보이지 않음  \n3. .아니오, 공개·공유 여부 필드에 따른 결과 변화가 없음  \n4. .아니오, 클라이언트가 보낸 값이 아닌 로그인 사용자 값이 사용됨  \n5. .아니오, 권한 거부 분기 코드가 없음"
+      }
+    }
+  ],
+  "created": 1794531199,
+  "model": "local-qwen3-8b",
+  "system_fingerprint": "b12030-a91eab67d",
+  "object": "chat.completion",
+  "usage": {
+    "completion_tokens": 116,
+    "prompt_tokens": 727,
+    "total_tokens": 843,
+    "prompt_tokens_details": {
+      "cached_tokens": 657
+    }
+  },
+  "id": "chatcmpl-2hRuTD8asXpia3uzOQWSTHmexaDSwgvm",
+  "timings": {
+    "cache_n": 657,
+    "prompt_n": 70,
+    "prompt_ms": 2858.357,
+    "prompt_per_token_ms": 40.83367142857143,
+    "prompt_per_second": 24.489593147392014,
+    "predicted_n": 116,
+    "predicted_ms": 17467.458,
+    "predicted_per_token_ms": 151.89093913043476,
+    "predicted_per_second": 6.583671190164019
+  }
+}

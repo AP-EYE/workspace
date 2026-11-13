@@ -1,0 +1,15 @@
+{
+  "observed_at": "2026-11-13T04:43:28.291603+00:00",
+  "pr151": {
+    "headRefOid": "dcf5a9fa133892291800b331bd757825787b1606",
+    "mergeCommit": {
+      "oid": "5793a876a1ca33b01b0094918ba284d7b244056d"
+    },
+    "mergedAt": "2026-11-13T02:34:05Z",
+    "state": "MERGED",
+    "url": "https://github.com/AP-EYE/workspace/pull/151"
+  },
+  "frozen_input_commit": "184773b71fb53dbf9d32681694d7d3aac764bba8",
+  "verified_fix_commit": "6b32291047e323a493da15022b66dab2e9d61a6a",
+  "note": "PR #151 merged after the original snapshot. Frozen saved-answer inputs and separately replayed fix remain unchanged."
+}
