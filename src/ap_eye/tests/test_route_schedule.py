@@ -17,6 +17,7 @@ from scopeweaver_lab.routes_experiment import experiment_plan, freeze, one, run
 from scopeweaver_lab.routes_cases import cases
 from scopeweaver_lab.routes_lab import RoutesLab
 from route_comparison import compare, report
+from ap_eye.evidence import EVIDENCE_VERSION
 
 
 class RouteScheduleTests(unittest.TestCase):
@@ -106,6 +107,9 @@ class RouteScheduleTests(unittest.TestCase):
             self.assertEqual(manifest["budgets"]["max_llm_calls"], 12345)
             self.assertEqual(manifest["gold"], {"C01": "정상", "C07": "보류"})
             self.assertEqual(len(manifest["schedule"]), 16)
+            self.assertEqual(manifest["evidence_versions"], {"configured": EVIDENCE_VERSION, "worker": 1})
+            query_module = Path(__file__).resolve().parents[1] / "query_evidence.py"
+            self.assertEqual("ap_eye/query_evidence.py" in manifest["source_hashes"], query_module.exists())
             with self.assertRaises(ValueError):
                 freeze(path)
 

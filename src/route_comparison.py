@@ -145,9 +145,40 @@ def audit(row):
     if row["route"] == "D":
         configured = row.get("configured", {})
         findings = configured.get("findings", [])
+        if len(findings) != 1:
+            return False, "configured_finding_count"
+        expected_path = findings[0]["path"]
+        version = configured.get("execution", {}).get("evidence_version", 1)
+        if type(version) is not int or version not in {1, 2, 3}:
+            return False, "configured_evidence_version"
+        if version >= 3:
+            # Current producers omit queries from finding.path. Join only
+            # explicitly public values; never guess hidden/HMAC-only queries.
+            from ap_eye.evidence import evidence_digest, read_evidence
+            try:
+                context = configured["context"]
+                if (context["version"] != 4 or context["redacted"] is not False
+                        or configured["execution"]["runtime_version"] not in {"configured/5", "configured/6"}
+                        or configured["evidence_digest"] != evidence_digest(configured)):
+                    return False, "configured_context"
+                apis = [a for a in context["apis"] if a["key"] == findings[0]["api_key"]]
+                if len(apis) != 1 or apis[0]["api_id"] != findings[0]["api_id"]:
+                    return False, "configured_api_context"
+                query = apis[0]["query"]
+                if (type(query) is not list or any(type(p) is not list or len(p) != 2
+                        or any(type(v) is not str for v in p) for p in query)
+                        or apis[0]["query_proof"] != {"state": "empty", "algorithm": "hmac-sha256", "key_id": None, "digest": None}
+                        or "?" in expected_path):
+                    return False, "configured_query_not_public"
+                for evidence in findings[0]["evidence"]:
+                    read_evidence(evidence, evidence_version=version)
+                if query:
+                    expected_path += "?" + urlencode([tuple(pair) for pair in query])
+            except (KeyError, TypeError, ValueError):
+                return False, "configured_context"
         ok = (configured.get("requests_sent") == len(receipt_map) and len(findings) == 1
               and findings[0]["verdict"] == row["verdict"] and len(findings[0]["evidence"]) == len(receipt_map)
-              and all(r["path"] == findings[0]["path"] for r in receipts))
+              and all(r["path"] == expected_path for r in receipts))
         return ok, "configured_transport"
     if final["snapshot"]["requests_sent"] != row["requests"] or final["verdict"] != row["verdict"]:
         return False, "terminal_result"

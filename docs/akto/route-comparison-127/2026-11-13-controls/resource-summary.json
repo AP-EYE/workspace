@@ -1,0 +1,41 @@
+{
+  "samples": 51,
+  "first_at": "2026-11-13T09:24:43.528647+00:00",
+  "last_at": "2026-11-13T09:52:21.279690+00:00",
+  "max_sample_gap_seconds": 34.253602,
+  "missing_stats_exit_code": 0,
+  "nonzero_stats_exit_code": 0,
+  "roles": {
+    "akto-dashboard": {
+      "samples": 51,
+      "median_memory_mib": 940.4,
+      "max_sampled_memory_mib": 940.7,
+      "max_sampled_cpu_percent": 0.98
+    },
+    "memos": {
+      "samples": 51,
+      "median_memory_mib": 5.828,
+      "max_sampled_memory_mib": 5.945,
+      "max_sampled_cpu_percent": 0.06
+    },
+    "model": {
+      "samples": 48,
+      "median_memory_mib": 4409.856,
+      "max_sampled_memory_mib": 5064.704,
+      "max_sampled_cpu_percent": 646.39
+    },
+    "mongo": {
+      "samples": 51,
+      "median_memory_mib": 479.7,
+      "max_sampled_memory_mib": 480.0,
+      "max_sampled_cpu_percent": 1.85
+    },
+    "worker": {
+      "samples": 47,
+      "median_memory_mib": 84.49,
+      "max_sampled_memory_mib": 99.56,
+      "max_sampled_cpu_percent": 84.55
+    }
+  },
+  "limitations": "Rounded Docker stats samples of selected owned services, not continuous peak measurement or a controlled per-route memory delta. Multiple services remain resident across routes; do not sum separate maxima as a simultaneous peak."
+}

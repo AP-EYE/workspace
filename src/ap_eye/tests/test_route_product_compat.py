@@ -71,6 +71,12 @@ class RouteProductCompatibilityTests(unittest.TestCase):
         self.assertEqual([r["owner"] for r in result["findings"][0]["evidence"]], [2, 2])
         self.assertEqual(row["verdict"], "BOLA")
 
+    def test_unknown_queries_are_not_declared_public(self):
+        for path in ("/api/memo?creatorId=secret&token=secret", "/unrelated?creatorId=2"):
+            with self.subTest(path=path):
+                case = {**cases()[4], "path": path}
+                self.assertFalse(configuration(case)["apis"][0].get("public_query_keys"))
+
     def test_v3_trace_join_preserves_query_conditions(self):
         row = self.measure(explicitly_public=True)
         self.assertTrue(audit(row)[0], audit(row))
@@ -79,6 +85,8 @@ class RouteProductCompatibilityTests(unittest.TestCase):
         self.assertFalse(audit(changed)[0], "A changed creator filter must not pass by comparing only the path")
         protected = copy.deepcopy(row)
         protected["configured"]["context"]["apis"][0]["query"][0][1] = None
+        from ap_eye.evidence import evidence_digest
+        protected["configured"]["evidence_digest"] = evidence_digest(protected["configured"])
         self.assertFalse(audit(protected)[0], "A hidden query is not an exact public request proof")
 
     def test_route_runtime_archives_include_product_dependency_and_exclude_gold(self):
@@ -99,6 +107,7 @@ class RouteProductCompatibilityTests(unittest.TestCase):
                 for name in ("routes_catalog.py", "routes_experiment.py", "routes_accounting.py"):
                     self.assertFalse((target / "scopeweaver_lab" / name).exists())
                 code = "import sys;sys.path.insert(0,sys.argv[1]);import ap_eye.scan;from ap_eye.scanner.run import ApprovedReadRun"
+                code += ";import scopeweaver_lab." + ("routes_worker" if role == "worker" else "routes_run")
                 checked = subprocess.run([sys.executable, "-I", "-B", "-c", code, str(target)],
                                          cwd=target, capture_output=True, text=True)
                 self.assertEqual(checked.returncode, 0, checked.stderr)

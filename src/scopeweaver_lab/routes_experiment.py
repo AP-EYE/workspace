@@ -11,6 +11,8 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
+from ap_eye.evidence import EVIDENCE_VERSION
+
 from .lab import Docker, save, wait_for
 from .routes_cases import cases, configuration
 from .routes_catalog import expanded_cases
@@ -85,8 +87,8 @@ def freeze(output, repetitions=3, lab=None, **options):
     implementation_commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=source.parent).decode().strip()
     value = {"status": "FROZEN_BEFORE_MEASUREMENT", "frozen_at": datetime.now(timezone.utc).isoformat(),
              "protocol": "fresh-inference-and-native-executor-v2",
-             "measurement_contract": "2026-11-13-expanded-evidence-v1",
-             "evidence_versions": {"configured": 1, "worker": 1},
+             "measurement_contract": f"2026-11-13-expanded-configured-v{EVIDENCE_VERSION}-worker-v1",
+             "evidence_versions": {"configured": EVIDENCE_VERSION, "worker": 1},
              "attempt_journal": "write ahead; never silently retry an attempt without a terminal row",
              "implementation_commit": implementation_commit,
              "lifecycle": "Every Worker run uses a fresh process, PostgreSQL database and model process. Native executor is fresh per Akto run and removed before tool/prefeed return. Preparation and forced teardown are timed separately and included in total wall time.",
@@ -114,6 +116,9 @@ def freeze(output, repetitions=3, lab=None, **options):
         path = "ap_eye/" + name
         value["source_hashes"][path] = hashlib.sha256((source / path).read_bytes()).hexdigest()
     value["source_hashes"]["route_comparison.py"] = hashlib.sha256((source / "route_comparison.py").read_bytes()).hexdigest()
+    query_module = source / "ap_eye/query_evidence.py"
+    if query_module.exists():
+        value["source_hashes"]["ap_eye/query_evidence.py"] = hashlib.sha256(query_module.read_bytes()).hexdigest()
     if lab:
         for role, manifest in lab.state["runtime_hashes"].items():
             for path, digest in manifest.items():

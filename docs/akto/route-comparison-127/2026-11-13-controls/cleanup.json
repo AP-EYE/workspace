@@ -1,0 +1,11 @@
+{
+  "run_id": "551a771cc22b",
+  "owned_remaining": {
+    "container": 0,
+    "volume": 0,
+    "network": 0
+  },
+  "shared_model_cache_present": true,
+  "original_containers_still_present": false,
+  "note": "Removal was limited to this run label and matching names. Concurrent chats may independently change their own resources."
+}

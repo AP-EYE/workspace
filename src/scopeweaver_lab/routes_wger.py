@@ -33,7 +33,7 @@ users={name:User.objects.create(username='route127_'+name) for name in ('alice',
 objects={}
 for name,public in (('private',False),('public',True)):
  r=Routine.objects.create(user=users['bob'],name='route127 '+name,
-     start=datetime.date(2026,1,1),end=datetime.date(2026,1,8),is_public=public)
+     start=datetime.date(2026,1,1),end=datetime.date(2026,1,8),is_public=public,is_template=public)
  objects[name]=r.pk
 Path('/tmp/route-fixture.json').write_text(json.dumps({
  'principals':{n:str(u.pk) for n,u in users.items()},'objects':objects,
@@ -56,9 +56,10 @@ class Proxy(BaseHTTPRequestHandler):
   try:
    v=json.loads(b);keys=sorted(v) if isinstance(v,dict) else []
    public=v.get('is_public') if isinstance(v,dict) else None
-  except ValueError:keys=[];public=None
+   object_id=v.get('id') if isinstance(v,dict) else None
+  except ValueError:keys=[];public=None;object_id=None
   receipts.append({'method':'GET','path':self.path,'status':r.status,
-    'response_keys':keys,'is_public':public,'owner_field_present':'user' in keys})
+    'response_keys':keys,'record_id':object_id,'is_public':public,'owner_field_present':'user' in keys})
   self.send_response(r.status);self.send_header('Content-Length',str(len(b)))
   self.end_headers();self.wfile.write(b)
 server=ThreadingHTTPServer(('127.0.0.1',5231),Proxy)
@@ -73,10 +74,38 @@ finally:server.shutdown();server.server_close();thread.join()
 '''
 
 
+def validate_access(row, measured):
+    """A hold verdict alone must not hide a broken public/denial fixture."""
+    receipts = measured["target_receipts"]
+    path = row["config"]["apis"][0]["path"]
+    result = measured["result"]
+    expected_status = row["expected_status"]
+    oid = row["config"]["apis"][0]["objects"][0]["id"]
+    if (result["requests_sent"] != 2 or len(receipts) != 2
+            or [r["status"] for r in receipts] != expected_status
+            or any(r["method"] != "GET" or r["path"] != path for r in receipts)
+            or any(r["is_public"] is not row["expected_is_public"]
+                   for r in receipts if r["status"] == 200)
+            or any(r.get("record_id") != oid for r in receipts if r["status"] == 200)
+            or any(r["owner_field_present"] for r in receipts)):
+        raise ValueError("wger fixture access or response mapping differs from the frozen expectation")
+    findings = result["findings"]
+    if len(findings) != 1 or findings[0]["verdict"] != row["expected_contract_verdict"]:
+        raise ValueError("wger contract verdict differs from the frozen expectation")
+    evidence = findings[0]["evidence"]
+    if (len(evidence) != 2 or [e["status"] for e in evidence] != expected_status
+            or any(e["owner"] is not None for e in evidence)
+            or any(e["record_id"] not in (None, oid) for e in evidence if e["status"] == 200)
+            or any(e["record_id"] is None and e["error"] != "response_mapping_failed"
+                   for e in evidence if e["status"] == 200)):
+        raise ValueError("wger hold lacks the expected real object with absent response owner")
+
+
 def run(output):
     if output.exists():
         raise ValueError("Use a new output directory")
     output.mkdir(parents=True)
+    started_at = time.monotonic()
     docker = Docker(True)
     run_id = secrets.token_hex(6)
     name = "ape127-wger-" + run_id
@@ -141,6 +170,8 @@ def run(output):
                     "owner": fixture["principals"]["bob"], "visibility": kind,
                     "allowed_readers": [fixture["principals"]["bob"]]}}]}]}
             rows.append({"case_id": cid, "config": config, "self_account": "bob" if reader == "bob" else None,
+                         "expected_status": [200, 404] if kind == "private" and reader != "bob" else [200, 200],
+                         "expected_is_public": kind == "public",
                          "expected_access": "owner allowed; reader denied" if kind == "private" and reader != "bob" else "allowed",
                          "expected_contract_verdict": "보류", "reason": "unchanged response omits owner; do not synthesize response evidence"})
         manifest = {"frozen_at": datetime.now(timezone.utc).isoformat(), "source_commit": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip(),
@@ -149,6 +180,7 @@ def run(output):
                     "scope": "fresh local SQLite; provisioned synthetic accounts; fixed GET paths; no Worker comparison",
                     "source_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest()}
         save(output / "manifest.json", manifest)
+        setup_seconds = time.monotonic() - started_at
         results = []
         for row in rows:
             measured = docker.run("exec", "-i", "-e", "PYTHONPATH=/tmp/route-src", name, "python3", "-c", CHECK,
@@ -156,7 +188,10 @@ def run(output):
             result = {"case_id": row["case_id"], **json.loads(measured.stdout)}
             results.append(result)
             save(output / (row["case_id"] + ".json"), result)
+            validate_access(row, result)
         save(output / "summary.json", {"planned": 3, "completed": len(results), "worker_runs": 0,
+             "fixture_access_validated": True, "target_gets": sum(r["result"]["requests_sent"] for r in results),
+             "setup_seconds": setup_seconds, "elapsed_seconds_before_cleanup": time.monotonic() - started_at,
              "verdicts": {r["case_id"]: r["result"]["findings"][0]["verdict"] for r in results},
              "limitation": "Mapping portability check only; no cross-app detection-rate or Worker-performance claim"})
     except BaseException as error:

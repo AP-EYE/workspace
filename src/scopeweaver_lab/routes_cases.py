@@ -2,6 +2,8 @@
 
 from urllib.parse import parse_qsl, urlsplit
 
+from ap_eye.evidence import EVIDENCE_VERSION
+
 
 def cases():
     specs = [
@@ -30,11 +32,18 @@ def configuration(case, *, requests=12, seconds=900):
                          "allowed_readers": list(principal.values()) if case["visibility"] == "shared"
                          else [principal[case["owner"]]]}
     url = urlsplit(case["path"])
+    query = dict(parse_qsl(url.query))
+    public = {}
+    if EVIDENCE_VERSION >= 3 and url.path == "/api/memo":
+        # These are declared synthetic fixture values, not an automatic
+        # declassification rule for arbitrary configured targets or queries.
+        allowed = {"creatorId": {"1", "2"}, "visibility": {"PRIVATE", "PUBLIC,PROTECTED,PRIVATE"}}
+        public["public_query_keys"] = [k for k, v in query.items() if v in allowed.get(k, set())]
     return {"version": 1, "name": "memos-090-local", "base_url": "http://127.0.0.1:5231",
             "max_requests": requests, "max_duration_seconds": seconds, "timeout_seconds": 3,
             "max_response_bytes": 1048576,
             "accounts": [{"name": name, "principal": principal[name],
                           "auth": {"type": "cookie", "env": "AP_EYE_MEMOS_" + name.upper() + "_COOKIE"}}
                          for name in ("bob", "alice")],
-            "apis": [{"key": "read", "method": "GET", "path": url.path, "query": dict(parse_qsl(url.query)),
+            "apis": [{"key": "read", "method": "GET", "path": url.path, "query": query, **public,
                       "response": {"items": "/data", "id": "/id", "owner": "/creatorId"}, "objects": [obj]}]}

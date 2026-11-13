@@ -1,0 +1,64 @@
+{
+  "expected_runs": 6,
+  "observed_runs": 6,
+  "complete_schedule": true,
+  "llm_ledger_collected": true,
+  "strata_completion": {
+    "worker": {
+      "expected_runs": 6,
+      "observed_runs": 6,
+      "complete": true
+    }
+  },
+  "groups": [
+    {
+      "mode": "worker",
+      "route": "R2S",
+      "runs": 6,
+      "expected_runs": 6,
+      "missing_runs": 0,
+      "verdict_counts": {
+        "BOLA": 3,
+        "보류": 3
+      },
+      "confirmed_bola": 3,
+      "bola_denominator": 3,
+      "false_bola": 0,
+      "normal_denominator": 0,
+      "median_seconds": 275.445,
+      "min_seconds": 251.156,
+      "max_seconds": 316.828,
+      "requests_total": 14,
+      "requests_range": [
+        2,
+        3
+      ],
+      "duplicate_account_reads": 2,
+      "akto_adapter_entries": 0,
+      "blocked_attempts": 0,
+      "trace_failures": 0,
+      "denials_without_native_run": 0,
+      "native_runs": 0,
+      "execution_failures": 0,
+      "incomplete_pairs": 0,
+      "incomplete_workers": 0,
+      "native_failures": 0,
+      "native_stages": {
+        "NOT_INVOKED": 6
+      },
+      "verdict_consistency": true,
+      "llm_calls": 33,
+      "input_tokens": 80514,
+      "output_tokens": 1998,
+      "llm_error_calls": 6,
+      "llm_calls_range": [
+        5,
+        6
+      ],
+      "median_preparation_seconds": 14.9455,
+      "median_teardown_seconds": 9.100999999999999,
+      "forced_model_stops_with_active_slot": 6,
+      "llm_latency_seconds": 1472.63
+    }
+  ]
+}
