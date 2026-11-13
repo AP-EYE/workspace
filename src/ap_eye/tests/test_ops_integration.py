@@ -1009,6 +1009,7 @@ class OpsIntegrationTests(unittest.TestCase):
             admin=self.login('root')
             with patch.dict(os.environ,{'AP_EYE_TARGET_WRITER':'owner-secret-123','AP_EYE_TARGET_READER':'reader-secret-456'}):
                 plan=admin.post('/api/scans/preview',json={'config':config}).json()
+                self.assertEqual(plan['execution'], {'scanner': 'configured', 'llm_used': False})
                 self.assertEqual(calls,[])
                 run={'plan_id':plan['plan_id'],'approved':True}
                 result=admin.post('/api/scans/run',json=run)
@@ -1019,6 +1020,9 @@ class OpsIntegrationTests(unittest.TestCase):
                 data=admin.get('/api/operations').json()
                 self.assertEqual(len(calls),2)
                 self.assertEqual(data['scans'][0]['payload']['status'],'completed')
+                execution = data['scans'][0]['payload']['result']['execution']
+                self.assertEqual(execution['scanner'], 'configured')
+                self.assertIs(execution['llm_used'], False)
                 self.assertNotIn('owner-secret-123',json.dumps(data))
                 self.assertNotIn('private-body-never-store',json.dumps(data))
         finally:

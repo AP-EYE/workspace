@@ -170,6 +170,14 @@ function opsBindExplain(explanations, redraw) {
   }));
 }
 
+function opsScanExecution(result) {
+  const execution = result?.execution;
+  const names = { configured: '설정 기반 두 계정 GET', get_adapter: 'GET 어댑터' };
+  const scanner = Object.hasOwn(names, execution?.scanner) ? names[execution.scanner] : (execution?.scanner || '미기록');
+  const model = execution?.llm_used === true ? '사용' : execution?.llm_used === false ? '사용 안 함' : '미기록';
+  return `<p class="hint" data-scan-execution>검사 방식: ${safe(scanner)} · 검사 중 AI: ${model}</p>`;
+}
+
 function opsResults(rows, kind, user, ruleHistory = [], explanations = {}) {
   if (!rows.length) return '<p class="hint">아직 결과가 없습니다.</p>';
   return rows.map((row) => {
@@ -187,10 +195,11 @@ function opsResults(rows, kind, user, ruleHistory = [], explanations = {}) {
     const evidence = kind === 'analysis' ? opsAnalysisEvidence(result, ruleInfo, historical?.payload?.config?.limits)
       : kind === 'scan' && result ? result.findings.map((finding) => `<article class="inventory-row"><strong>${safe(finding.verdict)}</strong> <code>${safe(finding.path)}</code><p>${safe(finding.reason)}</p>${opsJson({ policy: finding.access_policy, evidence: finding.evidence })}</article>`).join('') : opsJson(result || { error: data.error });
     const origin = Object.hasOwn(opsAnalysisOrigin, data.origin) ? opsAnalysisOrigin[data.origin] : '출처 미기록';
+    const execution = kind === 'scan' && result ? opsScanExecution(result) : '';
     const coverage = kind === 'analysis' && result?.status === 'insufficient_data' &&
       (data.origin === 'import_window' || data.origin === 'auto_window')
       ? '<p class="hint">구간 완결성 미확인 · 이상 징후 부재나 정상 판정이 아닌 평가 유보입니다.</p>' : '';
-    return `<article class="inventory-row"><div class="inventory-heading"><strong>${safe(title)}</strong><span>${safe(opsStatus[result?.status || data.status] || '')}</span>${control}<span class="save-status" role="status"></span></div><p class="hint">${safe(kst(row.at))} · ${kind === 'analysis' ? safe(origin) : '실행'}${data.source_name ? ' · 출처 ' + safe(data.source_name) : ''}${data.start ? ' · 구간 ' + safe(kst(data.start)) : ''}${data.revised ? ' · 새 입력으로 재평가됨(조치 상태 재확인 필요)' : ''} · 실행자 ${safe(row.username)}${data.batch_id ? ' · 입력 배치 ' + safe(data.batch_id) : ''}${kind === 'analysis' && data.rules_digest ? ' · 규칙 해시 ' + safe(data.rules_digest) : ''}${kind === 'analysis' && data.rules_revision ? ' · 평가 당시 적용본 ' + safe(data.rules_revision) : ''}</p>${coverage}<details><summary>근거 보기</summary>${kind === 'scan' && result ? `<p>${safe(result.authorized_scope)} · 실제 GET ${safe(result.requests_sent)}회</p>` : ''}${evidence}</details>${kind === 'analysis' ? opsExplain(row.id, explanations[row.id], user) : ''}</article>`;
+    return `<article class="inventory-row"><div class="inventory-heading"><strong>${safe(title)}</strong><span>${safe(opsStatus[result?.status || data.status] || '')}</span>${control}<span class="save-status" role="status"></span></div><p class="hint">${safe(kst(row.at))} · ${kind === 'analysis' ? safe(origin) : '실행'}${data.source_name ? ' · 출처 ' + safe(data.source_name) : ''}${data.start ? ' · 구간 ' + safe(kst(data.start)) : ''}${data.revised ? ' · 새 입력으로 재평가됨(조치 상태 재확인 필요)' : ''} · 실행자 ${safe(row.username)}${data.batch_id ? ' · 입력 배치 ' + safe(data.batch_id) : ''}${kind === 'analysis' && data.rules_digest ? ' · 규칙 해시 ' + safe(data.rules_digest) : ''}${kind === 'analysis' && data.rules_revision ? ' · 평가 당시 적용본 ' + safe(data.rules_revision) : ''}</p>${coverage}${execution}<details><summary>근거 보기</summary>${kind === 'scan' && result ? `<p>${safe(result.authorized_scope)} · 실제 GET ${safe(result.requests_sent)}회</p>` : ''}${evidence}</details>${kind === 'analysis' ? opsExplain(row.id, explanations[row.id], user) : ''}</article>`;
   }).join('');
 }
 
@@ -1084,7 +1093,7 @@ function opsBindReplay(data, editRules, draft = null, activeRules = null) {
 
 function opsScanForm(user) {
   if (user.role !== 'admin') return '<p class="hint">검사 설정 확인·승인·실행은 관리자만 할 수 있습니다.</p>';
-  return `<form id="ops-scan" class="ops-form"><label>검사 대상 설정 JSON<input type="file" accept=".json"><textarea name="config" rows="12" required placeholder="로컬 대상 설정 JSON을 선택하거나 붙여 넣으세요"></textarea></label><p class="hint">인증값은 입력하지 않습니다. 인증 환경변수 이름은 AP_EYE_TARGET_로 시작해야 하며 서버를 켤 때 설정해야 합니다. 로컬 GET 최대 200회·60초만 허용합니다. 계정 신원과 객체 접근 정책은 운영자가 확인해야 합니다.</p><button type="submit">허용 범위 미리보기</button><div id="ops-scan-preview"></div><label><input type="checkbox" id="ops-approve"> 표시된 대상·경로·객체·계정·정책·요청 한도를 확인하고 이번 검사를 승인합니다</label><button type="button" id="ops-run-scan" disabled>승인한 읽기 검사 실행</button><p id="ops-scan-status" class="save-status" role="status"></p></form>`;
+  return `<form id="ops-scan" class="ops-form"><label>검사 대상 설정 JSON<input type="file" accept=".json"><textarea name="config" rows="12" required placeholder="로컬 대상 설정 JSON을 선택하거나 붙여 넣으세요"></textarea></label><p class="hint">인증값은 입력하지 않습니다. 인증 환경변수 이름은 AP_EYE_TARGET_로 시작해야 하며 서버를 켤 때 설정해야 합니다. 로컬 GET 최대 200회·60초만 허용합니다. 계정 신원과 객체 접근 정책은 운영자가 확인해야 합니다. 현재 검사는 두 계정의 GET 응답과 정책을 비교하며 AI를 호출하지 않습니다.</p><button type="submit">허용 범위 미리보기</button><div id="ops-scan-preview"></div><label><input type="checkbox" id="ops-approve"> 표시된 대상·경로·객체·계정·정책·요청 한도를 확인하고 이번 검사를 승인합니다</label><button type="button" id="ops-run-scan" disabled>승인한 읽기 검사 실행</button><p id="ops-scan-status" class="save-status" role="status"></p></form>`;
 }
 
 function opsBindScan() {

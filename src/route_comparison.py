@@ -242,6 +242,13 @@ def report(output):
     records = []
     for r in rows:
         ok, reason = audit(r)
+        budget = r.get("isolation", {}).get("llm_call_budget")
+        if "max_llm_calls" in manifest.get("budgets", {}) and not r.get("failure"):
+            if (not budget or budget["run_id"] != r["run_id"] or budget["active"]
+                    or budget["max_calls"] != manifest["budgets"]["max_llm_calls"]
+                    or not 0 <= budget["admitted_calls"] <= budget["max_calls"]
+                    or r["mode"] == "executor" and budget["admitted_calls"]):
+                ok, reason = False, "llm_call_budget_evidence"
         task_id = r.get("worker", {}).get("task_id")
         calls = [u for u in ledger if (u.get("run_id") == r["run_id"] if "run_id" in u else u["task_id"] == task_id)] if task_id else []
         case = cases[r["case_id"]]
@@ -274,8 +281,12 @@ def report(output):
                   "기록된 Akto 단계(초)": raw.get("seconds", 0),
                   "task_id": task_id or "", "run_id": r["run_id"]}
         records.append(record)
+        if "max_llm_calls" in manifest.get("budgets", {}):
+            record.update({"LLM 호출 상한": manifest["budgets"]["max_llm_calls"],
+                           "모델 전달 시도": budget["admitted_calls"] if budget else None,
+                           "모델 전달 차단": budget["denied_calls"] if budget else None})
     with (output / "results.csv").open("w", encoding="utf-8-sig", newline="") as stream:
-        writer = csv.DictWriter(stream, fieldnames=list(records[0]))
+        writer = csv.DictWriter(stream, fieldnames=list(records[0]) if records else ["mode", "repeat", "case_id", "route", "run_id", "상태"])
         writer.writeheader()
         writer.writerows(records)
     groups = defaultdict(list)
@@ -284,7 +295,9 @@ def report(output):
     stats = []
     for (mode, route), rs in sorted(groups.items()):
         times = [r["시간(초)"] for r in rs]
+        expected = [s for s in manifest["schedule"] if (s["mode"], s["route"]) == (mode, route)]
         stats.append({"mode": mode, "route": route, "runs": len(rs),
+                      "expected_runs": len(expected), "missing_runs": len(expected) - len(rs),
                       "verdict_counts": dict(Counter(r["판정(strict)"] for r in rs)),
                       "confirmed_bola": sum(r["정답"] == r["판정(strict)"] == "BOLA" and r["증거연결"] for r in rs),
                       "bola_denominator": sum(r["정답"] == "BOLA" for r in rs),
@@ -324,9 +337,10 @@ def report(output):
     print(json.dumps(stats, ensure_ascii=False, indent=2))
 
 
-def compare(output):
+def compare(output, *, original=None, replacement=None):
     """Combine the complete executor stratum and the predeclared replacement Worker block."""
-    original, replacement = output / "2026-11-05-isolated", output / "2026-11-06-worker"
+    original = original or output / "2026-11-05-isolated"
+    replacement = replacement or output / "2026-11-06-worker"
     raw = (original / "manifest.json").read_bytes()
     first = json.loads(raw)
     second = json.loads((replacement / "manifest.json").read_text(encoding="utf-8"))
@@ -355,7 +369,10 @@ def compare(output):
         sources.append({"dataset": directory.name, "selected_mode": mode,
                         "manifest_lf_sha256": hashlib.sha256((directory / "manifest.json").read_bytes().replace(b"\r\n", b"\n")).hexdigest(),
                         "summary_lf_sha256": hashlib.sha256((directory / "summary.json").read_bytes().replace(b"\r\n", b"\n")).hexdigest()})
-    if len(selected) != 132 or len({r["run_id"] for r in selected}) != 132:
+    identity = lambda r: (r["mode"], int(r["repeat"]), r["case_id"], r["route"])
+    expected = Counter(identity(r) for r in first["schedule"])
+    if (not selected or Counter(identity(r) for r in selected) != expected
+            or len({r["run_id"] for r in selected}) != sum(expected.values())):
         raise ValueError("Unexpected combined comparison denominator")
     with (output / "comparison.csv").open("w", encoding="utf-8-sig", newline="") as stream:
         writer = csv.DictWriter(stream, fieldnames=list(selected[0]))
@@ -376,9 +393,16 @@ def main():
     parser.add_argument("--templates", type=Path, default=Path("../docs/akto/route-comparison-127/stock-templates.json"))
     parser.add_argument("--allow-incomplete", action="store_true",
                         help="Collect a stopped, interrupted schedule without claiming completion")
+    parser.add_argument("--original", type=Path, help="Original frozen block for compare (historical directory by default)")
+    parser.add_argument("--replacement", type=Path, help="Predeclared replacement Worker block for compare")
     args = parser.parse_args()
     if args.action in {"report", "compare"}:
-        {"report": report, "compare": compare}[args.action](args.output)
+        if args.action == "compare":
+            if (args.original is None) != (args.replacement is None):
+                parser.error("--original and --replacement must be supplied together")
+            compare(args.output, original=args.original, replacement=args.replacement)
+        else:
+            report(args.output)
         return
     lab = RoutesLab(Docker(True), args.lab)
     if args.action == "bootstrap":

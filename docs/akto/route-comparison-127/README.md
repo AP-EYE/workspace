@@ -1,5 +1,7 @@
 # #127 읽기 검사 경로 비교
 
+**2026-11-13 코드 보완:** 새 실행에는 실행당 전역 LLM 호출 상한(기본 10,000회)과 사례·경로·반복 수 선택을 지원한다. [변경 내용·검증·대시보드 연결 범위](2026-11-13-runner-update.md)를 먼저 확인한다. 아래 132회 결과는 11월 5~6일의 기존 실측이며 새 코드의 확대 실험 결과가 아니다.
+
 이 실험은 [#127](https://github.com/AP-EYE/workspace/issues/127)의 **알려진 객체·로그인 계정·GET 범위**에 대한 연결 방식 비교다. 기존 [#94](https://github.com/AP-EYE/workspace/issues/94)의 완료를 취소하거나 운영 검사 경로를 바꾸지 않는다. 최초 [진단 실행](2026-11-05-pilot/README.md)은 작업 간 잔여 실행을 발견해 중단했다. 본 비교는 이를 분리한 `fresh-inference-and-native-executor-v2` 프로토콜을 사용한다.
 
 v2의 실행기 120회는 11월 5일 완료했다. 이후 Worker 구간 도중 Windows가 약 13시간 절전 상태에 들어간 사실을 [시스템 이벤트와 시간 기록](2026-11-05-isolated/host-suspend.json)으로 확인했다. 원래 Worker 3회 기록과 결과가 없는 9회는 [중단 자료](2026-11-05-isolated/README.md)에 그대로 남긴다. 성공한 회차까지 포함한 Worker 블록 전체를 순위 비교에서 제외하고, 11월 6일 [같은 순서의 12회 블록](2026-11-06-worker/manifest.json)을 새로 고정했다. 최종 비교는 앞선 실행기 120회와 이 Worker 12회를 각각 사용한다. 서로 다른 날짜의 두 구간 사이에서 전력·온도 변동까지 통제했다고 주장하지 않는다.
@@ -66,7 +68,7 @@ Akto 쪽에는 실제 200 JSON 본문을 다시 직렬화해 제공한다. 기�
 - D의 정식 결과는 `configured.findings`와 `configured.requests_sent`다. D JSON의 `final`은 사용하지 않은 외부 GET 어댑터 조정기의 수명 상태이며 D 검사의 판정/요청 수가 아니다.
 - 벽시간에는 조정기의 Docker 호출·상태 조회·종료가 포함된다. D의 벽시간을 순수 HTTP 검사 시간으로 해석하지 않는다.
 - 입력·출력 토큰과 호출 수는 종료 후 ScopeWeaver의 본문 없는 `llm_usage` 원장에서 실행 `run_id`로 연결하고 해당 실행의 task ID도 대조한다. 일회용 DB마다 task ID가 다시 1부터 시작하므로 task ID만으로 실행을 합치지 않는다. 활동 로그의 누적 토큰은 참고용이며 원장을 대신하지 않는다.
-- Worker 완료 직후 pause와 겹친 planner 오류 호출도 원장에 남긴다. v2는 이어서 Worker와 모델을 강제 종료하므로 다음 실행으로 넘어갈 수 없다. 강제 종료 직전 활성 모델 슬롯도 기록한다. 원장에 반영되기 전에 중단된 추론의 완전한 토큰 수는 알 수 없으므로 원장 호출 수와 활성 슬롯 수를 더해 정확한 총 호출 수라고 주장하지 않는다. 전역 LLM 호출 **횟수** 차단기는 없으며 Worker 턴/실행 기한과 종료 시 강제 제거를 사용한다.
+- Worker 완료 직후 pause와 겹친 planner 오류 호출도 원장에 남긴다. v2는 이어서 Worker와 모델을 강제 종료하므로 다음 실행으로 넘어갈 수 없다. 강제 종료 직전 활성 모델 슬롯도 기록한다. 원장에 반영되기 전에 중단된 추론의 완전한 토큰 수는 알 수 없으므로 원장 호출 수와 활성 슬롯 수를 더해 정확한 총 호출 수라고 주장하지 않는다. 이 과거 실측에는 전역 LLM 호출 **횟수** 차단기가 없었으며 Worker 턴/실행 기한과 종료 시 강제 제거를 사용했다. 11월 13일 이후 새 실행의 독립 호출 예산은 상단 변경 문서를 따른다.
 - `validation.json`, `verification.json`, `unit-tests.log`는 로컬 검증이다. `native-lifecycle.json`은 종료 시 native DB 상태이고, `resource-samples.jsonl`은 실행 중 일부 구간부터 약 30초마다 수집한 자원 표본이다. 전체 프로세스의 정확한 peak나 경로별 배포 메모리 차이는 아니다.
 - `source-normalization.json`의 원래 바이트 해시는 측정 manifest와 같고, LF 정규화 해시는 Git의 Windows 줄바꿈 변환 후 소스 대조에 사용한다.
 - 완료된 결과 집계와 선택 근거는 [결과 문서](results.md) 및 [`arch/127-read-scanner-routes.md`](../../../arch/127-read-scanner-routes.md)에 기록한다.
@@ -89,4 +91,4 @@ python -m scopeweaver_lab.routes_lab down --docker-wsl --output .runtime/routes-
 
 `freeze` 뒤 코드를 바꾸면 실행기는 재개를 거부한다. 같은 파일에 기존 측정 결과가 있으면 재실행으로 덮어쓰지 않는다. 새 프로토콜에는 새 출력 디렉터리를 사용한다. 정리는 해당 실행의 소유 라벨·이름·Docker 엔진을 확인한 리소스만 제거한다. 모델 캐시와 원래 컨테이너는 보존한다.
 
-이번 중단 자료는 스케줄을 정지한 뒤 `collect --allow-incomplete`로 회수했다. 이 옵션은 `completion.json` 대신 `partial-collection.json`을 쓰며 완료를 주장하지 않는다. 보존된 이번 두 구간의 통합 표는 `python route_comparison.py compare --output ../docs/akto/route-comparison-127`로 다시 만들 수 있다. 일반적인 새 132회 실험에는 이 중단 복구용 결합 명령이 필요하지 않다.
+이번 중단 자료는 스케줄을 정지한 뒤 `collect --allow-incomplete`로 회수했다. 이 옵션은 `completion.json` 대신 `partial-collection.json`을 쓰며 완료를 주장하지 않는다. 보존된 이번 두 구간의 통합 표는 `python route_comparison.py compare --output ../docs/akto/route-comparison-127`로 다시 만들 수 있다. 일반적인 새 실험에는 이 중단 복구용 결합 명령이 필요하지 않다. 새 중단 복구 자료는 `--original`과 `--replacement`로 두 디렉터리를 지정하며, 고정된 schedule에서 분모를 계산한다.

@@ -93,6 +93,9 @@ class RoutesLab(WorkerLab):
     def boundary_settings(self):
         return {"routes_experiment": True}
 
+    def model_link_settings(self):
+        return {"route_model_budget": True}
+
     def bootstrap_akto(self, templates_path, *, signup=True):
         if signup:
             code = """import secrets,urllib.parse

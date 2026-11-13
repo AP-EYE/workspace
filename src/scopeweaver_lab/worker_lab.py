@@ -17,7 +17,7 @@ class WorkerLab(Lab):
         info = json.loads(self.docker.text("volume", "inspect", volume))[0]
         if info.get("Labels", {}).get(MODEL_LABEL) != pin["weights"]["sha256"]:
             raise ValueError("Prepare the pinned model cache first")
-        self.python_role("model-link", channels=["model"])
+        self.python_role("model-link", channels=["model"], settings=self.model_link_settings())
         self.start_model_process(pin, volume)
         self.wait_model()
         actual = self.docker.text("exec", self.name("model"), "sha256sum", "/models/model.gguf").split()[0]
@@ -49,6 +49,9 @@ class WorkerLab(Lab):
 
     def boundary_settings(self):
         return {"worker_integration": True}
+
+    def model_link_settings(self):
+        return {}
 
     def worker_settings(self):
         return {"model_config": model_lock()["server"]}

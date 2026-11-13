@@ -238,11 +238,21 @@ def main():
     elif role == "model-probe":
         model_probe()
     elif role == "model-link":
-        channel = start_link("model", frontend=False)
-        save("model-link.json", {"ready": True})
+        proxy = None
+        if settings.get("route_model_budget"):
+            from .bridge import fixed_link
+            from .model_budget import start_model_proxy
+            proxy = start_model_proxy()
+            channel = fixed_link("model", 11435, frontend=False, idle_timeout=600)
+        else:
+            channel = start_link("model", frontend=False)
+        save("model-link.json", {"ready": True, "call_budget_enforced": proxy is not None})
         STOP.wait()
         channel.shutdown()
         channel.server_close()
+        if proxy is not None:
+            proxy.shutdown()
+            proxy.server_close()
     elif role == "akto-link":
         from .bridge import fixed_link
         links = [fixed_link("akto", 8080, frontend=False), start_link("adapter", frontend=True)]
