@@ -90,7 +90,7 @@ function opsResults(rows, kind, user) {
     const state = data.state || 'open';
     const control = user.role === 'viewer' ? `<span>${opsState[state]}</span>` : `<select aria-label="조치 상태" data-result-state="${safe(row.id)}">${Object.entries(opsState).map(([key, name]) => `<option value="${key}"${state === key ? ' selected' : ''}>${name}</option>`).join('')}</select>`;
     const evidence = kind === 'scan' && result ? result.findings.map((finding) => `<article class="inventory-row"><strong>${safe(finding.verdict)}</strong> <code>${safe(finding.path)}</code><p>${safe(finding.reason)}</p>${opsJson({ policy: finding.access_policy, evidence: finding.evidence })}</article>`).join('') : opsJson(result || { error: data.error });
-    return `<article class="inventory-row"><div class="inventory-heading"><strong>${safe(title)}</strong><span>${safe(opsStatus[result?.status || data.status] || '')}</span>${control}<span class="save-status" role="status"></span></div><p class="hint">${safe(kst(row.at))} · 실행자 ${safe(row.username)}${data.batch_id ? ' · 입력 배치 ' + safe(data.batch_id) : ''}</p><details><summary>근거 보기</summary>${kind === 'scan' && result ? `<p>${safe(result.authorized_scope)} · 실제 GET ${safe(result.requests_sent)}회</p>` : ''}${evidence}</details></article>`;
+    return `<article class="inventory-row"><div class="inventory-heading"><strong>${safe(title)}</strong><span>${safe(opsStatus[result?.status || data.status] || '')}</span>${control}<span class="save-status" role="status"></span></div><p class="hint">${safe(kst(row.at))} · ${data.origin === 'import_window' ? '수집 반영 시 평가' : '수동 검증'}${data.source_name ? ' · 출처 ' + safe(data.source_name) : ''}${data.start ? ' · 구간 ' + safe(kst(data.start)) : ''}${data.revised ? ' · 새 입력으로 재평가됨(조치 상태 재확인 필요)' : ''} · 실행자 ${safe(row.username)}${data.batch_id ? ' · 입력 배치 ' + safe(data.batch_id) : ''}</p><details><summary>근거 보기</summary>${kind === 'scan' && result ? `<p>${safe(result.authorized_scope)} · 실제 GET ${safe(result.requests_sent)}회</p>` : ''}${evidence}</details></article>`;
   }).join('');
 }
 
@@ -184,7 +184,7 @@ function opsBindInputs() {
 function opsReplayForm(user, data, editRules) {
   if (user.role === 'viewer') return '';
   if (!data.groups.length) return card('실제 분석 입력 미연결', '<p>실제 API의 사용자별 요청 로그가 없습니다. 실제 로그를 연결한 뒤 분석할 수 있습니다.</p>' + (editRules ? opsJson(data.rules) : ''));
-  return card(editRules ? '규칙 수정과 검증' : '현재 규칙 검증', `<form id="ops-replay" class="ops-form"><label>API·요청자<select name="group" required><option value="">선택하세요</option>${data.groups.map((group, index) => `<option value="${index}">${safe(group.api_id)} · ${safe(group.actor)} · ${group.requests}회</option>`).join('')}</select></label><p class="hint">요청자는 가명 ID입니다. 비로그인 요청은 사용자별 분석에서 제외합니다. 정상 기준은 자동으로 선정하지 않습니다.</p><label>확인된 과거 정상 구간 시작 시각, 한 줄에 하나<textarea name="normal" rows="5" required placeholder="2026-10-30T00:00:00+09:00"></textarea></label><label>평가할 구간 시작 시각<input name="observed" required placeholder="2026-10-30T01:00:00+09:00"></label><label>규칙 JSON<textarea name="config" rows="14" ${editRules ? '' : 'readonly'}>${safe(JSON.stringify(data.rules, null, 2))}</textarea></label><p class="hint">시간대가 포함된 ISO 시각을 입력하세요. 구간 길이와 필요한 정상 구간 수는 위 규칙을 따릅니다. 이 작업은 저장된 로그를 수동 검증하며 실시간 감시를 시작하지 않습니다.</p><button type="submit">규칙 검증</button>${editRules ? '<button type="button" id="ops-save-rules" disabled>검증한 규칙 저장</button>' : ''}<p id="ops-replay-status" class="save-status" role="status"></p><div id="ops-replay-result"></div></form>`);
+  return card(editRules ? '규칙 수정과 검증' : '현재 규칙 검증', `<form id="ops-replay" class="ops-form"><label>API·요청자<select name="group" required><option value="">선택하세요</option>${data.groups.map((group, index) => `<option value="${index}">${safe(group.api_id)} · ${safe(group.actor)} · ${group.requests}회</option>`).join('')}</select></label><p class="hint">요청자는 가명 ID입니다. 비로그인 요청은 사용자별 분석에서 제외합니다. 정상 기준은 자동으로 선정하지 않습니다.</p><label>확인된 과거 정상 구간 시작 시각, 한 줄에 하나<textarea name="normal" rows="5" required placeholder="2026-10-30T00:00:00+09:00"></textarea></label><label>평가할 구간 시작 시각<input name="observed" required placeholder="2026-10-30T01:00:00+09:00"></label><label>규칙 JSON<textarea name="config" rows="14" ${editRules ? '' : 'readonly'}>${safe(JSON.stringify(data.rules, null, 2))}</textarea></label><p class="hint">시간대가 포함된 ISO 시각을 입력하세요. 구간 길이와 필요한 정상 구간 수는 위 규칙을 따릅니다. 수동 검증과 달리 정상 기준 저장은 이후 게이트웨이 로그를 반영할 때 완료 구간을 평가합니다. 실시간 자동 감시는 아닙니다.</p><button type="submit">규칙 검증</button><button type="button" id="ops-save-baseline">선택한 정상 기준 저장</button>${editRules ? '<button type="button" id="ops-save-rules" disabled>검증한 규칙 저장</button>' : ''}<p id="ops-replay-status" class="save-status" role="status"></p><div id="ops-replay-result"></div></form>`);
 }
 
 function opsBindReplay(data, editRules) {
@@ -195,6 +195,19 @@ function opsBindReplay(data, editRules) {
   const invalidate = () => { verification = null; if (editRules) $('#ops-save-rules').disabled = true; };
   form.addEventListener('input', invalidate);
   form.addEventListener('change', invalidate);
+  $('#ops-save-baseline').addEventListener('click', async () => {
+    const button = $('#ops-save-baseline'); button.disabled = true;
+    try {
+      if (editRules && fields.config.value.trim() !== JSON.stringify(data.rules, null, 2).trim())
+        throw new Error('편집 중인 규칙은 기준 저장에 적용되지 않습니다. 규칙을 먼저 검증·저장한 뒤 새로고침하세요.');
+      const group = data.groups[fields.group.value];
+      if (!group) throw new Error('분석 대상을 선택하세요');
+      const normal_starts = fields.normal.value.split('\n').map((value) => value.trim()).filter(Boolean);
+      const selected = await opsPost('/api/analyzers/baseline', {api_id: group.api_id, actor: group.actor, normal_starts});
+      status.textContent = `정상 기준 ${selected.normal_starts.length}구간 저장됨. 다음 게이트웨이 로그 반영 시 완료된 구간을 평가합니다.`;
+    } catch (error) { status.textContent = error.message; }
+    finally { button.disabled = false; }
+  });
   form.addEventListener('submit', async (event) => {
     event.preventDefault(); invalidate();
     const button = form.querySelector('[type=submit]'); button.disabled = true;
@@ -256,14 +269,14 @@ async function renderOps(user, path) {
     $('#page-title').textContent = '트래픽 분석';
     const apis = [...new Set(data.analyses.map((row) => row.payload.result?.api_id).filter(Boolean))];
     const filters = `<div class="inventory-tools"><label>API<select id="analysis-api"><option value="all">전체</option>${apis.map((name) => `<option value="${safe(name)}">${safe(name)}</option>`).join('')}</select></label><label>검증 결과<select id="analysis-outcome"><option value="all">전체</option><option value="alert">알림 조건 충족</option><option value="clear">알림 조건 미충족</option><option value="hold">평가 유보</option></select></label><span id="analysis-count" role="status"></span></div>`;
-    $('#page').innerHTML = '<div class="analysis-notice"><strong>자동 분석 미연결</strong><span>현재는 트래픽 규칙에서 실행한 수동 검증 결과를 조회합니다. 실시간 요청 그래프와 규칙 분석 결과는 별개입니다.</span></div>'
+    $('#page').innerHTML = '<div class="analysis-notice"><strong>수집 반영 시 규칙 평가</strong><span>지정된 정상 기준으로 게이트웨이 로그를 반영할 때 완료된 구간을 평가합니다. 실시간 자동 감시나 BOLA 판정은 아닙니다.</span></div>'
       + card('API 요청 추이', trafficChartPanel())
-      + card('수동 규칙 검증 결과와 조치 상태', '<p class="hint">최근 50회 검증 기준입니다. 알림 조건을 만족해도 BOLA 확정 판정은 아닙니다.</p>' + filters + '<div id="analysis-results"></div>', { period: '트래픽 규칙', href: '/analyzers' });
+      + card('규칙 평가 결과와 조치 상태', '<p class="hint">최근 50개 평가 기준입니다. 평가 유보는 정상 판정이 아니며 알림도 BOLA 확정 판정이 아닙니다.</p>' + filters + '<div id="analysis-results"></div>', { period: '트래픽 규칙', href: '/analyzers' });
     const drawResults = () => {
       const rows = data.analyses.filter((row) => ($('#analysis-api').value === 'all' || row.payload.result?.api_id === $('#analysis-api').value)
         && ($('#analysis-outcome').value === 'all' || (row.payload.result?.alert === true ? 'alert' : row.payload.result?.alert === false ? 'clear' : 'hold') === $('#analysis-outcome').value));
       $('#analysis-count').textContent = `${rows.length} / ${data.analyses.length}회`;
-      $('#analysis-results').innerHTML = rows.length ? opsResults(rows, 'analysis', user) : '<p class="hint">표시할 수동 검증 결과가 없습니다. 트래픽 규칙에서 먼저 검증하세요.</p>';
+      $('#analysis-results').innerHTML = rows.length ? opsResults(rows, 'analysis', user) : '<p class="hint">표시할 규칙 평가 결과가 없습니다. 먼저 게이트웨이 로그를 반영하세요.</p>';
       opsBindStates();
     };
     $('#analysis-api').addEventListener('change', drawResults);

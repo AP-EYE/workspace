@@ -75,6 +75,95 @@ class OpsIntegrationTests(unittest.TestCase):
         self.assertNotIn('private-body-never-store', stored)
         self.assertNotIn('source-fingerprint', stored)
 
+    def test_saved_normal_windows_drive_imported_rule_alert_without_duplicates(self):
+        admin, replay = self.prepare()
+        missing = admin.get('/api/operations').json()['analyses']
+        self.assertEqual(len(missing), 1)
+        self.assertEqual(missing[0]['payload']['result']['status'], 'insufficient_baseline')
+        self.assertIsNone(missing[0]['payload']['result']['alert'])
+        self.assertEqual(self.client().post('/api/analyzers/baseline', json={}).status_code, 401)
+        self.assertEqual(self.login('view').post('/api/analyzers/baseline', json={}).status_code, 403)
+        bad = {'api_id': replay['api_id'], 'actor': replay['actor'],
+               'normal_starts': replay['normal_starts'][:1]}
+        self.assertEqual(admin.post('/api/analyzers/baseline', json=bad).status_code, 400)
+        self.assertEqual(admin.get('/api/operations').json()['analyses'][0]['payload']['result']['status'],
+                         'insufficient_baseline')
+        baseline = admin.post('/api/analyzers/baseline', json={
+            'api_id': replay['api_id'], 'actor': replay['actor'],
+            'normal_starts': replay['normal_starts']})
+        self.assertEqual(baseline.status_code, 200, baseline.text)
+        first = admin.post('/api/inputs/gateway', json=real_gateway_body(gateway_log()))
+        self.assertEqual(first.status_code, 200, first.text)
+        rows = admin.get('/api/operations').json()['analyses']
+        automatic = [row for row in rows if row['payload'].get('origin') == 'import_window'
+                     and row['payload']['result']['status'] == 'ok']
+        self.assertEqual(len(automatic), 1)
+        self.assertEqual((automatic[0]['payload']['result']['status'], automatic[0]['payload']['result']['alert']),
+                         ('ok', True))
+        key = automatic[0]['id']
+        self.assertEqual(admin.post('/api/results/'+key+'/state', json={'state':'reviewing'}).status_code, 200)
+        self.assertEqual(admin.post('/api/inputs/gateway', json=real_gateway_body(gateway_log())).status_code, 200)
+        rows = admin.get('/api/operations').json()['analyses']
+        automatic = [row for row in rows if row['payload'].get('origin') == 'import_window'
+                     and row['payload']['result']['status'] == 'ok']
+        self.assertEqual(len(automatic), 1)
+        self.assertEqual((automatic[0]['id'], automatic[0]['payload']['state']), (key, 'reviewing'))
+        late = json.loads(gateway_log().splitlines()[-1])
+        late['path'] = '/api/records/late-arrival'
+        updated = admin.post('/api/inputs/gateway', json=real_gateway_body(
+            gateway_log() + '\n' + json.dumps(late)))
+        self.assertEqual(updated.status_code, 200, updated.text)
+        revised = [row for row in admin.get('/api/operations').json()['analyses']
+                   if row['payload'].get('origin') == 'import_window']
+        self.assertEqual(len(revised), 1)
+        self.assertEqual((revised[0]['id'], revised[0]['payload']['state'],
+                          revised[0]['payload']['revised']), (key, 'reviewing', True))
+        self.assertNotIn('private-body-never-store', json.dumps(rows))
+        self.assertNotIn('source-fingerprint', json.dumps(rows))
+
+    def test_collected_events_are_scoped_by_both_api_and_actor(self):
+        admin, replay = self.prepare()
+        selected = admin.post('/api/analyzers/baseline', json={
+            'api_id': replay['api_id'], 'actor': replay['actor'],
+            'normal_starts': replay['normal_starts']})
+        self.assertEqual(selected.status_code, 200, selected.text)
+        last = json.loads(gateway_log().splitlines()[-1])
+        other_actor = {**last, 'request': {'headers': {'authorization': 'other-actor'}}}
+        other_api = {**last, 'path': '/api/other'}
+        mixed = gateway_log() + '\n' + json.dumps(other_actor) + '\n' + json.dumps(other_api)
+        imported = admin.post('/api/inputs/gateway', json=real_gateway_body(mixed))
+        self.assertEqual(imported.status_code, 200, imported.text)
+        self.assertEqual((imported.json()['parsed'], imported.json()['analyzable']), (62, 62))
+        self.assertEqual(sorted(group['requests'] for group in admin.get('/api/operations').json()['groups']),
+                         [1, 1, 60])
+        results = [row['payload'] for row in admin.get('/api/operations').json()['analyses']
+                   if row['payload'].get('origin') == 'import_window']
+        self.assertEqual(len(results), 3)
+        self.assertEqual(len({(row['api_id'], row['actor'], row['start']) for row in results}), 3)
+        observed = {row['result']['observed']['requests']: row['result'] for row in results}
+        self.assertEqual((observed[20]['status'], observed[20]['alert']), ('ok', True))
+        undecided = [row['result'] for row in results if row['result']['observed']['requests'] == 1]
+        self.assertEqual(len(undecided), 2)
+        self.assertTrue(all(result['status'] == 'insufficient_baseline' and result['alert'] is None
+                            for result in undecided))
+
+    def test_partial_import_never_claims_clear_without_window_coverage(self):
+        admin, replay = self.prepare()
+        selected = admin.post('/api/analyzers/baseline', json={
+            'api_id': replay['api_id'], 'actor': replay['actor'],
+            'normal_starts': replay['normal_starts']})
+        self.assertEqual(selected.status_code, 200, selected.text)
+        observed = [line for line in gateway_log().splitlines()
+                    if json.loads(line)['time'] >= replay['observed_start']]
+        self.assertGreater(len(observed), 1)
+        partial = admin.post('/api/inputs/gateway', json=real_gateway_body(observed[0]))
+        self.assertEqual(partial.status_code, 200, partial.text)
+        automatic = [row for row in admin.get('/api/operations').json()['analyses']
+                     if row['payload'].get('origin') == 'import_window']
+        self.assertEqual(len(automatic), 1)
+        self.assertEqual(automatic[0]['payload']['result']['status'], 'insufficient_data')
+        self.assertIsNone(automatic[0]['payload']['result']['alert'])
+
     def test_role_boundaries_and_unconfirmed_scan_never_sends(self):
         for client, status in ((self.client(),401),(self.login('view'),403)):
             for url, body in (('/api/inputs/spec',{'text':json.dumps(SPEC)}),('/api/inputs/gateway',{'text':gateway_log()})):
