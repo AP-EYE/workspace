@@ -1,0 +1,28 @@
+{
+  "source_kind": "synthetic_gateway_fixture",
+  "events": 390,
+  "generator": "ap_eye.research.screening_compare.fixture",
+  "coverage": {
+    "coverage_start": "2026-11-14T00:00:00+00:00",
+    "coverage_end": "2026-11-14T00:31:00+00:00"
+  },
+  "training_windows": 16,
+  "calibration_windows": 8,
+  "evaluation_windows": 7,
+  "split_purpose": "future windows for an already observed API/actor, not unseen-user evaluation",
+  "label_status": "authored expectations; excluded from precision/recall metrics",
+  "pseudonym_key": "public synthetic key only; use a private per-installation key for real inputs",
+  "python": "3.13.5",
+  "platform": "Windows-11-10.0.26200-SP0",
+  "first_pass_seconds": 48.04352989999461,
+  "selected": "ml",
+  "actual_semif": true,
+  "code_sha256": {
+    "ap_eye\\research\\screening_compare.py": "1d65cd8444f0727566862ce18c14fdd24a4076a0b81c30f5849cbe73ebb2998a",
+    "ap_eye\\screening\\analyzers.py": "74bd79f79b490005a2c3b8b32d21c5857f28ad8225d77a2e14182750756722ae",
+    "ap_eye\\screening\\features.py": "105ddf1d37570e5c24b1b636cf3a45af048d14117bd1d55815aa388f6dcdaa53",
+    "ap_eye\\screening\\handoff.py": "987e5ad5f69608fe6590e076f17b96e694409455a92e7a37334cacef79b93dce",
+    "ap_eye\\screening\\pipeline.py": "4ffdc9904d0ad84acb000791a147e0e492ba73ef409fb959f53b275148892614",
+    "ap_eye\\screening\\__init__.py": "30c2acb70241f4738c80b8f2431e2217b64e56694fbdf05aaaaa82b4619f6cd3"
+  }
+}

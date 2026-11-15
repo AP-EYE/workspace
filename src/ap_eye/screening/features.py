@@ -1,0 +1,201 @@
+"""Common, time-bounded features from collector events; absent data stays absent."""
+from __future__ import annotations
+
+import hashlib
+import hmac
+import json
+import math
+import re
+from datetime import datetime, timedelta, timezone
+from statistics import mean, median
+
+from ap_eye.analyzers.security_features import filter_event
+from ap_eye.inventory.traffic import normalize_path
+
+VERSION = "screening-features/1"
+FEATURES = {
+    "request_count": "requests/window",
+    "requests_per_second": "requests/second",
+    "distinct_record_ids": "objects/window",
+    "median_gap_seconds": "seconds",
+    "min_gap_seconds": "seconds",
+    "auth_failure_ratio": "fraction (401 or 403)",
+    "not_found_ratio": "fraction (404)",
+    "server_error_ratio": "fraction (500..599)",
+    "response_body_bytes_mean": "bytes/request",
+    "response_bytes_max": "bytes/request (window maximum)",
+    "request_body_bytes_mean": "bytes/request",
+    "duration_ms_mean": "milliseconds/request",
+    "response_object_count_mean": "not collected",
+    "ip_reputation": "not collected",
+}
+
+
+def stamp(value: str) -> datetime:
+    if not isinstance(value, str):
+        raise ValueError("timestamp must be a string")
+    moment = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    if moment.utcoffset() is None:
+        raise ValueError("timestamp needs timezone")
+    return moment.astimezone(timezone.utc)
+
+
+def finite(value) -> bool:
+    return type(value) in (int, float) and math.isfinite(value)
+
+
+def fingerprint(value) -> str:
+    return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(",", ":"),
+                                     allow_nan=False).encode()).hexdigest()
+
+
+def collector_events(events: list[dict], *, pseudonym_key: bytes, templates=()) -> list[dict]:
+    """Project #70 collector events; never copy bodies, queries, headers, IP or UA.
+
+    Anonymous requests have no stable per-user identity and are not silently
+    combined into an authenticated user's baseline. Callers report them separately.
+    """
+    if not isinstance(pseudonym_key, bytes) or len(pseudonym_key) < 16:
+        raise ValueError("pseudonym key needs at least 16 bytes")
+
+    def pseudonym(value):
+        return hmac.new(pseudonym_key, str(value).encode(), hashlib.sha256).hexdigest()
+
+    safe = []
+    for event in events:
+        filtered = filter_event(event)
+        stamp(event["time"])
+        if type(event["status"]) is not int or not 100 <= event["status"] <= 599:
+            raise ValueError("invalid collector status")
+        path = normalize_path(event["path"], templates, event["method"])
+        segments, actual = path.split("/"), event["path"].split("/")
+        variables = [i for i, segment in enumerate(segments) if re.fullmatch(r"\{[^{}]+\}", segment)]
+        object_id = actual[variables[0]] if len(variables) == 1 and len(segments) == len(actual) else None
+        safe.append({"timestamp": event["time"], "api_id": f"{event['method']} {path}",
+                     "actor": pseudonym(event["actor"]) if event.get("actor") else None,
+                     "record_id": pseudonym(object_id) if object_id is not None else None,
+                     "status": event["status"],
+                     **{key: filtered["features"][key] for key in
+                        ("response_body_bytes", "request_body_bytes", "duration_ms")}})
+    return safe
+
+
+def window(events: list[dict], *, api_id: str, actor: str, start: str, seconds: int,
+           coverage_start: str, coverage_end: str) -> dict:
+    """Use half-open windows only inside an explicitly declared capture interval."""
+    if type(seconds) is not int or not 1 <= seconds <= 86400:
+        raise ValueError("invalid window duration")
+    if not isinstance(actor, str) or not actor or not isinstance(api_id, str) or not api_id:
+        raise ValueError("a stable actor and API are required")
+    begin, earliest, latest = stamp(start), stamp(coverage_start), stamp(coverage_end)
+    end = begin + timedelta(seconds=seconds)
+    if earliest > begin or end > latest:
+        raise ValueError("window is outside declared capture coverage")
+    rows = []
+    for event in events:
+        if event.get("api_id") != api_id or event.get("actor") != actor:
+            continue
+        when = stamp(event["timestamp"])
+        if begin <= when < end:
+            status = event.get("status")
+            if type(status) is not int or not 100 <= status <= 599:
+                raise ValueError("invalid event status")
+            rows.append((when, event))
+    rows.sort(key=lambda pair: pair[0])
+    count = len(rows)
+    gaps = [(rows[i][0] - rows[i - 1][0]).total_seconds() for i in range(1, count)]
+    ids = [event.get("record_id") for _, event in rows]
+    values = {"request_count": count, "requests_per_second": count / seconds,
+              "distinct_record_ids": len(set(ids)) if count and all(v is not None for v in ids) else None,
+              "median_gap_seconds": median(gaps) if gaps else None,
+              "min_gap_seconds": min(gaps) if gaps else None,
+              "auth_failure_ratio": sum(e["status"] in (401, 403) for _, e in rows) / count if count else None,
+              "not_found_ratio": sum(e["status"] == 404 for _, e in rows) / count if count else None,
+              "server_error_ratio": sum(e["status"] >= 500 for _, e in rows) / count if count else None}
+    reasons = {name: "needs_two_requests" if name in ("median_gap_seconds", "min_gap_seconds") else
+               "incomplete_object_ids" if name == "distinct_record_ids" and count else "empty_window"
+               for name, value in values.items() if value is None}
+    for source, target in (("response_body_bytes", "response_body_bytes_mean"),
+                           ("request_body_bytes", "request_body_bytes_mean"), ("duration_ms", "duration_ms_mean")):
+        observed = [event.get(source) for _, event in rows]
+        maximum = 86_400_000 if source == "duration_ms" else 1_000_000_000
+        valid = bool(observed) and all(finite(v) and 0 <= v <= maximum for v in observed)
+        values[target] = mean(observed) if valid else None
+        if not valid:
+            reasons[target] = "not_collected_or_invalid" if count else "empty_window"
+        if source == "response_body_bytes":
+            # A partial maximum is only a lower bound, not a complete-window
+            # maximum. Keep it unavailable until capture completeness is known.
+            values["response_bytes_max"] = max(observed) if valid else None
+            if not valid:
+                reasons["response_bytes_max"] = reasons[target]
+    for name in ("response_object_count_mean", "ip_reputation"):
+        values[name], reasons[name] = None, "not_collected"
+    return {"feature_version": VERSION, "api_id": api_id, "actor": actor,
+            "start": begin.isoformat(), "end": end.isoformat(), "seconds": seconds,
+            "requests": count, "values": values, "missing": reasons,
+            "coverage_basis": "caller_declared_capture_interval"}
+
+
+def validate_window(value: dict) -> None:
+    if value.get("feature_version") != VERSION or set(value.get("values", {})) != set(FEATURES):
+        raise ValueError("unsupported window feature schema")
+    if stamp(value["end"]) - stamp(value["start"]) != timedelta(seconds=value["seconds"]):
+        raise ValueError("window duration mismatch")
+    for name, number in value["values"].items():
+        if number is not None and (not finite(number) or number < 0):
+            raise ValueError("invalid window feature")
+        if number is None and not value.get("missing", {}).get(name):
+            raise ValueError("missing feature requires a reason")
+
+
+class Reference:
+    """Freeze feature availability on past train/calibration windows, never evaluation."""
+    def __init__(self, training: list[dict], calibration: list[dict]):
+        if len(training) < 8 or len(calibration) < 4:
+            raise ValueError("need at least eight training and four calibration windows")
+        windows = [*training, *calibration]
+        for index, item in enumerate(windows):
+            validate_window(item)
+            if item["requests"] < 1:
+                raise ValueError("empty reference window")
+            if (item["api_id"], item["actor"], item["seconds"]) != (
+                    windows[0]["api_id"], windows[0]["actor"], windows[0]["seconds"]):
+                raise ValueError("reference scope mismatch")
+            if index and stamp(windows[index - 1]["end"]) > stamp(item["start"]):
+                raise ValueError("reference windows overlap or are not chronological")
+        # JSON round trip freezes callers' mutable lists; no model pickle is read.
+        self.training = json.loads(json.dumps(training, allow_nan=False))
+        self.calibration = json.loads(json.dumps(calibration, allow_nan=False))
+        self.features = [name for name in FEATURES if all(finite(w["values"][name]) for w in windows)]
+        if len(self.features) < 2:
+            raise ValueError("too few complete reference features")
+        self.excluded = {name: "missing_in_reference" for name in FEATURES if name not in self.features}
+        self.id = fingerprint(windows)
+
+    def frame(self, observed: dict, *, case_id: str) -> dict:
+        validate_window(observed)
+        first, last = self.training[0], self.calibration[-1]
+        if (observed["api_id"], observed["actor"], observed["seconds"]) != (
+                first["api_id"], first["actor"], first["seconds"]):
+            raise ValueError("observation scope mismatch")
+        if stamp(observed["start"]) < stamp(last["end"]):
+            raise ValueError("evaluation must be later than calibration")
+        return {"api_id": observed["api_id"], "features": list(self.features),
+                "baseline_windows": [[w["values"][name] for name in self.features] for w in self.training],
+                "observed_window": [observed["values"][name] for name in self.features],
+                "case_id": case_id, "reference_id": self.id, "feature_version": VERSION,
+                "reference_end": last["end"], "observed_start": observed["start"],
+                "observed_end": observed["end"], "window_seconds": observed["seconds"],
+                "missing": dict(observed["missing"]), "excluded_features": dict(self.excluded)}
+
+    def check_frame(self, frame: dict) -> None:
+        if (frame.get("reference_id") != self.id or frame.get("features") != self.features
+                or frame.get("feature_version") != VERSION):
+            raise ValueError("frame does not match fitted reference")
+        if frame.get("baseline_windows") != [[w["values"][name] for name in self.features] for w in self.training]:
+            raise ValueError("baseline changed after fitting")
+        if frame.get("api_id") != self.training[0]["api_id"] or stamp(frame["observed_start"]) < stamp(self.calibration[-1]["end"]):
+            raise ValueError("frame scope or chronology mismatch")
+        if len(frame.get("observed_window", [])) != len(self.features):
+            raise ValueError("observation width mismatch")

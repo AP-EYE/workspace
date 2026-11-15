@@ -1,0 +1,41 @@
+{
+  "rules": {
+    "statuses": {
+      "ok": 5,
+      "unavailable": 2
+    },
+    "median_success_seconds": 7.050001295283437e-05,
+    "review_targets_not_forwarded": []
+  },
+  "ml": {
+    "statuses": {
+      "ok": 5,
+      "unavailable": 2
+    },
+    "median_success_seconds": 0.00043649999133776873,
+    "review_targets_not_forwarded": []
+  },
+  "iforest-control": {
+    "statuses": {
+      "ok": 5,
+      "unavailable": 2
+    },
+    "median_success_seconds": 0.007809400005498901,
+    "review_targets_not_forwarded": [
+      "burst",
+      "large-response",
+      "many-objects",
+      "denials"
+    ]
+  },
+  "semif": {
+    "statuses": {
+      "ok": 5,
+      "unavailable": 2
+    },
+    "median_success_seconds": 9.56602239998756,
+    "review_targets_not_forwarded": [
+      "large-response"
+    ]
+  }
+}

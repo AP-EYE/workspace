@@ -1,0 +1,25 @@
+{
+  "started_at": "2026-11-15T10:37:25.940213+00:00",
+  "python": "3.13.5",
+  "platform": "Windows-11-10.0.26200-SP0",
+  "threads": 6,
+  "case_sha256": "119317b7fb937abd57ccaa5fb8a656f6b665bd43ad0fd4796690eb1e4c06d190",
+  "runner_sha256": "307111794be9d155b67a3f3350afc43c48c37b06d2997558aadee6b3041b1b2c",
+  "backend_sha256": "408e5812e9f2fc219e829b0e217bb528ff34eda59b962ff564f83fa337cdfd64",
+  "backend_revision": "1f2dea3e25379f9dfc98cb83c324f00ab5deda37",
+  "tokenizer_revision_label": "1cfa9a7208912126459214e8b04321603b3df60c",
+  "rows": 48,
+  "tokenizer_sha256": {
+    "config.json": "8ba006f74fecfaaeb392872a60f4a480e7ec9860153d2e1b769ec81f9a147f8a",
+    "generation_config.json": "2325da0f15bb848e018c5ae071b7943332e9f871d6b60e2ed22ca97d4cb993d2",
+    "LICENSE": "832dd9e00a68dd83b3c3fb9f5588dad7dcf337a0db50f7d9483f310cd292e92e",
+    "merges.txt": "8831e4f1a044471340f7c0a83d7bd71306a5b867e95fd870f74d0c5308a904d5",
+    "model.safetensors.index.json": "6dc0981b8829fead746441f68f38f24c5ca4a3a66351f652c26c6df0efc43ab2",
+    "README.md": "71add1cd091c309b1cb1a6b943f2476eb2b004124b3bd1d32dcd0b24cc1abc47",
+    "tokenizer.json": "aeb13307a71acd8fe81861d94ad54ab689df773318809eed3cbe794b4492dae4",
+    "tokenizer_config.json": "d5d09f07b48c3086c508b30d1c9114bd1189145b74e982a265350c923acd8101",
+    "vocab.json": "ca10d7e9fb3ed18575dd1e277a2579c16d108e32f27439684afa0e10b1440910"
+  },
+  "network": "local tokenizer and GGUF only; offline environment requested",
+  "finished_at": "2026-11-15T10:43:09.354736+00:00"
+}
