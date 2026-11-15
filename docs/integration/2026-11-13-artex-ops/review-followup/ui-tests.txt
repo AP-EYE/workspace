@@ -1,0 +1,4 @@
+PASS: Chromium approval reset, inputs retained after 202, cancel polling, history, verdict/failure rendering, viewer restrictions
+PASS: provenance, legacy unknowns, escaping and ARTEX form
+Scan preview: protected-query warnings, escaped operator input and optional warning list passed
+Input status: missing/zero counts, batch totals, request/import times, stale input and escaped source passed

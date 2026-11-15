@@ -5,7 +5,7 @@ import fs from 'node:fs/promises';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_PACKAGE || 'playwright');
-const browser = await chromium.launch({headless:true});
+const browser = await chromium.launch({headless:true, channel:process.env.PLAYWRIGHT_CHANNEL || undefined});
 const page = await browser.newPage({viewport:{width:1440,height:1000}});
 const errors = []; page.on('pageerror', e => errors.push(e.message));
 let role = 'admin', started = 0, cancelled = 0, scans = [];
@@ -37,9 +37,10 @@ await page.route('http://127.0.0.1:59912/**', async route => {
   }
   if (path === '/api/scans/fixture-run') return json({...scans[0],judgments:[{id:'history-1',payload:{verdict:'보류'}}]});
   const name = path === '/scan' ? 'index.html' : path.slice(1);
-  if (['index.html','app.css','app.js','operations.js','environment.js','fonts/PretendardVariable.woff2'].includes(name)) {
-    const contentType = name.endsWith('.js') ? 'text/javascript' : name.endsWith('.css') ? 'text/css' : name.endsWith('.html') ? 'text/html' : 'font/woff2';
-    return route.fulfill({contentType,body:await fs.readFile(new URL('../ap_eye/ops/web/'+name,import.meta.url))});
+  if (['index.html','app.css','app.js','operations.js','environment.js','logo.png','fonts/PretendardVariable.woff2'].includes(name)) {
+    const contentType = name.endsWith('.js') ? 'text/javascript' : name.endsWith('.css') ? 'text/css' : name.endsWith('.html') ? 'text/html' : name.endsWith('.png') ? 'image/png' : 'font/woff2';
+    const asset = name === 'logo.png' ? '../ap_eye/dashboard/web/logo.png' : '../ap_eye/ops/web/'+name;
+    return route.fulfill({contentType,body:await fs.readFile(new URL(asset,import.meta.url))});
   }
   return route.fulfill({status:404,body:''});
 });
@@ -64,6 +65,11 @@ try {
   await page.locator('#ops-approve').check(); await page.locator('#ops-run-scan').click();
   await page.locator('[data-scan-cancel]').waitFor();
   assert.equal(started,1);
+  assert.equal(await page.locator('[name=engine]').inputValue(),'artex');
+  assert.equal(await page.locator('[name=max_llm_calls]').inputValue(),'7');
+  assert.equal(await page.locator('[name=config]').inputValue(),'{"changed":true}');
+  assert.equal(await page.locator('#ops-approve').isChecked(),false);
+  assert.equal(await page.locator('#ops-run-scan').isDisabled(),true);
   await page.locator('[data-scan-cancel]').click();
   await page.waitForFunction(() => document.querySelector('#ops-scan-results').textContent.includes('실제 종료 확인'));
   assert.equal(cancelled,1);
@@ -84,5 +90,5 @@ try {
   assert.equal(await page.locator('[data-rejudge]').count(),0);
   assert.equal(started,1); assert.equal(cancelled,1); assert.deepEqual(errors,[]);
   if (process.env.AP_EYE_UI_SCREENSHOT) await page.screenshot({path:process.env.AP_EYE_UI_SCREENSHOT,fullPage:true});
-  console.log('PASS: Chromium approval reset, 202 reload, cancel polling, history, verdict/failure rendering, viewer restrictions');
+  console.log('PASS: Chromium approval reset, inputs retained after 202, cancel polling, history, verdict/failure rendering, viewer restrictions');
 } finally { await browser.close(); }

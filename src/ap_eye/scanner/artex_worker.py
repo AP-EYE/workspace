@@ -55,32 +55,40 @@ def start(value):
 
 def task_snapshot(value):
     """Return lifecycle metadata only; never relay model text or task configuration."""
-    task_id, since = value['task_id'], value['since']
+    task_id = value['task_id']
     if not isinstance(task_id, str) or not re.fullmatch(r'[1-9][0-9]{0,18}', task_id):
         raise ValueError('Invalid ARTEX task ID')
-    if type(since) is not int or since < 0:
-        raise ValueError('Invalid ARTEX activity cursor')
     c = client()
     task = c.request('GET', '/api/tasks/' + task_id)
     status = task.get('status')
     if str(task.get('id')) != task_id or status not in {'created', 'queued', 'running', 'paused', 'done', 'failed', 'timeout'}:
         raise ValueError('Invalid ARTEX task state')
-    result = {'task_status': status, 'worker_status': 'running', 'activity_cursor': since}
+    result = {'task_status': status, 'worker_status': 'unknown', 'intent_counts': {},
+              'intent_limit_reached': False}
     if status in {'paused', 'done', 'failed', 'timeout'}:
         return result
-    # v0.9.0 may leave the parent task running after its bounded Worker exits.
-    # Incremental pages avoid losing the terminal event behind a fixed first page.
-    page = c.request('GET', f'/api/exploration/activity?task={task_id}&since={since}&limit=100')
-    rows, cursor = page['items'], page['cursor']
-    if not isinstance(rows, list) or len(rows) > 100 or type(cursor) is not int or cursor < since:
-        raise ValueError('Invalid ARTEX activity page')
+    # work#N is a reusable concurrency slot, not a task or intent identity.
+    # Read current local intents in one query; an old result must not terminate
+    # another running/queued intent (including one on the same Worker slot).
+    limit = 500  # v0.9.0's endpoint maximum; a full list cannot prove exhaustion.
+    rows = c.request('GET', f'/api/exploration/intents?task={task_id}&limit={limit}')
+    if not isinstance(rows, list) or len(rows) > limit:
+        raise ValueError('Invalid ARTEX intent list')
+    states = {'open', 'running', 'paused', 'done', 'blocked', 'exhausted', 'stopped', 'deleted'}
+    seen = set()
     for row in rows:
-        if row.get('kind') == 'result' and re.fullmatch(r'work#[1-9][0-9]*', row.get('worker', '')):
-            if type(row.get('is_error')) is not bool:
-                raise ValueError('Invalid ARTEX Worker result')
-            result['worker_status'] = 'failed' if row['is_error'] else 'done'
-            break
-    result['activity_cursor'] = cursor
+        intent_id, state = row.get('id'), row.get('state')
+        if (not isinstance(intent_id, str) or not re.fullmatch(r'[1-9][0-9]{0,18}', intent_id)
+                or intent_id in seen or row.get('type') != 'intent' or state not in states
+                or row.get('inherited') or row.get('source_task_id')):
+            raise ValueError('Invalid ARTEX local intent')
+        seen.add(intent_id)
+        result['intent_counts'][state] = result['intent_counts'].get(state, 0) + 1
+    result['intent_limit_reached'] = len(rows) == limit
+    if result['intent_limit_reached'] or any(state in result['intent_counts'] for state in ('open', 'running')):
+        result['worker_status'] = 'running'
+    elif rows:
+        result['worker_status'] = 'done' if set(result['intent_counts']) == {'done'} else 'failed'
     return result
 
 

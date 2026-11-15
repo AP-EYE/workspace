@@ -1,0 +1,225 @@
+{
+  "checked_at": "2026-11-15T09:48:26.882354+00:00",
+  "base_develop": "7b45297110e8e3b300cd8ef63f27c29b4d7d183b",
+  "integration_commit": "e6c7d632be0288b302aefa47a3fcef1178deae41",
+  "product_sha256": {
+    "src/ap_eye/ops/artex_runs.py": "334a3060c99928dc1a7d8876b5b8a7124d07be931681fe439437b1bd74c8a7ac",
+    "src/ap_eye/scanner/artex_runtime.py": "2805d79dbee8b826ce563346bba8f1ae42d5749932d742062678701a93e5d582",
+    "src/ap_eye/scanner/artex_worker.py": "84812bae8f71423626e8a08809d50359fc528e42f43c54c2e0037975179e93cf"
+  },
+  "python": "3.13.15",
+  "packages": {
+    "psycopg": "3.3.9",
+    "fastapi": "0.162.5",
+    "httpx": "0.28.1"
+  },
+  "unit_integration_suites": [
+    {
+      "log": "ops-regression.txt",
+      "tests": 154,
+      "seconds": 181.896,
+      "skipped": 0,
+      "status": "passed"
+    },
+    {
+      "log": "evidence-worker-regression.txt",
+      "tests": 200,
+      "seconds": 30.007,
+      "skipped": 0,
+      "status": "passed"
+    },
+    {
+      "log": "verdict-storage.txt",
+      "tests": 1,
+      "seconds": 2.359,
+      "skipped": 0,
+      "status": "passed"
+    }
+  ],
+  "test_executions": 355,
+  "unique_test_ids": 355,
+  "duplicate_test_ids": [],
+  "native_runtime": "pinned ARTEX v0.9.0; synthetic model responses only",
+  "native_runs": [
+    {
+      "scenario": "partial_done",
+      "exit_code": 0,
+      "elapsed_seconds": 18.603546,
+      "run_id": "548db9f3bd65f8ce8c28349f",
+      "status": "failed",
+      "stop_reason": "artex_ended_before_required_observations",
+      "task_status": "running",
+      "worker_status": "done",
+      "intent_counts": {
+        "done": 1
+      },
+      "requests_sent": 1,
+      "evidence_rows": 1,
+      "verdicts": [
+        "보류"
+      ],
+      "evidence_digest": "caad69cf055a733204d77ba12f076f01c264c4e64ab6e296e9e6581f7a21548f",
+      "evidence_ref": "548db9f3bd65f8ce8c28349f:evidence:1",
+      "policy_ref": "548db9f3bd65f8ce8c28349f:policy:1",
+      "judgment_ref": "548db9f3bd65f8ce8c28349f:judgment:1",
+      "termination_confirmed": true,
+      "owned_resources_remaining": {
+        "container": 0,
+        "volume": 0,
+        "network": 0
+      },
+      "raw_result_sha256": "6baef03b02d43d345bf17fcd1e52eb3a21bb851042aca95aa594da8d60df666b",
+      "worker_bundle_matches_current_sources": true
+    },
+    {
+      "scenario": "worker_fail",
+      "exit_code": 0,
+      "elapsed_seconds": 25.6403844,
+      "run_id": "e6eca6af5538a553c67b9885",
+      "status": "failed",
+      "stop_reason": "artex_worker_failed",
+      "task_status": "running",
+      "worker_status": "failed",
+      "intent_counts": {
+        "blocked": 1
+      },
+      "requests_sent": 1,
+      "evidence_rows": 1,
+      "verdicts": [
+        "보류"
+      ],
+      "evidence_digest": "f1ce182f3a91e5f1546f2ba5ba1505978cb2d63587a8b2b1fb80e5082e72304d",
+      "evidence_ref": "e6eca6af5538a553c67b9885:evidence:1",
+      "policy_ref": "e6eca6af5538a553c67b9885:policy:1",
+      "judgment_ref": "e6eca6af5538a553c67b9885:judgment:1",
+      "termination_confirmed": true,
+      "owned_resources_remaining": {
+        "container": 0,
+        "volume": 0,
+        "network": 0
+      },
+      "raw_result_sha256": "ffdf7b003a3b811193a406f5889e930a230ef39e1a9956aaaff2bb8e1cecbdd8",
+      "worker_bundle_matches_current_sources": true
+    },
+    {
+      "scenario": "complete",
+      "exit_code": 0,
+      "elapsed_seconds": 20.3270532,
+      "run_id": "81d2f8de603927beccb508c5",
+      "status": "completed",
+      "stop_reason": "required_observations_collected",
+      "task_status": "running",
+      "worker_status": "done",
+      "intent_counts": {
+        "done": 1
+      },
+      "requests_sent": 2,
+      "evidence_rows": 2,
+      "verdicts": [
+        "BOLA"
+      ],
+      "evidence_digest": "995f992093e9422f4dee5f97f2eaa13012fb972164a1f13ca15a778fd30c97d7",
+      "evidence_ref": "81d2f8de603927beccb508c5:evidence:1",
+      "policy_ref": "81d2f8de603927beccb508c5:policy:1",
+      "judgment_ref": "81d2f8de603927beccb508c5:judgment:1",
+      "termination_confirmed": true,
+      "owned_resources_remaining": {
+        "container": 0,
+        "volume": 0,
+        "network": 0
+      },
+      "raw_result_sha256": "54189b7323048531a9f59101c7ac6d121e2dab1162c866ff43519ce79879f0e8",
+      "worker_bundle_matches_current_sources": true
+    },
+    {
+      "scenario": "cancel",
+      "exit_code": 0,
+      "elapsed_seconds": 18.086176,
+      "run_id": "d1d5816d3cb9d59f03417cd0",
+      "status": "cancelled",
+      "stop_reason": "operator_cancelled",
+      "task_status": null,
+      "worker_status": null,
+      "intent_counts": null,
+      "requests_sent": 1,
+      "evidence_rows": 1,
+      "verdicts": [
+        "보류"
+      ],
+      "evidence_digest": "1c083ecf8583a7902debea5674b8a928a8aeba032886b239369db4cb20c13616",
+      "evidence_ref": "d1d5816d3cb9d59f03417cd0:evidence:1",
+      "policy_ref": "d1d5816d3cb9d59f03417cd0:policy:1",
+      "judgment_ref": "d1d5816d3cb9d59f03417cd0:judgment:1",
+      "termination_confirmed": true,
+      "owned_resources_remaining": {
+        "container": 0,
+        "volume": 0,
+        "network": 0
+      },
+      "raw_result_sha256": "d93bec7607323ac6674501e26d9e0f29e058591e777011463fa6f858a858d0c8",
+      "worker_bundle_matches_current_sources": true
+    },
+    {
+      "scenario": "deadline",
+      "exit_code": 0,
+      "elapsed_seconds": 35.8703391,
+      "run_id": "c2501211cb86a865b1134e8a",
+      "status": "timed_out",
+      "stop_reason": "time_budget_exceeded",
+      "task_status": "running",
+      "worker_status": "running",
+      "intent_counts": {
+        "running": 1
+      },
+      "requests_sent": 1,
+      "evidence_rows": 1,
+      "verdicts": [
+        "보류"
+      ],
+      "evidence_digest": "0f70999328795b3f4929296d0cfc92efc641584b8e7f84f0e31d08a04d3b2dac",
+      "evidence_ref": "c2501211cb86a865b1134e8a:evidence:1",
+      "policy_ref": "c2501211cb86a865b1134e8a:policy:1",
+      "judgment_ref": "c2501211cb86a865b1134e8a:judgment:1",
+      "termination_confirmed": true,
+      "owned_resources_remaining": {
+        "container": 0,
+        "volume": 0,
+        "network": 0
+      },
+      "raw_result_sha256": "f3f80bd77f31f273dde2c0bf270a824c8dd8d7bf86be6431d897e45ed064820c",
+      "worker_bundle_matches_current_sources": true
+    },
+    {
+      "scenario": "recovery",
+      "exit_code": 0,
+      "elapsed_seconds": 20.2363545,
+      "run_id": "78b09b66168c90f07212f773",
+      "status": "interrupted",
+      "stop_reason": "service_restarted",
+      "task_status": "running",
+      "worker_status": "running",
+      "intent_counts": {
+        "running": 1
+      },
+      "requests_sent": 1,
+      "evidence_rows": 1,
+      "verdicts": [
+        "보류"
+      ],
+      "evidence_digest": "497524a7d9439e95ca699cf878b30b64845a3490174c217a6731d24349865085",
+      "evidence_ref": "78b09b66168c90f07212f773:evidence:1",
+      "policy_ref": "78b09b66168c90f07212f773:policy:1",
+      "judgment_ref": "78b09b66168c90f07212f773:judgment:1",
+      "termination_confirmed": true,
+      "owned_resources_remaining": {
+        "container": 0,
+        "volume": 0,
+        "network": 0
+      },
+      "raw_result_sha256": "2294a98449a21cc74436d386561ae92982afb3e30ad0f42c840445cf4a2c9ba5",
+      "worker_bundle_matches_current_sources": true
+    }
+  ],
+  "ui": "Chrome headless; shipped assets + API fixtures; 3 scripts passed; operations.js syntax passed",
+  "external_model_requests_this_review": 0
+}

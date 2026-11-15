@@ -1,6 +1,6 @@
 # ARTEX 운영 실행·취소·근거 이력 계약 (#164)
 
-2026-11-13 기준 팀 운영 대시보드 연동 구현이다. 사용자 결정에 따라 새 실행 경로는 ARTEX로 진행하며 Akto를 넣지 않는다. 기존 configured GET 호환 경로는 유지한다. #155는 develop의 `9bff65e33577a2a965f856bd8effb1d732e6d0a3`으로 병합됐고, #138의 추가 경로 비교 결론을 구현 착수 조건으로 두지 않는다. 팀 리뷰 전이며 담당 수락이나 전체 정책 기능 완료를 뜻하지 않는다.
+2026-11-15 후속 리뷰를 반영한 팀 운영 대시보드 연동 구현이다. 사용자 결정에 따라 새 실행 경로는 ARTEX로 진행하며 Akto를 넣지 않는다. 기존 configured GET 호환 경로는 유지한다. #155는 develop의 `9bff65e33577a2a965f856bd8effb1d732e6d0a3`으로 병합됐고, #138의 추가 경로 비교 결론을 구현 착수 조건으로 두지 않는다. 팀 승인 대기이며 담당 수락이나 전체 정책 기능 완료를 뜻하지 않는다.
 
 ## 선행 계약 대조
 
@@ -31,9 +31,13 @@ ARTEX는 로컬 GET 최대 200회, 준비를 포함해 최대 900초, 모델 호
 
 `queued → running → stopping → completed/cancelled/timed_out/failed`를 사용한다. 컨테이너 또는 파이프 종료 확인이 실패하면 최종 상태는 `termination_unconfirmed`다. 재시작은 `interrupted` 또는 `termination_unconfirmed`다. 기존 조치 상태 `open/reviewing/resolved`와 별개다.
 
-호스트는 고정 ARTEX v0.9.0의 `GET /api/tasks/{id}` 상태와 해당 작업의 증분 activity를 조회한다. 상위 작업이 `running`이어도 승인된 단일 수집 Worker의 `result`가 종료를 나타내면 기다리지 않는다. Planner의 결과·도구 응답·모델의 `DONE` 문자열은 종료 신호로 사용하지 않는다. 모델 본문이나 작업 설정은 상태 기록으로 복사하지 않으며, `task_status`/`worker_status`만 저장한다.
+호스트는 고정 ARTEX v0.9.0의 `GET /api/tasks/{id}` 상태와 `GET /api/exploration/intents?task={id}&limit=500`의 현재 작업 목록을 조회한다. `workers=1`은 동시 실행 수이며 전체 작업 수가 아니다. `work#N`은 재사용되는 실행 슬롯이므로 activity 결과 한 건으로 전체 종료를 판정하지 않는다. 해당 task의 `open`/`running` intent가 하나라도 있으면 기다리고, 모두 종료됐을 때만 부분 종료를 처리한다. 목록이 비어 있으면 미확인이며, API 상한 500건에 닿으면 목록 누락 가능성이 있으므로 작업 소진으로 판정하지 않는다. 이 경우에도 관측 완료·부모 task 종료·취소·원래 기한은 적용한다. 모델 본문이나 작업 설정은 상태 기록으로 복사하지 않으며 `task_status`, 집계한 `worker_status`, 상태별 `intent_counts`, `intent_limit_reached`만 남긴다.
 
-필수 관측이 부족한 정상 조기 종료는 `failed/artex_ended_before_required_observations`, Worker 실패는 `failed/artex_worker_failed`, 작업 실패·일시정지는 `failed/artex_task_failed`·`failed/artex_task_paused`, ARTEX 자체 기한 초과는 `timed_out/artex_task_timeout`으로 기록한다. 모든 경우 새 요청 차단 → 소유 자원 종료 확인 → 부분 근거·정책·판정의 불변 저장 순서를 따른다. 불완전한 계정 대조는 보류로 남기며, 실행 실패가 이미 관측한 보안 근거를 지우지는 않는다. 상태 조회 실패도 기존 예외 정리 경로를 따른다.
+필수 관측을 모두 수집했다면 ARTEX의 후속 실패·일시정지·내부 timeout보다 수집 완료를 우선하여 `completed/required_observations_collected`로 기록한다. 함께 조회한 ARTEX 상태는 그대로 보존한다. 운영자의 취소·서비스 종료·호스트 승인 기한·자원 종료 미확인은 여전히 최종 상태에 우선한다. 이는 관측 수집 완료이며 BOLA 여부나 전체 ARTEX 작업 성공을 뜻하지 않는다.
+
+필수 관측이 부족한 정상 조기 종료는 `failed/artex_ended_before_required_observations`, 남은 intent가 모두 끝났고 실패가 있으면 `failed/artex_worker_failed`, 작업 실패·일시정지는 `failed/artex_task_failed`·`failed/artex_task_paused`, ARTEX 자체 기한 초과는 `timed_out/artex_task_timeout`으로 기록한다. 모든 경우 새 요청 차단 → 소유 자원 종료 확인 → 부분 근거·정책·판정의 불변 저장 순서를 따른다. 불완전한 계정 대조는 보류로 남기며, 실행 실패가 이미 관측한 보안 근거를 지우지는 않는다. 상태 조회 실패도 기존 예외 정리 경로를 따른다.
+
+Docker exec를 사용하는 상태·모델 원장 조회와 heartbeat는 직전 조회 완료 후 최소 2초 간격이다. 그 사이 관측 완료·broker 차단·취소·기한 확인은 최대 0.25초의 대기 간격으로 유지하며 취소 이벤트는 대기를 바로 깨운다. 상태 조회 중인 외부 명령의 지연까지 0.25초 이내 종료를 보장하는 것은 아니다. [2026-11-15 리뷰 수정·검증](../docs/integration/2026-11-13-artex-ops/review-followup/README.md).
 
 - `cancel_requested_at`: 취소 접수. 이미 송신한 GET은 원래 요청 시간 한도 안에서 끝난다.
 - `admission_closed_at`: 새 대상 요청 차단. 모델은 호출 차단기를 닫고 소유한 Worker/모델/DB 자원을 회수한다.

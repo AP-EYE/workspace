@@ -15,6 +15,9 @@ from ap_eye.evidence import evidence_digest
 from ap_eye.scanner.artex_runtime import DockerArtex
 from . import auth
 
+RUNTIME_POLL_SECONDS = 2.0
+CONTROL_POLL_SECONDS = .25
+
 def save_final(conn, run_id, username, result):
     """Append immutable evidence, policy input and initial judgment records together."""
     evidence_ref, policy_ref, judgment_ref = (f'{run_id}:{kind}:1' for kind in ('evidence', 'policy', 'judgment'))
@@ -104,21 +107,27 @@ class RunManager:
             self.update(run_id, {'status': 'running'})
             task_id = runtime.prepare(config, max_calls, broker)
             self.update(run_id, {'task_id': task_id})
+            next_snapshot = 0.0
+            task_status = worker_status = None
             while not cancelled.is_set() and time.time() < deadline:
-                snapshot = runtime.snapshot()
-                usage = snapshot['usage']
-                broker.execution['llm_used'] = usage['admitted_calls'] > 0 if usage.get('admitted_calls') is not None else None
-                self.update(run_id, {**snapshot, 'result': broker.report()})
-                task_status, worker_status = snapshot.get('task_status'), snapshot.get('worker_status')
+                if time.monotonic() >= next_snapshot:
+                    snapshot = runtime.snapshot()
+                    usage = snapshot['usage']
+                    broker.execution['llm_used'] = usage['admitted_calls'] > 0 if usage.get('admitted_calls') is not None else None
+                    self.update(run_id, {**snapshot, 'result': broker.report()})
+                    task_status, worker_status = snapshot.get('task_status'), snapshot.get('worker_status')
+                    next_snapshot = time.monotonic() + RUNTIME_POLL_SECONDS
+                # This run's objective is the approved observations, not ARTEX's
+                # later planning/settlement. Keep its native state as diagnostics.
+                if broker.complete:
+                    status, reason = 'completed', 'required_observations_collected'
+                    break
                 if task_status in {'failed', 'paused', 'timeout'}:
                     status = 'timed_out' if task_status == 'timeout' else 'failed'
                     reason = 'artex_task_' + task_status
                     break
                 if worker_status == 'failed':
                     reason = 'artex_worker_failed'
-                    break
-                if broker.complete:
-                    status, reason = 'completed', 'required_observations_collected'
                     break
                 if task_status == 'done' or worker_status == 'done':
                     reason = 'artex_ended_before_required_observations'
@@ -129,7 +138,7 @@ class RunManager:
                 if usage.get('limit_denials', 0):
                     reason = 'model_call_budget_exceeded'
                     break
-                cancelled.wait(.25)
+                cancelled.wait(min(CONTROL_POLL_SECONDS, max(0, deadline - time.time())))
         except Exception as error:
             # No exception text: target configuration or upstream errors can contain secrets.
             reason = 'runtime_or_evidence_failure'

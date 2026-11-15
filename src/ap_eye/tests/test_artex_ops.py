@@ -26,6 +26,7 @@ class RuntimeFixture:
     def __init__(self, run_id, cancelled, deadline):
         self.run_id, self.cancelled, self.deadline = run_id, cancelled, deadline
         self.snapshots = 0
+        self.snapshot_times = []
         self.close_calls = 0
         self.usage = {'admitted_calls': 3, 'input_tokens': None, 'output_tokens': None, 'accounting_complete': False}
         self.instances.append(self)
@@ -38,13 +39,14 @@ class RuntimeFixture:
             self.first = broker.execute(self.selections[0])
         if self.mode == 'fail':
             raise RuntimeError('private-upstream-details-never-save')
-        if self.mode in {'complete', 'task_done_complete', 'worker_failed_complete'}:
+        if self.mode == 'complete' or self.mode.endswith('_complete'):
             for selection in self.selections[1:]:
                 broker.execute(selection)
         return 'fixture-task'
 
     def snapshot(self):
         self.snapshots += 1
+        self.snapshot_times.append(time.monotonic())
         task, worker = 'running', 'running'
         if self.snapshots > 1 or self.mode.endswith('_complete'):
             if self.mode == 'status_read_failure':
@@ -53,6 +55,10 @@ class RuntimeFixture:
                 task = self.mode.split('_')[1]
             if self.mode.startswith('worker_'):
                 worker = self.mode.split('_')[1]
+        if self.mode == 'cancel_complete':
+            self.cancelled.set()
+        elif self.mode == 'host_timeout_complete':
+            time.sleep(max(0, self.deadline - time.time()) + .01)
         return {'task_id': 'fixture-task', 'task_status': task, 'worker_status': worker, 'usage': self.usage}
 
     def close(self):
@@ -116,9 +122,10 @@ class ArtexOpsTests(unittest.TestCase):
         self.thread.join()
 
     def start(self):
+        previous_calls = list(self.calls)
         preview = self.admin.post('/api/scans/preview', json={'config': self.config, 'engine': 'artex', 'max_llm_calls': 7})
         self.assertEqual(preview.status_code, 200, preview.text)
-        self.assertEqual(self.calls, [])
+        self.assertEqual(self.calls, previous_calls)
         body = {'plan_id': preview.json()['plan_id'], 'approved': True}
         response = self.admin.post('/api/scans/run', json=body)
         self.assertEqual(response.status_code, 202, response.text)
@@ -156,6 +163,30 @@ class ArtexOpsTests(unittest.TestCase):
         self.assertEqual(self.login('view').get('/api/scans/' + run_id).status_code, 200)
         self.admin.get('/api/operations')
         self.assertEqual(len(self.calls), 2)
+
+    def test_public_shared_and_missing_policy_survive_storage_and_readback(self):
+        for visibility, readers, expected in (
+            ('public', ['42'], '정상'), ('shared', ['42', '7'], '정상'), (None, None, '보류')
+        ):
+            with self.subTest(visibility=visibility):
+                obj = self.config['apis'][0]['objects'][0]
+                if visibility is None:
+                    obj.pop('policy')
+                else:
+                    obj['policy'] = {'owner': '42', 'visibility': visibility, 'allowed_readers': readers}
+                    self.target_body['data']['visibility'] = visibility.upper()
+                before = len(self.calls)
+                run_id = self.start()
+                value = self.wait(run_id)
+                payload = value['payload']
+                self.assertEqual(payload['status'], 'completed')
+                self.assertEqual(payload['result']['findings'][0]['verdict'], expected)
+                self.assertEqual(value['judgments'][0]['payload']['findings'][0]['verdict'], expected)
+                self.assertEqual(len(value['policies']), 1)
+                self.assertTrue(payload['termination_confirmed'])
+                self.admin.get('/api/operations')
+                self.assertEqual(self.admin.get('/api/scans/' + run_id).json(), value)
+                self.assertEqual(len(self.calls) - before, 2)
 
     def test_changed_model_requires_new_approval_and_external_preview_has_no_key(self):
         settings={'AP_EYE_ARTEX_MODEL_PROVIDER':'openrouter','AP_EYE_ARTEX_MODEL':'vendor/first:free',
@@ -272,6 +303,10 @@ class ArtexOpsTests(unittest.TestCase):
         self.assertGreater(runtime.deadline - time.time(), 160)
         self.assertEqual(payload['status'], expected_status)
         self.assertEqual(payload['stop_reason'], reason)
+        if mode.startswith('task_'):
+            self.assertEqual(payload['task_status'], mode.split('_')[1])
+        elif mode.startswith('worker_'):
+            self.assertEqual(payload['worker_status'], mode.split('_')[1])
         self.assertTrue(payload['termination_confirmed'])
         self.assertEqual(runtime.close_calls, 1)
         self.assertEqual(runtime.after_stop, 409)
@@ -322,8 +357,64 @@ class ArtexOpsTests(unittest.TestCase):
     def test_task_done_with_all_observations_is_complete(self):
         self.assert_early_exit('task_done_complete', 'completed', 'required_observations_collected', requests=2)
 
-    def test_worker_failure_does_not_erase_complete_security_evidence(self):
-        self.assert_early_exit('worker_failed_complete', 'failed', 'artex_worker_failed', requests=2)
+    def test_worker_failure_after_all_observations_is_complete(self):
+        self.assert_early_exit('worker_failed_complete', 'completed', 'required_observations_collected', requests=2)
+
+    def test_task_failure_after_all_observations_is_complete(self):
+        self.assert_early_exit('task_failed_complete', 'completed', 'required_observations_collected', requests=2)
+
+    def test_native_timeout_after_all_observations_is_complete(self):
+        self.assert_early_exit('task_timeout_complete', 'completed', 'required_observations_collected', requests=2)
+
+    def test_native_pause_after_all_observations_is_complete(self):
+        self.assert_early_exit('task_paused_complete', 'completed', 'required_observations_collected', requests=2)
+
+    def test_runtime_polling_is_two_seconds_apart(self):
+        RuntimeFixture.mode = 'task_done'
+        self.wait(self.start())
+        times = RuntimeFixture.instances[0].snapshot_times
+        self.assertEqual(len(times), 2)
+        self.assertGreaterEqual(times[1] - times[0], 2.0)
+
+    def test_operator_cancellation_still_wins_over_collected_observations(self):
+        RuntimeFixture.mode = 'cancel_complete'
+        payload = self.wait(self.start())['payload']
+        self.assertEqual((payload['status'], payload['stop_reason']), ('cancelled', 'operator_cancelled'))
+        self.assertEqual(payload['result']['requests_sent'], 2)
+        self.assertTrue(payload['termination_confirmed'])
+
+    def test_host_deadline_still_wins_over_collected_observations(self):
+        RuntimeFixture.mode = 'host_timeout_complete'
+        self.config['max_duration_seconds'] = 1
+        payload = self.wait(self.start())['payload']
+        self.assertEqual((payload['status'], payload['stop_reason']), ('timed_out', 'time_budget_exceeded'))
+        self.assertEqual(payload['result']['requests_sent'], 2)
+        self.assertTrue(payload['termination_confirmed'])
+
+    def test_completion_between_runtime_polls_does_not_wait_two_seconds(self):
+        RuntimeFixture.mode = 'partial'
+        run_id = self.start()
+        self.wait(run_id, terminal=False)
+        runtime = RuntimeFixture.instances[0]
+        until = time.monotonic() + 2
+        while not runtime.snapshots and time.monotonic() < until:
+            time.sleep(.01)
+        self.assertEqual(runtime.snapshots, 1)
+        started = time.monotonic()
+        runtime.broker.execute(runtime.selections[-1])
+        self.assertEqual(self.wait(run_id)['payload']['status'], 'completed')
+        self.assertLess(time.monotonic() - started, 1.0)
+        self.assertEqual(runtime.snapshots, 1)
+
+    def test_cancellation_between_runtime_polls_is_prompt(self):
+        RuntimeFixture.mode = 'partial'
+        run_id = self.start()
+        self.wait(run_id, terminal=False)
+        started = time.monotonic()
+        self.admin.post(f'/api/scans/{run_id}/cancel', json={})
+        self.assertEqual(self.wait(run_id)['payload']['status'], 'cancelled')
+        self.assertLess(time.monotonic() - started, 1.0)
+        self.assertLessEqual(RuntimeFixture.instances[0].snapshots, 1)
 
     def test_early_exit_without_cleanup_confirmation_still_blocks_next_run(self):
         RuntimeFixture.mode, RuntimeFixture.confirmed = 'task_done', False
