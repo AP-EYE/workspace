@@ -1,0 +1,11 @@
+SCAN_GUARD_DENY reason=request_budget_exceeded
+SCAN_GUARD_DENY reason=account_not_approved
+SCAN_GUARD_DENY reason=request_budget_exceeded
+SCAN_GUARD_DENY reason=target_out_of_scope
+SCAN_GUARD_DENY reason=target_out_of_scope
+SCAN_GUARD_DENY reason=request_budget_exceeded
+SCAN_GUARD_DENY reason=approval_required
+----------------------------------------------------------------------
+Ran 30 tests in 11.819s
+
+OK

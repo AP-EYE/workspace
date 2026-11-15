@@ -1,0 +1,96 @@
+{
+  "upstream_155": "0f4b73c80e65b2d9bc43d88b27bbb20a43e014ba",
+  "upstream_138": "899d35b16052d9e644c79f084caf22680eeffe62",
+  "integration_commit": "2735822",
+  "model": "synthetic fixture",
+  "actual_llm_inference": false,
+  "artex_health": {
+    "ok": true,
+    "service": "artex",
+    "version": "0.9.0"
+  },
+  "native": {
+    "run_id": "7566f68f68b007584a44d598",
+    "status": "completed",
+    "runtime": "artex/2",
+    "receipts": [
+      {
+        "path": "/notes/10?page=1",
+        "method": "GET"
+      },
+      {
+        "path": "/notes/10?page=1",
+        "method": "GET"
+      }
+    ],
+    "usage": {
+      "active": false,
+      "run_id": "7566f68f68b007584a44d598",
+      "counting": "upstream_attempts_including_failures; not token accounting",
+      "max_calls": 20,
+      "denied_calls": 0,
+      "input_tokens": null,
+      "limit_denials": 0,
+      "output_tokens": null,
+      "admitted_calls": 5,
+      "accounting_complete": false
+    },
+    "termination_confirmed": true,
+    "owned_resources_remaining": 0,
+    "context_origin_preserved": true,
+    "id_owner_10_preserved": true
+  },
+  "tests": {
+    "product_regression": {
+      "run": 173,
+      "failures": 0
+    },
+    "initial_ops_combined": {
+      "run": 68,
+      "failures": 1,
+      "reason": "new test omitted required_types; corrected test only"
+    },
+    "artex_ops_rerun": {
+      "run": 14,
+      "failures": 0
+    },
+    "chromium": "passed with fixture API and actual shipped assets",
+    "node_scan_and_inputs": "passed"
+  },
+  "historical": {
+    "complete": {
+      "runtime": "artex/1",
+      "digest_and_schema_preserved": true,
+      "sha256_lf_utf8": "b3f2ce142a4419078744eee9792da28200d93600eaaeb1c7d68092c5b8c20478"
+    },
+    "cancel": {
+      "runtime": "artex/1",
+      "digest_and_schema_preserved": true,
+      "sha256_lf_utf8": "2113653330d929681aac515e6842c7568e1949f38a0da7c45de308993f05e5d3"
+    },
+    "deadline": {
+      "runtime": "artex/1",
+      "digest_and_schema_preserved": true,
+      "sha256_lf_utf8": "0b4a28089c30b1b92c339b3df214cf97a908f5fa6476328f7283e1c80d1023a7"
+    },
+    "recovery": {
+      "runtime": "artex/1",
+      "digest_and_schema_preserved": true,
+      "sha256_lf_utf8": "ad451bdd91ea26a5069ef8c2b01291392c2dbcf497dec14191242a6d457776f9"
+    }
+  },
+  "source_sha256": {
+    "src/ap_eye/query_evidence.py": "1ae17436c129980d2994fa4ffaa9912780dbf8694358015d352d58e427ac6891",
+    "src/ap_eye/scan.py": "046fb0daff83314fd175e4b0dad167696f0cfe377a9f93f343180e64e4a86846",
+    "src/ap_eye/evidence.py": "eca32f2bf4e50641cd1789f077c72628dcf39392f576e17a420ef1aff827a98c",
+    "src/ap_eye/evidence_reuse.py": "9ddc64693b1615e2c781965ecff8c94904a5cf9339e1aafbed2ef38aac5be1a7",
+    "src/ap_eye/scanner/artex.py": "08c7f21fec40a804bcae542475c953b533901188542598cdb8aa3a9fd7a50e45",
+    "src/ap_eye/ops/operations.py": "49ea6e85574461edebb210662c689ef275749335242d5c500d3e978919d04030",
+    "src/ap_eye/ops/web/operations.js": "fff842227a51acdcdf59613864f8437ca26b8f6a857f2ba2ac623f5b9cab1fb9",
+    "src/ap_eye/tests/test_artex_query.py": "712598e203fe7bf4dd4a89141ca9bf5bf80a7f88a93ececae36d802794684b29",
+    "src/ap_eye/tests/test_artex_ops.py": "bfa97651b250e3de76ae994da396908bff51b631683865dbf2372a2a28acb4a7",
+    "src/ap_eye/tests/run_artex_ops_smoke.py": "0c1fdb0ccf4ee245c8a44e0627938f7e715c82851fcb27dbcbab31060f60f03a",
+    "src/platform_demo/test_ops_scan.mjs": "8b2c08a30dd1d6153a4ae76adfd75eac3a8978d547f373c1d5bed538270c09e0",
+    "src/platform_demo/test_artex_ops_ui.mjs": "2b2cf9f9b046b754e5b27d057a42be530f673c6e2e4d8d02e6ac551bd371f192"
+  }
+}

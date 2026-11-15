@@ -1,0 +1,9 @@
+Checking unapproved
+Checking unavailable
+Checking time-budget
+Checking controlled
+Starting actual local-model Worker; controlled cases passed
+----------------------------------------------------------------------
+Ran 36 tests in 2.380s
+
+OK

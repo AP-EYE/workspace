@@ -1,0 +1,23 @@
+{
+  "source_commit": "f9ce04b3786e10d2f5169811f27288d8c5c93721",
+  "measured_denominator": false,
+  "reason": "Check target sessions, native execution and evidence transport after Windows resumed; no target state writes.",
+  "cases": [
+    {
+      "case_id": "C05",
+      "route": "R1",
+      "mode": "executor",
+      "verdict": "BOLA",
+      "target_gets": 2,
+      "trace_join_passed": true
+    },
+    {
+      "case_id": "C01",
+      "route": "D",
+      "mode": "executor",
+      "verdict": "정상",
+      "target_gets": 2,
+      "trace_join_passed": true
+    }
+  ]
+}
