@@ -65,7 +65,7 @@ F5는 URL과 메서드로 엔드포인트를 구분하고 동적 경로를 묶�
 
 ### BOLA 관련 분석
 
-런타임 탐지 문서는 요청의 객체 식별자와 JWT claim 등의 신원 정보를 연결하고, 시간에 걸쳐 사용자와 객체 사이의 예상 접근 패턴을 학습한다고 설명한다. 예상 소유·허용 패턴 밖의 비공개 자원 접근을 의심하며, 객체 ID를 순차 탐색하는 행동도 보조 신호로 사용한다. 충분한 사용자·객체·접근 기록과 여러 분석 주기가 필요하다.[F2]
+런타임 탐지 문서는 요청의 객체 식별자와 JWT claim 등의 신원 정보를 연결하고, 시간에 걸쳐 사용자와 객체 사이의 예상 접근 패턴을 학습한다고 설명한다. 예상 소유·허용 패턴 밖의 비공개 자원 접근을 의심하며, 비공개 자원 식별자를 체계적으로 열거·반복 탐색하는 행동도 보조 신호로 사용한다. 충분한 사용자·객체·접근 기록과 여러 분석 주기가 필요하다.[F2]
 
 **한계:** 2xx·3xx 조건은 API 발견·스키마 학습 문서의 조건이지, 모든 F5 보안 모델의 공통 오염 방지 규칙이 아니다. 성공 응답을 반환하는 BOLA도 있으므로 정상 데이터 보증으로 사용할 수 없다. 확인한 문서에서는 BOLA 기준선의 구체적인 공격 배제 알고리즘·임계값을 찾지 못했다.
 
@@ -146,9 +146,11 @@ F5는 URL과 메서드로 엔드포인트를 구분하고 동적 경로를 묶�
 | A3 | [Akamai API Security](https://www.akamai.com/products/api-security), 발행일 미표시 | FAQ의 App & API Protector와 역할 구분 |
 | A4 | [API Security: Best Practices for API Activity Data Acquisition](https://www.akamai.com/blog/security/api-security-best-practices-for-api-activity-data-acquisition), 2024-01-25 | 수집 범위·상세도, 로그의 한계, 미러링, 외부 전송 전 민감정보 정제 권고 |
 | F1 | [Enable API Endpoint Discovery and Schema Learning](https://docs.cloud.f5.com/docs-v2/web-app-and-api-protection/how-to/app-security/apiep-discovery-control), 발행일 미확인 | Endpoint·Schema Learning, App Type, 2xx·3xx와 2~4시간 주기 |
-| F2 | [F5 Distributed Cloud Runtime API Security Detections](https://docs.cloud.f5.com/docs-v2/web-app-and-api-protection/concepts/owasp-api-security), 본문상 2025-10-31 발행·2026-11-11 수정 | Learning period, BOLA, identity-to-resource correlation |
+| F2 | [F5 Distributed Cloud Runtime API Security Detections](https://docs.cloud.f5.com/docs-v2/web-app-and-api-protection/concepts/owasp-api-security), 페이지 메타데이터상 2025-11-01 발행·2026-11-12 수정 | Learning period, BOLA, identity-to-resource correlation |
 | C1 | [Volumetric Abuse Detection](https://developers.cloudflare.com/api-shield/security/volumetric-abuse-detection/), 본문상 2026-11-11 수정 | Process·Requirements·Calculation: 세션, 10분, 7일, 최소 24시간, log 모드 |
 | C2 | [Sequence Analytics](https://developers.cloudflare.com/api-shield/security/sequence-analytics/), 본문상 2026-11-11 수정 | Sequence building·scoring·Secure your API: 세션별 순서, 최근 24시간, 개발팀 확인 |
+
+F2 날짜 재확인: 페이지 메타데이터의 `f5_original_published_date`는 `2025-11-01`, `f5_updated_published_date`는 `2026-11-12`다. 같은 조회에서 추출된 본문은 `Published October 31, 2025`와 `Last modified November 11, 2026`으로 하루 앞서 표시됐다. 출처표는 메타데이터 기준이며, 표기 차이의 원인은 확인하지 못했다.
 
 ### 내부 배경
 
