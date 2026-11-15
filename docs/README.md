@@ -17,6 +17,7 @@ CCIT-2 API 인가 취약점 진단 프로젝트 폴더의 안내 문서다. 2026
 
 ## 먼저 볼 것
 
+- 11/15 조사: [상용 API 보안 제품의 트래픽 학습과 AP-EYE 적용 검토](research/2026-11-15-commercial-api-traffic-learning.md) - Akamai·F5·Cloudflare 공식 자료의 수집·피처·학습 오염 대응과 #174·#175 적용 제안
 - 10/2 교수 보고: [BOLA 판정 연구 구체화](research/BOLA%20%ED%8C%90%EC%A0%95%20%EC%97%B0%EA%B5%AC%20%EA%B5%AC%EC%B2%B4%ED%99%94.md) (최신 범위·판정표·비교 설계)
 - 10/2 최종 발표: [2026-10-02 목록 조회 판정 브리핑 최종안](research/2026-10-02%20%EB%AA%A9%EB%A1%9D%20%EC%A1%B0%ED%9A%8C%20%ED%8C%90%EC%A0%95%20%EB%B8%8C%EB%A6%AC%ED%95%91%20%EC%B5%9C%EC%A2%85%EC%95%88.md) (팀원 보고와 미검증 범위)
 
