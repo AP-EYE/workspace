@@ -260,6 +260,7 @@ def ops(state: dict) -> None:
             if not conn.execute('SELECT 1 FROM users WHERE username=%s', (role,)).fetchone():
                 auth.create_user(conn, role, password, role)
     os.environ.update(scan_environment(accounts))
+    os.environ['AP_EYE_TARGET_PROFILE'] = str(folder(state) / 'target.json')
     os.environ['AP_EYE_GATEWAY_LOG'] = str(folder(state) / 'logs/access.log')
     os.environ['AP_EYE_TRAFFIC_SOURCE'] = 'Memos 0.9.0 test'
     serve(dsn, state['ops_port'], test_source='Memos 0.9.0')
