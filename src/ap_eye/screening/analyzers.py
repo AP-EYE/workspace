@@ -6,7 +6,7 @@ from time import perf_counter
 
 from ap_eye.analyzers.contract import AnalyzerUnavailable, make_result
 from ap_eye.analyzers import semif
-from .features import Reference, finite
+from .features import MISSING, Reference, finite, present
 
 VERSION = "0.1.0"
 SCREENING_QUESTION = "Does this API traffic need deeper review for unusual activity or missing essential evidence?"
@@ -19,7 +19,7 @@ SCREENING_OPTIONS = (
 
 def usable(reference: Reference, frame: dict) -> None:
     reference.check_frame(frame)
-    if any(value is None for value in frame["observed_window"]):
+    if any(value == MISSING for value in frame["observed_window"]):
         raise AnalyzerUnavailable("required observation features are missing")
     if not all(finite(value) and value >= 0 for value in frame["observed_window"]):
         raise ValueError("observation must contain finite nonnegative numbers")
@@ -30,7 +30,7 @@ def signals(frame: dict, raw: dict) -> dict:
     deviations = {}
     for index, name in enumerate(frame["features"]):
         value = frame["observed_window"][index]
-        if finite(value):
+        if present(value):
             observed[name] = value
             historical = [row[index] for row in frame["baseline_windows"]]
             low, high = min(historical), max(historical)

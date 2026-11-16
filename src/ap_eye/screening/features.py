@@ -13,6 +13,8 @@ from ap_eye.analyzers.security_features import filter_event
 from ap_eye.inventory.traffic import normalize_path
 
 VERSION = "screening-features/1"
+# Keys are always present; a value that cannot be computed is -1 (never null). All features are >= 0.
+MISSING = -1
 FEATURES = {
     "request_count": "requests/window",
     "requests_per_second": "requests/second",
@@ -42,6 +44,11 @@ def stamp(value: str) -> datetime:
 
 def finite(value) -> bool:
     return type(value) in (int, float) and math.isfinite(value)
+
+
+def present(value) -> bool:
+    """A real measurement: finite, not the -1 missing marker."""
+    return finite(value) and value != MISSING
 
 
 def fingerprint(value) -> str:
@@ -131,6 +138,7 @@ def window(events: list[dict], *, api_id: str, actor: str, start: str, seconds: 
                 reasons["response_bytes_max"] = reasons[target]
     for name in ("response_object_count_mean", "ip_reputation"):
         values[name], reasons[name] = None, "not_collected"
+    values = {name: MISSING if value is None else value for name, value in values.items()}
     return {"feature_version": VERSION, "api_id": api_id, "actor": actor,
             "start": begin.isoformat(), "end": end.isoformat(), "seconds": seconds,
             "requests": count, "values": values, "missing": reasons,
@@ -143,9 +151,9 @@ def validate_window(value: dict) -> None:
     if stamp(value["end"]) - stamp(value["start"]) != timedelta(seconds=value["seconds"]):
         raise ValueError("window duration mismatch")
     for name, number in value["values"].items():
-        if number is not None and (not finite(number) or number < 0):
+        if not finite(number) or (number < 0 and number != MISSING):
             raise ValueError("invalid window feature")
-        if number is None and not value.get("missing", {}).get(name):
+        if number == MISSING and not value.get("missing", {}).get(name):
             raise ValueError("missing feature requires a reason")
 
 
@@ -167,7 +175,7 @@ class Reference:
         # JSON round trip freezes callers' mutable lists; no model pickle is read.
         self.training = json.loads(json.dumps(training, allow_nan=False))
         self.calibration = json.loads(json.dumps(calibration, allow_nan=False))
-        self.features = [name for name in FEATURES if all(finite(w["values"][name]) for w in windows)]
+        self.features = [name for name in FEATURES if all(present(w["values"][name]) for w in windows)]
         if len(self.features) < 2:
             raise ValueError("too few complete reference features")
         self.excluded = {name: "missing_in_reference" for name in FEATURES if name not in self.features}

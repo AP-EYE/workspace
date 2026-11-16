@@ -55,24 +55,24 @@ class FeatureTests(SharedFixture, unittest.TestCase):
                         coverage_start=begin, coverage_end=boundary)
         self.assertEqual(result["requests"], 1)
         self.assertEqual(result["values"]["requests_per_second"], 1 / 60)
-        self.assertIsNone(result["values"]["median_gap_seconds"])
+        self.assertEqual(result["values"]["median_gap_seconds"], -1)
 
     def test_one_missing_response_size_does_not_become_partial_average(self):
         rows = copy.deepcopy(self.events[:2])
         rows[1]["response_body_bytes"] = None
         result = window(rows, api_id=rows[0]["api_id"], actor=rows[0]["actor"], start=self.training[0]["start"],
                         seconds=60, **self.provenance["coverage"])
-        self.assertIsNone(result["values"]["response_body_bytes_mean"])
+        self.assertEqual(result["values"]["response_body_bytes_mean"], -1)
         self.assertIn("response_body_bytes_mean", result["missing"])
-        self.assertIsNone(result["values"]["response_object_count_mean"])
+        self.assertEqual(result["values"]["response_object_count_mean"], -1)
 
     def test_invalid_and_boolean_response_sizes_are_missing(self):
         for value in (True, -1, float("inf"), "300"):
             rows = [{**self.events[0], "response_body_bytes": value}]
             result = window(rows, api_id=rows[0]["api_id"], actor=rows[0]["actor"], start=self.training[0]["start"],
                             seconds=60, **self.provenance["coverage"])
-            self.assertIsNone(result["values"]["response_body_bytes_mean"])
-            self.assertIsNone(result["values"]["response_bytes_max"])
+            self.assertEqual(result["values"]["response_body_bytes_mean"], -1)
+            self.assertEqual(result["values"]["response_bytes_max"], -1)
 
     def test_draft174_uses_actual_minimum_maximum_and_404_count(self):
         rows = [dict(self.events[0], timestamp=(stamp(self.training[0]["start"]) + timedelta(seconds=t)).isoformat(),
@@ -91,7 +91,7 @@ class FeatureTests(SharedFixture, unittest.TestCase):
         rows = [dict(self.events[0], response_body_bytes=size) for size in (60000, None)]
         result = window(rows, api_id=rows[0]["api_id"], actor=rows[0]["actor"], start=self.training[0]["start"],
                         seconds=60, **self.provenance["coverage"])
-        self.assertIsNone(result["values"]["response_bytes_max"])
+        self.assertEqual(result["values"]["response_bytes_max"], -1)
         self.assertIn("response_bytes_max", result["missing"])
 
     def test_unknown_capture_coverage_is_not_assumed_complete(self):
@@ -119,8 +119,27 @@ class FeatureTests(SharedFixture, unittest.TestCase):
         self.assertIn("response_body_bytes_mean", self.reference.features)
         frame = self.reference.frame(self.cases[-2][1], case_id="missing")
         self.assertIn("response_body_bytes_mean", frame["features"])
-        self.assertIsNone(frame["observed_window"][frame["features"].index("response_body_bytes_mean")])
+        self.assertEqual(frame["observed_window"][frame["features"].index("response_body_bytes_mean")], -1)
         self.assertEqual(Rules(self.reference).predict(frame)["status"], "unavailable")
+
+    def test_missing_is_minus_one_never_null_and_never_a_real_value(self):
+        missing = copy.deepcopy(self.cases[-2][1])
+        name = "response_body_bytes_mean"
+        self.assertEqual(missing["values"][name], -1)
+        self.assertTrue(missing["missing"][name])
+        self.assertTrue(all(value is not None for value in missing["values"].values()))
+        for bad in (None, -2):
+            broken = copy.deepcopy(missing)
+            broken["values"][name] = bad
+            with self.assertRaises(ValueError):
+                self.reference.frame(broken, case_id="bad")
+        reasonless = copy.deepcopy(missing)
+        reasonless["missing"].pop(name)
+        with self.assertRaises(ValueError):
+            self.reference.frame(reasonless, case_id="no-reason")
+        poisoned = copy.deepcopy(self.training)
+        poisoned[0]["values"][name], poisoned[0]["missing"][name] = -1, "not_collected_or_invalid"
+        self.assertNotIn(name, Reference(poisoned, self.calibration).features)
 
     def test_train_rows_are_defensively_copied(self):
         training = copy.deepcopy(self.training)
