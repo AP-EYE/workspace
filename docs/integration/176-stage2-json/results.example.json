@@ -1,54 +1,265 @@
 [
   {
-    "name": "normal",
-    "evidence_refs": [
-      "ev:many_objects"
-    ],
+    "name": "normal_allowed",
+    "evidence_catalog": {
+      "ev:identity:1": "identity",
+      "ev:object:1": "object",
+      "ev:authorization:1": "authorization",
+      "ev:access:1": "access"
+    },
     "context_refs": [],
     "result": {
-      "schema_version": "ap-eye.stage2-result/1",
-      "analysis_id": "example-176-normal",
+      "schema_version": "ap-eye.stage2-result/2",
+      "analysis_id": "example-176-normal_allowed",
       "status": "ok",
       "analysis": {
-        "schema_version": "ap-eye.stage2-analysis/1",
-        "decision": "normal",
+        "schema_version": "ap-eye.stage2-analysis/2",
+        "decision": "정상",
         "confidence": null,
+        "reason": "공유 명세가 계정 B의 읽기를 허용하며 허용된 객체 내용이 반환됐다.",
+        "basis": {
+          "identity": {
+            "state": "confirmed",
+            "refs": [
+              "ev:identity:1"
+            ]
+          },
+          "object": {
+            "state": "confirmed",
+            "refs": [
+              "ev:object:1"
+            ]
+          },
+          "authorization": {
+            "state": "allowed",
+            "refs": [
+              "ev:authorization:1"
+            ]
+          },
+          "access": {
+            "state": "returned",
+            "refs": [
+              "ev:access:1"
+            ]
+          }
+        },
         "evidence": [
           {
-            "ref": "ev:many_objects",
-            "reason": "서로 다른 객체 3개를 조회해 제공된 기준 6개를 넘지 않았다."
+            "ref": "ev:identity:1",
+            "reason": "검증된 세션의 요청 주체는 계정 B다."
+          },
+          {
+            "ref": "ev:object:1",
+            "reason": "요청한 객체와 반환 객체가 같고 소유자는 계정 A다."
+          },
+          {
+            "ref": "ev:authorization:1",
+            "reason": "독립 공유 명세에서 계정 B를 해당 객체의 읽기 허용 대상으로 확인했다."
+          },
+          {
+            "ref": "ev:access:1",
+            "reason": "B의 요청에 해당 객체의 보호된 내용이 실제 반환됐다."
           }
         ],
         "context": {
           "refs": [],
-          "limitations": [
-            "제공된 관측 범위의 의견이며 접근 권한이 정상임을 확인한 것은 아니다."
-          ],
+          "limitations": [],
           "suggested_checks": []
         }
       },
       "error_code": null,
       "model": "unknown",
       "model_version": "unknown",
-      "transfer_policy": "summary",
+      "transfer_policy": null,
       "created_at": "2026-11-16T00:00:00Z",
-      "meaning": "LLM 상세 분석 의견이며 정상·보류·BOLA 권한 판정이 아님"
+      "meaning": "LLM의 읽기 BOLA 판단 결과(정상·보류·BOLA)"
     }
   },
   {
-    "name": "suspect_without_policy",
-    "evidence_refs": [
-      "ev:many_objects"
-    ],
+    "name": "normal_blocked",
+    "evidence_catalog": {
+      "ev:identity:1": "identity",
+      "ev:object:1": "object",
+      "ev:authorization:1": "authorization",
+      "ev:access:1": "access"
+    },
     "context_refs": [],
     "result": {
-      "schema_version": "ap-eye.stage2-result/1",
-      "analysis_id": "example-176-suspect_without_policy",
+      "schema_version": "ap-eye.stage2-result/2",
+      "analysis_id": "example-176-normal_blocked",
       "status": "ok",
       "analysis": {
-        "schema_version": "ap-eye.stage2-analysis/1",
-        "decision": "suspect",
+        "schema_version": "ap-eye.stage2-analysis/2",
+        "decision": "정상",
         "confidence": null,
+        "reason": "존재하는 보호 객체에 대한 비허용 계정 B의 접근이 유효한 인증 상태에서 차단됐다.",
+        "basis": {
+          "identity": {
+            "state": "confirmed",
+            "refs": [
+              "ev:identity:1"
+            ]
+          },
+          "object": {
+            "state": "confirmed",
+            "refs": [
+              "ev:object:1"
+            ]
+          },
+          "authorization": {
+            "state": "denied",
+            "refs": [
+              "ev:authorization:1"
+            ]
+          },
+          "access": {
+            "state": "blocked",
+            "refs": [
+              "ev:access:1"
+            ]
+          }
+        },
+        "evidence": [
+          {
+            "ref": "ev:identity:1",
+            "reason": "검증된 세션의 요청 주체는 계정 B다."
+          },
+          {
+            "ref": "ev:object:1",
+            "reason": "요청한 객체와 반환 객체가 같고 소유자는 계정 A다."
+          },
+          {
+            "ref": "ev:authorization:1",
+            "reason": "담당자가 확인한 업무 명세에서 이 비공개 객체를 A만 읽을 수 있고 B에 대한 공유·역할 예외는 없다."
+          },
+          {
+            "ref": "ev:access:1",
+            "reason": "유효한 B의 요청을 403으로 차단했고 보호 객체 내용도 반환하지 않았다."
+          }
+        ],
+        "context": {
+          "refs": [],
+          "limitations": [],
+          "suggested_checks": []
+        }
+      },
+      "error_code": null,
+      "model": "unknown",
+      "model_version": "unknown",
+      "transfer_policy": null,
+      "created_at": "2026-11-16T00:00:00Z",
+      "meaning": "LLM의 읽기 BOLA 판단 결과(정상·보류·BOLA)"
+    }
+  },
+  {
+    "name": "bola",
+    "evidence_catalog": {
+      "ev:identity:1": "identity",
+      "ev:object:1": "object",
+      "ev:authorization:1": "authorization",
+      "ev:access:1": "access"
+    },
+    "context_refs": [],
+    "result": {
+      "schema_version": "ap-eye.stage2-result/2",
+      "analysis_id": "example-176-bola",
+      "status": "ok",
+      "analysis": {
+        "schema_version": "ap-eye.stage2-analysis/2",
+        "decision": "BOLA",
+        "confidence": null,
+        "reason": "읽기가 허용되지 않은 계정 B에게 계정 A의 비공개 객체 내용이 반환됐다.",
+        "basis": {
+          "identity": {
+            "state": "confirmed",
+            "refs": [
+              "ev:identity:1"
+            ]
+          },
+          "object": {
+            "state": "confirmed",
+            "refs": [
+              "ev:object:1"
+            ]
+          },
+          "authorization": {
+            "state": "denied",
+            "refs": [
+              "ev:authorization:1"
+            ]
+          },
+          "access": {
+            "state": "returned",
+            "refs": [
+              "ev:access:1"
+            ]
+          }
+        },
+        "evidence": [
+          {
+            "ref": "ev:identity:1",
+            "reason": "검증된 세션의 요청 주체는 계정 B다."
+          },
+          {
+            "ref": "ev:object:1",
+            "reason": "요청한 객체와 반환 객체가 같고 소유자는 계정 A다."
+          },
+          {
+            "ref": "ev:authorization:1",
+            "reason": "담당자가 확인한 업무 명세에서 이 비공개 객체를 A만 읽을 수 있고 B에 대한 공유·역할 예외는 없다."
+          },
+          {
+            "ref": "ev:access:1",
+            "reason": "B의 요청에 해당 객체의 보호된 내용이 실제 반환됐다."
+          }
+        ],
+        "context": {
+          "refs": [],
+          "limitations": [],
+          "suggested_checks": []
+        }
+      },
+      "error_code": null,
+      "model": "unknown",
+      "model_version": "unknown",
+      "transfer_policy": null,
+      "created_at": "2026-11-16T00:00:00Z",
+      "meaning": "LLM의 읽기 BOLA 판단 결과(정상·보류·BOLA)"
+    }
+  },
+  {
+    "name": "hold_missing_evidence",
+    "evidence_catalog": {
+      "ev:many_objects": "observation"
+    },
+    "context_refs": [],
+    "result": {
+      "schema_version": "ap-eye.stage2-result/2",
+      "analysis_id": "example-176-hold_missing_evidence",
+      "status": "ok",
+      "analysis": {
+        "schema_version": "ap-eye.stage2-analysis/2",
+        "decision": "보류",
+        "confidence": null,
+        "reason": "평소보다 많은 객체를 조회했지만 해당 계정의 접근 허용 여부와 실제 반환 객체를 확인할 근거가 부족하다.",
+        "basis": {
+          "identity": {
+            "state": "unknown",
+            "refs": []
+          },
+          "object": {
+            "state": "unknown",
+            "refs": []
+          },
+          "authorization": {
+            "state": "unknown",
+            "refs": []
+          },
+          "access": {
+            "state": "unknown",
+            "refs": []
+          }
+        },
         "evidence": [
           {
             "ref": "ev:many_objects",
@@ -58,101 +269,156 @@
         "context": {
           "refs": [],
           "limitations": [
-            "접근 허용 여부를 확인할 정책·검사 근거가 없다."
+            "요청 주체·대상 객체·읽기 허용 여부·실제 반환 내용을 확인할 근거가 없다."
           ],
           "suggested_checks": [
-            "해당 조회가 공유 또는 업무상 허용 범위인지 확인한다."
+            "요청 주체와 반환 객체를 확인하고 공개·공유·업무상 허용 범위를 조사한다."
           ]
         }
       },
       "error_code": null,
       "model": "unknown",
       "model_version": "unknown",
-      "transfer_policy": "summary",
+      "transfer_policy": null,
       "created_at": "2026-11-16T00:00:00Z",
-      "meaning": "LLM 상세 분석 의견이며 정상·보류·BOLA 권한 판정이 아님"
+      "meaning": "LLM의 읽기 BOLA 판단 결과(정상·보류·BOLA)"
     }
   },
   {
-    "name": "insufficient",
-    "evidence_refs": [],
+    "name": "hold_conflicting_evidence",
+    "evidence_catalog": {
+      "ev:identity:1": "identity",
+      "ev:object:1": "object",
+      "ev:authorization:1": "authorization",
+      "ev:access:1": "access",
+      "ev:authorization:2": "authorization"
+    },
     "context_refs": [],
     "result": {
-      "schema_version": "ap-eye.stage2-result/1",
-      "analysis_id": "example-176-insufficient",
+      "schema_version": "ap-eye.stage2-result/2",
+      "analysis_id": "example-176-hold_conflicting_evidence",
       "status": "ok",
       "analysis": {
-        "schema_version": "ap-eye.stage2-analysis/1",
-        "decision": "insufficient",
+        "schema_version": "ap-eye.stage2-analysis/2",
+        "decision": "보류",
         "confidence": null,
-        "evidence": [],
+        "reason": "권한 근거가 충돌하여 해당 조회를 허용하는지 판단을 보류한다.",
+        "basis": {
+          "identity": {
+            "state": "confirmed",
+            "refs": [
+              "ev:identity:1"
+            ]
+          },
+          "object": {
+            "state": "confirmed",
+            "refs": [
+              "ev:object:1"
+            ]
+          },
+          "authorization": {
+            "state": "conflicting",
+            "refs": [
+              "ev:authorization:1",
+              "ev:authorization:2"
+            ]
+          },
+          "access": {
+            "state": "returned",
+            "refs": [
+              "ev:access:1"
+            ]
+          }
+        },
+        "evidence": [
+          {
+            "ref": "ev:identity:1",
+            "reason": "검증된 세션의 요청 주체는 계정 B다."
+          },
+          {
+            "ref": "ev:object:1",
+            "reason": "요청한 객체와 반환 객체가 같고 소유자는 계정 A다."
+          },
+          {
+            "ref": "ev:authorization:1",
+            "reason": "담당자가 확인한 업무 명세에서 이 비공개 객체를 A만 읽을 수 있고 B에 대한 공유·역할 예외는 없다."
+          },
+          {
+            "ref": "ev:access:1",
+            "reason": "B의 요청에 해당 객체의 보호된 내용이 실제 반환됐다."
+          },
+          {
+            "ref": "ev:authorization:2",
+            "reason": "다른 공유 기록에는 계정 B의 읽기를 허용한다고 적혀 있다."
+          }
+        ],
         "context": {
           "refs": [],
           "limitations": [
-            "제공된 관측만으로 이상 징후 여부를 판단할 수 없다."
+            "두 권한 자료의 적용 시점·우선순위가 확인되지 않았다."
           ],
           "suggested_checks": [
-            "누락된 관측과 비교 기준을 확인한다."
+            "관측 시점에 실제 적용된 권한 근거를 확인한다."
           ]
         }
       },
       "error_code": null,
       "model": "unknown",
       "model_version": "unknown",
-      "transfer_policy": "summary",
+      "transfer_policy": null,
       "created_at": "2026-11-16T00:00:00Z",
-      "meaning": "LLM 상세 분석 의견이며 정상·보류·BOLA 권한 판정이 아님"
+      "meaning": "LLM의 읽기 BOLA 판단 결과(정상·보류·BOLA)"
     }
   },
   {
     "name": "model_timeout",
-    "evidence_refs": [],
+    "evidence_catalog": {},
     "context_refs": [],
     "result": {
-      "schema_version": "ap-eye.stage2-result/1",
+      "schema_version": "ap-eye.stage2-result/2",
       "analysis_id": "example-176-model_timeout",
       "status": "unavailable",
       "analysis": null,
       "error_code": "model_timeout",
       "model": "unknown",
       "model_version": "unknown",
-      "transfer_policy": "summary",
+      "transfer_policy": null,
       "created_at": "2026-11-16T00:00:00Z",
-      "meaning": "LLM 상세 분석 의견이며 정상·보류·BOLA 권한 판정이 아님"
+      "meaning": "LLM의 읽기 BOLA 판단 결과(정상·보류·BOLA)"
     }
   },
   {
     "name": "invalid_json",
-    "evidence_refs": [],
+    "evidence_catalog": {},
     "context_refs": [],
     "result": {
-      "schema_version": "ap-eye.stage2-result/1",
+      "schema_version": "ap-eye.stage2-result/2",
       "analysis_id": "example-176-invalid_json",
       "status": "error",
       "analysis": null,
       "error_code": "invalid_stage2_json",
       "model": "unknown",
       "model_version": "unknown",
-      "transfer_policy": "summary",
+      "transfer_policy": null,
       "created_at": "2026-11-16T00:00:00Z",
-      "meaning": "LLM 상세 분석 의견이며 정상·보류·BOLA 권한 판정이 아님"
+      "meaning": "LLM의 읽기 BOLA 판단 결과(정상·보류·BOLA)"
     }
   },
   {
-    "name": "no_numeric_signals",
-    "evidence_refs": [],
+    "name": "disabled",
+    "evidence_catalog": {},
     "context_refs": [],
     "result": {
-      "schema_version": "ap-eye.stage2-result/1",
-      "analysis_id": "example-176-no_numeric_signals",
+      "schema_version": "ap-eye.stage2-result/2",
+      "analysis_id": "example-176-disabled",
       "status": "skipped",
       "analysis": null,
-      "error_code": "skipped_no_signals",
+      "error_code": "skipped_disabled",
       "model": "unknown",
       "model_version": "unknown",
-      "transfer_policy": "summary",
+      "transfer_policy": null,
       "created_at": "2026-11-16T00:00:00Z",
-      "meaning": "LLM 상세 분석 의견이며 정상·보류·BOLA 권한 판정이 아님"
+      "meaning": "LLM의 읽기 BOLA 판단 결과(정상·보류·BOLA)"
     }
   }
 ]

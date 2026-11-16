@@ -3,7 +3,7 @@
 The connector takes a *traffic anomaly* (from ``analyzers.behavior_rules.evaluate`` or the
 pipeline ``anomaly`` dict) and asks a model to explain, in words, why the window looks unusual.
 
-Two rules this module enforces in code, not just by convention:
+The legacy explanation path below enforces two rules:
 
 1. **Data scope.** Only an allowlisted *summary* leaves the machine: per suspected rule, the
    rule name (the reason), its numeric observed metrics and their calibrated limits. The API id,
@@ -15,6 +15,10 @@ Two rules this module enforces in code, not just by convention:
    never a ``verdict`` field. The BOLA verdict (정상 / 보류 / BOLA) is made elsewhere
    (``ap_eye/verdict/read_bola.py``) from request evidence, and callers keep the two in separate
    fields (see ``separate_fields``).
+
+The opt-in #176 v2 contract at the end of this module accepts an LLM's read-BOLA
+decision (정상 / 보류 / BOLA), with cited identity, object, authorization and
+access findings. It does not change the legacy prompt or run a model itself.
 """
 
 from __future__ import annotations
@@ -261,14 +265,29 @@ def separate_fields(anomaly: dict | None, model_result: dict | None, verdict: di
     return {"anomaly": anomaly, "ai_explanation": model_result, "verdict": verdict}
 
 
-# #176: opt-in structured analysis. The legacy explanation contract above stays intact.
-# These decisions describe traffic, not authorization. Gold labels / confirmed BOLA
-# verdicts belong to the independent evaluator, never to this model response.
-STAGE2_SCHEMA_VERSION = "ap-eye.stage2-analysis/1"
-STAGE2_RESULT_VERSION = "ap-eye.stage2-result/1"
-STAGE2_DECISIONS = ("normal", "suspect", "insufficient")
+# #176: v2 is the LLM's read-BOLA decision, not the independent evaluation label.
+# Published v1 traffic opinions are not implicitly converted into v2 decisions.
+STAGE2_SCHEMA_VERSION = "ap-eye.stage2-analysis/2"
+STAGE2_RESULT_VERSION = "ap-eye.stage2-result/2"
+STAGE2_DECISIONS = ("정상", "보류", "BOLA")
+STAGE2_BASIS_STATES = {
+    "identity": ("confirmed", "unknown", "conflicting"),
+    "object": ("confirmed", "unknown", "conflicting"),
+    "authorization": ("allowed", "denied", "unknown", "conflicting"),
+    "access": ("returned", "blocked", "unknown", "conflicting"),
+}
+STAGE2_EVIDENCE_KINDS = (*STAGE2_BASIS_STATES, "observation")
+_STAGE2_DECISION_BASES = {
+    "정상": (
+        {"identity": "confirmed", "object": "confirmed", "authorization": "allowed", "access": "returned"},
+        {"identity": "confirmed", "object": "confirmed", "authorization": "denied", "access": "blocked"},
+    ),
+    "BOLA": (
+        {"identity": "confirmed", "object": "confirmed", "authorization": "denied", "access": "returned"},
+    ),
+}
 STAGE2_MAX_RESPONSE_BYTES = 65536
-STAGE2_MEANING = "LLM 상세 분석 의견이며 정상·보류·BOLA 권한 판정이 아님"
+STAGE2_MEANING = "LLM의 읽기 BOLA 판단 결과(정상·보류·BOLA)"
 STAGE2_ERROR_CODES = {
     **ERROR_CODES,
     "error": ERROR_CODES["error"] + (
@@ -283,21 +302,56 @@ _STAGE2_REF = re.compile(_STAGE2_REF_PATTERN)
 def stage2_analysis_schema() -> dict:
     """Return a fresh JSON Schema for the model-owned analysis body (#176).
 
-    Reference membership, Unicode encoding and the raw response byte limit are
-    checked by validate/parse_stage2_analysis, beyond this structural schema.
+    Reference membership/category, Unicode encoding and the raw response byte
+    limit are checked in Python beyond this structural schema. Both enforce
+    that unresolved findings cannot support 정상 or BOLA.
     Model confidence is self-reported, not a calibrated correctness probability.
     """
     text = {"type": "string", "minLength": 1, "maxLength": 2000, "pattern": r"\S"}
     ref = {"type": "string", "minLength": 1, "maxLength": 128, "pattern": _STAGE2_REF_PATTERN}
+    basis = {}
+    for name, states in STAGE2_BASIS_STATES.items():
+        basis[name] = {
+            "type": "object", "additionalProperties": False, "required": ["state", "refs"],
+            "properties": {
+                "state": {"enum": list(states)},
+                "refs": {"type": "array", "maxItems": 16, "uniqueItems": True, "items": deepcopy(ref)},
+            },
+            "allOf": [
+                {"if": {"properties": {"state": {"not": {"const": "unknown"}}}},
+                 "then": {"properties": {"refs": {"minItems": 1}}}},
+                {"if": {"properties": {"state": {"const": "conflicting"}}},
+                 "then": {"properties": {"refs": {"minItems": 2}}}},
+            ],
+        }
+    decisions = [{
+        "if": {"properties": {"decision": {"const": "보류"}}},
+        "then": {"properties": {"context": {"properties": {"limitations": {"minItems": 1}}}}},
+    }]
+    for decision, combinations in _STAGE2_DECISION_BASES.items():
+        decisions.append({
+            "if": {"properties": {"decision": {"const": decision}}},
+            "then": {"properties": {
+                "evidence": {"minItems": 1},
+                "basis": {"anyOf": [
+                    {"properties": {key: {"properties": {"state": {"const": state}}}
+                                    for key, state in combination.items()}}
+                    for combination in combinations
+                ]},
+            }},
+        })
     return {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "title": STAGE2_SCHEMA_VERSION,
         "type": "object", "additionalProperties": False,
-        "required": ["schema_version", "decision", "confidence", "evidence", "context"],
+        "required": ["schema_version", "decision", "confidence", "reason", "basis", "evidence", "context"],
         "properties": {
             "schema_version": {"const": STAGE2_SCHEMA_VERSION},
             "decision": {"type": "string", "enum": list(STAGE2_DECISIONS)},
             "confidence": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
+            "reason": deepcopy(text),
+            "basis": {"type": "object", "additionalProperties": False,
+                      "required": list(STAGE2_BASIS_STATES), "properties": basis},
             "evidence": {
                 "type": "array", "maxItems": 16,
                 "items": {
@@ -316,11 +370,7 @@ def stage2_analysis_schema() -> dict:
                 },
             },
         },
-        "allOf": [{
-            "if": {"properties": {"decision": {"const": "insufficient"}}},
-            "then": {"properties": {"context": {"properties": {"limitations": {"minItems": 1}}}}},
-            "else": {"properties": {"evidence": {"minItems": 1}}},
-        }],
+        "allOf": decisions,
     }
 
 
@@ -402,20 +452,34 @@ def _stage2_list(value: Any, path: str) -> None:
         raise Stage2ContractError("invalid_stage2_analysis", path)
 
 
-def validate_stage2_analysis(value: Any, *, evidence_refs: Any, context_refs: Any = ()) -> dict:
-    """Validate and copy one model analysis, using caller-supplied reference IDs.
+def _stage2_evidence_catalog(values: Any) -> dict[str, str]:
+    """Caller-owned mapping of provided source IDs to evidence categories, not gold labels."""
+    path = "input.evidence_catalog"
+    if not isinstance(values, dict):
+        raise Stage2ContractError("invalid_stage2_analysis", path)
+    for ref, kind in values.items():
+        _stage2_ref(ref, path)
+        if not isinstance(kind, str) or kind not in STAGE2_EVIDENCE_KINDS:
+            raise Stage2ContractError("invalid_stage2_analysis", path)
+    return dict(values)
 
-    No coercion, default decisions, silent field removal or policy prerequisite.
-    A known reference proves only that the source was supplied, not that the
-    model's interpretation is true. This function never creates a BOLA verdict.
+
+def validate_stage2_analysis(value: Any, *, evidence_catalog: Any, context_refs: Any = ()) -> dict:
+    """Validate and copy an LLM read-BOLA decision using caller-owned source categories.
+
+    Unknown/conflicting findings require 보류. Unsupported 정상/BOLA responses
+    are rejected, never silently rewritten. A reference/category check cannot
+    establish the truth of the LLM's interpretation; independent evaluation is
+    still required. No policy file or active test is a prerequisite.
     """
-    known_evidence = _stage2_catalog(evidence_refs, "input.evidence_refs")
+    known_evidence = _stage2_evidence_catalog(evidence_catalog)
     known_context = _stage2_catalog(context_refs, "input.context_refs")
-    _stage2_object(value, {"schema_version", "decision", "confidence", "evidence", "context"}, "$")
+    _stage2_object(value, {"schema_version", "decision", "confidence", "reason", "basis", "evidence", "context"}, "$")
     if value["schema_version"] != STAGE2_SCHEMA_VERSION:
         raise Stage2ContractError("invalid_stage2_analysis", "$.schema_version")
     if value["decision"] not in STAGE2_DECISIONS:
         raise Stage2ContractError("invalid_stage2_analysis", "$.decision")
+    _stage2_text(value["reason"], "$.reason")
     confidence = value["confidence"]
     # Compare before isfinite: huge Python ints must fail without float overflow.
     if confidence is not None and (type(confidence) not in (int, float)
@@ -423,8 +487,9 @@ def validate_stage2_analysis(value: Any, *, evidence_refs: Any, context_refs: An
         raise Stage2ContractError("invalid_stage2_analysis", "$.confidence")
     evidence = value["evidence"]
     _stage2_list(evidence, "$.evidence")
-    if value["decision"] != "insufficient" and not evidence:
+    if value["decision"] != "보류" and not evidence:
         raise Stage2ContractError("invalid_stage2_analysis", "$.evidence")
+    cited = set()
     for index, item in enumerate(evidence):
         path = f"$.evidence[{index}]"
         _stage2_object(item, {"ref", "reason"}, path)
@@ -432,6 +497,29 @@ def validate_stage2_analysis(value: Any, *, evidence_refs: Any, context_refs: An
         _stage2_text(item["reason"], path + ".reason")
         if item["ref"] not in known_evidence:
             raise Stage2ContractError("unknown_stage2_reference", path + ".ref")
+        if item["ref"] in cited:
+            raise Stage2ContractError("invalid_stage2_analysis", path + ".ref")
+        cited.add(item["ref"])
+    _stage2_object(value["basis"], set(STAGE2_BASIS_STATES), "$.basis")
+    states = {}
+    for name, allowed in STAGE2_BASIS_STATES.items():
+        path = "$.basis." + name
+        finding = value["basis"][name]
+        _stage2_object(finding, {"state", "refs"}, path)
+        if finding["state"] not in allowed:
+            raise Stage2ContractError("invalid_stage2_analysis", path + ".state")
+        states[name] = finding["state"]
+        refs = finding["refs"]
+        _stage2_list(refs, path + ".refs")
+        unique = _stage2_catalog(refs, path + ".refs")
+        minimum = 0 if finding["state"] == "unknown" else 2 if finding["state"] == "conflicting" else 1
+        if len(unique) != len(refs) or len(refs) < minimum:
+            raise Stage2ContractError("invalid_stage2_analysis", path + ".refs")
+        for ref in refs:
+            if ref not in known_evidence:
+                raise Stage2ContractError("unknown_stage2_reference", path + ".refs")
+            if ref not in cited or known_evidence[ref] != name:
+                raise Stage2ContractError("invalid_stage2_analysis", path + ".refs")
     context = value["context"]
     _stage2_object(context, {"refs", "limitations", "suggested_checks"}, "$.context")
     for field in ("refs", "limitations", "suggested_checks"):
@@ -446,12 +534,15 @@ def validate_stage2_analysis(value: Any, *, evidence_refs: Any, context_refs: An
     for field in ("limitations", "suggested_checks"):
         for index, item in enumerate(context[field]):
             _stage2_text(item, f"$.context.{field}[{index}]")
-    if value["decision"] == "insufficient" and not context["limitations"]:
-        raise Stage2ContractError("invalid_stage2_analysis", "$.context.limitations")
+    if value["decision"] == "보류":
+        if not context["limitations"]:
+            raise Stage2ContractError("invalid_stage2_analysis", "$.context.limitations")
+    elif states not in _STAGE2_DECISION_BASES[value["decision"]]:
+        raise Stage2ContractError("invalid_stage2_analysis", "$.decision")
     return deepcopy(value)
 
 
-def parse_stage2_analysis(text: str, *, evidence_refs: Any, context_refs: Any = ()) -> dict:
+def parse_stage2_analysis(text: str, *, evidence_catalog: Any, context_refs: Any = ()) -> dict:
     """Parse exactly one JSON object. Reject fences, duplicate keys and NaN/Infinity."""
     if not isinstance(text, str):
         raise Stage2ContractError("invalid_stage2_json")
@@ -479,15 +570,15 @@ def parse_stage2_analysis(text: str, *, evidence_refs: Any, context_refs: Any = 
         value = json.loads(text, object_pairs_hook=unique_object, parse_constant=reject_constant)
     except (ValueError, RecursionError):
         raise Stage2ContractError("invalid_stage2_json") from None
-    return validate_stage2_analysis(value, evidence_refs=evidence_refs, context_refs=context_refs)
+    return validate_stage2_analysis(value, evidence_catalog=evidence_catalog, context_refs=context_refs)
 
 
 def make_stage2_result(status: str, *, analysis_id: str | int | None = None,
                        analysis: dict | None = None, error_code: str | None = None,
                        model: str | None = None, model_version: str | None = None,
                        transfer_policy: str | None = None,
-                       evidence_refs: Any = (), context_refs: Any = ()) -> dict:
-    """Build the host-owned v1 storage/API envelope; opt-in, not a legacy replacement.
+                       evidence_catalog: Any = None, context_refs: Any = ()) -> dict:
+    """Build the host-owned v2 storage/API envelope; opt-in, not a legacy replacement.
 
     The caller owns ID, status, model identity, transfer scope and time. A model
     returns only the analysis body. Failure/skip results carry analysis=None.
@@ -509,7 +600,8 @@ def make_stage2_result(status: str, *, analysis_id: str | int | None = None,
     if status == "ok":
         if error_code is not None:
             raise ValueError("ok stage2 result must not carry an error code")
-        analysis = validate_stage2_analysis(analysis, evidence_refs=evidence_refs, context_refs=context_refs)
+        analysis = validate_stage2_analysis(analysis, evidence_catalog={} if evidence_catalog is None else evidence_catalog,
+                                           context_refs=context_refs)
     elif analysis is not None or error_code not in STAGE2_ERROR_CODES[status]:
         raise ValueError("non-ok stage2 result requires a matching error code and no analysis")
     return {

@@ -1,6 +1,7 @@
 """#176 structured output boundary: no model, database, network or optional packages."""
 
 from copy import deepcopy
+from itertools import product
 import json
 from pathlib import Path
 import unittest
@@ -15,25 +16,49 @@ from ap_eye.model.contract import (
 from ap_eye.tests.test_model_connector import ANOMALY, CONFIG, FakeBackend
 
 
-EVIDENCE_REFS = {"ev:many_objects", "ev:burst"}
+EVIDENCE_CATALOG = {
+    "ev:many_objects": "observation", "ev:burst": "observation",
+    **{f"ev:{kind}:{index}": kind
+       for kind in ("identity", "object", "authorization", "access") for index in (1, 2)},
+}
 CONTEXT_REFS = {"ctx:policy:1", "ctx:swagger:1", "ctx:artex:1"}
 
 
-def analysis(decision="suspect"):
-    return {
+def analysis(decision="보류"):
+    value = {
         "schema_version": STAGE2_SCHEMA_VERSION,
         "decision": decision,
         "confidence": None,
+        "reason": "이상 징후는 있지만 권한 위반을 판단할 근거가 부족해 보류한다.",
+        "basis": {kind: {"state": "unknown", "refs": []}
+                  for kind in ("identity", "object", "authorization", "access")},
         "evidence": [{"ref": "ev:many_objects", "reason": "서로 다른 객체 20개를 조회해 기준 6개를 넘음"}],
         "context": {
             "refs": [], "limitations": ["접근 허용 여부를 확인할 맥락이 없음"],
             "suggested_checks": ["공유·업무상 허용 여부 확인"],
         },
     }
+    if decision != "보류":
+        value["basis"] = {
+            "identity": {"state": "confirmed", "refs": ["ev:identity:1"]},
+            "object": {"state": "confirmed", "refs": ["ev:object:1"]},
+            "authorization": {"state": "allowed" if decision == "정상" else "denied",
+                              "refs": ["ev:authorization:1"]},
+            "access": {"state": "returned", "refs": ["ev:access:1"]},
+        }
+        value["reason"] = "허용된 조회다." if decision == "정상" else "금지된 주체에게 보호 객체 내용이 반환됐다."
+        value["evidence"] = [
+            {"ref": "ev:identity:1", "reason": "세션과 실제 요청 주체가 확인됐다."},
+            {"ref": "ev:object:1", "reason": "요청 대상과 반환 객체가 일치한다."},
+            {"ref": "ev:authorization:1", "reason": "독립 업무 명세에서 조회를 " + ("허용한다." if decision == "정상" else "금지한다.")},
+            {"ref": "ev:access:1", "reason": "해당 객체 내용이 실제 응답에 포함됐다."},
+        ]
+        value["context"] = {"refs": [], "limitations": [], "suggested_checks": []}
+    return value
 
 
 def validate(value, **kwargs):
-    return validate_stage2_analysis(value, evidence_refs=EVIDENCE_REFS, **kwargs)
+    return validate_stage2_analysis(value, evidence_catalog=EVIDENCE_CATALOG, **kwargs)
 
 
 class AnalysisContractTests(unittest.TestCase):
@@ -52,26 +77,124 @@ class AnalysisContractTests(unittest.TestCase):
         result["context"]["limitations"].append("changed")
         self.assertEqual(original, analysis())
 
-    def test_each_traffic_decision_has_the_same_fields(self):
+    def test_each_llm_verdict_has_the_same_fields(self):
         for decision in STAGE2_DECISIONS:
             with self.subTest(decision=decision):
                 result = validate(analysis(decision))
                 self.assertEqual(result["decision"], decision)
-                self.assertEqual(set(result), {"schema_version", "decision", "confidence", "evidence", "context"})
+                self.assertEqual(set(result), {"schema_version", "decision", "confidence", "reason", "basis", "evidence", "context"})
 
-    def test_insufficient_can_have_no_evidence_but_must_explain_the_gap(self):
-        value = analysis("insufficient")
+    def test_hold_can_have_no_evidence_but_must_explain_the_gap(self):
+        value = analysis("보류")
         value["evidence"] = []
-        self.assertEqual(validate_stage2_analysis(value, evidence_refs=())["decision"], "insufficient")
+        self.assertEqual(validate_stage2_analysis(value, evidence_catalog={})["decision"], "보류")
         value["context"]["limitations"] = []
         self.assertInvalid(value, "$.context.limitations")
 
-    def test_empty_evidence_cannot_establish_normal_or_suspect(self):
-        for decision in ("normal", "suspect"):
+    def test_empty_evidence_cannot_establish_normal_or_bola(self):
+        for decision in ("정상", "BOLA"):
             with self.subTest(decision=decision):
                 value = analysis(decision)
                 value["evidence"] = []
                 self.assertInvalid(value, "$.evidence")
+
+    def test_safe_block_is_normal_and_allowed_but_failed_access_is_held(self):
+        value = analysis("정상")
+        value["basis"]["authorization"]["state"] = "denied"
+        value["basis"]["access"]["state"] = "blocked"
+        value["reason"] = "금지된 조회를 차단했고 보호 내용이 반환되지 않았다."
+        value["evidence"][2]["reason"] = "독립 업무 명세에서 읽기를 금지한다."
+        value["evidence"][3]["reason"] = "유효한 인증 상태에서 존재하는 보호 객체가 차단됐다."
+        self.assertEqual(validate(value)["decision"], "정상")
+        value["basis"]["authorization"]["state"] = "allowed"
+        self.assertInvalid(value, "$.decision")
+        value["decision"] = "보류"
+        value["context"]["limitations"] = ["허용된 읽기가 실패한 원인을 확인하지 못했다."]
+        self.assertEqual(validate(value)["decision"], "보류")
+
+    def test_complete_basis_allows_bola_without_a_policy_file(self):
+        # Authorization may come from independent business intent, not a policy file.
+        value = analysis("BOLA")
+        self.assertEqual(validate(value, context_refs=())["decision"], "BOLA")
+
+    def test_all_basis_state_combinations_obey_the_decision_table(self):
+        fields = ("identity", "object", "authorization", "access")
+        cases = product(("confirmed", "unknown", "conflicting"),
+                        ("confirmed", "unknown", "conflicting"),
+                        ("allowed", "denied", "unknown", "conflicting"),
+                        ("returned", "blocked", "unknown", "conflicting"))
+        for identity, obj, authorization, access in cases:
+            states = (identity, obj, authorization, access)
+            grounded = identity == obj == "confirmed"
+            normal = grounded and (authorization, access) in (("allowed", "returned"), ("denied", "blocked"))
+            bola = grounded and (authorization, access) == ("denied", "returned")
+            for decision, accepted in (("정상", normal), ("BOLA", bola), ("보류", True)):
+                value = analysis()
+                value["decision"] = decision
+                for field, state in zip(fields, states):
+                    refs = [] if state == "unknown" else [f"ev:{field}:1"]
+                    if state == "conflicting":
+                        refs.append(f"ev:{field}:2")
+                    value["basis"][field] = {"state": state, "refs": refs}
+                    value["evidence"].extend({"ref": ref, "reason": "상태 조합 검증용 근거"} for ref in refs)
+                with self.subTest(states=states, decision=decision):
+                    if accepted:
+                        self.assertEqual(validate(value)["decision"], decision)
+                    else:
+                        self.assertInvalid(value, "$.decision")
+
+    def test_high_confidence_cannot_replace_missing_authorization_evidence(self):
+        value = analysis("BOLA")
+        value["confidence"] = 1.0
+        value["basis"]["authorization"] = {"state": "unknown", "refs": []}
+        self.assertInvalid(value, "$.decision")
+
+    def test_each_confirmed_finding_needs_its_own_cited_source_category(self):
+        for field in ("identity", "object", "authorization", "access"):
+            value = analysis("BOLA")
+            value["basis"][field]["refs"] = []
+            self.assertInvalid(value, f"$.basis.{field}.refs")
+            value["basis"][field]["refs"] = ["ev:many_objects"]
+            value["evidence"].append({"ref": "ev:many_objects", "reason": "요청량이 많다."})
+            self.assertInvalid(value, f"$.basis.{field}.refs")
+
+    def test_basis_references_must_exist_in_input_and_in_explained_evidence(self):
+        value = analysis("BOLA")
+        value["basis"]["authorization"]["refs"] = ["ev:authorization:missing"]
+        self.assertInvalid(value, "$.basis.authorization.refs", "unknown_stage2_reference")
+        value["basis"]["authorization"]["refs"] = ["ev:authorization:2"]
+        self.assertInvalid(value, "$.basis.authorization.refs")
+
+    def test_conflicting_finding_needs_two_distinct_sources_and_a_hold(self):
+        value = analysis("BOLA")
+        value["decision"] = "보류"
+        value["context"]["limitations"] = ["허용 의도 근거가 서로 충돌한다."]
+        value["basis"]["authorization"]["state"] = "conflicting"
+        self.assertInvalid(value, "$.basis.authorization.refs")
+        value["basis"]["authorization"]["refs"].append("ev:authorization:2")
+        value["evidence"].append({"ref": "ev:authorization:2", "reason": "다른 명세에서는 읽기를 허용한다."})
+        self.assertEqual(validate(value)["decision"], "보류")
+
+    def test_basis_rejects_missing_extra_fields_invalid_states_and_bad_reference_lists(self):
+        for field in ("identity", "object", "authorization", "access"):
+            value = analysis()
+            del value["basis"][field]
+            self.assertInvalid(value, "$.basis")
+            for key in ("state", "refs"):
+                value = analysis()
+                del value["basis"][field][key]
+                self.assertInvalid(value, f"$.basis.{field}")
+            for bad in (None, True, {}, [], "verified", "정상"):
+                value = analysis()
+                value["basis"][field]["state"] = bad
+                self.assertInvalid(value, f"$.basis.{field}.state")
+            for bad in (None, "ev:identity:1", {}, [None], [f"ev:{field}:1"] * 2, [f"ev:{field}:1"] * 17):
+                value = analysis()
+                value["basis"][field]["refs"] = bad
+                self.assertInvalid(value, f"$.basis.{field}.refs")
+        value = analysis()
+        value["basis"]["extra"] = {"state": "confirmed", "refs": []}
+        self.assertInvalid(value, "$.basis")
 
     def test_confidence_accepts_unknown_and_unit_interval_without_coercion(self):
         for confidence in (None, 0, 1, 0.72):
@@ -115,11 +238,11 @@ class AnalysisContractTests(unittest.TestCase):
         value["context"]["policy_verified"] = True
         self.assertInvalid(value, "$.context")
 
-    def test_wrong_version_and_authorization_verdicts_are_rejected(self):
+    def test_v1_version_and_traffic_decisions_are_rejected(self):
         value = analysis()
-        value["schema_version"] = "ap-eye.stage2-analysis/2"
+        value["schema_version"] = "ap-eye.stage2-analysis/1"
         self.assertInvalid(value, "$.schema_version")
-        for verdict in ("BOLA", "정상", "보류", None, True, [], {}):
+        for verdict in ("normal", "suspect", "insufficient", "bola", None, True, [], {}):
             value = analysis()
             value["decision"] = verdict
             self.assertInvalid(value, "$.decision")
@@ -127,7 +250,7 @@ class AnalysisContractTests(unittest.TestCase):
     def test_objects_and_arrays_are_not_interchangeable(self):
         for bad in (None, True, [], "text", 42):
             self.assertInvalid(bad, "$")
-        for field in ("evidence", "context"):
+        for field in ("evidence", "context", "basis"):
             for bad in (None, "text", True, 42):
                 value = analysis()
                 value[field] = bad
@@ -173,13 +296,17 @@ class AnalysisContractTests(unittest.TestCase):
             value["evidence"][0]["ref"] = bad
             self.assertInvalid(value, "$.evidence[0].ref")
 
-    def test_catalog_must_be_explicit_not_a_string_or_model_object(self):
-        for bad in ("ev:many_objects", {"ev:many_objects": "body"}, None, 1, [None]):
+    def test_input_catalog_requires_reference_to_source_category_mapping(self):
+        for bad in ("ev:many_objects", {"ev:many_objects": "body"}, None, 1, [None],
+                    {"ev:many_objects": True}, {"ev:many_objects": {}}, {"bad ref": "identity"}):
             with self.assertRaises(Stage2ContractError):
-                validate_stage2_analysis(analysis(), evidence_refs=bad)
+                validate_stage2_analysis(analysis(), evidence_catalog=bad)
 
     def test_text_is_nonempty_bounded_utf8(self):
         for bad in (None, False, 7, [], {}, "", " \n\t", "x" * 2001, "\ud800"):
+            value = analysis()
+            value["reason"] = bad
+            self.assertInvalid(value, "$.reason")
             value = analysis()
             value["evidence"][0]["reason"] = bad
             self.assertInvalid(value, "$.evidence[0].reason")
@@ -200,6 +327,11 @@ class AnalysisContractTests(unittest.TestCase):
             value["context"][field] = ["x"] * 17
             self.assertInvalid(value, "$.context." + field)
 
+    def test_duplicate_evidence_cannot_inflate_the_number_of_sources(self):
+        value = analysis()
+        value["evidence"] *= 2
+        self.assertInvalid(value, "$.evidence[1].ref")
+
     def test_errors_do_not_echo_untrusted_text(self):
         value = analysis()
         value["sensitive-header-value"] = "Bearer-PRIVATE-FIXTURE"
@@ -210,7 +342,7 @@ class AnalysisContractTests(unittest.TestCase):
 
 class JsonParsingTests(unittest.TestCase):
     def parse(self, text):
-        return parse_stage2_analysis(text, evidence_refs=EVIDENCE_REFS)
+        return parse_stage2_analysis(text, evidence_catalog=EVIDENCE_CATALOG)
 
     def test_unicode_json_roundtrip(self):
         value = analysis()
@@ -271,7 +403,7 @@ class ResultAndCompatibilityTests(unittest.TestCase):
         value = analysis()
         result = make_stage2_result("ok", analysis_id="eval-42", analysis=value,
                                     model="fake:model", model_version="test-revision", transfer_policy="summary",
-                                    evidence_refs=EVIDENCE_REFS)
+                                    evidence_catalog=EVIDENCE_CATALOG)
         self.assertEqual(set(result), {"schema_version", "analysis_id", "status", "analysis", "error_code",
                                        "model", "model_version", "transfer_policy", "created_at", "meaning"})
         self.assertEqual(result["schema_version"], STAGE2_RESULT_VERSION)
@@ -303,7 +435,7 @@ class ResultAndCompatibilityTests(unittest.TestCase):
         ]
         for status, kwargs in cases:
             with self.subTest(status=status), self.assertRaises(ValueError):
-                make_stage2_result(status, evidence_refs=EVIDENCE_REFS, **kwargs)
+                make_stage2_result(status, evidence_catalog=EVIDENCE_CATALOG, **kwargs)
 
     def test_envelope_metadata_is_json_safe(self):
         for kwargs in ({"analysis_id": True}, {"analysis_id": {}}, {"analysis_id": 2**53},
@@ -325,29 +457,30 @@ class ResultAndCompatibilityTests(unittest.TestCase):
         self.assertEqual(ERROR_CODES, original_codes)
         self.assertNotIn("invalid_stage2_json", ERROR_CODES["error"])
 
-    def test_structured_opinion_cannot_overwrite_independent_verdict(self):
-        value = analysis()
-        value["evidence"][0]["reason"] = "모델이 BOLA라고 주장해도 판정으로 승격하지 않음"
-        stage2 = make_stage2_result("ok", analysis=value, evidence_refs=EVIDENCE_REFS)
+    def test_llm_bola_reaches_result_without_overwriting_a_separate_existing_verdict(self):
+        value = analysis("BOLA")
+        stage2 = make_stage2_result("ok", analysis=value, evidence_catalog=EVIDENCE_CATALOG)
         verdict = {"verdict": "보류", "reason": "허용 의도 근거 부족"}
         record = separate_fields(ANOMALY, stage2, verdict)
         self.assertEqual(record["verdict"], verdict)
+        self.assertEqual(record["ai_explanation"]["analysis"]["decision"], "BOLA")
+        self.assertEqual(record["ai_explanation"]["analysis"]["reason"], value["reason"])
         self.assertNotIn("verdict", stage2)
         self.assertNotIn("verdict", stage2["analysis"])
 
     def test_schema_is_json_serializable_and_each_call_is_independent(self):
         schema = stage2_analysis_schema()
         self.assertEqual(json.loads(json.dumps(schema)), schema)
-        schema["properties"]["decision"]["enum"].append("BOLA")
+        schema["properties"]["decision"]["enum"].append("unexpected")
         self.assertEqual(stage2_analysis_schema()["properties"]["decision"]["enum"], list(STAGE2_DECISIONS))
 
     def test_documented_success_example_roundtrips_through_contract(self):
         root = Path(__file__).resolve().parents[3]
         path = root / "docs" / "integration" / "176-stage2-json" / "analysis.example.json"
-        value = parse_stage2_analysis(path.read_text(encoding="utf-8"), evidence_refs=EVIDENCE_REFS)
-        self.assertEqual(value["decision"], "suspect")
+        value = parse_stage2_analysis(path.read_text(encoding="utf-8"), evidence_catalog=EVIDENCE_CATALOG)
+        self.assertEqual(value["decision"], "보류")
         result = make_stage2_result("ok", analysis_id="eval-176-example", analysis=value,
-                                    evidence_refs=EVIDENCE_REFS, transfer_policy="summary")
+                                    evidence_catalog=EVIDENCE_CATALOG, transfer_policy="summary")
         self.assertIsNone(result["analysis"]["confidence"])
 
     def test_portable_schema_matches_the_versioned_code_contract(self):
@@ -360,7 +493,7 @@ class ResultAndCompatibilityTests(unittest.TestCase):
         path = root / "docs" / "integration" / "176-stage2-json" / "result.schema.json"
         self.assertEqual(json.loads(path.read_text(encoding="utf-8")), stage2_result_schema())
         changed = stage2_result_schema()
-        changed["$defs"]["analysis"]["properties"]["decision"]["enum"].append("BOLA")
+        changed["$defs"]["analysis"]["properties"]["decision"]["enum"].append("unexpected")
         self.assertEqual(stage2_result_schema()["$defs"]["analysis"], stage2_analysis_schema())
 
     def test_published_result_examples_roundtrip_with_their_input_catalogs(self):
@@ -375,13 +508,13 @@ class ResultAndCompatibilityTests(unittest.TestCase):
                     expected["status"], analysis_id=expected["analysis_id"], analysis=expected["analysis"],
                     error_code=expected["error_code"], model=expected["model"],
                     model_version=expected["model_version"], transfer_policy=expected["transfer_policy"],
-                    evidence_refs=example["evidence_refs"], context_refs=example["context_refs"],
+                    evidence_catalog=example["evidence_catalog"], context_refs=example["context_refs"],
                 )
                 result["created_at"] = expected["created_at"]  # example time, not an observed run
                 self.assertEqual(result, expected)
                 decision = result["analysis"]["decision"] if result["analysis"] else None
                 covered.add((result["status"], decision))
-        self.assertEqual(covered, {("ok", "normal"), ("ok", "suspect"), ("ok", "insufficient"),
+        self.assertEqual(covered, {("ok", "정상"), ("ok", "보류"), ("ok", "BOLA"),
                                    ("unavailable", None), ("error", None), ("skipped", None)})
 
 
