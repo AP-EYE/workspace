@@ -153,3 +153,53 @@ python -m unittest ap_eye.tests.test_behavior_rules -v  # 집계·고정 숫자 
 수집·마스킹된 이벤트를 `build_event_input(events, api_id=..., actor=..., observed_start=...)`로 묶어 `pipeline.analyze_behavior(input)`에 넘기면 `DEFAULT_ANALYZER`가 `rules.json`을 읽고 결과 계약의 `status`·`score`·`anomalous`·`detail.signals`를 반환한다. 기본 파일은 알림 규칙이 없어 `unavailable`/`anomalous=null`이다. 명시적으로 알림 규칙을 설정해 평가가 확정된 경우에만 `score`는 주 알림 여부를 뜻하는 0/1이다. 관측값 부족·객체 ID 누락도 `unavailable`/`anomalous=null`로 남겨 정상으로 오해하지 않는다. 원시 객체 ID는 근거 결과에 포함하지 않는다.
 
 관측 구간은 수집/저장 경로에서 하나의 완료된 공통 5분 창으로 집계된다. 데모의 `pipeline.run()`은 합성 이벤트를 재생하며, 운영의 로그 반영·자동 수집은 별도 경로다. 데모의 `mock-iforest`는 `platform_demo/mock_analyzer.py`에서 이벤트를 벡터로 바꿔 실행한다. 다른 벡터 기반 조직 ML에도 같은 유형의 어댑터가 필요하다. 관리자 웹에서는 규칙 적용·이력·권한을 관리한다.
+
+## PyOD ML 이상 탐지 분석기 (#175)
+
+조직이 직접 학습한 PyOD 탐지기를 분석기 계약에 꽂는 선택 모듈이다. 이름은 `pyod-screening`, 버전은 `0.1.0`이며 어떤 탐지기로 학습했든 같다. 탐지기 이름은 결과의 `detail.detector_name`에만 나타난다. 이 모듈은 이상 **신호**만 낸다. **임계값은 PyOD가 학습 데이터로 정한 값 그대로이며 검증되지 않았다.** 탐지 품질 평가가 아니고 BOLA 판정도 아니다. 기본 분석기·`pipeline.py`·HTTP 경로에는 아직 연결하지 않았다.
+
+| 파일 | 역할 |
+|---|---|
+| `ml_detectors.py` | 허용된 탐지기 이름(`iforest`→PyOD `IForest`, `hbos`→PyOD `HBOS`)만 만든다. 설정에서 받은 임의의 import 경로·클래스 이름은 실행하지 않는다. |
+| `ml_bundle.py` | 학습된 탐지기 번들의 구조·검증·저장·불러오기. |
+| `ml_screening.py` | `create_ml_analyzer(detector_name=..., model_path=...)`가 `Analyzer`를 돌려준다. |
+| `train_ml_screening.py` | 오프라인 학습 함수 `train_bundle(...)`와 CLI. |
+| `requirements.txt` | `pyod`·`numpy`·`joblib` (이 환경에서 확인한 버전으로 고정). |
+
+설치(`src/`에서):
+
+```bash
+pip install -r ap_eye/analyzers/requirements.txt
+```
+
+학습: 입력 JSON은 벡터 계약의 `api_id`, `features`, `baseline_windows`만 쓴다(`observed_window`는 무시). 출력 파일이 이미 있으면 거부하며 덮어쓰려면 `--force`를 준다. 학습 실패는 0이 아닌 종료 코드로 끝난다.
+
+```bash
+python -m ap_eye.analyzers.train_ml_screening --detector iforest --input traffic.json --output models/iforest.joblib --params '{"contamination": 0.1, "random_state": 0}'
+python -m ap_eye.analyzers.train_ml_screening --detector hbos   --input traffic.json --output models/hbos.joblib   --params '{"contamination": 0.1}'
+```
+
+추론은 탐지기와 상관없이 같은 방식으로 호출한다. 요청의 `baseline_windows`는 계약 검증만 거치고 점수 계산에는 쓰지 않는다(비교 기준은 학습된 번들). 번들은 호출마다 새로 읽는다.
+
+```python
+from ap_eye.analyzers import run_analyzer
+from ap_eye.analyzers.ml_screening import create_ml_analyzer
+
+analyzer = create_ml_analyzer(detector_name="hbos", model_path="models/hbos.joblib")
+result = run_analyzer(analyzer, vector_input)   # score = PyOD decision_function, threshold = PyOD threshold_, anomalous = score > threshold
+```
+
+번들은 joblib(pickle) 파일이므로 이 프로젝트가 만든 파일만 불러온다.
+
+| 상황 | 결과 `status` |
+|---|---|
+| PyOD 미설치 | `unavailable` |
+| 모델 파일 없음·읽기 불가·손상(잘림 포함) | `unavailable` |
+| 번들 `schema_version` 불일치·필수 키 누락·`threshold` 불일치 | `unavailable` |
+| 번들의 `api_id`가 요청과 다름 | `unavailable` |
+| 번들의 특징 이름·**순서**가 요청과 다름 | `unavailable` |
+| 설정한 `detector_name`이 번들에 저장된 이름과 다름 | `unavailable` |
+| `observed_window`에 숫자가 아닌 값·bool·NaN·inf | `error` (호출자 오류) |
+| 탐지기 내부의 실제 버그(예외) | `error` |
+
+점수가 임계값과 정확히 같으면 `anomalous`는 `false`다(`score > threshold`). 테스트는 `ap_eye/tests/test_ml_screening.py`와 합성 자료 `ap_eye/tests/data/ml_screening.json`이다. 이 합성 자료의 통과는 실환경 탐지율·오경보율이 아니다.
