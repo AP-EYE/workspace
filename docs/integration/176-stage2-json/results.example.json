@@ -1,0 +1,158 @@
+[
+  {
+    "name": "normal",
+    "evidence_refs": [
+      "ev:many_objects"
+    ],
+    "context_refs": [],
+    "result": {
+      "schema_version": "ap-eye.stage2-result/1",
+      "analysis_id": "example-176-normal",
+      "status": "ok",
+      "analysis": {
+        "schema_version": "ap-eye.stage2-analysis/1",
+        "decision": "normal",
+        "confidence": null,
+        "evidence": [
+          {
+            "ref": "ev:many_objects",
+            "reason": "서로 다른 객체 3개를 조회해 제공된 기준 6개를 넘지 않았다."
+          }
+        ],
+        "context": {
+          "refs": [],
+          "limitations": [
+            "제공된 관측 범위의 의견이며 접근 권한이 정상임을 확인한 것은 아니다."
+          ],
+          "suggested_checks": []
+        }
+      },
+      "error_code": null,
+      "model": "unknown",
+      "model_version": "unknown",
+      "transfer_policy": "summary",
+      "created_at": "2026-11-16T00:00:00Z",
+      "meaning": "LLM 상세 분석 의견이며 정상·보류·BOLA 권한 판정이 아님"
+    }
+  },
+  {
+    "name": "suspect_without_policy",
+    "evidence_refs": [
+      "ev:many_objects"
+    ],
+    "context_refs": [],
+    "result": {
+      "schema_version": "ap-eye.stage2-result/1",
+      "analysis_id": "example-176-suspect_without_policy",
+      "status": "ok",
+      "analysis": {
+        "schema_version": "ap-eye.stage2-analysis/1",
+        "decision": "suspect",
+        "confidence": null,
+        "evidence": [
+          {
+            "ref": "ev:many_objects",
+            "reason": "서로 다른 객체 20개를 조회해 기준 6개를 넘었다."
+          }
+        ],
+        "context": {
+          "refs": [],
+          "limitations": [
+            "접근 허용 여부를 확인할 정책·검사 근거가 없다."
+          ],
+          "suggested_checks": [
+            "해당 조회가 공유 또는 업무상 허용 범위인지 확인한다."
+          ]
+        }
+      },
+      "error_code": null,
+      "model": "unknown",
+      "model_version": "unknown",
+      "transfer_policy": "summary",
+      "created_at": "2026-11-16T00:00:00Z",
+      "meaning": "LLM 상세 분석 의견이며 정상·보류·BOLA 권한 판정이 아님"
+    }
+  },
+  {
+    "name": "insufficient",
+    "evidence_refs": [],
+    "context_refs": [],
+    "result": {
+      "schema_version": "ap-eye.stage2-result/1",
+      "analysis_id": "example-176-insufficient",
+      "status": "ok",
+      "analysis": {
+        "schema_version": "ap-eye.stage2-analysis/1",
+        "decision": "insufficient",
+        "confidence": null,
+        "evidence": [],
+        "context": {
+          "refs": [],
+          "limitations": [
+            "제공된 관측만으로 이상 징후 여부를 판단할 수 없다."
+          ],
+          "suggested_checks": [
+            "누락된 관측과 비교 기준을 확인한다."
+          ]
+        }
+      },
+      "error_code": null,
+      "model": "unknown",
+      "model_version": "unknown",
+      "transfer_policy": "summary",
+      "created_at": "2026-11-16T00:00:00Z",
+      "meaning": "LLM 상세 분석 의견이며 정상·보류·BOLA 권한 판정이 아님"
+    }
+  },
+  {
+    "name": "model_timeout",
+    "evidence_refs": [],
+    "context_refs": [],
+    "result": {
+      "schema_version": "ap-eye.stage2-result/1",
+      "analysis_id": "example-176-model_timeout",
+      "status": "unavailable",
+      "analysis": null,
+      "error_code": "model_timeout",
+      "model": "unknown",
+      "model_version": "unknown",
+      "transfer_policy": "summary",
+      "created_at": "2026-11-16T00:00:00Z",
+      "meaning": "LLM 상세 분석 의견이며 정상·보류·BOLA 권한 판정이 아님"
+    }
+  },
+  {
+    "name": "invalid_json",
+    "evidence_refs": [],
+    "context_refs": [],
+    "result": {
+      "schema_version": "ap-eye.stage2-result/1",
+      "analysis_id": "example-176-invalid_json",
+      "status": "error",
+      "analysis": null,
+      "error_code": "invalid_stage2_json",
+      "model": "unknown",
+      "model_version": "unknown",
+      "transfer_policy": "summary",
+      "created_at": "2026-11-16T00:00:00Z",
+      "meaning": "LLM 상세 분석 의견이며 정상·보류·BOLA 권한 판정이 아님"
+    }
+  },
+  {
+    "name": "no_numeric_signals",
+    "evidence_refs": [],
+    "context_refs": [],
+    "result": {
+      "schema_version": "ap-eye.stage2-result/1",
+      "analysis_id": "example-176-no_numeric_signals",
+      "status": "skipped",
+      "analysis": null,
+      "error_code": "skipped_no_signals",
+      "model": "unknown",
+      "model_version": "unknown",
+      "transfer_policy": "summary",
+      "created_at": "2026-11-16T00:00:00Z",
+      "meaning": "LLM 상세 분석 의견이며 정상·보류·BOLA 권한 판정이 아님"
+    }
+  }
+]

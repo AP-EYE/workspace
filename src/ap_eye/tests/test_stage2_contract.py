@@ -9,7 +9,8 @@ from ap_eye.model import analyze_anomaly, separate_fields
 from ap_eye.model.contract import (
     ERROR_CODES, STAGE2_DECISIONS, STAGE2_ERROR_CODES, STAGE2_MAX_RESPONSE_BYTES,
     STAGE2_RESULT_VERSION, STAGE2_SCHEMA_VERSION, Stage2ContractError,
-    make_stage2_result, parse_stage2_analysis, stage2_analysis_schema, validate_stage2_analysis,
+    make_stage2_result, parse_stage2_analysis, stage2_analysis_schema, stage2_result_schema,
+    validate_stage2_analysis,
 )
 from ap_eye.tests.test_model_connector import ANOMALY, CONFIG, FakeBackend
 
@@ -353,6 +354,35 @@ class ResultAndCompatibilityTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[3]
         path = root / "docs" / "integration" / "176-stage2-json" / "analysis.schema.json"
         self.assertEqual(json.loads(path.read_text(encoding="utf-8")), stage2_analysis_schema())
+
+    def test_portable_result_schema_matches_code_and_has_independent_copies(self):
+        root = Path(__file__).resolve().parents[3]
+        path = root / "docs" / "integration" / "176-stage2-json" / "result.schema.json"
+        self.assertEqual(json.loads(path.read_text(encoding="utf-8")), stage2_result_schema())
+        changed = stage2_result_schema()
+        changed["$defs"]["analysis"]["properties"]["decision"]["enum"].append("BOLA")
+        self.assertEqual(stage2_result_schema()["$defs"]["analysis"], stage2_analysis_schema())
+
+    def test_published_result_examples_roundtrip_with_their_input_catalogs(self):
+        root = Path(__file__).resolve().parents[3]
+        path = root / "docs" / "integration" / "176-stage2-json" / "results.example.json"
+        examples = json.loads(path.read_text(encoding="utf-8"))
+        covered = set()
+        for example in examples:
+            expected = example["result"]
+            with self.subTest(name=example["name"]):
+                result = make_stage2_result(
+                    expected["status"], analysis_id=expected["analysis_id"], analysis=expected["analysis"],
+                    error_code=expected["error_code"], model=expected["model"],
+                    model_version=expected["model_version"], transfer_policy=expected["transfer_policy"],
+                    evidence_refs=example["evidence_refs"], context_refs=example["context_refs"],
+                )
+                result["created_at"] = expected["created_at"]  # example time, not an observed run
+                self.assertEqual(result, expected)
+                decision = result["analysis"]["decision"] if result["analysis"] else None
+                covered.add((result["status"], decision))
+        self.assertEqual(covered, {("ok", "normal"), ("ok", "suspect"), ("ok", "insufficient"),
+                                   ("unavailable", None), ("error", None), ("skipped", None)})
 
 
 if __name__ == "__main__":

@@ -324,6 +324,43 @@ def stage2_analysis_schema() -> dict:
     }
 
 
+def stage2_result_schema() -> dict:
+    """Return the portable schema for the host-owned storage/dashboard result."""
+    short_text = {"type": "string", "minLength": 1, "maxLength": 256, "pattern": r"\S"}
+    analysis_ref = {"$ref": "#/$defs/analysis"}
+    conditions = [{
+        "if": {"properties": {"status": {"const": "ok"}}},
+        "then": {"properties": {"analysis": analysis_ref, "error_code": {"type": "null"}}},
+    }]
+    for status, codes in STAGE2_ERROR_CODES.items():
+        conditions.append({
+            "if": {"properties": {"status": {"const": status}}},
+            "then": {"properties": {"analysis": {"type": "null"}, "error_code": {"enum": list(codes)}}},
+        })
+    return {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "title": STAGE2_RESULT_VERSION,
+        "type": "object", "additionalProperties": False,
+        "required": ["schema_version", "analysis_id", "status", "analysis", "error_code", "model",
+                     "model_version", "transfer_policy", "created_at", "meaning"],
+        "properties": {
+            "schema_version": {"const": STAGE2_RESULT_VERSION},
+            "analysis_id": {"anyOf": [deepcopy(short_text), {"type": "integer", "minimum": -(2**53 - 1),
+                                                           "maximum": 2**53 - 1}, {"type": "null"}]},
+            "status": {"enum": list(STATUSES)},
+            "analysis": {"anyOf": [analysis_ref, {"type": "null"}]},
+            "error_code": {"type": ["string", "null"]},
+            "model": deepcopy(short_text), "model_version": short_text,
+            "transfer_policy": {"enum": [*DATA_SCOPES, None]},
+            "created_at": {"type": "string", "format": "date-time",
+                           "pattern": r"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z(?![\s\S])"},
+            "meaning": {"const": STAGE2_MEANING},
+        },
+        "$defs": {"analysis": stage2_analysis_schema()},
+        "allOf": conditions,
+    }
+
+
 class Stage2ContractError(ValueError):
     """Fixed code and schema path only; never echo model text or unknown field names."""
 
