@@ -10,6 +10,14 @@
 합성 평가 8개는 원 판정 4/8, 사실 답 35/40, 제한된 AST 검증 7/8 보류였다.
 환경 차이와 상세 비교는 [QWEN25_RESULTS.md](QWEN25_RESULTS.md)에 있다.
 
+사실 정답·인용 의미(S/P/X/L)는 **Codex 단일 AI 검토 초안이며 독립된 사람의 검증 전**이다.
+브리핑·설계 문서 등에서 이 수치를 재사용할 때도 검토 주체와 한계를 수치에 함께 표시한다. 예:
+
+> Codex 단일 AI 검토 초안(독립 사람 검증 전) 기준, EXAONE 저장 답변의 원 출처 검증을 통과한 인용 60개 중 49개는 의미가 불충분했다.
+
+추가 실행의 범위·결과는 PR 작성자 @yangyu0330의 [#153 기록](https://github.com/AP-EYE/workspace/issues/153#issuecomment-6844568625)에서 확인할 수 있다.
+이 댓글은 추가 실행을 공유한 기록이며 요청 원문을 담은 댓글은 아니다.
+
 ## 원 PR과 관계
 
 - 원 실험: [#150](https://github.com/AP-EYE/workspace/issues/150), [#151](https://github.com/AP-EYE/workspace/pull/151).
@@ -41,7 +49,7 @@
 | 4. 프레임워크 연결 | 원 연결 전후 점수 재현 완료(EXAONE 10→10/15, Qwen 11→14/15) | 적용 전제 확인과 다른 프레임워크는 [#159](https://github.com/AP-EYE/workspace/issues/159) |
 | 5. 평가 기준 | 항상 제한/보류 기준선, 사실·인용별 점수, FP/FN, 열림 발견과 보류율 보고 완료 | 보완 검증기의 유용한 판정 범위는 확보하지 못함 |
 | 6. 평가 범위 | 기존 답변의 사후 재평가와 같은 작성자의 신규 합성 사례로 한계 명시 | 독립 정답 검토와 새로운 실제 앱 평가는 #160 |
-| 7. 생성·채택·판정 전체 | 이번 범위 밖 | [#154](https://github.com/AP-EYE/workspace/issues/154) / [PR #155](https://github.com/AP-EYE/workspace/pull/155)는 일부 오프라인 계약 시험이며 전체 흐름 구현·검증 완료가 아님 |
+| 7. 생성·채택·판정 전체 | 이번 범위 밖 | [#154](https://github.com/AP-EYE/workspace/issues/154) / [PR #155](https://github.com/AP-EYE/workspace/pull/155)는 별도 근거 계약 작업이며 전체 흐름 구현·검증 완료가 아님 |
 | 파일별 줄 번호 충돌 | **원 PR `6b32291`에서 해결**, 변경 후 재생 확인 완료 | 원 실험 기준의 반례·점수와 수정 후 결과를 구분해 보존 |
 
 ## A. 저장 답변 재평가 — 모델 호출 0회
@@ -253,6 +261,9 @@ EXAONE 3건은 출력 토큰이 한도 350과 같지만 종료 사유가 없으�
 이번에 재구성한 입력/요청 해시도 원 실행 당시 기록과는 구분한다.
 
 ## 파일과 검토 순서
+
+원 요청·응답과 서버 로그는 재채점, 실제 적용 설정·종료 사유 확인, 첫 메모리 초과 시도와 정상 실행의 구분을 독립 검토자가 재검증할 수 있도록 그대로 보관한다.
+해시·요약만으로는 원문을 복원해 검토할 수 없으므로 원자료와 아래 집계·해시 기록을 함께 제공한다.
 
 1. [PROTOCOL.md](PROTOCOL.md), [FRESH_PROTOCOL.md](FRESH_PROTOCOL.md): 서로 다른 두 실험의 범위/정답 정의.
 2. [source_review.py](source_review.py), [annotations.lock.json](annotations.lock.json): 소스 사실·인용 의미의 검토 초안.
