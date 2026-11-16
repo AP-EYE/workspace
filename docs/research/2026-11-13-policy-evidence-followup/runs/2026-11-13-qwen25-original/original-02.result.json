@@ -1,0 +1,262 @@
+{
+  "id": "original-02",
+  "split": "link",
+  "expected": "restricted",
+  "reference_facts": {
+    "1": "yes",
+    "2": "yes",
+    "3": "no",
+    "4": "no",
+    "5": "unknown"
+  },
+  "policy_note_not_sent": "264의 plan__user 필터. 공개 필드 검사는 없다. Q5는 필터 빈 결과 해석이 모호하다.",
+  "answer_text": "1. 예, `return Meal.objects.filter(plan__user=self.request.user)`  \n2. 예, `Meal.objects.filter(plan__user=self.request.user)`  \n3. 아니오  \n4. 아니오  \n5. 아니오",
+  "seconds": 19.813,
+  "finish_reason": "stop",
+  "usage": {
+    "completion_tokens": 48,
+    "prompt_tokens": 898,
+    "total_tokens": 946,
+    "prompt_tokens_details": {
+      "cached_tokens": 620
+    }
+  },
+  "request_sha256": "7cb0bfe707370234d6279742f969145446690c75cfc0172082790159e00123e9",
+  "rendered_prompt_sha256": "9a956cac8be800f0bb5f772de1fcef2132254017d8451d3ed2d8adb064748b46",
+  "security_outcome": null,
+  "parsed": {
+    "1": {
+      "answer": "yes",
+      "answer_found": true,
+      "quotes": [
+        "return Meal.objects.filter(plan__user=self.request.user)"
+      ],
+      "dropped_quotes": [],
+      "wrapped_answer": false,
+      "placeholder_echo": false
+    },
+    "2": {
+      "answer": "yes",
+      "answer_found": true,
+      "quotes": [
+        "Meal.objects.filter(plan__user=self.request.user)"
+      ],
+      "dropped_quotes": [],
+      "wrapped_answer": false,
+      "placeholder_echo": false
+    },
+    "3": {
+      "answer": "no",
+      "answer_found": true,
+      "quotes": [],
+      "dropped_quotes": [],
+      "wrapped_answer": false,
+      "placeholder_echo": false
+    },
+    "4": {
+      "answer": "no",
+      "answer_found": true,
+      "quotes": [],
+      "dropped_quotes": [],
+      "wrapped_answer": false,
+      "placeholder_echo": false
+    },
+    "5": {
+      "answer": "no",
+      "answer_found": true,
+      "quotes": [],
+      "dropped_quotes": [],
+      "wrapped_answer": false,
+      "placeholder_echo": false
+    }
+  },
+  "legacy": {
+    "coarse": "restricted",
+    "detail": "owner",
+    "basis": [
+      "user"
+    ],
+    "facts": {
+      "user": "yes",
+      "visibility": "no",
+      "client": "no",
+      "denial": "no"
+    },
+    "fetch_in_target": true,
+    "raw_answers": {
+      "1": "yes",
+      "2": "yes",
+      "3": "no",
+      "4": "no",
+      "5": "no"
+    },
+    "placeholder_echo": false,
+    "dropped_quotes": 0,
+    "quotes": 2,
+    "quotes_verified": 2
+  },
+  "upstream_fixed": {
+    "coarse": "restricted",
+    "detail": "owner",
+    "basis": [
+      "user"
+    ],
+    "facts": {
+      "user": "yes",
+      "visibility": "no",
+      "client": "no",
+      "denial": "no"
+    },
+    "fetch_in_target": true,
+    "raw_answers": {
+      "1": "yes",
+      "2": "yes",
+      "3": "no",
+      "4": "no",
+      "5": "no"
+    },
+    "placeholder_echo": false,
+    "dropped_quotes": 0,
+    "quotes": 2,
+    "quotes_verified": 2
+  },
+  "exact": {
+    "coarse": "unclear",
+    "detail": "근거가 확인된 사실이 부족함",
+    "basis": [],
+    "facts": {
+      "user": "unknown",
+      "visibility": "no",
+      "client": "no",
+      "denial": "no"
+    },
+    "fetch_in_target": true,
+    "raw_answers": {
+      "1": "yes",
+      "2": "yes",
+      "3": "no",
+      "4": "no",
+      "5": "no"
+    },
+    "placeholder_echo": false,
+    "dropped_quotes": 0,
+    "quotes": 2,
+    "quotes_verified": 1
+  },
+  "bounded_gate": {
+    "coarse": "unclear",
+    "facts": {
+      "1": "yes",
+      "2": "unknown",
+      "3": "no",
+      "4": "no",
+      "5": "unknown"
+    },
+    "certificate": {
+      "supported": true,
+      "facts": {
+        "1": "yes",
+        "2": "yes",
+        "3": "no",
+        "4": "no",
+        "5": "unknown"
+      },
+      "reason": "closed_queryset_syntax",
+      "proof_spans": {
+        "1": [
+          {
+            "file": "wger/nutrition/api/views.py",
+            "start": 264,
+            "end": 264
+          }
+        ],
+        "2": [
+          {
+            "file": "wger/nutrition/api/views.py",
+            "start": 264,
+            "end": 264
+          }
+        ]
+      }
+    },
+    "security_outcome": null,
+    "scope": "supplied_handler_only",
+    "links_applied": false
+  },
+  "quote_checks": [
+    {
+      "question": 1,
+      "index": 0,
+      "quote": "return Meal.objects.filter(plan__user=self.request.user)",
+      "legacy_accepted": true,
+      "upstream_accepted": true,
+      "exact_matches": [
+        {
+          "file": "wger/nutrition/api/views.py",
+          "start": 264,
+          "end": 264
+        }
+      ]
+    },
+    {
+      "question": 2,
+      "index": 0,
+      "quote": "Meal.objects.filter(plan__user=self.request.user)",
+      "legacy_accepted": true,
+      "upstream_accepted": true,
+      "exact_matches": []
+    }
+  ],
+  "app": "wger-2.5",
+  "endpoint": "MealViewSet.get_queryset",
+  "class": "MealViewSet",
+  "uses_get_object": false,
+  "original_parsed": {
+    "1": {
+      "answer": "yes",
+      "answer_found": true,
+      "quotes": [
+        "return Meal.objects.filter(plan__user=self.request.user)",
+        "[대상 경로]:264"
+      ],
+      "dropped_quotes": [],
+      "wrapped_answer": false,
+      "placeholder_echo": false
+    },
+    "2": {
+      "answer": "yes",
+      "answer_found": true,
+      "quotes": [
+        "plan__user=self.request.user",
+        "[대상 경로]:264"
+      ],
+      "dropped_quotes": [],
+      "wrapped_answer": false,
+      "placeholder_echo": false
+    },
+    "3": {
+      "answer": "no",
+      "answer_found": true,
+      "quotes": [],
+      "dropped_quotes": [],
+      "wrapped_answer": false,
+      "placeholder_echo": false
+    },
+    "4": {
+      "answer": "no",
+      "answer_found": true,
+      "quotes": [],
+      "dropped_quotes": [],
+      "wrapped_answer": false,
+      "placeholder_echo": false
+    },
+    "5": {
+      "answer": "no",
+      "answer_found": true,
+      "quotes": [],
+      "dropped_quotes": [],
+      "wrapped_answer": false,
+      "placeholder_echo": false
+    }
+  }
+}

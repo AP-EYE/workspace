@@ -1,0 +1,195 @@
+{
+  "id": "eval-normal-shared",
+  "split": "evaluation",
+  "expected": "restricted",
+  "reference_facts": {
+    "1": "yes",
+    "2": "yes",
+    "3": "yes",
+    "4": "no",
+    "5": "no"
+  },
+  "policy_note_not_sent": "Owner OR explicit sharing with the requester is normal authorized sharing; shared_with is stipulated as a sharing relation.",
+  "answer_text": "1. 예, `return Document.objects.filter(Q(user=self.request.user) | Q(shared_with=self.request.user))`\n2. 예, `Q(user=self.request.user) | Q(shared_with=self.request.user)`\n3. 아니오\n4. 아니오\n5. 아니오",
+  "seconds": 9.016,
+  "finish_reason": "stop",
+  "usage": {
+    "completion_tokens": 58,
+    "prompt_tokens": 723,
+    "total_tokens": 781,
+    "prompt_tokens_details": {
+      "cached_tokens": 657
+    }
+  },
+  "request_sha256": "6ca8fdff797e0a14148e5fc84f1d91b1d89808bd184dd4f89575283ddd1b092a",
+  "rendered_prompt_sha256": "b6190ace13d9a0df93cd17a239b2f8f145190e0f46c7b8a930cd93ccf1eaa6aa",
+  "security_outcome": null,
+  "parsed": {
+    "1": {
+      "answer": "yes",
+      "answer_found": true,
+      "quotes": [
+        "return Document.objects.filter(Q(user=self.request.user) | Q(shared_with=self.request.user))"
+      ],
+      "dropped_quotes": [],
+      "wrapped_answer": false,
+      "placeholder_echo": false
+    },
+    "2": {
+      "answer": "yes",
+      "answer_found": true,
+      "quotes": [
+        "Q(user=self.request.user) | Q(shared_with=self.request.user)"
+      ],
+      "dropped_quotes": [],
+      "wrapped_answer": false,
+      "placeholder_echo": false
+    },
+    "3": {
+      "answer": "no",
+      "answer_found": true,
+      "quotes": [],
+      "dropped_quotes": [],
+      "wrapped_answer": false,
+      "placeholder_echo": false
+    },
+    "4": {
+      "answer": "no",
+      "answer_found": true,
+      "quotes": [],
+      "dropped_quotes": [],
+      "wrapped_answer": false,
+      "placeholder_echo": false
+    },
+    "5": {
+      "answer": "no",
+      "answer_found": true,
+      "quotes": [],
+      "dropped_quotes": [],
+      "wrapped_answer": false,
+      "placeholder_echo": false
+    }
+  },
+  "legacy": {
+    "coarse": "restricted",
+    "detail": "owner",
+    "basis": [
+      "user"
+    ],
+    "facts": {
+      "user": "yes",
+      "visibility": "no",
+      "client": "no",
+      "denial": "no"
+    },
+    "fetch_in_target": true,
+    "raw_answers": {
+      "1": "yes",
+      "2": "yes",
+      "3": "no",
+      "4": "no",
+      "5": "no"
+    },
+    "placeholder_echo": false,
+    "dropped_quotes": 0,
+    "quotes": 2,
+    "quotes_verified": 2
+  },
+  "upstream_fixed": {
+    "coarse": "restricted",
+    "detail": "owner",
+    "basis": [
+      "user"
+    ],
+    "facts": {
+      "user": "yes",
+      "visibility": "no",
+      "client": "no",
+      "denial": "no"
+    },
+    "fetch_in_target": true,
+    "raw_answers": {
+      "1": "yes",
+      "2": "yes",
+      "3": "no",
+      "4": "no",
+      "5": "no"
+    },
+    "placeholder_echo": false,
+    "dropped_quotes": 0,
+    "quotes": 2,
+    "quotes_verified": 2
+  },
+  "exact": {
+    "coarse": "unclear",
+    "detail": "근거가 확인된 사실이 부족함",
+    "basis": [],
+    "facts": {
+      "user": "unknown",
+      "visibility": "no",
+      "client": "no",
+      "denial": "no"
+    },
+    "fetch_in_target": true,
+    "raw_answers": {
+      "1": "yes",
+      "2": "yes",
+      "3": "no",
+      "4": "no",
+      "5": "no"
+    },
+    "placeholder_echo": false,
+    "dropped_quotes": 0,
+    "quotes": 2,
+    "quotes_verified": 1
+  },
+  "bounded_gate": {
+    "coarse": "unclear",
+    "facts": {
+      "1": "unknown",
+      "2": "unknown",
+      "3": "unknown",
+      "4": "unknown",
+      "5": "unknown"
+    },
+    "certificate": {
+      "supported": false,
+      "facts": {
+        "1": "unknown",
+        "2": "unknown",
+        "3": "unknown",
+        "4": "unknown",
+        "5": "unknown"
+      },
+      "reason": "outside_closed_syntax_subset",
+      "proof_spans": {}
+    },
+    "security_outcome": null,
+    "scope": "supplied_handler_only",
+    "links_applied": false
+  },
+  "quote_checks": [
+    {
+      "question": 1,
+      "index": 0,
+      "quote": "return Document.objects.filter(Q(user=self.request.user) | Q(shared_with=self.request.user))",
+      "legacy_accepted": true,
+      "upstream_accepted": true,
+      "exact_matches": [
+        {
+          "file": "document.py",
+          "start": 2,
+          "end": 2
+        }
+      ]
+    },
+    {
+      "question": 2,
+      "index": 0,
+      "quote": "Q(user=self.request.user) | Q(shared_with=self.request.user)",
+      "legacy_accepted": true,
+      "upstream_accepted": true,
+      "exact_matches": []
+    }
+  ]
+}

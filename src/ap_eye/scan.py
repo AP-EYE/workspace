@@ -22,8 +22,8 @@ def scan_target(config: TargetConfig, *, approved: bool = False,
                 environ: Mapping[str, str] | None = None, run_id: str | None = None,
                 approval_ref: str | None = None, approval_source: str = "direct",
                 approved_by: str | None = None, approved_at: str | None = None,
-                query_keys: QueryKeys | None = None) -> dict:
-    boundary = ScanBoundary(config, approved=approved, environ=environ)
+                query_keys: QueryKeys | None = None, boundary: ScanBoundary | None = None) -> dict:
+    boundary = boundary or ScanBoundary(config, approved=approved, environ=environ)
     if approval_source == "ops" and approved_at is None:
         raise ValueError("Ops approval acceptance time is required")
     query_keys = QueryKeys.from_environment() if query_keys is None else query_keys

@@ -1,0 +1,36 @@
+{
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "1. 예, `serializer = NutritionalValuesSerializer(Meal.objects.get(pk=pk).get_nutritional_values())`\n2. 아니오\n3. 아니오\n4. 아니오\n5. 아니오"
+      }
+    }
+  ],
+  "created": 1794545048,
+  "model": "qwen2.5-coder:7b",
+  "system_fingerprint": "b12030-a91eab67d",
+  "object": "chat.completion",
+  "usage": {
+    "completion_tokens": 45,
+    "prompt_tokens": 1018,
+    "total_tokens": 1063,
+    "prompt_tokens_details": {
+      "cached_tokens": 612
+    }
+  },
+  "id": "chatcmpl-2IvldLSlUOvpS4iATkYvKAgqhIt2FNx7",
+  "timings": {
+    "cache_n": 612,
+    "prompt_n": 406,
+    "prompt_ms": 11719.133,
+    "prompt_per_token_ms": 28.86485960591133,
+    "prompt_per_second": 34.64420106845788,
+    "predicted_n": 45,
+    "predicted_ms": 5149.1,
+    "predicted_per_token_ms": 117.025,
+    "predicted_per_second": 8.545182653279213
+  }
+}

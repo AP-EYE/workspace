@@ -1,0 +1,20 @@
+{
+  "checked_at": "2026-11-13T04:50:11.988921+00:00",
+  "server_after_experiment": "stopped",
+  "container_status": "exited",
+  "container_exit_code": 137,
+  "transient_model_storage": "tmpfs released when the task container stopped; weights are not a persistent installation",
+  "existing_models_or_user_files_deleted": false,
+  "qwen25_completed_generation_calls": 25,
+  "memory_events_after_runs": "low 0\nhigh 0\nmax 334\noom 1\noom_kill 1\noom_group_kill 0\n",
+  "logs_sha256": {
+    "qwen25-original-server.log": "cad40d13328fd13261d4b1d3dfc7421d86a7c2133b0e4a525826a590e17d855e",
+    "qwen25-synthetic-server.log": "7fdb6aed9c7d168fab6e53c40a0dc0cd6faea36a9fb21fdf7cff753cb21eebf2"
+  },
+  "container_oom_killed": true,
+  "container_stop_timeout_seconds": 5,
+  "server_process_confirmed_exited_before_container_stop": true,
+  "container_exit_note": "Docker retains OOMKilled=true and exit 137 after the initial pre-generation startup OOM and subsequent stop. The cgroup oom_kill counter stayed at 1 through both completed runs. All 25 requests finished with stop, and the model server PID was confirmed exited before docker stop of the remaining sleep supervisor. Container exit metadata is separate from generation finish reasons.",
+  "startup_oom_kill_count": 1,
+  "final_oom_kill_count": 1
+}

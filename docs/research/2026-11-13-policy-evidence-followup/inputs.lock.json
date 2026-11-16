@@ -1,0 +1,95 @@
+{
+  "schema": 1,
+  "pr151_commit": "184773b71fb53dbf9d32681694d7d3aac764bba8",
+  "base_develop": "c0b991a3bf2a1f09c16f33349b82a34735ea7911",
+  "files": [
+    {
+      "path": "pr151/draft_policy.py",
+      "url": "https://github.com/AP-EYE/workspace/blob/184773b71fb53dbf9d32681694d7d3aac764bba8/docs/research/2026-11-11-policy-draft-public-repo/draft_policy.py",
+      "api": "repos/AP-EYE/workspace/contents/docs/research/2026-11-11-policy-draft-public-repo/draft_policy.py?ref=184773b71fb53dbf9d32681694d7d3aac764bba8",
+      "commit": "184773b71fb53dbf9d32681694d7d3aac764bba8",
+      "sha256": "9cceb53d0e29d5878193f553f6cb5555d1dc4ed9ce8e62431f2eeb39a272bec2",
+      "bytes": 20929
+    },
+    {
+      "path": "pr151/tune_check.py",
+      "url": "https://github.com/AP-EYE/workspace/blob/184773b71fb53dbf9d32681694d7d3aac764bba8/docs/research/2026-11-11-policy-draft-public-repo/tune_check.py",
+      "api": "repos/AP-EYE/workspace/contents/docs/research/2026-11-11-policy-draft-public-repo/tune_check.py?ref=184773b71fb53dbf9d32681694d7d3aac764bba8",
+      "commit": "184773b71fb53dbf9d32681694d7d3aac764bba8",
+      "sha256": "61e1dc60aec2c0d29d0f9ae4bef40c157eb101cda169147b36319f18886a9576",
+      "bytes": 4879
+    },
+    {
+      "path": "pr151/candidates.json",
+      "url": "https://github.com/AP-EYE/workspace/blob/184773b71fb53dbf9d32681694d7d3aac764bba8/docs/research/2026-11-11-policy-draft-public-repo/round4/candidates.json",
+      "api": "repos/AP-EYE/workspace/contents/docs/research/2026-11-11-policy-draft-public-repo/round4/candidates.json?ref=184773b71fb53dbf9d32681694d7d3aac764bba8",
+      "commit": "184773b71fb53dbf9d32681694d7d3aac764bba8",
+      "sha256": "cf3768afc88d51c77ebfb2ad7f7d7b5d1e6bb8ef0bf55ec444a0d8ed2d15da07",
+      "bytes": 109380
+    },
+    {
+      "path": "pr151/tune-exaone3.5_2.4b.json",
+      "url": "https://github.com/AP-EYE/workspace/blob/184773b71fb53dbf9d32681694d7d3aac764bba8/docs/research/2026-11-11-policy-draft-public-repo/round4/tune-exaone3.5_2.4b.json",
+      "api": "repos/AP-EYE/workspace/contents/docs/research/2026-11-11-policy-draft-public-repo/round4/tune-exaone3.5_2.4b.json?ref=184773b71fb53dbf9d32681694d7d3aac764bba8",
+      "commit": "184773b71fb53dbf9d32681694d7d3aac764bba8",
+      "sha256": "69d1e34cc7848df0cf148279c343b5367131995f943d63fce13c7699918a279e",
+      "bytes": 25997
+    },
+    {
+      "path": "pr151/tune-qwen2.5-coder_7b.json",
+      "url": "https://github.com/AP-EYE/workspace/blob/184773b71fb53dbf9d32681694d7d3aac764bba8/docs/research/2026-11-11-policy-draft-public-repo/round4/tune-qwen2.5-coder_7b.json",
+      "api": "repos/AP-EYE/workspace/contents/docs/research/2026-11-11-policy-draft-public-repo/round4/tune-qwen2.5-coder_7b.json?ref=184773b71fb53dbf9d32681694d7d3aac764bba8",
+      "commit": "184773b71fb53dbf9d32681694d7d3aac764bba8",
+      "sha256": "630e40b17e198ee2f716a7da61f9de36d887ad1efa6c2bb2e41a94507d494834",
+      "bytes": 17180
+    },
+    {
+      "path": "sources/memos-0.9.0/server/memo.go",
+      "url": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/server/memo.go",
+      "api": "repos/usememos/memos/contents/server/memo.go?ref=c0cb01b5279fcdca7810ba932aa57d9f55a9e946",
+      "commit": "c0cb01b5279fcdca7810ba932aa57d9f55a9e946",
+      "sha256": "0d994620055d89ec82faf1429ab747f1b7f1ea0c2c460895c42cf87faca72f76",
+      "bytes": 19023
+    },
+    {
+      "path": "sources/wger-2.4/wger/manager/api/views.py",
+      "url": "https://github.com/wger-project/wger/blob/9f76bde20c69b686242f81f49a958603c382cdc9/wger/manager/api/views.py",
+      "api": "repos/wger-project/wger/contents/wger/manager/api/views.py?ref=9f76bde20c69b686242f81f49a958603c382cdc9",
+      "commit": "9f76bde20c69b686242f81f49a958603c382cdc9",
+      "sha256": "8a4ea7b8b4a47c00972748fa4f50e76867c1ac3c313957e3831675ffbc8d2802",
+      "bytes": 17524
+    },
+    {
+      "path": "sources/wger-2.4/wger/manager/models/routine.py",
+      "url": "https://github.com/wger-project/wger/blob/9f76bde20c69b686242f81f49a958603c382cdc9/wger/manager/models/routine.py",
+      "api": "repos/wger-project/wger/contents/wger/manager/models/routine.py?ref=9f76bde20c69b686242f81f49a958603c382cdc9",
+      "commit": "9f76bde20c69b686242f81f49a958603c382cdc9",
+      "sha256": "0d9d6a62f17764a23d60141d577ef2eb53b826821e3e6d0eb097183eb087ece1",
+      "bytes": 19210
+    },
+    {
+      "path": "sources/wger-2.4/wger/nutrition/api/views.py",
+      "url": "https://github.com/wger-project/wger/blob/9f76bde20c69b686242f81f49a958603c382cdc9/wger/nutrition/api/views.py",
+      "api": "repos/wger-project/wger/contents/wger/nutrition/api/views.py?ref=9f76bde20c69b686242f81f49a958603c382cdc9",
+      "commit": "9f76bde20c69b686242f81f49a958603c382cdc9",
+      "sha256": "25d859ee8a618154260144d06d6e2386b8b9eb139ef487833f755bf719b3c91a",
+      "bytes": 12396
+    },
+    {
+      "path": "sources/wger-2.5/wger/manager/api/views.py",
+      "url": "https://github.com/wger-project/wger/blob/c1fca6bdf77d8ed80048d1b73a8da80cf36ee751/wger/manager/api/views.py",
+      "api": "repos/wger-project/wger/contents/wger/manager/api/views.py?ref=c1fca6bdf77d8ed80048d1b73a8da80cf36ee751",
+      "commit": "c1fca6bdf77d8ed80048d1b73a8da80cf36ee751",
+      "sha256": "aa8c229262e53ddab6c1decc9637b76ac47e0537ff5bcb18de70b043395efc45",
+      "bytes": 17614
+    },
+    {
+      "path": "sources/wger-2.5/wger/nutrition/api/views.py",
+      "url": "https://github.com/wger-project/wger/blob/c1fca6bdf77d8ed80048d1b73a8da80cf36ee751/wger/nutrition/api/views.py",
+      "api": "repos/wger-project/wger/contents/wger/nutrition/api/views.py?ref=c1fca6bdf77d8ed80048d1b73a8da80cf36ee751",
+      "commit": "c1fca6bdf77d8ed80048d1b73a8da80cf36ee751",
+      "sha256": "bf41503a0efede0fd4f2ca16a544ac75ca46d27731bc2d5e5e516dbfd6d3e880",
+      "bytes": 10252
+    }
+  ]
+}
