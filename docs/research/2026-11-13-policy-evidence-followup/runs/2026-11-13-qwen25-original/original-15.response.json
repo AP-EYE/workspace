@@ -1,0 +1,36 @@
+{
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "1. 예, `174: out = RoutineStructureSerializer(self.get_object()).data`\n2. 아니오\n3. 아니오\n4. 아니오\n5. 아니오"
+      }
+    }
+  ],
+  "created": 1794545187,
+  "model": "qwen2.5-coder:7b",
+  "system_fingerprint": "b12030-a91eab67d",
+  "object": "chat.completion",
+  "usage": {
+    "completion_tokens": 40,
+    "prompt_tokens": 1315,
+    "total_tokens": 1355,
+    "prompt_tokens_details": {
+      "cached_tokens": 618
+    }
+  },
+  "id": "chatcmpl-Yr64MugYuLdQAnSqvjVM5cxA02mWAJV1",
+  "timings": {
+    "cache_n": 618,
+    "prompt_n": 697,
+    "prompt_ms": 30765.272,
+    "prompt_per_token_ms": 44.1395581061693,
+    "prompt_per_second": 22.655414845674045,
+    "predicted_n": 40,
+    "predicted_ms": 5962.968,
+    "predicted_per_token_ms": 152.8966153846154,
+    "predicted_per_second": 6.540367146025267
+  }
+}

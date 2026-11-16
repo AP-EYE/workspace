@@ -1,0 +1,38 @@
+{
+  "checked_at": "2026-11-13T00:55:24.217542+00:00",
+  "container_image_id": "sha256:3944f77ce0553ebd2d5466871fa73d1de998b981be5442424e18157013fe62fd",
+  "runtime_version_output": "version: 0.8.0-dev (build 12030, commit a91eab67d)\nbuilt with GNU 14.2.0 for Linux x86_64",
+  "command": [
+    "-m",
+    "/models/qwen3-8b.gguf",
+    "--host",
+    "0.0.0.0",
+    "--port",
+    "8080",
+    "--ctx-size",
+    "4096",
+    "--n-gpu-layers",
+    "0",
+    "--threads",
+    "8",
+    "--parallel",
+    "1",
+    "--jinja",
+    "--alias",
+    "local-qwen3-8b"
+  ],
+  "host_bindings": {
+    "8080/tcp": [
+      {
+        "HostIp": "127.0.0.1",
+        "HostPort": "18083"
+      }
+    ]
+  },
+  "cpu_limit": 8000000000,
+  "memory_limit": 12884901888,
+  "model_mount_read_only": true,
+  "model_sha256_verified_from_disk": "a3de86cd1c132c822487ededd47a324c50491393e6565cd14bafa40d0b8e686f",
+  "new_model_downloads": 0,
+  "server_after_experiment": "stopped"
+}

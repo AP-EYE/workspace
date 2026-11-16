@@ -1,0 +1,65 @@
+{
+  "qwen3_existing_manifest": {
+    "schemaVersion": 2,
+    "mediaType": "application/vnd.docker.distribution.manifest.v2+json",
+    "config": {
+      "mediaType": "application/vnd.docker.container.image.v1+json",
+      "digest": "sha256:05a61d37b08453e59290add468e3bb2f688e23a01e967fecb0e2fa41218cea76",
+      "size": 487
+    },
+    "layers": [
+      {
+        "mediaType": "application/vnd.ollama.image.model",
+        "digest": "sha256:a3de86cd1c132c822487ededd47a324c50491393e6565cd14bafa40d0b8e686f",
+        "size": 5225374496
+      },
+      {
+        "mediaType": "application/vnd.ollama.image.template",
+        "digest": "sha256:ae370d884f108d16e7cc8fd5259ebc5773a0afa6e078b11f4ed7e39a27e0dfc4",
+        "size": 1723
+      },
+      {
+        "mediaType": "application/vnd.ollama.image.license",
+        "digest": "sha256:d18a5cc71b84bc4af394a31116bd3932b42241de70c77d2b76d69a314ec8aa12",
+        "size": 11338
+      },
+      {
+        "mediaType": "application/vnd.ollama.image.params",
+        "digest": "sha256:cff3f395ef3756ab63e58b0ad1b32bb6f802905cae1472e6a12034e4246fbbdb",
+        "size": 120
+      }
+    ]
+  },
+  "qwen3_existing_config": {
+    "model_format": "gguf",
+    "model_family": "qwen3",
+    "model_families": [
+      "qwen3"
+    ],
+    "model_type": "8.2B",
+    "file_type": "Q4_K_M",
+    "architecture": "amd64",
+    "os": "linux",
+    "rootfs": {
+      "type": "layers",
+      "diff_ids": [
+        "sha256:a3de86cd1c132c822487ededd47a324c50491393e6565cd14bafa40d0b8e686f",
+        "sha256:eb4402837c7829a690fa845de4d7f3fd842c2adee476d5341da8a46ea9255175",
+        "sha256:d18a5cc71b84bc4af394a31116bd3932b42241de70c77d2b76d69a314ec8aa12",
+        "sha256:cff3f395ef3756ab63e58b0ad1b32bb6f802905cae1472e6a12034e4246fbbdb"
+      ]
+    }
+  },
+  "qwen3_model_sha256": "a3de86cd1c132c822487ededd47a324c50491393e6565cd14bafa40d0b8e686f",
+  "qwen3_quantization": "Q4_K_M",
+  "qwen3_runtime_repacking": "default enabled; not explicitly overridden in archived command",
+  "qwen25_quantization": "Q4_K_M",
+  "qwen25_runtime_repacking": false,
+  "comparable_synthetic_messages": true,
+  "comparison_limitations": [
+    "same-author synthetic fixtures; Qwen3 answers were already seen",
+    "model-specific chat templates and model weights differ",
+    "Qwen2.5 disables CPU weight repacking to fit the temporary RAM store",
+    "original PR runtime, model digest, quantization and rendered template were not recorded"
+  ]
+}

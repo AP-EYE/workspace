@@ -1,0 +1,22 @@
+{
+  "checked_at": "2026-11-06T00:51:14.505090+00:00",
+  "actual_completed_worker_rows_used": 7,
+  "checks": [
+    {
+      "mutation": "incomplete_replacement_worker_block",
+      "rejected": true,
+      "reason": "Selected comparison stratum is incomplete: worker"
+    },
+    {
+      "mutation": "model_conditions_changed",
+      "rejected": true,
+      "reason": "Comparison conditions differ: model"
+    },
+    {
+      "mutation": "replacement_order_changed",
+      "rejected": true,
+      "reason": "Replacement Worker order changed"
+    }
+  ],
+  "scope": "Host-only metadata composition; copied artifacts only, no changes to measured sources, frozen manifests or live runs."
+}

@@ -2,6 +2,8 @@
 
 팀 자체 코드를 둔다. BOLA 판정 로직 실험, 평가 하네스 등.
 
+ARTEX 운영 연동(#164)은 기존 `python -m ap_eye.ops`로 실행합니다. 로컬 모델(기본)과 OpenRouter(선택)는 [서버 환경변수](artex-model.env.example)로 선택하며 승인·실행·취소·저장·화면은 같은 제품 코드를 사용합니다. [실행 계약과 외부 API 전송 범위](../arch/164-artex-ops.md#기존-운영-앱에서-모델-선택)를 확인하세요.
+
 - akto 기여용 코드는 여기가 아니라 fork 레포(예정, `AP-EYE/akto`)에서 작업한다. fork는 기여 지점이 정해지면 만든다.
 - 예전 킥오프 데모는 2026-11-03 사용 종료로 제거했다. [삭제 전 코드·실험 기록](https://github.com/AP-EYE/workspace/tree/2eb35c49a5d803a28ddb1da28f0dae502e71207a/notes/%EC%96%91%EC%9C%A0%EC%83%81/%EB%8D%B0%EB%AA%A8%EC%BD%94%EB%93%9C)은 Git 이력에서 확인할 수 있다.
 

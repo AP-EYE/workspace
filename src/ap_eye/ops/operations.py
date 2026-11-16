@@ -11,6 +11,7 @@ import time
 from datetime import datetime, timezone
 from contextlib import contextmanager
 from pathlib import Path
+from typing import Literal
 from zoneinfo import ZoneInfo
 
 from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Response
@@ -89,6 +90,8 @@ class RuleImport(Body):
 
 class ScanPlan(Body):
     config: dict
+    engine: Literal['configured', 'artex'] = 'configured'
+    max_llm_calls: int = Field(default=20, ge=1, le=1000)
 
 
 class CandidateScope(Body):
@@ -107,6 +110,14 @@ class ScanRun(Body):
     plan_id: str
     approved: bool = False
     background: bool = False
+
+
+class Rejudge(Body):
+    historical_config: dict
+    policy_id: str = Field(min_length=1, max_length=80, pattern=r'^[A-Za-z0-9_-]+$')
+    policy_version: int = Field(ge=1)
+    source_ref: str = Field(min_length=1, max_length=256)
+    adopt: bool = False
 
 
 class Action(Body):
@@ -642,15 +653,23 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
 
     @app.post("/api/scans/preview")
     def preview_scan(body: ScanPlan, user=Depends(require("admin")), conn=Depends(db)):
+        model_config = None
+        if body.engine == 'artex':
+            from ap_eye.scanner.model_settings import ModelSettings
+            try:
+                model_config = ModelSettings.from_environment(require_key=True).public()
+            except ValueError:
+                raise HTTPException(400, '서버의 ARTEX 모델 제공자·모델·인증 설정을 확인하세요') from None
         try:
             config = parse_config(body.config)
-            if config.max_requests > 200 or config.max_duration_seconds > 60:
+            if config.max_requests > 200 or config.max_duration_seconds > (900 if body.engine == 'artex' else 60):
                 raise ValueError("ops limits")
             # Never allow a web plan to forward arbitrary server secrets.
             if any(not a.auth_env.startswith("AP_EYE_TARGET_") for a in config.accounts):
                 raise ValueError("credential namespace")
         except (ValueError, TypeError, KeyError, RecursionError):
-            raise HTTPException(400, "로컬 GET 설정을 확인하세요. 최대 200회·60초, 인증 환경변수는 AP_EYE_TARGET_ 접두사가 필요합니다") from None
+            seconds = 900 if body.engine == 'artex' else 60
+            raise HTTPException(400, f"로컬 GET 설정을 확인하세요. 최대 200회·{seconds}초, 인증 환경변수는 AP_EYE_TARGET_ 접두사가 필요합니다") from None
         # Prune expired, value-free references on the next valid preview,
         # including leftovers from a restart. Preserve old persisted configs
         # and all scan/audit history; memory expiry still runs independently.
@@ -667,12 +686,13 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
                 if short:
                     warnings.append(f"{api.key}: 짧은 보호 쿼리({', '.join(short)})는 문서 번호·소유자 값과 겹치기 쉽습니다. "
                                     "공개해도 되는 조건인지 확인하세요. 자동으로 공개 처리하지 않습니다.")
-        if any(api.query for api in config.apis):
+        if body.engine == 'artex' or any(api.query for api in config.apis):
             # Keep query values only in this process for the existing ten-minute approval window.
             with query_plan_lock:
                 if len(query_plans) >= 100:
                     raise HTTPException(429, "대기 중인 검사 미리보기가 너무 많습니다. 잠시 후 다시 시도하세요")
-                key = save(conn, "scan_plan", user, {"query_plan_in_memory": True})
+                key = save(conn, "scan_plan", user, {"query_plan_in_memory": True, "engine": body.engine,
+                                                    "max_llm_calls": body.max_llm_calls, "model_config": model_config})
                 timer = threading.Timer(600, expire_query_plan, args=(key,))
                 timer.daemon = True
                 query_plans[key] = (user["username"], config, time.monotonic() + 600, timer)
@@ -680,6 +700,9 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
         else:
             key = save(conn, "scan_plan", user, {"config": body.config})
         return {"plan_id": key, "target": config.base_url, "requests": config.request_count, "warnings": warnings,
+                "model": model_config,
+                "execution": {"scanner": body.engine, "llm_used": False if body.engine == 'configured' else None},
+                "max_llm_calls": body.max_llm_calls if body.engine == 'artex' else 0,
                 "max_requests": config.max_requests, "seconds": config.max_duration_seconds,
                 "request_interval_ms": config.request_interval_ms,
                 "apis": [{"key": api.key, "path": api.request_path(obj.object_id),
@@ -750,6 +773,8 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
             raise HTTPException(409, "다른 검사가 실행 중입니다")
         dispatched = False
         try:
+            if app.state.artex_runs.busy(conn):
+                raise HTTPException(409, "ARTEX 실행 종료를 먼저 확인하세요")
             plan = lookup(conn, body.plan_id, "scan_plan", user)
             ephemeral = plan.get("query_plan_in_memory") is True
             if ephemeral:
@@ -763,16 +788,35 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
                 # A pre-fix DB record can contain query secrets; do not copy or execute it.
                 if any(api.query for api in config.apis):
                     raise HTTPException(400, "이전 형식의 쿼리 계획입니다. 미리보기를 다시 만드세요")
-            # Consume the exact preview once, before any outbound request.
-            consumed = conn.execute("DELETE FROM ops_records WHERE id=%s AND kind='scan_plan' RETURNING id", (body.plan_id,)).fetchone()
-            if not consumed:
-                raise HTTPException(409, "이미 사용한 승인입니다")
-            if ephemeral:
-                with query_plan_lock:
-                    stored = query_plans.pop(body.plan_id, None)
-                    if not stored or time.monotonic() >= stored[2]:
-                        raise HTTPException(409, "검사 미리보기가 만료됐습니다. 다시 확인하세요")
-                    stored[3].cancel()
+            def consume():
+                consumed = conn.execute("DELETE FROM ops_records WHERE id=%s AND kind='scan_plan' RETURNING id", (body.plan_id,)).fetchone()
+                if not consumed:
+                    raise HTTPException(409, "이미 사용한 승인입니다")
+                if ephemeral:
+                    with query_plan_lock:
+                        stored = query_plans.pop(body.plan_id, None)
+                        if not stored or time.monotonic() >= stored[2]:
+                            raise HTTPException(409, "검사 미리보기가 만료됐습니다. 다시 확인하세요")
+                        stored[3].cancel()
+            if plan.get('engine') == 'artex':
+                from ap_eye.scanner.model_settings import ModelSettings
+                try:
+                    selected_model = ModelSettings.from_environment(require_key=True).public()
+                except ValueError:
+                    raise HTTPException(409, '서버 모델 설정을 확인하고 미리보기를 다시 만드세요') from None
+                if plan.get('model_config') != selected_model:
+                    raise HTTPException(409, '모델 설정이 바뀌었습니다. 미리보기부터 다시 승인하세요')
+                try:
+                    payload = app.state.artex_runs.start(conn, config=config, username=user['username'],
+                        approval_ref=body.plan_id, approved_at=approved_at, query_keys=query_keys,
+                        environ={a.auth_env: os.environ.get(a.auth_env, '') for a in config.accounts},
+                        max_llm_calls=plan['max_llm_calls'], context={**context, 'model': selected_model}, consume=consume)
+                except ValueError:
+                    raise HTTPException(409, '실행 중인 검사·인증 설정·승인 범위를 확인하세요') from None
+                from fastapi.responses import JSONResponse
+                return JSONResponse(payload, status_code=202)
+            # Existing configured flow remains synchronous.
+            consume()
             scan_info = {'plan_id': body.plan_id, 'target': config.name,
                          'expected_requests': config.request_count, 'scanner': plan.get('scanner', 'configured')}
             key = save(conn, "scan", user, {**scan_info, "status": "running", "state": "open", "result": None})
@@ -792,6 +836,38 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
         finally:
             if not dispatched:
                 release_scan(body.plan_id)
+
+    @app.get('/api/scans/{key}')
+    def scan_status(key: str, _user=Depends(require('viewer')), conn=Depends(db)):
+        row = conn.execute("SELECT id,username,payload FROM ops_records WHERE id=%s AND kind='scan'", (key,)).fetchone()
+        if not row:
+            raise HTTPException(404, '없는 검사입니다')
+        history = conn.execute("SELECT id,payload FROM ops_records WHERE kind='scan_judgment' AND payload->>'scan_id'=%s ORDER BY at,id", (key,)).fetchall()
+        refs = list({item['payload']['policy_ref'] for item in history})
+        policies = conn.execute("SELECT id,payload FROM ops_records WHERE kind='scan_policy' AND id=ANY(%s) ORDER BY id", (refs,)).fetchall()
+        return {**row, 'judgments': history, 'policies': policies}
+
+    @app.post('/api/scans/{key}/cancel')
+    def cancel_scan(key: str, _body: Body, user=Depends(require('admin')), conn=Depends(db)):
+        try:
+            payload = app.state.artex_runs.cancel(conn, key, user['username'])
+        except KeyError:
+            raise HTTPException(404, '취소할 ARTEX 검사가 없습니다') from None
+        return {'id': key, 'payload': payload}
+
+    @app.post('/api/scans/{key}/judgments')
+    def rejudge_scan(key: str, body: Rejudge, user=Depends(require('admin')), conn=Depends(db)):
+        if not body.adopt:
+            raise HTTPException(400, '검사 실행과 별도로 정책 채택을 확인하세요')
+        from .judgments import rejudge
+        try:
+            value = rejudge(conn, scan_id=key, username=user['username'], config_value=body.historical_config,
+                            policy_id=body.policy_id, version=body.policy_version, source_ref=body.source_ref,
+                            query_keys=query_keys)
+        except (ValueError, KeyError, TypeError):
+            raise HTTPException(409, '완료 근거·정책 버전·과거 조건 및 비교 키를 확인하세요') from None
+        auth.audit(conn, user['username'], 'scan.rejudge', 'held', key, {'judgment_id': value['id']})
+        return value
 
     @app.post("/api/results/{key}/explain")
     def explain(key: str, user=Depends(require("analyst")), conn=Depends(db)):

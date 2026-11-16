@@ -1,0 +1,303 @@
+{
+  "id": "original-09",
+  "split": "tune",
+  "expected": "restricted",
+  "reference_facts": {
+    "1": "yes",
+    "2": "yes",
+    "3": "yes",
+    "4": "no",
+    "5": "yes"
+  },
+  "policy_note_not_sent": "365 조회, 375/379 공개 범위, 376 사용자 비교, 377/381 권한 거부. 368의 객체 없음과 377의 권한 거부는 구분한다.",
+  "answer_text": "1. 예, `memo, err := s.Store.FindMemo(ctx, memoFind)` 줄에서 객체를 조회하고 돌려줍니다.\n2. 예, `if memo.Visibility == api.Private { ... }`와 `if memo.Visibility == api.Protected { ... }` 조건에서 로그인 사용자와 객체 필드를 비교합니다.\n3. 예, `if memo.Visibility == api.Private { ... }`와 `if memo.Visibility == api.Protected { ... }` 조건에서 객체의 공개·공유 여부에 따라 결과가 달라집니다.\n4. 아니오, 클라이언트가 보낸 값은 요청의 경로·쿼리·본문 값이지만, 여기서는 클라이언트 값이 사용되지 않습니다.\n5. 예, `if memo.Visibility == api.Private { ... }`와 `if memo.Visibility == api.Protected { ... }` 조건에서 권한 때문에 객체를 돌려주지 않습니다.",
+  "seconds": 57.844,
+  "finish_reason": "stop",
+  "usage": {
+    "completion_tokens": 208,
+    "prompt_tokens": 1177,
+    "total_tokens": 1385,
+    "prompt_tokens_details": {
+      "cached_tokens": 615
+    }
+  },
+  "request_sha256": "43ea720939c8f75e6c08738c63e5ab110727acb3be1654eca9de702c12b0bf18",
+  "rendered_prompt_sha256": "c8e2e62559b06c078fbed42d2563914dd4fbda08e2def207d2f8c40b69f10799",
+  "security_outcome": null,
+  "parsed": {
+    "1": {
+      "answer": "yes",
+      "answer_found": true,
+      "quotes": [
+        "memo, err := s.Store.FindMemo(ctx, memoFind)"
+      ],
+      "dropped_quotes": [],
+      "wrapped_answer": false,
+      "placeholder_echo": false
+    },
+    "2": {
+      "answer": "yes",
+      "answer_found": true,
+      "quotes": [
+        "if memo.Visibility == api.Private { ... }",
+        "if memo.Visibility == api.Protected { ... }"
+      ],
+      "dropped_quotes": [],
+      "wrapped_answer": false,
+      "placeholder_echo": false
+    },
+    "3": {
+      "answer": "yes",
+      "answer_found": true,
+      "quotes": [
+        "if memo.Visibility == api.Private { ... }",
+        "if memo.Visibility == api.Protected { ... }"
+      ],
+      "dropped_quotes": [],
+      "wrapped_answer": false,
+      "placeholder_echo": false
+    },
+    "4": {
+      "answer": "no",
+      "answer_found": true,
+      "quotes": [],
+      "dropped_quotes": [],
+      "wrapped_answer": false,
+      "placeholder_echo": false
+    },
+    "5": {
+      "answer": "yes",
+      "answer_found": true,
+      "quotes": [
+        "if memo.Visibility == api.Private { ... }",
+        "if memo.Visibility == api.Protected { ... }"
+      ],
+      "dropped_quotes": [],
+      "wrapped_answer": false,
+      "placeholder_echo": false
+    }
+  },
+  "legacy": {
+    "coarse": "restricted",
+    "detail": "by_visibility",
+    "basis": [
+      "user",
+      "visibility",
+      "denial"
+    ],
+    "facts": {
+      "user": "yes",
+      "visibility": "yes",
+      "client": "no",
+      "denial": "yes"
+    },
+    "fetch_in_target": true,
+    "raw_answers": {
+      "1": "yes",
+      "2": "yes",
+      "3": "yes",
+      "4": "no",
+      "5": "yes"
+    },
+    "placeholder_echo": false,
+    "dropped_quotes": 0,
+    "quotes": 7,
+    "quotes_verified": 4
+  },
+  "upstream_fixed": {
+    "coarse": "restricted",
+    "detail": "by_visibility",
+    "basis": [
+      "user",
+      "visibility",
+      "denial"
+    ],
+    "facts": {
+      "user": "yes",
+      "visibility": "yes",
+      "client": "no",
+      "denial": "yes"
+    },
+    "fetch_in_target": true,
+    "raw_answers": {
+      "1": "yes",
+      "2": "yes",
+      "3": "yes",
+      "4": "no",
+      "5": "yes"
+    },
+    "placeholder_echo": false,
+    "dropped_quotes": 0,
+    "quotes": 7,
+    "quotes_verified": 4
+  },
+  "exact": {
+    "coarse": "unclear",
+    "detail": "근거가 확인된 사실이 부족함",
+    "basis": [],
+    "facts": {
+      "user": "unknown",
+      "visibility": "unknown",
+      "client": "no",
+      "denial": "unknown"
+    },
+    "fetch_in_target": true,
+    "raw_answers": {
+      "1": "yes",
+      "2": "yes",
+      "3": "yes",
+      "4": "no",
+      "5": "yes"
+    },
+    "placeholder_echo": false,
+    "dropped_quotes": 0,
+    "quotes": 7,
+    "quotes_verified": 1
+  },
+  "bounded_gate": {
+    "coarse": "unclear",
+    "facts": {
+      "1": "unknown",
+      "2": "unknown",
+      "3": "unknown",
+      "4": "unknown",
+      "5": "unknown"
+    },
+    "certificate": {
+      "supported": false,
+      "facts": {
+        "1": "unknown",
+        "2": "unknown",
+        "3": "unknown",
+        "4": "unknown",
+        "5": "unknown"
+      },
+      "reason": "outside_closed_syntax_subset",
+      "proof_spans": {}
+    },
+    "security_outcome": null,
+    "scope": "supplied_handler_only",
+    "links_applied": false
+  },
+  "quote_checks": [
+    {
+      "question": 1,
+      "index": 0,
+      "quote": "memo, err := s.Store.FindMemo(ctx, memoFind)",
+      "legacy_accepted": true,
+      "upstream_accepted": true,
+      "exact_matches": [
+        {
+          "file": "server/memo.go",
+          "start": 365,
+          "end": 365
+        }
+      ]
+    },
+    {
+      "question": 2,
+      "index": 0,
+      "quote": "if memo.Visibility == api.Private { ... }",
+      "legacy_accepted": true,
+      "upstream_accepted": true,
+      "exact_matches": []
+    },
+    {
+      "question": 2,
+      "index": 1,
+      "quote": "if memo.Visibility == api.Protected { ... }",
+      "legacy_accepted": false,
+      "upstream_accepted": false,
+      "exact_matches": []
+    },
+    {
+      "question": 3,
+      "index": 0,
+      "quote": "if memo.Visibility == api.Private { ... }",
+      "legacy_accepted": true,
+      "upstream_accepted": true,
+      "exact_matches": []
+    },
+    {
+      "question": 3,
+      "index": 1,
+      "quote": "if memo.Visibility == api.Protected { ... }",
+      "legacy_accepted": false,
+      "upstream_accepted": false,
+      "exact_matches": []
+    },
+    {
+      "question": 5,
+      "index": 0,
+      "quote": "if memo.Visibility == api.Private { ... }",
+      "legacy_accepted": true,
+      "upstream_accepted": true,
+      "exact_matches": []
+    },
+    {
+      "question": 5,
+      "index": 1,
+      "quote": "if memo.Visibility == api.Protected { ... }",
+      "legacy_accepted": false,
+      "upstream_accepted": false,
+      "exact_matches": []
+    }
+  ],
+  "app": "memos-0.9.0",
+  "endpoint": "GET /memo/:memoId",
+  "class": null,
+  "uses_get_object": false,
+  "original_parsed": {
+    "1": {
+      "answer": "yes",
+      "answer_found": true,
+      "quotes": [
+        "memo, err := s.Store.FindMemo(ctx, memoFind)"
+      ],
+      "dropped_quotes": [],
+      "wrapped_answer": false,
+      "placeholder_echo": false
+    },
+    "2": {
+      "answer": "yes",
+      "answer_found": true,
+      "quotes": [
+        "if memo.Visibility == api.Private { ... }",
+        "if memo.Visibility == api.Protected { ... }"
+      ],
+      "dropped_quotes": [],
+      "wrapped_answer": false,
+      "placeholder_echo": false
+    },
+    "3": {
+      "answer": "yes",
+      "answer_found": true,
+      "quotes": [
+        "if memo.Visibility == api.Private { ... }",
+        "if memo.Visibility == api.Protected { ... }"
+      ],
+      "dropped_quotes": [],
+      "wrapped_answer": false,
+      "placeholder_echo": false
+    },
+    "4": {
+      "answer": "no",
+      "answer_found": true,
+      "quotes": [],
+      "dropped_quotes": [],
+      "wrapped_answer": false,
+      "placeholder_echo": false
+    },
+    "5": {
+      "answer": "yes",
+      "answer_found": true,
+      "quotes": [
+        "return echo.NewHTTPError(http.StatusForbidden, \"this memo is private only\")",
+        "return echo.NewHTTPError(http.StatusForbidden, \"this memo is protected, missing user in session\")"
+      ],
+      "dropped_quotes": [],
+      "wrapped_answer": false,
+      "placeholder_echo": false
+    }
+  }
+}

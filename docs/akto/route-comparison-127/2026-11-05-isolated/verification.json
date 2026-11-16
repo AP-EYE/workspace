@@ -1,0 +1,58 @@
+{
+  "implementation_commit": "f9ce04b3786e10d2f5169811f27288d8c5c93721",
+  "unit_tests": {
+    "passed": 96,
+    "seconds": 19.07,
+    "evidence": "../preflight-v2/unit-tests.txt",
+    "initial_failure_and_reruns": "../preflight-v2/verification.json"
+  },
+  "report_negative_controls": [
+    {
+      "mutation": "receipt_method",
+      "rejected": true,
+      "reason": "target_receipt_count_or_method"
+    },
+    {
+      "mutation": "receipt_index",
+      "rejected": true,
+      "reason": "target_receipt_count_or_method"
+    },
+    {
+      "mutation": "run_identity",
+      "rejected": true,
+      "reason": "run_identity"
+    },
+    {
+      "mutation": "tool_result",
+      "rejected": true,
+      "reason": "get_result_event_join"
+    },
+    {
+      "mutation": "native_still_running",
+      "rejected": true,
+      "reason": "native_tool_return_before_drain"
+    },
+    {
+      "mutation": "worker_and_model_not_removed",
+      "rejected": true,
+      "reason": "cross_run_quiescence"
+    }
+  ],
+  "not_hosted_ci": true,
+  "stratum_collection": {
+    "executor": {
+      "observed": 120,
+      "planned": 120,
+      "complete": true
+    },
+    "original_worker": {
+      "observed": 3,
+      "planned": 12,
+      "complete": false,
+      "excluded_from_latency_ranking": true
+    },
+    "partial_collection": "partial-collection.json",
+    "interruption": "host-suspend.json",
+    "replacement_worker_manifest": "../2026-11-06-worker/manifest.json"
+  }
+}

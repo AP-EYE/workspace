@@ -1,0 +1,280 @@
+{
+  "id": "dbc452d425f4ae53cb10dfe5",
+  "username": "demo",
+  "payload": {
+    "model": {
+      "model": "liquid/lfm-3-1.7b:free",
+      "provider": "openrouter",
+      "external_api": true,
+      "max_output_tokens": 1536
+    },
+    "state": "open",
+    "usage": {
+      "model": "liquid/lfm-3-1.7b:free",
+      "active": false,
+      "run_id": "dbc452d425f4ae53cb10dfe5",
+      "cost_usd": null,
+      "counting": "upstream_attempts_including_failures; not token accounting",
+      "provider": "openrouter",
+      "api_calls": 6,
+      "max_calls": 12,
+      "denied_calls": 0,
+      "external_api": true,
+      "input_tokens": null,
+      "limit_denials": 0,
+      "output_tokens": null,
+      "admitted_calls": 6,
+      "last_model_error": "model_request_interrupted",
+      "max_output_tokens": 1536,
+      "accounting_complete": false,
+      "upstream_request_state": "unknown"
+    },
+    "engine": "artex",
+    "result": {
+      "engine": "ARTEX Worker with trusted read broker",
+      "target": "notes-local-integration",
+      "context": {
+        "apis": [
+          {
+            "key": "notes",
+            "facts": [],
+            "query": [],
+            "scope": {
+              "source": "operator_config",
+              "object_type": null,
+              "representation": null
+            },
+            "api_id": "GET /notes/{id}",
+            "fields": [],
+            "mapping": {
+              "id": "/id",
+              "items": "/data",
+              "owner": "/creatorId",
+              "visibility": "/visibility"
+            },
+            "query_proof": {
+              "state": "empty",
+              "digest": null,
+              "key_id": null,
+              "algorithm": "hmac-sha256"
+            }
+          }
+        ],
+        "limits": {
+          "max_requests": 2,
+          "timeout_seconds": 3,
+          "max_response_bytes": 1048576,
+          "max_duration_seconds": 180
+        },
+        "target": {
+          "name": "notes-local-integration",
+          "origin": "http://127.0.0.1:59915",
+          "revision": "local-notes-v1"
+        },
+        "version": 4,
+        "accounts": [
+          {
+            "role": {
+              "value": null,
+              "source": "not_recorded",
+              "verification": "unverified"
+            },
+            "alias": "writer",
+            "groups": {
+              "value": null,
+              "source": "not_recorded",
+              "verification": "unverified"
+            },
+            "principal": {
+              "value": "42",
+              "source": "operator_config",
+              "verification": "unverified"
+            },
+            "tenant_id": {
+              "value": null,
+              "source": "not_recorded",
+              "verification": "unverified"
+            },
+            "assertion_ref": null
+          },
+          {
+            "role": {
+              "value": null,
+              "source": "not_recorded",
+              "verification": "unverified"
+            },
+            "alias": "reader",
+            "groups": {
+              "value": null,
+              "source": "not_recorded",
+              "verification": "unverified"
+            },
+            "principal": {
+              "value": "7",
+              "source": "operator_config",
+              "verification": "unverified"
+            },
+            "tenant_id": {
+              "value": null,
+              "source": "not_recorded",
+              "verification": "unverified"
+            },
+            "assertion_ref": null
+          }
+        ],
+        "redacted": false,
+        "config_version": 1,
+        "mapping_version": 2,
+        "target_revision_source": "operator_config"
+      },
+      "findings": [
+        {
+          "path": "/notes/9",
+          "api_id": "GET /notes/{id}",
+          "reason": "비공개 writer 소유 객체를 허용되지 않은 reader도 조회함",
+          "api_key": "notes",
+          "verdict": "BOLA",
+          "evidence": [
+            {
+              "error": null,
+              "facts": [],
+              "owner": "42",
+              "fields": [],
+              "status": 200,
+              "account": "writer",
+              "record_id": 9,
+              "extraction": {
+                "owner": "value",
+                "record_id": "value",
+                "visibility": "value"
+              },
+              "visibility": {
+                "type": "string",
+                "value": "PRIVATE"
+              },
+              "observed_at": "2026-11-13T18:20:53.323943+09:00"
+            },
+            {
+              "error": null,
+              "facts": [],
+              "owner": "42",
+              "fields": [],
+              "status": 200,
+              "account": "reader",
+              "record_id": 9,
+              "extraction": {
+                "owner": "value",
+                "record_id": "value",
+                "visibility": "value"
+              },
+              "visibility": {
+                "type": "string",
+                "value": "PRIVATE"
+              },
+              "observed_at": "2026-11-13T18:20:53.269832+09:00"
+            }
+          ],
+          "record_id": 9,
+          "access_policy": {
+            "owner": "42",
+            "visibility": "private",
+            "allowed_readers": [
+              "42"
+            ]
+          },
+          "owner_account": "writer",
+          "reader_account": "reader"
+        }
+      ],
+      "judgment": {
+        "version": "read-bola/1",
+        "policy_source": "operator_config",
+        "temporal_scope": "scan_observation"
+      },
+      "execution": {
+        "run_id": "dbc452d425f4ae53cb10dfe5",
+        "scanner": "artex",
+        "approval": {
+          "source": "ops",
+          "reference": "4772478830c2929e4d8c0ac15805a37c",
+          "approved_at": "2026-11-13T18:19:56.872078+09:00",
+          "approved_by": "demo"
+        },
+        "llm_used": true,
+        "started_at": "2026-11-13T18:19:56.88489+09:00",
+        "completed_at": "2026-11-13T18:21:01.047707+09:00",
+        "adapter_version": "ops/1",
+        "runtime_version": "artex/2",
+        "evidence_version": 3,
+        "extractor_version": "json-pointer/3"
+      },
+      "requests_sent": 2,
+      "evidence_digest": "5035c637de7ce9282fabce60e2c36c05bc37f92db2db29b01554457a83773128",
+      "authorized_scope": "운영자가 승인한 로컬 GET·객체·계정"
+    },
+    "run_id": "dbc452d425f4ae53cb10dfe5",
+    "status": "completed",
+    "task_id": "1",
+    "deadline": 1794561776.884834,
+    "policy_ref": "dbc452d425f4ae53cb10dfe5:policy:1",
+    "approved_at": "2026-11-13T18:19:56.872078+09:00",
+    "environment": "test",
+    "source_name": "로컬 연동 검증 · 실제 OpenRouter AI · 시연용 메모 API",
+    "stop_reason": "required_observations_collected",
+    "approval_ref": "4772478830c2929e4d8c0ac15805a37c",
+    "evidence_ref": "dbc452d425f4ae53cb10dfe5:evidence:1",
+    "judgment_ref": "dbc452d425f4ae53cb10dfe5:judgment:1",
+    "max_llm_calls": 12,
+    "admission_closed_at": "2026-11-13T18:20:54.534696+09:00",
+    "cancel_requested_at": null,
+    "termination_confirmed": true,
+    "termination_checked_at": "2026-11-13T18:21:01.087446+09:00"
+  },
+  "judgments": [
+    {
+      "id": "dbc452d425f4ae53cb10dfe5:judgment:1",
+      "payload": {
+        "scan_id": "dbc452d425f4ae53cb10dfe5",
+        "findings": [
+          {
+            "reason": "비공개 writer 소유 객체를 허용되지 않은 reader도 조회함",
+            "api_key": "notes",
+            "verdict": "BOLA",
+            "record_id": 9,
+            "reader_account": "reader"
+          }
+        ],
+        "policy_ref": "dbc452d425f4ae53cb10dfe5:policy:1",
+        "evaluated_at": "2026-11-13T18:21:01.080159+09:00",
+        "evidence_ref": "dbc452d425f4ae53cb10dfe5:evidence:1",
+        "policy_source": "operator_config",
+        "temporal_scope": "scan_observation",
+        "evidence_version": 3,
+        "evaluator_version": "read-bola/1"
+      }
+    }
+  ],
+  "policies": [
+    {
+      "id": "dbc452d425f4ae53cb10dfe5:policy:1",
+      "payload": {
+        "source": "operator_config",
+        "adopted": false,
+        "entries": [
+          {
+            "policy": {
+              "owner": "42",
+              "visibility": "private",
+              "allowed_readers": [
+                "42"
+              ]
+            },
+            "api_key": "notes",
+            "record_id": 9
+          }
+        ],
+        "version": 1
+      }
+    }
+  ]
+}

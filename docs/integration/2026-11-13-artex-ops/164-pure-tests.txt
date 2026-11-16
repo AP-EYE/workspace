@@ -1,0 +1,8 @@
+SCAN_GUARD_DENY reason=approval_required
+SCAN_GUARD_DENY reason=time_budget_exceeded
+SCAN_GUARD_DENY reason=request_budget_exceeded
+SCAN_GUARD_DENY reason=time_budget_exceeded
+----------------------------------------------------------------------
+Ran 92 tests in 17.135s
+
+OK

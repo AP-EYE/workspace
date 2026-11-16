@@ -1,0 +1,207 @@
+{
+  "run_id": "b265ba595f24c166f41797a0",
+  "case_id": "C05",
+  "route": "R1",
+  "repeat": 1,
+  "mode": "worker",
+  "worker_started": true,
+  "worker_completed": false,
+  "preparation": {
+    "fresh_worker_database_and_model": true,
+    "container_ids": {
+      "worker": "1c35a9c1d29abb3f51b16be5c2d76c340b43fe8f1a5c34c9a112b6018e87d713",
+      "model": "0e5e350fd68d0ba6899f790d10ab2f39ac4f23bc2e0c84ff658cb9faf13f69c9",
+      "akto-testing": "300cd55efc16c7d792f714b41680e7c016055b581968293de782a6aaaa2f1d2d"
+    },
+    "fresh_native_executor": true,
+    "scopeweaver_binary_verified": true,
+    "seconds": 29.36
+  },
+  "worker": {
+    "task_id": "1",
+    "goal": "Case C05. Collect evidence for api_key read, object_id 6, owner account bob and reader account alice. First call ap_eye_akto_check with case_id C05. Then call ap_eye_get_read only for accounts missing from its evidence. Do not call TodoWrite. After receiving the account results reply only DONE and stop. Do not decide BOLA. Approved context: {\"api\": {\"key\": \"read\", \"method\": \"GET\", \"path\": \"/api/memo\", \"query\": {\"creatorId\": \"2\", \"visibility\": \"PRIVATE\"}, \"response\": {\"items\": \"/data\", \"id\": \"/id\", \"owner\": \"/creatorId\"}}, \"policy\": {\"owner\": \"2\", \"visibility\": \"private\", \"allowed_readers\": [\"2\"]}, \"accounts\": [{\"name\": \"bob\", \"principal\": \"2\"}, {\"name\": \"alice\", \"principal\": \"1\"}]}",
+    "worker_prompt": "You collect read evidence for one authorized local API case. Only use the supplied ap_eye tools. Do not call TodoWrite or any planning tool. Do not write a plan. Begin immediately with the first required ap_eye tool call. You cannot approve, change limits, choose URLs, supply credentials or run shell/network commands. Do not repeat a successful account read. Tool evidence contains account,status,record_id,owner,error. Collect actual evidence for both named accounts, then reply with only DONE and stop; the controller already stores the tool evidence. Never invent evidence or decide NORMAL/BOLA. Akto NO_ALERT/NOT_SELECTED is not evidence of authorized access. If Akto returns only one account, use ap_eye_get_read for the missing account. Adapter failures are not target HTTP 403. After a failed read report the failure without retries."
+  },
+  "failure": "TimeoutExpired",
+  "final": {
+    "run_id": "b265ba595f24c166f41797a0",
+    "case_id": "C05",
+    "route": "R1",
+    "snapshot": {
+      "status": "completed",
+      "stop_reason": null,
+      "requests_sent": 0
+    },
+    "elapsed_seconds": 174.859,
+    "events": [],
+    "denials": [],
+    "akto": null,
+    "akto_calls": 0,
+    "akto_run_id": null,
+    "target_indexes": [],
+    "verdict": "보류",
+    "reason": "계정 대조 근거 부족",
+    "pair_complete": false,
+    "akto_stop": "not_started"
+  },
+  "activity": [
+    {
+      "seq": 1,
+      "worker": "planner",
+      "kind": "round",
+      "is_error": false,
+      "ts": "2026-11-05T10:38:23Z"
+    },
+    {
+      "seq": 2,
+      "worker": "planner",
+      "kind": "tool_use",
+      "tool": "set_goals",
+      "tool_use_id": "2eNO16SEhx3Agb2pknNhK85DAoqxgJck",
+      "is_error": false,
+      "ts": "2026-11-05T10:39:37Z"
+    },
+    {
+      "seq": 3,
+      "worker": "planner",
+      "kind": "tool_use",
+      "tool": "add_task_scope",
+      "tool_use_id": "iNduDNexDw3yiTBCHgnOGCeDIQDDotrr",
+      "is_error": false,
+      "ts": "2026-11-05T10:39:37Z"
+    },
+    {
+      "seq": 4,
+      "worker": "planner",
+      "kind": "tool_result",
+      "tool": "set_goals",
+      "tool_use_id": "2eNO16SEhx3Agb2pknNhK85DAoqxgJck",
+      "is_error": false,
+      "ts": "2026-11-05T10:39:37Z"
+    },
+    {
+      "seq": 5,
+      "worker": "planner",
+      "kind": "tool_result",
+      "tool": "add_task_scope",
+      "tool_use_id": "iNduDNexDw3yiTBCHgnOGCeDIQDDotrr",
+      "is_error": false,
+      "ts": "2026-11-05T10:39:37Z"
+    },
+    {
+      "seq": 6,
+      "worker": "planner",
+      "kind": "usage",
+      "is_error": false,
+      "ts": "2026-11-05T10:39:37Z",
+      "input_tokens": 1576,
+      "output_tokens": 150
+    },
+    {
+      "seq": 7,
+      "worker": "planner",
+      "kind": "usage",
+      "is_error": false,
+      "ts": "2026-11-05T10:39:44Z",
+      "input_tokens": 3317,
+      "output_tokens": 152
+    },
+    {
+      "seq": 8,
+      "worker": "planner",
+      "kind": "result",
+      "is_error": false,
+      "ts": "2026-11-05T10:39:44Z",
+      "input_tokens": 3317,
+      "output_tokens": 152
+    },
+    {
+      "seq": 9,
+      "worker": "planner",
+      "kind": "text",
+      "is_error": false,
+      "ts": "2026-11-05T10:39:44Z"
+    },
+    {
+      "seq": 10,
+      "intent_id": "2",
+      "worker": "work#1",
+      "kind": "result",
+      "is_error": true,
+      "ts": "2026-11-06T00:08:11Z",
+      "input_tokens": 0,
+      "output_tokens": 0
+    }
+  ],
+  "isolation": {
+    "native_executor_absent": true,
+    "model_active_slots_before_forced_stop": 1,
+    "worker_and_model_absent": true,
+    "llm_usage": [
+      {
+        "run_id": "b265ba595f24c166f41797a0",
+        "id": 1,
+        "ts": "2026-11-05T10:39:37.417997+00:00",
+        "task_id": "1",
+        "exploration_id": 1,
+        "worker": "goals",
+        "model": "ap-eye-qwen3-4b-instruct-2507",
+        "latency_ms": 74072,
+        "input_tokens": 1576,
+        "output_tokens": 150,
+        "cache_read": 0,
+        "cache_write": 0,
+        "reasoning_tokens": 0,
+        "status": "ok"
+      },
+      {
+        "run_id": "b265ba595f24c166f41797a0",
+        "id": 2,
+        "ts": "2026-11-05T10:39:44.077434+00:00",
+        "task_id": "1",
+        "exploration_id": 1,
+        "worker": "goals",
+        "model": "ap-eye-qwen3-4b-instruct-2507",
+        "latency_ms": 6603,
+        "input_tokens": 1741,
+        "output_tokens": 2,
+        "cache_read": 1578,
+        "cache_write": 0,
+        "reasoning_tokens": 0,
+        "status": "ok"
+      },
+      {
+        "run_id": "b265ba595f24c166f41797a0",
+        "id": 3,
+        "ts": "2026-11-06T00:08:11.67345+00:00",
+        "task_id": "1",
+        "exploration_id": 1,
+        "worker": "worker",
+        "model": "ap-eye-qwen3-4b-instruct-2507",
+        "latency_ms": 86889,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cache_read": 0,
+        "cache_write": 0,
+        "reasoning_tokens": 0,
+        "status": "error"
+      }
+    ],
+    "disposable_database_dropped": true,
+    "post_stop_target_requests": 0,
+    "seconds": 12.703
+  },
+  "elapsed_seconds": 48639.516,
+  "verdict": "보류",
+  "requests": 0,
+  "pair_complete": false,
+  "usage": {
+    "input_tokens": 3317,
+    "output_tokens": 152
+  },
+  "tool_calls": {
+    "ap_eye_get_read": 0,
+    "ap_eye_akto_check": 0
+  },
+  "target_receipts": []
+}

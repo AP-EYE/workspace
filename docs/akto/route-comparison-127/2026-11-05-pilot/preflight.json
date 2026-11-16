@@ -1,0 +1,55 @@
+{
+  "included_in_measured_denominator": false,
+  "purpose": "Find local bootstrap/controller failures before freezing the measured schedule",
+  "observations": [
+    {
+      "route": "A",
+      "actual_native_akto": true,
+      "case_id": "C05",
+      "verdict": "보류",
+      "target_requests": 1,
+      "native_stage": "NO_ALERT",
+      "missing": "reader evidence"
+    },
+    {
+      "route": "R0",
+      "actual_worker": true,
+      "case_id": "C05",
+      "verdict": "BOLA",
+      "target_requests": 2,
+      "elapsed_seconds": 394.719,
+      "comparability": "earlier prompt allowed additional planning; not a latency baseline"
+    },
+    {
+      "route": "R1",
+      "attempts": 2,
+      "target_requests": 0,
+      "failure": "Reusing a root-owned read-only controller command path prevented replacement",
+      "resolution_before_freeze": "Use a unique immutable command file per run"
+    },
+    {
+      "route": "R1",
+      "actual_worker": true,
+      "case_id": "C05",
+      "verdict": "BOLA",
+      "target_requests": 2,
+      "elapsed_seconds": 228.625,
+      "comparability": "separate lab before final schedule; excluded"
+    },
+    {
+      "route": "R2",
+      "mode": "executor",
+      "case_id": "C05",
+      "verdict": "BOLA",
+      "target_requests": 2,
+      "elapsed_seconds": 20.625,
+      "comparability": "no LLM; excluded"
+    }
+  ],
+  "bootstrap_adjustments": [
+    "Invoke the pinned Akto dashboard Java entrypoint directly on the read-only root filesystem",
+    "Use an owned disposable volume for expanded dashboard files; 256 MiB tmpfs was insufficient",
+    "Keep model weights in the existing hash-verified cache"
+  ],
+  "raw_debug_retention": "Local ignored src/.runtime/routes-127-debug; credentials/runtime databases are not published"
+}

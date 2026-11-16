@@ -1,0 +1,34 @@
+{
+  "checked_at": "2026-11-06T01:25:16.721477+00:00",
+  "develop_commit": "7705f435198ae1623ddf71a1e69b714371dfa0ff",
+  "feature_commit": "de7fe8a5a604a19969725aa4b4a8a718268eb893",
+  "merged_tree": "5b7f785f4b367212a059523dacfbebbbea8208aa",
+  "merge_conflicts": false,
+  "suites": [
+    "test_evidence",
+    "test_configured_scan",
+    "test_verdict",
+    "test_get_adapter",
+    "test_scopeweaver_isolation",
+    "test_worker_integration",
+    "test_route_comparison",
+    "test_memos_replay"
+  ],
+  "tests": 108,
+  "seconds": 16.735,
+  "exit_code": 0,
+  "not_hosted_ci": true,
+  "live_model_rerun": false,
+  "environment": {
+    "python": "3.13.15",
+    "psycopg": "3.3.7"
+  },
+  "initial_attempt": {
+    "exit_code": 1,
+    "reason": "Default interpreter did not have the existing psycopg dependency. Reused the previously installed project review virtual environment; no measured source changes.",
+    "log": "initial-environment-failure.txt"
+  },
+  "measured_source_matches_committed_lf_content": true,
+  "comparison_rebuilt_from_git_checkout": true,
+  "recorded_evidence_replay_matches": 132
+}

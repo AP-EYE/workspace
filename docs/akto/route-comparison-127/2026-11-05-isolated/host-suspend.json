@@ -1,0 +1,15 @@
+{
+  "observed_at": "2026-11-06T00:11:06.043532+00:00",
+  "evidence_source": "Windows System event log; Microsoft-Windows-Power-Troubleshooter event 1, Kernel-Power events 42 and 507",
+  "sleep_utc": "2026-11-05T10:40:39.413687+00:00",
+  "wake_utc": "2026-11-06T00:07:51.284779+00:00",
+  "sleep_seconds": 48431.871092,
+  "kernel_power_42_reason": "Battery",
+  "kernel_power_507_reason": "Lid",
+  "resource_sample_before": "2026-11-05T10:40:34.881130+00:00",
+  "resource_sample_after": "2026-11-06T00:08:14.547111+00:00",
+  "affected_completed_row": "runs/worker-1-C05-R1.json",
+  "affected_row_failure": "TimeoutExpired",
+  "affected_row_elapsed_seconds": 48639.516,
+  "decision": "Retain all observations. The executor stratum finished before sleep. Replace the entire Worker stratum, including the successful pre-sleep R2 and post-resume R2S, with a freshly declared 12-run Worker block. No latency ranking from the interrupted block."
+}

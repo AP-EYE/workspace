@@ -1,0 +1,82 @@
+{
+  "fixture": "Pinned ARTEX v0.9.0, real Docker + PostgreSQL + local HTTP; synthetic model responses, no inference",
+  "tests": {
+    "lifecycle_and_status": 33,
+    "operations_and_model_regression": 63,
+    "skipped": 0
+  },
+  "runs": [
+    {
+      "scenario": "partial_done",
+      "run_id": "f00581c5beae4091adbe8d33",
+      "task_status": "running",
+      "worker_status": "done",
+      "status": "failed",
+      "stop_reason": "artex_ended_before_required_observations",
+      "requests_sent": 1,
+      "verdict": "보류",
+      "evidence_count": 1,
+      "evidence_digest": "d156f28b8a0199d15a20adfa8a85d50b6cbd811e1152d263c2d12917069502a7",
+      "evidence_ref": "f00581c5beae4091adbe8d33:evidence:1",
+      "policy_records": 1,
+      "judgment_records": 1,
+      "admission_closed_at": "2026-11-13T10:19:43.881373+00:00",
+      "termination_confirmed": true,
+      "approved_seconds": 180,
+      "elapsed_seconds": 30.016,
+      "remaining_owned_resources": {
+        "container": [],
+        "volume": [],
+        "network": []
+      }
+    },
+    {
+      "scenario": "worker_fail",
+      "run_id": "95508726fdc1520965cae834",
+      "task_status": "running",
+      "worker_status": "failed",
+      "status": "failed",
+      "stop_reason": "artex_worker_failed",
+      "requests_sent": 1,
+      "verdict": "보류",
+      "evidence_count": 1,
+      "evidence_digest": "d59cc02167646516d181f91e11d9a58709d2bd0a165713a0a30a5960b70cb462",
+      "evidence_ref": "95508726fdc1520965cae834:evidence:1",
+      "policy_records": 1,
+      "judgment_records": 1,
+      "admission_closed_at": "2026-11-13T10:20:30.825128+00:00",
+      "termination_confirmed": true,
+      "approved_seconds": 180,
+      "elapsed_seconds": 28.358,
+      "remaining_owned_resources": {
+        "container": [],
+        "volume": [],
+        "network": []
+      }
+    },
+    {
+      "scenario": "complete",
+      "run_id": "739bf36f5ca711cba027d53e",
+      "task_status": "running",
+      "worker_status": "done",
+      "status": "completed",
+      "stop_reason": "required_observations_collected",
+      "requests_sent": 2,
+      "verdict": "BOLA",
+      "evidence_count": 2,
+      "evidence_digest": "a3b7147541dce32fc62368285331a912a8faa87a909b2d0e36fd66c35fedb8b4",
+      "evidence_ref": "739bf36f5ca711cba027d53e:evidence:1",
+      "policy_records": 1,
+      "judgment_records": 1,
+      "admission_closed_at": "2026-11-13T10:22:23.604759+00:00",
+      "termination_confirmed": true,
+      "approved_seconds": 180,
+      "elapsed_seconds": 68.14,
+      "remaining_owned_resources": {
+        "container": [],
+        "volume": [],
+        "network": []
+      }
+    }
+  ]
+}

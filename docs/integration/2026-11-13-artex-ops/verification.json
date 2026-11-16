@@ -1,0 +1,162 @@
+{
+  "date": "2026-11-13",
+  "real_worker": true,
+  "real_llm_inference": false,
+  "model": "synthetic OpenAI-compatible fixture",
+  "akto": false,
+  "upstream": {
+    "develop": "3b169e76c1be4eb0068f4a5917097c26360466c1",
+    "155": "012311cc25fce43646f0916e80d721d2ef0e79af",
+    "138": "899d35b16052d9e644c79f084caf22680eeffe62"
+  },
+  "cases": {
+    "complete": {
+      "run_id": "3a75d8bcf0e61362ea60951e",
+      "status": "completed",
+      "requests": 2,
+      "target_receipts": [
+        {
+          "path": "/notes/9",
+          "method": "GET"
+        },
+        {
+          "path": "/notes/9",
+          "method": "GET"
+        }
+      ],
+      "evidence_version": 3,
+      "scopeweaver_health": {
+        "ok": true,
+        "service": "artex",
+        "version": "0.9.0"
+      },
+      "termination_confirmed": true,
+      "remaining_owned_resources": {
+        "container": 0,
+        "volume": 0,
+        "network": 0
+      },
+      "usage": {
+        "active": false,
+        "run_id": "3a75d8bcf0e61362ea60951e",
+        "counting": "upstream_attempts_including_failures; not token accounting",
+        "max_calls": 20,
+        "denied_calls": 0,
+        "input_tokens": null,
+        "limit_denials": 0,
+        "output_tokens": null,
+        "admitted_calls": 5,
+        "accounting_complete": false
+      },
+      "result_sha256": "b3f2ce142a4419078744eee9792da28200d93600eaaeb1c7d68092c5b8c20478"
+    },
+    "cancel": {
+      "run_id": "a91fc9615d4f08afe7f7d32c",
+      "status": "cancelled",
+      "requests": 1,
+      "target_receipts": [
+        {
+          "path": "/notes/9",
+          "method": "GET"
+        }
+      ],
+      "evidence_version": 3,
+      "scopeweaver_health": {
+        "ok": true,
+        "service": "artex",
+        "version": "0.9.0"
+      },
+      "termination_confirmed": true,
+      "remaining_owned_resources": {
+        "container": 0,
+        "volume": 0,
+        "network": 0
+      },
+      "usage": {
+        "active": false,
+        "run_id": "a91fc9615d4f08afe7f7d32c",
+        "counting": "upstream_attempts_including_failures; not token accounting",
+        "max_calls": 20,
+        "denied_calls": 0,
+        "input_tokens": null,
+        "limit_denials": 0,
+        "output_tokens": null,
+        "admitted_calls": 4,
+        "accounting_complete": false
+      },
+      "result_sha256": "2113653330d929681aac515e6842c7568e1949f38a0da7c45de308993f05e5d3"
+    },
+    "deadline": {
+      "run_id": "6e19de035d96cab241ecbde9",
+      "status": "timed_out",
+      "requests": 1,
+      "target_receipts": [
+        {
+          "path": "/notes/9",
+          "method": "GET"
+        }
+      ],
+      "evidence_version": 3,
+      "scopeweaver_health": {
+        "ok": true,
+        "service": "artex",
+        "version": "0.9.0"
+      },
+      "termination_confirmed": true,
+      "remaining_owned_resources": {
+        "container": 0,
+        "volume": 0,
+        "network": 0
+      },
+      "usage": {
+        "active": false,
+        "run_id": "6e19de035d96cab241ecbde9",
+        "counting": "upstream_attempts_including_failures; not token accounting",
+        "max_calls": 20,
+        "denied_calls": 0,
+        "input_tokens": null,
+        "limit_denials": 0,
+        "output_tokens": null,
+        "admitted_calls": 4,
+        "accounting_complete": false
+      },
+      "result_sha256": "0b4a28089c30b1b92c339b3df214cf97a908f5fa6476328f7283e1c80d1023a7"
+    },
+    "recovery": {
+      "run_id": "742603e8de597179392b7c90",
+      "status": "interrupted",
+      "requests": 1,
+      "target_receipts": [
+        {
+          "path": "/notes/9",
+          "method": "GET"
+        }
+      ],
+      "evidence_version": 3,
+      "scopeweaver_health": {
+        "ok": true,
+        "service": "artex",
+        "version": "0.9.0"
+      },
+      "termination_confirmed": true,
+      "remaining_owned_resources": {
+        "container": 0,
+        "volume": 0,
+        "network": 0
+      },
+      "usage": {
+        "active": false,
+        "run_id": "742603e8de597179392b7c90",
+        "counting": "upstream_attempts_including_failures; not token accounting",
+        "max_calls": 20,
+        "denied_calls": 0,
+        "input_tokens": null,
+        "limit_denials": 0,
+        "output_tokens": null,
+        "admitted_calls": 4,
+        "accounting_complete": false
+      },
+      "result_sha256": "ad451bdd91ea26a5069ef8c2b01291392c2dbcf497dec14191242a6d457776f9"
+    }
+  }
+}

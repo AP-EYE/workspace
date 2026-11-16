@@ -7,14 +7,13 @@ from collections.abc import Mapping
 from datetime import datetime, timezone
 from pathlib import Path
 from uuid import uuid4
-from urllib.parse import unquote_plus
 
 from .evidence import (EVIDENCE_VERSION, EXTRACTOR_VERSION, RUNTIME_VERSION, capture_context,
                        evidence_digest, interpret_response_v3, serialize_evidence_v3, valid_timestamp)
 from .guard import ScanBoundary
 from .targets import TargetConfig, load_config
 from .verdict import judge_read
-from .query_evidence import QueryKeys
+from .query_evidence import QueryKeys, observation_redactor
 
 _parse_timestamp = datetime.fromisoformat
 
@@ -28,22 +27,8 @@ def scan_target(config: TargetConfig, *, approved: bool = False,
     if approval_source == "ops" and approved_at is None:
         raise ValueError("Ops approval acceptance time is required")
     query_keys = QueryKeys.from_environment() if query_keys is None else query_keys
-    query_values = {value for api in config.apis for key, value in api.query
-                    if value and key not in api.public_query_keys}
     redact = boundary.redact
-
-    def redact_observation(value):
-        # Query protection applies to observed values, not independently supplied
-        # IDs, origin, mappings or execution references. Never replace '1' in '10'.
-        if value in query_values:
-            return "[REDACTED]"
-        # A selected string can itself contain a URL. Inspect only its query
-        # component (including percent encoding), never its host or path.
-        query = value.partition("?")[2].split("#", 1)[0]
-        decoded_query = unquote_plus(query)
-        if query and any(secret in query or secret in decoded_query for secret in query_values):
-            return "[REDACTED]"
-        return redact(value)
+    redact_observation = observation_redactor(config, redact)
     approved_at = datetime.now(timezone.utc).isoformat() if approved_at is None else approved_at
     run_id = uuid4().hex if run_id is None else run_id
     approval_ref = f"approval:{run_id}" if approval_ref is None else approval_ref

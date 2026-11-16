@@ -38,9 +38,12 @@ class Unix(socketserver.ThreadingUnixStreamServer):
 def start_link(channel: str, *, frontend: bool):
     if channel not in CHANNELS:
         raise ValueError("Unknown fixed channel")
+    return fixed_link(channel, CHANNELS[channel], frontend=frontend, idle_timeout=600 if channel == "model" else 65)
+
+
+def fixed_link(channel: str, port: int, *, frontend: bool, idle_timeout=65):
+    """Trusted lab wiring only; never accept channel/port from model input."""
     path = f"/channels/{channel}/service.sock"
-    port = CHANNELS[channel]
-    idle_timeout = 600 if channel == "model" else 65
 
     class Handler(socketserver.BaseRequestHandler):
         def handle(self):

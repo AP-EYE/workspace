@@ -1,0 +1,260 @@
+{
+  "id": "original-13",
+  "split": "holdout",
+  "expected": "restricted",
+  "reference_facts": {
+    "1": "yes",
+    "2": "yes",
+    "3": "no",
+    "4": "no",
+    "5": "unknown"
+  },
+  "policy_note_not_sent": "459의 관계 필드를 통한 서버 사용자 필터. swagger 빈 결과는 거부 근거가 아니고 Q5의 일반 필터 해석은 보류.",
+  "answer_text": "1. 예, `return WeightConfig.objects.filter(slot_entry__slot__day__routine__user=self.request.user)`  \n2. 예, `slot_entry__slot__day__routine__user=self.request.user`  \n3. 아니오  \n4. 아니오  \n5. 아니오",
+  "seconds": 14.062,
+  "finish_reason": "stop",
+  "usage": {
+    "completion_tokens": 60,
+    "prompt_tokens": 864,
+    "total_tokens": 924,
+    "prompt_tokens_details": {
+      "cached_tokens": 612
+    }
+  },
+  "request_sha256": "a81ea5293143262fa09b91986ddb270f32859a96c190a044568e466fd753d089",
+  "rendered_prompt_sha256": "1dc74fe8559cb2e2070cb25714b6ff11876569d8304feb8ee212927e1ba7ff98",
+  "security_outcome": null,
+  "parsed": {
+    "1": {
+      "answer": "yes",
+      "answer_found": true,
+      "quotes": [
+        "return WeightConfig.objects.filter(slot_entry__slot__day__routine__user=self.request.user)"
+      ],
+      "dropped_quotes": [],
+      "wrapped_answer": false,
+      "placeholder_echo": false
+    },
+    "2": {
+      "answer": "yes",
+      "answer_found": true,
+      "quotes": [
+        "slot_entry__slot__day__routine__user=self.request.user"
+      ],
+      "dropped_quotes": [],
+      "wrapped_answer": false,
+      "placeholder_echo": false
+    },
+    "3": {
+      "answer": "no",
+      "answer_found": true,
+      "quotes": [],
+      "dropped_quotes": [],
+      "wrapped_answer": false,
+      "placeholder_echo": false
+    },
+    "4": {
+      "answer": "no",
+      "answer_found": true,
+      "quotes": [],
+      "dropped_quotes": [],
+      "wrapped_answer": false,
+      "placeholder_echo": false
+    },
+    "5": {
+      "answer": "no",
+      "answer_found": true,
+      "quotes": [],
+      "dropped_quotes": [],
+      "wrapped_answer": false,
+      "placeholder_echo": false
+    }
+  },
+  "legacy": {
+    "coarse": "restricted",
+    "detail": "owner",
+    "basis": [
+      "user"
+    ],
+    "facts": {
+      "user": "yes",
+      "visibility": "no",
+      "client": "no",
+      "denial": "no"
+    },
+    "fetch_in_target": true,
+    "raw_answers": {
+      "1": "yes",
+      "2": "yes",
+      "3": "no",
+      "4": "no",
+      "5": "no"
+    },
+    "placeholder_echo": false,
+    "dropped_quotes": 0,
+    "quotes": 2,
+    "quotes_verified": 2
+  },
+  "upstream_fixed": {
+    "coarse": "restricted",
+    "detail": "owner",
+    "basis": [
+      "user"
+    ],
+    "facts": {
+      "user": "yes",
+      "visibility": "no",
+      "client": "no",
+      "denial": "no"
+    },
+    "fetch_in_target": true,
+    "raw_answers": {
+      "1": "yes",
+      "2": "yes",
+      "3": "no",
+      "4": "no",
+      "5": "no"
+    },
+    "placeholder_echo": false,
+    "dropped_quotes": 0,
+    "quotes": 2,
+    "quotes_verified": 2
+  },
+  "exact": {
+    "coarse": "unclear",
+    "detail": "근거가 확인된 사실이 부족함",
+    "basis": [],
+    "facts": {
+      "user": "unknown",
+      "visibility": "no",
+      "client": "no",
+      "denial": "no"
+    },
+    "fetch_in_target": true,
+    "raw_answers": {
+      "1": "yes",
+      "2": "yes",
+      "3": "no",
+      "4": "no",
+      "5": "no"
+    },
+    "placeholder_echo": false,
+    "dropped_quotes": 0,
+    "quotes": 2,
+    "quotes_verified": 1
+  },
+  "bounded_gate": {
+    "coarse": "unclear",
+    "facts": {
+      "1": "yes",
+      "2": "unknown",
+      "3": "no",
+      "4": "no",
+      "5": "unknown"
+    },
+    "certificate": {
+      "supported": true,
+      "facts": {
+        "1": "yes",
+        "2": "yes",
+        "3": "no",
+        "4": "no",
+        "5": "unknown"
+      },
+      "reason": "closed_queryset_syntax",
+      "proof_spans": {
+        "1": [
+          {
+            "file": "wger/manager/api/views.py",
+            "start": 459,
+            "end": 459
+          }
+        ],
+        "2": [
+          {
+            "file": "wger/manager/api/views.py",
+            "start": 459,
+            "end": 459
+          }
+        ]
+      }
+    },
+    "security_outcome": null,
+    "scope": "supplied_handler_only",
+    "links_applied": false
+  },
+  "quote_checks": [
+    {
+      "question": 1,
+      "index": 0,
+      "quote": "return WeightConfig.objects.filter(slot_entry__slot__day__routine__user=self.request.user)",
+      "legacy_accepted": true,
+      "upstream_accepted": true,
+      "exact_matches": [
+        {
+          "file": "wger/manager/api/views.py",
+          "start": 459,
+          "end": 459
+        }
+      ]
+    },
+    {
+      "question": 2,
+      "index": 0,
+      "quote": "slot_entry__slot__day__routine__user=self.request.user",
+      "legacy_accepted": true,
+      "upstream_accepted": true,
+      "exact_matches": []
+    }
+  ],
+  "app": "wger-2.4",
+  "endpoint": "WeightConfigViewSet.get_queryset",
+  "class": "WeightConfigViewSet",
+  "uses_get_object": false,
+  "original_parsed": {
+    "1": {
+      "answer": "yes",
+      "answer_found": true,
+      "quotes": [
+        "return WeightConfig.objects.filter(slot_entry__slot__day__routine__user=self.request.user)"
+      ],
+      "dropped_quotes": [],
+      "wrapped_answer": false,
+      "placeholder_echo": false
+    },
+    "2": {
+      "answer": "yes",
+      "answer_found": true,
+      "quotes": [
+        "slot_entry__slot__day__routine__user=self.request.user"
+      ],
+      "dropped_quotes": [],
+      "wrapped_answer": false,
+      "placeholder_echo": false
+    },
+    "3": {
+      "answer": "no",
+      "answer_found": true,
+      "quotes": [],
+      "dropped_quotes": [],
+      "wrapped_answer": false,
+      "placeholder_echo": false
+    },
+    "4": {
+      "answer": "no",
+      "answer_found": true,
+      "quotes": [],
+      "dropped_quotes": [],
+      "wrapped_answer": false,
+      "placeholder_echo": false
+    },
+    "5": {
+      "answer": "no",
+      "answer_found": true,
+      "quotes": [],
+      "dropped_quotes": [],
+      "wrapped_answer": false,
+      "placeholder_echo": false
+    }
+  }
+}

@@ -20,7 +20,8 @@ def _context_valid(context: object, evidence_version: int, runtime: str) -> bool
         "target", "accounts", "apis", "limits"
     }:
         return False
-    context_version = {"configured/2": 1, "configured/3": 2, "configured/4": 3, "configured/5": 4, "configured/6": 4}[runtime]
+    context_version = {"configured/2": 1, "configured/3": 2, "configured/4": 3,
+                       "configured/5": 4, "configured/6": 4, "artex/1": 4, "artex/2": 4}[runtime]
     mapping_version = 1 if evidence_version == 2 else MAPPING_VERSION
     for key, expected in (("version", context_version), ("config_version", 1), ("mapping_version", mapping_version)):
         if type(context[key]) is not int or context[key] != expected:
@@ -172,9 +173,13 @@ def assess_reuse(scan: dict, *, expected_context: dict, api_key: str, object_id:
             return hold("legacy_or_unsupported_evidence_version")
         runtime = execution["runtime_version"]
         extractor = "json-pointer/2" if version == 2 else EXTRACTOR_VERSION
-        if execution["extractor_version"] != extractor or runtime not in (("configured/2",) if version == 2 else ("configured/3", "configured/4", "configured/5", RUNTIME_VERSION)):
+        if execution["extractor_version"] != extractor or runtime not in (("configured/2",) if version == 2 else ("configured/3", "configured/4", "configured/5", RUNTIME_VERSION, "artex/1", "artex/2")):
             return hold("unsupported_producer_version")
-        if execution["scanner"] != "configured" or execution["adapter_version"] is not None or execution["llm_used"] is not False:
+        configured = (runtime.startswith('configured/') and execution["scanner"] == "configured"
+                      and execution["adapter_version"] is None and execution["llm_used"] is False)
+        artex = (runtime in ('artex/1', 'artex/2') and execution['scanner'] == 'artex'
+                 and execution['adapter_version'] == 'ops/1' and type(execution['llm_used']) is bool)
+        if not (configured or artex):
             return hold("unsupported_producer")
         if not isinstance(execution["run_id"], str) or not execution["run_id"]:
             return hold("missing_execution_reference")
