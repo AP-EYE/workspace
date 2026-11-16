@@ -86,35 +86,91 @@
 
 ## 4. 출력 형식 (안)
 
-창 하나가 한 행이다. 결측은 null로 두고 `missing`에 이름을 적는다.
+창 하나가 한 행이다.
+
+- **버전과 순서:** `feature_version`과 `feature_order`를 함께 남긴다. ML·SemIf 벡터 입력(`src/ap_eye/analyzers/contract.py`의 `features`, `baseline_windows`, `observed_window`)은 `feature_order` 순서대로 숫자 목록을 만든다. 피처를 더하거나 정의를 바꾸면 버전을 올리고, 버전이 다른 창끼리는 비교하지 않는다(J4EH00N 리뷰).
+- **결측:** 0으로 채우지 않고 `null`로 두고 `missing`에 이름을 적는다. 모르는 값을 0으로 바꾸면 실제 관측값으로 읽힐 수 있다. 판단에 필요한 피처가 결측이면 그 창은 "정상"으로 통과시키지 않고 "입력 부족"으로 남긴다(J4EH00N 리뷰). 숫자만 받는 분석기에 넘기는 방법은 추출 코드에서 정한다.
 
 ```json
 {
-  "api_id": "GET /api/memo/{memoId}",
+  "feature_version": "api-features/0.1-draft",
+  "feature_order": ["request_count", "min_gap_seconds", "distinct_object_count", "denied_ratio",
+                    "not_found_ratio", "response_bytes_max", "response_object_sum"],
+  "api_id": "GET /api/records/{recordId}",
   "actor": "hmac:93d6ba1bc963bf5e",
-  "window_start": "2026-11-16T00:00:00+00:00",
+  "window_start": "2026-10-30T06:00:00+00:00",
   "window_seconds": 300,
-  "features": {"request_count": 12, "distinct_object_count": 11, "not_found_ratio": 0.42,
-               "response_bytes_max": 812, "min_gap_seconds": null},
-  "missing": ["min_gap_seconds"]
+  "features": {"request_count": 4, "min_gap_seconds": 0.0, "distinct_object_count": 4,
+               "denied_ratio": 0.25, "not_found_ratio": 0.25,
+               "response_bytes_max": 349, "response_object_sum": 2},
+  "missing": []
 }
 ```
 
-ML·SemIf가 쓰는 벡터 입력(`src/ap_eye/analyzers/contract.py`의 `features`, `baseline_windows`, `observed_window`)으로 바꿀 때는 위 `features`를 같은 순서의 숫자 목록으로 만든다.
+이 예시는 5절의 실제 시험 로그로 계산한 값이다. `feature_order`는 B 묶음만 보인 예시이고, 전체 순서는 피처 목록이 확정된 뒤 정한다.
 
-## 5. 개인정보 처리 (안)
+## 5. 예시: 로그 → 피처
+
+레포의 게이트웨이 시험 로그(`src/ap_eye/tests/data/gateway_access.jsonl`) 10줄 중, 요청자 `hmac:93d6ba1bc963bf5e`가 `GET /api/records/{recordId}`에 보낸 4건이다. 값은 스크립트로 계산했다.
+
+**① 원본 로그 한 줄** (요청 하나 = JSON 한 줄)
+
+```json
+{"time": "2026-10-30T06:04:26+00:00", "client": "172.29.0.1", "method": "GET",
+ "path": "/api/records/2", "query": "", "status": 200, "duration_ms": 1,
+ "request": {"headers": {"user-agent": "curl/8.12.1", "authorization": "hmac:93d6ba1bc963bf5e"},
+             "body": {"bytes": 0, "logged": "empty"}},
+ "response": {"headers": {"content-type": "application/json", "content-length": "52"},
+              "body": {"bytes": 52, "logged": "full",
+                       "content": {"id": 2, "owner": "bob", "value": "synthetic-only"}}}}
+```
+
+(`request_id`, `host`, `upstream_status`, 일부 헤더는 줄였다.)
+
+**② 같은 요청자·API·5분 창에 들어간 4건** (A 묶음: 요청 하나 단위)
+
+| 시각 | 경로 | 상태 | 응답 크기 | 응답 본문 | 응답 객체 수 |
+|---|---|---|---|---|---|
+| 06:04:26 | `/api/records/2` | 200 | 52 | 남음(JSON) | 1 |
+| 06:04:26 | `/api/records/3` | 403 | 349 | 안 남음(`skipped`) | 결측 |
+| 06:04:26 | `/api/records/4` | 200 | 51 | 남음(JSON) | 1 |
+| 06:04:26 | `/api/records/9` | 404 | 330 | 안 남음(`skipped`) | 결측 |
+
+**③ 5분 창 한 행으로 묶은 결과** (B 묶음): 4절의 JSON
+
+| 피처 | 값 | 계산 |
+|---|---|---|
+| `request_count` | 4 | 4건 |
+| `min_gap_seconds` | 0.0 | 4건이 같은 초에 왔다 |
+| `distinct_object_count` | 4 | 객체 2, 3, 4, 9 |
+| `denied_ratio` | 0.25 | 403 1건 ÷ 4 |
+| `not_found_ratio` | 0.25 | 404 1건 ÷ 4 |
+| `response_bytes_max` | 349 | 403 응답의 크기 |
+| `response_object_sum` | 2 | 본문이 남은 2건만 셈 |
+
+C 묶음(평소 대비)은 정상 기간 값이 없어 계산하지 않았고, D 묶음(IP·UA)은 수집 이벤트에서 버려져 지금은 만들 수 없다.
+
+**예시에서 알게 된 것**
+
+- **게이트웨이 시각이 초 단위다**(`time_iso8601`). 같은 초에 온 요청은 간격이 0초로 나와서 `min_gap_seconds`가 거칠다. 밀리초가 필요하면 게이트웨이 로그 형식을 바꿔야 한다.
+- **`response_bytes_max`가 오류 응답 크기로 정해진다.** 정상 응답은 52·51바이트인데 403 응답이 349바이트라 최댓값이 오류 쪽에서 나온다. 응답 크기 피처를 2xx 응답만으로 계산할지 정해야 한다.
+- 오류 응답은 본문이 JSON이 아니어서 남지 않아(`skipped`) 객체 수가 결측이 된다.
+
+## 6. 개인정보 처리 (안)
 
 - IP·UA 원문은 저장하지 않는다. 요청자(`actor`)와 같은 방식으로 게이트웨이 키(`AP_EYE_LOG_KEY`)의 HMAC 지문으로 바꿔 수집 이벤트에 남기고, 피처는 지문 개수로만 센다.
 - 이를 위해 `collector/gateway.py`의 `to_event`가 IP·UA 지문을 남기도록 고쳐야 한다. 수집 계약(#98) 변경이라 담당자 검토가 필요하다.
 
-## 6. 11/16 중간 점검에서 정할 것
+## 7. 11/16 중간 점검에서 정할 것
 
 1. **학습 데이터와 피처 맞추기(#175).** ATRDF는 요청자 구분이 없고 46분뿐이라 B·C·D(5분 창) 피처를 학습할 수 없다. 우리 게이트웨이 로그로 정상 기간을 모을지, 요청자가 있는 다른 데이터(APISentry, aymane)를 같이 쓸지 정한다.
-2. **결측을 숫자로 바꾸는 방법.** 벡터 입력은 숫자만 받는다. 결측을 0으로 채우고 "결측 여부" 칸을 따로 둘지 정한다.
-3. **IP·UA를 넣을지.** 넣으려면 5절의 수집 이벤트 수정이 먼저다. 누수 위험이 높아 학습 데이터에서는 빼고 운영에서만 쓸지도 정한다.
+2. ~~결측 처리~~ **정해짐(J4EH00N 리뷰):** 0으로 채우지 않고 `null`·`missing`으로 둔다. 판단에 필요한 피처가 결측이면 정상으로 통과시키지 않는다(4절).
+3. **IP·UA를 넣을지.** 넣으려면 6절의 수집 이벤트 수정이 먼저다. 누수 위험이 높아 학습 데이터에서는 빼고 운영에서만 쓸지도 정한다.
 4. **누수 위험이 높은 피처(`response_bytes` 등)를 학습에서 뺄지, 데이터셋별로 다르게 쓸지.**
+5. **응답 크기 피처를 2xx 응답만으로 계산할지.** 5절 예시에서 최댓값이 403 오류 응답으로 정해졌다.
+6. **요청 간격에 밀리초가 필요한지.** 게이트웨이 시각이 초 단위라 같은 초의 요청은 간격 0초가 된다.
 
 ## 한계
 
 - 초안이다. 정상·이상 예시로 값을 직접 검증하는 일과 추출 코드는 아직 하지 않았다.
-- ATRDF 열은 #175 후보 조사표(`ap-eye-175-dataset-candidates_v2.csv`)의 기재 내용을 따랐고, 원본 데이터를 직접 열어 확인하지 않았다. `duration_ms`는 조사표에 없어 미확인으로 두었다.
+- ATRDF 열은 @h34hg0가 #175 조사로 2026-11-15 팀 채널에 공유한 데이터셋 후보 조사표 `ap-eye-175-dataset-candidates_v2.csv`(44개 후보, 레포 미포함)의 1순위 ATRDF dataset_2 행을 따랐다. 원본 데이터는 직접 열어 확인하지 않았다. 조사표가 #175에서 레포에 올라가면 경로로 바꾼다. `duration_ms`는 조사표에 없어 미확인으로 두었다.
