@@ -1,0 +1,36 @@
+{
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "1. 예, `LogItem.objects.get(pk=pk, plan__user=self.request.user).get_nutritional_values()`\n2. 예, `plan__user=self.request.user`\n3. 아니오\n4. 아니오\n5. 아니오"
+      }
+    }
+  ],
+  "created": 1794545076,
+  "model": "qwen2.5-coder:7b",
+  "system_fingerprint": "b12030-a91eab67d",
+  "object": "chat.completion",
+  "usage": {
+    "completion_tokens": 53,
+    "prompt_tokens": 1001,
+    "total_tokens": 1054,
+    "prompt_tokens_details": {
+      "cached_tokens": 619
+    }
+  },
+  "id": "chatcmpl-yvEFmsXw7zOPUqeLgOIH2M2xDbmFT6sV",
+  "timings": {
+    "cache_n": 619,
+    "prompt_n": 382,
+    "prompt_ms": 15820.84,
+    "prompt_per_token_ms": 41.41581151832461,
+    "prompt_per_second": 24.14536775544156,
+    "predicted_n": 53,
+    "predicted_ms": 12032.519,
+    "predicted_per_token_ms": 231.39459615384615,
+    "predicted_per_second": 4.321622097584055
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "observed_at": "2026-11-13T01:21:49.077939+00:00",
+  "observed_pr151_head": "dcf5a9fa133892291800b331bd757825787b1606",
+  "previous_verified_code_commit": "6b32291047e323a493da15022b66dab2e9d61a6a",
+  "comparison_url": "https://github.com/AP-EYE/workspace/compare/6b32291047e323a493da15022b66dab2e9d61a6a...dcf5a9fa133892291800b331bd757825787b1606",
+  "changed_files_since_verified_code": [
+    "docs/research/2026-11-11-policy-draft-public-repo/README.md"
+  ],
+  "latest_draft_policy_matches_verified_bytes": true,
+  "files": {
+    "draft_policy.py": {
+      "api": "repos/AP-EYE/workspace/contents/docs/research/2026-11-11-policy-draft-public-repo/draft_policy.py?ref=dcf5a9fa133892291800b331bd757825787b1606",
+      "url": "https://github.com/AP-EYE/workspace/blob/dcf5a9fa133892291800b331bd757825787b1606/docs/research/2026-11-11-policy-draft-public-repo/draft_policy.py",
+      "sha256": "25bb60634b9ecc426b95cebdd321a57db1bddf757f9a91f560c6aec521cee34c",
+      "bytes": 21099
+    },
+    "README.md": {
+      "api": "repos/AP-EYE/workspace/contents/docs/research/2026-11-11-policy-draft-public-repo/README.md?ref=dcf5a9fa133892291800b331bd757825787b1606",
+      "url": "https://github.com/AP-EYE/workspace/blob/dcf5a9fa133892291800b331bd757825787b1606/docs/research/2026-11-11-policy-draft-public-repo/README.md",
+      "sha256": "63a21c727fc318d341bd28c3476c7a40a194f538daefe616feef846a4dea088d",
+      "bytes": 8206
+    },
+    "round4/README.md": {
+      "api": "repos/AP-EYE/workspace/contents/docs/research/2026-11-11-policy-draft-public-repo/round4/README.md?ref=dcf5a9fa133892291800b331bd757825787b1606",
+      "url": "https://github.com/AP-EYE/workspace/blob/dcf5a9fa133892291800b331bd757825787b1606/docs/research/2026-11-11-policy-draft-public-repo/round4/README.md",
+      "sha256": "7949f3a095d033b29ca97cf97eb8adf4501ebf2c52bc94219d769e48e4b614fc",
+      "bytes": 12122
+    }
+  },
+  "scope_comment": "https://github.com/AP-EYE/workspace/issues/153#issuecomment-6840649877",
+  "scope_note": "README task table only changed after the separately replayed file-line collision fix. Frozen model runs and upstream-replay.json remain unchanged.",
+  "new_model_calls": 0
+}

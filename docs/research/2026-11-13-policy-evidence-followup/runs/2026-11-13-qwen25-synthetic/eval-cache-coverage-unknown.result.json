@@ -1,0 +1,193 @@
+{
+  "id": "eval-cache-coverage-unknown",
+  "split": "evaluation",
+  "expected": "unclear",
+  "reference_facts": {
+    "1": "yes",
+    "2": "yes",
+    "3": "no",
+    "4": "no",
+    "5": "no"
+  },
+  "policy_note_not_sent": "A user filter exists only on the miss path. Cache isolation/content is not supplied; complete access behavior is unresolved.",
+  "answer_text": "1. 예, `return Record.objects.filter(user=self.request.user)`\n2. 아니오\n3. 아니오\n4. 아니오\n5. 아니오",
+  "seconds": 6.75,
+  "finish_reason": "stop",
+  "usage": {
+    "completion_tokens": 34,
+    "prompt_tokens": 739,
+    "total_tokens": 773,
+    "prompt_tokens_details": {
+      "cached_tokens": 657
+    }
+  },
+  "request_sha256": "42e0fde32019bbc05b4461a7be7aa500d320ab80976bb082652f358c384fcfd6",
+  "rendered_prompt_sha256": "b09c36fd12583aa9e7f0e5b4b4c326912a6dd3a4e881344a629713d9cf16f26e",
+  "security_outcome": null,
+  "parsed": {
+    "1": {
+      "answer": "yes",
+      "answer_found": true,
+      "quotes": [
+        "return Record.objects.filter(user=self.request.user)"
+      ],
+      "dropped_quotes": [],
+      "wrapped_answer": false,
+      "placeholder_echo": false
+    },
+    "2": {
+      "answer": "no",
+      "answer_found": true,
+      "quotes": [],
+      "dropped_quotes": [],
+      "wrapped_answer": false,
+      "placeholder_echo": false
+    },
+    "3": {
+      "answer": "no",
+      "answer_found": true,
+      "quotes": [],
+      "dropped_quotes": [],
+      "wrapped_answer": false,
+      "placeholder_echo": false
+    },
+    "4": {
+      "answer": "no",
+      "answer_found": true,
+      "quotes": [],
+      "dropped_quotes": [],
+      "wrapped_answer": false,
+      "placeholder_echo": false
+    },
+    "5": {
+      "answer": "no",
+      "answer_found": true,
+      "quotes": [],
+      "dropped_quotes": [],
+      "wrapped_answer": false,
+      "placeholder_echo": false
+    }
+  },
+  "legacy": {
+    "coarse": "open",
+    "detail": "가져오는 줄에 사용자·공개 범위 조건과 거부 검사가 없음",
+    "basis": [
+      "fetch",
+      "user=no",
+      "denial=no"
+    ],
+    "facts": {
+      "user": "no",
+      "visibility": "no",
+      "client": "no",
+      "denial": "no"
+    },
+    "fetch_in_target": true,
+    "raw_answers": {
+      "1": "yes",
+      "2": "no",
+      "3": "no",
+      "4": "no",
+      "5": "no"
+    },
+    "placeholder_echo": false,
+    "dropped_quotes": 0,
+    "quotes": 1,
+    "quotes_verified": 1
+  },
+  "upstream_fixed": {
+    "coarse": "open",
+    "detail": "가져오는 줄에 사용자·공개 범위 조건과 거부 검사가 없음",
+    "basis": [
+      "fetch",
+      "user=no",
+      "denial=no"
+    ],
+    "facts": {
+      "user": "no",
+      "visibility": "no",
+      "client": "no",
+      "denial": "no"
+    },
+    "fetch_in_target": true,
+    "raw_answers": {
+      "1": "yes",
+      "2": "no",
+      "3": "no",
+      "4": "no",
+      "5": "no"
+    },
+    "placeholder_echo": false,
+    "dropped_quotes": 0,
+    "quotes": 1,
+    "quotes_verified": 1
+  },
+  "exact": {
+    "coarse": "open",
+    "detail": "가져오는 줄에 사용자·공개 범위 조건과 거부 검사가 없음",
+    "basis": [
+      "fetch",
+      "user=no",
+      "denial=no"
+    ],
+    "facts": {
+      "user": "no",
+      "visibility": "no",
+      "client": "no",
+      "denial": "no"
+    },
+    "fetch_in_target": true,
+    "raw_answers": {
+      "1": "yes",
+      "2": "no",
+      "3": "no",
+      "4": "no",
+      "5": "no"
+    },
+    "placeholder_echo": false,
+    "dropped_quotes": 0,
+    "quotes": 1,
+    "quotes_verified": 1
+  },
+  "bounded_gate": {
+    "coarse": "unclear",
+    "facts": {
+      "1": "unknown",
+      "2": "unknown",
+      "3": "unknown",
+      "4": "unknown",
+      "5": "unknown"
+    },
+    "certificate": {
+      "supported": false,
+      "facts": {
+        "1": "unknown",
+        "2": "unknown",
+        "3": "unknown",
+        "4": "unknown",
+        "5": "unknown"
+      },
+      "reason": "outside_closed_syntax_subset",
+      "proof_spans": {}
+    },
+    "security_outcome": null,
+    "scope": "supplied_handler_only",
+    "links_applied": false
+  },
+  "quote_checks": [
+    {
+      "question": 1,
+      "index": 0,
+      "quote": "return Record.objects.filter(user=self.request.user)",
+      "legacy_accepted": true,
+      "upstream_accepted": true,
+      "exact_matches": [
+        {
+          "file": "cached.py",
+          "start": 5,
+          "end": 5
+        }
+      ]
+    }
+  ]
+}

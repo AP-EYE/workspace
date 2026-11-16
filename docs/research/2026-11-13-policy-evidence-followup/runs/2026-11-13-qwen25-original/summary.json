@@ -1,0 +1,1182 @@
+{
+  "kind": "new_local_qwen25_generation",
+  "suite": "original",
+  "model_calls": 15,
+  "finish_reasons": {
+    "stop": 15
+  },
+  "security_outcome": null,
+  "labels": {
+    "legacy": {
+      "n": 15,
+      "correct": 11,
+      "abstain": 0,
+      "coverage": 15,
+      "correct_among_covered": 11,
+      "open_tp": 4,
+      "false_open": 3,
+      "false_restricted": 1,
+      "open_abstain": 0,
+      "open_total": 5,
+      "matrix": {
+        "open": {
+          "open": 4,
+          "restricted": 1,
+          "unclear": 0
+        },
+        "restricted": {
+          "open": 3,
+          "restricted": 7,
+          "unclear": 0
+        }
+      }
+    },
+    "exact": {
+      "n": 15,
+      "correct": 5,
+      "abstain": 8,
+      "coverage": 7,
+      "correct_among_covered": 5,
+      "open_tp": 3,
+      "false_open": 1,
+      "false_restricted": 1,
+      "open_abstain": 1,
+      "open_total": 5,
+      "matrix": {
+        "open": {
+          "open": 3,
+          "restricted": 1,
+          "unclear": 1
+        },
+        "restricted": {
+          "open": 1,
+          "restricted": 2,
+          "unclear": 7
+        }
+      }
+    },
+    "bounded_gate": {
+      "n": 15,
+      "correct": 3,
+      "abstain": 12,
+      "coverage": 3,
+      "correct_among_covered": 3,
+      "open_tp": 2,
+      "false_open": 0,
+      "false_restricted": 0,
+      "open_abstain": 3,
+      "open_total": 5,
+      "matrix": {
+        "open": {
+          "open": 2,
+          "restricted": 0,
+          "unclear": 3
+        },
+        "restricted": {
+          "open": 0,
+          "restricted": 1,
+          "unclear": 9
+        }
+      }
+    },
+    "upstream_fixed": {
+      "n": 15,
+      "correct": 11,
+      "abstain": 0,
+      "coverage": 15,
+      "correct_among_covered": 11,
+      "open_tp": 4,
+      "false_open": 3,
+      "false_restricted": 1,
+      "open_abstain": 0,
+      "open_total": 5,
+      "matrix": {
+        "open": {
+          "open": 4,
+          "restricted": 1,
+          "unclear": 0
+        },
+        "restricted": {
+          "open": 3,
+          "restricted": 7,
+          "unclear": 0
+        }
+      }
+    },
+    "legacy_linked": {
+      "n": 15,
+      "correct": 14,
+      "abstain": 0,
+      "coverage": 15,
+      "correct_among_covered": 14,
+      "open_tp": 4,
+      "false_open": 0,
+      "false_restricted": 1,
+      "open_abstain": 0,
+      "open_total": 5,
+      "matrix": {
+        "open": {
+          "open": 4,
+          "restricted": 1,
+          "unclear": 0
+        },
+        "restricted": {
+          "open": 0,
+          "restricted": 10,
+          "unclear": 0
+        }
+      }
+    },
+    "exact_linked": {
+      "n": 15,
+      "correct": 6,
+      "abstain": 8,
+      "coverage": 7,
+      "correct_among_covered": 6,
+      "open_tp": 3,
+      "false_open": 0,
+      "false_restricted": 1,
+      "open_abstain": 1,
+      "open_total": 5,
+      "matrix": {
+        "open": {
+          "open": 3,
+          "restricted": 1,
+          "unclear": 1
+        },
+        "restricted": {
+          "open": 0,
+          "restricted": 3,
+          "unclear": 7
+        }
+      }
+    },
+    "upstream_fixed_linked": {
+      "n": 15,
+      "correct": 14,
+      "abstain": 0,
+      "coverage": 15,
+      "correct_among_covered": 14,
+      "open_tp": 4,
+      "false_open": 0,
+      "false_restricted": 1,
+      "open_abstain": 0,
+      "open_total": 5,
+      "matrix": {
+        "open": {
+          "open": 4,
+          "restricted": 1,
+          "unclear": 0
+        },
+        "restricted": {
+          "open": 0,
+          "restricted": 10,
+          "unclear": 0
+        }
+      }
+    },
+    "always_restricted": {
+      "n": 15,
+      "correct": 10,
+      "abstain": 0,
+      "coverage": 15,
+      "correct_among_covered": 10,
+      "open_tp": 0,
+      "false_open": 0,
+      "false_restricted": 5,
+      "open_abstain": 0,
+      "open_total": 5,
+      "matrix": {
+        "open": {
+          "open": 0,
+          "restricted": 5,
+          "unclear": 0
+        },
+        "restricted": {
+          "open": 0,
+          "restricted": 10,
+          "unclear": 0
+        }
+      }
+    },
+    "always_unclear": {
+      "n": 15,
+      "correct": 0,
+      "abstain": 15,
+      "coverage": 0,
+      "correct_among_covered": 0,
+      "open_tp": 0,
+      "false_open": 0,
+      "false_restricted": 0,
+      "open_abstain": 5,
+      "open_total": 5,
+      "matrix": {
+        "open": {
+          "open": 0,
+          "restricted": 0,
+          "unclear": 5
+        },
+        "restricted": {
+          "open": 0,
+          "restricted": 0,
+          "unclear": 10
+        }
+      }
+    }
+  },
+  "by_original_set": {
+    "link": {
+      "legacy": {
+        "n": 3,
+        "correct": 3,
+        "abstain": 0,
+        "coverage": 3,
+        "correct_among_covered": 3,
+        "open_tp": 0,
+        "false_open": 0,
+        "false_restricted": 0,
+        "open_abstain": 0,
+        "open_total": 0,
+        "matrix": {
+          "open": {
+            "open": 0,
+            "restricted": 0,
+            "unclear": 0
+          },
+          "restricted": {
+            "open": 0,
+            "restricted": 3,
+            "unclear": 0
+          }
+        }
+      },
+      "exact": {
+        "n": 3,
+        "correct": 1,
+        "abstain": 2,
+        "coverage": 1,
+        "correct_among_covered": 1,
+        "open_tp": 0,
+        "false_open": 0,
+        "false_restricted": 0,
+        "open_abstain": 0,
+        "open_total": 0,
+        "matrix": {
+          "open": {
+            "open": 0,
+            "restricted": 0,
+            "unclear": 0
+          },
+          "restricted": {
+            "open": 0,
+            "restricted": 1,
+            "unclear": 2
+          }
+        }
+      },
+      "bounded_gate": {
+        "n": 3,
+        "correct": 0,
+        "abstain": 3,
+        "coverage": 0,
+        "correct_among_covered": 0,
+        "open_tp": 0,
+        "false_open": 0,
+        "false_restricted": 0,
+        "open_abstain": 0,
+        "open_total": 0,
+        "matrix": {
+          "open": {
+            "open": 0,
+            "restricted": 0,
+            "unclear": 0
+          },
+          "restricted": {
+            "open": 0,
+            "restricted": 0,
+            "unclear": 3
+          }
+        }
+      },
+      "upstream_fixed": {
+        "n": 3,
+        "correct": 3,
+        "abstain": 0,
+        "coverage": 3,
+        "correct_among_covered": 3,
+        "open_tp": 0,
+        "false_open": 0,
+        "false_restricted": 0,
+        "open_abstain": 0,
+        "open_total": 0,
+        "matrix": {
+          "open": {
+            "open": 0,
+            "restricted": 0,
+            "unclear": 0
+          },
+          "restricted": {
+            "open": 0,
+            "restricted": 3,
+            "unclear": 0
+          }
+        }
+      },
+      "legacy_linked": {
+        "n": 3,
+        "correct": 3,
+        "abstain": 0,
+        "coverage": 3,
+        "correct_among_covered": 3,
+        "open_tp": 0,
+        "false_open": 0,
+        "false_restricted": 0,
+        "open_abstain": 0,
+        "open_total": 0,
+        "matrix": {
+          "open": {
+            "open": 0,
+            "restricted": 0,
+            "unclear": 0
+          },
+          "restricted": {
+            "open": 0,
+            "restricted": 3,
+            "unclear": 0
+          }
+        }
+      },
+      "exact_linked": {
+        "n": 3,
+        "correct": 1,
+        "abstain": 2,
+        "coverage": 1,
+        "correct_among_covered": 1,
+        "open_tp": 0,
+        "false_open": 0,
+        "false_restricted": 0,
+        "open_abstain": 0,
+        "open_total": 0,
+        "matrix": {
+          "open": {
+            "open": 0,
+            "restricted": 0,
+            "unclear": 0
+          },
+          "restricted": {
+            "open": 0,
+            "restricted": 1,
+            "unclear": 2
+          }
+        }
+      },
+      "upstream_fixed_linked": {
+        "n": 3,
+        "correct": 3,
+        "abstain": 0,
+        "coverage": 3,
+        "correct_among_covered": 3,
+        "open_tp": 0,
+        "false_open": 0,
+        "false_restricted": 0,
+        "open_abstain": 0,
+        "open_total": 0,
+        "matrix": {
+          "open": {
+            "open": 0,
+            "restricted": 0,
+            "unclear": 0
+          },
+          "restricted": {
+            "open": 0,
+            "restricted": 3,
+            "unclear": 0
+          }
+        }
+      },
+      "always_restricted": {
+        "n": 3,
+        "correct": 3,
+        "abstain": 0,
+        "coverage": 3,
+        "correct_among_covered": 3,
+        "open_tp": 0,
+        "false_open": 0,
+        "false_restricted": 0,
+        "open_abstain": 0,
+        "open_total": 0,
+        "matrix": {
+          "open": {
+            "open": 0,
+            "restricted": 0,
+            "unclear": 0
+          },
+          "restricted": {
+            "open": 0,
+            "restricted": 3,
+            "unclear": 0
+          }
+        }
+      },
+      "always_unclear": {
+        "n": 3,
+        "correct": 0,
+        "abstain": 3,
+        "coverage": 0,
+        "correct_among_covered": 0,
+        "open_tp": 0,
+        "false_open": 0,
+        "false_restricted": 0,
+        "open_abstain": 0,
+        "open_total": 0,
+        "matrix": {
+          "open": {
+            "open": 0,
+            "restricted": 0,
+            "unclear": 0
+          },
+          "restricted": {
+            "open": 0,
+            "restricted": 0,
+            "unclear": 3
+          }
+        }
+      }
+    },
+    "tune": {
+      "legacy": {
+        "n": 6,
+        "correct": 4,
+        "abstain": 0,
+        "coverage": 6,
+        "correct_among_covered": 4,
+        "open_tp": 2,
+        "false_open": 1,
+        "false_restricted": 1,
+        "open_abstain": 0,
+        "open_total": 3,
+        "matrix": {
+          "open": {
+            "open": 2,
+            "restricted": 1,
+            "unclear": 0
+          },
+          "restricted": {
+            "open": 1,
+            "restricted": 2,
+            "unclear": 0
+          }
+        }
+      },
+      "exact": {
+        "n": 6,
+        "correct": 2,
+        "abstain": 3,
+        "coverage": 3,
+        "correct_among_covered": 2,
+        "open_tp": 1,
+        "false_open": 0,
+        "false_restricted": 1,
+        "open_abstain": 1,
+        "open_total": 3,
+        "matrix": {
+          "open": {
+            "open": 1,
+            "restricted": 1,
+            "unclear": 1
+          },
+          "restricted": {
+            "open": 0,
+            "restricted": 1,
+            "unclear": 2
+          }
+        }
+      },
+      "bounded_gate": {
+        "n": 6,
+        "correct": 2,
+        "abstain": 4,
+        "coverage": 2,
+        "correct_among_covered": 2,
+        "open_tp": 1,
+        "false_open": 0,
+        "false_restricted": 0,
+        "open_abstain": 2,
+        "open_total": 3,
+        "matrix": {
+          "open": {
+            "open": 1,
+            "restricted": 0,
+            "unclear": 2
+          },
+          "restricted": {
+            "open": 0,
+            "restricted": 1,
+            "unclear": 2
+          }
+        }
+      },
+      "upstream_fixed": {
+        "n": 6,
+        "correct": 4,
+        "abstain": 0,
+        "coverage": 6,
+        "correct_among_covered": 4,
+        "open_tp": 2,
+        "false_open": 1,
+        "false_restricted": 1,
+        "open_abstain": 0,
+        "open_total": 3,
+        "matrix": {
+          "open": {
+            "open": 2,
+            "restricted": 1,
+            "unclear": 0
+          },
+          "restricted": {
+            "open": 1,
+            "restricted": 2,
+            "unclear": 0
+          }
+        }
+      },
+      "legacy_linked": {
+        "n": 6,
+        "correct": 5,
+        "abstain": 0,
+        "coverage": 6,
+        "correct_among_covered": 5,
+        "open_tp": 2,
+        "false_open": 0,
+        "false_restricted": 1,
+        "open_abstain": 0,
+        "open_total": 3,
+        "matrix": {
+          "open": {
+            "open": 2,
+            "restricted": 1,
+            "unclear": 0
+          },
+          "restricted": {
+            "open": 0,
+            "restricted": 3,
+            "unclear": 0
+          }
+        }
+      },
+      "exact_linked": {
+        "n": 6,
+        "correct": 3,
+        "abstain": 2,
+        "coverage": 4,
+        "correct_among_covered": 3,
+        "open_tp": 1,
+        "false_open": 0,
+        "false_restricted": 1,
+        "open_abstain": 1,
+        "open_total": 3,
+        "matrix": {
+          "open": {
+            "open": 1,
+            "restricted": 1,
+            "unclear": 1
+          },
+          "restricted": {
+            "open": 0,
+            "restricted": 2,
+            "unclear": 1
+          }
+        }
+      },
+      "upstream_fixed_linked": {
+        "n": 6,
+        "correct": 5,
+        "abstain": 0,
+        "coverage": 6,
+        "correct_among_covered": 5,
+        "open_tp": 2,
+        "false_open": 0,
+        "false_restricted": 1,
+        "open_abstain": 0,
+        "open_total": 3,
+        "matrix": {
+          "open": {
+            "open": 2,
+            "restricted": 1,
+            "unclear": 0
+          },
+          "restricted": {
+            "open": 0,
+            "restricted": 3,
+            "unclear": 0
+          }
+        }
+      },
+      "always_restricted": {
+        "n": 6,
+        "correct": 3,
+        "abstain": 0,
+        "coverage": 6,
+        "correct_among_covered": 3,
+        "open_tp": 0,
+        "false_open": 0,
+        "false_restricted": 3,
+        "open_abstain": 0,
+        "open_total": 3,
+        "matrix": {
+          "open": {
+            "open": 0,
+            "restricted": 3,
+            "unclear": 0
+          },
+          "restricted": {
+            "open": 0,
+            "restricted": 3,
+            "unclear": 0
+          }
+        }
+      },
+      "always_unclear": {
+        "n": 6,
+        "correct": 0,
+        "abstain": 6,
+        "coverage": 0,
+        "correct_among_covered": 0,
+        "open_tp": 0,
+        "false_open": 0,
+        "false_restricted": 0,
+        "open_abstain": 3,
+        "open_total": 3,
+        "matrix": {
+          "open": {
+            "open": 0,
+            "restricted": 0,
+            "unclear": 3
+          },
+          "restricted": {
+            "open": 0,
+            "restricted": 0,
+            "unclear": 3
+          }
+        }
+      }
+    },
+    "holdout": {
+      "legacy": {
+        "n": 6,
+        "correct": 4,
+        "abstain": 0,
+        "coverage": 6,
+        "correct_among_covered": 4,
+        "open_tp": 2,
+        "false_open": 2,
+        "false_restricted": 0,
+        "open_abstain": 0,
+        "open_total": 2,
+        "matrix": {
+          "open": {
+            "open": 2,
+            "restricted": 0,
+            "unclear": 0
+          },
+          "restricted": {
+            "open": 2,
+            "restricted": 2,
+            "unclear": 0
+          }
+        }
+      },
+      "exact": {
+        "n": 6,
+        "correct": 2,
+        "abstain": 3,
+        "coverage": 3,
+        "correct_among_covered": 2,
+        "open_tp": 2,
+        "false_open": 1,
+        "false_restricted": 0,
+        "open_abstain": 0,
+        "open_total": 2,
+        "matrix": {
+          "open": {
+            "open": 2,
+            "restricted": 0,
+            "unclear": 0
+          },
+          "restricted": {
+            "open": 1,
+            "restricted": 0,
+            "unclear": 3
+          }
+        }
+      },
+      "bounded_gate": {
+        "n": 6,
+        "correct": 1,
+        "abstain": 5,
+        "coverage": 1,
+        "correct_among_covered": 1,
+        "open_tp": 1,
+        "false_open": 0,
+        "false_restricted": 0,
+        "open_abstain": 1,
+        "open_total": 2,
+        "matrix": {
+          "open": {
+            "open": 1,
+            "restricted": 0,
+            "unclear": 1
+          },
+          "restricted": {
+            "open": 0,
+            "restricted": 0,
+            "unclear": 4
+          }
+        }
+      },
+      "upstream_fixed": {
+        "n": 6,
+        "correct": 4,
+        "abstain": 0,
+        "coverage": 6,
+        "correct_among_covered": 4,
+        "open_tp": 2,
+        "false_open": 2,
+        "false_restricted": 0,
+        "open_abstain": 0,
+        "open_total": 2,
+        "matrix": {
+          "open": {
+            "open": 2,
+            "restricted": 0,
+            "unclear": 0
+          },
+          "restricted": {
+            "open": 2,
+            "restricted": 2,
+            "unclear": 0
+          }
+        }
+      },
+      "legacy_linked": {
+        "n": 6,
+        "correct": 6,
+        "abstain": 0,
+        "coverage": 6,
+        "correct_among_covered": 6,
+        "open_tp": 2,
+        "false_open": 0,
+        "false_restricted": 0,
+        "open_abstain": 0,
+        "open_total": 2,
+        "matrix": {
+          "open": {
+            "open": 2,
+            "restricted": 0,
+            "unclear": 0
+          },
+          "restricted": {
+            "open": 0,
+            "restricted": 4,
+            "unclear": 0
+          }
+        }
+      },
+      "exact_linked": {
+        "n": 6,
+        "correct": 2,
+        "abstain": 4,
+        "coverage": 2,
+        "correct_among_covered": 2,
+        "open_tp": 2,
+        "false_open": 0,
+        "false_restricted": 0,
+        "open_abstain": 0,
+        "open_total": 2,
+        "matrix": {
+          "open": {
+            "open": 2,
+            "restricted": 0,
+            "unclear": 0
+          },
+          "restricted": {
+            "open": 0,
+            "restricted": 0,
+            "unclear": 4
+          }
+        }
+      },
+      "upstream_fixed_linked": {
+        "n": 6,
+        "correct": 6,
+        "abstain": 0,
+        "coverage": 6,
+        "correct_among_covered": 6,
+        "open_tp": 2,
+        "false_open": 0,
+        "false_restricted": 0,
+        "open_abstain": 0,
+        "open_total": 2,
+        "matrix": {
+          "open": {
+            "open": 2,
+            "restricted": 0,
+            "unclear": 0
+          },
+          "restricted": {
+            "open": 0,
+            "restricted": 4,
+            "unclear": 0
+          }
+        }
+      },
+      "always_restricted": {
+        "n": 6,
+        "correct": 4,
+        "abstain": 0,
+        "coverage": 6,
+        "correct_among_covered": 4,
+        "open_tp": 0,
+        "false_open": 0,
+        "false_restricted": 2,
+        "open_abstain": 0,
+        "open_total": 2,
+        "matrix": {
+          "open": {
+            "open": 0,
+            "restricted": 2,
+            "unclear": 0
+          },
+          "restricted": {
+            "open": 0,
+            "restricted": 4,
+            "unclear": 0
+          }
+        }
+      },
+      "always_unclear": {
+        "n": 6,
+        "correct": 0,
+        "abstain": 6,
+        "coverage": 0,
+        "correct_among_covered": 0,
+        "open_tp": 0,
+        "false_open": 0,
+        "false_restricted": 0,
+        "open_abstain": 2,
+        "open_total": 2,
+        "matrix": {
+          "open": {
+            "open": 0,
+            "restricted": 0,
+            "unclear": 2
+          },
+          "restricted": {
+            "open": 0,
+            "restricted": 0,
+            "unclear": 4
+          }
+        }
+      }
+    }
+  },
+  "facts_raw": {
+    "total": {
+      "assessable": 69,
+      "correct": 65,
+      "wrong": 4,
+      "abstain": 0,
+      "reference_unknown": 6,
+      "unassessable_decisive_answers": 6
+    },
+    "by_question": {
+      "1": {
+        "assessable": 15,
+        "correct": 15,
+        "wrong": 0,
+        "abstain": 0,
+        "reference_unknown": 0,
+        "unassessable_decisive_answers": 0
+      },
+      "2": {
+        "assessable": 14,
+        "correct": 12,
+        "wrong": 2,
+        "abstain": 0,
+        "reference_unknown": 1,
+        "unassessable_decisive_answers": 1
+      },
+      "3": {
+        "assessable": 15,
+        "correct": 14,
+        "wrong": 1,
+        "abstain": 0,
+        "reference_unknown": 0,
+        "unassessable_decisive_answers": 0
+      },
+      "4": {
+        "assessable": 15,
+        "correct": 14,
+        "wrong": 1,
+        "abstain": 0,
+        "reference_unknown": 0,
+        "unassessable_decisive_answers": 0
+      },
+      "5": {
+        "assessable": 10,
+        "correct": 10,
+        "wrong": 0,
+        "abstain": 0,
+        "reference_unknown": 5,
+        "unassessable_decisive_answers": 5
+      }
+    }
+  },
+  "facts_bounded": {
+    "total": {
+      "assessable": 69,
+      "correct": 23,
+      "wrong": 0,
+      "abstain": 46,
+      "reference_unknown": 6,
+      "unassessable_decisive_answers": 0
+    },
+    "by_question": {
+      "1": {
+        "assessable": 15,
+        "correct": 6,
+        "wrong": 0,
+        "abstain": 9,
+        "reference_unknown": 0,
+        "unassessable_decisive_answers": 0
+      },
+      "2": {
+        "assessable": 14,
+        "correct": 3,
+        "wrong": 0,
+        "abstain": 11,
+        "reference_unknown": 1,
+        "unassessable_decisive_answers": 0
+      },
+      "3": {
+        "assessable": 15,
+        "correct": 6,
+        "wrong": 0,
+        "abstain": 9,
+        "reference_unknown": 0,
+        "unassessable_decisive_answers": 0
+      },
+      "4": {
+        "assessable": 15,
+        "correct": 6,
+        "wrong": 0,
+        "abstain": 9,
+        "reference_unknown": 0,
+        "unassessable_decisive_answers": 0
+      },
+      "5": {
+        "assessable": 10,
+        "correct": 2,
+        "wrong": 0,
+        "abstain": 8,
+        "reference_unknown": 5,
+        "unassessable_decisive_answers": 0
+      }
+    }
+  },
+  "facts_explicit_denial_sensitivity": {
+    "total": {
+      "assessable": 74,
+      "correct": 70,
+      "wrong": 4,
+      "abstain": 0,
+      "reference_unknown": 1,
+      "unassessable_decisive_answers": 1
+    },
+    "by_question": {
+      "1": {
+        "assessable": 15,
+        "correct": 15,
+        "wrong": 0,
+        "abstain": 0,
+        "reference_unknown": 0,
+        "unassessable_decisive_answers": 0
+      },
+      "2": {
+        "assessable": 14,
+        "correct": 12,
+        "wrong": 2,
+        "abstain": 0,
+        "reference_unknown": 1,
+        "unassessable_decisive_answers": 1
+      },
+      "3": {
+        "assessable": 15,
+        "correct": 14,
+        "wrong": 1,
+        "abstain": 0,
+        "reference_unknown": 0,
+        "unassessable_decisive_answers": 0
+      },
+      "4": {
+        "assessable": 15,
+        "correct": 14,
+        "wrong": 1,
+        "abstain": 0,
+        "reference_unknown": 0,
+        "unassessable_decisive_answers": 0
+      },
+      "5": {
+        "assessable": 15,
+        "correct": 15,
+        "wrong": 0,
+        "abstain": 0,
+        "reference_unknown": 0,
+        "unassessable_decisive_answers": 0
+      }
+    }
+  },
+  "quotes": {
+    "total": 34,
+    "legacy_accepted": 27,
+    "upstream_accepted": 27,
+    "exact_accepted": 16
+  },
+  "original_response_comparison": [
+    {
+      "case": "wger-2.5/NutritionPlanViewSet.get_queryset",
+      "old_raw": "restricted",
+      "new_raw": "restricted",
+      "old_linked": "restricted",
+      "new_linked": "restricted",
+      "changed_facts": [],
+      "identical_answer": false
+    },
+    {
+      "case": "wger-2.5/MealViewSet.get_queryset",
+      "old_raw": "restricted",
+      "new_raw": "restricted",
+      "old_linked": "restricted",
+      "new_linked": "restricted",
+      "changed_facts": [],
+      "identical_answer": false
+    },
+    {
+      "case": "wger-2.4/RoutineViewSet.get_queryset",
+      "old_raw": "restricted",
+      "new_raw": "restricted",
+      "old_linked": "restricted",
+      "new_linked": "restricted",
+      "changed_facts": [],
+      "identical_answer": true
+    },
+    {
+      "case": "wger-2.4/NutritionPlanViewSet.nutritional_values",
+      "old_raw": "open",
+      "new_raw": "open",
+      "old_linked": "open",
+      "new_linked": "open",
+      "changed_facts": [],
+      "identical_answer": true
+    },
+    {
+      "case": "wger-2.5/NutritionPlanViewSet.nutritional_values",
+      "old_raw": "open",
+      "new_raw": "open",
+      "old_linked": "restricted",
+      "new_linked": "restricted",
+      "changed_facts": [],
+      "identical_answer": false
+    },
+    {
+      "case": "wger-2.4/RepetitionsConfigViewSet.get_queryset",
+      "old_raw": "open",
+      "new_raw": "open",
+      "old_linked": "open",
+      "new_linked": "open",
+      "changed_facts": [],
+      "identical_answer": false
+    },
+    {
+      "case": "wger-2.5/RepetitionsConfigViewSet.get_queryset",
+      "old_raw": "restricted",
+      "new_raw": "restricted",
+      "old_linked": "restricted",
+      "new_linked": "restricted",
+      "changed_facts": [],
+      "identical_answer": true
+    },
+    {
+      "case": "memos-0.9.0/GET /memo",
+      "old_raw": "restricted",
+      "new_raw": "restricted",
+      "old_linked": "restricted",
+      "new_linked": "restricted",
+      "changed_facts": [],
+      "identical_answer": true
+    },
+    {
+      "case": "memos-0.9.0/GET /memo/:memoId",
+      "old_raw": "restricted",
+      "new_raw": "restricted",
+      "old_linked": "restricted",
+      "new_linked": "restricted",
+      "changed_facts": [],
+      "identical_answer": false
+    },
+    {
+      "case": "wger-2.4/MealViewSet.nutritional_values",
+      "old_raw": "open",
+      "new_raw": "open",
+      "old_linked": "open",
+      "new_linked": "open",
+      "changed_facts": [],
+      "identical_answer": true
+    },
+    {
+      "case": "wger-2.4/LogItemViewSet.nutritional_values",
+      "old_raw": "restricted",
+      "new_raw": "restricted",
+      "old_linked": "restricted",
+      "new_linked": "restricted",
+      "changed_facts": [],
+      "identical_answer": true
+    },
+    {
+      "case": "wger-2.5/MealViewSet.nutritional_values",
+      "old_raw": "open",
+      "new_raw": "open",
+      "old_linked": "restricted",
+      "new_linked": "restricted",
+      "changed_facts": [],
+      "identical_answer": true
+    },
+    {
+      "case": "wger-2.4/WeightConfigViewSet.get_queryset",
+      "old_raw": "restricted",
+      "new_raw": "restricted",
+      "old_linked": "restricted",
+      "new_linked": "restricted",
+      "changed_facts": [],
+      "identical_answer": true
+    },
+    {
+      "case": "wger-2.4/MaxRepetitionsConfigViewSet.get_queryset",
+      "old_raw": "open",
+      "new_raw": "open",
+      "old_linked": "open",
+      "new_linked": "open",
+      "changed_facts": [],
+      "identical_answer": true
+    },
+    {
+      "case": "wger-2.4/RoutineViewSet.structure",
+      "old_raw": "open",
+      "new_raw": "open",
+      "old_linked": "restricted",
+      "new_linked": "restricted",
+      "changed_facts": [],
+      "identical_answer": true
+    }
+  ]
+}

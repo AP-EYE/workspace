@@ -1,0 +1,28 @@
+test_cache_early_return_and_helper_are_not_covered (test_verifier.VerifierTests.test_cache_early_return_and_helper_are_not_covered) ... ok
+test_client_supplied_user_cannot_get_a_scope_certificate (test_verifier.VerifierTests.test_client_supplied_user_cannot_get_a_scope_certificate) ... ok
+test_decorator_or_default_argument_can_change_behavior (test_verifier.VerifierTests.test_decorator_or_default_argument_can_change_behavior) ... ok
+test_ellipsis_does_not_reconstruct_source (test_verifier.VerifierTests.test_ellipsis_does_not_reconstruct_source) ... ok
+test_file_line_collision_and_order (test_verifier.VerifierTests.test_file_line_collision_and_order) ... ok
+test_full_multiline_statement_and_indentation (test_verifier.VerifierTests.test_full_multiline_statement_and_indentation) ... ok
+test_gaps_and_other_files_cannot_complete_a_quote (test_verifier.VerifierTests.test_gaps_and_other_files_cannot_complete_a_quote) ... ok
+test_missing_answer_abstains (test_verifier.VerifierTests.test_missing_answer_abstains) ... ok
+test_negative_answers_need_supported_complete_scope (test_verifier.VerifierTests.test_negative_answers_need_supported_complete_scope) ... ok
+test_normal_public_filter_is_visibility_not_owner (test_verifier.VerifierTests.test_normal_public_filter_is_visibility_not_owner) ... ok
+test_operator_inversion (test_verifier.VerifierTests.test_operator_inversion) ... ok
+test_real_denial_and_server_error_are_not_auto_classified (test_verifier.VerifierTests.test_real_denial_and_server_error_are_not_auto_classified) ... ok
+test_shared_or_policy_is_explicitly_out_of_scope (test_verifier.VerifierTests.test_shared_or_policy_is_explicitly_out_of_scope) ... ok
+test_shared_public_and_user_conditions_are_distinct (test_verifier.VerifierTests.test_shared_public_and_user_conditions_are_distinct) ... ok
+test_short_substring (test_verifier.VerifierTests.test_short_substring) ... ok
+test_string_whitespace_is_not_normalized (test_verifier.VerifierTests.test_string_whitespace_is_not_normalized) ... ok
+test_supported_open_positive_control_is_not_bola (test_verifier.VerifierTests.test_supported_open_positive_control_is_not_bola) ... ok
+test_supported_owner_filter_positive_control (test_verifier.VerifierTests.test_supported_owner_filter_positive_control) ... ok
+test_swagger_empty_result_is_not_permission_denial (test_verifier.VerifierTests.test_swagger_empty_result_is_not_permission_denial) ... ok
+test_target_scope_excludes_context (test_verifier.VerifierTests.test_target_scope_excludes_context) ... ok
+test_unknown_visibility_is_not_open (test_verifier.VerifierTests.test_unknown_visibility_is_not_open) ... ok
+test_unrelated_real_lookup_is_not_user_check (test_verifier.VerifierTests.test_unrelated_real_lookup_is_not_user_check) ... ok
+test_wrong_line_cannot_shift_across_blank (test_verifier.VerifierTests.test_wrong_line_cannot_shift_across_blank) ... ok
+
+----------------------------------------------------------------------
+Ran 23 tests in 0.002s
+
+OK
