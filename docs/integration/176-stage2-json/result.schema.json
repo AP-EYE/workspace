@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "ap-eye.stage2-result/2",
+  "title": "ap-eye.stage2-result/3",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -17,7 +17,7 @@
   ],
   "properties": {
     "schema_version": {
-      "const": "ap-eye.stage2-result/2"
+      "const": "ap-eye.stage2-result/3"
     },
     "analysis_id": {
       "anyOf": [
@@ -91,7 +91,7 @@
   "$defs": {
     "analysis": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "title": "ap-eye.stage2-analysis/2",
+      "title": "ap-eye.stage2-analysis/3",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -105,7 +105,7 @@
       ],
       "properties": {
         "schema_version": {
-          "const": "ap-eye.stage2-analysis/2"
+          "const": "ap-eye.stage2-analysis/3"
         },
         "decision": {
           "type": "string",
@@ -116,12 +116,16 @@
           ]
         },
         "confidence": {
-          "type": [
-            "number",
-            "null"
-          ],
-          "minimum": 0,
-          "maximum": 1
+          "type": "number",
+          "anyOf": [
+            {
+              "minimum": 0,
+              "maximum": 1
+            },
+            {
+              "const": 2
+            }
+          ]
         },
         "reason": {
           "type": "string",

@@ -8,7 +8,7 @@ import unittest
 
 from ap_eye.model import analyze_anomaly, separate_fields
 from ap_eye.model.contract import (
-    ERROR_CODES, STAGE2_DECISIONS, STAGE2_ERROR_CODES, STAGE2_MAX_RESPONSE_BYTES,
+    ERROR_CODES, STAGE2_CONFIDENCE_UNKNOWN, STAGE2_DECISIONS, STAGE2_ERROR_CODES, STAGE2_MAX_RESPONSE_BYTES,
     STAGE2_RESULT_VERSION, STAGE2_SCHEMA_VERSION, Stage2ContractError,
     make_stage2_result, parse_stage2_analysis, stage2_analysis_schema, stage2_result_schema,
     validate_stage2_analysis,
@@ -28,7 +28,7 @@ def analysis(decision="보류"):
     value = {
         "schema_version": STAGE2_SCHEMA_VERSION,
         "decision": decision,
-        "confidence": None,
+        "confidence": STAGE2_CONFIDENCE_UNKNOWN,
         "reason": "이상 징후는 있지만 권한 위반을 판단할 근거가 부족해 보류한다.",
         "basis": {kind: {"state": "unknown", "refs": []}
                   for kind in ("identity", "object", "authorization", "access")},
@@ -197,7 +197,7 @@ class AnalysisContractTests(unittest.TestCase):
         self.assertInvalid(value, "$.basis")
 
     def test_confidence_accepts_unknown_and_unit_interval_without_coercion(self):
-        for confidence in (None, 0, 1, 0.72):
+        for confidence in (0, 1, 0.72, 2, 2.0):
             value = analysis()
             value["confidence"] = confidence
             result = validate(value)
@@ -205,12 +205,21 @@ class AnalysisContractTests(unittest.TestCase):
             self.assertIs(type(result["confidence"]), type(confidence))
 
     def test_confidence_rejects_boolean_nonfinite_out_of_range_and_wrong_types(self):
-        for bad in (True, False, -0.1, 1.1, float("nan"), float("inf"), -float("inf"),
-                    "0.7", "70%", [], {}, 10**1000):
+        for bad in (None, True, False, -0.1, 1.1, 1.9999, 2.0001, 3,
+                    float("nan"), float("inf"), -float("inf"),
+                    "0.7", "70%", "2", "null", "unknown", [], {}, 10**1000):
             with self.subTest(value_type=type(bad).__name__):
                 value = analysis()
                 value["confidence"] = bad
                 self.assertInvalid(value, "$.confidence")
+
+    def test_unknown_confidence_preserves_decision_and_does_not_replace_evidence(self):
+        for decision in STAGE2_DECISIONS:
+            result = validate(analysis(decision))
+            self.assertEqual((result["decision"], result["confidence"]), (decision, 2))
+        value = analysis("BOLA")
+        value["basis"]["authorization"] = {"state": "unknown", "refs": []}
+        self.assertInvalid(value, "$.decision")
 
     def test_all_fields_are_required_even_when_empty_or_null(self):
         for key in analysis():
@@ -238,10 +247,11 @@ class AnalysisContractTests(unittest.TestCase):
         value["context"]["policy_verified"] = True
         self.assertInvalid(value, "$.context")
 
-    def test_v1_version_and_traffic_decisions_are_rejected(self):
-        value = analysis()
-        value["schema_version"] = "ap-eye.stage2-analysis/1"
-        self.assertInvalid(value, "$.schema_version")
+    def test_old_versions_and_traffic_decisions_are_rejected(self):
+        for version in ("ap-eye.stage2-analysis/1", "ap-eye.stage2-analysis/2"):
+            value = analysis()
+            value["schema_version"] = version
+            self.assertInvalid(value, "$.schema_version")
         for verdict in ("normal", "suspect", "insufficient", "bola", None, True, [], {}):
             value = analysis()
             value["decision"] = verdict
@@ -371,7 +381,7 @@ class JsonParsingTests(unittest.TestCase):
 
     def test_non_json_numbers_and_numeric_overflow_are_rejected(self):
         for token in ("NaN", "Infinity", "-Infinity", "1e309", "9" * 5000):
-            text = json.dumps(analysis()).replace('"confidence": null', '"confidence": ' + token)
+            text = json.dumps(analysis()).replace('"confidence": 2', '"confidence": ' + token)
             with self.assertRaises(Stage2ContractError):
                 self.parse(text)
 
@@ -393,9 +403,19 @@ class JsonParsingTests(unittest.TestCase):
         with self.assertRaises(Stage2ContractError) as caught:
             self.parse("\ud800")
         self.assertEqual(caught.exception.code, "invalid_stage2_json")
-        escaped = json.dumps(analysis()).replace('"confidence": null', '"confidence": "\\ud800"')
+        escaped = json.dumps(analysis()).replace('"confidence": 2', '"confidence": "\\ud800"')
         with self.assertRaises(Stage2ContractError):
             self.parse(escaped)
+
+    def test_json_null_and_string_confidences_are_not_coerced_to_numeric_sentinel(self):
+        valid = json.dumps(analysis())
+        self.assertEqual(self.parse(valid)["confidence"], 2)
+        for token in ("null", '"null"', '"unknown"', '"2"', "true"):
+            raw = valid.replace('"confidence": 2', '"confidence": ' + token)
+            with self.subTest(token=token), self.assertRaises(Stage2ContractError) as caught:
+                self.parse(raw)
+            self.assertEqual((caught.exception.code, caught.exception.path),
+                             ("invalid_stage2_analysis", "$.confidence"))
 
 
 class ResultAndCompatibilityTests(unittest.TestCase):
@@ -481,7 +501,7 @@ class ResultAndCompatibilityTests(unittest.TestCase):
         self.assertEqual(value["decision"], "보류")
         result = make_stage2_result("ok", analysis_id="eval-176-example", analysis=value,
                                     evidence_catalog=EVIDENCE_CATALOG, transfer_policy="summary")
-        self.assertIsNone(result["analysis"]["confidence"])
+        self.assertEqual(result["analysis"]["confidence"], 2)
 
     def test_portable_schema_matches_the_versioned_code_contract(self):
         root = Path(__file__).resolve().parents[3]

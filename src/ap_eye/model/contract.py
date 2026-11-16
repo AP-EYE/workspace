@@ -16,7 +16,7 @@ The legacy explanation path below enforces two rules:
    (``ap_eye/verdict/read_bola.py``) from request evidence, and callers keep the two in separate
    fields (see ``separate_fields``).
 
-The opt-in #176 v2 contract at the end of this module accepts an LLM's read-BOLA
+The opt-in #176 contract at the end of this module accepts an LLM's read-BOLA
 decision (정상 / 보류 / BOLA), with cited identity, object, authorization and
 access findings. It does not change the legacy prompt or run a model itself.
 """
@@ -265,10 +265,12 @@ def separate_fields(anomaly: dict | None, model_result: dict | None, verdict: di
     return {"anomaly": anomaly, "ai_explanation": model_result, "verdict": verdict}
 
 
-# #176: v2 is the LLM's read-BOLA decision, not the independent evaluation label.
-# Published v1 traffic opinions are not implicitly converted into v2 decisions.
-STAGE2_SCHEMA_VERSION = "ap-eye.stage2-analysis/2"
-STAGE2_RESULT_VERSION = "ap-eye.stage2-result/2"
+# #176: the LLM's read-BOLA decision, not the independent evaluation label.
+# Published v1 traffic opinions are not implicitly converted into read-BOLA decisions.
+# v3 uses an out-of-range numeric sentinel for unknown confidence, never null/text.
+STAGE2_SCHEMA_VERSION = "ap-eye.stage2-analysis/3"
+STAGE2_RESULT_VERSION = "ap-eye.stage2-result/3"
+STAGE2_CONFIDENCE_UNKNOWN = 2
 STAGE2_DECISIONS = ("정상", "보류", "BOLA")
 STAGE2_BASIS_STATES = {
     "identity": ("confirmed", "unknown", "conflicting"),
@@ -306,6 +308,7 @@ def stage2_analysis_schema() -> dict:
     limit are checked in Python beyond this structural schema. Both enforce
     that unresolved findings cannot support 정상 or BOLA.
     Model confidence is self-reported, not a calibrated correctness probability.
+    Its numeric sentinel 2 means unknown and must not be treated as 200%.
     """
     text = {"type": "string", "minLength": 1, "maxLength": 2000, "pattern": r"\S"}
     ref = {"type": "string", "minLength": 1, "maxLength": 128, "pattern": _STAGE2_REF_PATTERN}
@@ -348,7 +351,9 @@ def stage2_analysis_schema() -> dict:
         "properties": {
             "schema_version": {"const": STAGE2_SCHEMA_VERSION},
             "decision": {"type": "string", "enum": list(STAGE2_DECISIONS)},
-            "confidence": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
+            "confidence": {"type": "number", "anyOf": [
+                {"minimum": 0, "maximum": 1}, {"const": STAGE2_CONFIDENCE_UNKNOWN},
+            ]},
             "reason": deepcopy(text),
             "basis": {"type": "object", "additionalProperties": False,
                       "required": list(STAGE2_BASIS_STATES), "properties": basis},
@@ -482,8 +487,9 @@ def validate_stage2_analysis(value: Any, *, evidence_catalog: Any, context_refs:
     _stage2_text(value["reason"], "$.reason")
     confidence = value["confidence"]
     # Compare before isfinite: huge Python ints must fail without float overflow.
-    if confidence is not None and (type(confidence) not in (int, float)
-                                   or not 0 <= confidence <= 1 or not isfinite(confidence)):
+    if (type(confidence) not in (int, float)
+            or not (0 <= confidence <= 1 or confidence == STAGE2_CONFIDENCE_UNKNOWN)
+            or not isfinite(confidence)):
         raise Stage2ContractError("invalid_stage2_analysis", "$.confidence")
     evidence = value["evidence"]
     _stage2_list(evidence, "$.evidence")
@@ -578,7 +584,7 @@ def make_stage2_result(status: str, *, analysis_id: str | int | None = None,
                        model: str | None = None, model_version: str | None = None,
                        transfer_policy: str | None = None,
                        evidence_catalog: Any = None, context_refs: Any = ()) -> dict:
-    """Build the host-owned v2 storage/API envelope; opt-in, not a legacy replacement.
+    """Build the host-owned v3 storage/API envelope; opt-in, not a legacy replacement.
 
     The caller owns ID, status, model identity, transfer scope and time. A model
     returns only the analysis body. Failure/skip results carry analysis=None.
