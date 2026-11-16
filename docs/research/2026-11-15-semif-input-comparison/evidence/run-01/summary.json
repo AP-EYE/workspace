@@ -1,0 +1,135 @@
+{
+  "scope": "synthetic exploratory ablation, no accuracy or deployment claims",
+  "threshold": 0.05,
+  "threshold_status": "unvalidated production placeholder, not tuned here",
+  "groups": {
+    "raw:legacy-bola": {
+      "rows": 8,
+      "errors": 0,
+      "authored_target_disagreements": [
+        "usual-volume",
+        "other-private-object",
+        "unseen-object-context-missing"
+      ],
+      "not_forwarded_despite_review_target": [
+        "other-private-object"
+      ],
+      "seconds": [
+        6.7881994000053965,
+        4.863125600008061,
+        5.371209600009024,
+        5.340101299996604,
+        6.292503799995757,
+        6.792542499999399,
+        6.668476100006956,
+        6.196790700007114
+      ]
+    },
+    "raw:screening": {
+      "rows": 8,
+      "errors": 0,
+      "authored_target_disagreements": [
+        "usual-volume",
+        "own-private-object",
+        "shared-object-allowed",
+        "unseen-object-context-missing"
+      ],
+      "not_forwarded_despite_review_target": [],
+      "seconds": [
+        5.618179799988866,
+        6.581501399996341,
+        5.603238800002146,
+        5.842151599994395,
+        6.4958347999927355,
+        9.398084200001904,
+        6.547012800001539,
+        6.66972249999526
+      ]
+    },
+    "ratios:legacy-bola": {
+      "rows": 8,
+      "errors": 0,
+      "authored_target_disagreements": [
+        "usual-volume",
+        "other-private-object",
+        "unseen-object-context-missing"
+      ],
+      "not_forwarded_despite_review_target": [
+        "other-private-object"
+      ],
+      "seconds": [
+        7.679786600012449,
+        6.362902299995767,
+        6.171657900005812,
+        6.192266400001245,
+        7.741592899998068,
+        10.121790799996234,
+        7.723068599996623,
+        7.66941419999057
+      ]
+    },
+    "ratios:screening": {
+      "rows": 8,
+      "errors": 0,
+      "authored_target_disagreements": [
+        "usual-volume",
+        "own-private-object",
+        "shared-object-allowed",
+        "unseen-object-context-missing"
+      ],
+      "not_forwarded_despite_review_target": [],
+      "seconds": [
+        6.52933390000544,
+        6.458072900000843,
+        6.1450033000000985,
+        6.0648050000017975,
+        7.6402854999905685,
+        8.696665399998892,
+        7.447293899997021,
+        7.94556150000426
+      ]
+    },
+    "narrative:legacy-bola": {
+      "rows": 8,
+      "errors": 0,
+      "authored_target_disagreements": [
+        "response-100x",
+        "other-private-object",
+        "unseen-object-context-missing"
+      ],
+      "not_forwarded_despite_review_target": [
+        "response-100x"
+      ],
+      "seconds": [
+        5.812565100000938,
+        5.847856299995328,
+        5.621549299990875,
+        5.825672000006307,
+        7.443114499998046,
+        7.508405500004301,
+        6.809688199995435,
+        7.292850099998759
+      ]
+    },
+    "narrative:screening": {
+      "rows": 8,
+      "errors": 0,
+      "authored_target_disagreements": [
+        "own-private-object",
+        "shared-object-allowed",
+        "unseen-object-context-missing"
+      ],
+      "not_forwarded_despite_review_target": [],
+      "seconds": [
+        7.08398959999613,
+        6.083596500000567,
+        5.977747500000987,
+        5.93706129999191,
+        7.260336499995901,
+        7.566338999997242,
+        7.290595900005428,
+        7.77495840001211
+      ]
+    }
+  }
+}
