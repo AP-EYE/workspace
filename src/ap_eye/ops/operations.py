@@ -37,6 +37,16 @@ from .live_analysis import evaluate_import, retained_input_start
 from .traffic_chart import read_local, summarize
 
 
+def cancelled_result(boundary) -> dict:
+    return {'requests_sent': boundary.requests_sent, 'findings': [],
+            'execution': {}, 'incomplete': True, 'reason': 'run_cancelled'}
+
+
+def honor_cancel(result: dict, boundary) -> dict:
+    """A cancel accepted while the last request was in flight must not end as a completed run."""
+    return cancelled_result(boundary) if boundary.cancelled else result
+
+
 class Body(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
@@ -691,11 +701,11 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
                 result = scan_target(config, approved=True, boundary=boundary, run_id=key, approval_ref=scan_info['plan_id'],
                                      approval_source='ops', approved_by=user['username'], approved_at=approved_at,
                                      query_keys=query_keys)
+                result = honor_cancel(result, boundary)
             except ScopeDenied as error:
                 if error.reason != 'run_cancelled':
                     raise
-                result = {'requests_sent': boundary.requests_sent, 'findings': [],
-                          'execution': {}, 'incomplete': True, 'reason': 'run_cancelled'}
+                result = cancelled_result(boundary)
             result['execution']['scanner'] = plan.get('scanner', 'configured')
             result['candidate_provenance'] = plan.get('candidates', [])
             result['traffic_record_id'] = plan.get('traffic_record_id')

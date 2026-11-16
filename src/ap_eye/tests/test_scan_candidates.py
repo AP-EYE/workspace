@@ -60,6 +60,18 @@ class CandidateTests(unittest.TestCase):
             self.assertIsNone(parse_config(config).apis[0].objects[0].policy)
             self.assertFalse(provenance[0]['policy_confirmed'])
 
+    def test_substituted_object_path_is_checked_against_exclusions(self):
+        excluded = {**scope(), 'exclude_paths': ['/notes/9']}
+        available = discover(excluded, ROWS, EVENTS)
+        self.assertEqual(len(available['candidates']), 1)  # the template itself is not excluded
+        with patch('http.client.HTTPConnection') as network:
+            with self.assertRaises(ValueError):
+                build_plan(excluded, [selection()], available, 'root')
+        network.assert_not_called()
+        build_plan({**scope(), 'exclude_paths': ['/notes/8']}, [selection()], available, 'root')
+        with self.assertRaises(ValueError):  # a path outside allow_paths is refused too
+            build_plan({**scope(), 'allow_paths': ['/notes/1']}, [selection()], available, 'root')
+
     def test_scope_rejects_foreign_host_write_and_invalid_limits(self):
         for change in ({'base_url': 'https://example.com'}, {'max_requests': 201},
                        {'max_duration_seconds': 61}, {'allow_paths': []}, {'request_interval_ms': -1}):
@@ -106,6 +118,18 @@ class CandidateBoundaryTests(unittest.TestCase):
         boundary.cancel()
         with self.assertRaises(ScopeDenied):
             boundary.read('notes', 9, 'reader')
+        self.assertEqual(len(self.calls), 2)
+
+    def test_cancel_during_last_request_is_not_a_completed_run(self):
+        from ap_eye.ops.operations import honor_cancel
+        boundary = ScanBoundary(parse_config(self.data), approved=True, environ=SECRETS)
+        boundary.read('notes', 9, 'writer'); boundary.read('notes', 9, 'reader')
+        done = {'requests_sent': 2, 'execution': {}, 'findings': [{'verdict': 'BOLA'}]}
+        self.assertIs(honor_cancel(done, boundary), done)
+        boundary.cancel()
+        result = honor_cancel(done, boundary)
+        self.assertEqual((result['reason'], result['incomplete'], result['findings'], result['requests_sent']),
+                         ('run_cancelled', True, [], 2))
         self.assertEqual(len(self.calls), 2)
 
     def test_cancel_interrupts_rate_wait_and_no_request_after_ack(self):
@@ -168,6 +192,21 @@ class CandidateApiTests(unittest.TestCase):
                 self.assertEqual(sum(r['id'] == run_id for r in records), 1)
         finally:
             release.set(); server.should_exit = True; worker.join(10); listener.close()
+
+    def test_cancel_accepted_during_last_request_is_stored_as_cancelled(self):
+        admin = self.login('root')
+        config = configuration(); config['accounts'] = scope()['accounts']
+        key = admin.post('/api/scans/preview', json={'config': config}).json()['plan_id']
+        def execute(*args, **kwargs):
+            kwargs['boundary'].cancel()  # cancel arrives while the last request is in flight
+            return {'requests_sent': 2, 'execution': {}, 'findings': [{'verdict': 'BOLA'}]}
+        with patch('ap_eye.ops.operations.scan_target', side_effect=execute), patch.dict('os.environ', {'AP_EYE_TARGET_OWNER': 'one', 'AP_EYE_TARGET_READER': 'two'}):
+            response = admin.post('/api/scans/run', json={'plan_id': key, 'approved': True})
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual((response.json()['status'], response.json()['result']['incomplete'],
+                          response.json()['result']['findings']), ('cancelled', True, []))
+        row = next(r for r in admin.get('/api/scans').json()['scans'] if r['payload'].get('plan_id') == key)
+        self.assertEqual((row['payload']['status'], row['payload']['result']['incomplete']), ('cancelled', True))
 
     def test_history_exposes_running_then_terminal_status_on_the_same_record(self):
         admin = self.login('root')

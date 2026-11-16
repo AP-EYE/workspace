@@ -93,6 +93,11 @@ def build_plan(scope: dict, selections: list[dict], available: dict, username: s
                            'policy_confirmed': confirmed, 'confirmed_by': username})
     config = {**data, 'apis': apis}
     parsed = parse_config(config)
-    if any(suspicious(api.request_path(obj.object_id)) for api in parsed.apis for obj in api.objects):
+    paths = [urlsplit(api.request_path(obj.object_id)).path for api in parsed.apis for obj in api.objects]
+    if any(suspicious(path) for path in paths):
         raise ValueError('Object path may have side effects')
+    # The template passed discover(); the object-substituted path must be inside the scope too.
+    if any(not matches(path, scope['allow_paths']) or matches(path, scope.get('exclude_paths', []))
+           for path in paths):
+        raise ValueError('Object path is outside the allowed scope')
     return config, provenance

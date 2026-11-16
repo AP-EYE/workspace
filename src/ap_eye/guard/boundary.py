@@ -65,6 +65,10 @@ class ScanBoundary:
         """The same deadline used by read(); inspecting it never renews it."""
         return max(0.0, self._deadline - time.monotonic())
 
+    @property
+    def cancelled(self) -> bool:
+        return self._cancelled.is_set()
+
     def cancel(self) -> None:
         # Wake rate-limit waits immediately, then drain the current request.
         self._cancelled.set()
