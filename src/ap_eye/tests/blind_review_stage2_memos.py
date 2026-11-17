@@ -147,7 +147,7 @@ def verify_freeze(output):
     return manifest
 
 
-def schema(ids):
+def schema(ids, facts_first=False):
     string = {'type': 'string'}
     obj = {'type': 'object', 'additionalProperties': False,
            'properties': {'id': {'type': 'integer'}, 'intent': {'enum': ['allowed', 'denied', 'unknown']},
@@ -157,6 +157,10 @@ def schema(ids):
               'objects': {'type': 'array', 'items': obj}, 'reason': string,
               'source_refs': {'type': 'array', 'items': string},
               'limitations': {'type': 'array', 'items': string}}
+    if facts_first:
+        obj['properties'] = {key: obj['properties'][key] for key in ('id', 'access', 'intent')}
+        obj['required'] = list(obj['properties'])
+        fields = {key: fields[key] for key in ('review_id', 'objects', 'reason', 'source_refs', 'limitations', 'label')}
     return {'type': 'object', 'additionalProperties': False, 'required': ['reviews'],
             'properties': {'reviews': {'type': 'array', 'minItems': len(ids), 'maxItems': len(ids),
                 'items': {'type': 'object', 'additionalProperties': False,
@@ -195,7 +199,9 @@ def infer(output, endpoint):
         payload = {'model': frozen['reviewer_model'], 'stream': False, 'keep_alive': '30m',
             'messages': [{'role': 'system', 'content': (output / 'system.txt').read_text(encoding='utf-8')},
                          {'role': 'user', 'content': json.dumps(batch_input, ensure_ascii=False)}],
-            'format': schema([c['review_id'] for c in cases]), 'options': frozen['options']}
+            'format': schema([c['review_id'] for c in cases], frozen.get('facts_first', False)), 'options': frozen['options']}
+        if 'think' in frozen:
+            payload['think'] = frozen['think']
         prefix = output / f'run/batch-{batch:02}'
         write_new(prefix.with_suffix('.request.json'), payload)
         print(f'batch {batch}: {len(cases)} cases submitted', flush=True)

@@ -7,6 +7,13 @@ import unittest
 from unittest.mock import patch
 
 from ap_eye.tests import blind_review_stage2_memos as audit
+from ap_eye.tests.check_stage2_blind_review import check_claims
+from ap_eye.tests.freeze_stage2_review_followup import compact
+
+try:
+    from jsonschema import Draft202012Validator
+except ImportError:
+    Draft202012Validator = None
 
 
 class BlindReviewTests(unittest.TestCase):
@@ -23,12 +30,31 @@ class BlindReviewTests(unittest.TestCase):
         for row, ref in zip(packet, mapping):
             self.assertEqual(row['http']['response'], original[ref['case_index']]['response'])
 
+    @unittest.skipUnless(Draft202012Validator, 'optional jsonschema validation dependency')
     def test_all_labels_are_available_without_input_specific_expected_answer(self):
-        from jsonschema import Draft202012Validator
-        validator = Draft202012Validator(audit.schema(['R001']))
-        for label in ('normal', 'hold', 'BOLA'):
-            validator.validate({'reviews': [{'review_id': 'R001', 'label': label, 'objects': [],
-                                             'reason': 'test', 'source_refs': [], 'limitations': []}]})
+        for facts_first in (False, True):
+            validator = Draft202012Validator(audit.schema(['R001'], facts_first))
+            for label in ('normal', 'hold', 'BOLA'):
+                validator.validate({'reviews': [{'review_id': 'R001', 'label': label, 'objects': [],
+                                                 'reason': 'test', 'source_refs': [], 'limitations': []}]})
+
+    def test_compact_followup_preserves_identity_and_actual_return_block_facts(self):
+        original = audit.read(audit.ROOT / 'docs/integration/176-stage2-json/evidence/blind-review-20261117/packet.json')
+        reduced = compact(original)
+        self.assertEqual(reduced['sessions'], original['sessions'])
+        self.assertEqual(reduced['sources'], original['sources'])
+        for before, after in zip(original['cases'], reduced['cases']):
+            self.assertEqual(after['session'], before['session'])
+            for key in ('method', 'path', 'status'):
+                self.assertEqual(after['http'][key], before['http'][key])
+            data = before['http']['response'].get('data')
+            if before['http']['status'] == 403:
+                self.assertEqual(after['http']['response'], before['http']['response'])
+            else:
+                objects = data if isinstance(data, list) else [data]
+                actual = after['http']['response']['data']
+                actual = actual if isinstance(actual, list) else [actual]
+                self.assertEqual(actual, [{key: obj[key] for key in ('id', 'creatorId', 'visibility', 'content')} for obj in objects])
 
     def test_remote_endpoint_rejected_before_any_network_request(self):
         for endpoint in ('http://192.0.2.1:11434', 'https://127.0.0.1:11434', 'http://user@127.0.0.1'):
@@ -79,6 +105,22 @@ class BlindReviewTests(unittest.TestCase):
             expected = audit.digest(path)
             path.write_bytes(b'fixture\r\n')
             self.assertEqual(audit.digest(path), expected)
+
+    def test_post_seal_checks_report_contradictions_without_repairing_answers(self):
+        case = {'http': {'path': '/api/memo/3', 'status': 200, 'response': {'data': {'id': 3}}}}
+        answer = {'label': 'normal', 'objects': [{'id': 3, 'intent': 'denied', 'access': 'returned'}],
+                  'reason': 'source-based review', 'source_refs': ['intent-ui']}
+        unchanged = deepcopy(answer)
+        self.assertIn('label_contradicts_stated_object_states', check_claims(case, answer))
+        self.assertEqual(answer, unchanged)
+        answer['objects'][0]['id'] = 4
+        self.assertIn('missing_duplicate_or_extra_object', check_claims(case, answer))
+
+    def test_post_seal_checks_do_not_invent_authorization_for_unknown_intent(self):
+        case = {'http': {'path': '/api/memo/3', 'status': 200, 'response': {'data': {'id': 3}}}}
+        answer = {'label': 'hold', 'objects': [{'id': 3, 'intent': 'unknown', 'access': 'returned'}],
+                  'reason': 'intent not established', 'source_refs': ['session-fixture']}
+        self.assertEqual(check_claims(case, answer), [])
 
 
 if __name__ == '__main__':

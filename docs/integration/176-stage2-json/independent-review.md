@@ -43,3 +43,13 @@ python -B -m ap_eye.tests.blind_review_stage2_memos compare --output .runtime/ne
 ```
 
 이 절차는 모델 출력의 사실성을 자동 보증하지 않는다. 결과를 조정할 때도 [정답 검토 기준](review-criteria.md)의 근거 부족/충돌은 보류 원칙을 적용한다.
+
+## 최초 블라인드 검토의 실패와 후속 절차
+
+입력은 [`40bd194`](https://github.com/AP-EYE/workspace/commit/40bd1941261b56ace437f73203a860aeea5eb8fd), 모델 답변 전체는 정답 대조 전 [`41d3ebe`](https://github.com/AP-EYE/workspace/commit/41d3ebeb8616ab03cb8ca148866b7aaa8c8ccfed)로 각각 먼저 올렸다. 6회 호출로 36건의 최초 답변을 확보했으며 형식 오류·재호출은 없었다.
+
+그러나 **Llama 3.1의 답변은 정답으로 채택할 수 없었다.** [원문 비교](evidence/blind-review-20261117/comparison.json)는 정상 30·BOLA 6으로 기존 기록과 14건 불일치였다. [내용 검사](evidence/blind-review-20261117/validation.json)는 자기 객체 상태와 라벨 모순 24건, 실제 접근과 주장 불일치 3건을 찾았다. 이들은 서로 겹칠 수 있어 합산하지 않는다. 403 응답을 반환으로 해석한 R008/R016, 본인 비공개 메모의 실제 반환을 차단으로 기록한 R014, 익명에게 PROTECTED/PRIVATE를 허용한 R018 등이 있다. 기존 gold를 이 모델 답으로 덮어쓰지 않았다.
+
+후속 검토는 **관측 사실·허용 의도 → 이유 → 최종 라벨** 순서로 바꾼 별도 프로토콜이다. 객체의 ID·소유자·공개 범위·내용과 HTTP 상태·오류는 그대로 두고 타임스탬프 등 무관한 필드만 제거한다. 일반 결정표를 명시하되 사례별 정답은 넣지 않는다. 모델은 로컬 캐시의 [Qwen3-4B-Instruct-2507](https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507) Q4_K_M을 사용한다. 가중치 SHA-256은 `85e4a5b7b8ef0e48af0e8658f5aaab9c2324c76c1641493f4d1e25fce54b18b9`이며, 탐지기의 Qwen3 8B와 다른 체크포인트이지만 **같은 모델 계열**이다. 모델과 지시 형식을 함께 바꾸므로 한 요인만의 개선 효과를 주장하지 않는다.
+
+후속 [입력 고정본](evidence/blind-review-followup-20261118/freeze.json)은 첫 검토의 실패를 본 뒤 설계했다는 점을 기록한다. 새 검토 모델에는 기존 gold·첫 검토 답변·불일치 목록·탐지기 출력이 전달되지 않는다. 최초 실패를 지운 재시험이나 미관측 평가 세트의 성능 측정으로 표현하지 않는다. 후속 결과도 봉인·커밋 후에만 대조한다.
