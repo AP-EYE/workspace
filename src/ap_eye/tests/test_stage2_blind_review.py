@@ -32,11 +32,11 @@ class BlindReviewTests(unittest.TestCase):
 
     @unittest.skipUnless(Draft202012Validator, 'optional jsonschema validation dependency')
     def test_all_labels_are_available_without_input_specific_expected_answer(self):
-        for facts_first in (False, True):
-            validator = Draft202012Validator(audit.schema(['R001'], facts_first))
+        for facts_first, verdict_last in ((False, False), (True, False), (True, True)):
+            validator = Draft202012Validator(audit.schema(['R001'], facts_first, verdict_last))
             for label in ('normal', 'hold', 'BOLA'):
-                validator.validate({'reviews': [{'review_id': 'R001', 'label': label, 'objects': [],
-                                                 'reason': 'test', 'source_refs': [], 'limitations': []}]})
+                validator.validate({'reviews': [{'review_id': 'R001', 'verdict' if verdict_last else 'label': label,
+                                                 'objects': [], 'reason': 'test', 'source_refs': [], 'limitations': []}]})
 
     def test_compact_followup_preserves_identity_and_actual_return_block_facts(self):
         original = audit.read(audit.ROOT / 'docs/integration/176-stage2-json/evidence/blind-review-20261117/packet.json')
@@ -121,6 +121,14 @@ class BlindReviewTests(unittest.TestCase):
         answer = {'label': 'hold', 'objects': [{'id': 3, 'intent': 'unknown', 'access': 'returned'}],
                   'reason': 'intent not established', 'source_refs': ['session-fixture']}
         self.assertEqual(check_claims(case, answer), [])
+
+    def test_actual_key_order_is_checked_instead_of_trusting_schema_property_order(self):
+        answer = {'objects': [], 'reason': 'observed facts', 'verdict': 'hold'}
+        audit.verify_generation_order(answer)
+        with self.assertRaises(ValueError):
+            audit.verify_generation_order({'verdict': 'normal', 'objects': [], 'reason': 'after verdict'})
+        self.assertEqual(audit.review_label(answer), 'hold')
+        self.assertEqual(audit.response_content({'choices': [{'message': {'content': 'raw'}, 'finish_reason': 'stop'}]}, True), ('raw', 'stop'))
 
 
 if __name__ == '__main__':

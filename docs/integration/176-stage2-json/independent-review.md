@@ -53,3 +53,9 @@ python -B -m ap_eye.tests.blind_review_stage2_memos compare --output .runtime/ne
 후속 검토는 **관측 사실·허용 의도 → 이유 → 최종 라벨** 순서로 바꾼 별도 프로토콜이다. 객체의 ID·소유자·공개 범위·내용과 HTTP 상태·오류는 그대로 두고 타임스탬프 등 무관한 필드만 제거한다. 일반 결정표를 명시하되 사례별 정답은 넣지 않는다. 모델은 로컬 캐시의 [Qwen3-4B-Instruct-2507](https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507) Q4_K_M을 사용한다. 가중치 SHA-256은 `85e4a5b7b8ef0e48af0e8658f5aaab9c2324c76c1641493f4d1e25fce54b18b9`이며, 탐지기의 Qwen3 8B와 다른 체크포인트이지만 **같은 모델 계열**이다. 모델과 지시 형식을 함께 바꾸므로 한 요인만의 개선 효과를 주장하지 않는다.
 
 후속 [입력 고정본](evidence/blind-review-followup-20261118/freeze.json)은 첫 검토의 실패를 본 뒤 설계했다는 점을 기록한다. 새 검토 모델에는 기존 gold·첫 검토 답변·불일치 목록·탐지기 출력이 전달되지 않는다. 최초 실패를 지운 재시험이나 미관측 평가 세트의 성능 측정으로 표현하지 않는다. 후속 결과도 봉인·커밋 후에만 대조한다.
+
+이 두 번째 시도는 **미완료**로 보존했다. 최초 응답이 4,096토큰 한도까지 손상 문자를 반복해 JSON 해석에 실패했고, 다음 요청은 취소했다. [중단 기록](evidence/blind-review-followup-20261118/run/aborted.json)과 원문을 봉인했으며 36건 검토 완료로 세지 않는다. 또한 `facts_first`로 Schema 속성 순서를 정했어도 실제 원문은 `label`을 먼저 출력했다. JSON Schema 속성 순서가 생성 순서를 보장한다고 가정한 검토 도구의 문제다.
+
+이를 고친 세 번째 프로토콜은 같은 가중치를 고정된 로컬 llama.cpp `b12030`에서 **한 요청씩** 호출한다. 생성에는 일반 JSON 형식만 요청하고, 답을 제한하는 Schema는 생성 후 검사에만 쓴다. 최종 판정 필드를 `verdict`로 구분하고 원문에서 `objects → reason → verdict(마지막)` 순서인지 실제로 검사한다. 판정 값을 바꾸는 보정은 없다. [모델 제작자 권고](https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507#best-practices)의 temperature 0.7, top-p 0.8, top-k 20, min-p 0과 고정 seed를 사용한다. 단건 출력 상한은 1,024토큰이다.
+
+세 번째 [사전 고정본](evidence/blind-review-native-20261118/freeze.json)에도 방법 변경과 앞선 미완료 시도의 해시를 기록한다. 검토 모델에는 이전 결과·정답을 전달하지 않는다. 입력 블라인드는 유지하지만 검토 도구를 개선한 탐색적 절차라는 점, 사람 검토가 아니라는 점은 그대로다.

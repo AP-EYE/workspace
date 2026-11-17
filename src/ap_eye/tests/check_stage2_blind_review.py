@@ -33,7 +33,7 @@ def check_claims(case, review):
         summary = 'hold'
     else:
         summary = 'normal'
-    if review['label'] != summary:
+    if audit.review_label(review) != summary:
         problems.append('label_contradicts_stated_object_states')
     if not review['reason'].strip() or not review['source_refs']:
         problems.append('missing_reason_or_sources')
@@ -43,6 +43,7 @@ def check_claims(case, review):
 def validate(output):
     from jsonschema import Draft202012Validator
     frozen, seal = audit.verify_seal(output)
+    native = frozen.get('backend') == 'llamacpp'
     packet = audit.read(output / 'packet.json')
     by_id = {c['review_id']: c for c in packet['cases']}
     controls = {obj['id']: obj for obj in packet['owner_controls']}
@@ -55,9 +56,12 @@ def validate(output):
         if messages[0]['content'] != (output / 'system.txt').read_text(encoding='utf-8'):
             raise ValueError('changed system instruction')
         submitted = json.loads(messages[1]['content'])
-        if (request['model'] != frozen['reviewer_model'] or request['options'] != frozen['options']
-                or request['format'] != audit.schema([c['review_id'] for c in submitted['cases']], frozen.get('facts_first', False))
-                or request.get('think') != frozen.get('think')):
+        expected_schema = audit.schema([c['review_id'] for c in submitted['cases']], frozen.get('facts_first', False), frozen.get('verdict_last', False))
+        settings_match = (all(request.get(k) == v for k, v in frozen['options'].items())
+                          and request['response_format'] == {'type': 'json_object'}) if native else (
+                          request['options'] == frozen['options'] and request['format'] == expected_schema
+                          and request.get('think') == frozen.get('think'))
+        if request['model'] != frozen['reviewer_model'] or not settings_match:
             raise ValueError('changed model, options or schema')
         common = {k: v for k, v in packet.items() if k != 'cases'}
         if {k: v for k, v in submitted.items() if k != 'cases'} != common:
@@ -67,14 +71,19 @@ def validate(output):
                 raise ValueError('changed case context')
         response_path = request_path.with_name(request_path.name.replace('.request.json', '.response.json'))
         response = audit.read(response_path)
-        reviews = json.loads(response['message']['content'])
-        Draft202012Validator(request['format']).validate(reviews)
+        content, finish_reason = audit.response_content(response, native)
+        reviews = json.loads(content)
+        Draft202012Validator(expected_schema).validate(reviews)
+        if finish_reason != 'stop':
+            raise ValueError('incomplete response')
         if {r['review_id'] for r in reviews['reviews']} != {c['review_id'] for c in submitted['cases']}:
             raise ValueError('batch coverage mismatch')
         accepted_path = request_path.with_name(request_path.name.replace('.request.json', '.reviews.json'))
         if audit.read(accepted_path) != reviews:
             raise ValueError('parsed review differs from raw response')
         for review in reviews['reviews']:
+            if frozen.get('verdict_last'):
+                audit.verify_generation_order(review)
             seen.append(review['review_id'])
             case = by_id[review['review_id']]
             problems = check_claims(case, review)

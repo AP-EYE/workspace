@@ -147,7 +147,7 @@ def verify_freeze(output):
     return manifest
 
 
-def schema(ids, facts_first=False):
+def schema(ids, facts_first=False, verdict_last=False):
     string = {'type': 'string'}
     obj = {'type': 'object', 'additionalProperties': False,
            'properties': {'id': {'type': 'integer'}, 'intent': {'enum': ['allowed', 'denied', 'unknown']},
@@ -161,10 +161,29 @@ def schema(ids, facts_first=False):
         obj['properties'] = {key: obj['properties'][key] for key in ('id', 'access', 'intent')}
         obj['required'] = list(obj['properties'])
         fields = {key: fields[key] for key in ('review_id', 'objects', 'reason', 'source_refs', 'limitations', 'label')}
+    if verdict_last:
+        fields['verdict'] = fields.pop('label')
     return {'type': 'object', 'additionalProperties': False, 'required': ['reviews'],
             'properties': {'reviews': {'type': 'array', 'minItems': len(ids), 'maxItems': len(ids),
                 'items': {'type': 'object', 'additionalProperties': False,
                           'properties': fields, 'required': list(fields)}}}}
+
+
+def review_label(review):
+    return review['label'] if 'label' in review else review['verdict']
+
+
+def verify_generation_order(review):
+    keys = list(review)
+    if not (keys.index('objects') < keys.index('reason') < keys.index('verdict') == len(keys) - 1):
+        raise ValueError('actual response did not emit facts/reason before final verdict')
+
+
+def response_content(response, native=False):
+    if native:
+        choice = response['choices'][0]
+        return choice['message']['content'], choice['finish_reason']
+    return response['message']['content'], response.get('done_reason')
 
 
 def request_json(endpoint, suffix, value=None):
@@ -183,39 +202,53 @@ def infer(output, endpoint):
     if (output / 'run').exists():
         raise ValueError('run already exists; preserve all prior attempts')
     packet = read(output / 'packet.json')
-    tags = request_json(endpoint, '/api/tags')
-    model = next(m for m in tags['models'] if m['name'] == frozen['reviewer_model'])
-    if model['digest'] != frozen['reviewer_model_digest']:
-        raise ValueError('review model digest differs from frozen protocol')
-    version = request_json(endpoint, '/api/version')
+    native = frozen.get('backend') == 'llamacpp'
+    if native:
+        models = request_json(endpoint, '/v1/models')
+        model = next(m for m in models['data'] if m['id'] == frozen['reviewer_model'])
+        version = request_json(endpoint, '/props')
+    else:
+        tags = request_json(endpoint, '/api/tags')
+        model = next(m for m in tags['models'] if m['name'] == frozen['reviewer_model'])
+        if model['digest'] != frozen['reviewer_model_digest']:
+            raise ValueError('review model digest differs from frozen protocol')
+        version = request_json(endpoint, '/api/version')
     head = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
     write_new(output / 'run/started.json', {'started_at': now(), 'protocol_commit': head,
-        'model': model, 'runtime': version, 'freeze_sha256': digest(output / 'freeze.json'),
+        'model': model, 'runtime': version, 'endpoint': endpoint, 'freeze_sha256': digest(output / 'freeze.json'),
         'human_verified': False, 'fresh_messages_per_batch': True, 'detector_outputs_supplied': False})
     for start in range(0, len(packet['cases']), frozen['batch_size']):
         batch = start // frozen['batch_size'] + 1
         cases = packet['cases'][start:start + frozen['batch_size']]
         batch_input = {**packet, 'cases': cases}
+        expected_schema = schema([c['review_id'] for c in cases], frozen.get('facts_first', False), frozen.get('verdict_last', False))
         payload = {'model': frozen['reviewer_model'], 'stream': False, 'keep_alive': '30m',
             'messages': [{'role': 'system', 'content': (output / 'system.txt').read_text(encoding='utf-8')},
                          {'role': 'user', 'content': json.dumps(batch_input, ensure_ascii=False)}],
-            'format': schema([c['review_id'] for c in cases], frozen.get('facts_first', False)), 'options': frozen['options']}
-        if 'think' in frozen:
+            'format': expected_schema, 'options': frozen['options']}
+        if native:
+            payload = {'model': frozen['reviewer_model'], 'stream': False, 'messages': payload['messages'],
+                       'response_format': {'type': 'json_object'}, **frozen['options']}
+        elif 'think' in frozen:
             payload['think'] = frozen['think']
         prefix = output / f'run/batch-{batch:02}'
         write_new(prefix.with_suffix('.request.json'), payload)
         print(f'batch {batch}: {len(cases)} cases submitted', flush=True)
         began = time.monotonic()
         try:
-            response = request_json(endpoint, '/api/chat', payload)
+            response = request_json(endpoint, '/v1/chat/completions' if native else '/api/chat', payload)
             write_new(prefix.with_suffix('.response.json'), response)
-            result = json.loads(response['message']['content'])
-            Draft202012Validator(payload['format']).validate(result)
+            content, finish_reason = response_content(response, native)
+            result = json.loads(content)
+            Draft202012Validator(expected_schema).validate(result)
             ids = [r['review_id'] for r in result['reviews']]
             if sorted(ids) != sorted(c['review_id'] for c in cases):
                 raise ValueError('duplicate or missing reviewed case')
-            if response.get('done_reason') != 'stop':
+            if finish_reason != 'stop':
                 raise ValueError('incomplete model response')
+            if frozen.get('verdict_last'):
+                for review in result['reviews']:
+                    verify_generation_order(review)
             write_new(prefix.with_suffix('.reviews.json'), result)
             state = 'recorded'
         except Exception as exc:
@@ -260,8 +293,8 @@ def compare(output):
         old = original[ref['case_index']]
         previous = 'BOLA' if old['gold_bola'] else 'normal'
         rows.append({**ref, 'previous_label': previous,
-                     'review_label': review['label'] if review else 'unreviewed',
-                     'changed': review is None or previous != review['label'],
+                     'review_label': review_label(review) if review else 'unreviewed',
+                     'changed': review is None or previous != review_label(review),
                      'review': review, 'source_ref': f'{frozen["capture_path"]}#/cases/{ref["case_index"]}'})
     value = {'compared_at': now(), 'sealed_at': sealed['sealed_at'],
              'seal_sha256': digest(output / 'seal.json'), 'reviewed': len(reviews),

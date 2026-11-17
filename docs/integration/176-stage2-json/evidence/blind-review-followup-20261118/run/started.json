@@ -1,0 +1,36 @@
+{
+  "started_at": "2026-11-17T19:00:46.607526+00:00",
+  "protocol_commit": "df43e91f932114c91221cccaa4cbbc4ea9625fad",
+  "model": {
+    "name": "apeye176-reviewer-qwen3-4b:latest",
+    "model": "apeye176-reviewer-qwen3-4b:latest",
+    "modified_at": "2026-11-18T03:56:22.5778011+09:00",
+    "size": 2497280595,
+    "digest": "b9a4e18988a199eaefd31fe9624045ce144756cdc1ae80ccabb77729905f7c43",
+    "details": {
+      "parent_model": "reviewer-qwen3-4b.gguf",
+      "format": "gguf",
+      "family": "qwen3",
+      "families": [
+        "qwen3"
+      ],
+      "parameter_size": "4.0B",
+      "quantization_level": "Q4_K_M",
+      "context_length": 262144,
+      "embedding_length": 2560,
+      "runner": "llamacpp"
+    },
+    "capabilities": [
+      "tools",
+      "thinking",
+      "completion"
+    ]
+  },
+  "runtime": {
+    "version": "0.40.16"
+  },
+  "freeze_sha256": "0fc438c7783de24d11cd7c0c641bc5c442c9541eeb6e5c9089c994debc144275",
+  "human_verified": false,
+  "fresh_messages_per_batch": true,
+  "detector_outputs_supplied": false
+}
