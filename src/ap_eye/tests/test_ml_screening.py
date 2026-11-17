@@ -23,6 +23,9 @@ from ap_eye.analyzers.train_ml_screening import train_bundle
 
 FIXTURE = Path(__file__).resolve().parent / "data" / "ml_screening.json"
 PARAMS = {"iforest": {"contamination": 0.1, "random_state": 0}, "hbos": {"contamination": 0.1}}
+ADDED = ("gmm", "inne", "kpca", "loda", "mcd", "qmcd", "rgraph", "cblof")
+PARAMS.update({name: {"contamination": 0.1} for name in ("ocsvm", "pca", "copod", "ecod") + ADDED})
+PARAMS["inne"] = {"contamination": 0.1, "random_state": 0}
 
 
 def fixture():
@@ -48,7 +51,7 @@ class MlScreeningTest(unittest.TestCase):
         return run_analyzer(analyzer, data or self.data)
 
     def test_registered_detectors_share_analyzer_path(self):
-        for name in ("iforest", "hbos"):
+        for name in ("iforest", "hbos", "ocsvm", "pca", "copod", "ecod") + ADDED:
             with self.subTest(detector=name):
                 self.train(name)
                 result = self.run_ml(name)
@@ -62,6 +65,51 @@ class MlScreeningTest(unittest.TestCase):
                 self.assertIn("BOLA", result["detail"]["caveat"])
                 self.assertFalse(result["detail"]["threshold_validated"])
                 self.assertEqual(result["detail"]["trained_windows"], len(self.data["baseline_windows"]))
+
+    def test_added_detectors_score_one_real_four_feature_window_end_to_end(self):
+        """train_bundle -> save -> load -> create_ml_analyzer -> run_analyzer on the production 4-feature window row."""
+        from ap_eye.analyzers.ml_default_bundle import DEFAULT_API_ID, SYNTHETIC_BASELINE_WINDOWS
+        from ap_eye.analyzers.ml_window_adapter import WINDOW_FEATURES, window_to_vector
+        vector = window_to_vector({"api_id": DEFAULT_API_ID, "requests": 58, "distinct_ratio": 0.9,
+                                   "median_gap_seconds": 5.0, "error_ratio": 0.02})
+        self.assertEqual(len(vector["observed_window"]), 4)
+        outlier = dict(vector, observed_window=[5000, 0.01, 0.01, 0.95])
+        for name in ADDED:
+            with self.subTest(detector=name):
+                path = self.dir / f"four-{name}.skops"
+                train_bundle(detector_name=name, features=list(WINDOW_FEATURES), api_id=DEFAULT_API_ID,
+                             baseline_windows=SYNTHETIC_BASELINE_WINDOWS, params=PARAMS[name], output_path=path)
+                self.assertEqual(load_bundle(path).features, list(WINDOW_FEATURES))
+                self.assertEqual(len(load_bundle(path).features), 4)
+                analyzer = create_ml_analyzer(detector_name=name, model_path=path)
+                for label, data in (("typical", vector), ("outlier", outlier)):
+                    result = run_analyzer(analyzer, data)
+                    self.assertEqual(result["status"], "ok", (label, result))
+                    self.assertIsNone(check_result(result, NAME, VERSION, DEFAULT_API_ID))
+                    self.assertEqual(result["detail"]["detector_name"], name)
+                    self.assertTrue(math.isfinite(result["score"]) and math.isfinite(result["threshold"]))
+                    self.assertIs(type(result["anomalous"]), bool)
+                    self.assertEqual(result["anomalous"], result["score"] > result["threshold"])
+                    self.assertEqual(result["detail"]["trained_windows"], len(SYNTHETIC_BASELINE_WINDOWS))
+                # a 3-value row against a 4-feature model never reaches the detector
+                short = run_analyzer(analyzer, dict(vector, observed_window=vector["observed_window"][:3]))
+                self.assertEqual(short["status"], "error")
+
+    def test_added_detectors_via_cli_with_four_features(self):
+        from ap_eye.analyzers.ml_default_bundle import DEFAULT_API_ID, SYNTHETIC_BASELINE_WINDOWS
+        from ap_eye.analyzers.ml_window_adapter import WINDOW_FEATURES
+        src = self.dir / "four.json"
+        src.write_text(json.dumps({"api_id": DEFAULT_API_ID, "features": list(WINDOW_FEATURES),
+                                   "baseline_windows": SYNTHETIC_BASELINE_WINDOWS}), encoding="utf-8")
+        for name in ADDED:
+            with self.subTest(detector=name):
+                out = self.dir / f"cli-{name}.skops"
+                with redirect_stdout(StringIO()), redirect_stderr(StringIO()):
+                    self.assertEqual(train_cli(["--detector", name, "--input", str(src), "--output", str(out),
+                                                "--params", json.dumps(PARAMS[name])]), 0)
+                bundle = load_bundle(out)
+                self.assertEqual((bundle.detector_name, bundle.features), (name, list(WINDOW_FEATURES)))
+                self.assertTrue(math.isfinite(bundle.threshold))
 
     def test_bundle_has_exactly_the_planned_keys(self):
         bundle = self.train("hbos")

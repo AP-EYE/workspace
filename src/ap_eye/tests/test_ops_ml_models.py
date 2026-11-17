@@ -136,6 +136,21 @@ class MlModelApiTests(unittest.TestCase):
                                    ('root', 'ml_model.activate', 'ok', first['id']), ('root', 'ml_model.activate', 'ok', second['id']),
                                    ('root', 'ml_model.deactivate', 'ok', second['id']), ('root', 'ml_model.delete', 'ok', first['id'])])
 
+    def test_every_registry_detector_can_be_uploaded_and_a_foreign_label_is_rejected(self):
+        from ap_eye.analyzers.ml_detectors import DETECTOR_NAMES
+        for detector in DETECTOR_NAMES:
+            with self.subTest(detector=detector):
+                model = self.upload(name=f'd-{detector}', detector=detector)
+                self.assertEqual((model['detector_name'], model['features']), (detector, list(WINDOW_FEATURES)))
+                self.assertIs(model['threshold_validated'], False)
+        other = 'hbos'
+        for detector in ('gmm', 'kpca', 'mcd', 'rgraph', 'cblof'):
+            with self.subTest(mismatch=detector):
+                response = self.admin.post(BASE, json=upload_body(detector=detector, data=make_bundle(other)))
+                self.assertEqual(response.status_code, 400, response.text)
+        self.assertEqual(len(self.listing()['models']), len(DETECTOR_NAMES))
+        self.assertEqual(len(DETECTOR_NAMES), 14)
+
     def test_pagination_and_active_model_outside_page(self):
         ids = [self.upload(name=f'm{i}')['id'] for i in range(3)]  # newest last
         oldest = ids[0]

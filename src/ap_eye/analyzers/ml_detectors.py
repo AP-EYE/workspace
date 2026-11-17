@@ -9,7 +9,8 @@ from __future__ import annotations
 
 from typing import Any
 
-DETECTOR_NAMES = ("iforest", "hbos", "ocsvm", "pca", "copod", "ecod")
+DETECTOR_NAMES = ("iforest", "hbos", "ocsvm", "pca", "copod", "ecod", "gmm", "inne", "kpca", "loda", "mcd", "qmcd",
+                  "rgraph", "cblof")
 
 # KNN and LOF are deliberately NOT in this registry. Their skops untrusted-types sets are data/hyperparameter-dependent
 # (LOF wraps sklearn nearest-neighbors: brute-force fallback on tiny data gives only the PyOD class, but 60x3 data
@@ -18,6 +19,29 @@ DETECTOR_NAMES = ("iforest", "hbos", "ocsvm", "pca", "copod", "ecod")
 # ManhattanDistance64 instead; algorithm='auto'/'kd_tree' adds sklearn.neighbors._kd_tree.KDTree while
 # 'ball_tree' adds BallTree instead. One fixed allowlist tuple would either reject valid admin-trained KNN
 # models or be widened to a union of types never verified together. Revisit only with a per-config allowlist.
+
+# Also evaluated among PyOD's modules and deliberately NOT registered. Every reason below was reproduced with
+# pyod 3.6.8 / sklearn 1.9.1 / skops 0.16.0 (see test_ml_bundle_security.PyodExclusionTest); other versions may differ.
+# - Out of scope by construction: modules needing torch/tensorflow/pytorch-geometric/xgboost/hdbscan, ts_* time-series
+#   modules, and meta/utility modules (base, combination, suod, lscp, feature_bagging, ...) that wrap other detectors.
+# - abod, kde, sampling: same instability class as KNN/LOF. abod's untrusted-types set is the bare PyOD class at n=10 but
+#   adds EuclideanDistance64 + KDTree at n=24/30/60 (4 features); kde's algorithm='ball_tree' swaps KDTree for
+#   BallTree; sampling's metric='manhattan' swaps EuclideanDistance64 for ManhattanDistance64. One fixed allowlist
+#   cannot cover them.
+# - loci, rod, sos: skops footprint is stable (one PyOD class each) but the fitted model exposes no array attribute
+#   carrying its trained width. loci/sos score a mismatched-width row silently; rod raises for a 4-feature model but
+#   silently scores a 2-column row on a 3-feature model. Without a reliable extractor for
+#   ml_bundle._TRUE_FEATURE_COUNT they would reintroduce the silent wrong-width scoring hazard HBOS had.
+# - cof, sod: NOT registered because they violate the analyzer's one-row scoring contract (ml_screening.py scores
+#   decision_function([observed])[0]); a valid fit/type footprint is not enough. Default cof fit succeeds but a
+#   single-row call raises IndexError; default sod fit succeeds (n>20) but a single-row call raises ValueError
+#   (n_neighbors=20 must be < n_samples_fit=1). Reproduced on 24x4 and 40x4 (test_ml_bundle_security.PyodExclusionTest).
+# - cblof IS registered, verified for the default parameters only (pyod 3.6.8 / sklearn 1.9.1 / skops 0.16.0): the exact
+#   production 24x4 baseline, the 60x3 fixture and random 10/24/40/200x4 data over 6 seeds fit, give the single type
+#   pyod.models.cblof.CBLOF, score one row finitely, and expose cluster_centers_ (8, n_features). Fit needs n>=10 rows
+#   (n=5, 8 fail). Non-default settings such as n_clusters=4 failed on one random 60x4 set, so they are not claimed.
+# - lmdd: skops cannot serialize the fitted model at all (it holds a live generator: "cannot pickle 'generator'").
+# - mad: univariate only (ValueError for >1 feature); the window contract has 4 features.
 
 
 def _iforest(params: dict):
@@ -50,6 +74,46 @@ def _ecod(params: dict):
     return ECOD(**params)
 
 
+def _gmm(params: dict):
+    from pyod.models.gmm import GMM
+    return GMM(**params)
+
+
+def _inne(params: dict):
+    from pyod.models.inne import INNE
+    return INNE(**params)
+
+
+def _kpca(params: dict):
+    from pyod.models.kpca import KPCA
+    return KPCA(**params)
+
+
+def _loda(params: dict):
+    from pyod.models.loda import LODA
+    return LODA(**params)
+
+
+def _mcd(params: dict):
+    from pyod.models.mcd import MCD
+    return MCD(**params)
+
+
+def _qmcd(params: dict):
+    from pyod.models.qmcd import QMCD
+    return QMCD(**params)
+
+
+def _rgraph(params: dict):
+    from pyod.models.rgraph import RGraph
+    return RGraph(**params)
+
+
+def _cblof(params: dict):
+    from pyod.models.cblof import CBLOF
+    return CBLOF(**params)
+
+
 _CONSTRUCTORS = {
     "iforest": _iforest,
     "hbos": _hbos,
@@ -57,6 +121,14 @@ _CONSTRUCTORS = {
     "pca": _pca,
     "copod": _copod,
     "ecod": _ecod,
+    "gmm": _gmm,
+    "inne": _inne,
+    "kpca": _kpca,
+    "loda": _loda,
+    "mcd": _mcd,
+    "qmcd": _qmcd,
+    "rgraph": _rgraph,
+    "cblof": _cblof,
 }
 
 

@@ -160,7 +160,7 @@ python -m unittest ap_eye.tests.test_behavior_rules -v  # 집계·고정 숫자 
 
 | 파일 | 역할 |
 |---|---|
-| `ml_detectors.py` | 허용된 탐지기 이름(`iforest`, `hbos`, `ocsvm`, `pca`, `copod`, `ecod` → 같은 이름의 PyOD 클래스. 아래 표 참고)만 만든다. 설정에서 받은 임의의 import 경로·클래스 이름은 실행하지 않는다. |
+| `ml_detectors.py` | 허용된 탐지기 이름(`iforest`, `hbos`, `ocsvm`, `pca`, `copod`, `ecod`, `gmm`, `inne`, `kpca`, `loda`, `mcd`, `qmcd`, `rgraph`, `cblof` → 같은 이름의 PyOD 클래스. 아래 표 참고)만 만든다. 설정에서 받은 임의의 import 경로·클래스 이름은 실행하지 않는다. |
 | `ml_bundle.py` | 학습된 탐지기 번들의 구조·검증과 skops 직렬화(`dump_bundle_bytes`/`load_bundle_bytes`)·파일 저장·불러오기. |
 | `ml_screening.py` | `create_ml_analyzer(detector_name=..., model_path=...)`(또는 `model_bytes=...`)가 `Analyzer`를 돌려준다. |
 | `train_ml_screening.py` | 오프라인 학습 함수 `train_bundle(...)`와 CLI. |
@@ -199,10 +199,29 @@ result = run_analyzer(analyzer, vector_input)   # score = PyOD decision_function
 | `pca` | `pyod.models.pca.PCA` |
 | `copod` | `pyod.models.copod.COPOD` |
 | `ecod` | `pyod.models.ecod.ECOD` |
+| `gmm` | `pyod.models.gmm.GMM` (covariance_type full/tied/diag/spherical, n_components=2에서 동일함을 확인) |
+| `inne` | `pyod.models.inne.INNE` |
+| `kpca` | `pyod.models.kpca.KPCA`, `pyod.models.kpca.PyODKernelPCA` (kernel 기본/linear/poly/rbf/cosine에서 동일함을 확인; sigmoid는 200×4 데이터에서 fit 자체가 `ValueError`(negative eigenvalues)로 실패해 지원 대상으로 보지 않음) |
+| `loda` | `pyod.models.loda.LODA` |
+| `mcd` | `pyod.models.mcd.MCD` |
+| `qmcd` | `pyod.models.qmcd.QMCD` |
+| `rgraph` | `pyod.models.rgraph.RGraph` |
+| `cblof` | `pyod.models.cblof.CBLOF` (**기본 파라미터만** 확인: 운영 기본 번들 24×4, 60×3 픽스처, 무작위 10/24/40/200×4, 시드 6개에서 fit 성공·타입 1개·한 행 점수 유한·`cluster_centers_.shape == (8, 특성 수)`. 학습에는 n≥10 필요(n=5·8은 `ValueError`). `n_clusters=4` 등 기본값이 아닌 설정은 무작위 60×4 한 건에서 fit 실패가 있어 지원한다고 말하지 않는다) |
 
-각 허용 목록은 해당 탐지기를 새로 학습해 `skops.io.get_untrusted_types`로 확인한 값이며, 하이퍼파라미터가 달라져도 타입 구성이 변하지 않는 탐지기만 등록했다.
+각 허용 목록은 해당 탐지기를 새로 학습해 `skops.io.get_untrusted_types`로 확인한 값이다. 확인 범위: pyod 3.6.8 / scikit-learn 1.9.1 / skops 0.16.0, 24×4(운영 기본 번들)·60×3(테스트 픽스처)·200×4 데이터, 표에 적은 파라미터 조합. 이 범위 밖의 버전·파라미터에서는 타입 구성이 달라질 수 있고, 그 경우 번들은 거부된다(허용 목록은 넓히지 않는다). 특성 수는 `ml_bundle._TRUE_FEATURE_COUNT`가 모델의 실제 학습 폭에서 읽어 `features`와 대조한다.
 
 **LOF·KNN을 검토했으나 제외한 이유.** (LOF: 같은 이유로 제외. 데이터가 아주 작으면(24×4) sklearn이 brute 탐색으로 바꿔 `pyod.models.lof.LOF`만 나오지만, 60×3 데이터에서는 `EuclideanDistance64`와 `KDTree`가 추가되고, `algorithm`/`metric`에 따라 `BallTree`/`ManhattanDistance64`로 바뀐다. 즉 데이터 크기·설정에 따라 달라진다.) PyOD `KNN`의 skops 미신뢰 타입 집합은 하이퍼파라미터에 따라 달라진다. `metric='euclidean'`(기본)은 `sklearn.metrics._dist_metrics.EuclideanDistance64`를, `metric='manhattan'`은 대신 `ManhattanDistance64`를 포함하고, `algorithm='auto'`/`'kd_tree'`(기본)는 `sklearn.neighbors._kd_tree.KDTree`를, `'ball_tree'`는 대신 `sklearn.neighbors._ball_tree.BallTree`를 포함한다. 고정된 허용 목록 하나로는 관리자가 올바르게 학습한 KNN 모델(기본값이 아닌 metric/algorithm)을 거부하거나, 함께 검증하지 않은 타입의 합집합으로 넓혀야 한다. 그래서 타입 구성이 하이퍼파라미터와 무관한 위 탐지기만 지원한다. 나중에 다시 검토한다면 설정 조합별 허용 목록 설계가 필요하다(`test_ml_bundle_security.KnnExclusionTest` 참고).
+
+**PyOD 전체 모듈 검토에서 추가로 제외한 탐지기와 이유** (재현 테스트: `test_ml_bundle_security.PyodExclusionTest`). torch/tensorflow/pytorch-geometric/xgboost/hdbscan이 필요한 모듈, 시계열 전용(`ts_*`), 다른 탐지기를 감싸는 메타·유틸 모듈은 범위 밖이다.
+
+| 탐지기 | 제외 이유 (pyod 3.6.8 / sklearn 1.9.1 / skops 0.16.0에서 재현) |
+|---|---|
+| `abod`, `kde`, `sampling` | KNN/LOF와 같은 타입 불안정. abod는 4특성 n=10이면 PyOD 클래스뿐이지만 n=24·30·60에서는 `EuclideanDistance64`와 `KDTree`가 추가된다. kde는 `algorithm='ball_tree'`면 `KDTree` 대신 `BallTree`, sampling은 `metric='manhattan'`이면 `EuclideanDistance64` 대신 `ManhattanDistance64`가 나온다. |
+| `loci`, `rod`, `sos` | 타입 구성은 안정적이지만 학습된 특성 수를 알려주는 속성이 없다(폭 차원을 가진 배열 속성 없음). loci·sos는 폭이 다른 입력에도 `decision_function`이 예외 없이 점수를 낸다(HBOS에서 고친 것과 같은 조용한 오점수 위험). rod는 4특성 학습 모델에서는 예외를 내지만 3특성 학습 모델에 2열 입력은 조용히 점수를 내므로 안전하다고 볼 수 없다. 신뢰할 수 있는 추출 방법이 없어 `_TRUE_FEATURE_COUNT`에 등록할 수 없다. |
+| `cof` | 운영 점수 계약(`decision_function([관측 행])[0]`, 한 행) 위반. 타입은 `pyod.models.cof.COF` 하나이고 fit도 성공하지만, 한 행 호출이 `IndexError`로 실패한다(24×4·40×4에서 재현). fit/타입이 유효하다는 사실과 서빙 호환성은 별개다. |
+| `lmdd` | 학습된 모델이 살아있는 generator를 가져 skops가 직렬화 자체를 못 한다(`TypeError: cannot pickle 'generator' object`, 24×4 데이터). |
+| `mad` | 단변량 전용: 4특성 데이터는 `ValueError('MAD algorithm is just for univariate data...')`. 이 프로젝트의 윈도 계약(4특성)과 맞지 않는다. |
+| `sod` | 운영 점수 계약(한 행) 위반. 타입은 `pyod.models.sod.SOD` 하나이고 n>20이면 fit도 성공하지만, 한 행 호출은 `ValueError`(기본 `n_neighbors=20`이 `n_samples_fit=1`보다 작아야 함)로 실패한다(24×4·40×4에서 재현). |
 
 | 상황 | 결과 `status` |
 |---|---|

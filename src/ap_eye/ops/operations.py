@@ -76,7 +76,7 @@ class RuleImport(Body):
 
 class MlModelUpload(Body):
     name: str
-    detector_name: Literal['iforest', 'hbos', 'ocsvm', 'pca', 'copod', 'ecod']
+    detector_name: Literal['iforest', 'hbos', 'ocsvm', 'pca', 'copod', 'ecod', 'gmm', 'inne', 'kpca', 'loda', 'mcd', 'qmcd', 'rgraph', 'cblof']
     bundle_b64: str
 
 

@@ -24,6 +24,9 @@ BUNDLE_KEYS = ("schema_version", "model", "detector_name", "features", "api_id",
 # Fixed allowlists taken from a probe of trusted, freshly trained detectors (skops.io.get_untrusted_types).
 # KNN and LOF are intentionally absent (LOF: footprint depends on data size/algorithm, same cause): its untrusted-types set varies with hyperparameters (metric -> EuclideanDistance64 /
 # ManhattanDistance64; algorithm -> KDTree / BallTree), so no single fixed tuple is both complete and verified.
+# Also excluded (see ml_detectors.py for the full list and reasons): abod/kde/sampling (same type instability),
+# loci/rod/sos (no feature-count extractor), lmdd/mad (unserializable/univariate), cof/sod (fail the one-row
+# decision_function contract). CBLOF is supported for default parameters only. Verified with pyod 3.6.8 / sklearn 1.9.1 / skops 0.16.0.
 # Never extended from uploaded content. The first entry of each tuple is the detector's root class.
 TRUSTED_TYPES_BY_DETECTOR = {
     "iforest": ("pyod.models.iforest.IForest", "sklearn.tree._tree.Tree"),
@@ -32,6 +35,15 @@ TRUSTED_TYPES_BY_DETECTOR = {
     "pca": ("pyod.models.pca.PCA",),
     "copod": ("pyod.models.copod.COPOD",),
     "ecod": ("pyod.models.ecod.ECOD",),
+    "gmm": ("pyod.models.gmm.GMM",),
+    "inne": ("pyod.models.inne.INNE",),
+    # KPCA pickles its own wrapper estimator too; both types are pyod's (verified for default/linear/poly kernels).
+    "kpca": ("pyod.models.kpca.KPCA", "pyod.models.kpca.PyODKernelPCA"),
+    "loda": ("pyod.models.loda.LODA",),
+    "mcd": ("pyod.models.mcd.MCD",),
+    "qmcd": ("pyod.models.qmcd.QMCD",),
+    "rgraph": ("pyod.models.rgraph.RGraph",),
+    "cblof": ("pyod.models.cblof.CBLOF",),
 }
 
 # Resource limits. MAX_UPLOAD_BYTES is applied by callers that accept uploads (pass max_upload_bytes=);
@@ -113,6 +125,14 @@ _TRUE_FEATURE_COUNT: dict[str, Callable[[Any], Any]] = {
     "pca": lambda model: model.detector_.n_features_in_,
     "copod": lambda model: model.X_train.shape[1],
     "ecod": lambda model: model.X_train.shape[1],
+    "gmm": lambda model: model.means_.shape[1],
+    "inne": lambda model: model._centroids.shape[2],
+    "kpca": lambda model: model.kpca.n_features_in_,
+    "loda": lambda model: model.projections_.shape[1],
+    "mcd": lambda model: model.covariance_.shape[0],
+    "qmcd": lambda model: model._fitted_data.shape[1],
+    "rgraph": lambda model: model.X_train.shape[1],
+    "cblof": lambda model: model.cluster_centers_.shape[1],
 }
 
 

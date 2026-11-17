@@ -1,5 +1,6 @@
 import ast
 import json
+import math
 import tempfile
 import unittest
 from contextlib import nullcontext
@@ -119,6 +120,18 @@ class NamedModelResultTest(unittest.TestCase):
             self.assertEqual(len(result["detail"]["bundle_sha256"]), 64)
             self.assertFalse(default_file)  # no bootstrap when a named model is active
             self.assertIsNone(check_result(result, ml_screening.NAME, ml_screening.VERSION, DEFAULT_API_ID))
+
+    def test_every_registry_detector_scores_a_real_four_feature_window_through_build_ml_result(self):
+        from ap_eye.analyzers.ml_detectors import DETECTOR_NAMES
+        for detector in DETECTOR_NAMES:
+            with self.subTest(detector=detector):
+                result, _read, default_file = self.run_named(named_snapshot(make_bundle(detector), detector=detector))
+                self.assertEqual(result["status"], "ok", result)
+                self.assertEqual(result["detail"]["detector_name"], detector)
+                self.assertEqual(result["detail"]["model_id"], "mid-1")
+                self.assertTrue(math.isfinite(result["score"]) and math.isfinite(result["threshold"]))
+                self.assertFalse(default_file)
+                self.assertIsNone(check_result(result, ml_screening.NAME, ml_screening.VERSION, DEFAULT_API_ID))
 
     def test_real_api_id_model_keeps_the_window_api_id_and_rejects_other_apis(self):
         data = make_bundle(api_id=API)

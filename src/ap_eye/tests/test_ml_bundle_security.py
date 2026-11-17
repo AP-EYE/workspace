@@ -29,12 +29,22 @@ from ap_eye.analyzers.train_ml_screening import train_bundle
 FIXTURE = Path(__file__).resolve().parent / "data" / "ml_screening.json"
 PARAMS = {"iforest": {"contamination": 0.1, "random_state": 0}, "hbos": {"contamination": 0.1},
           "ocsvm": {"contamination": 0.1}, "pca": {"contamination": 0.1},
-          "copod": {"contamination": 0.1}, "ecod": {"contamination": 0.1}}
-NEW_DETECTORS = ("ocsvm", "pca", "copod", "ecod")
+          "copod": {"contamination": 0.1}, "ecod": {"contamination": 0.1},
+          "gmm": {"contamination": 0.1}, "inne": {"contamination": 0.1, "random_state": 0},
+          "kpca": {"contamination": 0.1}, "loda": {"contamination": 0.1}, "mcd": {"contamination": 0.1},
+          "qmcd": {"contamination": 0.1}, "rgraph": {"contamination": 0.1},
+          "cblof": {"contamination": 0.1}}  # CBLOF: default constructor parameters only (the verified scope)
+ADDED = ("gmm", "inne", "kpca", "loda", "mcd", "qmcd", "rgraph", "cblof")  # PyOD registry expansion (8)
+NEW_DETECTORS = ("ocsvm", "pca", "copod", "ecod") + ADDED
 EXPECTED_TRUSTED = {"iforest": ("pyod.models.iforest.IForest", "sklearn.tree._tree.Tree"),
                     "hbos": ("pyod.models.hbos.HBOS",),
                     "ocsvm": ("pyod.models.ocsvm.OCSVM",), "pca": ("pyod.models.pca.PCA",),
-                    "copod": ("pyod.models.copod.COPOD",), "ecod": ("pyod.models.ecod.ECOD",)}
+                    "copod": ("pyod.models.copod.COPOD",), "ecod": ("pyod.models.ecod.ECOD",),
+                    "gmm": ("pyod.models.gmm.GMM",), "inne": ("pyod.models.inne.INNE",),
+                    "kpca": ("pyod.models.kpca.KPCA", "pyod.models.kpca.PyODKernelPCA"),
+                    "loda": ("pyod.models.loda.LODA",), "mcd": ("pyod.models.mcd.MCD",),
+                    "qmcd": ("pyod.models.qmcd.QMCD",), "rgraph": ("pyod.models.rgraph.RGraph",),
+                    "cblof": ("pyod.models.cblof.CBLOF",)}
 SENTINEL: list = []  # must stay empty: nothing in a rejected payload may execute
 
 
@@ -481,6 +491,21 @@ class ResourceLimitTest(BundleSecurityBase):
             self.assert_rejected_before_inspection(bytes(blob))
 
 
+def holder(name, model):
+    """Object that really stores the dimension attribute: PyOD's GMM/MCD expose means_/covariance_ as read-only
+    properties delegating to the wrapped sklearn estimator (``detector_``)."""
+    return model.detector_ if name in ("gmm", "mcd") else model
+
+
+def _TRUE_FEATURE_COUNT_NAMES():
+    return ml_bundle._TRUE_FEATURE_COUNT
+
+
+def MlModelUploadLiteral():
+    from ap_eye.ops.operations import MlModelUpload
+    return MlModelUpload.model_fields["detector_name"].annotation.__args__
+
+
 class DetectorRegistryConsistencyTest(unittest.TestCase):
     """The detector name list is duplicated in several modules; catch drift between them cheaply."""
 
@@ -495,10 +520,31 @@ class DetectorRegistryConsistencyTest(unittest.TestCase):
         self.assertEqual(names, set(ops_detectors))
         literal_values = set(MlModelUpload.model_fields["detector_name"].annotation.__args__)
         self.assertEqual(names, literal_values)
+        self.assertEqual(names, set(_TRUE_FEATURE_COUNT_NAMES()))
+        self.assertEqual(names, set(EXPECTED_TRUSTED))
+        self.assertEqual(names, set(PARAMS))
+
+    def test_ui_select_options_match_the_registry_in_order(self):
+        import re
+        from ap_eye.analyzers.ml_detectors import DETECTOR_NAMES
+        from ap_eye.ops.ml_models import DETECTORS as ops_detectors
+
+        script = (Path(__file__).resolve().parents[1] / "ops" / "web" / "operations.js").read_text(encoding="utf-8")
+        select = re.search(r'<select id="ml-models-detector">(.*?)</select>', script, re.S)
+        self.assertIsNotNone(select)
+        options = re.findall(r'<option value="([^"]+)">([^<]+)</option>', select.group(1))
+        self.assertEqual([value for value, _label in options], list(DETECTOR_NAMES))
+        self.assertTrue(all(value == label for value, label in options))
+        self.assertEqual(list(ops_detectors), list(DETECTOR_NAMES))
+        self.assertEqual(list(MlModelUploadLiteral()), list(DETECTOR_NAMES))
 
 
 class ExtendedDetectorsTest(BundleSecurityBase):
-    """ocsvm/pca/copod/ecod: same rigor as iforest/hbos. Each has a stable single-type skops footprint."""
+    """ocsvm/pca/copod/ecod and gmm/inne/kpca/loda/mcd/qmcd/rgraph/cblof: same rigor as iforest/hbos.
+
+    Each has a fixed skops footprint for the verified data/parameters (see analyzers/README.md); the expected
+    type lists in EXPECTED_TRUSTED are hardcoded on purpose and never derived from the code under test.
+    """
 
     def test_roundtrip_exact_and_untrusted_types_match_constants(self):
         rows = np.asarray(self.data["baseline_windows"] + [self.data["observed_window"]], dtype=float)
@@ -623,10 +669,13 @@ class TrueFeatureCountTest(BundleSecurityBase):
 
     def test_model_missing_its_dimension_attribute_fails_closed(self):
         for name, attr in (("iforest", "detector_"), ("hbos", "bin_edges_"), ("ocsvm", "detector_"),
-                           ("pca", "detector_"), ("copod", "X_train"), ("ecod", "X_train")):
+                           ("pca", "detector_"), ("copod", "X_train"), ("ecod", "X_train"),
+                           ("gmm", "means_"), ("inne", "_centroids"), ("kpca", "kpca"), ("loda", "projections_"),
+                           ("mcd", "covariance_"), ("qmcd", "_fitted_data"), ("rgraph", "X_train"),
+                           ("cblof", "cluster_centers_")):
             with self.subTest(detector=name):
                 raw = self.raw(name)
-                delattr(raw["model"], attr)
+                delattr(holder(name, raw["model"]), attr)
                 with self.assertRaises(BundleError):
                     ml_bundle._validate_bundle_dict(raw)
 
@@ -647,6 +696,213 @@ class TrueFeatureCountTest(BundleSecurityBase):
             load_bundle_bytes(skops_io.dumps(raw), detector_name="hbos")
         raw.update(features=["a", "b", "c"])  # matching metadata loads fine
         self.assertEqual(load_bundle_bytes(skops_io.dumps(raw), detector_name="hbos").features, ["a", "b", "c"])
+
+
+class AddedDetectorFeatureCountTest(BundleSecurityBase):
+    """gmm/inne/kpca/loda/mcd/qmcd/rgraph/cblof: each true feature extractor, wrong metadata and bad attributes."""
+
+    # (detector, dimension-carrying attribute, builder of a same-shaped attribute with a wrong trained width of 99)
+    WIDE = {"gmm": ("means_", lambda: np.zeros((2, 99))), "inne": ("_centroids", lambda: np.zeros((2, 3, 99))),
+            "loda": ("projections_", lambda: np.zeros((5, 99))), "mcd": ("covariance_", lambda: np.zeros((99, 99))),
+            "qmcd": ("_fitted_data", lambda: np.zeros((4, 99))), "rgraph": ("X_train", lambda: np.zeros((4, 99))),
+            "cblof": ("cluster_centers_", lambda: np.zeros((8, 99)))}
+    four: dict = {}
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        from ap_eye.analyzers.ml_default_bundle import DEFAULT_API_ID, SYNTHETIC_BASELINE_WINDOWS
+        from ap_eye.analyzers.ml_window_adapter import WINDOW_FEATURES
+        cls.window_features = list(WINDOW_FEATURES)
+        with TemporaryDirectory() as tmp:
+            for name in ADDED:
+                cls.four[name] = train_bundle(detector_name=name, features=cls.window_features, api_id=DEFAULT_API_ID,
+                                              baseline_windows=SYNTHETIC_BASELINE_WINDOWS, params=PARAMS[name],
+                                              output_path=Path(tmp) / f"{name}.skops")
+
+    def test_extractor_reads_the_dimension_attribute_for_three_and_four_features(self):
+        sources = {"gmm": lambda m: m.means_.shape[1], "inne": lambda m: m._centroids.shape[2],
+                   "kpca": lambda m: m.kpca.n_features_in_, "loda": lambda m: m.projections_.shape[1],
+                   "mcd": lambda m: m.covariance_.shape[0], "qmcd": lambda m: m._fitted_data.shape[1],
+                   "rgraph": lambda m: m.X_train.shape[1], "cblof": lambda m: m.cluster_centers_.shape[1]}
+        for name in ADDED:
+            with self.subTest(detector=name):
+                for bundle, width in ((self.bundles[name], 3), (self.four[name], 4)):
+                    self.assertEqual(ml_bundle._TRUE_FEATURE_COUNT[name](bundle.model), width)
+                    self.assertEqual(sources[name](bundle.model), width)
+                    self.assertEqual(len(bundle.features), width)
+
+    def test_wrong_feature_metadata_is_rejected_before_any_scoring(self):
+        for name in ADDED:
+            for label, bundle, declared in (("4 trained, 3 declared", self.four[name], ["a", "b", "c"]),
+                                            ("3 trained, 4 declared", self.bundles[name], ["a", "b", "c", "d"]),
+                                            ("3 trained, 2 declared", self.bundles[name], ["a", "b"])):
+                with self.subTest(detector=name, case=label):
+                    raw = copy.deepcopy(bundle.to_dict())
+                    raw["features"] = declared
+                    with patch.object(type(raw["model"]), "decision_function", side_effect=AssertionError("scored")):
+                        with self.assertRaises(BundleError):
+                            ml_bundle._validate_bundle_dict(raw)
+                        with self.assertRaises(BundleError):
+                            load_bundle_bytes(skops_io.dumps(raw), detector_name=name)
+
+    def test_model_with_wrong_true_width_but_matching_metadata_is_rejected(self):
+        for name, (attr, wide) in self.WIDE.items():
+            with self.subTest(detector=name):
+                raw = self.raw(name)
+                setattr(holder(name, raw["model"]), attr, wide())
+                with self.assertRaises(BundleError):
+                    ml_bundle._validate_bundle_dict(raw)
+        raw = self.raw("kpca")
+        raw["model"].kpca.n_features_in_ = 99
+        with self.assertRaises(BundleError):
+            ml_bundle._validate_bundle_dict(raw)
+
+    def test_missing_or_unusable_dimension_attribute_fails_closed(self):
+        for name, attr in (("gmm", "means_"), ("inne", "_centroids"), ("kpca", "kpca"), ("loda", "projections_"),
+                           ("mcd", "covariance_"), ("qmcd", "_fitted_data"), ("rgraph", "X_train"),
+                           ("cblof", "cluster_centers_")):
+            for label, value in (("missing", ml_bundle), ("None", None), ("scalar", 5), ("0-d array", np.zeros(())),
+                                 ("string", "x")):
+                with self.subTest(detector=name, attr=attr, value=label):
+                    raw = self.raw(name)
+                    if value is ml_bundle:
+                        delattr(holder(name, raw["model"]), attr)
+                    else:
+                        setattr(holder(name, raw["model"]), attr, value)
+                    with self.assertRaises(BundleError):
+                        ml_bundle._validate_bundle_dict(raw)
+        raw = self.raw("kpca")
+        del raw["model"].kpca.n_features_in_
+        with self.assertRaises(BundleError):
+            ml_bundle._validate_bundle_dict(raw)
+
+    def test_each_detector_roundtrips_four_features_and_scores_a_single_real_row(self):
+        row = np.asarray([[58, 0.9, 5.0, 0.02]], dtype=float)
+        for name in ADDED:
+            with self.subTest(detector=name):
+                original = self.four[name]
+                blob = dump_bundle_bytes(original)
+                self.assertEqual(set(skops_io.get_untrusted_types(data=blob)), set(EXPECTED_TRUSTED[name]))
+                loaded = load_bundle_bytes(blob, detector_name=name)
+                self.assertEqual(loaded.features, self.window_features)
+                loaded_score = loaded.model.decision_function(row)
+                np.testing.assert_array_equal(loaded_score, original.model.decision_function(row))
+                self.assertEqual(loaded_score.shape, (1,))
+                self.assertTrue(np.isfinite(loaded_score).all() and np.isfinite(loaded.threshold))
+
+
+    def test_cblof_default_extractor_and_exact_trusted_type_on_production_window(self):
+        from skops.io import get_untrusted_types
+        for seed in range(6):
+            with self.subTest(seed=seed):
+                model = train_bundle_model("cblof", seed)
+                self.assertEqual(model.cluster_centers_.shape, (8, 4))
+                self.assertEqual(ml_bundle._TRUE_FEATURE_COUNT["cblof"](model), 4)
+                self.assertEqual(set(get_untrusted_types(data=skops_io.dumps(model))), {"pyod.models.cblof.CBLOF"})
+                self.assertEqual(model.decision_function(np.asarray([[58, 0.9, 5.0, 0.02]], dtype=float)).shape, (1,))
+        self.assertEqual(TRUSTED_TYPES_BY_DETECTOR["cblof"], ("pyod.models.cblof.CBLOF",))
+
+
+def train_bundle_model(name, seed):
+    """Fit a default-parameter detector on the exact production 24x4 baseline (no trust/validation involved)."""
+    import importlib
+    from ap_eye.analyzers.ml_default_bundle import SYNTHETIC_BASELINE_WINDOWS
+    cls = {"cblof": ("cblof", "CBLOF")}[name]
+    model = getattr(importlib.import_module(f"pyod.models.{cls[0]}"), cls[1])(contamination=0.1, random_state=seed)
+    return model.fit(np.asarray(SYNTHETIC_BASELINE_WINDOWS, dtype=float))
+
+
+class PyodExclusionTest(unittest.TestCase):
+    """Documentation-as-code for PyOD detectors evaluated and deliberately NOT registered.
+
+    Facts verified with pyod 3.6.8 / sklearn 1.9.1 / skops 0.16.0; a pyod/sklearn upgrade that changes one of them
+    should fail here so the README exclusion table and registry get re-reviewed rather than silently drifting.
+    """
+
+    @staticmethod
+    def fit(module, cls_name, rows, cols, seed=0, **params):
+        import importlib
+        model = getattr(importlib.import_module(f"pyod.models.{module}"), cls_name)(**params)
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            return model.fit(np.random.RandomState(seed).rand(rows, cols))
+
+    @staticmethod
+    def types(model):
+        return set(skops_io.get_untrusted_types(data=skops_io.dumps(model)))
+
+    def test_nothing_excluded_is_registered(self):
+        from ap_eye.analyzers.ml_detectors import DETECTOR_NAMES
+        for name in ("abod", "kde", "sampling", "loci", "rod", "sos", "cof", "sod", "lmdd", "mad", "knn", "lof"):
+            with self.subTest(detector=name):
+                self.assertNotIn(name, DETECTOR_NAMES)
+                self.assertNotIn(name, TRUSTED_TYPES_BY_DETECTOR)
+                self.assertNotIn(name, ml_bundle._TRUE_FEATURE_COUNT)
+
+    def test_abod_kde_sampling_types_vary_with_data_or_parameters(self):
+        small, large = self.types(self.fit("abod", "ABOD", 10, 4)), self.types(self.fit("abod", "ABOD", 30, 4))
+        self.assertEqual(small, {"pyod.models.abod.ABOD"})
+        self.assertGreater(large, small)
+        self.assertIn("sklearn.neighbors._kd_tree.KDTree", large)
+        kde_default, kde_ball = (self.types(self.fit("kde", "KDE", 24, 4, **p)) for p in ({}, {"algorithm": "ball_tree"}))
+        self.assertIn("sklearn.neighbors._kd_tree.KDTree", kde_default)
+        self.assertIn("sklearn.neighbors._ball_tree.BallTree", kde_ball)
+        self.assertNotEqual(kde_default, kde_ball)
+        sample_default, sample_manhattan = (self.types(self.fit("sampling", "Sampling", 24, 4, **p))
+                                            for p in ({}, {"metric": "manhattan"}))
+        self.assertIn("sklearn.metrics._dist_metrics.EuclideanDistance64", sample_default)
+        self.assertIn("sklearn.metrics._dist_metrics.ManhattanDistance64", sample_manhattan)
+
+    def test_loci_and_sos_score_wrong_width_rows_silently_and_expose_no_width(self):
+        for module, cls_name in (("loci", "LOCI"), ("sos", "SOS")):
+            with self.subTest(detector=module):
+                model = self.fit(module, cls_name, 24, 4)
+                self.assertEqual(len(self.types(model)), 1)
+                self.assertEqual([k for k, v in vars(model).items() if 4 in getattr(v, "shape", ())], [])
+                with warnings.catch_warnings():
+                    warnings.simplefilter("ignore")
+                    self.assertEqual(model.decision_function(np.random.RandomState(1).rand(1, 3)).shape, (1,))
+
+    def test_rod_has_no_width_attribute_and_is_silent_for_some_trained_widths(self):
+        wide = self.fit("rod", "ROD", 24, 4)
+        self.assertEqual([k for k, v in vars(wide).items() if 4 in getattr(v, "shape", ())], [])
+        with self.assertRaises(ValueError):
+            wide.decision_function(np.random.RandomState(1).rand(1, 3))
+        narrow = self.fit("rod", "ROD", 60, 3)
+        self.assertEqual(narrow.decision_function(np.random.RandomState(1).rand(1, 2)).shape, (1,))
+
+    def test_cof_and_sod_fit_and_type_are_valid_but_one_row_serving_scoring_fails(self):
+        """COF/SOD are excluded for the one-row contract (ml_screening scores decision_function([observed])[0]),
+        not because fit or the skops type footprint is bad. Both reproduced on 24x4 and 40x4 data."""
+        for rows in (24, 40):
+            cof = self.fit("cof", "COF", rows, 4)
+            sod = self.fit("sod", "SOD", rows, 4)
+            self.assertEqual(self.types(cof), {"pyod.models.cof.COF"})
+            self.assertEqual(self.types(sod), {"pyod.models.sod.SOD"})
+            one_row = np.random.RandomState(1).rand(1, 4)
+            with self.subTest(detector="cof", rows=rows), self.assertRaises(IndexError):
+                cof.decision_function(one_row)
+            with self.subTest(detector="sod", rows=rows), self.assertRaisesRegex(ValueError, "n_neighbors"):
+                sod.decision_function(one_row)
+
+    def test_cblof_is_supported_and_only_tiny_fit_sets_fail(self):
+        from ap_eye.analyzers.ml_detectors import DETECTOR_NAMES
+        self.assertIn("cblof", DETECTOR_NAMES)
+        for rows in (5, 8):  # below the fit boundary; the production fixture has 24 rows
+            with self.subTest(rows=rows), self.assertRaises(ValueError):
+                self.fit("cblof", "CBLOF", rows, 4)
+        for rows in (10, 24, 100):
+            model = self.fit("cblof", "CBLOF", rows, 4)
+            self.assertEqual(self.types(model), {"pyod.models.cblof.CBLOF"})
+            self.assertEqual(model.decision_function(np.random.RandomState(1).rand(1, 4)).shape, (1,))
+
+    def test_lmdd_cannot_be_serialized_and_mad_is_univariate(self):
+        with self.assertRaisesRegex(TypeError, "generator"):
+            skops_io.dumps(self.fit("lmdd", "LMDD", 24, 4))
+        with self.assertRaisesRegex(ValueError, "univariate"):
+            self.fit("mad", "MAD", 24, 4)
+        self.fit("mad", "MAD", 24, 1)
 
 
 class KnnExclusionTest(unittest.TestCase):

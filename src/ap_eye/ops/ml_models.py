@@ -21,7 +21,7 @@ MODEL_KIND = 'ml_model'
 POINTER_KIND = 'ml_model_active'
 LOCK_ID = 41109  # distinct from the rule-revision lock (41108)
 NAME_MAX = 100
-DETECTORS = ('iforest', 'hbos', 'ocsvm', 'pca', 'copod', 'ecod')
+DETECTORS = ('iforest', 'hbos', 'ocsvm', 'pca', 'copod', 'ecod', 'gmm', 'inne', 'kpca', 'loda', 'mcd', 'qmcd', 'rgraph', 'cblof')
 METADATA_SQL = ("id, username, at, payload->>'name' AS name, payload->>'detector_name' AS detector_name, "
                 "payload->'features' AS features, payload->>'api_id' AS api_id, "
                 "payload->'trained_windows' AS trained_windows, payload->'threshold' AS threshold, "
