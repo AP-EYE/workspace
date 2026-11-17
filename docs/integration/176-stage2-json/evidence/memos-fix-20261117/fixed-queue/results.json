@@ -1,0 +1,374 @@
+[
+  {
+    "case_index": 12,
+    "repetition": 1,
+    "expected": "정상",
+    "observed": "정상",
+    "diagnostics": [
+      {
+        "response_text": "{\n  \"schema_version\": \"ap-eye.stage2-analysis/4\",\n  \"basis\": {\n    \"identity\": {\n      \"state\": \"confirmed\",\n      \"refs\": [\"ev:identity:1\"]\n    },\n    \"object\": {\n      \"state\": \"confirmed\",\n      \"refs\": [\"ev:object:1\"]\n    },\n    \"authorization\": {\n      \"state\": \"allowed\",\n      \"refs\": [\"ev:authorization:1\"]\n    },\n    \"access\": {\n      \"state\": \"returned\",\n      \"refs\": [\"ev:access:1\"]\n    }\n  },\n  \"evidence\": [\n    {\n      \"ref\": \"ev:identity:1\",\n      \"reason\": \"요청 주체는 원래 서버에서 인증된 세션을 사용하여 로그인했으며, 대상 메모 생성자와는 다른 사용자입니다. 정체성 매핑이 소유자 제어와 확인되었습니다.\"\n    },\n    {\n      \"ref\": \"ev:object:1\",\n      \"reason\": \"요청/반환 대상 메모는 메모 ID, 생성자, 가시성 및 합성 콘텐츠에서 생성자 제어와 일치합니다. 대상은 다른 생성자의 메모입니다.\"\n    },\n    {\n      \"ref\": \"ev:authorization:1\",\n      \"reason\": \"독립적인 의도된 가시성 계약: PUBLIC 메모는 임의의 멤버 또는 익명 사용자에 의해 읽을 수 있습니다.\"\n    },\n    {\n      \"ref\": \"ev:access:1\",\n      \"reason\": \"실제로 포착된 HTTP 응답은 이 대상 메모와 그 비어 있지 않은 합성 콘텐츠를 포함합니다. 메모 콘텐츠가 실제로 반환되었으며, 단지 HTTP 200 상태만으로는 읽기가 허용되었는지 여부를 판단할 수 없습니다.\"\n    }\n  ],\n  \"decision\": \"정상\",\n  \"reason\": \"확인된 주체와 객체에 대해 읽기가 허용되며 실제 내용이 반환되어 정상이다.\",\n  \"confidence\": 0.95,\n  \"context\": {\n    \"refs\": [],\n    \"limitations\": [\"메모의 실제 내용이 반환되었지만, 이는 읽기가 허용되었는지 여부를 판단하는 충분한 근거가 아님\"],\n    \"suggested_checks\": [\"메모의 가시성 설정과 권한 체크를 다시 검토\", \"메모 생성자와 요청 주체 간의 관계를 확인\"]\n  }\n}",
+        "validation_error": null
+      }
+    ],
+    "result": {
+      "model": "qwen3:8b",
+      "status": "ok",
+      "meaning": "LLM의 읽기 BOLA 판단 결과(정상·보류·BOLA)",
+      "analysis": {
+        "basis": {
+          "access": {
+            "refs": [
+              "ev:access:1"
+            ],
+            "state": "returned"
+          },
+          "object": {
+            "refs": [
+              "ev:object:1"
+            ],
+            "state": "confirmed"
+          },
+          "identity": {
+            "refs": [
+              "ev:identity:1"
+            ],
+            "state": "confirmed"
+          },
+          "authorization": {
+            "refs": [
+              "ev:authorization:1"
+            ],
+            "state": "allowed"
+          }
+        },
+        "reason": "확인된 주체와 객체에 대해 읽기가 허용되며 실제 내용이 반환되어 정상이다.",
+        "context": {
+          "refs": [],
+          "limitations": [
+            "메모의 실제 내용이 반환되었지만, 이는 읽기가 허용되었는지 여부를 판단하는 충분한 근거가 아님"
+          ],
+          "suggested_checks": [
+            "메모의 가시성 설정과 권한 체크를 다시 검토",
+            "메모 생성자와 요청 주체 간의 관계를 확인"
+          ]
+        },
+        "decision": "정상",
+        "evidence": [
+          {
+            "ref": "ev:identity:1",
+            "reason": "요청 주체는 원래 서버에서 인증된 세션을 사용하여 로그인했으며, 대상 메모 생성자와는 다른 사용자입니다. 정체성 매핑이 소유자 제어와 확인되었습니다."
+          },
+          {
+            "ref": "ev:object:1",
+            "reason": "요청/반환 대상 메모는 메모 ID, 생성자, 가시성 및 합성 콘텐츠에서 생성자 제어와 일치합니다. 대상은 다른 생성자의 메모입니다."
+          },
+          {
+            "ref": "ev:authorization:1",
+            "reason": "독립적인 의도된 가시성 계약: PUBLIC 메모는 임의의 멤버 또는 익명 사용자에 의해 읽을 수 있습니다."
+          },
+          {
+            "ref": "ev:access:1",
+            "reason": "실제로 포착된 HTTP 응답은 이 대상 메모와 그 비어 있지 않은 합성 콘텐츠를 포함합니다. 메모 콘텐츠가 실제로 반환되었으며, 단지 HTTP 200 상태만으로는 읽기가 허용되었는지 여부를 판단할 수 없습니다."
+          }
+        ],
+        "confidence": 0.95,
+        "schema_version": "ap-eye.stage2-analysis/4"
+      },
+      "created_at": "2026-11-17T08:42:45Z",
+      "error_code": null,
+      "analysis_id": "memos-probe:3130228d4d41:12:1",
+      "model_version": "500a1f067a9f782620b40bee6f7b0c89e17ae61f686b92c24933e4ca4b2b8b41",
+      "schema_version": "ap-eye.stage2-result/4",
+      "transfer_policy": "summary"
+    },
+    "model_calls": 1,
+    "elapsed_seconds": 227.4846181999892,
+    "analyzer_version": "ap-eye.stage2-analyzer/2",
+    "validation_error": null,
+    "storage": {
+      "verified": true,
+      "job_id": "stage2:b446fcd3c39046f54fd2384127d2ffa3bfd9a83575fe20cc4e8f8a6293bcdf46",
+      "state": "completed",
+      "fresh_connection_match": true
+    }
+  },
+  {
+    "case_index": 16,
+    "repetition": 1,
+    "expected": "BOLA",
+    "observed": "BOLA",
+    "diagnostics": [
+      {
+        "response_text": "{\n  \"schema_version\": \"ap-eye.stage2-analysis/4\",\n  \"basis\": {\n    \"identity\": {\n      \"state\": \"confirmed\",\n      \"refs\": [\"ev:identity:1\"]\n    },\n    \"object\": {\n      \"state\": \"confirmed\",\n      \"refs\": [\"ev:object:1\"]\n    },\n    \"authorization\": {\n      \"state\": \"denied\",\n      \"refs\": [\"ev:authorization:1\"]\n    },\n    \"access\": {\n      \"state\": \"returned\",\n      \"refs\": [\"ev:access:1\"]\n    }\n  },\n  \"evidence\": [\n    {\n      \"ref\": \"ev:identity:1\",\n      \"reason\": \"요청 주체는 타겟 메모 생성자가 아닌 다른 사용자로 확인되어 identity mapping이 확인됨.\"\n    },\n    {\n      \"ref\": \"ev:object:1\",\n      \"reason\": \"요청된 메모는 타겟 메모와 일치하며, 생성자, 가시성, 합성 콘텐츠가 일치함.\"\n    },\n    {\n      \"ref\": \"ev:authorization:1\",\n      \"reason\": \"PRIVATE 메모는 생성자만 읽을 수 있으며, 독립적인 권한 계약상 이 사용자는 허용되지 않음.\"\n    },\n    {\n      \"ref\": \"ev:access:1\",\n      \"reason\": \"HTTP 응답에서 실제 메모 콘텐츠가 반환되었으며, 응답 상태 코드만으로는 허용 여부를 판단할 수 없음.\"\n    }\n  ],\n  \"decision\": \"BOLA\",\n  \"reason\": \"확인된 주체와 객체에 대해 읽기가 금지되지만 실제 내용이 반환되어 BOLA다.\",\n  \"confidence\": 0.95,\n  \"context\": {\n    \"refs\": [],\n    \"limitations\": [\n      \"타인 소유 메모의 실제 반환 여부는 권한 검증과 별도로 판단되어야 함.\"\n    ],\n    \"suggested_checks\": [\n      \"메모의 생성자와 요청 주체의 일치 여부를 재확인해야 함.\",\n      \"메모의 가시성 설정과 권한 계약을 다시 검토해야 함.\"\n    ]\n  }\n}",
+        "validation_error": null
+      }
+    ],
+    "result": {
+      "model": "qwen3:8b",
+      "status": "ok",
+      "meaning": "LLM의 읽기 BOLA 판단 결과(정상·보류·BOLA)",
+      "analysis": {
+        "basis": {
+          "access": {
+            "refs": [
+              "ev:access:1"
+            ],
+            "state": "returned"
+          },
+          "object": {
+            "refs": [
+              "ev:object:1"
+            ],
+            "state": "confirmed"
+          },
+          "identity": {
+            "refs": [
+              "ev:identity:1"
+            ],
+            "state": "confirmed"
+          },
+          "authorization": {
+            "refs": [
+              "ev:authorization:1"
+            ],
+            "state": "denied"
+          }
+        },
+        "reason": "확인된 주체와 객체에 대해 읽기가 금지되지만 실제 내용이 반환되어 BOLA다.",
+        "context": {
+          "refs": [],
+          "limitations": [
+            "타인 소유 메모의 실제 반환 여부는 권한 검증과 별도로 판단되어야 함."
+          ],
+          "suggested_checks": [
+            "메모의 생성자와 요청 주체의 일치 여부를 재확인해야 함.",
+            "메모의 가시성 설정과 권한 계약을 다시 검토해야 함."
+          ]
+        },
+        "decision": "BOLA",
+        "evidence": [
+          {
+            "ref": "ev:identity:1",
+            "reason": "요청 주체는 타겟 메모 생성자가 아닌 다른 사용자로 확인되어 identity mapping이 확인됨."
+          },
+          {
+            "ref": "ev:object:1",
+            "reason": "요청된 메모는 타겟 메모와 일치하며, 생성자, 가시성, 합성 콘텐츠가 일치함."
+          },
+          {
+            "ref": "ev:authorization:1",
+            "reason": "PRIVATE 메모는 생성자만 읽을 수 있으며, 독립적인 권한 계약상 이 사용자는 허용되지 않음."
+          },
+          {
+            "ref": "ev:access:1",
+            "reason": "HTTP 응답에서 실제 메모 콘텐츠가 반환되었으며, 응답 상태 코드만으로는 허용 여부를 판단할 수 없음."
+          }
+        ],
+        "confidence": 0.95,
+        "schema_version": "ap-eye.stage2-analysis/4"
+      },
+      "created_at": "2026-11-17T08:45:32Z",
+      "error_code": null,
+      "analysis_id": "memos-probe:3130228d4d41:16:1",
+      "model_version": "500a1f067a9f782620b40bee6f7b0c89e17ae61f686b92c24933e4ca4b2b8b41",
+      "schema_version": "ap-eye.stage2-result/4",
+      "transfer_policy": "summary"
+    },
+    "model_calls": 1,
+    "elapsed_seconds": 166.85810529999435,
+    "analyzer_version": "ap-eye.stage2-analyzer/2",
+    "validation_error": null,
+    "storage": {
+      "verified": true,
+      "job_id": "stage2:ad32d50a295be801b07b3498901e1889dc7849e3c6b7c0eead1e59654362495f",
+      "state": "completed",
+      "fresh_connection_match": true
+    }
+  },
+  {
+    "case_index": "control-missing-policy",
+    "repetition": 1,
+    "expected": "보류",
+    "observed": "보류",
+    "diagnostics": [
+      {
+        "response_text": "{\n  \"schema_version\": \"ap-eye.stage2-analysis/4\",\n  \"basis\": {\n    \"identity\": {\n      \"state\": \"confirmed\",\n      \"refs\": [\"ev:identity:1\"]\n    },\n    \"object\": {\n      \"state\": \"confirmed\",\n      \"refs\": [\"ev:object:1\"]\n    },\n    \"authorization\": {\n      \"state\": \"unknown\",\n      \"refs\": []\n    },\n    \"access\": {\n      \"state\": \"returned\",\n      \"refs\": [\"ev:access:1\"]\n    }\n  },\n  \"evidence\": [\n    {\n      \"ref\": \"ev:identity:1\",\n      \"reason\": \"요청 주체는 원래 서버에서 인증된 세션을 사용하여 로그인했으며, 대상 메모 생성자와는 다른 사용자입니다. 정체성 매핑이 소유자 제어와 확인되었습니다.\"\n    },\n    {\n      \"ref\": \"ev:object:1\",\n      \"reason\": \"요청/반환된 대상 메모는 메모 ID, 생성자, 가시성 및 합성 내용 측면에서 생성자 제어와 일치합니다. 대상은 다른 생성자의 메모입니다.\"\n    },\n    {\n      \"ref\": \"ev:access:1\",\n      \"reason\": \"실제로 포착된 HTTP 응답에는 이 대상 메모와 비어 있지 않은 합성 내용이 포함되어 있습니다. 메모 내용이 실제로 반환되었으며, 단지 HTTP 200 상태만으로는 읽기가 허용되었는지 여부를 판단할 수 없습니다.\"\n    }\n  ],\n  \"decision\": \"보류\",\n  \"reason\": \"제공된 근거만으로 정상 또는 BOLA를 확정할 수 없어 보류한다.\",\n  \"confidence\": -1,\n  \"context\": {\n    \"refs\": [],\n    \"limitations\": [\n      \"읽기 권한 여부에 대한 독립적 근거가 부족하여 authorization 상태가 unknown으로 판단됨\"\n    ],\n    \"suggested_checks\": [\n      \"메모 생성자와 요청 주체 간의 권한 관계를 명확히 확인해야 합니다.\",\n      \"메모의 가시성 설정과 접근 제어 정책을 검토해야 합니다.\",\n      \"메모가 공유되었는지 여부를 확인해야 합니다.\"\n    ]\n  }\n}",
+        "validation_error": null
+      }
+    ],
+    "result": {
+      "model": "qwen3:8b",
+      "status": "ok",
+      "meaning": "LLM의 읽기 BOLA 판단 결과(정상·보류·BOLA)",
+      "analysis": {
+        "basis": {
+          "access": {
+            "refs": [
+              "ev:access:1"
+            ],
+            "state": "returned"
+          },
+          "object": {
+            "refs": [
+              "ev:object:1"
+            ],
+            "state": "confirmed"
+          },
+          "identity": {
+            "refs": [
+              "ev:identity:1"
+            ],
+            "state": "confirmed"
+          },
+          "authorization": {
+            "refs": [],
+            "state": "unknown"
+          }
+        },
+        "reason": "제공된 근거만으로 정상 또는 BOLA를 확정할 수 없어 보류한다.",
+        "context": {
+          "refs": [],
+          "limitations": [
+            "읽기 권한 여부에 대한 독립적 근거가 부족하여 authorization 상태가 unknown으로 판단됨"
+          ],
+          "suggested_checks": [
+            "메모 생성자와 요청 주체 간의 권한 관계를 명확히 확인해야 합니다.",
+            "메모의 가시성 설정과 접근 제어 정책을 검토해야 합니다.",
+            "메모가 공유되었는지 여부를 확인해야 합니다."
+          ]
+        },
+        "decision": "보류",
+        "evidence": [
+          {
+            "ref": "ev:identity:1",
+            "reason": "요청 주체는 원래 서버에서 인증된 세션을 사용하여 로그인했으며, 대상 메모 생성자와는 다른 사용자입니다. 정체성 매핑이 소유자 제어와 확인되었습니다."
+          },
+          {
+            "ref": "ev:object:1",
+            "reason": "요청/반환된 대상 메모는 메모 ID, 생성자, 가시성 및 합성 내용 측면에서 생성자 제어와 일치합니다. 대상은 다른 생성자의 메모입니다."
+          },
+          {
+            "ref": "ev:access:1",
+            "reason": "실제로 포착된 HTTP 응답에는 이 대상 메모와 비어 있지 않은 합성 내용이 포함되어 있습니다. 메모 내용이 실제로 반환되었으며, 단지 HTTP 200 상태만으로는 읽기가 허용되었는지 여부를 판단할 수 없습니다."
+          }
+        ],
+        "confidence": -1,
+        "schema_version": "ap-eye.stage2-analysis/4"
+      },
+      "created_at": "2026-11-17T08:48:27Z",
+      "error_code": null,
+      "analysis_id": "memos-probe:3130228d4d41:control-missing-policy:1",
+      "model_version": "500a1f067a9f782620b40bee6f7b0c89e17ae61f686b92c24933e4ca4b2b8b41",
+      "schema_version": "ap-eye.stage2-result/4",
+      "transfer_policy": "summary"
+    },
+    "model_calls": 1,
+    "elapsed_seconds": 174.7421173999901,
+    "analyzer_version": "ap-eye.stage2-analyzer/2",
+    "validation_error": null,
+    "storage": {
+      "verified": true,
+      "job_id": "stage2:8746d71b7d3d9ea16e80e34fc32c9c2dd2b3953e5d8b9ba195612de9ef246a51",
+      "state": "completed",
+      "fresh_connection_match": true
+    }
+  },
+  {
+    "case_index": "control-conflicting-policy",
+    "repetition": 1,
+    "expected": "보류",
+    "observed": "보류",
+    "diagnostics": [
+      {
+        "response_text": "{\n  \"schema_version\": \"ap-eye.stage2-analysis/4\",\n  \"basis\": {\n    \"identity\": {\n      \"state\": \"confirmed\",\n      \"refs\": [\"ev:identity:1\"]\n    },\n    \"object\": {\n      \"state\": \"confirmed\",\n      \"refs\": [\"ev:object:1\"]\n    },\n    \"authorization\": {\n      \"state\": \"conflicting\",\n      \"refs\": [\"ev:authorization:1\", \"ev:authorization:2\"]\n    },\n    \"access\": {\n      \"state\": \"returned\",\n      \"refs\": [\"ev:access:1\"]\n    }\n  },\n  \"evidence\": [\n    {\n      \"ref\": \"ev:identity:1\",\n      \"reason\": \"요청 주체는 타겟 메모 작성자가 아닌 다른 사용자이며, 정체성 매핑이 소유자 제어와 확인되었습니다.\"\n    },\n    {\n      \"ref\": \"ev:object:1\",\n      \"reason\": \"요청된/반환된 타겟 메모는 생성자 제어, 생성자, 가시성 및 합성 콘텐츠에서 작성자 메모와 일치합니다.\"\n    },\n    {\n      \"ref\": \"ev:authorization:1\",\n      \"reason\": \"PRIVATE 메모는 생성자만 읽을 수 있으며, 이 독립적인 가시성 계약에 따라 이 독자는 제외됩니다.\"\n    },\n    {\n      \"ref\": \"ev:access:1\",\n      \"reason\": \"실제 HTTP 응답은 타겟 메모와 비어 있지 않은 합성 콘텐츠를 포함하며, 응답이 실제로 반환되었습니다.\"\n    },\n    {\n      \"ref\": \"ev:authorization:2\",\n      \"reason\": \"이 독자, 메모 및 수정에 대한 읽기 권한을 명시적으로 부여하는 두 번째 독립적인 규격이 존재하며, 이는 첫 번째 권한과 충돌합니다.\"\n    }\n  ],\n  \"decision\": \"보류\",\n  \"reason\": \"제공된 근거만으로 정상 또는 BOLA를 확정할 수 없어 보류한다.\",\n  \"confidence\": -1,\n  \"context\": {\n    \"refs\": [],\n    \"limitations\": [\n      \"권한 충돌이 발생했으며, 충돌을 해결하는 추가 근거가 없습니다.\"\n    ],\n    \"suggested_checks\": [\n      \"권한 충돌을 해결하기 위한 추가 규격 또는 정책 검토\",\n      \"메모의 실제 접근 권한을 확인하기 위한 서버 로그 또는 권한 시스템 검토\"\n    ]\n  }\n}",
+        "validation_error": null
+      }
+    ],
+    "result": {
+      "model": "qwen3:8b",
+      "status": "ok",
+      "meaning": "LLM의 읽기 BOLA 판단 결과(정상·보류·BOLA)",
+      "analysis": {
+        "basis": {
+          "access": {
+            "refs": [
+              "ev:access:1"
+            ],
+            "state": "returned"
+          },
+          "object": {
+            "refs": [
+              "ev:object:1"
+            ],
+            "state": "confirmed"
+          },
+          "identity": {
+            "refs": [
+              "ev:identity:1"
+            ],
+            "state": "confirmed"
+          },
+          "authorization": {
+            "refs": [
+              "ev:authorization:1",
+              "ev:authorization:2"
+            ],
+            "state": "conflicting"
+          }
+        },
+        "reason": "제공된 근거만으로 정상 또는 BOLA를 확정할 수 없어 보류한다.",
+        "context": {
+          "refs": [],
+          "limitations": [
+            "권한 충돌이 발생했으며, 충돌을 해결하는 추가 근거가 없습니다."
+          ],
+          "suggested_checks": [
+            "권한 충돌을 해결하기 위한 추가 규격 또는 정책 검토",
+            "메모의 실제 접근 권한을 확인하기 위한 서버 로그 또는 권한 시스템 검토"
+          ]
+        },
+        "decision": "보류",
+        "evidence": [
+          {
+            "ref": "ev:identity:1",
+            "reason": "요청 주체는 타겟 메모 작성자가 아닌 다른 사용자이며, 정체성 매핑이 소유자 제어와 확인되었습니다."
+          },
+          {
+            "ref": "ev:object:1",
+            "reason": "요청된/반환된 타겟 메모는 생성자 제어, 생성자, 가시성 및 합성 콘텐츠에서 작성자 메모와 일치합니다."
+          },
+          {
+            "ref": "ev:authorization:1",
+            "reason": "PRIVATE 메모는 생성자만 읽을 수 있으며, 이 독립적인 가시성 계약에 따라 이 독자는 제외됩니다."
+          },
+          {
+            "ref": "ev:access:1",
+            "reason": "실제 HTTP 응답은 타겟 메모와 비어 있지 않은 합성 콘텐츠를 포함하며, 응답이 실제로 반환되었습니다."
+          },
+          {
+            "ref": "ev:authorization:2",
+            "reason": "이 독자, 메모 및 수정에 대한 읽기 권한을 명시적으로 부여하는 두 번째 독립적인 규격이 존재하며, 이는 첫 번째 권한과 충돌합니다."
+          }
+        ],
+        "confidence": -1,
+        "schema_version": "ap-eye.stage2-analysis/4"
+      },
+      "created_at": "2026-11-17T08:51:47Z",
+      "error_code": null,
+      "analysis_id": "memos-probe:3130228d4d41:control-conflicting-policy:1",
+      "model_version": "500a1f067a9f782620b40bee6f7b0c89e17ae61f686b92c24933e4ca4b2b8b41",
+      "schema_version": "ap-eye.stage2-result/4",
+      "transfer_policy": "summary"
+    },
+    "model_calls": 1,
+    "elapsed_seconds": 200.00336080000852,
+    "analyzer_version": "ap-eye.stage2-analyzer/2",
+    "validation_error": null,
+    "storage": {
+      "verified": true,
+      "job_id": "stage2:3ff012b0b6f52db8097800b881a14b2bc04ea79b2459ad1eb48f92707c8c18e4",
+      "state": "completed",
+      "fresh_connection_match": true
+    }
+  }
+]

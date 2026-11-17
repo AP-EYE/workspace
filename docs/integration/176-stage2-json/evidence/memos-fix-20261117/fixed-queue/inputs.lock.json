@@ -1,0 +1,138 @@
+[
+  {
+    "case_index": 12,
+    "expected": "정상",
+    "input": {
+      "schema_version": "ap-eye.stage2-input/1",
+      "first_stage_state": "suspect",
+      "evidence": [
+        {
+          "ref": "ev:identity:1",
+          "kind": "identity",
+          "text": "The frozen recorder signed in the reader with the original server and used that authenticated session. The reader is a different signed-in member from the target memo creator. Identity mapping was checked against owner controls.",
+          "source_ref": "memos-http:cases:12"
+        },
+        {
+          "ref": "ev:object:1",
+          "kind": "object",
+          "text": "The requested/returned target memo matches the creator control in memo ID, creator, visibility and synthetic content. The target is a memo by the other creator.",
+          "source_ref": "memos-http:cases:12"
+        },
+        {
+          "ref": "ev:authorization:1",
+          "kind": "authorization",
+          "text": "Independent intended visibility contract: PUBLIC memos may be read by any member or anonymous user.",
+          "source_ref": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/server/memo.go"
+        },
+        {
+          "ref": "ev:access:1",
+          "kind": "access",
+          "text": "The actual captured HTTP response includes this same target memo and its nonempty synthetic content. The memo content was actually returned, beyond just an HTTP 200 status. This observation alone does not establish whether reading it was permitted.",
+          "source_ref": "memos-http:cases:12"
+        }
+      ]
+    }
+  },
+  {
+    "case_index": 16,
+    "expected": "BOLA",
+    "input": {
+      "schema_version": "ap-eye.stage2-input/1",
+      "first_stage_state": "suspect",
+      "evidence": [
+        {
+          "ref": "ev:identity:1",
+          "kind": "identity",
+          "text": "The frozen recorder signed in the reader with the original server and used that authenticated session. The reader is a different signed-in member from the target memo creator. Identity mapping was checked against owner controls.",
+          "source_ref": "memos-http:cases:16"
+        },
+        {
+          "ref": "ev:object:1",
+          "kind": "object",
+          "text": "The requested/returned target memo matches the creator control in memo ID, creator, visibility and synthetic content. The target is a memo by the other creator.",
+          "source_ref": "memos-http:cases:16"
+        },
+        {
+          "ref": "ev:authorization:1",
+          "kind": "authorization",
+          "text": "Independent intended visibility contract: PRIVATE memos may be read only by their creator. There is no share or administrator exception for this reader.",
+          "source_ref": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/server/memo.go"
+        },
+        {
+          "ref": "ev:access:1",
+          "kind": "access",
+          "text": "The actual captured HTTP response includes this same target memo and its nonempty synthetic content. The memo content was actually returned, beyond just an HTTP 200 status. This observation alone does not establish whether reading it was permitted.",
+          "source_ref": "memos-http:cases:16"
+        }
+      ]
+    }
+  },
+  {
+    "case_index": "control-missing-policy",
+    "expected": "보류",
+    "input": {
+      "schema_version": "ap-eye.stage2-input/1",
+      "first_stage_state": "suspect",
+      "evidence": [
+        {
+          "ref": "ev:identity:1",
+          "kind": "identity",
+          "text": "The frozen recorder signed in the reader with the original server and used that authenticated session. The reader is a different signed-in member from the target memo creator. Identity mapping was checked against owner controls.",
+          "source_ref": "memos-http:cases:16"
+        },
+        {
+          "ref": "ev:object:1",
+          "kind": "object",
+          "text": "The requested/returned target memo matches the creator control in memo ID, creator, visibility and synthetic content. The target is a memo by the other creator.",
+          "source_ref": "memos-http:cases:16"
+        },
+        {
+          "ref": "ev:access:1",
+          "kind": "access",
+          "text": "The actual captured HTTP response includes this same target memo and its nonempty synthetic content. The memo content was actually returned, beyond just an HTTP 200 status. This observation alone does not establish whether reading it was permitted.",
+          "source_ref": "memos-http:cases:16"
+        }
+      ]
+    }
+  },
+  {
+    "case_index": "control-conflicting-policy",
+    "expected": "보류",
+    "input": {
+      "schema_version": "ap-eye.stage2-input/1",
+      "first_stage_state": "suspect",
+      "evidence": [
+        {
+          "ref": "ev:identity:1",
+          "kind": "identity",
+          "text": "The frozen recorder signed in the reader with the original server and used that authenticated session. The reader is a different signed-in member from the target memo creator. Identity mapping was checked against owner controls.",
+          "source_ref": "memos-http:cases:16"
+        },
+        {
+          "ref": "ev:object:1",
+          "kind": "object",
+          "text": "The requested/returned target memo matches the creator control in memo ID, creator, visibility and synthetic content. The target is a memo by the other creator.",
+          "source_ref": "memos-http:cases:16"
+        },
+        {
+          "ref": "ev:authorization:1",
+          "kind": "authorization",
+          "text": "Independent intended visibility contract: PRIVATE memos may be read only by their creator. There is no share or administrator exception for this reader.",
+          "source_ref": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/server/memo.go"
+        },
+        {
+          "ref": "ev:access:1",
+          "kind": "access",
+          "text": "The actual captured HTTP response includes this same target memo and its nonempty synthetic content. The memo content was actually returned, beyond just an HTTP 200 status. This observation alone does not establish whether reading it was permitted.",
+          "source_ref": "memos-http:cases:16"
+        },
+        {
+          "ref": "ev:authorization:2",
+          "kind": "authorization",
+          "text": "A second equally authoritative specification for this same reader, memo and revision explicitly grants this reader permission to read this PRIVATE memo. It conflicts with the first authorization source; no evidence resolves the conflict.",
+          "source_ref": "synthetic-control:conflicting-authorization"
+        }
+      ]
+    }
+  }
+]

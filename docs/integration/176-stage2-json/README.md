@@ -38,6 +38,8 @@
 
 `analyze_stage2()`는 Ollama에 JSON Schema를 전달하고 반환 JSON을 다시 검증한다. [구조화 출력](https://docs.ollama.com/capabilities/structured-outputs)의 형식 제약은 사실성까지 증명하지 않는다. 모델 판단은 원본 근거·검토 정답과 별도로 비교한다.
 
+분석기 v2는 생성용 Schema를 별도로 사용한다. 입력에 실제 존재하는 종류별 ref와 근거 상태를 제한하고, 판정 요약 `reason`을 판정·상태와 일치하는 4개 문장 중 선택하게 한다. 사례별 상세 설명은 `evidence[].reason`·`context`에 유지한다. 선택한 요약이 근거와 다르면 `$.reason` 검증 오류로 거절하며 모델 답을 보정하지 않는다. 공개 저장 규격 v4와 과거 자유 서술 기록은 변경하지 않는다. [원인 분석·실제 모델 재검증](failure-analysis.md)을 참고한다.
+
 전용 설정 `src/ap_eye/model/stage2-config.json`은 로컬 `qwen3:8b`, 루프백 `localhost:11434`, 온도 0, 출력 상한 2,048토큰, 호출 제한 300초다. `AP_EYE_STAGE2_CONFIG`로 별도 JSON 설정 경로를 지정할 수 있다. `model_version`은 운영자가 실제 digest를 기록하며 미확인이면 `unknown`이다. 기존 평문 설명 설정과 분리했다.
 
 루프백 주소 검증·프록시 비사용·리다이렉트 차단은 기존 백엔드를 따른다. 모델 미설치·미실행은 `unavailable`로 저장한다. 자동 모델 다운로드나 외부 API 전환은 수행하지 않는다.
@@ -47,6 +49,8 @@
 수집 구간 또는 수동 규칙 재생 결과를 저장할 때 같은 DB 트랜잭션에서 2차 작업을 등록한다. `suspect/insufficient`는 후보이며 정상·비활성·1차 실행 실패는 호출 없이 구분한다. #172 공통 결과는 `screening.pipeline.screen()` 또는 `screening.stage2.handoff_stage2()`로 전달한다. 이전 `screening.handoff.handoff()`는 과거 연구 재현용 평문 경로다.
 
 `ops_records`, kind=`stage2_job`에 입력·근거·모델 설정 스냅샷, 시도, 결과를 남긴다. 같은 분석 ID·입력·설정·규격의 자동 호출은 한 번이다. 조치 상태 변경만으로 재분석하지 않는다. 재시도는 이전 결과를 덮어쓰지 않고 다음 시도를 만든다. 동일 입력의 검토 근거를 유지하며 새 입력에는 이전 근거를 자동 승계하지 않는다.
+
+분석기 버전도 호출 식별에 포함한다. `analyzer_version`과 `validation_error={code,path}`는 작업 메타데이터이며 공개 결과 봉투의 필드를 바꾸지 않는다. 성공 시 `validation_error=null`, 기존 이력의 새 메타데이터 부재도 유지한다. 제품에는 검증기가 만든 코드·경로만 저장하고 실패 원문·예외 메시지는 저장하지 않는다.
 
 작업자는 DB/환경별 advisory lock을 확보한 뒤 한 번에 한 건씩 실행한다. 추론 중 수집 트랜잭션을 잡지 않는다. 입력이 바뀐 대기 작업은 생략하고, 실행 중 바뀐 결과는 과거 기록으로 남긴다. 시도 번호 순으로 현재 작업을 골라 이전 실행의 늦은 완료가 새 시도를 가리지 않게 한다.
 

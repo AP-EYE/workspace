@@ -14,7 +14,7 @@ from psycopg.types.json import Jsonb
 
 from ap_eye.inventory.store import connect
 from ap_eye.model.contract import STAGE2_RESULT_VERSION
-from ap_eye.model.stage2 import analyze_stage2, load_stage2_config, prepare_input
+from ap_eye.model.stage2 import ANALYZER_VERSION, analyze_stage2, load_stage2_config, prepare_input
 from . import auth
 
 LOG = logging.getLogger(__name__)
@@ -42,7 +42,8 @@ def public(row) -> dict:
     value = row['payload']
     return {'id': row['id'], **{key: value.get(key) for key in (
         'analysis_id', 'state', 'first_stage_state', 'attempt', 'reason', 'result',
-        'model_calls', 'elapsed_seconds', 'source_signature', 'input_digest')},
+        'model_calls', 'elapsed_seconds', 'source_signature', 'input_digest',
+        'analyzer_version', 'validation_error')},
         'saved_at': row['at'].isoformat()}
 
 
@@ -76,7 +77,7 @@ def enqueue(conn, analysis_id: str, payload: dict, username: str, *, retry=False
             except Exception:
                 config = {'invalid': True}
         fingerprint = digest({'source': signature, 'input': prepared, 'config': config,
-                              'result_version': STAGE2_RESULT_VERSION})
+                              'result_version': STAGE2_RESULT_VERSION, 'analyzer_version': ANALYZER_VERSION})
         matching = [r for r in rows if r['payload'].get('fingerprint') == fingerprint]
         if matching and (not retry or matching[0]['payload']['state'] in ('pending', 'running')):
             return public(matching[0])
@@ -89,7 +90,8 @@ def enqueue(conn, analysis_id: str, payload: dict, username: str, *, retry=False
                  'input_digest': digest(prepared), 'config': config, 'attempt': attempt,
                  'first_stage_state': state, 'state': 'pending' if candidate else 'skipped',
                  'reason': None if candidate else 'first_stage_' + state,
-                 'result': None, 'model_calls': 0, 'elapsed_seconds': 0}
+                 'result': None, 'model_calls': 0, 'elapsed_seconds': 0,
+                 'analyzer_version': ANALYZER_VERSION, 'validation_error': None}
         row = conn.execute("INSERT INTO ops_records(id,kind,username,payload) VALUES (%s,%s,%s,%s) RETURNING id,payload,at",
                            (key, KIND, username, Jsonb(value))).fetchone()
         auth.audit(conn, username, 'analysis.stage2.enqueue', value['state'], analysis_id, {'job_id': key})

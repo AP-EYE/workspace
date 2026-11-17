@@ -2,6 +2,7 @@
 from copy import deepcopy
 import threading
 import unittest
+from unittest.mock import patch
 
 from psycopg.types.json import Jsonb
 
@@ -49,6 +50,19 @@ class Stage2JobTests(unittest.TestCase):
             jobs.enqueue(conn, 'case-176', payload, 'ana', retry=True, config=CONFIG)
             jobs.process_one(conn, 'observed', backend=Backend())
             self.assertEqual([r['payload']['state'] for r in jobs._rows(conn, 'case-176')], ['completed', 'failed'])
+
+    def test_analyzer_revision_invalidates_reuse_and_preserves_validation_location(self):
+        with connect(DSN) as conn:
+            payload = self.seed(conn)
+            jobs.enqueue(conn, 'case-176', payload, 'ana', config=CONFIG)
+            jobs.process_one(conn, 'observed', backend=Backend(text='{'))
+            first = jobs.current(conn, 'case-176', payload)
+            self.assertEqual(first['validation_error'], {'code': 'invalid_stage2_json', 'path': '$'})
+            with patch.object(jobs, 'ANALYZER_VERSION', 'test-next-analyzer'):
+                second = jobs.enqueue(conn, 'case-176', payload, 'ana', config=CONFIG)
+            self.assertEqual(second['attempt'], 2)
+            self.assertNotEqual(first['id'], second['id'])
+            self.assertEqual(jobs._rows(conn, 'case-176')[1]['payload']['result'], first['result'])
 
     def test_old_completion_does_not_hide_new_config_attempt(self):
         with connect(DSN) as conn:

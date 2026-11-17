@@ -308,7 +308,7 @@ def stage2_analysis_schema() -> dict:
     limit are checked in Python beyond this structural schema. Both enforce
     that unresolved findings cannot support 정상 or BOLA.
     Model confidence is self-reported, not a calibrated correctness probability.
-    Its numeric sentinel 2 means unknown and must not be treated as 200%.
+    Its numeric sentinel -1 means unknown and must not be treated as a percentage.
     """
     text = {"type": "string", "minLength": 1, "maxLength": 2000, "pattern": r"\S"}
     ref = {"type": "string", "minLength": 1, "maxLength": 128, "pattern": _STAGE2_REF_PATTERN}

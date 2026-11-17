@@ -8,6 +8,7 @@ from ap_eye.model import ModelResponseError, ModelUnavailable
 from ap_eye.model.backends.ollama import OllamaBackend
 from ap_eye.model.contract import STAGE2_SCHEMA_VERSION
 from ap_eye.model.stage2 import analyze_stage2, prepare_input
+from ap_eye.model.stage2_generation import conclusion_reason
 from ap_eye.screening.stage2 import handoff_stage2
 from ap_eye.tests.test_stage2_contract import analysis
 
@@ -19,6 +20,7 @@ FIRST = {'status': 'ok', 'decision': 'suspect', 'signals': {
 
 def response(decision='보류'):
     value = analysis(decision)
+    value['reason'] = conclusion_reason(value)
     if decision == '보류':
         value['evidence'][0]['ref'] = 'ev:observation:1'
     return json.dumps(value, ensure_ascii=False)
@@ -111,6 +113,31 @@ class Stage2ConnectorTests(unittest.TestCase):
         value['basis']['authorization'] = {'state': 'denied', 'refs': ['ev:observation:1']}
         run = self.run_model(Backend(json.dumps(value)))
         self.assertEqual(run['result']['error_code'], 'invalid_stage2_analysis')
+        self.assertEqual(run['validation_error'], {'code': 'invalid_stage2_analysis',
+                                                  'path': '$.basis.authorization.refs'})
+
+    def test_contradictory_summary_is_rejected_without_rewriting_or_raw_storage(self):
+        value = json.loads(response('정상'))
+        value['reason'] = 'BOLA 조건이 충족되었으며 권한이 거부되었지만 정상이다. PRIVATE-MARKER'
+        sources = [{'ref': f'ev:{kind}:1', 'kind': kind, 'text': 'Reviewed fact.', 'source_ref': 'fixture:176'}
+                   for kind in ('identity', 'object', 'authorization', 'access')]
+        run = self.run_model(Backend(json.dumps(value)), evidence=sources)
+        self.assertEqual(run['result']['status'], 'error')
+        self.assertIsNone(run['result']['analysis'])
+        self.assertEqual(run['validation_error'], {'code': 'invalid_stage2_analysis', 'path': '$.reason'})
+        self.assertNotIn('PRIVATE-MARKER', json.dumps(run))
+        self.assertEqual(run['model_calls'], 1)
+
+    def test_returned_forbidden_content_cannot_be_reported_as_normal(self):
+        # Exact structural failure observed in the real baseline BOLA response.
+        value = json.loads(response('BOLA'))
+        value.update(decision='정상', reason='읽기 요청이 정상적으로 처리됐다.')
+        sources = [{'ref': f'ev:{kind}:1', 'kind': kind, 'text': 'Reviewed fact.', 'source_ref': 'fixture:176'}
+                   for kind in ('identity', 'object', 'authorization', 'access')]
+        run = self.run_model(Backend(json.dumps(value)), evidence=sources)
+        self.assertEqual(run['validation_error'], {'code': 'invalid_stage2_analysis', 'path': '$.decision'})
+        self.assertIsNone(run['result']['analysis'])
+        self.assertEqual(run['model_calls'], 1)
 
     def test_ollama_structured_format_reaches_http_payload(self):
         backend = OllamaBackend(model='test')
