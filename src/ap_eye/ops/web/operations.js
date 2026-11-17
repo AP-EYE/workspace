@@ -246,6 +246,44 @@ function opsBindExplain(explanations, redraw) {
   }));
 }
 
+function opsStage2(id, job, user, analysis) {
+  const states = {pending:'분석 대기', running:'분석 중', completed:'분석 완료', failed:'분석 실패',
+    interrupted:'분석 중단 · 재시도 필요', superseded:'입력 변경 · 이전 분석', skipped:'2차 분석 생략'};
+  const disabled = analysis?.status === 'disabled' || job?.state === 'skipped';
+  const busy = ['pending', 'running'].includes(job?.state);
+  const button = user.role === 'viewer' || disabled ? ''
+    : `<button type="button" data-stage2="${safe(id)}"${busy ? ' disabled' : ''}>${job ? '다시 분석' : '2차 분석 요청'}</button>`;
+  const result = job?.result;
+  const body = result?.status === 'ok' ? result.analysis : null;
+  const basisNames = {identity:'요청자 신원', object:'대상 객체 대응', authorization:'읽기 허용 여부', access:'실제 반환·차단'};
+  const basisStates = {confirmed:'확인됨', unknown:'미확인', conflicting:'근거 충돌', allowed:'허용', denied:'금지', returned:'내용 반환', blocked:'안전한 차단'};
+  const confidence = body && Number.isFinite(body.confidence) && body.confidence >= 0 && body.confidence <= 1
+    ? `${Number((body.confidence * 100).toFixed(1))}%` : '미확인';
+  const errorNames = {model_unreachable:'로컬 모델에 연결할 수 없습니다', model_timeout:'모델 응답 시간이 초과됐습니다',
+    config_invalid:'로컬 모델 설정을 확인하세요', model_error:'모델 서버 오류', response_truncated:'모델 응답이 잘렸습니다',
+    invalid_stage2_json:'모델이 올바른 JSON을 반환하지 않았습니다', invalid_stage2_analysis:'모델 판단이 근거·형식 검증을 통과하지 못했습니다',
+    unknown_stage2_reference:'제공하지 않은 근거를 인용했습니다', empty_response:'모델 응답이 비었습니다'};
+  const detail = body ? `<p><strong class="stage2-decision">${safe(body.decision)}</strong> · 신뢰도 ${confidence}</p><p>${safe(body.reason)}</p>
+    <details><summary>2차 판단 근거와 한계</summary>${body.evidence.map(item => `<p><code>${safe(item.ref)}</code> ${safe(item.reason)}</p>`).join('')}
+    <dl class="stage2-basis">${Object.entries(body.basis).map(([kind, item]) => `<div><dt>${safe(basisNames[kind] || kind)}</dt><dd>${safe(basisStates[item.state] || item.state)}${item.refs.length ? ` · ${item.refs.map(safe).join(', ')}` : ''}</dd></div>`).join('')}</dl>${body.context.limitations.map(text => `<p>한계: ${safe(text)}</p>`).join('')}
+    ${body.context.suggested_checks.map(text => `<p>추가 확인: ${safe(text)}</p>`).join('')}</details>`
+    : result ? `<p>${safe(errorNames[result.error_code] || result.error_code)}</p>`
+    : `<p class="hint">${disabled ? '1차에서 분석 대상으로 선택되지 않았습니다.' : busy ? '1차 후보를 로컬 모델이 분석하면 결과가 자동 표시됩니다.' : '이전에 저장한 결과입니다. 분석을 요청할 수 있습니다.'}</p>`;
+  return `<section class="llm-explain stage2" data-stage2-section="${safe(id)}" aria-label="2차 LLM 판단"><strong>2차 LLM 판단</strong> ${button}
+    <span class="stage2-status" role="status">${safe(states[job?.state] || '분석 미요청')}</span>${detail}
+    ${result ? `<p class="hint">출처 LLM · ${safe(result.model)} · ${safe(result.model_version)} · ${safe(kst(result.created_at))} · 실제 호출 ${safe(job.model_calls)}회 · ${safe(Number(job.elapsed_seconds).toFixed(1))}초</p>` : ''}</section>`;
+}
+
+function opsBindStage2(refresh) {
+  document.querySelectorAll('[data-stage2]').forEach(button => button.addEventListener('click', async () => {
+    button.disabled = true;
+    const status = button.parentElement.querySelector('.stage2-status');
+    status.textContent = '분석 요청 중…';
+    try { await opsPost(`/api/results/${encodeURIComponent(button.dataset.stage2)}/stage2`, {}); await refresh(); }
+    catch (error) { status.textContent = error.message; button.disabled = false; }
+  }));
+}
+
 function opsScanExecution(result) {
   const execution = result?.execution;
   const names = { configured: '설정 기반 두 계정 GET', get_adapter: 'GET 어댑터', artex: 'ARTEX Worker' };
@@ -254,7 +292,7 @@ function opsScanExecution(result) {
   return `<p class="hint" data-scan-execution>검사 방식: ${safe(scanner)} · 검사 중 AI: ${model}</p>`;
 }
 
-function opsResults(rows, kind, user, ruleHistory = [], explanations = {}) {
+function opsResults(rows, kind, user, ruleHistory = [], explanations = {}, stage2 = {}) {
   if (!rows.length) return '<p class="hint">아직 결과가 없습니다.</p>';
   return rows.map((row) => {
     const data = row.payload;
@@ -277,7 +315,7 @@ function opsResults(rows, kind, user, ruleHistory = [], explanations = {}) {
       (data.origin === 'import_window' || data.origin === 'auto_window')
       ? '<p class="hint">구간 완결성 미확인 · 이상 징후 부재나 정상 판정이 아닌 평가 유보입니다.</p>' : '';
     const metadata = `${kind === 'analysis' ? safe(origin) : '실행'}${data.source_name ? ' · 출처 ' + safe(data.source_name) : ''}${data.start ? ' · 구간 ' + safe(kst(data.start)) : ''} · 실행자 ${safe(row.username)}${data.batch_id ? ' · 입력 배치 ' + safe(data.batch_id) : ''}${kind === 'analysis' && data.rules_digest ? ' · 규칙 해시 ' + safe(data.rules_digest) : ''}${kind === 'analysis' && data.rules_revision ? ' · 평가 당시 적용본 ' + safe(data.rules_revision) : ''}`;
-    return `<article class="inventory-row result-row"><div class="inventory-heading"><strong>${safe(title)}</strong><span class="result-status">${safe(opsStatus[result?.status || data.status] || '')}</span>${control}<span class="save-status" role="status"></span></div><p class="result-time">${safe(kst(row.at))}${data.revised ? ' · 새 입력으로 재평가됨(조치 상태 재확인 필요)' : ''}</p>${coverage}${execution}${kind === 'scan' ? opsScanLifecycle(row, user) : ''}<details><summary>근거 보기</summary><p class="hint result-metadata">${metadata}</p>${kind === 'scan' && result ? `<p>${safe(result.authorized_scope || '')} · 실제 GET ${safe(result.requests_sent)}회</p>` : ''}${evidence}</details>${kind === 'analysis' ? opsExplain(row.id, explanations[row.id], user, result) : ''}</article>`;
+    return `<article class="inventory-row result-row"><div class="inventory-heading"><strong>${safe(title)}</strong><span class="result-status">${safe(opsStatus[result?.status || data.status] || '')}</span>${control}<span class="save-status" role="status"></span></div><p class="result-time">${safe(kst(row.at))}${data.revised ? ' · 새 입력으로 재평가됨(조치 상태 재확인 필요)' : ''}</p>${coverage}${execution}${kind === 'scan' ? opsScanLifecycle(row, user) : ''}<details><summary>근거 보기</summary><p class="hint result-metadata">${metadata}</p>${kind === 'scan' && result ? `<p>${safe(result.authorized_scope || '')} · 실제 GET ${safe(result.requests_sent)}회</p>` : ''}${evidence}</details>${kind === 'analysis' ? opsStage2(row.id, stage2[row.id], user, result) + (explanations[row.id] ? `<details><summary>이전 평문 설명</summary>${opsExplain(row.id, explanations[row.id], user, result)}</details>` : '') : ''}</article>`;
   }).join('');
 }
 
@@ -1374,15 +1412,29 @@ async function renderOps(user, path) {
       const rows = data.analyses.filter((row) => ($('#analysis-api').value === 'all' || row.payload.result?.api_id === $('#analysis-api').value)
         && ($('#analysis-outcome').value === 'all' || (row.payload.result?.status === 'disabled' ? 'observed' : row.payload.result?.alert === true ? 'alert' : row.payload.result?.alert === false ? 'clear' : 'hold') === $('#analysis-outcome').value));
       $('#analysis-count').textContent = `${rows.length} / ${data.analyses.length}회`;
-      $('#analysis-results').innerHTML = rows.length ? opsResults(rows, 'analysis', user, data.rule_history, data.explanations) : data.analyses.length
+      $('#analysis-results').innerHTML = rows.length ? opsResults(rows, 'analysis', user, data.rule_history, data.explanations, data.stage2) : data.analyses.length
         ? '<div class="empty"><strong>선택한 조건의 분석 결과가 없습니다</strong><p>다른 API나 판정을 선택하면 결과를 볼 수 있습니다.</p><button type="button" id="analysis-clear">필터 초기화</button></div>'
         : '<div class="empty"><strong>아직 분석한 트래픽이 없습니다</strong><p>게이트웨이 로그를 반영하면 규칙 평가 결과가 표시됩니다.</p><a href="/inventory">로그 반영 상태 확인하기</a></div>';
       $('#analysis-clear')?.addEventListener('click', () => { $('#analysis-api').value = 'all'; $('#analysis-outcome').value = 'all'; drawResults(); });
-      opsBindStates(); opsBindExplain(data.explanations, drawResults);
+      opsBindStates(); opsBindExplain(data.explanations, drawResults); opsBindStage2(refreshStage2);
     };
     $('#analysis-api').addEventListener('change', drawResults);
     $('#analysis-outcome').addEventListener('change', drawResults);
-    drawResults(); bindTrafficChart();
+    async function refreshStage2() {
+      if (location.pathname !== '/traffic' || document.hidden) return;
+      const fresh = await api('/api/operations');
+      if (JSON.stringify([fresh.analyses, fresh.stage2]) !== JSON.stringify([data.analyses, data.stage2])) {
+        const opened = [...document.querySelectorAll('[data-stage2-section] details[open]')].map(e => e.parentElement.dataset.stage2Section);
+        Object.assign(data, fresh); drawResults();
+        document.querySelectorAll('[data-stage2-section]').forEach(e => { if (opened.includes(e.dataset.stage2Section)) e.querySelector('details')?.setAttribute('open', ''); });
+      }
+    }
+    async function pollStage2() {
+      if (location.pathname !== '/traffic') return;
+      try { await refreshStage2(); } catch { /* Existing results stay visible; next poll retries. */ }
+      setTimeout(pollStage2, 2000);
+    }
+    drawResults(); bindTrafficChart(); setTimeout(pollStage2, 2000);
   } else if (path === '/analyzers') {
     $('#page-title').textContent = '트래픽 규칙';
     const {draft, notice, sourceName, activeRules} = user.role === 'admin' ? opsTakeBackupDraft(data) : {draft: null, notice: ''};

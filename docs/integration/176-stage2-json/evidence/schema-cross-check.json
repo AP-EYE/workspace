@@ -1,0 +1,8 @@
+{
+  "schemas_valid": 2,
+  "state_decision_combinations": 432,
+  "accepted": 147,
+  "rejected": 285,
+  "result_examples_valid": 8,
+  "confidence_unknown": -1
+}

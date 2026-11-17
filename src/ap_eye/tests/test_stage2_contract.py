@@ -197,7 +197,7 @@ class AnalysisContractTests(unittest.TestCase):
         self.assertInvalid(value, "$.basis")
 
     def test_confidence_accepts_unknown_and_unit_interval_without_coercion(self):
-        for confidence in (0, 1, 0.72, 2, 2.0):
+        for confidence in (0, 1, 0.72, -1, -1.0):
             value = analysis()
             value["confidence"] = confidence
             result = validate(value)
@@ -205,7 +205,7 @@ class AnalysisContractTests(unittest.TestCase):
             self.assertIs(type(result["confidence"]), type(confidence))
 
     def test_confidence_rejects_boolean_nonfinite_out_of_range_and_wrong_types(self):
-        for bad in (None, True, False, -0.1, 1.1, 1.9999, 2.0001, 3,
+        for bad in (None, True, False, -0.1, -1.1, -0.999, 1.1, 2, 1.9999, 2.0001, 3,
                     float("nan"), float("inf"), -float("inf"),
                     "0.7", "70%", "2", "null", "unknown", [], {}, 10**1000):
             with self.subTest(value_type=type(bad).__name__):
@@ -216,7 +216,7 @@ class AnalysisContractTests(unittest.TestCase):
     def test_unknown_confidence_preserves_decision_and_does_not_replace_evidence(self):
         for decision in STAGE2_DECISIONS:
             result = validate(analysis(decision))
-            self.assertEqual((result["decision"], result["confidence"]), (decision, 2))
+            self.assertEqual((result["decision"], result["confidence"]), (decision, -1))
         value = analysis("BOLA")
         value["basis"]["authorization"] = {"state": "unknown", "refs": []}
         self.assertInvalid(value, "$.decision")
@@ -248,7 +248,7 @@ class AnalysisContractTests(unittest.TestCase):
         self.assertInvalid(value, "$.context")
 
     def test_old_versions_and_traffic_decisions_are_rejected(self):
-        for version in ("ap-eye.stage2-analysis/1", "ap-eye.stage2-analysis/2"):
+        for version in ("ap-eye.stage2-analysis/1", "ap-eye.stage2-analysis/2", "ap-eye.stage2-analysis/3"):
             value = analysis()
             value["schema_version"] = version
             self.assertInvalid(value, "$.schema_version")
@@ -381,7 +381,7 @@ class JsonParsingTests(unittest.TestCase):
 
     def test_non_json_numbers_and_numeric_overflow_are_rejected(self):
         for token in ("NaN", "Infinity", "-Infinity", "1e309", "9" * 5000):
-            text = json.dumps(analysis()).replace('"confidence": 2', '"confidence": ' + token)
+            text = json.dumps(analysis()).replace('"confidence": -1', '"confidence": ' + token)
             with self.assertRaises(Stage2ContractError):
                 self.parse(text)
 
@@ -403,15 +403,15 @@ class JsonParsingTests(unittest.TestCase):
         with self.assertRaises(Stage2ContractError) as caught:
             self.parse("\ud800")
         self.assertEqual(caught.exception.code, "invalid_stage2_json")
-        escaped = json.dumps(analysis()).replace('"confidence": 2', '"confidence": "\\ud800"')
+        escaped = json.dumps(analysis()).replace('"confidence": -1', '"confidence": "\\ud800"')
         with self.assertRaises(Stage2ContractError):
             self.parse(escaped)
 
     def test_json_null_and_string_confidences_are_not_coerced_to_numeric_sentinel(self):
         valid = json.dumps(analysis())
-        self.assertEqual(self.parse(valid)["confidence"], 2)
+        self.assertEqual(self.parse(valid)["confidence"], -1)
         for token in ("null", '"null"', '"unknown"', '"2"', "true"):
-            raw = valid.replace('"confidence": 2', '"confidence": ' + token)
+            raw = valid.replace('"confidence": -1', '"confidence": ' + token)
             with self.subTest(token=token), self.assertRaises(Stage2ContractError) as caught:
                 self.parse(raw)
             self.assertEqual((caught.exception.code, caught.exception.path),
@@ -501,7 +501,7 @@ class ResultAndCompatibilityTests(unittest.TestCase):
         self.assertEqual(value["decision"], "보류")
         result = make_stage2_result("ok", analysis_id="eval-176-example", analysis=value,
                                     evidence_catalog=EVIDENCE_CATALOG, transfer_policy="summary")
-        self.assertEqual(result["analysis"]["confidence"], 2)
+        self.assertEqual(result["analysis"]["confidence"], -1)
 
     def test_portable_schema_matches_the_versioned_code_contract(self):
         root = Path(__file__).resolve().parents[3]

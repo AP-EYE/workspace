@@ -1,0 +1,30 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+const safe = value => String(value ?? '').replace(/[&<>"']/g, char =>
+  ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+const ctx = vm.createContext({safe, kst: String});
+vm.runInContext(fs.readFileSync(new URL('../ops/web/operations.js', import.meta.url), 'utf8'), ctx);
+const body = JSON.parse(fs.readFileSync(new URL('../../../docs/integration/176-stage2-json/analysis.example.json', import.meta.url), 'utf8'));
+const job = {state:'completed', model_calls:1, elapsed_seconds:2, result:{status:'ok', analysis:body,
+  model:'<img src=x onerror=bad>', model_version:'fixture', created_at:'2026-11-17T00:00:00Z'}};
+const render = user => ctx.opsStage2('case-1', job, user || {role:'analyst'}, {status:'ok'});
+assert.match(render(), /신뢰도 미확인/);
+assert.doesNotMatch(render(), /-100%|200%/);
+assert.match(render(), /보류/);
+assert.doesNotMatch(render(), /<img/);
+assert.match(render(), /&lt;img/);
+body.confidence = .85;
+assert.match(render(), /85%/);
+body.reason = '<script>bad</script>';
+assert.doesNotMatch(render(), /<script>/);
+assert.doesNotMatch(render({role:'viewer'}), /data-stage2=/);
+job.state = 'running'; job.result = null;
+assert.match(render(), /disabled/);
+assert.match(render(), /분석 중/);
+job.state = 'failed'; job.result = {status:'error', error_code:'invalid_stage2_json'};
+assert.match(render(), /분석 실패/);
+assert.doesNotMatch(render(), /stage2-decision/);
+job.state = 'interrupted'; job.result = null;
+assert.match(render(), /재시도 필요/);
+console.log('stage2 UI: confidence, execution states, roles and escaping passed');

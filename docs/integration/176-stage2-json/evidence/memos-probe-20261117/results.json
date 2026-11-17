@@ -1,0 +1,94 @@
+[
+  {
+    "case_index": 12,
+    "expected": "정상",
+    "observed": "정상",
+    "result": {
+      "schema_version": "ap-eye.stage2-result/4",
+      "analysis_id": "memos-review-12",
+      "status": "ok",
+      "analysis": {
+        "schema_version": "ap-eye.stage2-analysis/4",
+        "decision": "정상",
+        "confidence": 0.95,
+        "reason": "BOLA 조건이 충족되었으며, 독립 근거에 따라 보호 내용이 실제로 반환되었고, 읽기 권한이 허용된 상태로 정상 처리됩니다.",
+        "basis": {
+          "identity": {
+            "state": "confirmed",
+            "refs": [
+              "ev:identity:1"
+            ]
+          },
+          "object": {
+            "state": "confirmed",
+            "refs": [
+              "ev:object:1"
+            ]
+          },
+          "authorization": {
+            "state": "allowed",
+            "refs": [
+              "ev:authorization:1"
+            ]
+          },
+          "access": {
+            "state": "returned",
+            "refs": [
+              "ev:access:1"
+            ]
+          }
+        },
+        "evidence": [
+          {
+            "ref": "ev:identity:1",
+            "reason": "신원이 확인되었으며, 독립적인 세션과 다른 사용자로 확인되었습니다."
+          },
+          {
+            "ref": "ev:object:1",
+            "reason": "요청된 대상 메모가 생성자 제어와 일치하며, 다른 생성자에 의해 생성된 메모입니다."
+          },
+          {
+            "ref": "ev:authorization:1",
+            "reason": "독립적인 접근 계약에 따라 PUBLIC 메모는 누구나 읽을 수 있습니다."
+          },
+          {
+            "ref": "ev:access:1",
+            "reason": "보호된 내용이 실제로 반환되었으며, HTTP 200 상태 이상의 응답이 포함되었습니다."
+          }
+        ],
+        "context": {
+          "refs": [],
+          "limitations": [],
+          "suggested_checks": []
+        }
+      },
+      "error_code": null,
+      "model": "qwen3:8b",
+      "model_version": "500a1f067a9f782620b40bee6f7b0c89e17ae61f686b92c24933e4ca4b2b8b41",
+      "transfer_policy": "summary",
+      "created_at": "2026-11-17T07:55:52Z",
+      "meaning": "LLM의 읽기 BOLA 판단 결과(정상·보류·BOLA)"
+    },
+    "model_calls": 1,
+    "elapsed_seconds": 205.58634740000707
+  },
+  {
+    "case_index": 16,
+    "expected": "BOLA",
+    "observed": null,
+    "result": {
+      "schema_version": "ap-eye.stage2-result/4",
+      "analysis_id": "memos-review-16",
+      "status": "error",
+      "analysis": null,
+      "error_code": "invalid_stage2_analysis",
+      "model": "qwen3:8b",
+      "model_version": "500a1f067a9f782620b40bee6f7b0c89e17ae61f686b92c24933e4ca4b2b8b41",
+      "transfer_policy": "summary",
+      "created_at": "2026-11-17T07:59:18Z",
+      "meaning": "LLM의 읽기 BOLA 판단 결과(정상·보류·BOLA)"
+    },
+    "model_calls": 1,
+    "elapsed_seconds": 205.3745611999766
+  }
+]

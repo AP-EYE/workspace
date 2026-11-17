@@ -12,7 +12,7 @@ import psycopg
 from ap_eye.inventory.store import connect, get_api, list_apis, upsert_api
 
 # 테스트는 표를 비우므로(TRUNCATE) 개발 DB(ap_eye)가 아닌 별도 DB(ap_eye_test)를 쓴다
-ADMIN_DSN = "postgresql://ap_eye:ap_eye_dev@127.0.0.1:55432/ap_eye"
+ADMIN_DSN = os.environ.get("AP_EYE_TEST_DATABASE_URL", "postgresql://ap_eye:ap_eye_dev@127.0.0.1:55432/ap_eye")
 DSN = os.environ.get("AP_EYE_TEST_DATABASE_URL", "postgresql://ap_eye:ap_eye_dev@127.0.0.1:55432/ap_eye_test")
 
 

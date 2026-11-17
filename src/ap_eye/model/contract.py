@@ -267,10 +267,10 @@ def separate_fields(anomaly: dict | None, model_result: dict | None, verdict: di
 
 # #176: the LLM's read-BOLA decision, not the independent evaluation label.
 # Published v1 traffic opinions are not implicitly converted into read-BOLA decisions.
-# v3 uses an out-of-range numeric sentinel for unknown confidence, never null/text.
-STAGE2_SCHEMA_VERSION = "ap-eye.stage2-analysis/3"
-STAGE2_RESULT_VERSION = "ap-eye.stage2-result/3"
-STAGE2_CONFIDENCE_UNKNOWN = 2
+# v4 uses an out-of-range numeric sentinel for unknown confidence, never null/text.
+STAGE2_SCHEMA_VERSION = "ap-eye.stage2-analysis/4"
+STAGE2_RESULT_VERSION = "ap-eye.stage2-result/4"
+STAGE2_CONFIDENCE_UNKNOWN = -1
 STAGE2_DECISIONS = ("정상", "보류", "BOLA")
 STAGE2_BASIS_STATES = {
     "identity": ("confirmed", "unknown", "conflicting"),
@@ -584,7 +584,7 @@ def make_stage2_result(status: str, *, analysis_id: str | int | None = None,
                        model: str | None = None, model_version: str | None = None,
                        transfer_policy: str | None = None,
                        evidence_catalog: Any = None, context_refs: Any = ()) -> dict:
-    """Build the host-owned v3 storage/API envelope; opt-in, not a legacy replacement.
+    """Build the host-owned v4 storage/API envelope; opt-in, not a legacy replacement.
 
     The caller owns ID, status, model identity, transfer scope and time. A model
     returns only the analysis body. Failure/skip results carry analysis=None.

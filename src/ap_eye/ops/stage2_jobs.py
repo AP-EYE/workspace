@@ -1,0 +1,157 @@
+"""Durable, revision-bound local LLM queue. One worker per DB/environment (#176).
+
+The existing JSONB record store holds input snapshots, attempts and results.
+Ingestion only enqueues; inference never holds an ingestion transaction open.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import logging
+from time import perf_counter
+
+from psycopg.types.json import Jsonb
+
+from ap_eye.inventory.store import connect
+from ap_eye.model.contract import STAGE2_RESULT_VERSION
+from ap_eye.model.stage2 import analyze_stage2, load_stage2_config, prepare_input
+from . import auth
+
+LOG = logging.getLogger(__name__)
+KIND = 'stage2_job'
+TERMINAL = ('completed', 'failed', 'skipped', 'interrupted', 'superseded')
+
+
+def digest(value) -> str:
+    return hashlib.sha256(json.dumps(value, sort_keys=True, ensure_ascii=False,
+                                     separators=(',', ':'), allow_nan=False).encode('utf-8')).hexdigest()
+
+
+def source_signature(payload: dict) -> str:
+    # Includes original screening result and revisions, but not mutable triage state.
+    return digest({key: payload.get(key) for key in ('result', 'first_stage', 'input_digest', 'rules_digest',
+                   'rules_revision', 'environment', 'batch_id')})
+
+
+def _rows(conn, analysis_id):
+    return conn.execute("SELECT id,payload,at FROM ops_records WHERE kind=%s AND payload->>'analysis_id'=%s "
+                        "ORDER BY (payload->>'attempt')::integer DESC,at DESC,id DESC", (KIND, analysis_id)).fetchall()
+
+
+def public(row) -> dict:
+    value = row['payload']
+    return {'id': row['id'], **{key: value.get(key) for key in (
+        'analysis_id', 'state', 'first_stage_state', 'attempt', 'reason', 'result',
+        'model_calls', 'elapsed_seconds', 'source_signature', 'input_digest')},
+        'saved_at': row['at'].isoformat()}
+
+
+def current(conn, analysis_id: str, payload: dict) -> dict | None:
+    signature = source_signature(payload)
+    row = next((row for row in _rows(conn, analysis_id)
+                if row['payload']['source_signature'] == signature), None)
+    return public(row) if row else None
+
+
+def enqueue(conn, analysis_id: str, payload: dict, username: str, *, retry=False,
+            evidence=None, config=None) -> dict:
+    """Idempotent per input/config; retry creates history without replacing results.
+
+    Optional reviewed evidence is supplied only by a server-side adapter. The
+    HTTP API accepts no model inputs, policy assertions or config overrides.
+    """
+    with conn.transaction():
+        conn.execute('SELECT pg_advisory_xact_lock(hashtext(%s))', ('stage2:' + analysis_id,))
+        signature = source_signature(payload)
+        rows = _rows(conn, analysis_id)
+        if evidence is None:
+            previous = next((r['payload'] for r in rows if r['payload']['source_signature'] == signature), None)
+            # A retry keeps the same reviewed sources; a changed source revision
+            # never inherits old case evidence implicitly.
+            evidence = [item for item in previous['input']['evidence'] if item['ref'] != 'ev:observation:1'] if previous else ()
+        prepared = prepare_input(payload.get('first_stage') or payload['result'], evidence=evidence)
+        if config is None:
+            try:
+                config = load_stage2_config()
+            except Exception:
+                config = {'invalid': True}
+        fingerprint = digest({'source': signature, 'input': prepared, 'config': config,
+                              'result_version': STAGE2_RESULT_VERSION})
+        matching = [r for r in rows if r['payload'].get('fingerprint') == fingerprint]
+        if matching and (not retry or matching[0]['payload']['state'] in ('pending', 'running')):
+            return public(matching[0])
+        attempt = max((r['payload'].get('attempt', 0) for r in rows), default=0) + 1
+        key = 'stage2:' + digest([analysis_id, fingerprint, attempt])
+        state = prepared['first_stage_state']
+        candidate = state in ('suspect', 'insufficient')
+        value = {'analysis_id': analysis_id, 'source_signature': signature, 'fingerprint': fingerprint,
+                 'environment': payload.get('environment', 'observed'), 'input': prepared,
+                 'input_digest': digest(prepared), 'config': config, 'attempt': attempt,
+                 'first_stage_state': state, 'state': 'pending' if candidate else 'skipped',
+                 'reason': None if candidate else 'first_stage_' + state,
+                 'result': None, 'model_calls': 0, 'elapsed_seconds': 0}
+        row = conn.execute("INSERT INTO ops_records(id,kind,username,payload) VALUES (%s,%s,%s,%s) RETURNING id,payload,at",
+                           (key, KIND, username, Jsonb(value))).fetchone()
+        auth.audit(conn, username, 'analysis.stage2.enqueue', value['state'], analysis_id, {'job_id': key})
+        return public(row)
+
+
+def _source(conn, job):
+    row = conn.execute("SELECT payload FROM ops_records WHERE kind='analysis' AND id=%s",
+                       (job['analysis_id'],)).fetchone()
+    return row and source_signature(row['payload']) == job['source_signature']
+
+
+def process_one(conn, environment: str, *, backend=None) -> bool:
+    """Called by the lock-owning worker; backend injection is for integration tests."""
+    with conn.transaction():
+        row = conn.execute("SELECT id,username,payload FROM ops_records WHERE kind=%s "
+                           "AND payload->>'environment'=%s AND payload->>'state'='pending' "
+                           "ORDER BY at,id FOR UPDATE SKIP LOCKED LIMIT 1", (KIND, environment)).fetchone()
+        if not row:
+            return False
+        job, key = row['payload'], row['id']
+        job['state'] = 'running' if _source(conn, job) else 'superseded'
+        conn.execute('UPDATE ops_records SET payload=%s WHERE id=%s', (Jsonb(job), key))
+    if job['state'] == 'superseded':
+        return True
+    started = perf_counter()
+    outcome = analyze_stage2(job['input'], analysis_id=job['analysis_id'], backend=backend, config=job['config'])
+    with conn.transaction():
+        # Lock the source briefly so a revision cannot race final publication.
+        conn.execute("SELECT id FROM ops_records WHERE kind='analysis' AND id=%s FOR UPDATE",
+                     (job['analysis_id'],))
+        job.update(outcome, elapsed_seconds=perf_counter() - started)
+        job['state'] = ('superseded' if not _source(conn, job) else
+                        'completed' if outcome['result']['status'] == 'ok' else 'failed')
+        conn.execute('UPDATE ops_records SET payload=%s,at=now() WHERE id=%s', (Jsonb(job), key))
+        auth.audit(conn, row['username'], 'analysis.stage2.complete', job['state'], job['analysis_id'],
+                   {'job_id': key, 'model_calls': job['model_calls'], 'error_code': job['result']['error_code']})
+    return True
+
+
+def recover(conn, environment: str) -> None:
+    # Only after taking the session-level worker lock: live work is never stolen.
+    conn.execute("UPDATE ops_records SET payload=payload || %s WHERE kind=%s "
+                 "AND payload->>'environment'=%s AND payload->>'state'='running'",
+                 (Jsonb({'state': 'interrupted', 'reason': 'worker_interrupted'}), KIND, environment))
+
+
+def run_worker(dsn, stopped, *, environment='observed', backend=None, interval=1.0):
+    lock_key = 'stage2-worker:' + environment
+    while not stopped.is_set():
+        try:
+            with connect(dsn) as conn:
+                locked = conn.execute('SELECT pg_try_advisory_lock(hashtext(%s)) AS locked', (lock_key,)).fetchone()['locked']
+                if not locked:
+                    stopped.wait(interval)
+                    continue
+                recover(conn, environment)
+                while not stopped.is_set():
+                    if not process_one(conn, environment, backend=backend):
+                        stopped.wait(interval)
+        except Exception:
+            # Fixed log text, never DB/config/model response text. A broken DB
+            # connection releases the worker lock; running jobs recover visibly.
+            LOG.error('stage2 worker unavailable; retrying database connection')
+            stopped.wait(interval)
