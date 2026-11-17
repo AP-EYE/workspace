@@ -1,0 +1,36 @@
+{
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "1. .아니오, `Record.objects.all()`는 객체를 조회하지만, 필터링이나 조건 없이 모든 객체를 반환합니다.  \n2. .아니오, 코드에 로그인 사용자와 객체 필드를 비교하는 조건이 없습니다.  \n3. .아니오, 코드에 객체의 공개·공유 여부 같은 필드 값에 따라 결과가 달라지는 조건이 없습니다.  \n4. .아니오, 클라이언트가 보낸 값으로 정하거나 덮어쓰는 조건이 없습니다.  \n5. .아니오, 권한 때문에 객체를 돌려주지 않는 코드가 없습니다."
+      }
+    }
+  ],
+  "created": 1794531227,
+  "model": "local-qwen3-8b",
+  "system_fingerprint": "b12030-a91eab67d",
+  "object": "chat.completion",
+  "usage": {
+    "completion_tokens": 148,
+    "prompt_tokens": 736,
+    "total_tokens": 884,
+    "prompt_tokens_details": {
+      "cached_tokens": 657
+    }
+  },
+  "id": "chatcmpl-VVTfHKKceaxEtXJ8zEs4wXvqGjBgUvr8",
+  "timings": {
+    "cache_n": 657,
+    "prompt_n": 79,
+    "prompt_ms": 4329.777,
+    "prompt_per_token_ms": 54.80730379746836,
+    "prompt_per_second": 18.24574337200276,
+    "predicted_n": 148,
+    "predicted_ms": 23738.45,
+    "predicted_per_token_ms": 161.4860544217687,
+    "predicted_per_second": 6.192485187533306
+  }
+}

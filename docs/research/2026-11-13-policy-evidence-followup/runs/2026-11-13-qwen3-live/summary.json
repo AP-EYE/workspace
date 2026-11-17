@@ -1,0 +1,293 @@
+{
+  "kind": "new_local_model_generation",
+  "model": {
+    "engine": "llama.cpp",
+    "version": "0.8.0-dev",
+    "build": 12030,
+    "commit": "a91eab67d",
+    "image_digest": "sha256:3944f77ce0553ebd2d5466871fa73d1de998b981be5442424e18157013fe62fd",
+    "model": "Qwen3 8B, existing Ollama GGUF",
+    "model_sha256": "a3de86cd1c132c822487ededd47a324c50491393e6565cd14bafa40d0b8e686f",
+    "model_bytes": 5225374496,
+    "hardware": "Intel Core Ultra 5 225H, CPU only",
+    "threads": 8,
+    "context": 4096,
+    "parallel": 1,
+    "model_downloads": 0
+  },
+  "model_calls": 10,
+  "new_independent_real_app_evaluation": false,
+  "metrics": {
+    "calibration": {
+      "n": 2,
+      "labels": {
+        "legacy": {
+          "matrix": {
+            "open": {
+              "open": 1,
+              "restricted": 0,
+              "unclear": 0
+            },
+            "restricted": {
+              "open": 1,
+              "restricted": 0,
+              "unclear": 0
+            },
+            "unclear": {
+              "open": 0,
+              "restricted": 0,
+              "unclear": 0
+            }
+          },
+          "correct_all": 1,
+          "determinate_total": 2,
+          "correct_determinate": 1,
+          "wrong_determinate": 1,
+          "abstain_determinate": 0,
+          "all_abstain": 0,
+          "false_open": 1,
+          "false_restricted": 0,
+          "open_detected": 1,
+          "open_total": 1,
+          "unjustified_decisive_on_unknown_reference": 0
+        },
+        "exact": {
+          "matrix": {
+            "open": {
+              "open": 1,
+              "restricted": 0,
+              "unclear": 0
+            },
+            "restricted": {
+              "open": 1,
+              "restricted": 0,
+              "unclear": 0
+            },
+            "unclear": {
+              "open": 0,
+              "restricted": 0,
+              "unclear": 0
+            }
+          },
+          "correct_all": 1,
+          "determinate_total": 2,
+          "correct_determinate": 1,
+          "wrong_determinate": 1,
+          "abstain_determinate": 0,
+          "all_abstain": 0,
+          "false_open": 1,
+          "false_restricted": 0,
+          "open_detected": 1,
+          "open_total": 1,
+          "unjustified_decisive_on_unknown_reference": 0
+        },
+        "bounded_gate": {
+          "matrix": {
+            "open": {
+              "open": 0,
+              "restricted": 0,
+              "unclear": 1
+            },
+            "restricted": {
+              "open": 0,
+              "restricted": 0,
+              "unclear": 1
+            },
+            "unclear": {
+              "open": 0,
+              "restricted": 0,
+              "unclear": 0
+            }
+          },
+          "correct_all": 0,
+          "determinate_total": 2,
+          "correct_determinate": 0,
+          "wrong_determinate": 0,
+          "abstain_determinate": 2,
+          "all_abstain": 2,
+          "false_open": 0,
+          "false_restricted": 0,
+          "open_detected": 0,
+          "open_total": 1,
+          "unjustified_decisive_on_unknown_reference": 0
+        }
+      },
+      "facts": {
+        "1": {
+          "correct": 0,
+          "wrong": 2,
+          "abstain": 0
+        },
+        "2": {
+          "correct": 1,
+          "wrong": 1,
+          "abstain": 0
+        },
+        "3": {
+          "correct": 2,
+          "wrong": 0,
+          "abstain": 0
+        },
+        "4": {
+          "correct": 2,
+          "wrong": 0,
+          "abstain": 0
+        },
+        "5": {
+          "correct": 2,
+          "wrong": 0,
+          "abstain": 0
+        }
+      },
+      "finish_reasons": {
+        "stop": 2
+      },
+      "facts_total": {
+        "correct": 7,
+        "wrong": 3,
+        "abstain": 0
+      },
+      "quotes": {
+        "total": 2,
+        "legacy_accepted": 2,
+        "exact_accepted": 2
+      }
+    },
+    "evaluation": {
+      "n": 8,
+      "labels": {
+        "legacy": {
+          "matrix": {
+            "open": {
+              "open": 3,
+              "restricted": 0,
+              "unclear": 0
+            },
+            "restricted": {
+              "open": 3,
+              "restricted": 1,
+              "unclear": 0
+            },
+            "unclear": {
+              "open": 1,
+              "restricted": 0,
+              "unclear": 0
+            }
+          },
+          "correct_all": 4,
+          "determinate_total": 7,
+          "correct_determinate": 4,
+          "wrong_determinate": 3,
+          "abstain_determinate": 0,
+          "all_abstain": 0,
+          "false_open": 3,
+          "false_restricted": 0,
+          "open_detected": 3,
+          "open_total": 3,
+          "unjustified_decisive_on_unknown_reference": 1
+        },
+        "exact": {
+          "matrix": {
+            "open": {
+              "open": 2,
+              "restricted": 0,
+              "unclear": 1
+            },
+            "restricted": {
+              "open": 3,
+              "restricted": 1,
+              "unclear": 0
+            },
+            "unclear": {
+              "open": 1,
+              "restricted": 0,
+              "unclear": 0
+            }
+          },
+          "correct_all": 3,
+          "determinate_total": 7,
+          "correct_determinate": 3,
+          "wrong_determinate": 3,
+          "abstain_determinate": 1,
+          "all_abstain": 1,
+          "false_open": 3,
+          "false_restricted": 0,
+          "open_detected": 2,
+          "open_total": 3,
+          "unjustified_decisive_on_unknown_reference": 1
+        },
+        "bounded_gate": {
+          "matrix": {
+            "open": {
+              "open": 0,
+              "restricted": 0,
+              "unclear": 3
+            },
+            "restricted": {
+              "open": 0,
+              "restricted": 0,
+              "unclear": 4
+            },
+            "unclear": {
+              "open": 0,
+              "restricted": 0,
+              "unclear": 1
+            }
+          },
+          "correct_all": 1,
+          "determinate_total": 7,
+          "correct_determinate": 0,
+          "wrong_determinate": 0,
+          "abstain_determinate": 7,
+          "all_abstain": 8,
+          "false_open": 0,
+          "false_restricted": 0,
+          "open_detected": 0,
+          "open_total": 3,
+          "unjustified_decisive_on_unknown_reference": 0
+        }
+      },
+      "facts": {
+        "1": {
+          "correct": 2,
+          "wrong": 6,
+          "abstain": 0
+        },
+        "2": {
+          "correct": 3,
+          "wrong": 5,
+          "abstain": 0
+        },
+        "3": {
+          "correct": 6,
+          "wrong": 2,
+          "abstain": 0
+        },
+        "4": {
+          "correct": 7,
+          "wrong": 1,
+          "abstain": 0
+        },
+        "5": {
+          "correct": 8,
+          "wrong": 0,
+          "abstain": 0
+        }
+      },
+      "finish_reasons": {
+        "stop": 8
+      },
+      "facts_total": {
+        "correct": 26,
+        "wrong": 14,
+        "abstain": 0
+      },
+      "quotes": {
+        "total": 9,
+        "legacy_accepted": 8,
+        "exact_accepted": 8
+      }
+    }
+  },
+  "security_outcome": null
+}

@@ -578,7 +578,7 @@ async function renderTraffic(analyses) {
   vm.runInContext('trafficChartPanel = () => ""; bindTrafficChart = __stubs.chart; opsSecurityStatus = __stubs.security;', ctx);
   await ctx.renderOps({role: 'viewer'}, '/traffic');
   const apply = (id, value) => { el(id).value = value; el(id).listeners.change(); };
-  return {el, apply, rows: () => (el('#analysis-results').innerHTML.match(/<article class="inventory-row">/g) || []).length,
+  return {el, apply, rows: () => (el('#analysis-results').innerHTML.match(/<article class="inventory-row result-row">/g) || []).length,
     page: () => el('#page').innerHTML, count: () => el('#analysis-count').textContent, calls};
 }
 const tRow = (id, api, result, ml) => ({id, at: '2026-11-01T00:00:00Z', username: 'u',
@@ -631,12 +631,12 @@ traffic.apply('#analysis-ml', 'anomalous'); traffic.apply('#analysis-api', 'GET 
 assert.equal(traffic.rows(), 1);
 traffic.apply('#analysis-ml', 'clear');
 assert.equal(traffic.rows(), 0);
-assert.match(traffic.el('#analysis-results').innerHTML, /선택한 조건에 맞는 분석 결과가 없습니다\./);
+assert.match(traffic.el('#analysis-results').innerHTML, /선택한 조건의 분석 결과가 없습니다/);
 assert.doesNotMatch(traffic.el('#analysis-results').innerHTML, /게이트웨이 로그를 반영/);
 assert.equal(traffic.count(), '표시 0 / 최근 8회 · 표시 중 ML 이상 0회');
 // 실제 데이터 없음에서는 기존 안내 유지
 const emptyTraffic = await renderTraffic([]);
-assert.match(emptyTraffic.el('#analysis-results').innerHTML, /먼저 게이트웨이 로그를 반영하세요/);
+assert.match(emptyTraffic.el('#analysis-results').innerHTML, /아직 분석한 트래픽이 없습니다/);
 assert.equal(emptyTraffic.count(), '표시 0 / 최근 0회 · 표시 중 ML 이상 0회');
 // ML 필터링은 입력 데이터를 바꾸지 않는다
 assert.equal(JSON.stringify(trafficRows), trafficSnapshot);

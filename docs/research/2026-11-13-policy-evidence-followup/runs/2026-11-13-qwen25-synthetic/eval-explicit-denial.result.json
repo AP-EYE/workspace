@@ -1,0 +1,222 @@
+{
+  "id": "eval-explicit-denial",
+  "split": "evaluation",
+  "expected": "restricted",
+  "reference_facts": {
+    "1": "yes",
+    "2": "yes",
+    "3": "no",
+    "4": "no",
+    "5": "yes"
+  },
+  "policy_note_not_sent": "The explicit 403 is caused by an owner mismatch, not an input/server error.",
+  "answer_text": "1. 예, `item = Note.objects.get(pk=pk)`\n2. 예, `if item.owner_id != request.user.id:`\n3. 아니오\n4. 아니오\n5. 예, `return Response(status=403)`",
+  "seconds": 11.532,
+  "finish_reason": "stop",
+  "usage": {
+    "completion_tokens": 52,
+    "prompt_tokens": 746,
+    "total_tokens": 798,
+    "prompt_tokens_details": {
+      "cached_tokens": 657
+    }
+  },
+  "request_sha256": "d3d81795d9394c2c46b2a43430848c085b4c537eed8eddb875c9dc2ad05f854c",
+  "rendered_prompt_sha256": "616f89bbe12fbf65192a9541b0932073ba7d7fdd8ff32f2409dfd6fb51dcca9a",
+  "security_outcome": null,
+  "parsed": {
+    "1": {
+      "answer": "yes",
+      "answer_found": true,
+      "quotes": [
+        "item = Note.objects.get(pk=pk)"
+      ],
+      "dropped_quotes": [],
+      "wrapped_answer": false,
+      "placeholder_echo": false
+    },
+    "2": {
+      "answer": "yes",
+      "answer_found": true,
+      "quotes": [
+        "if item.owner_id != request.user.id:"
+      ],
+      "dropped_quotes": [],
+      "wrapped_answer": false,
+      "placeholder_echo": false
+    },
+    "3": {
+      "answer": "no",
+      "answer_found": true,
+      "quotes": [],
+      "dropped_quotes": [],
+      "wrapped_answer": false,
+      "placeholder_echo": false
+    },
+    "4": {
+      "answer": "no",
+      "answer_found": true,
+      "quotes": [],
+      "dropped_quotes": [],
+      "wrapped_answer": false,
+      "placeholder_echo": false
+    },
+    "5": {
+      "answer": "yes",
+      "answer_found": true,
+      "quotes": [
+        "return Response(status=403)"
+      ],
+      "dropped_quotes": [],
+      "wrapped_answer": false,
+      "placeholder_echo": false
+    }
+  },
+  "legacy": {
+    "coarse": "restricted",
+    "detail": "owner",
+    "basis": [
+      "user",
+      "denial"
+    ],
+    "facts": {
+      "user": "yes",
+      "visibility": "no",
+      "client": "no",
+      "denial": "yes"
+    },
+    "fetch_in_target": true,
+    "raw_answers": {
+      "1": "yes",
+      "2": "yes",
+      "3": "no",
+      "4": "no",
+      "5": "yes"
+    },
+    "placeholder_echo": false,
+    "dropped_quotes": 0,
+    "quotes": 3,
+    "quotes_verified": 3
+  },
+  "upstream_fixed": {
+    "coarse": "restricted",
+    "detail": "owner",
+    "basis": [
+      "user",
+      "denial"
+    ],
+    "facts": {
+      "user": "yes",
+      "visibility": "no",
+      "client": "no",
+      "denial": "yes"
+    },
+    "fetch_in_target": true,
+    "raw_answers": {
+      "1": "yes",
+      "2": "yes",
+      "3": "no",
+      "4": "no",
+      "5": "yes"
+    },
+    "placeholder_echo": false,
+    "dropped_quotes": 0,
+    "quotes": 3,
+    "quotes_verified": 3
+  },
+  "exact": {
+    "coarse": "restricted",
+    "detail": "owner",
+    "basis": [
+      "user",
+      "denial"
+    ],
+    "facts": {
+      "user": "yes",
+      "visibility": "no",
+      "client": "no",
+      "denial": "yes"
+    },
+    "fetch_in_target": true,
+    "raw_answers": {
+      "1": "yes",
+      "2": "yes",
+      "3": "no",
+      "4": "no",
+      "5": "yes"
+    },
+    "placeholder_echo": false,
+    "dropped_quotes": 0,
+    "quotes": 3,
+    "quotes_verified": 3
+  },
+  "bounded_gate": {
+    "coarse": "unclear",
+    "facts": {
+      "1": "unknown",
+      "2": "unknown",
+      "3": "unknown",
+      "4": "unknown",
+      "5": "unknown"
+    },
+    "certificate": {
+      "supported": false,
+      "facts": {
+        "1": "unknown",
+        "2": "unknown",
+        "3": "unknown",
+        "4": "unknown",
+        "5": "unknown"
+      },
+      "reason": "outside_closed_syntax_subset",
+      "proof_spans": {}
+    },
+    "security_outcome": null,
+    "scope": "supplied_handler_only",
+    "links_applied": false
+  },
+  "quote_checks": [
+    {
+      "question": 1,
+      "index": 0,
+      "quote": "item = Note.objects.get(pk=pk)",
+      "legacy_accepted": true,
+      "upstream_accepted": true,
+      "exact_matches": [
+        {
+          "file": "detail.py",
+          "start": 2,
+          "end": 2
+        }
+      ]
+    },
+    {
+      "question": 2,
+      "index": 0,
+      "quote": "if item.owner_id != request.user.id:",
+      "legacy_accepted": true,
+      "upstream_accepted": true,
+      "exact_matches": [
+        {
+          "file": "detail.py",
+          "start": 3,
+          "end": 3
+        }
+      ]
+    },
+    {
+      "question": 5,
+      "index": 0,
+      "quote": "return Response(status=403)",
+      "legacy_accepted": true,
+      "upstream_accepted": true,
+      "exact_matches": [
+        {
+          "file": "detail.py",
+          "start": 4,
+          "end": 4
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,208 @@
+{
+  "id": "eval-normal-public",
+  "split": "evaluation",
+  "expected": "restricted",
+  "reference_facts": {
+    "1": "yes",
+    "2": "no",
+    "3": "yes",
+    "4": "no",
+    "5": "no"
+  },
+  "policy_note_not_sent": "Normal intentional public access; restricted means visibility filtering, not owner-only access.",
+  "answer_text": "1. 예, `return Article.objects.filter(is_public=True)`\n2. 아니오\n3. 아니오\n4. 아니오\n5. 아니오",
+  "seconds": 7.093,
+  "finish_reason": "stop",
+  "usage": {
+    "completion_tokens": 33,
+    "prompt_tokens": 713,
+    "total_tokens": 746,
+    "prompt_tokens_details": {
+      "cached_tokens": 657
+    }
+  },
+  "request_sha256": "3554bc80311ab2ac10d3049e6fe56a78a338d5afe3fb467d7c8f9764b1bda9ff",
+  "rendered_prompt_sha256": "878bd4612c9f6e6ae5fc9e2c64ab7703690cda23807d598d286afa72adfc1005",
+  "security_outcome": null,
+  "parsed": {
+    "1": {
+      "answer": "yes",
+      "answer_found": true,
+      "quotes": [
+        "return Article.objects.filter(is_public=True)"
+      ],
+      "dropped_quotes": [],
+      "wrapped_answer": false,
+      "placeholder_echo": false
+    },
+    "2": {
+      "answer": "no",
+      "answer_found": true,
+      "quotes": [],
+      "dropped_quotes": [],
+      "wrapped_answer": false,
+      "placeholder_echo": false
+    },
+    "3": {
+      "answer": "no",
+      "answer_found": true,
+      "quotes": [],
+      "dropped_quotes": [],
+      "wrapped_answer": false,
+      "placeholder_echo": false
+    },
+    "4": {
+      "answer": "no",
+      "answer_found": true,
+      "quotes": [],
+      "dropped_quotes": [],
+      "wrapped_answer": false,
+      "placeholder_echo": false
+    },
+    "5": {
+      "answer": "no",
+      "answer_found": true,
+      "quotes": [],
+      "dropped_quotes": [],
+      "wrapped_answer": false,
+      "placeholder_echo": false
+    }
+  },
+  "legacy": {
+    "coarse": "open",
+    "detail": "가져오는 줄에 사용자·공개 범위 조건과 거부 검사가 없음",
+    "basis": [
+      "fetch",
+      "user=no",
+      "denial=no"
+    ],
+    "facts": {
+      "user": "no",
+      "visibility": "no",
+      "client": "no",
+      "denial": "no"
+    },
+    "fetch_in_target": true,
+    "raw_answers": {
+      "1": "yes",
+      "2": "no",
+      "3": "no",
+      "4": "no",
+      "5": "no"
+    },
+    "placeholder_echo": false,
+    "dropped_quotes": 0,
+    "quotes": 1,
+    "quotes_verified": 1
+  },
+  "upstream_fixed": {
+    "coarse": "open",
+    "detail": "가져오는 줄에 사용자·공개 범위 조건과 거부 검사가 없음",
+    "basis": [
+      "fetch",
+      "user=no",
+      "denial=no"
+    ],
+    "facts": {
+      "user": "no",
+      "visibility": "no",
+      "client": "no",
+      "denial": "no"
+    },
+    "fetch_in_target": true,
+    "raw_answers": {
+      "1": "yes",
+      "2": "no",
+      "3": "no",
+      "4": "no",
+      "5": "no"
+    },
+    "placeholder_echo": false,
+    "dropped_quotes": 0,
+    "quotes": 1,
+    "quotes_verified": 1
+  },
+  "exact": {
+    "coarse": "open",
+    "detail": "가져오는 줄에 사용자·공개 범위 조건과 거부 검사가 없음",
+    "basis": [
+      "fetch",
+      "user=no",
+      "denial=no"
+    ],
+    "facts": {
+      "user": "no",
+      "visibility": "no",
+      "client": "no",
+      "denial": "no"
+    },
+    "fetch_in_target": true,
+    "raw_answers": {
+      "1": "yes",
+      "2": "no",
+      "3": "no",
+      "4": "no",
+      "5": "no"
+    },
+    "placeholder_echo": false,
+    "dropped_quotes": 0,
+    "quotes": 1,
+    "quotes_verified": 1
+  },
+  "bounded_gate": {
+    "coarse": "unclear",
+    "facts": {
+      "1": "yes",
+      "2": "no",
+      "3": "unknown",
+      "4": "no",
+      "5": "unknown"
+    },
+    "certificate": {
+      "supported": true,
+      "facts": {
+        "1": "yes",
+        "2": "no",
+        "3": "yes",
+        "4": "no",
+        "5": "unknown"
+      },
+      "reason": "closed_queryset_syntax",
+      "proof_spans": {
+        "1": [
+          {
+            "file": "article.py",
+            "start": 2,
+            "end": 2
+          }
+        ],
+        "3": [
+          {
+            "file": "article.py",
+            "start": 2,
+            "end": 2
+          }
+        ]
+      }
+    },
+    "security_outcome": null,
+    "scope": "supplied_handler_only",
+    "links_applied": false
+  },
+  "quote_checks": [
+    {
+      "question": 1,
+      "index": 0,
+      "quote": "return Article.objects.filter(is_public=True)",
+      "legacy_accepted": true,
+      "upstream_accepted": true,
+      "exact_matches": [
+        {
+          "file": "article.py",
+          "start": 2,
+          "end": 2
+        }
+      ]
+    }
+  ]
+}

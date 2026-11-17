@@ -1,0 +1,55 @@
+{
+  "checked_at": "2026-11-13T04:38:06.167435+00:00",
+  "engine": "llama.cpp",
+  "build_info": "b12030-a91eab67d",
+  "container_image_id": "sha256:3944f77ce0553ebd2d5466871fa73d1de998b981be5442424e18157013fe62fd",
+  "hardware": "Intel(R) Core(TM) Ultra 5 225H",
+  "cpu_only": true,
+  "cpu_limit": 8000000000,
+  "memory_limit": 8589934592,
+  "memory_swap_limit": 8589934592,
+  "port_bindings": {
+    "8080/tcp": [
+      {
+        "HostIp": "127.0.0.1",
+        "HostPort": "18084"
+      }
+    ]
+  },
+  "model_storage": "tmpfs /models",
+  "model_sha256": "60e05f2100071479f596b964f89f510f057ce397ea22f2833a0cfe029bfc2463",
+  "model_bytes": 4683074048,
+  "quantization": "Q4_K_M",
+  "parameter_size": "7.6B",
+  "original_server_command": [
+    "/app/llama-server",
+    "-m",
+    "/models/qwen2.5-coder-7b.gguf",
+    "--host",
+    "0.0.0.0",
+    "--port",
+    "8080",
+    "--ctx-size",
+    "16384",
+    "--n-gpu-layers",
+    "0",
+    "--threads",
+    "8",
+    "--parallel",
+    "1",
+    "--jinja",
+    "--alias",
+    "qwen2.5-coder:7b",
+    "--no-repack",
+    "--load-mode",
+    "mmap",
+    "--fit",
+    "off"
+  ],
+  "synthetic_context_planned": 4096,
+  "weight_repacking": false,
+  "model_load_mode": "mmap",
+  "automatic_context_fitting": false,
+  "runtime_change_from_original_study": "Ollama -> llama.cpp; original runtime/hardware/digest/quantization not recorded",
+  "original_unspecified_sampling_defaults": "not recoverable; actual new defaults archived in each run/runtime-props.json"
+}

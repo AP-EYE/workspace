@@ -1,0 +1,23 @@
+{
+  "observed_at": "2026-11-13T01:00:00.660939+00:00",
+  "replayed_commit": "184773b71fb53dbf9d32681694d7d3aac764bba8",
+  "observed_pr151_head": "6b32291047e323a493da15022b66dab2e9d61a6a",
+  "changed_files": [
+    "docs/research/2026-11-11-policy-draft-public-repo/README.md",
+    "docs/research/2026-11-11-policy-draft-public-repo/draft_policy.py",
+    "docs/research/2026-11-11-policy-draft-public-repo/round4/README.md",
+    "docs/research/2026-11-11-policy-draft-public-repo/test_draft_policy.py"
+  ],
+  "only_readme_changes": false,
+  "experimental_code_and_saved_responses_changed": {
+    "draft_policy.py": "file-line collision fixed",
+    "saved_responses": false
+  },
+  "comparison_url": "https://github.com/AP-EYE/workspace/compare/184773b71fb53dbf9d32681694d7d3aac764bba8...6b32291047e323a493da15022b66dab2e9d61a6a",
+  "latest_script": {
+    "api": "repos/AP-EYE/workspace/contents/docs/research/2026-11-11-policy-draft-public-repo/draft_policy.py?ref=6b32291047e323a493da15022b66dab2e9d61a6a",
+    "url": "https://github.com/AP-EYE/workspace/blob/6b32291047e323a493da15022b66dab2e9d61a6a/docs/research/2026-11-11-policy-draft-public-repo/draft_policy.py",
+    "sha256": "25bb60634b9ecc426b95cebdd321a57db1bddf757f9a91f560c6aec521cee34c",
+    "bytes": 21099
+  }
+}

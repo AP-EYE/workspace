@@ -1,0 +1,36 @@
+{
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "1. 예, `NutritionalValuesSerializer(NutritionPlan.objects.get(pk=pk).get_nutritional_values()['total'],)` 이 줄에서 객체를 조회하고 돌려줍니다.\n2. 아니오, 해당 줄에서 로그인 사용자와 객체 필드를 비교하는 조건이 없습니다.\n3. 아니오, 해당 줄에서 객체의 공개·공유 여부 같은 필드 값에 따라 결과가 달라지는 조건이 없습니다.\n4. 아니오, 해당 줄에서 클라이언트가 보낸 값으로 정하거나 덮어쓰는 코드가 없습니다.\n5. 아니오, 해당 줄에서 권한 때문에 객체를 돌려주지 않는 코드가 없습니다."
+      }
+    }
+  ],
+  "created": 1794544840,
+  "model": "qwen2.5-coder:7b",
+  "system_fingerprint": "b12030-a91eab67d",
+  "object": "chat.completion",
+  "usage": {
+    "completion_tokens": 154,
+    "prompt_tokens": 1074,
+    "total_tokens": 1228,
+    "prompt_tokens_details": {
+      "cached_tokens": 612
+    }
+  },
+  "id": "chatcmpl-IB4r2O0sgfX3e5uE3NqLuhBpNoNkHgGI",
+  "timings": {
+    "cache_n": 612,
+    "prompt_n": 462,
+    "prompt_ms": 24378.067,
+    "prompt_per_token_ms": 52.766378787878786,
+    "prompt_per_second": 18.951461574045226,
+    "predicted_n": 154,
+    "predicted_ms": 39693.954,
+    "predicted_per_token_ms": 259.43760784313724,
+    "predicted_per_second": 3.854491291041452
+  }
+}

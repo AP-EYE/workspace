@@ -1,0 +1,256 @@
+[
+  {
+    "case_id": "usual",
+    "analysis_id": "usual",
+    "first_stage_state": "normal",
+    "first_stage": {
+      "analyzer": "window-standardized-distance",
+      "version": "0.1.0",
+      "api_id": "GET /api/records/{id}",
+      "status": "ok",
+      "score": 1.7373997933864054,
+      "threshold": 2.277639306047827,
+      "anomalous": false,
+      "error": null,
+      "detail": {
+        "method": "maximum absolute learned standardized distance",
+        "library": "1.6.0",
+        "mean": [
+          0.1645833333333333,
+          2.5,
+          6.10672346875,
+          0.02495265151515151,
+          0.0,
+          533.75,
+          0.0,
+          9.783617424242424
+        ],
+        "scale": [
+          0.024206145913796356,
+          0.5,
+          0.9038769256784642,
+          0.043925896527686484,
+          1.0,
+          41.060169264142104,
+          1.0,
+          0.12454391705424342
+        ],
+        "training_windows": 16,
+        "calibration_windows": 8,
+        "threshold_method": "max held-out normal calibration distance; provisional"
+      },
+      "schema_version": "screening-result-v0",
+      "case_id": "usual",
+      "reference_id": "d18009bb1ffd536991a46207fadc87902cd1db166ab56b44d957e360303e3287",
+      "feature_version": "screening-features/0",
+      "decision": "normal",
+      "elapsed_seconds": 0.003959900001063943,
+      "signals": {},
+      "meaning": "first-stage review candidate, never an authorization verdict"
+    },
+    "model_calls": 0,
+    "ai_explanation": null,
+    "judgment": {
+      "verdict": "보류",
+      "confidence": null,
+      "evidence_refs": [],
+      "meaning": "임시 판정: 1차 신호와 LLM 설명만으로 BOLA/정상을 확정하지 않음"
+    }
+  },
+  {
+    "case_id": "burst",
+    "analysis_id": "burst",
+    "first_stage_state": "suspect",
+    "first_stage": {
+      "analyzer": "window-standardized-distance",
+      "version": "0.1.0",
+      "api_id": "GET /api/records/{id}",
+      "status": "ok",
+      "score": 62.05379983590106,
+      "threshold": 2.277639306047827,
+      "anomalous": true,
+      "error": null,
+      "detail": {
+        "method": "maximum absolute learned standardized distance",
+        "library": "1.6.0",
+        "mean": [
+          0.1645833333333333,
+          2.5,
+          6.10672346875,
+          0.02495265151515151,
+          0.0,
+          533.75,
+          0.0,
+          9.783617424242424
+        ],
+        "scale": [
+          0.024206145913796356,
+          0.5,
+          0.9038769256784642,
+          0.043925896527686484,
+          1.0,
+          41.060169264142104,
+          1.0,
+          0.12454391705424342
+        ],
+        "training_windows": 16,
+        "calibration_windows": 8,
+        "threshold_method": "max held-out normal calibration distance; provisional"
+      },
+      "schema_version": "screening-result-v0",
+      "case_id": "burst",
+      "reference_id": "d18009bb1ffd536991a46207fadc87902cd1db166ab56b44d957e360303e3287",
+      "feature_version": "screening-features/0",
+      "decision": "suspect",
+      "elapsed_seconds": 0.0004000999906565994,
+      "signals": {
+        "first_stage_selection": {
+          "matched": true,
+          "observed": {
+            "anomaly_score": 62.05379983590106,
+            "requests_per_second": 1.6666666666666667,
+            "distinct_record_ids": 2,
+            "median_gap_seconds": 0.59,
+            "auth_failure_ratio": 0.0,
+            "server_error_ratio": 0.0,
+            "response_body_bytes_mean": 550,
+            "request_body_bytes_mean": 0,
+            "duration_ms_mean": 10
+          },
+          "limits": {
+            "anomaly_score": 2.277639306047827
+          }
+        },
+        "reference_deviation_requests_per_second": {
+          "matched": true,
+          "observed": {
+            "requests_per_second": 1.6666666666666667
+          },
+          "limits": {
+            "requests_per_second": 0.2
+          }
+        },
+        "reference_deviation_median_gap_seconds": {
+          "matched": true,
+          "observed": {
+            "median_gap_seconds": 0.59
+          },
+          "limits": {
+            "median_gap_seconds": 4.916667
+          }
+        }
+      },
+      "meaning": "first-stage review candidate, never an authorization verdict"
+    },
+    "model_calls": 1,
+    "ai_explanation": {
+      "analysis_id": "burst",
+      "status": "ok",
+      "explanation": "first_stage_selection 규칙에서 anomaly_score는 관측값 62.1이 기준값 2.3보다 훨씬 높고, 기준의 27.2배에 해당하여 의심스러운 수치입니다. requests_per_second는 관측 1.7로 기준이 없음으로 인해 비교가 불가능하며, distinct_record_ids, median_gap_seconds, auth_failure_ratio, server_error_ratio, response_body_bytes_mean, request_body_bytes_mean, duration_ms_mean은 기준이 없음으로 인해 비교가 불가능합니다. reference_deviation_requests_per_second 규칙에서 requests_per_second는 관측 1.7이 기준 0.2보다 높고, 기준의 8.3배에 해당하여 의심스러운 수치입니다. reference_deviation_median_gap_seconds 규칙에서 median_gap_seconds는 관측 0.59초가 기준 4.9초보다 낮고, 기준의 약 1/8.3에 해당하여 의심스러운 수치입니다.",
+      "suggested_checks": [],
+      "error_code": null,
+      "model": "Qwen3-4B-Q4_K_M",
+      "model_version": "unknown",
+      "transfer_policy": "summary",
+      "created_at": "2026-11-15T11:48:15Z",
+      "meaning": "LLM 보조 설명이며 BOLA 판정이 아님"
+    },
+    "judgment": {
+      "verdict": "보류",
+      "confidence": null,
+      "evidence_refs": [],
+      "meaning": "임시 판정: 1차 신호와 LLM 설명만으로 BOLA/정상을 확정하지 않음"
+    }
+  },
+  {
+    "case_id": "large-response",
+    "status": "pending",
+    "reason": "one-explanation demonstration budget",
+    "judgment": {
+      "verdict": "보류",
+      "confidence": null
+    }
+  },
+  {
+    "case_id": "many-objects",
+    "status": "pending",
+    "reason": "one-explanation demonstration budget",
+    "judgment": {
+      "verdict": "보류",
+      "confidence": null
+    }
+  },
+  {
+    "case_id": "denials",
+    "status": "pending",
+    "reason": "one-explanation demonstration budget",
+    "judgment": {
+      "verdict": "보류",
+      "confidence": null
+    }
+  },
+  {
+    "case_id": "missing-response",
+    "analysis_id": "missing-response",
+    "first_stage_state": "unavailable",
+    "first_stage": {
+      "analyzer": "window-standardized-distance",
+      "version": "0.1.0",
+      "api_id": "GET /api/records/{id}",
+      "status": "unavailable",
+      "score": null,
+      "threshold": null,
+      "anomalous": null,
+      "error": "required observation features are missing",
+      "detail": {},
+      "schema_version": "screening-result-v0",
+      "case_id": "missing-response",
+      "reference_id": "d18009bb1ffd536991a46207fadc87902cd1db166ab56b44d957e360303e3287",
+      "feature_version": "screening-features/0",
+      "decision": "insufficient",
+      "elapsed_seconds": 0.00012260000221431255,
+      "signals": {},
+      "meaning": "first-stage review candidate, never an authorization verdict"
+    },
+    "model_calls": 0,
+    "ai_explanation": null,
+    "judgment": {
+      "verdict": "보류",
+      "confidence": null,
+      "evidence_refs": [],
+      "meaning": "임시 판정: 1차 신호와 LLM 설명만으로 BOLA/정상을 확정하지 않음"
+    }
+  },
+  {
+    "case_id": "empty-window",
+    "analysis_id": "empty-window",
+    "first_stage_state": "unavailable",
+    "first_stage": {
+      "analyzer": "window-standardized-distance",
+      "version": "0.1.0",
+      "api_id": "GET /api/records/{id}",
+      "status": "unavailable",
+      "score": null,
+      "threshold": null,
+      "anomalous": null,
+      "error": "required observation features are missing",
+      "detail": {},
+      "schema_version": "screening-result-v0",
+      "case_id": "empty-window",
+      "reference_id": "d18009bb1ffd536991a46207fadc87902cd1db166ab56b44d957e360303e3287",
+      "feature_version": "screening-features/0",
+      "decision": "insufficient",
+      "elapsed_seconds": 2.2499996703118086e-05,
+      "signals": {},
+      "meaning": "first-stage review candidate, never an authorization verdict"
+    },
+    "model_calls": 0,
+    "ai_explanation": null,
+    "judgment": {
+      "verdict": "보류",
+      "confidence": null,
+      "evidence_refs": [],
+      "meaning": "임시 판정: 1차 신호와 LLM 설명만으로 BOLA/정상을 확정하지 않음"
+    }
+  }
+]

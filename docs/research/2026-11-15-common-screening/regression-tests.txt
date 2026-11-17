@@ -1,0 +1,206 @@
+python.exe : test_isolation_forest_seed_is_reproducible (ap_eye.tests.test_screening_features.AnalyzerTests.test_isolat
+ion_forest_seed_is_reproducible) ... ok
+At line:2 char:1
++ & D:/SJH_Data/Projects/semif-1f2dea3/.venv/Scripts/python.exe -B -m u ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (test_isolation_...ducible) ... ok:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+
+test_local_backend_rejects_unc_and_invalid_resource_settings (ap_eye.tests.test_screening_features.AnalyzerTests.test_l
+ocal_backend_rejects_unc_and_invalid_resource_settings) ... ok
+test_malformed_semif_scores_do_not_stop_other_methods (ap_eye.tests.test_screening_features.AnalyzerTests.test_malforme
+d_semif_scores_do_not_stop_other_methods) ... ok
+test_missing_input_never_becomes_normal_or_calls_semif (ap_eye.tests.test_screening_features.AnalyzerTests.test_missing
+_input_never_becomes_normal_or_calls_semif) ... ok
+test_real_handoff_preserves_numeric_gate_and_separates_judgment (ap_eye.tests.test_screening_features.AnalyzerTests.tes
+t_real_handoff_preserves_numeric_gate_and_separates_judgment) ... ok
+test_same_frame_reaches_rules_ml_and_semif_without_expectations (ap_eye.tests.test_screening_features.AnalyzerTests.tes
+t_same_frame_reaches_rules_ml_and_semif_without_expectations) ... ok
+test_selector_runs_only_the_chosen_first_stage (ap_eye.tests.test_screening_features.AnalyzerTests.test_selector_runs_o
+nly_the_chosen_first_stage) ... ok
+test_statistical_model_fit_and_threshold_ignore_evaluation_values (ap_eye.tests.test_screening_features.AnalyzerTests.t
+est_statistical_model_fit_and_threshold_ignore_evaluation_values) ... ok
+test_anonymous_identity_is_not_fabricated (ap_eye.tests.test_screening_features.FeatureTests.test_anonymous_identity_is
+_not_fabricated) ... ok
+test_evaluation_before_calibration_end_is_rejected (ap_eye.tests.test_screening_features.FeatureTests.test_evaluation_b
+efore_calibration_end_is_rejected) ... ok
+test_feature_availability_is_frozen_before_evaluation (ap_eye.tests.test_screening_features.FeatureTests.test_feature_a
+vailability_is_frozen_before_evaluation) ... ok
+test_frame_reference_cannot_be_swapped_after_model_fit (ap_eye.tests.test_screening_features.FeatureTests.test_frame_re
+ference_cannot_be_swapped_after_model_fit) ... ok
+test_half_open_window_ignores_future_other_actor_and_other_api (ap_eye.tests.test_screening_features.FeatureTests.test_
+half_open_window_ignores_future_other_actor_and_other_api) ... ok
+test_invalid_and_boolean_response_sizes_are_missing (ap_eye.tests.test_screening_features.FeatureTests.test_invalid_and
+_boolean_response_sizes_are_missing) ... ok
+test_one_missing_response_size_does_not_become_partial_average (ap_eye.tests.test_screening_features.FeatureTests.test_
+one_missing_response_size_does_not_become_partial_average) ... ok
+test_only_safe_collector_projection_is_retained (ap_eye.tests.test_screening_features.FeatureTests.test_only_safe_colle
+ctor_projection_is_retained) ... ok
+test_overlapping_and_reversed_reference_windows_are_rejected (ap_eye.tests.test_screening_features.FeatureTests.test_ov
+erlapping_and_reversed_reference_windows_are_rejected) ... ok
+test_train_rows_are_defensively_copied (ap_eye.tests.test_screening_features.FeatureTests.test_train_rows_are_defensive
+ly_copied) ... ok
+test_unknown_capture_coverage_is_not_assumed_complete (ap_eye.tests.test_screening_features.FeatureTests.test_unknown_c
+apture_coverage_is_not_assumed_complete) ... ok
+test_input_not_mutated (ap_eye.tests.test_screening_handoff.HandoffTest.test_input_not_mutated) ... ok
+test_insufficient_without_numeric_signals_skips_model (ap_eye.tests.test_screening_handoff.HandoffTest.test_insufficien
+t_without_numeric_signals_skips_model) ... ok
+test_judgment_is_provisional_and_separate (ap_eye.tests.test_screening_handoff.HandoffTest.test_judgment_is_provisional
+_and_separate) ... ok
+test_model_failure_keeps_first_stage_and_judgment (ap_eye.tests.test_screening_handoff.HandoffTest.test_model_failure_k
+eeps_first_stage_and_judgment) ... ok
+test_no_backend_means_unavailable_not_ollama_fallback (ap_eye.tests.test_screening_handoff.HandoffTest.test_no_backend_
+means_unavailable_not_ollama_fallback) ... ok
+test_normal_never_calls_model (ap_eye.tests.test_screening_handoff.HandoffTest.test_normal_never_calls_model) ... ok
+test_raw_collector_fields_never_reach_model (ap_eye.tests.test_screening_handoff.HandoffTest.test_raw_collector_fields_
+never_reach_model) ... ok
+test_suspect_and_insufficient_send_numeric_summary (ap_eye.tests.test_screening_handoff.HandoffTest.test_suspect_and_in
+sufficient_send_numeric_summary) ... ok
+test_unavailable_error_invalid_first_stage_skip_model_and_keep_state (ap_eye.tests.test_screening_handoff.HandoffTest.t
+est_unavailable_error_invalid_first_stage_skip_model_and_keep_state) ... ok
+test_bad_reply_and_load_failures_are_unavailable (ap_eye.tests.test_screening_handoff.LocalGGUFBackendTest.test_bad_rep
+ly_and_load_failures_are_unavailable) ... ok
+test_generate_cpu_only_strips_think_and_closes (ap_eye.tests.test_screening_handoff.LocalGGUFBackendTest.test_generate_
+cpu_only_strips_think_and_closes) ... ok
+test_handoff_with_gguf_backend_maps_truncation_to_error (ap_eye.tests.test_screening_handoff.LocalGGUFBackendTest.test_
+handoff_with_gguf_backend_maps_truncation_to_error) ... ok
+test_import_error_has_no_fallback (ap_eye.tests.test_screening_handoff.LocalGGUFBackendTest.test_import_error_has_no_fa
+llback) ... ok
+test_length_finish_reason_is_truncated_error (ap_eye.tests.test_screening_handoff.LocalGGUFBackendTest.test_length_fini
+sh_reason_is_truncated_error) ... ok
+test_real_import_path_uses_llama_with_path_only (ap_eye.tests.test_screening_handoff.LocalGGUFBackendTest.test_real_imp
+ort_path_uses_llama_with_path_only) ... ok
+test_rejects_non_local_or_non_gguf_paths_and_bad_limits (ap_eye.tests.test_screening_handoff.LocalGGUFBackendTest.test_
+rejects_non_local_or_non_gguf_paths_and_bad_limits) ... ok
+test_context_is_identical_in_structured_forms_and_preserved_in_prose (ap_eye.tests.test_semif_inputs.SemifInputTests.te
+st_context_is_identical_in_structured_forms_and_preserved_in_prose) ... ok
+test_every_case_has_all_six_variants_without_mutation_or_target_leakage (ap_eye.tests.test_semif_inputs.SemifInputTests
+.test_every_case_has_all_six_variants_without_mutation_or_target_leakage) ... ok
+test_missing_nonfinite_bool_and_duplicate_features_fail_before_model (ap_eye.tests.test_semif_inputs.SemifInputTests.te
+st_missing_nonfinite_bool_and_duplicate_features_fail_before_model) ... ok
+test_question_ablation_keeps_the_identical_state (ap_eye.tests.test_semif_inputs.SemifInputTests.test_question_ablation
+_keeps_the_identical_state) ... ok
+test_ratios_and_prose_are_computed_from_observed_and_max (ap_eye.tests.test_semif_inputs.SemifInputTests.test_ratios_an
+d_prose_are_computed_from_observed_and_max) ... ok
+test_summary_keeps_execution_errors_separate_from_disagreements (ap_eye.tests.test_semif_inputs.SemifInputTests.test_su
+mmary_keeps_execution_errors_separate_from_disagreements) ... ok
+test_zero_baseline_is_unknown_ratio_not_infinity_or_zero (ap_eye.tests.test_semif_inputs.SemifInputTests.test_zero_base
+line_is_unknown_ratio_not_infinity_or_zero) ... ok
+test_clear_normal_is_not_anomalous (ap_eye.tests.test_semif_analyzer.SemifAnalyzerTests.test_clear_normal_is_not_anomal
+ous) ... ok
+test_event_input_is_rejected (ap_eye.tests.test_semif_analyzer.SemifAnalyzerTests.test_event_input_is_rejected) ... ok
+test_insufficient_counts_as_anomalous (ap_eye.tests.test_semif_analyzer.SemifAnalyzerTests.test_insufficient_counts_as_
+anomalous) ... ok
+test_no_baseline_is_unavailable (ap_eye.tests.test_semif_analyzer.SemifAnalyzerTests.test_no_baseline_is_unavailable) .
+.. ok
+test_row_carries_usual_and_observed_values (ap_eye.tests.test_semif_analyzer.SemifAnalyzerTests.test_row_carries_usual_
+and_observed_values) ... ok
+test_suspect_is_anomalous_and_result_obeys_contract (ap_eye.tests.test_semif_analyzer.SemifAnalyzerTests.test_suspect_i
+s_anomalous_and_result_obeys_contract) ... ok
+test_unconfigured_is_unavailable_not_error (ap_eye.tests.test_semif_analyzer.SemifAnalyzerTests.test_unconfigured_is_un
+available_not_error) ... ok
+test_bad_input_is_error_not_exception (ap_eye.tests.test_analyzers.ContractTests.test_bad_input_is_error_not_exception)
+ ... ok
+test_contract_violation_is_error (ap_eye.tests.test_analyzers.ContractTests.test_contract_violation_is_error) ... ok
+test_crashing_analyzer_is_error (ap_eye.tests.test_analyzers.ContractTests.test_crashing_analyzer_is_error) ... ok
+test_every_result_has_contract_fields (ap_eye.tests.test_analyzers.ContractTests.test_every_result_has_contract_fields)
+ ... ok
+test_one_failure_does_not_stop_others (ap_eye.tests.test_analyzers.ContractTests.test_one_failure_does_not_stop_others)
+ ... ok
+test_unavailable_analyzer (ap_eye.tests.test_analyzers.ContractTests.test_unavailable_analyzer) ... ok
+test_missing_config_degrades_to_unavailable (ap_eye.tests.test_model_connector.ConfigFailureTest.test_missing_config_de
+grades_to_unavailable) ... ok
+test_bad_data_scope_rejected (ap_eye.tests.test_model_connector.ConfigTest.test_bad_data_scope_rejected) ... ok
+test_default_config_is_valid (ap_eye.tests.test_model_connector.ConfigTest.test_default_config_is_valid) ... ok
+test_loopback_endpoint_allowed (ap_eye.tests.test_model_connector.ConfigTest.test_loopback_endpoint_allowed) ... ok
+test_remote_endpoint_rejected (ap_eye.tests.test_model_connector.ConfigTest.test_remote_endpoint_rejected) ... ok
+test_backend_exception_becomes_error_result (ap_eye.tests.test_model_connector.ConnectorResultTest.test_backend_excepti
+on_becomes_error_result) ... ok
+test_empty_response_is_error (ap_eye.tests.test_model_connector.ConnectorResultTest.test_empty_response_is_error) ... o
+k
+test_factory_failure_does_not_raise (ap_eye.tests.test_model_connector.ConnectorResultTest.test_factory_failure_does_no
+t_raise) ... ok
+test_invalid_anomaly_is_error (ap_eye.tests.test_model_connector.ConnectorResultTest.test_invalid_anomaly_is_error) ...
+ ok
+test_markdown_marks_are_removed_from_the_explanation (ap_eye.tests.test_model_connector.ConnectorResultTest.test_markdo
+wn_marks_are_removed_from_the_explanation) ... ok
+test_ok_returns_explanation_and_transfer_policy (ap_eye.tests.test_model_connector.ConnectorResultTest.test_ok_returns_
+explanation_and_transfer_policy) ... ok
+test_unavailable_backend_degrades_without_explanation (ap_eye.tests.test_model_connector.ConnectorResultTest.test_unava
+ilable_backend_degrades_without_explanation) ... ok
+test_alert_without_rule_numbers_is_skipped (ap_eye.tests.test_model_connector.ContractFieldsTest.test_alert_without_rul
+e_numbers_is_skipped) ... ok
+test_analysis_id_is_echoed_on_failure_and_skip (ap_eye.tests.test_model_connector.ContractFieldsTest.test_analysis_id_i
+s_echoed_on_failure_and_skip) ... ok
+test_bad_scope_in_passed_config_is_config_error (ap_eye.tests.test_model_connector.ContractFieldsTest.test_bad_scope_in
+_passed_config_is_config_error) ... ok
+test_config_errors_look_the_same_from_file_or_caller (ap_eye.tests.test_model_connector.ContractFieldsTest.test_config_
+errors_look_the_same_from_file_or_caller) ... ok
+test_each_failure_has_a_fixed_code (ap_eye.tests.test_model_connector.ContractFieldsTest.test_each_failure_has_a_fixed_
+code) ... ok
+test_every_code_written_in_the_source_is_listed (ap_eye.tests.test_model_connector.ContractFieldsTest.test_every_code_w
+ritten_in_the_source_is_listed) ... ok
+test_every_listed_code_is_documented (ap_eye.tests.test_model_connector.ContractFieldsTest.test_every_listed_code_is_do
+cumented) ... ok
+test_http_errors_from_ollama_are_model_errors (ap_eye.tests.test_model_connector.ContractFieldsTest.test_http_errors_fr
+om_ollama_are_model_errors) ... ok
+test_invalid_analysis_id_is_rejected (ap_eye.tests.test_model_connector.ContractFieldsTest.test_invalid_analysis_id_is_
+rejected) ... ok
+test_model_name_and_version_are_split (ap_eye.tests.test_model_connector.ContractFieldsTest.test_model_name_and_version
+_are_split) ... ok
+test_ok_result_has_contract_fields (ap_eye.tests.test_model_connector.ContractFieldsTest.test_ok_result_has_contract_fi
+elds) ... ok
+test_other_model_does_not_inherit_configured_version (ap_eye.tests.test_model_connector.ContractFieldsTest.test_other_m
+odel_does_not_inherit_configured_version) ... ok
+test_skip_reasons_are_codes_matching_first_pass_status (ap_eye.tests.test_model_connector.ContractFieldsTest.test_skip_
+reasons_are_codes_matching_first_pass_status) ... ok
+test_undocumented_backend_code_falls_back_without_raising (ap_eye.tests.test_model_connector.ContractFieldsTest.test_un
+documented_backend_code_falls_back_without_raising) ... ok
+test_error_reply_is_unavailable (ap_eye.tests.test_model_connector.OllamaParseTest.test_error_reply_is_unavailable) ...
+ ok
+test_normal_reply_returns_text (ap_eye.tests.test_model_connector.OllamaParseTest.test_normal_reply_returns_text) ... o
+k
+test_truncated_reply_rejected (ap_eye.tests.test_model_connector.OllamaParseTest.test_truncated_reply_rejected) ... ok
+test_result_never_carries_a_verdict (ap_eye.tests.test_model_connector.SeparationTest.test_result_never_carries_a_verdi
+ct) ... ok
+test_separate_fields_keeps_explanation_and_verdict_apart (ap_eye.tests.test_model_connector.SeparationTest.test_separat
+e_fields_keeps_explanation_and_verdict_apart) ... ok
+test_insufficient_baseline_skips_model (ap_eye.tests.test_model_connector.SkipTest.test_insufficient_baseline_skips_mod
+el) ... ok
+test_no_anomaly_skips_model (ap_eye.tests.test_model_connector.SkipTest.test_no_anomaly_skips_model) ... ok
+test_api_id_and_window_are_not_sent (ap_eye.tests.test_model_connector.SummaryScopeTest.test_api_id_and_window_are_not_
+sent) ... ok
+test_limit_names_are_paired_with_their_metric (ap_eye.tests.test_model_connector.SummaryScopeTest.test_limit_names_are_
+paired_with_their_metric) ... ok
+test_non_object_anomaly_rejected (ap_eye.tests.test_model_connector.SummaryScopeTest.test_non_object_anomaly_rejected)
+... ok
+test_only_matched_rules_and_numbers_leave (ap_eye.tests.test_model_connector.SummaryScopeTest.test_only_matched_rules_a
+nd_numbers_leave) ... ok
+test_prompt_contains_only_summary_values (ap_eye.tests.test_model_connector.SummaryScopeTest.test_prompt_contains_only_
+summary_values) ... ok
+test_prompt_failure_becomes_an_error_result (ap_eye.tests.test_model_connector.SummaryScopeTest.test_prompt_failure_bec
+omes_an_error_result) ... ok
+test_prompt_gives_computed_comparisons_and_metric_meanings (ap_eye.tests.test_model_connector.SummaryScopeTest.test_pro
+mpt_gives_computed_comparisons_and_metric_meanings) ... ok
+test_unsafe_rule_name_dropped (ap_eye.tests.test_model_connector.SummaryScopeTest.test_unsafe_rule_name_dropped) ... ok
+test_unsupported_scope_rejected (ap_eye.tests.test_model_connector.SummaryScopeTest.test_unsupported_scope_rejected) ..
+. ok
+test_zero_and_extreme_values_never_break_the_request (ap_eye.tests.test_model_connector.SummaryScopeTest.test_zero_and_
+extreme_values_never_break_the_request) ... ok
+test_config_file_and_backend_reject_ambiguous_origins (ap_eye.tests.test_model_local_boundary.LocalModelBoundaryTests.t
+est_config_file_and_backend_reject_ambiguous_origins) ... ok
+test_direct_config_cannot_bypass_the_local_boundary (ap_eye.tests.test_model_local_boundary.LocalModelBoundaryTests.tes
+t_direct_config_cannot_bypass_the_local_boundary) ... ok
+test_endpoint_mutation_cannot_bypass_the_network_boundary (ap_eye.tests.test_model_local_boundary.LocalModelBoundaryTes
+ts.test_endpoint_mutation_cannot_bypass_the_network_boundary) ... ok
+test_localhost_is_pinned_and_local_origins_work (ap_eye.tests.test_model_local_boundary.LocalModelBoundaryTests.test_lo
+calhost_is_pinned_and_local_origins_work) ... ok
+test_proxy_environment_cannot_receive_the_summary (ap_eye.tests.test_model_local_boundary.LocalModelBoundaryTests.test_
+proxy_environment_cannot_receive_the_summary) ... ok
+test_redirect_is_not_followed (ap_eye.tests.test_model_local_boundary.LocalModelBoundaryTests.test_redirect_is_not_foll
+owed) ... ok
+
+----------------------------------------------------------------------
+Ran 104 tests in 4.648s
+
+OK

@@ -339,6 +339,7 @@ def main():
                 config = configuration(target.server_port)
                 for account in config['accounts']:
                     account['auth']['env'] = 'AP_EYE_TARGET_' + account['name'].upper()
+                page.locator('.candidate-manual > summary').click()  # develop #169: manual form is in a closed <details>
                 page.locator('#ops-scan [name=config]').fill(json.dumps(config))
                 page.locator('#ops-scan [type=submit]').click()
                 expect(page.locator('#ops-scan-status')).to_contain_text('승인하세요')
@@ -352,6 +353,8 @@ def main():
                 page.locator('details summary').last.click()
                 page.screenshot(path=str(args.output / 'scan.png'), full_page=True)
                 page.reload()
+                expect(page.locator('#ops-scan')).to_be_hidden()  # closed .candidate-manual after reload
+                page.locator('.candidate-manual > summary').click()
                 expect(page.locator('#ops-scan')).to_be_visible()
                 assert len(calls) == 2
 

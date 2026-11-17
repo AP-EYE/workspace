@@ -17,7 +17,7 @@ async function api(url) {
 }
 
 function card(title, body, { period = '', wide = false, href = '' } = {}) {
-  const detail = href ? `<a class="period card-detail" href="${safe(href)}" aria-label="${safe(title)} 자세히 보기">${safe(period || '자세히 보기')}</a>` : period ? `<span class="period">${safe(period)}</span>` : '';
+  const detail = href ? `<a class="period card-detail" href="${safe(href)}" aria-label="${safe(period || '자세히 보기')} · ${safe(title)}">${safe(period || '자세히 보기')}</a>` : period ? `<span class="period">${safe(period)}</span>` : '';
   return `<section class="card${wide ? ' wide' : ''}"><header><h2>${safe(title)}</h2>${detail}</header>${body}</section>`;
 }
 
@@ -84,7 +84,15 @@ async function renderInventory(user) {
         + `<td>${seen ? `<span class="inventory-date">${safe(seen.slice(0, 10))}</span><span class="inventory-secondary">${safe(seen.slice(11))}</span>` : '<span class="inventory-secondary">관측 기록 없음</span>'}</td><td><span>${safe(row.owner || '담당자 미정')}</span><span class="inventory-secondary">중요도 ${safe(criticalityLabel[row.criticality] || '미정')}</span></td>`
         + `<td><div class="inventory-actions"><button type="button" data-inventory-open="${safe(row.api_id)}" data-mode="detail">상세</button>${editable ? `<button type="button" data-inventory-open="${safe(row.api_id)}" data-mode="edit">수정</button>` : ''}</div></td></tr>`;
     }).join('');
-    $('#inventory-list').innerHTML = `<table class="inventory-table"><caption class="sr-only">API 목록, 명세 설명, 출처, 검토 후보와 담당자</caption><thead><tr><th scope="col">API</th><th scope="col">명세 설명</th><th scope="col">출처 대조</th><th scope="col">검토 후보</th><th scope="col">마지막 관측</th><th scope="col">담당자·중요도</th><th scope="col">작업</th></tr></thead><tbody>${rows || '<tr><td colspan="7" class="inventory-empty">조건에 맞는 API가 없습니다.</td></tr>'}</tbody></table>`;
+    if (!shown.length) {
+      $('#inventory-list').innerHTML = data.apis.length
+        ? '<div class="empty"><strong>조건에 맞는 API가 없습니다</strong><p>검색어나 필터를 바꾸면 다른 API를 볼 수 있습니다.</p><button type="button" id="inventory-clear">검색·필터 초기화</button></div>'
+        : '<div class="empty"><strong>아직 등록된 API가 없습니다</strong><p>명세나 게이트웨이 로그를 반영하면 API가 표시됩니다.</p><button type="button" id="inventory-input-open">명세·로그 확인하기</button></div>';
+      $('#inventory-clear')?.addEventListener('click', () => { $('#inventory-search').value = ''; for (const id of ['inventory-status', 'inventory-source', 'inventory-review']) $('#' + id).value = 'all'; draw(); });
+      $('#inventory-input-open')?.addEventListener('click', () => { const inputs = $('.inventory-inputs'); inputs.open = true; inputs.scrollIntoView({block:'start'}); inputs.querySelector('summary').focus(); });
+      return;
+    }
+    $('#inventory-list').innerHTML = `<table class="inventory-table"><caption class="sr-only">API 목록, 명세 설명, 출처, 검토 후보와 담당자</caption><thead><tr><th scope="col">API</th><th scope="col">명세 설명</th><th scope="col">출처 대조</th><th scope="col">검토 후보</th><th scope="col">마지막 관측</th><th scope="col">담당자·중요도</th><th scope="col">작업</th></tr></thead><tbody>${rows}</tbody></table>`;
   }
 
   function openRow(id, editing) {
@@ -134,13 +142,14 @@ async function renderInventory(user) {
     } catch (error) { status.textContent = `저장 실패: ${error.message}`; }
     finally { button.disabled = false; }
   });
-  $('#page').insertAdjacentHTML('beforeend', '<details class="inventory-inputs"><summary>명세·로그 반영 및 연결 상태</summary>' + opsInputs(user, operations) + '</details>');
+  $('#page').insertAdjacentHTML('beforeend', '<details id="inputs" class="inventory-inputs"><summary>명세·로그 반영 및 연결 상태</summary>' + opsInputs(user, operations) + '</details>');
   opsBindInputs();
   draw();
+  if (location.hash === '#inputs') { const inputs = $('#inputs'); inputs.open = true; inputs.scrollIntoView({block:'start'}); }
 }
 function auditTable(rows) {
   if (!rows.length) return '<div class="empty"><strong>표시할 정보가 없습니다</strong></div>';
-  return `<div class="table-wrap"><table><thead><tr><th>시각</th><th>사용자</th><th>작업</th><th>대상</th><th>결과</th></tr></thead><tbody>${rows.map((row) =>
+  return `<div class="table-wrap" role="region" aria-label="감사 이력 표" tabindex="0"><table><thead><tr><th>시각</th><th>사용자</th><th>작업</th><th>대상</th><th>결과</th></tr></thead><tbody>${rows.map((row) =>
     `<tr><td>${safe(kst(row.at))}</td><td>${safe(row.username || '-')}</td><td>${safe(row.action)}</td><td>${safe(row.target || '-')}</td>`
     + `<td><span class="result result-${safe(row.result)}">${safe(resultLabel[row.result] || row.result)}</span></td></tr>`).join('')}</tbody></table></div>`;
 }

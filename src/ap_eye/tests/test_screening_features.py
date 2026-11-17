@@ -1,0 +1,239 @@
+"""Common feature privacy, missing-data and temporal leakage regressions."""
+import copy
+import json
+import unittest
+from datetime import timedelta
+
+from ap_eye.collector.gateway import to_event
+from ap_eye.screening.features import Reference, collector_events, window, stamp
+from ap_eye.screening.analyzers import Rules, StandardizedDistance, IsolationForest, SemIf, run
+from ap_eye.research.screening_compare import fixture
+from ap_eye.screening.handoff import handoff
+from ap_eye.screening.pipeline import screen
+from ap_eye.model.backends.local_gguf import LocalGGUFBackend
+
+
+class SharedFixture:
+    @classmethod
+    def setUpClass(cls):
+        cls.events, cls.training, cls.calibration, cls.cases, cls.provenance = fixture()
+
+    def setUp(self):
+        self.reference = Reference(self.training, self.calibration)
+
+
+class FeatureTests(SharedFixture, unittest.TestCase):
+    def test_only_safe_collector_projection_is_retained(self):
+        record = {"time": "2026-11-14T00:00:00Z", "method": "GET", "path": "/records/42", "status": 200,
+                  "query": "token=do-not-store-query", "client": "192.0.2.12", "duration_ms": 10,
+                  "request": {"headers": {"authorization": "do-not-store-credential"},
+                              "body": {"bytes": 7, "content": "do-not-store-body"}},
+                  "response": {"body": {"bytes": 300, "content": "do-not-store-response"}}}
+        events = collector_events([to_event(record)], pseudonym_key=b"private-test-key-only-123456")
+        self.assertNotIn("do-not-store", json.dumps(events))
+        self.assertNotIn("192.0.2.12", json.dumps(events))
+        self.assertNotEqual(events[0]["record_id"], "42")
+        self.assertEqual(events[0]["api_id"], "GET /records/{id}")
+        self.assertEqual(events[0]["response_body_bytes"], 300)
+
+    def test_anonymous_identity_is_not_fabricated(self):
+        item = to_event({"time": "2026-11-14T00:00:00Z", "method": "GET", "path": "/a/1", "status": 200})
+        row = collector_events([item], pseudonym_key=b"test-key-1234567890")[0]
+        self.assertIsNone(row["actor"])
+        with self.assertRaises(ValueError):
+            window([row], api_id=row["api_id"], actor=None, start=row["timestamp"], seconds=60,
+                   coverage_start=row["timestamp"], coverage_end="2026-11-14T00:01:00Z")
+
+    def test_half_open_window_ignores_future_other_actor_and_other_api(self):
+        row = self.events[0]
+        begin = self.training[0]["start"]
+        boundary = (stamp(begin) + timedelta(seconds=60)).isoformat()
+        events = [{**row, "timestamp": begin}, {**row, "timestamp": boundary},
+                  {**row, "timestamp": begin, "actor": "other"},
+                  {**row, "timestamp": begin, "api_id": "GET /other"}]
+        result = window(events, api_id=row["api_id"], actor=row["actor"], start=begin, seconds=60,
+                        coverage_start=begin, coverage_end=boundary)
+        self.assertEqual(result["requests"], 1)
+        self.assertEqual(result["values"]["requests_per_second"], 1 / 60)
+        self.assertEqual(result["values"]["median_gap_seconds"], -1)
+
+    def test_one_missing_response_size_does_not_become_partial_average(self):
+        rows = copy.deepcopy(self.events[:2])
+        rows[1]["response_body_bytes"] = None
+        result = window(rows, api_id=rows[0]["api_id"], actor=rows[0]["actor"], start=self.training[0]["start"],
+                        seconds=60, **self.provenance["coverage"])
+        self.assertEqual(result["values"]["response_body_bytes_mean"], -1)
+        self.assertIn("response_body_bytes_mean", result["missing"])
+        self.assertEqual(result["values"]["response_object_count_mean"], -1)
+
+    def test_invalid_and_boolean_response_sizes_are_missing(self):
+        for value in (True, -1, float("inf"), "300"):
+            rows = [{**self.events[0], "response_body_bytes": value}]
+            result = window(rows, api_id=rows[0]["api_id"], actor=rows[0]["actor"], start=self.training[0]["start"],
+                            seconds=60, **self.provenance["coverage"])
+            self.assertEqual(result["values"]["response_body_bytes_mean"], -1)
+            self.assertEqual(result["values"]["response_bytes_max"], -1)
+
+    def test_draft174_uses_actual_minimum_maximum_and_404_count(self):
+        rows = [dict(self.events[0], timestamp=(stamp(self.training[0]["start"]) + timedelta(seconds=t)).isoformat(),
+                     status=status, response_body_bytes=size)
+                for t, status, size in ((0, 200, 600), (3, 404, 60000), (10, 404, 600))]
+        values = window(rows, api_id=rows[0]["api_id"], actor=rows[0]["actor"], start=self.training[0]["start"],
+                        seconds=60, **self.provenance["coverage"])["values"]
+        self.assertEqual(values["request_count"], 3)
+        self.assertEqual(values["min_gap_seconds"], 3)
+        self.assertEqual(values["median_gap_seconds"], 5)
+        self.assertEqual(values["response_bytes_max"], 60000)
+        self.assertEqual(values["response_body_bytes_mean"], 20400)
+        self.assertEqual(values["not_found_ratio"], 2 / 3)
+
+    def test_partial_response_capture_does_not_claim_a_complete_maximum(self):
+        rows = [dict(self.events[0], response_body_bytes=size) for size in (60000, None)]
+        result = window(rows, api_id=rows[0]["api_id"], actor=rows[0]["actor"], start=self.training[0]["start"],
+                        seconds=60, **self.provenance["coverage"])
+        self.assertEqual(result["values"]["response_bytes_max"], -1)
+        self.assertIn("response_bytes_max", result["missing"])
+
+    def test_unknown_capture_coverage_is_not_assumed_complete(self):
+        with self.assertRaises(ValueError):
+            window(self.events, api_id=self.events[0]["api_id"], actor=self.events[0]["actor"],
+                   start=self.training[0]["start"], seconds=60,
+                   coverage_start=self.training[0]["end"], coverage_end=self.training[-1]["end"])
+
+    def test_overlapping_and_reversed_reference_windows_are_rejected(self):
+        for training in (list(reversed(self.training)), [self.training[0]] * 16):
+            with self.assertRaises(ValueError):
+                Reference(training, self.calibration)
+
+    def test_evaluation_before_calibration_end_is_rejected(self):
+        with self.assertRaises(ValueError):
+            self.reference.frame(self.training[0], case_id="future-leak")
+
+    def test_frame_reference_cannot_be_swapped_after_model_fit(self):
+        frame = self.reference.frame(self.cases[0][1], case_id="changed")
+        frame["baseline_windows"][0][0] = 100000
+        result = Rules(self.reference).predict(frame)
+        self.assertEqual(result["status"], "error")
+
+    def test_feature_availability_is_frozen_before_evaluation(self):
+        self.assertIn("response_body_bytes_mean", self.reference.features)
+        frame = self.reference.frame(self.cases[-2][1], case_id="missing")
+        self.assertIn("response_body_bytes_mean", frame["features"])
+        self.assertEqual(frame["observed_window"][frame["features"].index("response_body_bytes_mean")], -1)
+        self.assertEqual(Rules(self.reference).predict(frame)["status"], "unavailable")
+
+    def test_missing_is_minus_one_never_null_and_never_a_real_value(self):
+        missing = copy.deepcopy(self.cases[-2][1])
+        name = "response_body_bytes_mean"
+        self.assertEqual(missing["values"][name], -1)
+        self.assertTrue(missing["missing"][name])
+        self.assertTrue(all(value is not None for value in missing["values"].values()))
+        for bad in (None, -2):
+            broken = copy.deepcopy(missing)
+            broken["values"][name] = bad
+            with self.assertRaises(ValueError):
+                self.reference.frame(broken, case_id="bad")
+        reasonless = copy.deepcopy(missing)
+        reasonless["missing"].pop(name)
+        with self.assertRaises(ValueError):
+            self.reference.frame(reasonless, case_id="no-reason")
+        poisoned = copy.deepcopy(self.training)
+        poisoned[0]["values"][name], poisoned[0]["missing"][name] = -1, "not_collected_or_invalid"
+        self.assertNotIn(name, Reference(poisoned, self.calibration).features)
+
+    def test_train_rows_are_defensively_copied(self):
+        training = copy.deepcopy(self.training)
+        reference = Reference(training, self.calibration)
+        training[0]["values"]["requests_per_second"] = 999
+        self.assertNotEqual(reference.training[0]["values"]["requests_per_second"], 999)
+
+
+class AnalyzerTests(SharedFixture, unittest.TestCase):
+    def test_local_backend_rejects_unc_and_invalid_resource_settings(self):
+        for path in (r"\\server\share\model.gguf", "//server/share/model.gguf"):
+            with self.assertRaises(ValueError):
+                LocalGGUFBackend(path)
+        for settings in ({"n_threads": True}, {"n_ctx": 0}, {"temperature": float("nan")}):
+            with self.assertRaises(ValueError):
+                LocalGGUFBackend("local.gguf", **settings)
+
+    def test_selector_runs_only_the_chosen_first_stage(self):
+        class Counting:
+            def __init__(self):
+                self.calls = 0
+            def predict(self, frame):
+                self.calls += 1
+                return {"status": "ok", "decision": "normal"}
+        stages = {"rules": Counting(), "ml": Counting(), "semif": Counting()}
+        frame = self.reference.frame(self.cases[0][1], case_id="selected-only")
+        result = screen(frame, stages, selected="ml")
+        self.assertEqual([stages[key].calls for key in stages], [0, 1, 0])
+        self.assertEqual(result["model_calls"], 0)
+        self.assertEqual(result["judgment"]["verdict"], "보류")
+
+    def test_statistical_model_fit_and_threshold_ignore_evaluation_values(self):
+        model = StandardizedDistance(self.reference)
+        self.assertIsNotNone(model.scaler)
+        means, threshold = model.scaler.mean_.copy(), model.threshold
+        result = model.predict(self.reference.frame(self.cases[2][1], case_id="response"))
+        self.assertEqual(result["status"], "ok")
+        self.assertTrue((means == model.scaler.mean_).all())
+        self.assertEqual(threshold, model.threshold)
+        self.assertEqual(int(model.scaler.n_samples_seen_), len(self.training))
+
+    def test_isolation_forest_seed_is_reproducible(self):
+        frame = self.reference.frame(self.cases[1][1], case_id="burst")
+        a, b = IsolationForest(self.reference), IsolationForest(self.reference)
+        self.assertEqual(a.predict(frame)["score"], b.predict(frame)["score"])
+        self.assertEqual(a.threshold, b.threshold)
+
+    def test_same_frame_reaches_rules_ml_and_semif_without_expectations(self):
+        frame = self.reference.frame(self.cases[1][1], case_id="burst")
+        rows = []
+        def score(row):
+            rows.append(row)
+            return {"option_ids": ["insufficient", "normal", "suspect"], "probabilities": [.1, .1, .8]}
+        result = run(frame, {"rules": Rules(self.reference), "ml": StandardizedDistance(self.reference),
+                             "semif": SemIf(self.reference, scorer=score)}, selected="semif")
+        self.assertEqual(result["first_stage"]["decision"], "suspect")
+        self.assertEqual(len({r["reference_id"] for r in result["comparison"].values()}), 1)
+        self.assertEqual(len(rows), 1)
+        self.assertNotIn("authored_expectation", json.dumps(rows))
+
+    def test_malformed_semif_scores_do_not_stop_other_methods(self):
+        frame = self.reference.frame(self.cases[0][1], case_id="normal")
+        result = run(frame, {"rules": Rules(self.reference),
+                             "semif": SemIf(self.reference, scorer=lambda _: {"probabilities": [float("nan"), 0, 0]})},
+                     selected="rules")
+        self.assertEqual(result["comparison"]["semif"]["status"], "error")
+        self.assertEqual(result["first_stage"]["status"], "ok")
+
+    def test_missing_input_never_becomes_normal_or_calls_semif(self):
+        calls = []
+        frame = self.reference.frame(self.cases[-2][1], case_id="missing")
+        result = SemIf(self.reference, scorer=lambda row: calls.append(row)).predict(frame)
+        self.assertEqual(result["status"], "unavailable")
+        self.assertEqual(result["decision"], "insufficient")
+        self.assertEqual(calls, [])
+
+    def test_real_handoff_preserves_numeric_gate_and_separates_judgment(self):
+        class Backend:
+            name = model = "fake-test-only"
+            def __init__(self):
+                self.calls = []
+            def generate(self, system, user):
+                self.calls.append(user)
+                return "숫자 요약을 확인했습니다. 추가 검토가 필요합니다."
+        model, backend = Rules(self.reference), Backend()
+        normal = model.predict(self.reference.frame(self.cases[0][1], case_id="normal"))
+        self.assertEqual(handoff(normal, backend=backend)["model_calls"], 0)
+        candidate = model.predict(self.reference.frame(self.cases[1][1], case_id="burst"))
+        result = handoff(candidate, backend=backend)
+        self.assertEqual(result["model_calls"], 1)
+        self.assertEqual(result["ai_explanation"]["status"], "ok")
+        self.assertEqual(result["judgment"]["verdict"], "보류")
+        self.assertEqual(result["first_stage"], candidate)
+
+
+if __name__ == "__main__":
+    unittest.main()

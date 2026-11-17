@@ -1,0 +1,8 @@
+{
+  "rows": 48,
+  "unique_prompts": 48,
+  "successful_scores": 48,
+  "reencoded_prompt_hashes_match": true,
+  "input_token_counts_match": true,
+  "conditional_score_sums_valid": true
+}

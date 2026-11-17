@@ -12,6 +12,78 @@ const opsTime = (record) => record ? kst(record.at) : '미입력';
 const opsState = { open: '미검토', reviewing: '검토 중', resolved: '조치 완료' };
 const opsStatus = { ok: '평가 완료', insufficient_data: '자료 부족', disabled: '알림 기준 없음 · 관측 전용', completed: '검사 완료', failed: '검사 실패', running: '검사 중', queued: '준비 대기', stopping: '종료 확인 중', cancelled: '취소됨', timed_out: '기한 초과', interrupted: '재시작으로 중단', termination_unconfirmed: '실제 종료 미확인' };
 const opsAnalysisOrigin = { manual_replay: '수동 재생 검증', import_window: '수집 반영 시 평가', auto_window: '자동 수집 평가' };
+opsStatus.cancelled = '검사 중단';
+opsStatus.starting = '실행 요청 중';
+let opsScanList = null;
+
+function opsMountScanList(user, initialRows) {
+  const container = $('#ops-scan-results');
+  const notice = $('#ops-scan-list-status');
+  let rows = initialRows, signature = '', request = 0;
+  const pending = new Map();
+  const current = () => container.isConnected && $('#ops-scan-results') === container;
+  function draw() {
+    if (!current()) return;
+    const recorded = new Set(rows.map(row => row.payload.plan_id));
+    const combined = [...pending.values()].filter(row => !recorded.has(row.payload.plan_id)).concat(rows);
+    const next = JSON.stringify(combined);
+    if (signature === next) return;
+    signature = next;
+    const expanded = new Map([...container.querySelectorAll('[data-scan-row]')].map(row =>
+      [row.dataset.scanRow, [...row.querySelectorAll('details')].map(detail => detail.open)]));
+    container.innerHTML = combined.length ? combined.map(row => `<div data-scan-row="${safe(row.id)}" data-scan-state="${safe(row.payload.status)}">${opsResults([row], 'scan', user)}</div>`).join('') : `<div class="empty"><strong>아직 검사한 결과가 없습니다</strong><p>${user.role === 'admin' ? '후보를 선택하고 검사를 승인하면 진행 상태와 결과가 여기에 표시됩니다.' : '관리자가 검사를 시작하면 결과가 여기에 표시됩니다.'}</p>${user.role === 'admin' ? '<button type="button" id="empty-scan-start">검사 후보 찾기</button>' : '<a href="/inventory">API 목록 보기</a>'}</div>`;
+    container.querySelector('#empty-scan-start')?.addEventListener('click', () => { $('#candidate-form').scrollIntoView({block:'start'}); $('#candidate-discover').focus(); });
+    container.querySelectorAll('[data-scan-row]').forEach(row => {
+      const state = expanded.get(row.dataset.scanRow);
+      if (state) row.querySelectorAll('details').forEach((detail, index) => { detail.open = !!state[index]; });
+      if (row.dataset.scanRow.startsWith('pending-')) row.querySelectorAll('[data-result-state]').forEach(select => { select.disabled = true; });
+    });
+    opsBindStates(container); opsBindScanActions(user);
+  }
+  async function refresh() {
+    if (!current()) return;
+    const sequence = ++request;
+    try {
+      const result = await api('/api/scans');
+      if (!current() || sequence !== request) return;
+      rows = result.scans; draw();
+      notice.textContent = '자동 갱신 중 · 최근 50개 실행';
+    } catch (error) {
+      if (current() && sequence === request) notice.textContent = `목록 갱신 지연: ${error.message}. 자동으로 다시 확인합니다.`;
+    }
+  }
+  async function poll() {
+    if (!current()) return;
+    if (!document.hidden) await refresh();
+    if (current()) setTimeout(poll, 1500);
+  }
+  opsScanList = {
+    begin(planId) {
+      pending.set(planId, {id:`pending-${planId}`, username:user.username, at:new Date().toISOString(),
+        payload:{plan_id:planId, status:'starting', target:'승인한 읽기 검사', state:'open', result:null}});
+      draw();
+    },
+    async follow(planId, accepted) {
+      pending.delete(planId);
+      rows = [{id:accepted.id, username:user.username, at:new Date().toISOString(),
+        payload:{...accepted, plan_id:planId, state:'open', result:null}}, ...rows.filter(row => row.id !== accepted.id)];
+      draw();
+      const deadline = Date.now() + 90_000;
+      while (current() && Date.now() < deadline) {
+        await refresh();
+        const record = rows.find(row => row.id === accepted.id);
+        if (record && ['completed', 'failed', 'cancelled'].includes(record.payload.status)) return {id:record.id, ...record.payload};
+        await new Promise(resolve => setTimeout(resolve, 750));
+      }
+      throw new Error('실행 상태 확인을 계속하려면 아래 목록을 확인하세요. 결과가 확정될 때 자동 갱신됩니다.');
+    },
+    async finish(planId) {
+      await refresh();
+      pending.delete(planId); draw();
+    }
+  };
+  draw(); setTimeout(poll, 1500);
+}
 
 function trafficChartPanel() {
   return `<div class="traffic-chart-tools"><label>데이터 <select id="chart-source"><option value="auto">로컬 로그 우선</option><option value="local">로컬 게이트웨이</option><option value="imported">반영한 로그</option></select></label><div class="chart-range" role="group" aria-label="트래픽 표시 범위"><span>범위</span><button type="button" data-chart-range="60" aria-pressed="true">1h</button><button type="button" data-chart-range="360" aria-pressed="false">6h</button><button type="button" data-chart-range="1440" aria-pressed="false">24h</button><button type="button" data-chart-range="0" aria-pressed="false">전체</button></div><span id="chart-summary" role="status">로그를 읽고 있습니다</span></div><div id="traffic-charts"></div><p class="hint">최근 최대 5000줄·2MB의 로그 범위입니다. 빈 구간은 관측 자료 없음이며 0건 측정값이 아닙니다. 로컬 로그는 15초마다 다시 읽으며, 분석·검사는 실행하지 않습니다.</p>`;
@@ -232,13 +304,23 @@ function opsAnalysisEvidence(result, ruleInfo = {}) {
 }
 const opsExplainStatus = { ok: 'LLM 보조 설명', unavailable: '분석 불가', error: '분석 오류', skipped: '설명 생략' };
 
-function opsExplain(id, saved, user) {
-  const button = user.role === 'viewer' ? '' : `<button type="button" data-explain="${safe(id)}">${saved ? '다시 분석' : 'LLM 상세 분석'}</button>`;
+function opsExplain(id, saved, user, analysis) {
+  const disabled = analysis?.status === 'disabled';
+  const skipped = {
+    skipped_disabled: '이 결과는 활성 규칙이 없을 때 만들어져 LLM이 설명할 규칙이 없습니다.',
+    skipped_insufficient_data: '이 구간은 평가할 자료가 부족해 설명을 만들지 않았습니다.',
+    skipped_insufficient_baseline: '비교할 기준 자료가 부족해 설명을 만들지 않았습니다.',
+    skipped_no_alert: '이 결과에는 조건에 맞은 규칙이 없어 상세 설명을 생략했습니다.',
+    skipped_no_signals: '설명에 사용할 규칙별 관측 근거가 없어 상세 설명을 생략했습니다.'
+  };
+  const message = disabled ? skipped.skipped_disabled : saved?.status === 'skipped' ? skipped[saved.error_code] : null;
+  const button = user.role === 'viewer' || disabled ? '' : `<button type="button" data-explain="${safe(id)}">${saved ? '다시 분석' : 'LLM 상세 분석'}</button>`;
+  const next = disabled ? `<div class="explain-next"><p>${user.role === 'admin' ? '규칙을 설정한 뒤 새 로그를 반영하세요. 이 과거 결과는 그대로 유지됩니다.' : '관리자에게 규칙 설정을 요청하세요. 설정 후 새 로그를 반영해야 새 결과를 볼 수 있습니다.'}</p><a href="/analyzers">트래픽 규칙 확인</a><a href="/inventory#inputs">명세·로그 반영하기</a></div>` : '';
   const body = !saved ? '<p class="hint">아직 상세 분석을 요청하지 않았습니다.</p>'
     : saved.status === 'ok' ? `<p>${safe(saved.explanation)}</p>`
-    : `<p class="hint">${safe(opsExplainStatus[saved.status] || saved.status)} · ${safe(saved.error_code)}</p>`;
+    : `<p class="hint">${safe(opsExplainStatus[saved.status] || saved.status)} · ${safe(message || saved.error_code)}</p>`;
   const meta = saved ? `<p class="hint">${safe(saved.model)} ${safe(saved.model_version)} · ${safe(kst(saved.created_at))} · LLM 보조 설명이며 BOLA 판정이 아닙니다</p>` : '';
-  return `<section class="llm-explain" aria-label="LLM 상세 분석"><strong>LLM 상세 분석</strong> ${button}<span class="explain-status" role="status"></span>${body}${meta}</section>`;
+  return `<section class="llm-explain" aria-label="LLM 상세 분석"><strong>LLM 상세 분석</strong> ${button}<span class="explain-status" role="status"></span>${disabled && !saved ? `<p class="hint">${safe(message)}</p>` : body}${next}${meta}</section>`;
 }
 
 function opsBindExplain(explanations, redraw) {
@@ -263,24 +345,27 @@ function opsResults(rows, kind, user, ruleHistory = [], explanations = {}, optio
   return rows.map((row) => {
     const data = row.payload;
     const result = data.result;
-    const title = kind === 'analysis' ? `${result?.api_id || ''} · ${result?.status === 'disabled' ? '관측 전용' : result?.alert === true ? '이상 징후' : result?.alert === false ? '알림 없음' : '평가 유보'}` : (result?.target || '읽기 검사');
+    const title = kind === 'analysis' ? `${result?.api_id || ''} · ${result?.status === 'disabled' ? '관측 전용' : result?.alert === true ? '이상 징후' : result?.alert === false ? '알림 없음' : '평가 유보'}` : (result?.target || data.target || '읽기 검사');
     const state = data.state || 'open';
-    const control = user.role === 'viewer' ? `<span>${opsState[state]}</span>` : `<select aria-label="조치 상태" data-result-state="${safe(row.id)}">${Object.entries(opsState).map(([key, name]) => `<option value="${key}"${state === key ? ' selected' : ''}>${name}</option>`).join('')}</select>`;
+    const control = user.role === 'viewer' || ['starting', 'running'].includes(data.status) ? `<span class="result-state-label">${opsState[state]}</span>` : `<select class="result-state-select" aria-label="조치 상태" data-result-state="${safe(row.id)}">${Object.entries(opsState).map(([key, name]) => `<option value="${key}"${state === key ? ' selected' : ''}>${name}</option>`).join('')}</select>`;
     const historical = ['auto_window', 'import_window'].includes(data.origin)
       ? ruleHistory.find((entry) => data.rules_revision && entry.id === data.rules_revision) : null;
     const savedRules = historical?.payload?.config?.rules || {};
     const ruleInfo = data.rule_info ? Object.fromEntries(Object.entries(data.rule_info).map(([id, info]) =>
       [id, { ...(!info.all && !info.when ? savedRules[id] || {} : {}), ...info }])) : savedRules;
-    const evidence = kind === 'analysis' ? opsAnalysisEvidence(result, ruleInfo) + opsMlEvidence(data.ml_result, result?.api_id)
+    let evidence = kind === 'analysis' ? opsAnalysisEvidence(result, ruleInfo) + opsMlEvidence(data.ml_result, result?.api_id)
       : kind === 'scan' && result ? result.findings.map((finding) => `<article class="inventory-row"><strong>${safe(finding.verdict)}</strong> <code>${safe(finding.path)}</code><p>${safe(finding.reason)}</p>${opsJson({ policy: finding.access_policy, evidence: finding.evidence })}</article>`).join('') : opsJson(result || { error: data.error });
     const ml = data.ml_result;
     const mlSummary = kind === 'analysis' ? opsMlSummary(ml, options.mlNotice) : '';
     const origin = Object.hasOwn(opsAnalysisOrigin, data.origin) ? opsAnalysisOrigin[data.origin] : '출처 미기록';
+    if (kind === 'scan' && result) evidence = `<p>검사 경로: ${result.execution?.scanner === 'candidate-discovery' ? '명세·트래픽 후보 선택' : '수동 설정'}${result.incomplete ? ' · 중단되어 판정이 완결되지 않았습니다' : ''}</p>` + evidence + (result.candidate_provenance?.length ? `<details><summary>후보·정책 출처</summary>${opsJson(result.candidate_provenance)}</details>` : '');
+    if (kind === 'scan' && ['running', 'starting'].includes(data.status)) evidence = `<p>${data.status === 'running' ? '승인한 범위에서 검사 중입니다.' : '서버에 실행을 요청했습니다. 시작 상태를 확인하고 있습니다.'}${data.expected_requests ? ` · 예상 GET ${safe(data.expected_requests)}회` : ''}</p><p class="hint">완료되면 이 항목에 판정과 근거가 자동으로 표시됩니다.</p>`;
     const execution = kind === 'scan' && result ? opsScanExecution(result) : '';
     const coverage = kind === 'analysis' && result?.status === 'insufficient_data' &&
       (data.origin === 'import_window' || data.origin === 'auto_window')
       ? '<p class="hint">구간 완결성 미확인 · 이상 징후 부재나 정상 판정이 아닌 평가 유보입니다.</p>' : '';
-    return `<article class="inventory-row"><div class="inventory-heading"><strong>${safe(title)}</strong><span>${safe(opsStatus[result?.status || data.status] || '')}</span>${control}<span class="save-status" role="status"></span></div><p class="hint">${safe(kst(row.at))} · ${kind === 'analysis' ? safe(origin) : '실행'}${data.source_name ? ' · 출처 ' + safe(data.source_name) : ''}${data.start ? ' · 구간 ' + safe(kst(data.start)) : ''}${data.revised ? ' · 새 입력으로 재평가됨(조치 상태 재확인 필요)' : ''} · 실행자 ${safe(row.username)}${data.batch_id ? ' · 입력 배치 ' + safe(data.batch_id) : ''}${kind === 'analysis' && data.rules_digest ? ' · 규칙 해시 ' + safe(data.rules_digest) : ''}${kind === 'analysis' && data.rules_revision ? ' · 평가 당시 적용본 ' + safe(data.rules_revision) : ''}</p>${coverage}${mlSummary}${execution}${kind === 'scan' ? opsScanLifecycle(row, user) : ''}<details><summary>근거 보기</summary>${kind === 'scan' && result ? `<p>${safe(result.authorized_scope)} · 실제 GET ${safe(result.requests_sent)}회</p>` : ''}${evidence}</details>${kind === 'analysis' ? opsExplain(row.id, explanations[row.id], user) : ''}</article>`;
+    const metadata = `${kind === 'analysis' ? safe(origin) : '실행'}${data.source_name ? ' · 출처 ' + safe(data.source_name) : ''}${data.start ? ' · 구간 ' + safe(kst(data.start)) : ''} · 실행자 ${safe(row.username)}${data.batch_id ? ' · 입력 배치 ' + safe(data.batch_id) : ''}${kind === 'analysis' && data.rules_digest ? ' · 규칙 해시 ' + safe(data.rules_digest) : ''}${kind === 'analysis' && data.rules_revision ? ' · 평가 당시 적용본 ' + safe(data.rules_revision) : ''}`;
+    return `<article class="inventory-row result-row"><div class="inventory-heading"><strong>${safe(title)}</strong><span class="result-status">${safe(opsStatus[result?.status || data.status] || '')}</span>${control}<span class="save-status" role="status"></span></div><p class="result-time">${safe(kst(row.at))}${data.revised ? ' · 새 입력으로 재평가됨(조치 상태 재확인 필요)' : ''}</p>${coverage}${mlSummary}${execution}${kind === 'scan' ? opsScanLifecycle(row, user) : ''}<details><summary>근거 보기</summary><p class="hint result-metadata">${metadata}</p>${kind === 'scan' && result ? `<p>${safe(result.authorized_scope || '')} · 실제 GET ${safe(result.requests_sent)}회</p>` : ''}${evidence}</details>${kind === 'analysis' ? opsExplain(row.id, explanations[row.id], user, result) : ''}</article>`;
   }).join('');
 }
 
@@ -316,38 +401,10 @@ function opsBindScanActions(user) {
   }));
 }
 
-async function opsRefreshScans(user) {
-  const data = await api('/api/operations');
-  if (location.pathname !== '/scan') return false;
-  const active = data.scans.some((r) => r.payload.engine === 'artex' && !r.payload.termination_confirmed && r.payload.status !== 'termination_unconfirmed');
-  const area = $('#ops-scan-results');
-  const editing = area?.contains(document.activeElement) && document.activeElement.matches('input,textarea,select');
-  if (area && !editing) {
-    area.innerHTML = opsResults(data.scans, 'scan', user);
-    opsBindScanActions(user); opsBindStates();
-  }
-  const status = $('#ops-scan-status');
-  const current = data.scans.find((row) => row.id === status?.dataset.runId);
-  if (current) {
-    const result = current.payload.result;
-    status.textContent = `${opsStatus[current.payload.status] || current.payload.status} · ${current.id}`
-      + (result ? ` · 실제 GET ${result.requests_sent}회` : '') + ' · 아래에서 결과와 근거를 확인하세요.';
-  }
-  return active || editing;
-}
-
-function opsWatchScans(user) {
-  clearTimeout(window.opsScanTimer);
-  window.opsScanTimer = setTimeout(async () => {
-    if (location.pathname !== '/scan') return;
-    try {
-      if (await opsRefreshScans(user)) opsWatchScans(user);
-    } catch (_) { opsWatchScans(user); }
-  }, 2000);
-}
-
-function opsBindStates() {
-  document.querySelectorAll('[data-result-state]').forEach((select) => {
+function opsBindStates(root = document) {
+  root.querySelectorAll('[data-result-state]').forEach((select) => {
+    if (select.dataset.stateBound) return;
+    select.dataset.stateBound = 'true';
     let previous = select.value;
     select.addEventListener('change', async () => {
       select.disabled = true;
@@ -495,6 +552,7 @@ const opsMetricNames = {requests: '요청 수', distinct_ids: '서로 다른 객
   fixed_missing_object_id_count: '객체 ID 없는 요청 수', fixed_distinct_status_count: '상태 코드 종류 수',
   fixed_request_span_seconds: '첫 요청~마지막 요청 간격(초)', fixed_avg_status: '평균 상태 코드',
   fixed_min_status: '최소 상태 코드', fixed_max_status: '최대 상태 코드'};
+const opsMetricLabel = (name) => opsMetricNames[name] || ({recent_requests:'최근 요청 수', recent_errors:'최근 오류 응답 수'}[name]) || name;
 const opsRuleNames = {many_objects: '여러 객체 조회', burst: '요청 급증', denials: '거부 응답 증가'};
 const opsComparisons = {lt: '<', lte: '≤', eq: '=', gte: '≥', gt: '>'};
 const opsMetrics = (config) => [...Object.keys(opsMetricNames), ...Object.keys(config.event_variables), ...Object.keys(config.derived_metrics)];
@@ -706,11 +764,11 @@ function opsDerivedMetricForm(config, name = '') {
   return `<form id="ops-variable-form" class="ops-form rule-edit-form variable-form" data-kind="derived_metrics" data-name="${safe(name)}">
     <div class="variable-form-heading"><span class="variable-type">지표로 계산하기</span><h3>여러 지표를 계산식으로 조합하기</h3><p>지표 버튼과 숫자·연산자를 차례로 선택합니다. 괄호로 계산 순서를 지정할 수 있습니다.</p></div>
     <div class="variable-form-grid"><section class="variable-step-card"><span class="variable-step">1 · 계산식</span><h4>계산에 사용할 값</h4>
-    <label>계산식<input name="formula" data-formula type="text" required spellcheck="false" autocomplete="off" value="${safe(expr ? opsFormulaText(expr) : '')}" placeholder="예: (fixed_status_404_count + requests × 2) ÷ requests"></label>
-    <p class="variable-help">지표끼리 직접 계산할 수 있습니다. 곱하기·나누기와 괄호를 우선합니다.</p>
-    <p class="variable-subheading">지표 넣기</p><div class="variable-metric-keys">${metrics.map((key) => `<div class="metric-key"><button type="button" data-insert-metric="${safe(key)}"><strong>${safe(opsMetricNames[key] || key)}</strong><small>${safe(key)}</small></button>${opsMetricHelpButton(key, opsMetricNames[key] || key)}</div>`).join('')}</div>
+    <label>계산식<input name="formula" data-formula type="text" required spellcheck="false" autocomplete="off" aria-describedby="formula-help formula-feedback" value="${safe(expr ? opsFormulaText(expr) : '')}" placeholder="예: (fixed_status_404_count + requests × 2) ÷ requests"></label>
+    <p id="formula-help" class="variable-help">지표끼리 직접 계산할 수 있습니다. 곱하기·나누기와 괄호를 우선합니다.</p>
+    <p class="variable-subheading">지표 넣기 <span class="variable-subheading-hint">선택하면 위 계산식에 들어갑니다</span></p><div class="variable-metric-keys">${metrics.map((key) => `<div class="metric-key"><button type="button" data-insert-metric="${safe(key)}"><strong>${safe(opsMetricLabel(key))}</strong><small>${safe(key)}</small></button>${opsMetricHelpButton(key, opsMetricLabel(key))}</div>`).join('')}</div>
     <p class="variable-subheading">계산기</p><div class="variable-keypad"><button type="button" data-formula-key="(">(</button><button type="button" data-formula-key=")">)</button><button type="button" data-formula-backspace aria-label="마지막 문자 지우기">⌫</button><button type="button" data-formula-clear>전체 지우기</button>${keys.map((key) => `<button type="button" data-formula-key="${safe(key)}">${safe(key)}</button>`).join('')}</div>
-    <p data-formula-feedback role="status"></p></section>
+    <p id="formula-feedback" data-formula-feedback></p></section>
     <section class="variable-step-card"><span class="variable-step">2 · 이름 정하기</span><h4>규칙에서 선택할 계산 지표</h4>
     <label>계산 지표 이름<input name="variable_name" type="text" required maxlength="64" pattern="[a-z][a-z0-9_]*" value="${safe(name)}" placeholder="예: not_found_rate" ${name ? 'readonly' : ''}></label>
     <p class="variable-help">이름에는 영문 소문자·숫자·밑줄을 사용합니다.${name ? ' 참조 무결성을 위해 기존 이름은 변경할 수 없습니다.' : ''} 나누는 값이 0이면 평가를 유보합니다.</p></section></div>
@@ -805,9 +863,10 @@ function opsRuleEditForm(config, name, template = '') {
   const rule = config.rules[name];
   const tree = opsRuleConditionTree(config, rule);
   return `<form id="ops-rule-edit-form" class="ops-form rule-edit-form" data-name="${safe(name)}"${template ? ` data-new-rule="true" data-template="${safe(template)}"` : ''}><h3>${safe(name)} 규칙 ${template ? '새로 만들기' : '편집'}</h3>
-    <label>규칙 설명<input name="description" maxlength="200" required value="${safe(template ? '' : rule.description || opsRuleNames[name] || name)}" placeholder="감시할 요청을 설명합니다"></label>
-    <label><input name="enabled" type="checkbox"${rule.enabled ? ' checked' : ''}> 이 규칙 사용</label>
-    <label>일치했을 때<select name="alert"><option value="true"${rule.alert ? ' selected' : ''}>이상 알림</option><option value="false"${!rule.alert ? ' selected' : ''}>관찰만 (알림 없음)</option></select></label>
+    <p class="rule-create-guide">1. 이름과 조건을 입력하세요　2. 사용할 규칙을 켜고 알림 방식을 선택하세요　3. 반영한 뒤 ‘규칙 적용’을 눌러 저장하세요</p>
+    <label>규칙 설명 · 어떤 상황을 찾나요?<input name="description" maxlength="200" required value="${safe(template ? '' : rule.description || opsRuleNames[name] || name)}" placeholder="예: 짧은 시간에 요청이 많을 때"></label>
+    <div class="rule-choice-grid"><label><input name="enabled" type="checkbox"${rule.enabled ? ' checked' : ''}> 이 규칙 사용 <small>새 규칙은 확인 전까지 꺼져 있습니다.</small></label>
+    <label>조건이 맞으면<select name="alert"><option value="true"${rule.alert ? ' selected' : ''}>이상 알림</option><option value="false"${!rule.alert ? ' selected' : ''}>관찰만 (알림 없음)</option></select></label></div>
     <div class="inventory-tools"><label>평가 범위<select name="scope_type"><option value="default"${!rule.scope ? ' selected' : ''}>공통 시간 창 (${safe(config.window_seconds)}초)</option><option value="time_window"${rule.scope?.type === 'time_window' ? ' selected' : ''}>규칙별 시간 창 (초)</option><option value="last_requests"${rule.scope?.type === 'last_requests' ? ' selected' : ''}>최근 요청 N건 (1건 = 단일 요청)</option></select></label>
     <label>초 또는 요청 건수<input name="scope_value" type="number" min="1" step="1" value="${safe(rule.scope?.seconds ?? rule.scope?.count ?? config.window_seconds)}"></label></div>
     ${tree ? `<p class="hint">각 블록의 AND/OR는 바로 앞 블록과의 연결에만 적용됩니다. 왼쪽부터 계산하며, 조건 묶음은 괄호처럼 우선합니다. 하위 묶음에는 조건이 2개 이상 필요합니다.</p>${opsRuleGroupEditor(config, tree, true)}`
@@ -896,7 +955,7 @@ function opsRuleHistory(history) {
 function opsReplayForm(user, data, editRules) {
   if (user.role === 'viewer') return '';
   if (!editRules) return card('현재 규칙', opsRuleList(data.rules, false));
-  const editor = `<p class="hint">현재 적용 규칙: <span id="ops-rule-current-revision">${safe(data.rules_revision || '출고 기본값')}</span>. 관리자만 규칙을 적용할 수 있습니다.</p><div class="inventory-tools"><label>새 규칙 ID<input id="ops-rule-name" placeholder="new_rule"></label><label>만드는 방식<select id="ops-rule-template"><option value="__blank__">처음부터 만들기</option>${Object.keys(data.rules.rules).map((name) => `<option value="${safe(name)}">${safe(name)} 복사</option>`).join('')}</select></label><button type="button" id="ops-add-rule">규칙 추가</button></div><p id="ops-rule-changes" class="hint" role="status">변경 없음</p>`;
+  const editor = `<div class="rule-start"><div><strong>새 규칙 만들기</strong><p>요청 수 같은 지표와 기준값을 선택해 감시할 상황을 정합니다.</p></div><div class="rule-start-fields"><label>규칙 ID <small>비워두면 자동 생성</small><input id="ops-rule-name" placeholder="예: request_burst"></label><label>시작 방법<select id="ops-rule-template"><option value="__blank__">처음부터 만들기</option>${Object.keys(data.rules.rules).map((name) => `<option value="${safe(name)}">${safe(name)} 복사</option>`).join('')}</select></label><button type="button" id="ops-add-rule">규칙 만들기</button></div></div><p class="hint">현재 적용 규칙: <span id="ops-rule-current-revision">${safe(data.rules_revision || '출고 기본값')}</span> · 관리자만 적용할 수 있습니다.</p><p id="ops-rule-changes" class="hint" role="status">변경 없음</p>`;
   return card('규칙 설정', `${editor}${opsRuleList(data.rules, true)}<div id="ops-rule-editor"></div>
     <details class="ops-variable-panel"><summary>규칙에 쓸 지표 <span>고정 지표를 선택하거나 이름을 지정한 계산 지표를 만들 수 있습니다</span></summary>
       ${opsVariableList(data.rules, true)}<div class="variable-choice"><button type="button" id="ops-add-derived-variable"><strong>지표로 계산하기</strong><span>예: 404 응답 수 ÷ 전체 요청 수</span></button></div><div id="ops-variable-editor"></div><p id="ops-variable-status" role="status"></p></details>
@@ -1024,12 +1083,12 @@ function opsBindReplay(data, editRules, draft = null, activeRules = null) {
         feedback.dataset.invalid = 'false';
         variableForm.querySelector('[data-variable-preview]').innerHTML = opsDerivedVariablePreview(current(), name, expression);
       } catch (error) {
-        feedback.textContent = error.message;
-        feedback.dataset.invalid = 'true';
+        feedback.textContent = '';
+        feedback.dataset.invalid = 'false';
         variableForm.querySelector('[data-variable-preview]').textContent = '계산식을 완성하면 여기에서 확인할 수 있습니다.';
       }
     };
-    variableEditor.addEventListener('input', () => { invalidate(); updateVariablePreview(); });
+    variableEditor.addEventListener('input', (event) => { invalidate(); event.target.removeAttribute('aria-invalid'); const message = variableEditor.querySelector('.rule-edit-actions + [role=status]'); if (message) message.textContent = ''; updateVariablePreview(); });
     variableEditor.addEventListener('click', (event) => {
       if (event.target.matches('[data-variable-cancel]')) variableEditor.innerHTML = '';
       const key = event.target.closest('[data-insert-metric], [data-formula-key], [data-formula-backspace], [data-formula-clear]');
@@ -1051,15 +1110,18 @@ function opsBindReplay(data, editRules, draft = null, activeRules = null) {
     variableEditor.addEventListener('submit', (event) => {
       event.preventDefault();
       const variableForm = event.target;
+      let invalidField = variableForm.elements.variable_name;
       try {
         const name = variableForm.dataset.name || variableForm.elements.variable_name.value.trim();
         if (!variableForm.dataset.name && Object.hasOwn(current().derived_metrics, name))
           throw new Error('이미 사용 중인 계산 지표 이름입니다');
+        opsVariableName(current(), name, 'derived_metrics');
+        invalidField = variableForm.elements.formula;
         const next = opsDerivedMetricUpdate(current(), name,
           opsParseFormula(variableForm.elements.formula.value, current(), name));
         applyDraft(next); variableEditor.innerHTML = '';
         variableStatus.textContent = '변수를 변경사항에 반영했습니다. 규칙 적용을 확인해야 저장됩니다.';
-      } catch (error) { variableForm.querySelector('.rule-edit-actions + [role=status]').textContent = error.message; }
+      } catch (error) { variableForm.querySelector('.rule-edit-actions + [role=status]').textContent = error.message; invalidField.setAttribute('aria-invalid', 'true'); invalidField.focus(); }
     });
     editor.addEventListener('input', () => { invalidate(); const message = editor.querySelector('[role=status]'); if (message) message.textContent = ''; });
     editor.addEventListener('change', (event) => {
@@ -1136,10 +1198,12 @@ function opsBindReplay(data, editRules, draft = null, activeRules = null) {
     $('#ops-add-rule').addEventListener('click', () => {
       try {
         if (editor.querySelector('form') || variableEditor.querySelector('form')) throw new Error('편집 중인 규칙·변수를 먼저 반영하거나 취소해야 합니다');
-        const name = $('#ops-rule-name').value.trim();
+        let name = $('#ops-rule-name').value.trim();
+        if (!name) { let index = 1; while (Object.hasOwn(current().rules, `rule_${index}`)) index++; name = `rule_${index}`; $('#ops-rule-name').value = name; }
         const template = $('#ops-rule-template').value;
         const next = opsRuleEditorAdd(current(), name, template);
         editor.innerHTML = opsRuleEditForm(next, name, template);
+        editor.scrollIntoView({block:'start'}); editor.querySelector('[name=description]')?.focus();
         status.textContent = '새 규칙의 설명과 조건을 입력해야 합니다. 규칙을 적용하기 전까지 저장되지 않습니다.';
       } catch (error) { status.textContent = error.message; }
     });
@@ -1225,18 +1289,17 @@ function opsBindScan(user) {
   });
   run.addEventListener('click', async () => {
     if (!plan || !approve.checked) return;
-    const id = plan; plan = null; run.disabled = true; approve.checked = false;
+    const id = plan; plan = null; run.disabled = true;
+    const list = opsScanList; list?.begin(id);
     status.textContent = '검사 중입니다. 같은 승인을 재사용할 수 없습니다.';
     try {
-      const result = await opsPost('/api/scans/run', { plan_id: id, approved: true });
-      status.dataset.runId = result.id;
-      status.textContent = result.status === 'queued'
-        ? `ARTEX 실행 접수 · ${result.id} · 진행 상태와 결과가 아래에 자동으로 표시됩니다.`
-        : `검사 완료 · 실제 GET ${result.result.requests_sent}회. 결과를 불러옵니다.`;
-    } catch (error) { status.textContent = error.message + '. 범위 미리보기부터 다시 확인하세요.'; return; }
-    try { await opsRefreshScans(user); }
-    catch (_) { status.textContent += ' 결과 목록을 다시 불러오는 중입니다. 검사를 다시 실행할 필요는 없습니다.'; }
-    opsWatchScans(user);
+      const accepted = await opsPost('/api/scans/run', {plan_id:id, approved:true, background:true});
+      const result = await list.follow(id, accepted);
+      if (!result.result) throw new Error(result.error || '검사를 완료하지 못했습니다');
+      status.textContent = `검사 완료 · 실제 GET ${result.result.requests_sent}회. 아래 결과 목록에 반영했습니다.`;
+    }
+    catch (error) { status.textContent = error.message + '. 범위 미리보기부터 다시 확인하세요.'; }
+    finally { await list?.finish(id); }
   });
 }
 
@@ -1565,9 +1628,10 @@ async function renderOps(user, path) {
         && ($('#analysis-ml').value === 'all' || opsMlState(row.payload.ml_result).key === $('#analysis-ml').value));
       const mlAnomalous = rows.filter((row) => opsMlState(row.payload.ml_result).key === 'anomalous').length;
       $('#analysis-count').textContent = `표시 ${rows.length} / 최근 ${data.analyses.length}회 · 표시 중 ML 이상 ${mlAnomalous}회`;
-      $('#analysis-results').innerHTML = rows.length ? opsResults(rows, 'analysis', user, data.rule_history, data.explanations, {mlNotice: true})
-        : data.analyses.length ? '<p class="hint">선택한 조건에 맞는 분석 결과가 없습니다.</p>'
-        : '<p class="hint">표시할 규칙 평가 결과가 없습니다. 먼저 게이트웨이 로그를 반영하세요.</p>';
+      $('#analysis-results').innerHTML = rows.length ? opsResults(rows, 'analysis', user, data.rule_history, data.explanations, {mlNotice: true}) : data.analyses.length
+        ? '<div class="empty"><strong>선택한 조건의 분석 결과가 없습니다</strong><p>다른 API나 판정을 선택하면 결과를 볼 수 있습니다.</p><button type="button" id="analysis-clear">필터 초기화</button></div>'
+        : '<div class="empty"><strong>아직 분석한 트래픽이 없습니다</strong><p>게이트웨이 로그를 반영하면 규칙 평가 결과가 표시됩니다.</p><a href="/inventory">로그 반영 상태 확인하기</a></div>';
+      $('#analysis-clear')?.addEventListener('click', () => { $('#analysis-api').value = 'all'; $('#analysis-outcome').value = 'all'; $('#analysis-ml').value = 'all'; drawResults(); });
       opsBindStates(); opsBindExplain(data.explanations, drawResults);
     };
     $('#analysis-api').addEventListener('change', drawResults);
@@ -1590,8 +1654,217 @@ async function renderOps(user, path) {
     opsBindReplay(data, user.role === 'admin', draft, activeRules);
   } else {
     $('#page-title').textContent = '능동 검사';
-    $('#page').innerHTML = card('허용 범위 확인과 검사 승인', opsScanForm(user)) + card('읽기 검사 결과와 근거', '<p class="hint">정상·보류·BOLA는 두 계정 응답과 별도 접근 정책에 따른 판정입니다. 분석 알림이 검사를 자동 실행하지 않습니다. 최근 50개 실행을 표시합니다.</p>' + `<div id="ops-scan-results">${opsResults(data.scans, 'scan', user)}</div>`);
-    opsBindScan(user); opsBindScanActions(user); opsWatchScans(user);
+    $('#page').innerHTML = card('읽기 검사 후보 탐색', opsCandidateForm(user)) + `<details class="candidate-manual"><summary>고급: JSON으로 직접 검사 설정</summary>${card('수동 설정 검사', opsScanForm(user))}</details>` + card('읽기 검사 결과와 근거', '<p id="ops-scan-list-status" class="hint" role="status">자동 갱신 중 · 최근 50개 실행</p><div id="ops-scan-results"></div>');
+    opsMountScanList(user, data.scans);
+    opsBindScan(); opsBindCandidates();
   }
   if (path !== '/traffic') opsBindStates();
+}
+
+
+function opsCandidateForm(user) {
+  if (user.role !== 'admin') return '<p>관리자만 후보를 검토하고 승인할 수 있습니다.</p>';
+  return `<form id="candidate-form" class="ops-form candidate-workflow">
+    <p class="candidate-intro">등록된 계정 두 개를 선택하고 후보를 찾으세요. 실제 읽기 요청은 마지막 승인 후에만 전송됩니다.</p>
+    <div class="candidate-layout">
+      <section class="candidate-section"><h3><span>1</span> 검사 범위</h3>
+        <label>등록된 대상<select name="target" required disabled><option value="">불러오는 중</option></select></label>
+        <label>서버 주소<input name="origin" readonly><small>서버에 등록된 대상 주소입니다.</small></label>
+        <div class="candidate-pair">
+          <label>객체 소유 계정<select name="ownerAccount" required disabled></select><small>검사할 객체를 소유한 테스트 계정</small></label>
+          <label>비교 계정<select name="readerAccount" required disabled></select><small>같은 객체의 읽기 권한을 비교할 계정</small></label>
+        </div>
+        <p id="candidate-account-help" class="hint" role="status"></p>
+        <label>검사할 경로<textarea name="allow" rows="2" required placeholder="예: /api/memo/{id}"></textarea><small>등록된 경로를 채웁니다. 필요하면 한 줄에 하나씩 수정하세요.</small></label>
+        <details class="candidate-advanced"><summary>요청 한도·제외 경로 설정</summary>
+          <div class="candidate-pair"><label>최대 요청 수<input name="budget" type="number" min="2" max="200" value="20"></label>
+          <label>최대 시간 (초)<input name="duration" type="number" min="1" max="60" value="60"></label></div>
+          <label>요청 간격 (ms)<input name="interval" type="number" min="0" max="60000" value="500"><small>500ms는 초당 최대 2회입니다.</small></label>
+          <label>제외 경로<textarea name="exclude" rows="2" placeholder="예: /api/memo/reset"></textarea></label>
+        </details>
+        <p class="hint">기본 한도: 최대 20회 · 60초 · 요청 간격 500ms</p>
+        <button id="candidate-discover" disabled>후보 찾기</button>
+        <p id="candidate-status" class="save-status" role="status"></p>
+      </section>
+      <section class="candidate-section"><h3><span>2</span> 후보 선택·정책 확인</h3>
+        <div id="candidate-rows"><div class="candidate-empty"><strong>아직 후보를 찾지 않았습니다</strong><p>대상과 계정을 선택하면 검사할 API를 제안합니다.</p><button type="button" data-empty-discover>후보 찾기</button></div></div>
+        <div id="candidate-preview-error" class="candidate-validation" role="alert" tabindex="-1" hidden></div>
+        <button id="candidate-preview" type="button" hidden>선택한 후보 미리보기</button>
+        <div id="candidate-review" hidden><h3><span>3</span> 최종 확인·실행</h3>
+          <div id="candidate-plan"></div>
+          <label class="candidate-check"><input id="candidate-approve" type="checkbox">표시된 대상·계정·객체·정책·한도를 확인하고 이번 실행을 승인합니다</label>
+          <div class="candidate-actions"><button id="candidate-run" type="button" disabled>승인한 후보 검사</button><button id="candidate-cancel" type="button" disabled>실행 중단</button></div>
+        </div>
+      </section>
+    </div></form>`;
+}
+
+function opsCandidateSummary(preview) {
+  return `<div class="candidate-summary"><strong>예상 GET ${safe(preview.requests)}회</strong>
+    <p>${safe(preview.target)}</p><p>최대 ${safe(preview.max_requests)}회 · ${safe(preview.seconds)}초 · 간격 ${safe(preview.request_interval_ms)}ms</p>
+    ${preview.apis.map(a => `<p><code>${safe(a.path)}</code><br>${safe(a.owner)} → ${safe(a.readers.join(', '))} · ${a.policy ? safe({private:'비공개',public:'공개',shared:'공유'}[a.policy.visibility]) : '정책 미확인: 보류'}</p>`).join('')}
+    <details><summary>전체 설정·출처 보기</summary>${opsJson(preview)}</details></div>`;
+}
+
+function opsCandidateResult(response) {
+  const result = response.result;
+  return `<div class="candidate-summary"><strong>${response.status === 'cancelled' ? '중단' : '검사 완료'} · 실제 GET ${safe(result.requests_sent)}회</strong>
+    ${(result.findings || []).map(f => `<p><strong>${safe(f.verdict)}</strong> · <code>${safe(f.path)}</code><br>${safe(f.reason)}</p><p>${f.evidence.map(e => `${safe(e.account)}: HTTP ${safe(e.status ?? '응답 없음')}`).join(' · ')}</p>`).join('')}
+    <details><summary>실행 근거·출처 보기</summary>${opsJson(response)}</details></div>`;
+}
+
+async function opsBindCandidates() {
+  const form = $('#candidate-form'); if (!form) return;
+  let scope, candidates = [], plan = null, running = null, revision = 0, targets = [];
+  const status = $('#candidate-status');
+  const fields = form.elements;
+  const lines = name => fields[name].value.split('\n').map(x => x.trim()).filter(Boolean);
+  const target = () => targets.find(t => t.id === fields.target.value);
+  const invalidate = () => {
+    plan = null; $('#candidate-approve').checked = false; $('#candidate-run').disabled = true;
+    if (!running) { $('#candidate-review').hidden = true; $('#candidate-plan').innerHTML = ''; }
+  };
+  function showTarget() {
+    const registered = target(); if (!registered) return;
+    fields.origin.value = registered.base_url;
+    fields.allow.value = registered.allow_paths.join('\n');
+    const options = registered.accounts.map(a => `<option value="${safe(a.name)}" ${a.configured ? '' : 'disabled'}>${safe(a.name)}${a.configured ? '' : ' (인증 미설정)'}</option>`).join('');
+    fields.ownerAccount.innerHTML = fields.readerAccount.innerHTML = options;
+    const usable = registered.accounts.filter(a => a.configured);
+    fields.ownerAccount.disabled = fields.readerAccount.disabled = usable.length < 2;
+    if (usable.length >= 2) { fields.ownerAccount.value = usable[0].name; fields.readerAccount.value = usable[1].name; }
+    $('#candidate-discover').disabled = usable.length < 2;
+    $('#candidate-account-help').textContent = usable.length >= 2 ? '서버에 등록된 테스트 계정을 불러왔습니다. 비밀번호·쿠키 입력은 필요하지 않습니다.' : '인증이 설정된 서로 다른 계정 2개를 서버에 등록해야 합니다.';
+    scope = null; candidates = []; $('#candidate-rows').innerHTML = `<div class="candidate-empty"><strong>${usable.length >= 2 ? '아직 후보를 찾지 않았습니다' : '선택할 테스트 계정이 부족합니다'}</strong><p>${usable.length >= 2 ? '대상과 계정을 확인하면 검사할 API를 제안합니다.' : '서버에 인증이 설정된 계정 2개를 등록하세요.'}</p>${usable.length >= 2 ? '<button type="button" data-empty-discover>후보 찾기</button>' : '<a href="/inventory">API 목록 보기</a>'}</div>`;
+    $('#candidate-preview').hidden = true;
+  }
+  form.addEventListener('input', e => {
+    if (e.target.id === 'candidate-approve') return;
+    if (e.target.closest('#candidate-rows')) { e.target.removeAttribute('aria-invalid'); const note = e.target.parentElement.querySelector('.candidate-field-error'); if (note) note.remove(); $('#candidate-preview-error').hidden = true; }
+    revision++; invalidate();
+    if (!e.target.closest('#candidate-rows')) { scope = null; $('#candidate-preview').hidden = true; }
+  });
+  fields.target.addEventListener('change', showTarget);
+  $('#candidate-rows').addEventListener('click', event => {
+    if (event.target.closest('[data-empty-discover]')) $('#candidate-discover').click();
+    if (event.target.closest('[data-empty-manual]')) { const manual = $('.candidate-manual'); manual.open = true; manual.scrollIntoView({block:'start'}); manual.querySelector('summary').focus(); }
+  });
+  $('#candidate-approve').addEventListener('change', () => { $('#candidate-run').disabled = !plan || !$('#candidate-approve').checked; });
+  try {
+    targets = (await api('/api/scans/targets')).targets;
+    fields.target.innerHTML = targets.length ? targets.map(t => `<option value="${safe(t.id)}">${safe(t.name)}</option>`).join('') : '<option value="">등록된 대상 없음</option>';
+    fields.target.disabled = !targets.length;
+    if (targets.length) showTarget();
+    else { status.textContent = '등록된 대상이 없습니다. 서버에 대상 설정 파일을 연결하세요.'; $('#candidate-rows').innerHTML = '<div class="candidate-empty"><strong>등록된 검사 대상이 없습니다</strong><p>대상이 등록되면 계정을 선택하고 후보를 찾을 수 있습니다.</p><button type="button" data-empty-manual>수동 검사 설정 열기</button></div>'; }
+  } catch (error) { status.textContent = error.message; }
+  form.addEventListener('submit', async e => {
+    e.preventDefault(); invalidate(); const current = ++revision;
+    try {
+      const registered = target();
+      if (!registered) throw new Error('등록된 대상을 선택하세요');
+      if (fields.ownerAccount.value === fields.readerAccount.value) throw new Error('서로 다른 계정 두 개를 선택하세요');
+      scope = {version:1, name:'candidate-scan', base_url:fields.origin.value,
+        max_requests:Number(fields.budget.value), max_duration_seconds:Number(fields.duration.value), request_interval_ms:Number(fields.interval.value),
+        accounts:[fields.ownerAccount.value, fields.readerAccount.value].map(name => {
+          const account = registered.accounts.find(a => a.name === name && a.configured);
+          if (!account) throw new Error('인증이 설정된 계정을 선택하세요');
+          return {name:account.name, principal:account.principal, auth:account.auth};
+        }), allow_paths:lines('allow'), exclude_paths:lines('exclude')};
+      const result = await opsPost('/api/scans/candidates', {scope}); if (revision !== current) return;
+      candidates = result.candidates;
+      const owner = scope.accounts[0];
+      const response = registered.response;
+      $('#candidate-rows').innerHTML = candidates.map((c,i) => `<fieldset data-candidate="${i}" class="candidate-object"><legend><label class="candidate-check"><input type="checkbox" name="selected">${safe(c.api_id)}</label></legend>
+        <p class="hint">출처: ${safe(c.sources.join(' · '))} · ${c.observed_ids.length ? '관측한 객체 ID가 있습니다' : '관측된 객체 ID가 없습니다'}</p>
+        <div class="candidate-object-fields" hidden>
+        <div class="candidate-pair"><label>검사할 객체 ID<input name="object" value="${safe(c.observed_ids[0] || '')}" placeholder="예: 6"><small>메모·게시글 등 실제 데이터의 ID입니다. 관측값이 맞는지 확인하세요.</small></label>
+        <label>읽기 정책<select name="visibility"><option value="unknown">아직 모름 (보류)</option><option value="private">소유자만 허용</option><option value="public">모든 계정 허용</option></select><small>HTTP 200 여부로 판단하지 마세요.</small></label></div>
+        <p class="hint">소유 계정 ${safe(owner.name)} · 비교 계정 ${safe(scope.accounts[1].name)}</p>
+        <label>정책 확인 근거<input name="source" placeholder="예: 메모 설정에서 비공개 확인 / 권한 문서 주소"><small>앱 설정이나 문서에서 확인한 근거를 적으세요. 모르면 비워두고 보류할 수 있습니다.</small></label>
+        <label class="candidate-check"><input type="checkbox" name="confirmed">이 서버의 실제 객체·소유 계정·접근 정책을 확인했습니다</label>
+        <details class="candidate-advanced"><summary>응답 필드 매핑 (등록 설정 사용 중)</summary><p class="hint">앱의 JSON 응답에서 데이터를 찾는 위치입니다. 기본값이 맞으면 수정할 필요가 없습니다.</p>
+          <label>데이터 위치<input name="items" value="${safe(response.items)}"></label><div class="candidate-pair"><label>ID 필드<input name="id" value="${safe(response.id)}"></label><label>소유자 필드<input name="ownerField" value="${safe(response.owner)}"></label></div></details>
+        </div></fieldset>`).join('') || '<div class="candidate-empty"><strong>이 범위에서 후보를 찾지 못했습니다</strong><p>허용 경로 또는 반영된 명세·트래픽을 확인하세요.</p><a href="/inventory">명세·로그 확인하기</a></div>';
+      if (result.excluded.length) $('#candidate-rows').innerHTML += `<details><summary>안전 검토로 제외한 경로 ${result.excluded.length}개</summary>${opsJson(result.excluded)}</details>`;
+      $('#candidate-preview').hidden = !candidates.length;
+      form.querySelectorAll('[data-candidate] [name=selected]').forEach(checkbox => checkbox.addEventListener('change', () => {
+        checkbox.closest('[data-candidate]').querySelector('.candidate-object-fields').hidden = !checkbox.checked;
+      }));
+      status.textContent = `후보 ${candidates.length}개 · 대상 요청 0회. 오른쪽에서 검사할 후보를 선택하세요.`;
+    } catch (error) { status.textContent = error.message; }
+  });
+  $('#candidate-preview').addEventListener('click', async () => {
+    invalidate(); const current = ++revision;
+    const alert = $('#candidate-preview-error'); alert.hidden = true;
+    form.querySelectorAll('.candidate-field-error').forEach(note => note.remove());
+    form.querySelectorAll('[aria-invalid=true]').forEach(field => field.removeAttribute('aria-invalid'));
+    try {
+      if (!scope) throw new Error('범위가 바뀌었습니다. 후보를 다시 찾으세요');
+      const selected = [...form.querySelectorAll('[data-candidate]')].filter(f => f.querySelector('[name=selected]').checked);
+      if (!selected.length) throw new Error('검사할 후보를 하나 이상 선택하세요');
+      let firstInvalid = null;
+      const mark = (field, message) => {
+        field.setAttribute('aria-invalid', 'true');
+        const note = document.createElement('small'); note.className = 'candidate-field-error'; note.textContent = message;
+        field.parentElement.append(note); if (!firstInvalid) firstInvalid = field;
+      };
+      for (const row of selected) {
+        const object = row.querySelector('[name=object]');
+        if (!/^[A-Za-z0-9_-]{1,128}$/.test(object.value)) mark(object, '객체 ID를 입력하세요. 영문·숫자·밑줄·하이픈만 사용할 수 있습니다.');
+        const source = row.querySelector('[name=source]');
+        if (row.querySelector('[name=visibility]').value !== 'unknown' && row.querySelector('[name=confirmed]').checked && !source.value.trim()) mark(source, '정책을 확인한 문서나 앱 설정을 입력하세요.');
+        for (const name of ['items', 'id', 'ownerField']) {
+          const field = row.querySelector(`[name=${name}]`);
+          if (field.value.length > 256 || (field.value && !field.value.startsWith('/')) || /~(?![01])/.test(field.value)) mark(field, '비워두거나 /로 시작하는 올바른 JSON Pointer를 입력하세요.');
+        }
+      }
+      if (firstInvalid) {
+        const details = firstInvalid.closest('details'); if (details) details.open = true;
+        alert.textContent = '선택한 후보에서 빨간색으로 표시된 항목을 확인하세요.'; alert.hidden = false;
+        firstInvalid.focus(); firstInvalid.scrollIntoView({block:'center'}); return;
+      }
+      const selections = selected.map(f => {
+        const val = n => f.querySelector(`[name=${n}]`).value;
+        const owner = scope.accounts[0];
+        const known = val('visibility') !== 'unknown';
+        return {api_id:candidates[Number(f.dataset.candidate)].api_id,
+          object:{id:val('object'), owner_account:owner.name, reader_accounts:[scope.accounts[1].name],
+            ...(known ? {policy:{owner:owner.principal, visibility:val('visibility'), allowed_readers:[owner.principal]}} : {})},
+          response:{items:val('items'), id:val('id'), owner:val('ownerField')}, policy_source:val('source'),
+          policy_confirmed:known && f.querySelector('[name=confirmed]').checked};
+      });
+      const preview = await opsPost('/api/scans/candidates/preview', {scope,selections}); if (revision !== current) return;
+      $('#candidate-review').hidden = false;
+      $('#candidate-plan').innerHTML = opsCandidateSummary(preview);
+      if (preview.accounts.every(a => a.configured)) plan = preview.plan_id;
+      status.textContent = plan ? '오른쪽 최종 확인에서 요청·정책·한도를 검토하고 승인하세요' : '계정 인증 설정을 확인하세요';
+    } catch (error) { alert.textContent = error.message; alert.hidden = false; alert.focus(); alert.scrollIntoView({block:'center'}); }
+  });
+  $('#candidate-run').addEventListener('click', async () => {
+    if (!plan || !$('#candidate-approve').checked) return;
+    running = plan; invalidate(); $('#candidate-cancel').disabled = false;
+    const list = opsScanList; const runPlan = running; list?.begin(runPlan);
+    for (const control of form.querySelectorAll('input,select,textarea,button')) if (!['candidate-cancel'].includes(control.id)) control.disabled = true;
+    status.textContent = '승인한 후보 검사 중';
+    try {
+      const accepted = await opsPost('/api/scans/run', {plan_id:running, approved:true, background:true});
+      const result = await list.follow(runPlan, accepted);
+      if (!result.result) throw new Error(result.error || '검사를 완료하지 못했습니다');
+      $('#candidate-plan').innerHTML = opsCandidateResult(result);
+      status.textContent = `${result.status === 'cancelled' ? '중단' : '완료'} · 대상 GET ${result.result.requests_sent}회`;
+    } catch (error) { status.textContent = error.message; }
+    finally {
+      await list?.finish(runPlan);
+      running = null; $('#candidate-cancel').disabled = true;
+      for (const control of form.querySelectorAll('input,select,textarea,button')) control.disabled = false;
+      for (const select of [fields.ownerAccount, fields.readerAccount]) select.disabled = (target()?.accounts.filter(a => a.configured).length || 0) < 2;
+      $('#candidate-run').disabled = true; $('#candidate-cancel').disabled = true;
+      $('#candidate-approve').checked = false;
+    }
+  });
+  $('#candidate-cancel').addEventListener('click', async () => {
+    if (!running) return;
+    try { const result = await opsPost('/api/scans/cancel', {plan_id:running}); status.textContent = `중단 확인 · 대상 요청 ${result.requests_sent}회. 추가 요청이 차단됩니다.`; }
+    catch (error) { status.textContent = error.message; }
+  });
 }

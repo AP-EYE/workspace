@@ -247,6 +247,8 @@ result = run_analyzer(analyzer, vector_input)   # score = PyOD decision_function
 - **이 번들은 합성 자리표시자 데이터로 파이프라인 연결 검증용일 뿐 실측 정상 트래픽이 아니다.** #174/#175의 실제 데이터 출처 결정은 보류 중이며 ATRDF 등 다운로드 데이터는 쓰지 않는다. 점수·임계값은 탐지 품질을 뜻하지 않는다.
 - **자리표시자 `api_id` 동작:** 공용 번들은 `api_id="ops-default-window-screening"`으로 학습되었다. 분석기는 번들 `api_id`와 다른 입력을 `unavailable`로 거부하므로, `build_ml_result`는 점수 계산 직전에 입력의 `api_id`를 이 값으로 바꾼다. 저장되는 `ml_result.api_id`도 실제 API가 아닌 `ops-default-window-screening`으로 남아, 특정 API 전용 모델이 아니라 공용 자리표시자 모델로 채점되었음을 보여 준다. API별로 학습한 모델을 쓰게 되면 이 치환은 필요 없다.
 - ML 경로의 어떤 실패(PyOD 미설치 등)도 `{"status": "error", ...}`로 기록될 뿐 가져오기 평가를 중단시키지 않는다. `pyod` 등 ML 의존성은 `ml_result` 계산 시점에만 지연 import 된다.
+- **누락값 경계 (`None` ≠ `-1`):** 실제 집계기 `behavior_rules.aggregate_window`는 계산할 수 없는 값(빈 구간, 요청 1건의 `median_gap_seconds` 등)을 `None`으로 내며 `-1`은 내지 않는다. `ml_window_adapter.window_to_vector`는 `distinct_ratio`·`median_gap_seconds`·`error_ratio` 중 하나라도 `None`이면 `None`을 돌려주고, `build_ml_result`는 모델·DB에 접근하기 전에 `{"status": "insufficient_data"}`로 끝낸다. 공통 선별 모듈 `ap_eye/screening/features.py`(#172/#174)의 `MISSING = -1`·`present()`·`validate_window()`는 **별개 파이프라인**의 규약이며 이 어댑터에는 적용되지 않는다. PyOD 탐지기는 `present()`를 인식하지 못하므로 `-1`이 들어오면 실제 음수 측정값으로 점수가 매겨진다. **주의:** 어댑터는 `None`만 걸러내고 외부에서 직접 넘긴 `-1`을 방어적으로 거부하지는 **않는다**(현재 그런 호출자는 없음). 실제 집계기 출력이 `-1`을 내지 않음은 `test_ml_window_adapter.py`의 회귀 테스트가 확인한다.
+- **특징 이름 차이:** 이 어댑터는 `requests`/`distinct_ratio`/`median_gap_seconds`/`error_ratio`(`error_ratio`는 403+404 비율)를 쓰며 #172/#174 공통 선별 특징 집합과 다르다. 이번 PR에서는 이름·차원을 바꾸지 않는다. #174 특징 계약이 확정된 뒤(현재 문서상으로는 AI 제안 권고일 뿐 확정된 구현 계약이 아니다) 통합 여부를 다시 검토한다.
 - 테스트: `ap_eye/tests/test_ml_window_adapter.py`, `test_ml_default_bundle.py`, `test_live_analysis_ml.py`.
 
 ### 관리자 지정 이름 ML 모델 (업로드·활성화)

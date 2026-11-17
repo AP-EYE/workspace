@@ -1,0 +1,29 @@
+{
+  "source_kind": "synthetic_gateway_fixture",
+  "events": 390,
+  "generator": "ap_eye.research.screening_compare.fixture",
+  "coverage": {
+    "coverage_start": "2026-11-14T00:00:00+00:00",
+    "coverage_end": "2026-11-14T00:31:00+00:00"
+  },
+  "training_windows": 16,
+  "calibration_windows": 8,
+  "evaluation_windows": 7,
+  "split_purpose": "future windows for an already observed API/actor, not unseen-user evaluation",
+  "label_status": "authored expectations; excluded from precision/recall metrics",
+  "pseudonym_key": "public synthetic key only; use a private per-installation key for real inputs",
+  "python": "3.13.5",
+  "platform": "Windows-11-10.0.26200-SP0",
+  "first_pass_seconds": 0.06894510000711307,
+  "selected": "semif-guarded",
+  "actual_semif": false,
+  "code_sha256": {
+    "ap_eye\\research\\screening_compare.py": "a2b3e9e430913a14da84864e705555514c19a26bdcda30e57f54a5153a19c071",
+    "ap_eye\\screening\\analyzers.py": "3953fad743026503df6e28a26d3a500c4421bf2b8ae159868fc2f83982e4c5e6",
+    "ap_eye\\screening\\features.py": "0661ff4d202f61cc57fa35f82e1de37c31f567e8ee3ee7ab2b34b128e3ff5bab",
+    "ap_eye\\screening\\gguf_scorer.py": "11ccfaa19553649262985a136274342f1d036f075f8de469f873d90491f3af49",
+    "ap_eye\\screening\\handoff.py": "987e5ad5f69608fe6590e076f17b96e694409455a92e7a37334cacef79b93dce",
+    "ap_eye\\screening\\pipeline.py": "4ffdc9904d0ad84acb000791a147e0e492ba73ef409fb959f53b275148892614",
+    "ap_eye\\screening\\__init__.py": "30c2acb70241f4738c80b8f2431e2217b64e56694fbdf05aaaaa82b4619f6cd3"
+  }
+}

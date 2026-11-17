@@ -9,11 +9,13 @@ import secrets
 import threading
 import time
 from datetime import datetime, timezone
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Literal
 from zoneinfo import ZoneInfo
 
-from fastapi import Depends, FastAPI, HTTPException, Query, Response
+from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Query, Response
+from fastapi.responses import JSONResponse
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -27,11 +29,23 @@ from ap_eye.inventory.store import list_apis
 from ap_eye.inventory.traffic import normalize_path, record_traffic, spec_templates
 from ap_eye.model import analyze_anomaly
 from ap_eye.scan import scan_target
+from ap_eye.guard import ScanBoundary, ScopeDenied
+from ap_eye.scanner.candidates import discover, build_plan
 from ap_eye.targets import parse_config
 from ap_eye.query_evidence import QueryKeys
 from . import auth, ml_models
 from .live_analysis import evaluate_import, retained_input_start
 from .traffic_chart import read_local, summarize
+
+
+def cancelled_result(boundary) -> dict:
+    return {'requests_sent': boundary.requests_sent, 'findings': [],
+            'execution': {}, 'incomplete': True, 'reason': 'run_cancelled'}
+
+
+def honor_cancel(result: dict, boundary) -> dict:
+    """A cancel accepted while the last request was in flight must not end as a completed run."""
+    return cancelled_result(boundary) if boundary.cancelled else result
 
 
 class Body(BaseModel):
@@ -90,9 +104,22 @@ class ScanPlan(Body):
     max_llm_calls: int = Field(default=20, ge=1, le=1000)
 
 
+class CandidateScope(Body):
+    scope: dict
+
+
+class CandidatePlan(CandidateScope):
+    selections: list[dict]
+
+
+class ScanCancel(Body):
+    plan_id: str
+
+
 class ScanRun(Body):
     plan_id: str
     approved: bool = False
+    background: bool = False
 
 
 class Rejudge(Body):
@@ -212,6 +239,8 @@ def chart_events(conn, events: list[dict]) -> list[dict]:
 
 def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
     scan_lock = threading.Lock()
+    active_scans = {}
+    active_lock = threading.Lock()
     explain_lock = threading.Lock()
     query_plan_lock = threading.Lock()
     query_plans = {}
@@ -583,6 +612,55 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
             auth.audit(conn, user['username'], 'rules.backup.delete', 'ok', key)
         return {'deleted': key}
 
+    @app.get('/api/scans/targets')
+    def scan_targets(_user=Depends(require('admin'))):
+        from .target_profiles import registered_targets
+        try:
+            return {'targets': registered_targets()}
+        except (ValueError, OSError, KeyError, TypeError):
+            raise HTTPException(400, '서버의 대상·계정 등록 파일을 확인하세요') from None
+
+    def candidate_inputs(conn, scope):
+        batch = current_traffic(conn)
+        events = batch['payload']['events'] if batch and batch['payload'].get('inventory_signature') == inventory_signature(conn) else []
+        result = discover(scope, list_apis(conn), events)
+        result['traffic_record_id'] = batch['id'] if batch and events else None
+        return result
+
+    @app.post('/api/scans/candidates')
+    def candidate_discovery(body: CandidateScope, user=Depends(require('admin')), conn=Depends(db)):
+        try:
+            return candidate_inputs(conn, body.scope)
+        except (ValueError, KeyError, TypeError, IndexError, AttributeError):
+            raise HTTPException(400, '대상·허용 경로·계정·한도를 확인하세요') from None
+
+    @app.post('/api/scans/candidates/preview')
+    def candidate_preview(body: CandidatePlan, user=Depends(require('admin')), conn=Depends(db)):
+        try:
+            available = candidate_inputs(conn, body.scope)
+            config, provenance = build_plan(body.scope, body.selections, available, user['username'])
+        except (ValueError, KeyError, TypeError, IndexError, AttributeError):
+            raise HTTPException(400, '후보·객체·응답 필드·정책 출처를 확인하세요') from None
+        preview = preview_scan(ScanPlan(config=config), user, conn)
+        metadata = {'scanner': 'candidate-discovery', 'candidates': provenance,
+                    'traffic_record_id': available['traffic_record_id'], 'scope': body.scope}
+        conn.execute("UPDATE ops_records SET payload=payload || %s WHERE id=%s", (Jsonb(metadata), preview['plan_id']))
+        return {**preview, **metadata}
+
+    @app.post('/api/scans/cancel')
+    def cancel_scan(body: ScanCancel, user=Depends(require('admin')), conn=Depends(db)):
+        with active_lock:
+            active = active_scans.get(body.plan_id)
+        if not active or active[0] != user['username']:
+            raise HTTPException(409, '이 운영자의 실행 중 검사가 없습니다')
+        active[1].cancel()
+        auth.audit(conn, user['username'], 'scan.cancel', 'ok', body.plan_id)
+        return {'status': 'cancelled', 'requests_sent': active[1].requests_sent}
+
+    @app.get('/api/scans')
+    def scan_history(_user=Depends(require('viewer')), conn=Depends(db)):
+        return {'scans': records(conn, 'scan')}
+
     def ml_call(action):
         """Run a ml_models operation and turn its errors into the ops {error: ...} responses."""
         try:
@@ -679,6 +757,7 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
                 "execution": {"scanner": body.engine, "llm_used": False if body.engine == 'configured' else None},
                 "max_llm_calls": body.max_llm_calls if body.engine == 'artex' else 0,
                 "max_requests": config.max_requests, "seconds": config.max_duration_seconds,
+                "request_interval_ms": config.request_interval_ms,
                 "apis": [{"key": api.key, "path": api.request_path(obj.object_id),
                           "public_query_keys": list(api.public_query_keys),
                           "query_reuse_ready": (all(k in api.public_query_keys for k, _ in api.query) or query_keys.active_id is not None),
@@ -692,13 +771,60 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
                               "assertion_ref": a.assertion_ref, "verification": "unverified", "auth_type": a.auth_type,
                               "env": a.auth_env, "configured": bool(os.environ.get(a.auth_env))} for a in config.accounts]}
 
+    def perform_scan(conn, key, config, plan, scan_info, user, boundary, approved_at):
+        try:
+            try:
+                result = scan_target(config, approved=True, boundary=boundary, run_id=key, approval_ref=scan_info['plan_id'],
+                                     approval_source='ops', approved_by=user['username'], approved_at=approved_at,
+                                     query_keys=query_keys)
+                result = honor_cancel(result, boundary)
+            except ScopeDenied as error:
+                if error.reason != 'run_cancelled':
+                    raise
+                result = cancelled_result(boundary)
+            result['execution']['scanner'] = plan.get('scanner', 'configured')
+            result['candidate_provenance'] = plan.get('candidates', [])
+            result['traffic_record_id'] = plan.get('traffic_record_id')
+        except Exception:
+            save_scan_failure(conn, key, scan_info, user)
+            raise HTTPException(400, '검사를 완료하지 못했습니다. 실행 이력을 확인하세요') from None
+        payload = {**context, **scan_info, 'status': 'cancelled' if result.get('reason') == 'run_cancelled' else 'completed',
+                   'state': 'open', 'result': result}
+        with conn.transaction():
+            conn.execute('UPDATE ops_records SET payload=%s WHERE id=%s', (Jsonb(payload), key))
+            auth.audit(conn, user['username'], 'scan.finish', 'ok', key, {'requests': result['requests_sent']})
+        return {'id': key, **payload}
+
+    def save_scan_failure(conn, key, scan_info, user):
+        conn.execute('UPDATE ops_records SET payload=%s WHERE id=%s',
+                     (Jsonb({**context, **scan_info, 'status': 'failed', 'state': 'open', 'result': None,
+                             'error': '실행 경계·인증 환경변수·대상 연결을 확인하세요'}), key))
+        auth.audit(conn, user['username'], 'scan.finish', 'failed', key)
+
+    def release_scan(plan_id):
+        with active_lock:
+            active_scans.pop(plan_id, None)
+        scan_lock.release()
+
+    def background_scan(key, config, plan, scan_info, user, boundary, approved_at):
+        # Own the DB connection: request dependency lifetimes differ across FastAPI versions.
+        try:
+            with contextmanager(db)() as conn:
+                try:
+                    perform_scan(conn, key, config, plan, scan_info, user, boundary, approved_at)
+                except HTTPException:
+                    pass  # Failure is already persisted; no transport exception text in logs.
+        finally:
+            release_scan(scan_info['plan_id'])
+
     @app.post("/api/scans/run")
-    def execute_scan(body: ScanRun, user=Depends(require("admin")), conn=Depends(db)):
+    def execute_scan(body: ScanRun, background_tasks: BackgroundTasks, user=Depends(require("admin")), conn=Depends(db)):
         if not body.approved:
             raise HTTPException(400, "미리보기 범위를 확인하고 명시적으로 승인하세요")
         approved_at = datetime.now(timezone.utc).isoformat()
         if not scan_lock.acquire(blocking=False):
             raise HTTPException(409, "다른 검사가 실행 중입니다")
+        dispatched = False
         try:
             if app.state.artex_runs.busy(conn):
                 raise HTTPException(409, "ARTEX 실행 종료를 먼저 확인하세요")
@@ -740,28 +866,28 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
                         max_llm_calls=plan['max_llm_calls'], context={**context, 'model': selected_model}, consume=consume)
                 except ValueError:
                     raise HTTPException(409, '실행 중인 검사·인증 설정·승인 범위를 확인하세요') from None
-                from fastapi.responses import JSONResponse
                 return JSONResponse(payload, status_code=202)
             # Existing configured flow remains synchronous.
             consume()
-            key = save(conn, "scan", user, {"status": "running", "state": "open", "result": None})
+            scan_info = {'plan_id': body.plan_id, 'target': config.name,
+                         'expected_requests': config.request_count, 'scanner': plan.get('scanner', 'configured')}
+            key = save(conn, "scan", user, {**scan_info, "status": "running", "state": "open", "result": None})
             auth.audit(conn, user["username"], "scan.start", "ok", key)
             try:
-                result = scan_target(config, approved=True, run_id=key, approval_ref=body.plan_id,
-                                     approval_source="ops", approved_by=user["username"], approved_at=approved_at,
-                                     query_keys=query_keys,
-                                     environ={a.auth_env: os.environ.get(a.auth_env, "") for a in config.accounts})
-            except Exception:  # Persist a sanitized failure; never expose transport/credential exception text.
-                conn.execute("UPDATE ops_records SET payload=%s WHERE id=%s", (Jsonb({**context, "status": "failed", "state": "open", "result": None, "error": "실행 경계·인증 환경변수·대상 연결을 확인하세요"}), key))
-                auth.audit(conn, user["username"], "scan.finish", "failed", key)
+                boundary = ScanBoundary(config, approved=True, environ={a.auth_env: os.environ.get(a.auth_env, '') for a in config.accounts})
+            except Exception:
+                save_scan_failure(conn, key, scan_info, user)
                 raise HTTPException(400, "검사를 완료하지 못했습니다. 실행 이력을 확인하세요") from None
-            payload = {**context, "status": "completed", "state": "open", "result": result}
-            with conn.transaction():
-                conn.execute("UPDATE ops_records SET payload=%s WHERE id=%s", (Jsonb(payload), key))
-                auth.audit(conn, user["username"], "scan.finish", "ok", key, {"requests": result["requests_sent"]})
-            return {"id": key, **payload}
+            with active_lock:
+                active_scans[body.plan_id] = (user['username'], boundary)
+            if body.background:
+                background_tasks.add_task(background_scan, key, config, plan, scan_info, user, boundary, approved_at)
+                dispatched = True
+                return JSONResponse({'id': key, **scan_info, 'status': 'running'}, status_code=202)
+            return perform_scan(conn, key, config, plan, scan_info, user, boundary, approved_at)
         finally:
-            scan_lock.release()
+            if not dispatched:
+                release_scan(body.plan_id)
 
     @app.get('/api/scans/{key}')
     def scan_status(key: str, _user=Depends(require('viewer')), conn=Depends(db)):

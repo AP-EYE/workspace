@@ -1,0 +1,31 @@
+{
+  "scope": "synthetic miss diagnosis, not benchmark",
+  "python": "3.13.5",
+  "rows": 22,
+  "reference_id": "d18009bb1ffd536991a46207fadc87902cd1db166ab56b44d957e360303e3287",
+  "results_digest": "1bbd23010bfb07363ef4fa12577e4a50a7da172bac8c68e534265b0527d07ab2",
+  "fixed_gguf": {
+    "file": "Qwen3-4B-Q4_K_M.gguf",
+    "bytes": 2497280256,
+    "sha256": "7485fe6f11af29433bc51cab58009521f205840f5b4ae3a32fa7f92e8534fdf5"
+  },
+  "backend": {
+    "source": "D:\\SJH_Data\\Projects\\semif-1f2dea3\\models\\tokenizer",
+    "revision": "1cfa9a7208912126459214e8b04321603b3df60c",
+    "backend": "llamacpp",
+    "dtype": "gguf-quantized",
+    "gguf": {
+      "file": "Qwen3-4B-Q4_K_M.gguf",
+      "bytes": 2497280256,
+      "sha256": "7485fe6f11af29433bc51cab58009521f205840f5b4ae3a32fa7f92e8534fdf5"
+    },
+    "vocab_size": 151936,
+    "threads": 6,
+    "n_gpu_layers": 0,
+    "max_prompt_tokens": 4096,
+    "context_tokens": 4352,
+    "decode_chunk": 512,
+    "llama_cpp_python_version": "0.3.35",
+    "transformers_version": "5.17.0"
+  }
+}

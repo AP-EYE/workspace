@@ -1,0 +1,11 @@
+﻿{
+    "cpu":  {
+                "Name":  "AMD Ryzen 7 5800H with Radeon Graphics         ",
+                "NumberOfCores":  8,
+                "NumberOfLogicalProcessors":  16
+            },
+    "memory":  {
+                   "TotalPhysicalMemory":  17024741376
+               },
+    "note":  "Host inventory, not measured per-run resource utilization"
+}

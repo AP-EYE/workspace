@@ -1,0 +1,36 @@
+{
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "1. 모름\n2. 아니오\n3. 아니오\n4. 아니오\n5. 아니오"
+      }
+    }
+  ],
+  "created": 1794545339,
+  "model": "qwen2.5-coder:7b",
+  "system_fingerprint": "b12030-a91eab67d",
+  "object": "chat.completion",
+  "usage": {
+    "completion_tokens": 25,
+    "prompt_tokens": 735,
+    "total_tokens": 760,
+    "prompt_tokens_details": {
+      "cached_tokens": 657
+    }
+  },
+  "id": "chatcmpl-jAA63idzrJU6705Ty2aoAVy6pYgjsvO2",
+  "timings": {
+    "cache_n": 657,
+    "prompt_n": 78,
+    "prompt_ms": 2792.856,
+    "prompt_per_token_ms": 35.805846153846154,
+    "prompt_per_second": 27.928400175304418,
+    "predicted_n": 25,
+    "predicted_ms": 2981.166,
+    "predicted_per_token_ms": 124.21525000000001,
+    "predicted_per_second": 8.050541298270542
+  }
+}

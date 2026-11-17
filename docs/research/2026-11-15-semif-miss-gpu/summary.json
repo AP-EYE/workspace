@@ -1,0 +1,22 @@
+{
+  "prompt_diagnostics": {
+    "usual": {
+      "rows": 11,
+      "review_count": 6
+    },
+    "large-response": {
+      "rows": 11,
+      "review_count": 8
+    }
+  },
+  "device_medians_seconds": {
+    "cpu": {
+      "usual": 1.8018119000043953,
+      "large-response": 1.5192685999936657
+    },
+    "cuda": {
+      "usual": 0.29111639999609906,
+      "large-response": 0.2296290000085719
+    }
+  }
+}

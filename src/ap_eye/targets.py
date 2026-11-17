@@ -149,6 +149,8 @@ class TargetConfig:
     apis: tuple[API, ...]
     target_revision: str | None = None
 
+    request_interval_ms: int = 0
+
     @property
     def request_count(self) -> int:
         return sum(1 + len(obj.reader_accounts) for api in self.apis for obj in api.objects)
@@ -164,7 +166,8 @@ def parse_config(data: dict) -> TargetConfig:
     to 127.0.0.1) avoid DNS changes and accidental production destinations.
     """
     _keys(data, {"version", "name", "base_url", "max_requests", "accounts", "apis"},
-          {"timeout_seconds", "max_duration_seconds", "max_response_bytes", "target_revision"}, "target")
+          {"timeout_seconds", "max_duration_seconds", "max_response_bytes", "request_interval_ms",
+           "target_revision"}, "target")
     if type(data["version"]) is not int or data["version"] != 1:
         raise ValueError("Unsupported target configuration version")
     name = _text(data["name"], "target name")
@@ -285,7 +288,8 @@ def parse_config(data: dict) -> TargetConfig:
     if len({a.key for a in apis}) != len(apis):
         raise ValueError("Duplicate API key")
     config = TargetConfig(name, base_url.rstrip("/"), host, port, url.scheme == "https", max_requests,
-                          timeout, duration, max_bytes, tuple(accounts), tuple(apis), revision)
+                          timeout, duration, max_bytes, tuple(accounts), tuple(apis), target_revision=revision,
+                          request_interval_ms=_integer(data.get("request_interval_ms", 0), 0, 60000, "request_interval_ms"))
     if config.request_count > config.max_requests:
         raise ValueError("Planned requests exceed max_requests")
     return config

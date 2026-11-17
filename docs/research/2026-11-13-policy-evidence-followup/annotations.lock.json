@@ -1,0 +1,778 @@
+[
+  {
+    "model": "exaone3.5:2.4b",
+    "case": "wger-2.5/NutritionPlanViewSet.get_queryset",
+    "question": 1,
+    "index": 0,
+    "sha256": "e44de5fbff838049b129250ee486812d209cfd5b04f2336a16c67e6d8c747c97",
+    "semantic": "S"
+  },
+  {
+    "model": "exaone3.5:2.4b",
+    "case": "wger-2.5/NutritionPlanViewSet.get_queryset",
+    "question": 2,
+    "index": 0,
+    "sha256": "e44de5fbff838049b129250ee486812d209cfd5b04f2336a16c67e6d8c747c97",
+    "semantic": "S"
+  },
+  {
+    "model": "exaone3.5:2.4b",
+    "case": "wger-2.5/NutritionPlanViewSet.get_queryset",
+    "question": 2,
+    "index": 1,
+    "sha256": "68a2a8260b5f395dba7f8453058c63fc72dcfd504672dcf051a899eaa94b03ce",
+    "semantic": "P"
+  },
+  {
+    "model": "exaone3.5:2.4b",
+    "case": "wger-2.5/NutritionPlanViewSet.get_queryset",
+    "question": 3,
+    "index": 0,
+    "sha256": "68a2a8260b5f395dba7f8453058c63fc72dcfd504672dcf051a899eaa94b03ce",
+    "semantic": "X"
+  },
+  {
+    "model": "exaone3.5:2.4b",
+    "case": "wger-2.5/MealViewSet.get_queryset",
+    "question": 1,
+    "index": 0,
+    "sha256": "e8fc06f81ccfc5896e7c9bccc6d6d075ddee43a93f635e3a178dde640a7f349f",
+    "semantic": "S"
+  },
+  {
+    "model": "exaone3.5:2.4b",
+    "case": "wger-2.5/MealViewSet.get_queryset",
+    "question": 2,
+    "index": 0,
+    "sha256": "e8fc06f81ccfc5896e7c9bccc6d6d075ddee43a93f635e3a178dde640a7f349f",
+    "semantic": "S"
+  },
+  {
+    "model": "exaone3.5:2.4b",
+    "case": "wger-2.5/MealViewSet.get_queryset",
+    "question": 2,
+    "index": 1,
+    "sha256": "fa0877a58c66122127e30b0c20738d44860bb993fcf019c579947d2476d0b2ae",
+    "semantic": "P"
+  },
+  {
+    "model": "exaone3.5:2.4b",
+    "case": "wger-2.5/MealViewSet.get_queryset",
+    "question": 3,
+    "index": 0,
+    "sha256": "fa0877a58c66122127e30b0c20738d44860bb993fcf019c579947d2476d0b2ae",
+    "semantic": "X"
+  },
+  {
+    "model": "exaone3.5:2.4b",
+    "case": "wger-2.4/RoutineViewSet.get_queryset",
+    "question": 1,
+    "index": 0,
+    "sha256": "9ad7fb501614b1eb50d6c655b38e88d6b1bb1d46f26b7c48aa4873738276f05d",
+    "semantic": "P"
+  },
+  {
+    "model": "exaone3.5:2.4b",
+    "case": "wger-2.4/RoutineViewSet.get_queryset",
+    "question": 2,
+    "index": 0,
+    "sha256": "d43abd0c9e6c679fdb384c42f864191e5790eb741a44a3e0bcf2b1bc85980ba5",
+    "semantic": "X"
+  },
+  {
+    "model": "exaone3.5:2.4b",
+    "case": "wger-2.4/RoutineViewSet.get_queryset",
+    "question": 3,
+    "index": 0,
+    "sha256": "424ee9ed0b4179cf16bccc79a89aba02cbe878b2adb6c7adb90b98f5d8463a93",
+    "semantic": "S"
+  },
+  {
+    "model": "exaone3.5:2.4b",
+    "case": "wger-2.4/NutritionPlanViewSet.nutritional_values",
+    "question": 1,
+    "index": 0,
+    "sha256": "c7afeabf62e426be9c5cc92fd4af86036ac0a2f9b079c381488404528b13c7ba",
+    "semantic": "X"
+  },
+  {
+    "model": "exaone3.5:2.4b",
+    "case": "wger-2.4/NutritionPlanViewSet.nutritional_values",
+    "question": 2,
+    "index": 0,
+    "sha256": "7f5bc060e9aa9b6f42798960ef9d6a25d14e95bffc4d4f971a0520d82cf7b094",
+    "semantic": "X"
+  },
+  {
+    "model": "exaone3.5:2.4b",
+    "case": "wger-2.4/NutritionPlanViewSet.nutritional_values",
+    "question": 3,
+    "index": 0,
+    "sha256": "5465f5d0569efb0f983732b0b19d8f995a07d8831ac40ce235c6bb260fb8c0cb",
+    "semantic": "X"
+  },
+  {
+    "model": "exaone3.5:2.4b",
+    "case": "wger-2.5/NutritionPlanViewSet.nutritional_values",
+    "question": 1,
+    "index": 0,
+    "sha256": "c7afeabf62e426be9c5cc92fd4af86036ac0a2f9b079c381488404528b13c7ba",
+    "semantic": "X"
+  },
+  {
+    "model": "exaone3.5:2.4b",
+    "case": "wger-2.5/NutritionPlanViewSet.nutritional_values",
+    "question": 2,
+    "index": 0,
+    "sha256": "971b053db009241aad340a38d0c139a55715754545e41db8ff86ed4525cdb564",
+    "semantic": "P"
+  },
+  {
+    "model": "exaone3.5:2.4b",
+    "case": "wger-2.5/NutritionPlanViewSet.nutritional_values",
+    "question": 2,
+    "index": 1,
+    "sha256": "68a2a8260b5f395dba7f8453058c63fc72dcfd504672dcf051a899eaa94b03ce",
+    "semantic": "P"
+  },
+  {
+    "model": "exaone3.5:2.4b",
+    "case": "wger-2.5/NutritionPlanViewSet.nutritional_values",
+    "question": 3,
+    "index": 0,
+    "sha256": "e34a1f4ba1036b1ec15d7edea6cc95a0d7ad61a3429d61c1e4e1eb7782f6a82c",
+    "semantic": "X"
+  },
+  {
+    "model": "exaone3.5:2.4b",
+    "case": "wger-2.4/RepetitionsConfigViewSet.get_queryset",
+    "question": 1,
+    "index": 0,
+    "sha256": "6b2cf42f040ea7f3ce791dbdb7d1d99164836633af52b323943944bda6e8f22d",
+    "semantic": "X"
+  },
+  {
+    "model": "exaone3.5:2.4b",
+    "case": "wger-2.4/RepetitionsConfigViewSet.get_queryset",
+    "question": 5,
+    "index": 0,
+    "sha256": "fb2d435a1fc00c87c9f595db771111bc7803d3d0016f629d4212bfb8bdec61a9",
+    "semantic": "X"
+  },
+  {
+    "model": "exaone3.5:2.4b",
+    "case": "wger-2.4/RepetitionsConfigViewSet.get_queryset",
+    "question": 5,
+    "index": 1,
+    "sha256": "068109288293cfe4568f39c738e24aea38ac7652fb10aca3d70a54c47fd4c823",
+    "semantic": "X"
+  },
+  {
+    "model": "exaone3.5:2.4b",
+    "case": "wger-2.5/RepetitionsConfigViewSet.get_queryset",
+    "question": 1,
+    "index": 0,
+    "sha256": "2f306ebd4771081eeb2403ef66582d4302cecc9dfb6976b7e72af815ba0d2a75",
+    "semantic": "P"
+  },
+  {
+    "model": "exaone3.5:2.4b",
+    "case": "wger-2.5/RepetitionsConfigViewSet.get_queryset",
+    "question": 2,
+    "index": 0,
+    "sha256": "b1de916f4beb9645259e0c59638051a3c8ac0f4bfb6dec33ab06b7a4d5970ffe",
+    "semantic": "S"
+  },
+  {
+    "model": "exaone3.5:2.4b",
+    "case": "wger-2.5/RepetitionsConfigViewSet.get_queryset",
+    "question": 3,
+    "index": 0,
+    "sha256": "68a2a8260b5f395dba7f8453058c63fc72dcfd504672dcf051a899eaa94b03ce",
+    "semantic": "X"
+  },
+  {
+    "model": "exaone3.5:2.4b",
+    "case": "wger-2.5/RepetitionsConfigViewSet.get_queryset",
+    "question": 4,
+    "index": 0,
+    "sha256": "68a2a8260b5f395dba7f8453058c63fc72dcfd504672dcf051a899eaa94b03ce",
+    "semantic": "P"
+  },
+  {
+    "model": "exaone3.5:2.4b",
+    "case": "memos-0.9.0/GET /memo",
+    "question": 1,
+    "index": 0,
+    "sha256": "eabbb0e5f4eee383690a4477f7637f50c1f982604c44c483df2ea1df55ee5f8e",
+    "semantic": "P"
+  },
+  {
+    "model": "exaone3.5:2.4b",
+    "case": "memos-0.9.0/GET /memo",
+    "question": 2,
+    "index": 0,
+    "sha256": "3734e8c9b3a826e46c57097ecaf67bdc816d23eb009dc401dd3d0ceffc05ce54",
+    "semantic": "X"
+  },
+  {
+    "model": "exaone3.5:2.4b",
+    "case": "memos-0.9.0/GET /memo",
+    "question": 2,
+    "index": 1,
+    "sha256": "20c55b5b17e896f6e08450803c010949b3eccffe605575c64cba0aa13622bd05",
+    "semantic": "X"
+  },
+  {
+    "model": "exaone3.5:2.4b",
+    "case": "memos-0.9.0/GET /memo",
+    "question": 3,
+    "index": 0,
+    "sha256": "e88e30dfd8f34d2593b920725152998eb03ab01ca0dbedf1a8eaf086689b2e57",
+    "semantic": "P"
+  },
+  {
+    "model": "exaone3.5:2.4b",
+    "case": "memos-0.9.0/GET /memo",
+    "question": 3,
+    "index": 1,
+    "sha256": "fe4b805dc636078ce45c74ead45a311ba4ee9e1a0ff33df5a10244d27ec116b3",
+    "semantic": "P"
+  },
+  {
+    "model": "exaone3.5:2.4b",
+    "case": "memos-0.9.0/GET /memo/:memoId",
+    "question": 1,
+    "index": 0,
+    "sha256": "e46b6f4fe1d985ba1910d28270b6decd4b3739ab5f8389da361e341ac34ab8dd",
+    "semantic": "S"
+  },
+  {
+    "model": "exaone3.5:2.4b",
+    "case": "memos-0.9.0/GET /memo/:memoId",
+    "question": 1,
+    "index": 1,
+    "sha256": "9c225a950b92172f8c2afe8b682b7b86ce8f835578b546f9b8070cba309ad314",
+    "semantic": "P"
+  },
+  {
+    "model": "exaone3.5:2.4b",
+    "case": "memos-0.9.0/GET /memo/:memoId",
+    "question": 2,
+    "index": 0,
+    "sha256": "4bf0ae48dc6eb5acd219b6bc266e090736686fd02de0d582c0d44ac3db1a93ac",
+    "semantic": "P"
+  },
+  {
+    "model": "exaone3.5:2.4b",
+    "case": "memos-0.9.0/GET /memo/:memoId",
+    "question": 2,
+    "index": 1,
+    "sha256": "2ff0f7733019f6212c5cce9cf04d21827271abb6c3b4dd4928b425fa470694e3",
+    "semantic": "X"
+  },
+  {
+    "model": "exaone3.5:2.4b",
+    "case": "memos-0.9.0/GET /memo/:memoId",
+    "question": 2,
+    "index": 2,
+    "sha256": "c7a1a7b609087da7244b6a4c9312d4606080c6de342794ac944b5f9df539af27",
+    "semantic": "P"
+  },
+  {
+    "model": "exaone3.5:2.4b",
+    "case": "memos-0.9.0/GET /memo/:memoId",
+    "question": 3,
+    "index": 0,
+    "sha256": "8e5d0d437fd485959a7499b066e4692e886a579276f4c1759859a666a29042da",
+    "semantic": "S"
+  },
+  {
+    "model": "exaone3.5:2.4b",
+    "case": "memos-0.9.0/GET /memo/:memoId",
+    "question": 3,
+    "index": 1,
+    "sha256": "c63eb6720c6e88493897548d3620d45e539d18574465f7b26fdddcbade044ee2",
+    "semantic": "P"
+  },
+  {
+    "model": "exaone3.5:2.4b",
+    "case": "memos-0.9.0/GET /memo/:memoId",
+    "question": 3,
+    "index": 2,
+    "sha256": "b0ed263373361b8ec0ea4f86a4a6970a2e44fb0a83bb60f4dde908bca272683e",
+    "semantic": "P"
+  },
+  {
+    "model": "exaone3.5:2.4b",
+    "case": "wger-2.4/MealViewSet.nutritional_values",
+    "question": 1,
+    "index": 0,
+    "sha256": "c7afeabf62e426be9c5cc92fd4af86036ac0a2f9b079c381488404528b13c7ba",
+    "semantic": "X"
+  },
+  {
+    "model": "exaone3.5:2.4b",
+    "case": "wger-2.4/MealViewSet.nutritional_values",
+    "question": 2,
+    "index": 0,
+    "sha256": "ad2de892c4958a8656746a7e57428d980f9da3ba451cc612e2d8a7f45d02814c",
+    "semantic": "X"
+  },
+  {
+    "model": "exaone3.5:2.4b",
+    "case": "wger-2.4/MealViewSet.nutritional_values",
+    "question": 3,
+    "index": 0,
+    "sha256": "bc5c5dd193273bbe046cca04ce8b694bd80ca6acfcf897a13b89eca23eddbd84",
+    "semantic": "X"
+  },
+  {
+    "model": "exaone3.5:2.4b",
+    "case": "wger-2.4/MealViewSet.nutritional_values",
+    "question": 3,
+    "index": 1,
+    "sha256": "e34a1f4ba1036b1ec15d7edea6cc95a0d7ad61a3429d61c1e4e1eb7782f6a82c",
+    "semantic": "X"
+  },
+  {
+    "model": "exaone3.5:2.4b",
+    "case": "wger-2.4/MealViewSet.nutritional_values",
+    "question": 3,
+    "index": 2,
+    "sha256": "3cbc87c7681f34db4617feaa2c8801931bc5e42d8d0f560e756dd4cd92885f18",
+    "semantic": "X"
+  },
+  {
+    "model": "exaone3.5:2.4b",
+    "case": "wger-2.4/LogItemViewSet.nutritional_values",
+    "question": 1,
+    "index": 0,
+    "sha256": "c7afeabf62e426be9c5cc92fd4af86036ac0a2f9b079c381488404528b13c7ba",
+    "semantic": "X"
+  },
+  {
+    "model": "exaone3.5:2.4b",
+    "case": "wger-2.4/LogItemViewSet.nutritional_values",
+    "question": 2,
+    "index": 0,
+    "sha256": "2911525d52caa020848ec0a47c04aedfc8988f0838ffe728d299fa43abc13508",
+    "semantic": "S"
+  },
+  {
+    "model": "exaone3.5:2.4b",
+    "case": "wger-2.5/MealViewSet.nutritional_values",
+    "question": 1,
+    "index": 0,
+    "sha256": "c7afeabf62e426be9c5cc92fd4af86036ac0a2f9b079c381488404528b13c7ba",
+    "semantic": "X"
+  },
+  {
+    "model": "exaone3.5:2.4b",
+    "case": "wger-2.5/MealViewSet.nutritional_values",
+    "question": 2,
+    "index": 0,
+    "sha256": "a9c3fbc4c9f368f48ebbd48d4a39097209e1b1f33aa653f547e9c54827eb4d6d",
+    "semantic": "P"
+  },
+  {
+    "model": "exaone3.5:2.4b",
+    "case": "wger-2.5/MealViewSet.nutritional_values",
+    "question": 2,
+    "index": 1,
+    "sha256": "7a4826b7477f724a1b13a5ffa8ffd195d9a08e0208e6f7c8f047a8710bd22963",
+    "semantic": "P"
+  },
+  {
+    "model": "exaone3.5:2.4b",
+    "case": "wger-2.5/MealViewSet.nutritional_values",
+    "question": 2,
+    "index": 2,
+    "sha256": "3fc33f8af7d5554233ef588dc5e7ec780c5693ad7d030a3d0ccbc5a425a9bb8c",
+    "semantic": "P"
+  },
+  {
+    "model": "exaone3.5:2.4b",
+    "case": "wger-2.5/MealViewSet.nutritional_values",
+    "question": 5,
+    "index": 0,
+    "sha256": "2564c5930d2fce0533da6bedb1a3666aa74da35fe2f0a4d915e42240c0bfa2f3",
+    "semantic": "P"
+  },
+  {
+    "model": "exaone3.5:2.4b",
+    "case": "wger-2.4/WeightConfigViewSet.get_queryset",
+    "question": 1,
+    "index": 0,
+    "sha256": "fc4d7ce33bc42328575093a3606976c2b438aad1939c63f213c27906d4b3de62",
+    "semantic": "S"
+  },
+  {
+    "model": "exaone3.5:2.4b",
+    "case": "wger-2.4/WeightConfigViewSet.get_queryset",
+    "question": 2,
+    "index": 0,
+    "sha256": "d7b9e076234c45abc7371a8c9eb886cfaec389b19f387ed323d3ea444e1ef6b2",
+    "semantic": "P"
+  },
+  {
+    "model": "exaone3.5:2.4b",
+    "case": "wger-2.4/WeightConfigViewSet.get_queryset",
+    "question": 2,
+    "index": 1,
+    "sha256": "04f8996da763b7a969b1028ee3007569eaf3a635486ddab211d512c85b9df8fb",
+    "semantic": "P"
+  },
+  {
+    "model": "exaone3.5:2.4b",
+    "case": "wger-2.4/WeightConfigViewSet.get_queryset",
+    "question": 2,
+    "index": 2,
+    "sha256": "58828f76b96867d9ead63c71a4a5ba062e91a5863c0d806a4b6d199d6dc8a71c",
+    "semantic": "S"
+  },
+  {
+    "model": "exaone3.5:2.4b",
+    "case": "wger-2.4/WeightConfigViewSet.get_queryset",
+    "question": 3,
+    "index": 0,
+    "sha256": "68a2a8260b5f395dba7f8453058c63fc72dcfd504672dcf051a899eaa94b03ce",
+    "semantic": "X"
+  },
+  {
+    "model": "exaone3.5:2.4b",
+    "case": "wger-2.4/WeightConfigViewSet.get_queryset",
+    "question": 5,
+    "index": 0,
+    "sha256": "ac4681ea6c2e833355c8bfd6958b5b6d7b4b72a54d917c6975ff3984897660c3",
+    "semantic": "P"
+  },
+  {
+    "model": "exaone3.5:2.4b",
+    "case": "wger-2.4/MaxRepetitionsConfigViewSet.get_queryset",
+    "question": 1,
+    "index": 0,
+    "sha256": "800fb35520b516dc77ec0a033d13c9301b7b3eff35911f9dc24756560bb3ba9f",
+    "semantic": "X"
+  },
+  {
+    "model": "exaone3.5:2.4b",
+    "case": "wger-2.4/MaxRepetitionsConfigViewSet.get_queryset",
+    "question": 5,
+    "index": 0,
+    "sha256": "119471c088af144777c12f79fa0ce722377c1e7457e6fc0d884e35fe296defad",
+    "semantic": "X"
+  },
+  {
+    "model": "exaone3.5:2.4b",
+    "case": "wger-2.4/RoutineViewSet.structure",
+    "question": 1,
+    "index": 0,
+    "sha256": "956ab46d6ba76aaca9254867d72d4888a5199cac6c7ae61cbb37826ec320e288",
+    "semantic": "X"
+  },
+  {
+    "model": "exaone3.5:2.4b",
+    "case": "wger-2.4/RoutineViewSet.structure",
+    "question": 2,
+    "index": 0,
+    "sha256": "ce30adef0ecddbb7b7307015315654e87bccd455e87ab3cfdfd94381d3cbc192",
+    "semantic": "X"
+  },
+  {
+    "model": "exaone3.5:2.4b",
+    "case": "wger-2.4/RoutineViewSet.structure",
+    "question": 3,
+    "index": 0,
+    "sha256": "118d6f239c869ccac051fc941578e6281407ea47bda8731b19be5297a3a65a73",
+    "semantic": "X"
+  },
+  {
+    "model": "qwen2.5-coder:7b",
+    "case": "wger-2.5/NutritionPlanViewSet.get_queryset",
+    "question": 1,
+    "index": 0,
+    "sha256": "d936afdcc9a66a7356059b2d710ad9a285587f973f94f283e2e68bddc2a7a025",
+    "semantic": "S"
+  },
+  {
+    "model": "qwen2.5-coder:7b",
+    "case": "wger-2.5/NutritionPlanViewSet.get_queryset",
+    "question": 1,
+    "index": 1,
+    "sha256": "64e25c32d4461d9646b8716c8f7591328636e12843d54fae8ff76b3c93d27d42",
+    "semantic": "L"
+  },
+  {
+    "model": "qwen2.5-coder:7b",
+    "case": "wger-2.5/NutritionPlanViewSet.get_queryset",
+    "question": 2,
+    "index": 0,
+    "sha256": "58b01571a8622e16b102775e542bc1c644e7b1f17e6b00868687f7e94f5b9e77",
+    "semantic": "X"
+  },
+  {
+    "model": "qwen2.5-coder:7b",
+    "case": "wger-2.5/NutritionPlanViewSet.get_queryset",
+    "question": 2,
+    "index": 1,
+    "sha256": "08827eb42c202dbe0bffe080ecfd6dfd74c60af808d0b77b18b0e265f65cfe72",
+    "semantic": "L"
+  },
+  {
+    "model": "qwen2.5-coder:7b",
+    "case": "wger-2.5/MealViewSet.get_queryset",
+    "question": 1,
+    "index": 0,
+    "sha256": "25d77904c271fe1858e72a2751434bb53a0ebb2364b5f45c7109aebab1d3651c",
+    "semantic": "S"
+  },
+  {
+    "model": "qwen2.5-coder:7b",
+    "case": "wger-2.5/MealViewSet.get_queryset",
+    "question": 1,
+    "index": 1,
+    "sha256": "4143228dda356250d48465ea0563f5360de32a6e913505fdaefc28e119dc96fe",
+    "semantic": "L"
+  },
+  {
+    "model": "qwen2.5-coder:7b",
+    "case": "wger-2.5/MealViewSet.get_queryset",
+    "question": 2,
+    "index": 0,
+    "sha256": "2911525d52caa020848ec0a47c04aedfc8988f0838ffe728d299fa43abc13508",
+    "semantic": "S"
+  },
+  {
+    "model": "qwen2.5-coder:7b",
+    "case": "wger-2.5/MealViewSet.get_queryset",
+    "question": 2,
+    "index": 1,
+    "sha256": "4143228dda356250d48465ea0563f5360de32a6e913505fdaefc28e119dc96fe",
+    "semantic": "L"
+  },
+  {
+    "model": "qwen2.5-coder:7b",
+    "case": "wger-2.4/RoutineViewSet.get_queryset",
+    "question": 1,
+    "index": 0,
+    "sha256": "bac5714a75a41c872e6776e1c891c0c26d5a8e3b4d49de42e7976358749ee7ff",
+    "semantic": "S"
+  },
+  {
+    "model": "qwen2.5-coder:7b",
+    "case": "wger-2.4/RoutineViewSet.get_queryset",
+    "question": 2,
+    "index": 0,
+    "sha256": "1fdd2aaab9b00b83672087663e69f42e009234c6f7878c959b782d4fbd08ba5e",
+    "semantic": "P"
+  },
+  {
+    "model": "qwen2.5-coder:7b",
+    "case": "wger-2.4/RoutineViewSet.get_queryset",
+    "question": 3,
+    "index": 0,
+    "sha256": "424ee9ed0b4179cf16bccc79a89aba02cbe878b2adb6c7adb90b98f5d8463a93",
+    "semantic": "S"
+  },
+  {
+    "model": "qwen2.5-coder:7b",
+    "case": "wger-2.4/NutritionPlanViewSet.nutritional_values",
+    "question": 1,
+    "index": 0,
+    "sha256": "8733b5013365ad4338d979a8737b3a95ff3102c41d2b537a2b4da5b13b74ecd5",
+    "semantic": "S"
+  },
+  {
+    "model": "qwen2.5-coder:7b",
+    "case": "wger-2.5/NutritionPlanViewSet.nutritional_values",
+    "question": 1,
+    "index": 0,
+    "sha256": "59c9dbdf2e4a5a23dac6aeedbd248d498096cc00c497728e1463201b63cf5db4",
+    "semantic": "S"
+  },
+  {
+    "model": "qwen2.5-coder:7b",
+    "case": "wger-2.4/RepetitionsConfigViewSet.get_queryset",
+    "question": 1,
+    "index": 0,
+    "sha256": "4ca4e3c8eaeaa22e9c095dd2b551c5567a8883ce243ca9431f6eb4ed72a8be57",
+    "semantic": "S"
+  },
+  {
+    "model": "qwen2.5-coder:7b",
+    "case": "wger-2.4/RepetitionsConfigViewSet.get_queryset",
+    "question": 1,
+    "index": 1,
+    "sha256": "ed0c0e5e72ab07ddc0cbc1e72756c34c2833b169960876f62af584b14400f1d4",
+    "semantic": "L"
+  },
+  {
+    "model": "qwen2.5-coder:7b",
+    "case": "wger-2.5/RepetitionsConfigViewSet.get_queryset",
+    "question": 1,
+    "index": 0,
+    "sha256": "4e6d2391a68483a6b519e47c1fe2f297b094577ab4f656e93646444902be9777",
+    "semantic": "S"
+  },
+  {
+    "model": "qwen2.5-coder:7b",
+    "case": "wger-2.5/RepetitionsConfigViewSet.get_queryset",
+    "question": 2,
+    "index": 0,
+    "sha256": "58828f76b96867d9ead63c71a4a5ba062e91a5863c0d806a4b6d199d6dc8a71c",
+    "semantic": "S"
+  },
+  {
+    "model": "qwen2.5-coder:7b",
+    "case": "memos-0.9.0/GET /memo",
+    "question": 1,
+    "index": 0,
+    "sha256": "881909822a777eb217510c11c1afeec522d29d0cb88c82b0e5e52736ff896b71",
+    "semantic": "X"
+  },
+  {
+    "model": "qwen2.5-coder:7b",
+    "case": "memos-0.9.0/GET /memo",
+    "question": 2,
+    "index": 0,
+    "sha256": "ba6c48f5f11cdd05daa09b88352291862b48af6587aa8e0a01f0fd5513caa9fc",
+    "semantic": "P"
+  },
+  {
+    "model": "qwen2.5-coder:7b",
+    "case": "memos-0.9.0/GET /memo",
+    "question": 3,
+    "index": 0,
+    "sha256": "dee6efcca6eb3d1d059a6617c84faa37ebce46a8258adc774fc1abf85c1c10db",
+    "semantic": "S"
+  },
+  {
+    "model": "qwen2.5-coder:7b",
+    "case": "memos-0.9.0/GET /memo/:memoId",
+    "question": 1,
+    "index": 0,
+    "sha256": "2354e2f950e622b57341f16b206d71157a643ca235f3e4eb5284806e64824cf6",
+    "semantic": "S"
+  },
+  {
+    "model": "qwen2.5-coder:7b",
+    "case": "memos-0.9.0/GET /memo/:memoId",
+    "question": 2,
+    "index": 0,
+    "sha256": "a9abc2a68327aa70d084025974fc9906a684b675f6fd2d50caa6b8e144defa1c",
+    "semantic": "X"
+  },
+  {
+    "model": "qwen2.5-coder:7b",
+    "case": "memos-0.9.0/GET /memo/:memoId",
+    "question": 2,
+    "index": 1,
+    "sha256": "01fddaf69f10ed9f68464d5e129f63468d662cdacbc8292aa2805c31a5132f2b",
+    "semantic": "X"
+  },
+  {
+    "model": "qwen2.5-coder:7b",
+    "case": "memos-0.9.0/GET /memo/:memoId",
+    "question": 3,
+    "index": 0,
+    "sha256": "a9abc2a68327aa70d084025974fc9906a684b675f6fd2d50caa6b8e144defa1c",
+    "semantic": "S"
+  },
+  {
+    "model": "qwen2.5-coder:7b",
+    "case": "memos-0.9.0/GET /memo/:memoId",
+    "question": 3,
+    "index": 1,
+    "sha256": "01fddaf69f10ed9f68464d5e129f63468d662cdacbc8292aa2805c31a5132f2b",
+    "semantic": "S"
+  },
+  {
+    "model": "qwen2.5-coder:7b",
+    "case": "memos-0.9.0/GET /memo/:memoId",
+    "question": 5,
+    "index": 0,
+    "sha256": "d6262512a0618f5e29e9e4ab783a3ab3646e93d0c67e7e1f77420cb39888ba02",
+    "semantic": "S"
+  },
+  {
+    "model": "qwen2.5-coder:7b",
+    "case": "memos-0.9.0/GET /memo/:memoId",
+    "question": 5,
+    "index": 1,
+    "sha256": "7b2df5b06b40e0fa21f13f80e1678c15c067ca14ec5780b10b6b8e1381d4cc79",
+    "semantic": "S"
+  },
+  {
+    "model": "qwen2.5-coder:7b",
+    "case": "wger-2.4/MealViewSet.nutritional_values",
+    "question": 1,
+    "index": 0,
+    "sha256": "3e256185437c67f0b7f3a7c6a329e9dfae087549787d66830b321b9adcf2fcb0",
+    "semantic": "S"
+  },
+  {
+    "model": "qwen2.5-coder:7b",
+    "case": "wger-2.4/LogItemViewSet.nutritional_values",
+    "question": 1,
+    "index": 0,
+    "sha256": "cf845188ee3d38c15ec582394e3a3ad30f15ec95ecad56c291a6a8cf77d0956e",
+    "semantic": "S"
+  },
+  {
+    "model": "qwen2.5-coder:7b",
+    "case": "wger-2.4/LogItemViewSet.nutritional_values",
+    "question": 2,
+    "index": 0,
+    "sha256": "2911525d52caa020848ec0a47c04aedfc8988f0838ffe728d299fa43abc13508",
+    "semantic": "S"
+  },
+  {
+    "model": "qwen2.5-coder:7b",
+    "case": "wger-2.5/MealViewSet.nutritional_values",
+    "question": 1,
+    "index": 0,
+    "sha256": "b733a566b36b580e1f59aa62f2cfcb2b17ddb185ec271429799357186add10fe",
+    "semantic": "S"
+  },
+  {
+    "model": "qwen2.5-coder:7b",
+    "case": "wger-2.4/WeightConfigViewSet.get_queryset",
+    "question": 1,
+    "index": 0,
+    "sha256": "0e27e6b5107b59f206928b023c142650249b1668cf782e207bca4184366ba049",
+    "semantic": "S"
+  },
+  {
+    "model": "qwen2.5-coder:7b",
+    "case": "wger-2.4/WeightConfigViewSet.get_queryset",
+    "question": 2,
+    "index": 0,
+    "sha256": "58828f76b96867d9ead63c71a4a5ba062e91a5863c0d806a4b6d199d6dc8a71c",
+    "semantic": "S"
+  },
+  {
+    "model": "qwen2.5-coder:7b",
+    "case": "wger-2.4/MaxRepetitionsConfigViewSet.get_queryset",
+    "question": 1,
+    "index": 0,
+    "sha256": "2784b6bbb891a095fa1a883e4707a08833ec513e0a73d872f4747c81a30c4fd8",
+    "semantic": "S"
+  },
+  {
+    "model": "qwen2.5-coder:7b",
+    "case": "wger-2.4/MaxRepetitionsConfigViewSet.get_queryset",
+    "question": 1,
+    "index": 1,
+    "sha256": "9d3f3e3a04a50603e25fcaa8c3cd7bb4224c4f53b7eb29205c3a1586140f7800",
+    "semantic": "L"
+  },
+  {
+    "model": "qwen2.5-coder:7b",
+    "case": "wger-2.4/RoutineViewSet.structure",
+    "question": 1,
+    "index": 0,
+    "sha256": "fd46a883fd938eca1b66fbb20437fbe8622ea632d3b8549505fd60f13401578e",
+    "semantic": "S"
+  }
+]
