@@ -1,0 +1,100 @@
+{
+  "verified_at": "2026-11-13T03:11:18.216738+00:00",
+  "environment": "test",
+  "preapproval_requests": 0,
+  "receiver_requests": 2,
+  "receiver_records": [
+    {
+      "time": "2026-11-13T03:11:16+00:00",
+      "method": "GET",
+      "path": "/api/memo/6",
+      "status": 200
+    },
+    {
+      "time": "2026-11-13T03:11:17+00:00",
+      "method": "GET",
+      "path": "/api/memo/6",
+      "status": 403
+    }
+  ],
+  "result": {
+    "api_id": "GET /api/memo/{id}",
+    "engine": "deterministic evidence check; no LLM was invoked",
+    "target": "candidate-scan",
+    "findings": [
+      {
+        "path": "/api/memo/6",
+        "api_id": "GET /api/memo/{id}",
+        "reason": "소유자는 조회하고 다른 계정의 조회는 차단됨",
+        "api_key": "candidate-0",
+        "verdict": "정상",
+        "evidence": [
+          {
+            "error": null,
+            "owner": "2",
+            "status": 200,
+            "account": "bob",
+            "record_id": 6
+          },
+          {
+            "error": null,
+            "owner": null,
+            "status": 403,
+            "account": "alice",
+            "record_id": null
+          }
+        ],
+        "record_id": "6",
+        "access_policy": {
+          "owner": "2",
+          "visibility": "private",
+          "allowed_readers": [
+            "2"
+          ]
+        }
+      }
+    ],
+    "execution": {
+      "scanner": "candidate-discovery",
+      "llm_used": false,
+      "adapter_version": null,
+      "evidence_version": 1
+    },
+    "scope_lines": [
+      "대상: http://127.0.0.1:58147",
+      "허용 API: GET /api/memo/{id}",
+      "계정: bob, alice",
+      "한도: GET 최대 20회, 60초"
+    ],
+    "requests_sent": 2,
+    "authorized_scope": "대상: http://127.0.0.1:58147; 허용 API: GET /api/memo/{id}; 계정: bob, alice; 한도: GET 최대 20회, 60초",
+    "traffic_record_id": "48cf73b9d4777485692ce5c60d0c2497",
+    "candidate_provenance": [
+      {
+        "path": "/api/memo/{id}",
+        "api_id": "GET /api/memo/{id}",
+        "sources": [
+          "openapi",
+          "traffic"
+        ],
+        "object_id": "6",
+        "unconfirmed": [
+          "actual_object_id",
+          "owner",
+          "reader_accounts",
+          "response_selectors",
+          "access_policy",
+          "policy_source",
+          "target_origin_binding"
+        ],
+        "confirmed_by": "admin",
+        "observed_ids": [
+          "6"
+        ],
+        "policy_source": "run_memos_target fixture: Bob PRIVATE memo creation",
+        "policy_confirmed": true
+      }
+    ]
+  },
+  "browser_errors": []
+}

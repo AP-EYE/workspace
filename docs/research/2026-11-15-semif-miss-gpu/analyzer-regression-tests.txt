@@ -1,0 +1,11 @@
+python.exe : .............
+At line:2 char:59
++ ... e-172/src'; & D:/SJH_Data/Projects/semif-1f2dea3/.venv/Scripts/python ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (.............:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+
+----------------------------------------------------------------------
+Ran 13 tests in 0.003s
+
+OK

@@ -1,0 +1,36 @@
+{
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "1. 예, `144: g.GET(\"/memo\", func(c echo.Context) error {`\n2. 예, `151: currentUserID, ok := c.Get(getUserIDContextKey()).(int)`\n3. 예, `161: memoFind.VisibilityList = []api.Visibility{api.Public, api.Protected}`\n4. 아니오, 클라이언트 값은 요청의 경로·쿼리·본문 값뿐이고 로그인 사용자 값, 서버 설정, 내부 플래그는 아니다.\n5. 아니오, 서버 오류, 입력 형식 오류, 정상 반환은 해당하지 않는다."
+      }
+    }
+  ],
+  "created": 1794544972,
+  "model": "qwen2.5-coder:7b",
+  "system_fingerprint": "b12030-a91eab67d",
+  "object": "chat.completion",
+  "usage": {
+    "completion_tokens": 140,
+    "prompt_tokens": 1802,
+    "total_tokens": 1942,
+    "prompt_tokens_details": {
+      "cached_tokens": 610
+    }
+  },
+  "id": "chatcmpl-UWXVuccDDglG3CYIAibx2v2mBdY2iLFd",
+  "timings": {
+    "cache_n": 610,
+    "prompt_n": 1192,
+    "prompt_ms": 43882.376,
+    "prompt_per_token_ms": 36.81407382550335,
+    "prompt_per_second": 27.163524600399946,
+    "predicted_n": 140,
+    "predicted_ms": 30802.916,
+    "predicted_per_token_ms": 221.60371223021585,
+    "predicted_per_second": 4.5125597849242585
+  }
+}

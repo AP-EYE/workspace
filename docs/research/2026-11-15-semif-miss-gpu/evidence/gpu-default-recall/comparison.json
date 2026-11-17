@@ -1,0 +1,3586 @@
+[
+  {
+    "case_id": "usual",
+    "selected": "semif-guarded",
+    "first_stage": {
+      "analyzer": "window-semif-with-numeric-guard",
+      "version": "0.1.0",
+      "api_id": "GET /api/records/{id}",
+      "status": "ok",
+      "score": 0.3333333333333333,
+      "threshold": 1.0,
+      "anomalous": false,
+      "error": null,
+      "detail": {
+        "method": "SemIf conditional scores plus explicit numerical guard",
+        "score_meaning": "max(model score/0.05, numerical score/1); not probability",
+        "model_result": {
+          "analyzer": "window-semif-provisional",
+          "version": "0.1.0",
+          "api_id": "GET /api/records/{id}",
+          "status": "ok",
+          "score": 0.0004373269911402966,
+          "threshold": 0.05,
+          "anomalous": false,
+          "error": null,
+          "detail": {
+            "method": "SemIf local conditional option scores, not official Jev",
+            "decision": "normal",
+            "probabilities": {
+              "normal": 0.9995626730088597,
+              "suspect": 0.0004371626057834278,
+              "insufficient": 1.6438535691693023e-07
+            },
+            "prompt_sha256": "65a69a343f452508abf2dce091277055ea46a24e735efd75dadfef27f61a9f70",
+            "input_tokens": 670,
+            "model": {
+              "backend": "llamacpp-high-level-last-logits",
+              "device_requested": "cuda",
+              "n_gpu_layers_requested": -1,
+              "gpu_offload_supported": true,
+              "threads": 6,
+              "context_tokens": 2048,
+              "gguf": {
+                "file": "Qwen3-4B-Q4_K_M.gguf",
+                "bytes": 2497280256,
+                "sha256": "7485fe6f11af29433bc51cab58009521f205840f5b4ae3a32fa7f92e8534fdf5"
+              },
+              "tokenizer_revision": "1cfa9a7208912126459214e8b04321603b3df60c",
+              "llama_cpp_python_version": "0.3.35",
+              "transformers_version": "5.17.0"
+            },
+            "threshold_status": "unvalidated 0.05 placeholder"
+          },
+          "schema_version": "screening-result-v0",
+          "case_id": "usual",
+          "reference_id": "c0dcc78ecb14f181fa80c2a310b9b12f09416ba69b3732731c33868fe97669fd",
+          "feature_version": "screening-features/1",
+          "decision": "normal",
+          "elapsed_seconds": 0.00016229999891947955,
+          "signals": {},
+          "meaning": "first-stage review candidate, never an authorization verdict"
+        },
+        "numeric_guard_result": {
+          "analyzer": "window-rules-provisional",
+          "version": "0.1.0",
+          "api_id": "GET /api/records/{id}",
+          "status": "ok",
+          "score": 0.3333333333333333,
+          "threshold": 1.0,
+          "anomalous": false,
+          "error": null,
+          "detail": {
+            "method": "fixed 3x historical bound, ratio floor 0.2; unvalidated",
+            "normalized_rule_scores": {
+              "request_count": 0.2777777777777778,
+              "requests_per_second": 0.27777777777777773,
+              "distinct_record_ids": 0.2222222222222222,
+              "median_gap_seconds": 0.2777777966101695,
+              "min_gap_seconds": 0.27777774011299433,
+              "auth_failure_ratio": 0.0,
+              "not_found_ratio": 0.0,
+              "server_error_ratio": 0.0,
+              "response_body_bytes_mean": 0.3055555555555556,
+              "response_bytes_max": 0.3055555555555556,
+              "request_body_bytes_mean": 0.0,
+              "duration_ms_mean": 0.3333333333333333
+            }
+          },
+          "schema_version": "screening-result-v0",
+          "case_id": "usual",
+          "reference_id": "c0dcc78ecb14f181fa80c2a310b9b12f09416ba69b3732731c33868fe97669fd",
+          "feature_version": "screening-features/1",
+          "decision": "normal",
+          "elapsed_seconds": 4.909999552182853e-05,
+          "signals": {},
+          "meaning": "first-stage review candidate, never an authorization verdict"
+        },
+        "numeric_guard_triggered": false,
+        "model_failed": false,
+        "decision": "normal"
+      },
+      "schema_version": "screening-result-v0",
+      "case_id": "usual",
+      "reference_id": "c0dcc78ecb14f181fa80c2a310b9b12f09416ba69b3732731c33868fe97669fd",
+      "feature_version": "screening-features/1",
+      "decision": "normal",
+      "elapsed_seconds": 0.00027740000223275274,
+      "signals": {},
+      "meaning": "first-stage review candidate, never an authorization verdict"
+    },
+    "comparison": {
+      "rules": {
+        "analyzer": "window-rules-provisional",
+        "version": "0.1.0",
+        "api_id": "GET /api/records/{id}",
+        "status": "ok",
+        "score": 0.3333333333333333,
+        "threshold": 1.0,
+        "anomalous": false,
+        "error": null,
+        "detail": {
+          "method": "fixed 3x historical bound, ratio floor 0.2; unvalidated",
+          "normalized_rule_scores": {
+            "request_count": 0.2777777777777778,
+            "requests_per_second": 0.27777777777777773,
+            "distinct_record_ids": 0.2222222222222222,
+            "median_gap_seconds": 0.2777777966101695,
+            "min_gap_seconds": 0.27777774011299433,
+            "auth_failure_ratio": 0.0,
+            "not_found_ratio": 0.0,
+            "server_error_ratio": 0.0,
+            "response_body_bytes_mean": 0.3055555555555556,
+            "response_bytes_max": 0.3055555555555556,
+            "request_body_bytes_mean": 0.0,
+            "duration_ms_mean": 0.3333333333333333
+          }
+        },
+        "schema_version": "screening-result-v0",
+        "case_id": "usual",
+        "reference_id": "c0dcc78ecb14f181fa80c2a310b9b12f09416ba69b3732731c33868fe97669fd",
+        "feature_version": "screening-features/1",
+        "decision": "normal",
+        "elapsed_seconds": 5.800000508315861e-05,
+        "signals": {},
+        "meaning": "first-stage review candidate, never an authorization verdict"
+      },
+      "ml": {
+        "analyzer": "window-standardized-distance",
+        "version": "0.1.0",
+        "api_id": "GET /api/records/{id}",
+        "status": "ok",
+        "score": 1.7373997933864054,
+        "threshold": 2.277639306047827,
+        "anomalous": false,
+        "error": null,
+        "detail": {
+          "method": "maximum absolute learned standardized distance",
+          "library": "1.6.0",
+          "mean": [
+            9.875,
+            0.1645833333333333,
+            2.5,
+            6.10672346875,
+            6.1067231875,
+            0.02495265151515151,
+            0.0,
+            0.0,
+            533.75,
+            533.75,
+            0.0,
+            9.783617424242424
+          ],
+          "scale": [
+            1.4523687548277813,
+            0.024206145913796356,
+            0.5,
+            0.9038769256784642,
+            0.9038771259907387,
+            0.043925896527686484,
+            1.0,
+            1.0,
+            41.060169264142104,
+            41.060169264142104,
+            1.0,
+            0.12454391705424342
+          ],
+          "training_windows": 16,
+          "calibration_windows": 8,
+          "threshold_method": "max held-out normal calibration distance; provisional"
+        },
+        "schema_version": "screening-result-v0",
+        "case_id": "usual",
+        "reference_id": "c0dcc78ecb14f181fa80c2a310b9b12f09416ba69b3732731c33868fe97669fd",
+        "feature_version": "screening-features/1",
+        "decision": "normal",
+        "elapsed_seconds": 0.0005367999983718619,
+        "signals": {},
+        "meaning": "first-stage review candidate, never an authorization verdict"
+      },
+      "iforest-control": {
+        "analyzer": "window-isolation-forest",
+        "version": "0.1.0",
+        "api_id": "GET /api/records/{id}",
+        "status": "ok",
+        "score": 0.5112255324600714,
+        "threshold": 0.626501166144814,
+        "anomalous": false,
+        "error": null,
+        "detail": {
+          "method": "IsolationForest",
+          "library": "1.6.0",
+          "random_state": 172,
+          "training_windows": 16,
+          "calibration_windows": 8,
+          "threshold_method": "max held-out normal calibration score; provisional"
+        },
+        "schema_version": "screening-result-v0",
+        "case_id": "usual",
+        "reference_id": "c0dcc78ecb14f181fa80c2a310b9b12f09416ba69b3732731c33868fe97669fd",
+        "feature_version": "screening-features/1",
+        "decision": "normal",
+        "elapsed_seconds": 0.010884499992243946,
+        "signals": {},
+        "meaning": "first-stage review candidate, never an authorization verdict"
+      },
+      "semif": {
+        "analyzer": "window-semif-provisional",
+        "version": "0.1.0",
+        "api_id": "GET /api/records/{id}",
+        "status": "ok",
+        "score": 0.0004373269911402966,
+        "threshold": 0.05,
+        "anomalous": false,
+        "error": null,
+        "detail": {
+          "method": "SemIf local conditional option scores, not official Jev",
+          "decision": "normal",
+          "probabilities": {
+            "normal": 0.9995626730088597,
+            "suspect": 0.0004371626057834278,
+            "insufficient": 1.6438535691693023e-07
+          },
+          "prompt_sha256": "65a69a343f452508abf2dce091277055ea46a24e735efd75dadfef27f61a9f70",
+          "input_tokens": 670,
+          "model": {
+            "backend": "llamacpp-high-level-last-logits",
+            "device_requested": "cuda",
+            "n_gpu_layers_requested": -1,
+            "gpu_offload_supported": true,
+            "threads": 6,
+            "context_tokens": 2048,
+            "gguf": {
+              "file": "Qwen3-4B-Q4_K_M.gguf",
+              "bytes": 2497280256,
+              "sha256": "7485fe6f11af29433bc51cab58009521f205840f5b4ae3a32fa7f92e8534fdf5"
+            },
+            "tokenizer_revision": "1cfa9a7208912126459214e8b04321603b3df60c",
+            "llama_cpp_python_version": "0.3.35",
+            "transformers_version": "5.17.0"
+          },
+          "threshold_status": "unvalidated 0.05 placeholder"
+        },
+        "schema_version": "screening-result-v0",
+        "case_id": "usual",
+        "reference_id": "c0dcc78ecb14f181fa80c2a310b9b12f09416ba69b3732731c33868fe97669fd",
+        "feature_version": "screening-features/1",
+        "decision": "normal",
+        "elapsed_seconds": 0.6753798999998253,
+        "signals": {},
+        "meaning": "first-stage review candidate, never an authorization verdict"
+      },
+      "semif-guarded": {
+        "analyzer": "window-semif-with-numeric-guard",
+        "version": "0.1.0",
+        "api_id": "GET /api/records/{id}",
+        "status": "ok",
+        "score": 0.3333333333333333,
+        "threshold": 1.0,
+        "anomalous": false,
+        "error": null,
+        "detail": {
+          "method": "SemIf conditional scores plus explicit numerical guard",
+          "score_meaning": "max(model score/0.05, numerical score/1); not probability",
+          "model_result": {
+            "analyzer": "window-semif-provisional",
+            "version": "0.1.0",
+            "api_id": "GET /api/records/{id}",
+            "status": "ok",
+            "score": 0.0004373269911402966,
+            "threshold": 0.05,
+            "anomalous": false,
+            "error": null,
+            "detail": {
+              "method": "SemIf local conditional option scores, not official Jev",
+              "decision": "normal",
+              "probabilities": {
+                "normal": 0.9995626730088597,
+                "suspect": 0.0004371626057834278,
+                "insufficient": 1.6438535691693023e-07
+              },
+              "prompt_sha256": "65a69a343f452508abf2dce091277055ea46a24e735efd75dadfef27f61a9f70",
+              "input_tokens": 670,
+              "model": {
+                "backend": "llamacpp-high-level-last-logits",
+                "device_requested": "cuda",
+                "n_gpu_layers_requested": -1,
+                "gpu_offload_supported": true,
+                "threads": 6,
+                "context_tokens": 2048,
+                "gguf": {
+                  "file": "Qwen3-4B-Q4_K_M.gguf",
+                  "bytes": 2497280256,
+                  "sha256": "7485fe6f11af29433bc51cab58009521f205840f5b4ae3a32fa7f92e8534fdf5"
+                },
+                "tokenizer_revision": "1cfa9a7208912126459214e8b04321603b3df60c",
+                "llama_cpp_python_version": "0.3.35",
+                "transformers_version": "5.17.0"
+              },
+              "threshold_status": "unvalidated 0.05 placeholder"
+            },
+            "schema_version": "screening-result-v0",
+            "case_id": "usual",
+            "reference_id": "c0dcc78ecb14f181fa80c2a310b9b12f09416ba69b3732731c33868fe97669fd",
+            "feature_version": "screening-features/1",
+            "decision": "normal",
+            "elapsed_seconds": 0.00016229999891947955,
+            "signals": {},
+            "meaning": "first-stage review candidate, never an authorization verdict"
+          },
+          "numeric_guard_result": {
+            "analyzer": "window-rules-provisional",
+            "version": "0.1.0",
+            "api_id": "GET /api/records/{id}",
+            "status": "ok",
+            "score": 0.3333333333333333,
+            "threshold": 1.0,
+            "anomalous": false,
+            "error": null,
+            "detail": {
+              "method": "fixed 3x historical bound, ratio floor 0.2; unvalidated",
+              "normalized_rule_scores": {
+                "request_count": 0.2777777777777778,
+                "requests_per_second": 0.27777777777777773,
+                "distinct_record_ids": 0.2222222222222222,
+                "median_gap_seconds": 0.2777777966101695,
+                "min_gap_seconds": 0.27777774011299433,
+                "auth_failure_ratio": 0.0,
+                "not_found_ratio": 0.0,
+                "server_error_ratio": 0.0,
+                "response_body_bytes_mean": 0.3055555555555556,
+                "response_bytes_max": 0.3055555555555556,
+                "request_body_bytes_mean": 0.0,
+                "duration_ms_mean": 0.3333333333333333
+              }
+            },
+            "schema_version": "screening-result-v0",
+            "case_id": "usual",
+            "reference_id": "c0dcc78ecb14f181fa80c2a310b9b12f09416ba69b3732731c33868fe97669fd",
+            "feature_version": "screening-features/1",
+            "decision": "normal",
+            "elapsed_seconds": 4.909999552182853e-05,
+            "signals": {},
+            "meaning": "first-stage review candidate, never an authorization verdict"
+          },
+          "numeric_guard_triggered": false,
+          "model_failed": false,
+          "decision": "normal"
+        },
+        "schema_version": "screening-result-v0",
+        "case_id": "usual",
+        "reference_id": "c0dcc78ecb14f181fa80c2a310b9b12f09416ba69b3732731c33868fe97669fd",
+        "feature_version": "screening-features/1",
+        "decision": "normal",
+        "elapsed_seconds": 0.00027740000223275274,
+        "signals": {},
+        "meaning": "first-stage review candidate, never an authorization verdict"
+      }
+    },
+    "scope": "provisional same-input comparison; no final BOLA verdict",
+    "authored_expectation": "normal"
+  },
+  {
+    "case_id": "burst",
+    "selected": "semif-guarded",
+    "first_stage": {
+      "analyzer": "window-semif-with-numeric-guard",
+      "version": "0.1.0",
+      "api_id": "GET /api/records/{id}",
+      "status": "ok",
+      "score": 19.993430071090316,
+      "threshold": 1.0,
+      "anomalous": true,
+      "error": null,
+      "detail": {
+        "method": "SemIf conditional scores plus explicit numerical guard",
+        "score_meaning": "max(model score/0.05, numerical score/1); not probability",
+        "model_result": {
+          "analyzer": "window-semif-provisional",
+          "version": "0.1.0",
+          "api_id": "GET /api/records/{id}",
+          "status": "ok",
+          "score": 0.9996715035545158,
+          "threshold": 0.05,
+          "anomalous": true,
+          "error": null,
+          "detail": {
+            "method": "SemIf local conditional option scores, not official Jev",
+            "decision": "suspect",
+            "probabilities": {
+              "normal": 0.0003284964454841508,
+              "suspect": 0.999668285483388,
+              "insufficient": 3.2180711278704756e-06
+            },
+            "prompt_sha256": "4d1d7b66601c58233e319d50e82cf0c258afeb85ca1de2e9ca7aafd801f54df6",
+            "input_tokens": 672,
+            "model": {
+              "backend": "llamacpp-high-level-last-logits",
+              "device_requested": "cuda",
+              "n_gpu_layers_requested": -1,
+              "gpu_offload_supported": true,
+              "threads": 6,
+              "context_tokens": 2048,
+              "gguf": {
+                "file": "Qwen3-4B-Q4_K_M.gguf",
+                "bytes": 2497280256,
+                "sha256": "7485fe6f11af29433bc51cab58009521f205840f5b4ae3a32fa7f92e8534fdf5"
+              },
+              "tokenizer_revision": "1cfa9a7208912126459214e8b04321603b3df60c",
+              "llama_cpp_python_version": "0.3.35",
+              "transformers_version": "5.17.0"
+            },
+            "threshold_status": "unvalidated 0.05 placeholder"
+          },
+          "schema_version": "screening-result-v0",
+          "case_id": "burst",
+          "reference_id": "c0dcc78ecb14f181fa80c2a310b9b12f09416ba69b3732731c33868fe97669fd",
+          "feature_version": "screening-features/1",
+          "decision": "suspect",
+          "elapsed_seconds": 0.0002302999928360805,
+          "signals": {
+            "first_stage_selection": {
+              "matched": true,
+              "observed": {
+                "anomaly_score": 0.9996715035545158,
+                "request_count": 100,
+                "requests_per_second": 1.6666666666666667,
+                "distinct_record_ids": 2,
+                "median_gap_seconds": 0.59,
+                "min_gap_seconds": 0.59,
+                "auth_failure_ratio": 0.0,
+                "not_found_ratio": 0.0,
+                "server_error_ratio": 0.0,
+                "response_body_bytes_mean": 550,
+                "response_bytes_max": 550,
+                "request_body_bytes_mean": 0,
+                "duration_ms_mean": 10
+              },
+              "limits": {
+                "anomaly_score": 0.05
+              }
+            },
+            "reference_deviation_request_count": {
+              "matched": true,
+              "observed": {
+                "request_count": 100
+              },
+              "limits": {
+                "request_count": 12
+              }
+            },
+            "reference_deviation_requests_per_second": {
+              "matched": true,
+              "observed": {
+                "requests_per_second": 1.6666666666666667
+              },
+              "limits": {
+                "requests_per_second": 0.2
+              }
+            },
+            "reference_deviation_median_gap_seconds": {
+              "matched": true,
+              "observed": {
+                "median_gap_seconds": 0.59
+              },
+              "limits": {
+                "median_gap_seconds": 4.916667
+              }
+            },
+            "reference_deviation_min_gap_seconds": {
+              "matched": true,
+              "observed": {
+                "min_gap_seconds": 0.59
+              },
+              "limits": {
+                "min_gap_seconds": 4.916666
+              }
+            }
+          },
+          "meaning": "first-stage review candidate, never an authorization verdict"
+        },
+        "numeric_guard_result": {
+          "analyzer": "window-rules-provisional",
+          "version": "0.1.0",
+          "api_id": "GET /api/records/{id}",
+          "status": "ok",
+          "score": 2.777777966101695,
+          "threshold": 1.0,
+          "anomalous": true,
+          "error": null,
+          "detail": {
+            "method": "fixed 3x historical bound, ratio floor 0.2; unvalidated",
+            "normalized_rule_scores": {
+              "request_count": 2.7777777777777777,
+              "requests_per_second": 2.7777777777777777,
+              "distinct_record_ids": 0.2222222222222222,
+              "median_gap_seconds": 2.777777966101695,
+              "min_gap_seconds": 2.7777774011299434,
+              "auth_failure_ratio": 0.0,
+              "not_found_ratio": 0.0,
+              "server_error_ratio": 0.0,
+              "response_body_bytes_mean": 0.3055555555555556,
+              "response_bytes_max": 0.3055555555555556,
+              "request_body_bytes_mean": 0.0,
+              "duration_ms_mean": 0.3333333333333333
+            }
+          },
+          "schema_version": "screening-result-v0",
+          "case_id": "burst",
+          "reference_id": "c0dcc78ecb14f181fa80c2a310b9b12f09416ba69b3732731c33868fe97669fd",
+          "feature_version": "screening-features/1",
+          "decision": "suspect",
+          "elapsed_seconds": 6.86999992467463e-05,
+          "signals": {
+            "first_stage_selection": {
+              "matched": true,
+              "observed": {
+                "anomaly_score": 2.777777966101695,
+                "request_count": 100,
+                "requests_per_second": 1.6666666666666667,
+                "distinct_record_ids": 2,
+                "median_gap_seconds": 0.59,
+                "min_gap_seconds": 0.59,
+                "auth_failure_ratio": 0.0,
+                "not_found_ratio": 0.0,
+                "server_error_ratio": 0.0,
+                "response_body_bytes_mean": 550,
+                "response_bytes_max": 550,
+                "request_body_bytes_mean": 0,
+                "duration_ms_mean": 10
+              },
+              "limits": {
+                "anomaly_score": 1.0
+              }
+            },
+            "reference_deviation_request_count": {
+              "matched": true,
+              "observed": {
+                "request_count": 100
+              },
+              "limits": {
+                "request_count": 12
+              }
+            },
+            "reference_deviation_requests_per_second": {
+              "matched": true,
+              "observed": {
+                "requests_per_second": 1.6666666666666667
+              },
+              "limits": {
+                "requests_per_second": 0.2
+              }
+            },
+            "reference_deviation_median_gap_seconds": {
+              "matched": true,
+              "observed": {
+                "median_gap_seconds": 0.59
+              },
+              "limits": {
+                "median_gap_seconds": 4.916667
+              }
+            },
+            "reference_deviation_min_gap_seconds": {
+              "matched": true,
+              "observed": {
+                "min_gap_seconds": 0.59
+              },
+              "limits": {
+                "min_gap_seconds": 4.916666
+              }
+            }
+          },
+          "meaning": "first-stage review candidate, never an authorization verdict"
+        },
+        "numeric_guard_triggered": true,
+        "model_failed": false,
+        "decision": "suspect"
+      },
+      "schema_version": "screening-result-v0",
+      "case_id": "burst",
+      "reference_id": "c0dcc78ecb14f181fa80c2a310b9b12f09416ba69b3732731c33868fe97669fd",
+      "feature_version": "screening-features/1",
+      "decision": "suspect",
+      "elapsed_seconds": 0.0004422999918460846,
+      "signals": {
+        "first_stage_selection": {
+          "matched": true,
+          "observed": {
+            "anomaly_score": 19.993430071090316,
+            "request_count": 100,
+            "requests_per_second": 1.6666666666666667,
+            "distinct_record_ids": 2,
+            "median_gap_seconds": 0.59,
+            "min_gap_seconds": 0.59,
+            "auth_failure_ratio": 0.0,
+            "not_found_ratio": 0.0,
+            "server_error_ratio": 0.0,
+            "response_body_bytes_mean": 550,
+            "response_bytes_max": 550,
+            "request_body_bytes_mean": 0,
+            "duration_ms_mean": 10
+          },
+          "limits": {
+            "anomaly_score": 1.0
+          }
+        },
+        "reference_deviation_request_count": {
+          "matched": true,
+          "observed": {
+            "request_count": 100
+          },
+          "limits": {
+            "request_count": 12
+          }
+        },
+        "reference_deviation_requests_per_second": {
+          "matched": true,
+          "observed": {
+            "requests_per_second": 1.6666666666666667
+          },
+          "limits": {
+            "requests_per_second": 0.2
+          }
+        },
+        "reference_deviation_median_gap_seconds": {
+          "matched": true,
+          "observed": {
+            "median_gap_seconds": 0.59
+          },
+          "limits": {
+            "median_gap_seconds": 4.916667
+          }
+        },
+        "reference_deviation_min_gap_seconds": {
+          "matched": true,
+          "observed": {
+            "min_gap_seconds": 0.59
+          },
+          "limits": {
+            "min_gap_seconds": 4.916666
+          }
+        }
+      },
+      "meaning": "first-stage review candidate, never an authorization verdict"
+    },
+    "comparison": {
+      "rules": {
+        "analyzer": "window-rules-provisional",
+        "version": "0.1.0",
+        "api_id": "GET /api/records/{id}",
+        "status": "ok",
+        "score": 2.777777966101695,
+        "threshold": 1.0,
+        "anomalous": true,
+        "error": null,
+        "detail": {
+          "method": "fixed 3x historical bound, ratio floor 0.2; unvalidated",
+          "normalized_rule_scores": {
+            "request_count": 2.7777777777777777,
+            "requests_per_second": 2.7777777777777777,
+            "distinct_record_ids": 0.2222222222222222,
+            "median_gap_seconds": 2.777777966101695,
+            "min_gap_seconds": 2.7777774011299434,
+            "auth_failure_ratio": 0.0,
+            "not_found_ratio": 0.0,
+            "server_error_ratio": 0.0,
+            "response_body_bytes_mean": 0.3055555555555556,
+            "response_bytes_max": 0.3055555555555556,
+            "request_body_bytes_mean": 0.0,
+            "duration_ms_mean": 0.3333333333333333
+          }
+        },
+        "schema_version": "screening-result-v0",
+        "case_id": "burst",
+        "reference_id": "c0dcc78ecb14f181fa80c2a310b9b12f09416ba69b3732731c33868fe97669fd",
+        "feature_version": "screening-features/1",
+        "decision": "suspect",
+        "elapsed_seconds": 5.160000000614673e-05,
+        "signals": {
+          "first_stage_selection": {
+            "matched": true,
+            "observed": {
+              "anomaly_score": 2.777777966101695,
+              "request_count": 100,
+              "requests_per_second": 1.6666666666666667,
+              "distinct_record_ids": 2,
+              "median_gap_seconds": 0.59,
+              "min_gap_seconds": 0.59,
+              "auth_failure_ratio": 0.0,
+              "not_found_ratio": 0.0,
+              "server_error_ratio": 0.0,
+              "response_body_bytes_mean": 550,
+              "response_bytes_max": 550,
+              "request_body_bytes_mean": 0,
+              "duration_ms_mean": 10
+            },
+            "limits": {
+              "anomaly_score": 1.0
+            }
+          },
+          "reference_deviation_request_count": {
+            "matched": true,
+            "observed": {
+              "request_count": 100
+            },
+            "limits": {
+              "request_count": 12
+            }
+          },
+          "reference_deviation_requests_per_second": {
+            "matched": true,
+            "observed": {
+              "requests_per_second": 1.6666666666666667
+            },
+            "limits": {
+              "requests_per_second": 0.2
+            }
+          },
+          "reference_deviation_median_gap_seconds": {
+            "matched": true,
+            "observed": {
+              "median_gap_seconds": 0.59
+            },
+            "limits": {
+              "median_gap_seconds": 4.916667
+            }
+          },
+          "reference_deviation_min_gap_seconds": {
+            "matched": true,
+            "observed": {
+              "min_gap_seconds": 0.59
+            },
+            "limits": {
+              "min_gap_seconds": 4.916666
+            }
+          }
+        },
+        "meaning": "first-stage review candidate, never an authorization verdict"
+      },
+      "ml": {
+        "analyzer": "window-standardized-distance",
+        "version": "0.1.0",
+        "api_id": "GET /api/records/{id}",
+        "status": "ok",
+        "score": 62.05379983590106,
+        "threshold": 2.277639306047827,
+        "anomalous": true,
+        "error": null,
+        "detail": {
+          "method": "maximum absolute learned standardized distance",
+          "library": "1.6.0",
+          "mean": [
+            9.875,
+            0.1645833333333333,
+            2.5,
+            6.10672346875,
+            6.1067231875,
+            0.02495265151515151,
+            0.0,
+            0.0,
+            533.75,
+            533.75,
+            0.0,
+            9.783617424242424
+          ],
+          "scale": [
+            1.4523687548277813,
+            0.024206145913796356,
+            0.5,
+            0.9038769256784642,
+            0.9038771259907387,
+            0.043925896527686484,
+            1.0,
+            1.0,
+            41.060169264142104,
+            41.060169264142104,
+            1.0,
+            0.12454391705424342
+          ],
+          "training_windows": 16,
+          "calibration_windows": 8,
+          "threshold_method": "max held-out normal calibration distance; provisional"
+        },
+        "schema_version": "screening-result-v0",
+        "case_id": "burst",
+        "reference_id": "c0dcc78ecb14f181fa80c2a310b9b12f09416ba69b3732731c33868fe97669fd",
+        "feature_version": "screening-features/1",
+        "decision": "suspect",
+        "elapsed_seconds": 0.0003715999919222668,
+        "signals": {
+          "first_stage_selection": {
+            "matched": true,
+            "observed": {
+              "anomaly_score": 62.05379983590106,
+              "request_count": 100,
+              "requests_per_second": 1.6666666666666667,
+              "distinct_record_ids": 2,
+              "median_gap_seconds": 0.59,
+              "min_gap_seconds": 0.59,
+              "auth_failure_ratio": 0.0,
+              "not_found_ratio": 0.0,
+              "server_error_ratio": 0.0,
+              "response_body_bytes_mean": 550,
+              "response_bytes_max": 550,
+              "request_body_bytes_mean": 0,
+              "duration_ms_mean": 10
+            },
+            "limits": {
+              "anomaly_score": 2.277639306047827
+            }
+          },
+          "reference_deviation_request_count": {
+            "matched": true,
+            "observed": {
+              "request_count": 100
+            },
+            "limits": {
+              "request_count": 12
+            }
+          },
+          "reference_deviation_requests_per_second": {
+            "matched": true,
+            "observed": {
+              "requests_per_second": 1.6666666666666667
+            },
+            "limits": {
+              "requests_per_second": 0.2
+            }
+          },
+          "reference_deviation_median_gap_seconds": {
+            "matched": true,
+            "observed": {
+              "median_gap_seconds": 0.59
+            },
+            "limits": {
+              "median_gap_seconds": 4.916667
+            }
+          },
+          "reference_deviation_min_gap_seconds": {
+            "matched": true,
+            "observed": {
+              "min_gap_seconds": 0.59
+            },
+            "limits": {
+              "min_gap_seconds": 4.916666
+            }
+          }
+        },
+        "meaning": "first-stage review candidate, never an authorization verdict"
+      },
+      "iforest-control": {
+        "analyzer": "window-isolation-forest",
+        "version": "0.1.0",
+        "api_id": "GET /api/records/{id}",
+        "status": "ok",
+        "score": 0.555169143314522,
+        "threshold": 0.626501166144814,
+        "anomalous": false,
+        "error": null,
+        "detail": {
+          "method": "IsolationForest",
+          "library": "1.6.0",
+          "random_state": 172,
+          "training_windows": 16,
+          "calibration_windows": 8,
+          "threshold_method": "max held-out normal calibration score; provisional"
+        },
+        "schema_version": "screening-result-v0",
+        "case_id": "burst",
+        "reference_id": "c0dcc78ecb14f181fa80c2a310b9b12f09416ba69b3732731c33868fe97669fd",
+        "feature_version": "screening-features/1",
+        "decision": "normal",
+        "elapsed_seconds": 0.005347500002244487,
+        "signals": {},
+        "meaning": "first-stage review candidate, never an authorization verdict"
+      },
+      "semif": {
+        "analyzer": "window-semif-provisional",
+        "version": "0.1.0",
+        "api_id": "GET /api/records/{id}",
+        "status": "ok",
+        "score": 0.9996715035545158,
+        "threshold": 0.05,
+        "anomalous": true,
+        "error": null,
+        "detail": {
+          "method": "SemIf local conditional option scores, not official Jev",
+          "decision": "suspect",
+          "probabilities": {
+            "normal": 0.0003284964454841508,
+            "suspect": 0.999668285483388,
+            "insufficient": 3.2180711278704756e-06
+          },
+          "prompt_sha256": "4d1d7b66601c58233e319d50e82cf0c258afeb85ca1de2e9ca7aafd801f54df6",
+          "input_tokens": 672,
+          "model": {
+            "backend": "llamacpp-high-level-last-logits",
+            "device_requested": "cuda",
+            "n_gpu_layers_requested": -1,
+            "gpu_offload_supported": true,
+            "threads": 6,
+            "context_tokens": 2048,
+            "gguf": {
+              "file": "Qwen3-4B-Q4_K_M.gguf",
+              "bytes": 2497280256,
+              "sha256": "7485fe6f11af29433bc51cab58009521f205840f5b4ae3a32fa7f92e8534fdf5"
+            },
+            "tokenizer_revision": "1cfa9a7208912126459214e8b04321603b3df60c",
+            "llama_cpp_python_version": "0.3.35",
+            "transformers_version": "5.17.0"
+          },
+          "threshold_status": "unvalidated 0.05 placeholder"
+        },
+        "schema_version": "screening-result-v0",
+        "case_id": "burst",
+        "reference_id": "c0dcc78ecb14f181fa80c2a310b9b12f09416ba69b3732731c33868fe97669fd",
+        "feature_version": "screening-features/1",
+        "decision": "suspect",
+        "elapsed_seconds": 0.3873178000067128,
+        "signals": {
+          "first_stage_selection": {
+            "matched": true,
+            "observed": {
+              "anomaly_score": 0.9996715035545158,
+              "request_count": 100,
+              "requests_per_second": 1.6666666666666667,
+              "distinct_record_ids": 2,
+              "median_gap_seconds": 0.59,
+              "min_gap_seconds": 0.59,
+              "auth_failure_ratio": 0.0,
+              "not_found_ratio": 0.0,
+              "server_error_ratio": 0.0,
+              "response_body_bytes_mean": 550,
+              "response_bytes_max": 550,
+              "request_body_bytes_mean": 0,
+              "duration_ms_mean": 10
+            },
+            "limits": {
+              "anomaly_score": 0.05
+            }
+          },
+          "reference_deviation_request_count": {
+            "matched": true,
+            "observed": {
+              "request_count": 100
+            },
+            "limits": {
+              "request_count": 12
+            }
+          },
+          "reference_deviation_requests_per_second": {
+            "matched": true,
+            "observed": {
+              "requests_per_second": 1.6666666666666667
+            },
+            "limits": {
+              "requests_per_second": 0.2
+            }
+          },
+          "reference_deviation_median_gap_seconds": {
+            "matched": true,
+            "observed": {
+              "median_gap_seconds": 0.59
+            },
+            "limits": {
+              "median_gap_seconds": 4.916667
+            }
+          },
+          "reference_deviation_min_gap_seconds": {
+            "matched": true,
+            "observed": {
+              "min_gap_seconds": 0.59
+            },
+            "limits": {
+              "min_gap_seconds": 4.916666
+            }
+          }
+        },
+        "meaning": "first-stage review candidate, never an authorization verdict"
+      },
+      "semif-guarded": {
+        "analyzer": "window-semif-with-numeric-guard",
+        "version": "0.1.0",
+        "api_id": "GET /api/records/{id}",
+        "status": "ok",
+        "score": 19.993430071090316,
+        "threshold": 1.0,
+        "anomalous": true,
+        "error": null,
+        "detail": {
+          "method": "SemIf conditional scores plus explicit numerical guard",
+          "score_meaning": "max(model score/0.05, numerical score/1); not probability",
+          "model_result": {
+            "analyzer": "window-semif-provisional",
+            "version": "0.1.0",
+            "api_id": "GET /api/records/{id}",
+            "status": "ok",
+            "score": 0.9996715035545158,
+            "threshold": 0.05,
+            "anomalous": true,
+            "error": null,
+            "detail": {
+              "method": "SemIf local conditional option scores, not official Jev",
+              "decision": "suspect",
+              "probabilities": {
+                "normal": 0.0003284964454841508,
+                "suspect": 0.999668285483388,
+                "insufficient": 3.2180711278704756e-06
+              },
+              "prompt_sha256": "4d1d7b66601c58233e319d50e82cf0c258afeb85ca1de2e9ca7aafd801f54df6",
+              "input_tokens": 672,
+              "model": {
+                "backend": "llamacpp-high-level-last-logits",
+                "device_requested": "cuda",
+                "n_gpu_layers_requested": -1,
+                "gpu_offload_supported": true,
+                "threads": 6,
+                "context_tokens": 2048,
+                "gguf": {
+                  "file": "Qwen3-4B-Q4_K_M.gguf",
+                  "bytes": 2497280256,
+                  "sha256": "7485fe6f11af29433bc51cab58009521f205840f5b4ae3a32fa7f92e8534fdf5"
+                },
+                "tokenizer_revision": "1cfa9a7208912126459214e8b04321603b3df60c",
+                "llama_cpp_python_version": "0.3.35",
+                "transformers_version": "5.17.0"
+              },
+              "threshold_status": "unvalidated 0.05 placeholder"
+            },
+            "schema_version": "screening-result-v0",
+            "case_id": "burst",
+            "reference_id": "c0dcc78ecb14f181fa80c2a310b9b12f09416ba69b3732731c33868fe97669fd",
+            "feature_version": "screening-features/1",
+            "decision": "suspect",
+            "elapsed_seconds": 0.0002302999928360805,
+            "signals": {
+              "first_stage_selection": {
+                "matched": true,
+                "observed": {
+                  "anomaly_score": 0.9996715035545158,
+                  "request_count": 100,
+                  "requests_per_second": 1.6666666666666667,
+                  "distinct_record_ids": 2,
+                  "median_gap_seconds": 0.59,
+                  "min_gap_seconds": 0.59,
+                  "auth_failure_ratio": 0.0,
+                  "not_found_ratio": 0.0,
+                  "server_error_ratio": 0.0,
+                  "response_body_bytes_mean": 550,
+                  "response_bytes_max": 550,
+                  "request_body_bytes_mean": 0,
+                  "duration_ms_mean": 10
+                },
+                "limits": {
+                  "anomaly_score": 0.05
+                }
+              },
+              "reference_deviation_request_count": {
+                "matched": true,
+                "observed": {
+                  "request_count": 100
+                },
+                "limits": {
+                  "request_count": 12
+                }
+              },
+              "reference_deviation_requests_per_second": {
+                "matched": true,
+                "observed": {
+                  "requests_per_second": 1.6666666666666667
+                },
+                "limits": {
+                  "requests_per_second": 0.2
+                }
+              },
+              "reference_deviation_median_gap_seconds": {
+                "matched": true,
+                "observed": {
+                  "median_gap_seconds": 0.59
+                },
+                "limits": {
+                  "median_gap_seconds": 4.916667
+                }
+              },
+              "reference_deviation_min_gap_seconds": {
+                "matched": true,
+                "observed": {
+                  "min_gap_seconds": 0.59
+                },
+                "limits": {
+                  "min_gap_seconds": 4.916666
+                }
+              }
+            },
+            "meaning": "first-stage review candidate, never an authorization verdict"
+          },
+          "numeric_guard_result": {
+            "analyzer": "window-rules-provisional",
+            "version": "0.1.0",
+            "api_id": "GET /api/records/{id}",
+            "status": "ok",
+            "score": 2.777777966101695,
+            "threshold": 1.0,
+            "anomalous": true,
+            "error": null,
+            "detail": {
+              "method": "fixed 3x historical bound, ratio floor 0.2; unvalidated",
+              "normalized_rule_scores": {
+                "request_count": 2.7777777777777777,
+                "requests_per_second": 2.7777777777777777,
+                "distinct_record_ids": 0.2222222222222222,
+                "median_gap_seconds": 2.777777966101695,
+                "min_gap_seconds": 2.7777774011299434,
+                "auth_failure_ratio": 0.0,
+                "not_found_ratio": 0.0,
+                "server_error_ratio": 0.0,
+                "response_body_bytes_mean": 0.3055555555555556,
+                "response_bytes_max": 0.3055555555555556,
+                "request_body_bytes_mean": 0.0,
+                "duration_ms_mean": 0.3333333333333333
+              }
+            },
+            "schema_version": "screening-result-v0",
+            "case_id": "burst",
+            "reference_id": "c0dcc78ecb14f181fa80c2a310b9b12f09416ba69b3732731c33868fe97669fd",
+            "feature_version": "screening-features/1",
+            "decision": "suspect",
+            "elapsed_seconds": 6.86999992467463e-05,
+            "signals": {
+              "first_stage_selection": {
+                "matched": true,
+                "observed": {
+                  "anomaly_score": 2.777777966101695,
+                  "request_count": 100,
+                  "requests_per_second": 1.6666666666666667,
+                  "distinct_record_ids": 2,
+                  "median_gap_seconds": 0.59,
+                  "min_gap_seconds": 0.59,
+                  "auth_failure_ratio": 0.0,
+                  "not_found_ratio": 0.0,
+                  "server_error_ratio": 0.0,
+                  "response_body_bytes_mean": 550,
+                  "response_bytes_max": 550,
+                  "request_body_bytes_mean": 0,
+                  "duration_ms_mean": 10
+                },
+                "limits": {
+                  "anomaly_score": 1.0
+                }
+              },
+              "reference_deviation_request_count": {
+                "matched": true,
+                "observed": {
+                  "request_count": 100
+                },
+                "limits": {
+                  "request_count": 12
+                }
+              },
+              "reference_deviation_requests_per_second": {
+                "matched": true,
+                "observed": {
+                  "requests_per_second": 1.6666666666666667
+                },
+                "limits": {
+                  "requests_per_second": 0.2
+                }
+              },
+              "reference_deviation_median_gap_seconds": {
+                "matched": true,
+                "observed": {
+                  "median_gap_seconds": 0.59
+                },
+                "limits": {
+                  "median_gap_seconds": 4.916667
+                }
+              },
+              "reference_deviation_min_gap_seconds": {
+                "matched": true,
+                "observed": {
+                  "min_gap_seconds": 0.59
+                },
+                "limits": {
+                  "min_gap_seconds": 4.916666
+                }
+              }
+            },
+            "meaning": "first-stage review candidate, never an authorization verdict"
+          },
+          "numeric_guard_triggered": true,
+          "model_failed": false,
+          "decision": "suspect"
+        },
+        "schema_version": "screening-result-v0",
+        "case_id": "burst",
+        "reference_id": "c0dcc78ecb14f181fa80c2a310b9b12f09416ba69b3732731c33868fe97669fd",
+        "feature_version": "screening-features/1",
+        "decision": "suspect",
+        "elapsed_seconds": 0.0004422999918460846,
+        "signals": {
+          "first_stage_selection": {
+            "matched": true,
+            "observed": {
+              "anomaly_score": 19.993430071090316,
+              "request_count": 100,
+              "requests_per_second": 1.6666666666666667,
+              "distinct_record_ids": 2,
+              "median_gap_seconds": 0.59,
+              "min_gap_seconds": 0.59,
+              "auth_failure_ratio": 0.0,
+              "not_found_ratio": 0.0,
+              "server_error_ratio": 0.0,
+              "response_body_bytes_mean": 550,
+              "response_bytes_max": 550,
+              "request_body_bytes_mean": 0,
+              "duration_ms_mean": 10
+            },
+            "limits": {
+              "anomaly_score": 1.0
+            }
+          },
+          "reference_deviation_request_count": {
+            "matched": true,
+            "observed": {
+              "request_count": 100
+            },
+            "limits": {
+              "request_count": 12
+            }
+          },
+          "reference_deviation_requests_per_second": {
+            "matched": true,
+            "observed": {
+              "requests_per_second": 1.6666666666666667
+            },
+            "limits": {
+              "requests_per_second": 0.2
+            }
+          },
+          "reference_deviation_median_gap_seconds": {
+            "matched": true,
+            "observed": {
+              "median_gap_seconds": 0.59
+            },
+            "limits": {
+              "median_gap_seconds": 4.916667
+            }
+          },
+          "reference_deviation_min_gap_seconds": {
+            "matched": true,
+            "observed": {
+              "min_gap_seconds": 0.59
+            },
+            "limits": {
+              "min_gap_seconds": 4.916666
+            }
+          }
+        },
+        "meaning": "first-stage review candidate, never an authorization verdict"
+      }
+    },
+    "scope": "provisional same-input comparison; no final BOLA verdict",
+    "authored_expectation": "suspect"
+  },
+  {
+    "case_id": "large-response",
+    "selected": "semif-guarded",
+    "first_stage": {
+      "analyzer": "window-semif-with-numeric-guard",
+      "version": "0.1.0",
+      "api_id": "GET /api/records/{id}",
+      "status": "ok",
+      "score": 33.333333333333336,
+      "threshold": 1.0,
+      "anomalous": true,
+      "error": null,
+      "detail": {
+        "method": "SemIf conditional scores plus explicit numerical guard",
+        "score_meaning": "max(model score/0.05, numerical score/1); not probability",
+        "model_result": {
+          "analyzer": "window-semif-provisional",
+          "version": "0.1.0",
+          "api_id": "GET /api/records/{id}",
+          "status": "ok",
+          "score": 0.06923940270037654,
+          "threshold": 0.05,
+          "anomalous": true,
+          "error": null,
+          "detail": {
+            "method": "SemIf local conditional option scores, not official Jev",
+            "decision": "normal",
+            "probabilities": {
+              "normal": 0.9307605972996235,
+              "suspect": 0.06923236586426586,
+              "insufficient": 7.036836110771455e-06
+            },
+            "prompt_sha256": "f445db4409eaf905f605bc20f6361d0e8017cd6f0cdcf6849fa8c383495c2918",
+            "input_tokens": 648,
+            "model": {
+              "backend": "llamacpp-high-level-last-logits",
+              "device_requested": "cuda",
+              "n_gpu_layers_requested": -1,
+              "gpu_offload_supported": true,
+              "threads": 6,
+              "context_tokens": 2048,
+              "gguf": {
+                "file": "Qwen3-4B-Q4_K_M.gguf",
+                "bytes": 2497280256,
+                "sha256": "7485fe6f11af29433bc51cab58009521f205840f5b4ae3a32fa7f92e8534fdf5"
+              },
+              "tokenizer_revision": "1cfa9a7208912126459214e8b04321603b3df60c",
+              "llama_cpp_python_version": "0.3.35",
+              "transformers_version": "5.17.0"
+            },
+            "threshold_status": "unvalidated 0.05 placeholder"
+          },
+          "schema_version": "screening-result-v0",
+          "case_id": "large-response",
+          "reference_id": "c0dcc78ecb14f181fa80c2a310b9b12f09416ba69b3732731c33868fe97669fd",
+          "feature_version": "screening-features/1",
+          "decision": "suspect",
+          "elapsed_seconds": 0.00016950001008808613,
+          "signals": {
+            "first_stage_selection": {
+              "matched": true,
+              "observed": {
+                "anomaly_score": 0.06923940270037654,
+                "request_count": 10,
+                "requests_per_second": 0.16666666666666666,
+                "distinct_record_ids": 2,
+                "median_gap_seconds": 5.9,
+                "min_gap_seconds": 5.9,
+                "auth_failure_ratio": 0.0,
+                "not_found_ratio": 0.0,
+                "server_error_ratio": 0.0,
+                "response_body_bytes_mean": 60000,
+                "response_bytes_max": 60000,
+                "request_body_bytes_mean": 0,
+                "duration_ms_mean": 10
+              },
+              "limits": {
+                "anomaly_score": 0.05
+              }
+            },
+            "reference_deviation_response_body_bytes_mean": {
+              "matched": true,
+              "observed": {
+                "response_body_bytes_mean": 60000
+              },
+              "limits": {
+                "response_body_bytes_mean": 600
+              }
+            },
+            "reference_deviation_response_bytes_max": {
+              "matched": true,
+              "observed": {
+                "response_bytes_max": 60000
+              },
+              "limits": {
+                "response_bytes_max": 600
+              }
+            }
+          },
+          "meaning": "first-stage review candidate, never an authorization verdict"
+        },
+        "numeric_guard_result": {
+          "analyzer": "window-rules-provisional",
+          "version": "0.1.0",
+          "api_id": "GET /api/records/{id}",
+          "status": "ok",
+          "score": 33.333333333333336,
+          "threshold": 1.0,
+          "anomalous": true,
+          "error": null,
+          "detail": {
+            "method": "fixed 3x historical bound, ratio floor 0.2; unvalidated",
+            "normalized_rule_scores": {
+              "request_count": 0.2777777777777778,
+              "requests_per_second": 0.27777777777777773,
+              "distinct_record_ids": 0.2222222222222222,
+              "median_gap_seconds": 0.2777777966101695,
+              "min_gap_seconds": 0.27777774011299433,
+              "auth_failure_ratio": 0.0,
+              "not_found_ratio": 0.0,
+              "server_error_ratio": 0.0,
+              "response_body_bytes_mean": 33.333333333333336,
+              "response_bytes_max": 33.333333333333336,
+              "request_body_bytes_mean": 0.0,
+              "duration_ms_mean": 0.3333333333333333
+            }
+          },
+          "schema_version": "screening-result-v0",
+          "case_id": "large-response",
+          "reference_id": "c0dcc78ecb14f181fa80c2a310b9b12f09416ba69b3732731c33868fe97669fd",
+          "feature_version": "screening-features/1",
+          "decision": "suspect",
+          "elapsed_seconds": 6.900000153109431e-05,
+          "signals": {
+            "first_stage_selection": {
+              "matched": true,
+              "observed": {
+                "anomaly_score": 33.333333333333336,
+                "request_count": 10,
+                "requests_per_second": 0.16666666666666666,
+                "distinct_record_ids": 2,
+                "median_gap_seconds": 5.9,
+                "min_gap_seconds": 5.9,
+                "auth_failure_ratio": 0.0,
+                "not_found_ratio": 0.0,
+                "server_error_ratio": 0.0,
+                "response_body_bytes_mean": 60000,
+                "response_bytes_max": 60000,
+                "request_body_bytes_mean": 0,
+                "duration_ms_mean": 10
+              },
+              "limits": {
+                "anomaly_score": 1.0
+              }
+            },
+            "reference_deviation_response_body_bytes_mean": {
+              "matched": true,
+              "observed": {
+                "response_body_bytes_mean": 60000
+              },
+              "limits": {
+                "response_body_bytes_mean": 600
+              }
+            },
+            "reference_deviation_response_bytes_max": {
+              "matched": true,
+              "observed": {
+                "response_bytes_max": 60000
+              },
+              "limits": {
+                "response_bytes_max": 600
+              }
+            }
+          },
+          "meaning": "first-stage review candidate, never an authorization verdict"
+        },
+        "numeric_guard_triggered": true,
+        "model_failed": false,
+        "decision": "normal"
+      },
+      "schema_version": "screening-result-v0",
+      "case_id": "large-response",
+      "reference_id": "c0dcc78ecb14f181fa80c2a310b9b12f09416ba69b3732731c33868fe97669fd",
+      "feature_version": "screening-features/1",
+      "decision": "suspect",
+      "elapsed_seconds": 0.00033290000283159316,
+      "signals": {
+        "first_stage_selection": {
+          "matched": true,
+          "observed": {
+            "anomaly_score": 33.333333333333336,
+            "request_count": 10,
+            "requests_per_second": 0.16666666666666666,
+            "distinct_record_ids": 2,
+            "median_gap_seconds": 5.9,
+            "min_gap_seconds": 5.9,
+            "auth_failure_ratio": 0.0,
+            "not_found_ratio": 0.0,
+            "server_error_ratio": 0.0,
+            "response_body_bytes_mean": 60000,
+            "response_bytes_max": 60000,
+            "request_body_bytes_mean": 0,
+            "duration_ms_mean": 10
+          },
+          "limits": {
+            "anomaly_score": 1.0
+          }
+        },
+        "reference_deviation_response_body_bytes_mean": {
+          "matched": true,
+          "observed": {
+            "response_body_bytes_mean": 60000
+          },
+          "limits": {
+            "response_body_bytes_mean": 600
+          }
+        },
+        "reference_deviation_response_bytes_max": {
+          "matched": true,
+          "observed": {
+            "response_bytes_max": 60000
+          },
+          "limits": {
+            "response_bytes_max": 600
+          }
+        }
+      },
+      "meaning": "first-stage review candidate, never an authorization verdict"
+    },
+    "comparison": {
+      "rules": {
+        "analyzer": "window-rules-provisional",
+        "version": "0.1.0",
+        "api_id": "GET /api/records/{id}",
+        "status": "ok",
+        "score": 33.333333333333336,
+        "threshold": 1.0,
+        "anomalous": true,
+        "error": null,
+        "detail": {
+          "method": "fixed 3x historical bound, ratio floor 0.2; unvalidated",
+          "normalized_rule_scores": {
+            "request_count": 0.2777777777777778,
+            "requests_per_second": 0.27777777777777773,
+            "distinct_record_ids": 0.2222222222222222,
+            "median_gap_seconds": 0.2777777966101695,
+            "min_gap_seconds": 0.27777774011299433,
+            "auth_failure_ratio": 0.0,
+            "not_found_ratio": 0.0,
+            "server_error_ratio": 0.0,
+            "response_body_bytes_mean": 33.333333333333336,
+            "response_bytes_max": 33.333333333333336,
+            "request_body_bytes_mean": 0.0,
+            "duration_ms_mean": 0.3333333333333333
+          }
+        },
+        "schema_version": "screening-result-v0",
+        "case_id": "large-response",
+        "reference_id": "c0dcc78ecb14f181fa80c2a310b9b12f09416ba69b3732731c33868fe97669fd",
+        "feature_version": "screening-features/1",
+        "decision": "suspect",
+        "elapsed_seconds": 6.579999171663076e-05,
+        "signals": {
+          "first_stage_selection": {
+            "matched": true,
+            "observed": {
+              "anomaly_score": 33.333333333333336,
+              "request_count": 10,
+              "requests_per_second": 0.16666666666666666,
+              "distinct_record_ids": 2,
+              "median_gap_seconds": 5.9,
+              "min_gap_seconds": 5.9,
+              "auth_failure_ratio": 0.0,
+              "not_found_ratio": 0.0,
+              "server_error_ratio": 0.0,
+              "response_body_bytes_mean": 60000,
+              "response_bytes_max": 60000,
+              "request_body_bytes_mean": 0,
+              "duration_ms_mean": 10
+            },
+            "limits": {
+              "anomaly_score": 1.0
+            }
+          },
+          "reference_deviation_response_body_bytes_mean": {
+            "matched": true,
+            "observed": {
+              "response_body_bytes_mean": 60000
+            },
+            "limits": {
+              "response_body_bytes_mean": 600
+            }
+          },
+          "reference_deviation_response_bytes_max": {
+            "matched": true,
+            "observed": {
+              "response_bytes_max": 60000
+            },
+            "limits": {
+              "response_bytes_max": 600
+            }
+          }
+        },
+        "meaning": "first-stage review candidate, never an authorization verdict"
+      },
+      "ml": {
+        "analyzer": "window-standardized-distance",
+        "version": "0.1.0",
+        "api_id": "GET /api/records/{id}",
+        "status": "ok",
+        "score": 1448.2709415407098,
+        "threshold": 2.277639306047827,
+        "anomalous": true,
+        "error": null,
+        "detail": {
+          "method": "maximum absolute learned standardized distance",
+          "library": "1.6.0",
+          "mean": [
+            9.875,
+            0.1645833333333333,
+            2.5,
+            6.10672346875,
+            6.1067231875,
+            0.02495265151515151,
+            0.0,
+            0.0,
+            533.75,
+            533.75,
+            0.0,
+            9.783617424242424
+          ],
+          "scale": [
+            1.4523687548277813,
+            0.024206145913796356,
+            0.5,
+            0.9038769256784642,
+            0.9038771259907387,
+            0.043925896527686484,
+            1.0,
+            1.0,
+            41.060169264142104,
+            41.060169264142104,
+            1.0,
+            0.12454391705424342
+          ],
+          "training_windows": 16,
+          "calibration_windows": 8,
+          "threshold_method": "max held-out normal calibration distance; provisional"
+        },
+        "schema_version": "screening-result-v0",
+        "case_id": "large-response",
+        "reference_id": "c0dcc78ecb14f181fa80c2a310b9b12f09416ba69b3732731c33868fe97669fd",
+        "feature_version": "screening-features/1",
+        "decision": "suspect",
+        "elapsed_seconds": 0.00044070000876672566,
+        "signals": {
+          "first_stage_selection": {
+            "matched": true,
+            "observed": {
+              "anomaly_score": 1448.2709415407098,
+              "request_count": 10,
+              "requests_per_second": 0.16666666666666666,
+              "distinct_record_ids": 2,
+              "median_gap_seconds": 5.9,
+              "min_gap_seconds": 5.9,
+              "auth_failure_ratio": 0.0,
+              "not_found_ratio": 0.0,
+              "server_error_ratio": 0.0,
+              "response_body_bytes_mean": 60000,
+              "response_bytes_max": 60000,
+              "request_body_bytes_mean": 0,
+              "duration_ms_mean": 10
+            },
+            "limits": {
+              "anomaly_score": 2.277639306047827
+            }
+          },
+          "reference_deviation_response_body_bytes_mean": {
+            "matched": true,
+            "observed": {
+              "response_body_bytes_mean": 60000
+            },
+            "limits": {
+              "response_body_bytes_mean": 600
+            }
+          },
+          "reference_deviation_response_bytes_max": {
+            "matched": true,
+            "observed": {
+              "response_bytes_max": 60000
+            },
+            "limits": {
+              "response_bytes_max": 600
+            }
+          }
+        },
+        "meaning": "first-stage review candidate, never an authorization verdict"
+      },
+      "iforest-control": {
+        "analyzer": "window-isolation-forest",
+        "version": "0.1.0",
+        "api_id": "GET /api/records/{id}",
+        "status": "ok",
+        "score": 0.5502244173488752,
+        "threshold": 0.626501166144814,
+        "anomalous": false,
+        "error": null,
+        "detail": {
+          "method": "IsolationForest",
+          "library": "1.6.0",
+          "random_state": 172,
+          "training_windows": 16,
+          "calibration_windows": 8,
+          "threshold_method": "max held-out normal calibration score; provisional"
+        },
+        "schema_version": "screening-result-v0",
+        "case_id": "large-response",
+        "reference_id": "c0dcc78ecb14f181fa80c2a310b9b12f09416ba69b3732731c33868fe97669fd",
+        "feature_version": "screening-features/1",
+        "decision": "normal",
+        "elapsed_seconds": 0.005481300002429634,
+        "signals": {},
+        "meaning": "first-stage review candidate, never an authorization verdict"
+      },
+      "semif": {
+        "analyzer": "window-semif-provisional",
+        "version": "0.1.0",
+        "api_id": "GET /api/records/{id}",
+        "status": "ok",
+        "score": 0.06923940270037654,
+        "threshold": 0.05,
+        "anomalous": true,
+        "error": null,
+        "detail": {
+          "method": "SemIf local conditional option scores, not official Jev",
+          "decision": "normal",
+          "probabilities": {
+            "normal": 0.9307605972996235,
+            "suspect": 0.06923236586426586,
+            "insufficient": 7.036836110771455e-06
+          },
+          "prompt_sha256": "f445db4409eaf905f605bc20f6361d0e8017cd6f0cdcf6849fa8c383495c2918",
+          "input_tokens": 648,
+          "model": {
+            "backend": "llamacpp-high-level-last-logits",
+            "device_requested": "cuda",
+            "n_gpu_layers_requested": -1,
+            "gpu_offload_supported": true,
+            "threads": 6,
+            "context_tokens": 2048,
+            "gguf": {
+              "file": "Qwen3-4B-Q4_K_M.gguf",
+              "bytes": 2497280256,
+              "sha256": "7485fe6f11af29433bc51cab58009521f205840f5b4ae3a32fa7f92e8534fdf5"
+            },
+            "tokenizer_revision": "1cfa9a7208912126459214e8b04321603b3df60c",
+            "llama_cpp_python_version": "0.3.35",
+            "transformers_version": "5.17.0"
+          },
+          "threshold_status": "unvalidated 0.05 placeholder"
+        },
+        "schema_version": "screening-result-v0",
+        "case_id": "large-response",
+        "reference_id": "c0dcc78ecb14f181fa80c2a310b9b12f09416ba69b3732731c33868fe97669fd",
+        "feature_version": "screening-features/1",
+        "decision": "suspect",
+        "elapsed_seconds": 0.3939978999987943,
+        "signals": {
+          "first_stage_selection": {
+            "matched": true,
+            "observed": {
+              "anomaly_score": 0.06923940270037654,
+              "request_count": 10,
+              "requests_per_second": 0.16666666666666666,
+              "distinct_record_ids": 2,
+              "median_gap_seconds": 5.9,
+              "min_gap_seconds": 5.9,
+              "auth_failure_ratio": 0.0,
+              "not_found_ratio": 0.0,
+              "server_error_ratio": 0.0,
+              "response_body_bytes_mean": 60000,
+              "response_bytes_max": 60000,
+              "request_body_bytes_mean": 0,
+              "duration_ms_mean": 10
+            },
+            "limits": {
+              "anomaly_score": 0.05
+            }
+          },
+          "reference_deviation_response_body_bytes_mean": {
+            "matched": true,
+            "observed": {
+              "response_body_bytes_mean": 60000
+            },
+            "limits": {
+              "response_body_bytes_mean": 600
+            }
+          },
+          "reference_deviation_response_bytes_max": {
+            "matched": true,
+            "observed": {
+              "response_bytes_max": 60000
+            },
+            "limits": {
+              "response_bytes_max": 600
+            }
+          }
+        },
+        "meaning": "first-stage review candidate, never an authorization verdict"
+      },
+      "semif-guarded": {
+        "analyzer": "window-semif-with-numeric-guard",
+        "version": "0.1.0",
+        "api_id": "GET /api/records/{id}",
+        "status": "ok",
+        "score": 33.333333333333336,
+        "threshold": 1.0,
+        "anomalous": true,
+        "error": null,
+        "detail": {
+          "method": "SemIf conditional scores plus explicit numerical guard",
+          "score_meaning": "max(model score/0.05, numerical score/1); not probability",
+          "model_result": {
+            "analyzer": "window-semif-provisional",
+            "version": "0.1.0",
+            "api_id": "GET /api/records/{id}",
+            "status": "ok",
+            "score": 0.06923940270037654,
+            "threshold": 0.05,
+            "anomalous": true,
+            "error": null,
+            "detail": {
+              "method": "SemIf local conditional option scores, not official Jev",
+              "decision": "normal",
+              "probabilities": {
+                "normal": 0.9307605972996235,
+                "suspect": 0.06923236586426586,
+                "insufficient": 7.036836110771455e-06
+              },
+              "prompt_sha256": "f445db4409eaf905f605bc20f6361d0e8017cd6f0cdcf6849fa8c383495c2918",
+              "input_tokens": 648,
+              "model": {
+                "backend": "llamacpp-high-level-last-logits",
+                "device_requested": "cuda",
+                "n_gpu_layers_requested": -1,
+                "gpu_offload_supported": true,
+                "threads": 6,
+                "context_tokens": 2048,
+                "gguf": {
+                  "file": "Qwen3-4B-Q4_K_M.gguf",
+                  "bytes": 2497280256,
+                  "sha256": "7485fe6f11af29433bc51cab58009521f205840f5b4ae3a32fa7f92e8534fdf5"
+                },
+                "tokenizer_revision": "1cfa9a7208912126459214e8b04321603b3df60c",
+                "llama_cpp_python_version": "0.3.35",
+                "transformers_version": "5.17.0"
+              },
+              "threshold_status": "unvalidated 0.05 placeholder"
+            },
+            "schema_version": "screening-result-v0",
+            "case_id": "large-response",
+            "reference_id": "c0dcc78ecb14f181fa80c2a310b9b12f09416ba69b3732731c33868fe97669fd",
+            "feature_version": "screening-features/1",
+            "decision": "suspect",
+            "elapsed_seconds": 0.00016950001008808613,
+            "signals": {
+              "first_stage_selection": {
+                "matched": true,
+                "observed": {
+                  "anomaly_score": 0.06923940270037654,
+                  "request_count": 10,
+                  "requests_per_second": 0.16666666666666666,
+                  "distinct_record_ids": 2,
+                  "median_gap_seconds": 5.9,
+                  "min_gap_seconds": 5.9,
+                  "auth_failure_ratio": 0.0,
+                  "not_found_ratio": 0.0,
+                  "server_error_ratio": 0.0,
+                  "response_body_bytes_mean": 60000,
+                  "response_bytes_max": 60000,
+                  "request_body_bytes_mean": 0,
+                  "duration_ms_mean": 10
+                },
+                "limits": {
+                  "anomaly_score": 0.05
+                }
+              },
+              "reference_deviation_response_body_bytes_mean": {
+                "matched": true,
+                "observed": {
+                  "response_body_bytes_mean": 60000
+                },
+                "limits": {
+                  "response_body_bytes_mean": 600
+                }
+              },
+              "reference_deviation_response_bytes_max": {
+                "matched": true,
+                "observed": {
+                  "response_bytes_max": 60000
+                },
+                "limits": {
+                  "response_bytes_max": 600
+                }
+              }
+            },
+            "meaning": "first-stage review candidate, never an authorization verdict"
+          },
+          "numeric_guard_result": {
+            "analyzer": "window-rules-provisional",
+            "version": "0.1.0",
+            "api_id": "GET /api/records/{id}",
+            "status": "ok",
+            "score": 33.333333333333336,
+            "threshold": 1.0,
+            "anomalous": true,
+            "error": null,
+            "detail": {
+              "method": "fixed 3x historical bound, ratio floor 0.2; unvalidated",
+              "normalized_rule_scores": {
+                "request_count": 0.2777777777777778,
+                "requests_per_second": 0.27777777777777773,
+                "distinct_record_ids": 0.2222222222222222,
+                "median_gap_seconds": 0.2777777966101695,
+                "min_gap_seconds": 0.27777774011299433,
+                "auth_failure_ratio": 0.0,
+                "not_found_ratio": 0.0,
+                "server_error_ratio": 0.0,
+                "response_body_bytes_mean": 33.333333333333336,
+                "response_bytes_max": 33.333333333333336,
+                "request_body_bytes_mean": 0.0,
+                "duration_ms_mean": 0.3333333333333333
+              }
+            },
+            "schema_version": "screening-result-v0",
+            "case_id": "large-response",
+            "reference_id": "c0dcc78ecb14f181fa80c2a310b9b12f09416ba69b3732731c33868fe97669fd",
+            "feature_version": "screening-features/1",
+            "decision": "suspect",
+            "elapsed_seconds": 6.900000153109431e-05,
+            "signals": {
+              "first_stage_selection": {
+                "matched": true,
+                "observed": {
+                  "anomaly_score": 33.333333333333336,
+                  "request_count": 10,
+                  "requests_per_second": 0.16666666666666666,
+                  "distinct_record_ids": 2,
+                  "median_gap_seconds": 5.9,
+                  "min_gap_seconds": 5.9,
+                  "auth_failure_ratio": 0.0,
+                  "not_found_ratio": 0.0,
+                  "server_error_ratio": 0.0,
+                  "response_body_bytes_mean": 60000,
+                  "response_bytes_max": 60000,
+                  "request_body_bytes_mean": 0,
+                  "duration_ms_mean": 10
+                },
+                "limits": {
+                  "anomaly_score": 1.0
+                }
+              },
+              "reference_deviation_response_body_bytes_mean": {
+                "matched": true,
+                "observed": {
+                  "response_body_bytes_mean": 60000
+                },
+                "limits": {
+                  "response_body_bytes_mean": 600
+                }
+              },
+              "reference_deviation_response_bytes_max": {
+                "matched": true,
+                "observed": {
+                  "response_bytes_max": 60000
+                },
+                "limits": {
+                  "response_bytes_max": 600
+                }
+              }
+            },
+            "meaning": "first-stage review candidate, never an authorization verdict"
+          },
+          "numeric_guard_triggered": true,
+          "model_failed": false,
+          "decision": "normal"
+        },
+        "schema_version": "screening-result-v0",
+        "case_id": "large-response",
+        "reference_id": "c0dcc78ecb14f181fa80c2a310b9b12f09416ba69b3732731c33868fe97669fd",
+        "feature_version": "screening-features/1",
+        "decision": "suspect",
+        "elapsed_seconds": 0.00033290000283159316,
+        "signals": {
+          "first_stage_selection": {
+            "matched": true,
+            "observed": {
+              "anomaly_score": 33.333333333333336,
+              "request_count": 10,
+              "requests_per_second": 0.16666666666666666,
+              "distinct_record_ids": 2,
+              "median_gap_seconds": 5.9,
+              "min_gap_seconds": 5.9,
+              "auth_failure_ratio": 0.0,
+              "not_found_ratio": 0.0,
+              "server_error_ratio": 0.0,
+              "response_body_bytes_mean": 60000,
+              "response_bytes_max": 60000,
+              "request_body_bytes_mean": 0,
+              "duration_ms_mean": 10
+            },
+            "limits": {
+              "anomaly_score": 1.0
+            }
+          },
+          "reference_deviation_response_body_bytes_mean": {
+            "matched": true,
+            "observed": {
+              "response_body_bytes_mean": 60000
+            },
+            "limits": {
+              "response_body_bytes_mean": 600
+            }
+          },
+          "reference_deviation_response_bytes_max": {
+            "matched": true,
+            "observed": {
+              "response_bytes_max": 60000
+            },
+            "limits": {
+              "response_bytes_max": 600
+            }
+          }
+        },
+        "meaning": "first-stage review candidate, never an authorization verdict"
+      }
+    },
+    "scope": "provisional same-input comparison; no final BOLA verdict",
+    "authored_expectation": "suspect"
+  },
+  {
+    "case_id": "many-objects",
+    "selected": "semif-guarded",
+    "first_stage": {
+      "analyzer": "window-semif-with-numeric-guard",
+      "version": "0.1.0",
+      "api_id": "GET /api/records/{id}",
+      "status": "ok",
+      "score": 19.564755047444223,
+      "threshold": 1.0,
+      "anomalous": true,
+      "error": null,
+      "detail": {
+        "method": "SemIf conditional scores plus explicit numerical guard",
+        "score_meaning": "max(model score/0.05, numerical score/1); not probability",
+        "model_result": {
+          "analyzer": "window-semif-provisional",
+          "version": "0.1.0",
+          "api_id": "GET /api/records/{id}",
+          "status": "ok",
+          "score": 0.9782377523722112,
+          "threshold": 0.05,
+          "anomalous": true,
+          "error": null,
+          "detail": {
+            "method": "SemIf local conditional option scores, not official Jev",
+            "decision": "suspect",
+            "probabilities": {
+              "normal": 0.021762247627788733,
+              "suspect": 0.9782268427999794,
+              "insufficient": 1.0909572231805097e-05
+            },
+            "prompt_sha256": "ea00f2015ffe7b331170b94d852868b0291ac3267ce027420bda7d209892b060",
+            "input_tokens": 654,
+            "model": {
+              "backend": "llamacpp-high-level-last-logits",
+              "device_requested": "cuda",
+              "n_gpu_layers_requested": -1,
+              "gpu_offload_supported": true,
+              "threads": 6,
+              "context_tokens": 2048,
+              "gguf": {
+                "file": "Qwen3-4B-Q4_K_M.gguf",
+                "bytes": 2497280256,
+                "sha256": "7485fe6f11af29433bc51cab58009521f205840f5b4ae3a32fa7f92e8534fdf5"
+              },
+              "tokenizer_revision": "1cfa9a7208912126459214e8b04321603b3df60c",
+              "llama_cpp_python_version": "0.3.35",
+              "transformers_version": "5.17.0"
+            },
+            "threshold_status": "unvalidated 0.05 placeholder"
+          },
+          "schema_version": "screening-result-v0",
+          "case_id": "many-objects",
+          "reference_id": "c0dcc78ecb14f181fa80c2a310b9b12f09416ba69b3732731c33868fe97669fd",
+          "feature_version": "screening-features/1",
+          "decision": "suspect",
+          "elapsed_seconds": 0.0006780999974580482,
+          "signals": {
+            "first_stage_selection": {
+              "matched": true,
+              "observed": {
+                "anomaly_score": 0.9782377523722112,
+                "request_count": 12,
+                "requests_per_second": 0.2,
+                "distinct_record_ids": 12,
+                "median_gap_seconds": 4.916667,
+                "min_gap_seconds": 4.916666,
+                "auth_failure_ratio": 0.0,
+                "not_found_ratio": 0.0,
+                "server_error_ratio": 0.0,
+                "response_body_bytes_mean": 550,
+                "response_bytes_max": 550,
+                "request_body_bytes_mean": 0,
+                "duration_ms_mean": 9.75
+              },
+              "limits": {
+                "anomaly_score": 0.05
+              }
+            },
+            "reference_deviation_distinct_record_ids": {
+              "matched": true,
+              "observed": {
+                "distinct_record_ids": 12
+              },
+              "limits": {
+                "distinct_record_ids": 3
+              }
+            }
+          },
+          "meaning": "first-stage review candidate, never an authorization verdict"
+        },
+        "numeric_guard_result": {
+          "analyzer": "window-rules-provisional",
+          "version": "0.1.0",
+          "api_id": "GET /api/records/{id}",
+          "status": "ok",
+          "score": 1.3333333333333333,
+          "threshold": 1.0,
+          "anomalous": true,
+          "error": null,
+          "detail": {
+            "method": "fixed 3x historical bound, ratio floor 0.2; unvalidated",
+            "normalized_rule_scores": {
+              "request_count": 0.3333333333333333,
+              "requests_per_second": 0.3333333333333333,
+              "distinct_record_ids": 1.3333333333333333,
+              "median_gap_seconds": 0.3333333333333333,
+              "min_gap_seconds": 0.3333333333333333,
+              "auth_failure_ratio": 0.0,
+              "not_found_ratio": 0.0,
+              "server_error_ratio": 0.0,
+              "response_body_bytes_mean": 0.3055555555555556,
+              "response_bytes_max": 0.3055555555555556,
+              "request_body_bytes_mean": 0.0,
+              "duration_ms_mean": 0.325
+            }
+          },
+          "schema_version": "screening-result-v0",
+          "case_id": "many-objects",
+          "reference_id": "c0dcc78ecb14f181fa80c2a310b9b12f09416ba69b3732731c33868fe97669fd",
+          "feature_version": "screening-features/1",
+          "decision": "suspect",
+          "elapsed_seconds": 4.7299996367655694e-05,
+          "signals": {
+            "first_stage_selection": {
+              "matched": true,
+              "observed": {
+                "anomaly_score": 1.3333333333333333,
+                "request_count": 12,
+                "requests_per_second": 0.2,
+                "distinct_record_ids": 12,
+                "median_gap_seconds": 4.916667,
+                "min_gap_seconds": 4.916666,
+                "auth_failure_ratio": 0.0,
+                "not_found_ratio": 0.0,
+                "server_error_ratio": 0.0,
+                "response_body_bytes_mean": 550,
+                "response_bytes_max": 550,
+                "request_body_bytes_mean": 0,
+                "duration_ms_mean": 9.75
+              },
+              "limits": {
+                "anomaly_score": 1.0
+              }
+            },
+            "reference_deviation_distinct_record_ids": {
+              "matched": true,
+              "observed": {
+                "distinct_record_ids": 12
+              },
+              "limits": {
+                "distinct_record_ids": 3
+              }
+            }
+          },
+          "meaning": "first-stage review candidate, never an authorization verdict"
+        },
+        "numeric_guard_triggered": true,
+        "model_failed": false,
+        "decision": "suspect"
+      },
+      "schema_version": "screening-result-v0",
+      "case_id": "many-objects",
+      "reference_id": "c0dcc78ecb14f181fa80c2a310b9b12f09416ba69b3732731c33868fe97669fd",
+      "feature_version": "screening-features/1",
+      "decision": "suspect",
+      "elapsed_seconds": 0.000862000000779517,
+      "signals": {
+        "first_stage_selection": {
+          "matched": true,
+          "observed": {
+            "anomaly_score": 19.564755047444223,
+            "request_count": 12,
+            "requests_per_second": 0.2,
+            "distinct_record_ids": 12,
+            "median_gap_seconds": 4.916667,
+            "min_gap_seconds": 4.916666,
+            "auth_failure_ratio": 0.0,
+            "not_found_ratio": 0.0,
+            "server_error_ratio": 0.0,
+            "response_body_bytes_mean": 550,
+            "response_bytes_max": 550,
+            "request_body_bytes_mean": 0,
+            "duration_ms_mean": 9.75
+          },
+          "limits": {
+            "anomaly_score": 1.0
+          }
+        },
+        "reference_deviation_distinct_record_ids": {
+          "matched": true,
+          "observed": {
+            "distinct_record_ids": 12
+          },
+          "limits": {
+            "distinct_record_ids": 3
+          }
+        }
+      },
+      "meaning": "first-stage review candidate, never an authorization verdict"
+    },
+    "comparison": {
+      "rules": {
+        "analyzer": "window-rules-provisional",
+        "version": "0.1.0",
+        "api_id": "GET /api/records/{id}",
+        "status": "ok",
+        "score": 1.3333333333333333,
+        "threshold": 1.0,
+        "anomalous": true,
+        "error": null,
+        "detail": {
+          "method": "fixed 3x historical bound, ratio floor 0.2; unvalidated",
+          "normalized_rule_scores": {
+            "request_count": 0.3333333333333333,
+            "requests_per_second": 0.3333333333333333,
+            "distinct_record_ids": 1.3333333333333333,
+            "median_gap_seconds": 0.3333333333333333,
+            "min_gap_seconds": 0.3333333333333333,
+            "auth_failure_ratio": 0.0,
+            "not_found_ratio": 0.0,
+            "server_error_ratio": 0.0,
+            "response_body_bytes_mean": 0.3055555555555556,
+            "response_bytes_max": 0.3055555555555556,
+            "request_body_bytes_mean": 0.0,
+            "duration_ms_mean": 0.325
+          }
+        },
+        "schema_version": "screening-result-v0",
+        "case_id": "many-objects",
+        "reference_id": "c0dcc78ecb14f181fa80c2a310b9b12f09416ba69b3732731c33868fe97669fd",
+        "feature_version": "screening-features/1",
+        "decision": "suspect",
+        "elapsed_seconds": 6.520000169984996e-05,
+        "signals": {
+          "first_stage_selection": {
+            "matched": true,
+            "observed": {
+              "anomaly_score": 1.3333333333333333,
+              "request_count": 12,
+              "requests_per_second": 0.2,
+              "distinct_record_ids": 12,
+              "median_gap_seconds": 4.916667,
+              "min_gap_seconds": 4.916666,
+              "auth_failure_ratio": 0.0,
+              "not_found_ratio": 0.0,
+              "server_error_ratio": 0.0,
+              "response_body_bytes_mean": 550,
+              "response_bytes_max": 550,
+              "request_body_bytes_mean": 0,
+              "duration_ms_mean": 9.75
+            },
+            "limits": {
+              "anomaly_score": 1.0
+            }
+          },
+          "reference_deviation_distinct_record_ids": {
+            "matched": true,
+            "observed": {
+              "distinct_record_ids": 12
+            },
+            "limits": {
+              "distinct_record_ids": 3
+            }
+          }
+        },
+        "meaning": "first-stage review candidate, never an authorization verdict"
+      },
+      "ml": {
+        "analyzer": "window-standardized-distance",
+        "version": "0.1.0",
+        "api_id": "GET /api/records/{id}",
+        "status": "ok",
+        "score": 19.0,
+        "threshold": 2.277639306047827,
+        "anomalous": true,
+        "error": null,
+        "detail": {
+          "method": "maximum absolute learned standardized distance",
+          "library": "1.6.0",
+          "mean": [
+            9.875,
+            0.1645833333333333,
+            2.5,
+            6.10672346875,
+            6.1067231875,
+            0.02495265151515151,
+            0.0,
+            0.0,
+            533.75,
+            533.75,
+            0.0,
+            9.783617424242424
+          ],
+          "scale": [
+            1.4523687548277813,
+            0.024206145913796356,
+            0.5,
+            0.9038769256784642,
+            0.9038771259907387,
+            0.043925896527686484,
+            1.0,
+            1.0,
+            41.060169264142104,
+            41.060169264142104,
+            1.0,
+            0.12454391705424342
+          ],
+          "training_windows": 16,
+          "calibration_windows": 8,
+          "threshold_method": "max held-out normal calibration distance; provisional"
+        },
+        "schema_version": "screening-result-v0",
+        "case_id": "many-objects",
+        "reference_id": "c0dcc78ecb14f181fa80c2a310b9b12f09416ba69b3732731c33868fe97669fd",
+        "feature_version": "screening-features/1",
+        "decision": "suspect",
+        "elapsed_seconds": 0.0004535999905783683,
+        "signals": {
+          "first_stage_selection": {
+            "matched": true,
+            "observed": {
+              "anomaly_score": 19.0,
+              "request_count": 12,
+              "requests_per_second": 0.2,
+              "distinct_record_ids": 12,
+              "median_gap_seconds": 4.916667,
+              "min_gap_seconds": 4.916666,
+              "auth_failure_ratio": 0.0,
+              "not_found_ratio": 0.0,
+              "server_error_ratio": 0.0,
+              "response_body_bytes_mean": 550,
+              "response_bytes_max": 550,
+              "request_body_bytes_mean": 0,
+              "duration_ms_mean": 9.75
+            },
+            "limits": {
+              "anomaly_score": 2.277639306047827
+            }
+          },
+          "reference_deviation_distinct_record_ids": {
+            "matched": true,
+            "observed": {
+              "distinct_record_ids": 12
+            },
+            "limits": {
+              "distinct_record_ids": 3
+            }
+          }
+        },
+        "meaning": "first-stage review candidate, never an authorization verdict"
+      },
+      "iforest-control": {
+        "analyzer": "window-isolation-forest",
+        "version": "0.1.0",
+        "api_id": "GET /api/records/{id}",
+        "status": "ok",
+        "score": 0.5410777628771584,
+        "threshold": 0.626501166144814,
+        "anomalous": false,
+        "error": null,
+        "detail": {
+          "method": "IsolationForest",
+          "library": "1.6.0",
+          "random_state": 172,
+          "training_windows": 16,
+          "calibration_windows": 8,
+          "threshold_method": "max held-out normal calibration score; provisional"
+        },
+        "schema_version": "screening-result-v0",
+        "case_id": "many-objects",
+        "reference_id": "c0dcc78ecb14f181fa80c2a310b9b12f09416ba69b3732731c33868fe97669fd",
+        "feature_version": "screening-features/1",
+        "decision": "normal",
+        "elapsed_seconds": 0.007664799995836802,
+        "signals": {},
+        "meaning": "first-stage review candidate, never an authorization verdict"
+      },
+      "semif": {
+        "analyzer": "window-semif-provisional",
+        "version": "0.1.0",
+        "api_id": "GET /api/records/{id}",
+        "status": "ok",
+        "score": 0.9782377523722112,
+        "threshold": 0.05,
+        "anomalous": true,
+        "error": null,
+        "detail": {
+          "method": "SemIf local conditional option scores, not official Jev",
+          "decision": "suspect",
+          "probabilities": {
+            "normal": 0.021762247627788733,
+            "suspect": 0.9782268427999794,
+            "insufficient": 1.0909572231805097e-05
+          },
+          "prompt_sha256": "ea00f2015ffe7b331170b94d852868b0291ac3267ce027420bda7d209892b060",
+          "input_tokens": 654,
+          "model": {
+            "backend": "llamacpp-high-level-last-logits",
+            "device_requested": "cuda",
+            "n_gpu_layers_requested": -1,
+            "gpu_offload_supported": true,
+            "threads": 6,
+            "context_tokens": 2048,
+            "gguf": {
+              "file": "Qwen3-4B-Q4_K_M.gguf",
+              "bytes": 2497280256,
+              "sha256": "7485fe6f11af29433bc51cab58009521f205840f5b4ae3a32fa7f92e8534fdf5"
+            },
+            "tokenizer_revision": "1cfa9a7208912126459214e8b04321603b3df60c",
+            "llama_cpp_python_version": "0.3.35",
+            "transformers_version": "5.17.0"
+          },
+          "threshold_status": "unvalidated 0.05 placeholder"
+        },
+        "schema_version": "screening-result-v0",
+        "case_id": "many-objects",
+        "reference_id": "c0dcc78ecb14f181fa80c2a310b9b12f09416ba69b3732731c33868fe97669fd",
+        "feature_version": "screening-features/1",
+        "decision": "suspect",
+        "elapsed_seconds": 0.3939711000130046,
+        "signals": {
+          "first_stage_selection": {
+            "matched": true,
+            "observed": {
+              "anomaly_score": 0.9782377523722112,
+              "request_count": 12,
+              "requests_per_second": 0.2,
+              "distinct_record_ids": 12,
+              "median_gap_seconds": 4.916667,
+              "min_gap_seconds": 4.916666,
+              "auth_failure_ratio": 0.0,
+              "not_found_ratio": 0.0,
+              "server_error_ratio": 0.0,
+              "response_body_bytes_mean": 550,
+              "response_bytes_max": 550,
+              "request_body_bytes_mean": 0,
+              "duration_ms_mean": 9.75
+            },
+            "limits": {
+              "anomaly_score": 0.05
+            }
+          },
+          "reference_deviation_distinct_record_ids": {
+            "matched": true,
+            "observed": {
+              "distinct_record_ids": 12
+            },
+            "limits": {
+              "distinct_record_ids": 3
+            }
+          }
+        },
+        "meaning": "first-stage review candidate, never an authorization verdict"
+      },
+      "semif-guarded": {
+        "analyzer": "window-semif-with-numeric-guard",
+        "version": "0.1.0",
+        "api_id": "GET /api/records/{id}",
+        "status": "ok",
+        "score": 19.564755047444223,
+        "threshold": 1.0,
+        "anomalous": true,
+        "error": null,
+        "detail": {
+          "method": "SemIf conditional scores plus explicit numerical guard",
+          "score_meaning": "max(model score/0.05, numerical score/1); not probability",
+          "model_result": {
+            "analyzer": "window-semif-provisional",
+            "version": "0.1.0",
+            "api_id": "GET /api/records/{id}",
+            "status": "ok",
+            "score": 0.9782377523722112,
+            "threshold": 0.05,
+            "anomalous": true,
+            "error": null,
+            "detail": {
+              "method": "SemIf local conditional option scores, not official Jev",
+              "decision": "suspect",
+              "probabilities": {
+                "normal": 0.021762247627788733,
+                "suspect": 0.9782268427999794,
+                "insufficient": 1.0909572231805097e-05
+              },
+              "prompt_sha256": "ea00f2015ffe7b331170b94d852868b0291ac3267ce027420bda7d209892b060",
+              "input_tokens": 654,
+              "model": {
+                "backend": "llamacpp-high-level-last-logits",
+                "device_requested": "cuda",
+                "n_gpu_layers_requested": -1,
+                "gpu_offload_supported": true,
+                "threads": 6,
+                "context_tokens": 2048,
+                "gguf": {
+                  "file": "Qwen3-4B-Q4_K_M.gguf",
+                  "bytes": 2497280256,
+                  "sha256": "7485fe6f11af29433bc51cab58009521f205840f5b4ae3a32fa7f92e8534fdf5"
+                },
+                "tokenizer_revision": "1cfa9a7208912126459214e8b04321603b3df60c",
+                "llama_cpp_python_version": "0.3.35",
+                "transformers_version": "5.17.0"
+              },
+              "threshold_status": "unvalidated 0.05 placeholder"
+            },
+            "schema_version": "screening-result-v0",
+            "case_id": "many-objects",
+            "reference_id": "c0dcc78ecb14f181fa80c2a310b9b12f09416ba69b3732731c33868fe97669fd",
+            "feature_version": "screening-features/1",
+            "decision": "suspect",
+            "elapsed_seconds": 0.0006780999974580482,
+            "signals": {
+              "first_stage_selection": {
+                "matched": true,
+                "observed": {
+                  "anomaly_score": 0.9782377523722112,
+                  "request_count": 12,
+                  "requests_per_second": 0.2,
+                  "distinct_record_ids": 12,
+                  "median_gap_seconds": 4.916667,
+                  "min_gap_seconds": 4.916666,
+                  "auth_failure_ratio": 0.0,
+                  "not_found_ratio": 0.0,
+                  "server_error_ratio": 0.0,
+                  "response_body_bytes_mean": 550,
+                  "response_bytes_max": 550,
+                  "request_body_bytes_mean": 0,
+                  "duration_ms_mean": 9.75
+                },
+                "limits": {
+                  "anomaly_score": 0.05
+                }
+              },
+              "reference_deviation_distinct_record_ids": {
+                "matched": true,
+                "observed": {
+                  "distinct_record_ids": 12
+                },
+                "limits": {
+                  "distinct_record_ids": 3
+                }
+              }
+            },
+            "meaning": "first-stage review candidate, never an authorization verdict"
+          },
+          "numeric_guard_result": {
+            "analyzer": "window-rules-provisional",
+            "version": "0.1.0",
+            "api_id": "GET /api/records/{id}",
+            "status": "ok",
+            "score": 1.3333333333333333,
+            "threshold": 1.0,
+            "anomalous": true,
+            "error": null,
+            "detail": {
+              "method": "fixed 3x historical bound, ratio floor 0.2; unvalidated",
+              "normalized_rule_scores": {
+                "request_count": 0.3333333333333333,
+                "requests_per_second": 0.3333333333333333,
+                "distinct_record_ids": 1.3333333333333333,
+                "median_gap_seconds": 0.3333333333333333,
+                "min_gap_seconds": 0.3333333333333333,
+                "auth_failure_ratio": 0.0,
+                "not_found_ratio": 0.0,
+                "server_error_ratio": 0.0,
+                "response_body_bytes_mean": 0.3055555555555556,
+                "response_bytes_max": 0.3055555555555556,
+                "request_body_bytes_mean": 0.0,
+                "duration_ms_mean": 0.325
+              }
+            },
+            "schema_version": "screening-result-v0",
+            "case_id": "many-objects",
+            "reference_id": "c0dcc78ecb14f181fa80c2a310b9b12f09416ba69b3732731c33868fe97669fd",
+            "feature_version": "screening-features/1",
+            "decision": "suspect",
+            "elapsed_seconds": 4.7299996367655694e-05,
+            "signals": {
+              "first_stage_selection": {
+                "matched": true,
+                "observed": {
+                  "anomaly_score": 1.3333333333333333,
+                  "request_count": 12,
+                  "requests_per_second": 0.2,
+                  "distinct_record_ids": 12,
+                  "median_gap_seconds": 4.916667,
+                  "min_gap_seconds": 4.916666,
+                  "auth_failure_ratio": 0.0,
+                  "not_found_ratio": 0.0,
+                  "server_error_ratio": 0.0,
+                  "response_body_bytes_mean": 550,
+                  "response_bytes_max": 550,
+                  "request_body_bytes_mean": 0,
+                  "duration_ms_mean": 9.75
+                },
+                "limits": {
+                  "anomaly_score": 1.0
+                }
+              },
+              "reference_deviation_distinct_record_ids": {
+                "matched": true,
+                "observed": {
+                  "distinct_record_ids": 12
+                },
+                "limits": {
+                  "distinct_record_ids": 3
+                }
+              }
+            },
+            "meaning": "first-stage review candidate, never an authorization verdict"
+          },
+          "numeric_guard_triggered": true,
+          "model_failed": false,
+          "decision": "suspect"
+        },
+        "schema_version": "screening-result-v0",
+        "case_id": "many-objects",
+        "reference_id": "c0dcc78ecb14f181fa80c2a310b9b12f09416ba69b3732731c33868fe97669fd",
+        "feature_version": "screening-features/1",
+        "decision": "suspect",
+        "elapsed_seconds": 0.000862000000779517,
+        "signals": {
+          "first_stage_selection": {
+            "matched": true,
+            "observed": {
+              "anomaly_score": 19.564755047444223,
+              "request_count": 12,
+              "requests_per_second": 0.2,
+              "distinct_record_ids": 12,
+              "median_gap_seconds": 4.916667,
+              "min_gap_seconds": 4.916666,
+              "auth_failure_ratio": 0.0,
+              "not_found_ratio": 0.0,
+              "server_error_ratio": 0.0,
+              "response_body_bytes_mean": 550,
+              "response_bytes_max": 550,
+              "request_body_bytes_mean": 0,
+              "duration_ms_mean": 9.75
+            },
+            "limits": {
+              "anomaly_score": 1.0
+            }
+          },
+          "reference_deviation_distinct_record_ids": {
+            "matched": true,
+            "observed": {
+              "distinct_record_ids": 12
+            },
+            "limits": {
+              "distinct_record_ids": 3
+            }
+          }
+        },
+        "meaning": "first-stage review candidate, never an authorization verdict"
+      }
+    },
+    "scope": "provisional same-input comparison; no final BOLA verdict",
+    "authored_expectation": "suspect"
+  },
+  {
+    "case_id": "denials",
+    "selected": "semif-guarded",
+    "first_stage": {
+      "analyzer": "window-semif-with-numeric-guard",
+      "version": "0.1.0",
+      "api_id": "GET /api/records/{id}",
+      "status": "ok",
+      "score": 19.998009057811885,
+      "threshold": 1.0,
+      "anomalous": true,
+      "error": null,
+      "detail": {
+        "method": "SemIf conditional scores plus explicit numerical guard",
+        "score_meaning": "max(model score/0.05, numerical score/1); not probability",
+        "model_result": {
+          "analyzer": "window-semif-provisional",
+          "version": "0.1.0",
+          "api_id": "GET /api/records/{id}",
+          "status": "ok",
+          "score": 0.9999004528905943,
+          "threshold": 0.05,
+          "anomalous": true,
+          "error": null,
+          "detail": {
+            "method": "SemIf local conditional option scores, not official Jev",
+            "decision": "suspect",
+            "probabilities": {
+              "normal": 9.954710940570006e-05,
+              "suspect": 0.9998459417695803,
+              "insufficient": 5.451112101406447e-05
+            },
+            "prompt_sha256": "884163b61455675d31119057c74bd5c0b79c22690d012b9c3547b156aaf1eeda",
+            "input_tokens": 670,
+            "model": {
+              "backend": "llamacpp-high-level-last-logits",
+              "device_requested": "cuda",
+              "n_gpu_layers_requested": -1,
+              "gpu_offload_supported": true,
+              "threads": 6,
+              "context_tokens": 2048,
+              "gguf": {
+                "file": "Qwen3-4B-Q4_K_M.gguf",
+                "bytes": 2497280256,
+                "sha256": "7485fe6f11af29433bc51cab58009521f205840f5b4ae3a32fa7f92e8534fdf5"
+              },
+              "tokenizer_revision": "1cfa9a7208912126459214e8b04321603b3df60c",
+              "llama_cpp_python_version": "0.3.35",
+              "transformers_version": "5.17.0"
+            },
+            "threshold_status": "unvalidated 0.05 placeholder"
+          },
+          "schema_version": "screening-result-v0",
+          "case_id": "denials",
+          "reference_id": "c0dcc78ecb14f181fa80c2a310b9b12f09416ba69b3732731c33868fe97669fd",
+          "feature_version": "screening-features/1",
+          "decision": "suspect",
+          "elapsed_seconds": 0.00021410000044852495,
+          "signals": {
+            "first_stage_selection": {
+              "matched": true,
+              "observed": {
+                "anomaly_score": 0.9999004528905943,
+                "request_count": 10,
+                "requests_per_second": 0.16666666666666666,
+                "distinct_record_ids": 2,
+                "median_gap_seconds": 5.9,
+                "min_gap_seconds": 5.9,
+                "auth_failure_ratio": 1.0,
+                "not_found_ratio": 0.0,
+                "server_error_ratio": 0.0,
+                "response_body_bytes_mean": 550,
+                "response_bytes_max": 550,
+                "request_body_bytes_mean": 0,
+                "duration_ms_mean": 10
+              },
+              "limits": {
+                "anomaly_score": 0.05
+              }
+            },
+            "reference_deviation_auth_failure_ratio": {
+              "matched": true,
+              "observed": {
+                "auth_failure_ratio": 1.0
+              },
+              "limits": {
+                "auth_failure_ratio": 0.125
+              }
+            }
+          },
+          "meaning": "first-stage review candidate, never an authorization verdict"
+        },
+        "numeric_guard_result": {
+          "analyzer": "window-rules-provisional",
+          "version": "0.1.0",
+          "api_id": "GET /api/records/{id}",
+          "status": "ok",
+          "score": 2.6666666666666665,
+          "threshold": 1.0,
+          "anomalous": true,
+          "error": null,
+          "detail": {
+            "method": "fixed 3x historical bound, ratio floor 0.2; unvalidated",
+            "normalized_rule_scores": {
+              "request_count": 0.2777777777777778,
+              "requests_per_second": 0.27777777777777773,
+              "distinct_record_ids": 0.2222222222222222,
+              "median_gap_seconds": 0.2777777966101695,
+              "min_gap_seconds": 0.27777774011299433,
+              "auth_failure_ratio": 2.6666666666666665,
+              "not_found_ratio": 0.0,
+              "server_error_ratio": 0.0,
+              "response_body_bytes_mean": 0.3055555555555556,
+              "response_bytes_max": 0.3055555555555556,
+              "request_body_bytes_mean": 0.0,
+              "duration_ms_mean": 0.3333333333333333
+            }
+          },
+          "schema_version": "screening-result-v0",
+          "case_id": "denials",
+          "reference_id": "c0dcc78ecb14f181fa80c2a310b9b12f09416ba69b3732731c33868fe97669fd",
+          "feature_version": "screening-features/1",
+          "decision": "suspect",
+          "elapsed_seconds": 6.880000000819564e-05,
+          "signals": {
+            "first_stage_selection": {
+              "matched": true,
+              "observed": {
+                "anomaly_score": 2.6666666666666665,
+                "request_count": 10,
+                "requests_per_second": 0.16666666666666666,
+                "distinct_record_ids": 2,
+                "median_gap_seconds": 5.9,
+                "min_gap_seconds": 5.9,
+                "auth_failure_ratio": 1.0,
+                "not_found_ratio": 0.0,
+                "server_error_ratio": 0.0,
+                "response_body_bytes_mean": 550,
+                "response_bytes_max": 550,
+                "request_body_bytes_mean": 0,
+                "duration_ms_mean": 10
+              },
+              "limits": {
+                "anomaly_score": 1.0
+              }
+            },
+            "reference_deviation_auth_failure_ratio": {
+              "matched": true,
+              "observed": {
+                "auth_failure_ratio": 1.0
+              },
+              "limits": {
+                "auth_failure_ratio": 0.125
+              }
+            }
+          },
+          "meaning": "first-stage review candidate, never an authorization verdict"
+        },
+        "numeric_guard_triggered": true,
+        "model_failed": false,
+        "decision": "suspect"
+      },
+      "schema_version": "screening-result-v0",
+      "case_id": "denials",
+      "reference_id": "c0dcc78ecb14f181fa80c2a310b9b12f09416ba69b3732731c33868fe97669fd",
+      "feature_version": "screening-features/1",
+      "decision": "suspect",
+      "elapsed_seconds": 0.0004175999929429963,
+      "signals": {
+        "first_stage_selection": {
+          "matched": true,
+          "observed": {
+            "anomaly_score": 19.998009057811885,
+            "request_count": 10,
+            "requests_per_second": 0.16666666666666666,
+            "distinct_record_ids": 2,
+            "median_gap_seconds": 5.9,
+            "min_gap_seconds": 5.9,
+            "auth_failure_ratio": 1.0,
+            "not_found_ratio": 0.0,
+            "server_error_ratio": 0.0,
+            "response_body_bytes_mean": 550,
+            "response_bytes_max": 550,
+            "request_body_bytes_mean": 0,
+            "duration_ms_mean": 10
+          },
+          "limits": {
+            "anomaly_score": 1.0
+          }
+        },
+        "reference_deviation_auth_failure_ratio": {
+          "matched": true,
+          "observed": {
+            "auth_failure_ratio": 1.0
+          },
+          "limits": {
+            "auth_failure_ratio": 0.125
+          }
+        }
+      },
+      "meaning": "first-stage review candidate, never an authorization verdict"
+    },
+    "comparison": {
+      "rules": {
+        "analyzer": "window-rules-provisional",
+        "version": "0.1.0",
+        "api_id": "GET /api/records/{id}",
+        "status": "ok",
+        "score": 2.6666666666666665,
+        "threshold": 1.0,
+        "anomalous": true,
+        "error": null,
+        "detail": {
+          "method": "fixed 3x historical bound, ratio floor 0.2; unvalidated",
+          "normalized_rule_scores": {
+            "request_count": 0.2777777777777778,
+            "requests_per_second": 0.27777777777777773,
+            "distinct_record_ids": 0.2222222222222222,
+            "median_gap_seconds": 0.2777777966101695,
+            "min_gap_seconds": 0.27777774011299433,
+            "auth_failure_ratio": 2.6666666666666665,
+            "not_found_ratio": 0.0,
+            "server_error_ratio": 0.0,
+            "response_body_bytes_mean": 0.3055555555555556,
+            "response_bytes_max": 0.3055555555555556,
+            "request_body_bytes_mean": 0.0,
+            "duration_ms_mean": 0.3333333333333333
+          }
+        },
+        "schema_version": "screening-result-v0",
+        "case_id": "denials",
+        "reference_id": "c0dcc78ecb14f181fa80c2a310b9b12f09416ba69b3732731c33868fe97669fd",
+        "feature_version": "screening-features/1",
+        "decision": "suspect",
+        "elapsed_seconds": 5.6599994422867894e-05,
+        "signals": {
+          "first_stage_selection": {
+            "matched": true,
+            "observed": {
+              "anomaly_score": 2.6666666666666665,
+              "request_count": 10,
+              "requests_per_second": 0.16666666666666666,
+              "distinct_record_ids": 2,
+              "median_gap_seconds": 5.9,
+              "min_gap_seconds": 5.9,
+              "auth_failure_ratio": 1.0,
+              "not_found_ratio": 0.0,
+              "server_error_ratio": 0.0,
+              "response_body_bytes_mean": 550,
+              "response_bytes_max": 550,
+              "request_body_bytes_mean": 0,
+              "duration_ms_mean": 10
+            },
+            "limits": {
+              "anomaly_score": 1.0
+            }
+          },
+          "reference_deviation_auth_failure_ratio": {
+            "matched": true,
+            "observed": {
+              "auth_failure_ratio": 1.0
+            },
+            "limits": {
+              "auth_failure_ratio": 0.125
+            }
+          }
+        },
+        "meaning": "first-stage review candidate, never an authorization verdict"
+      },
+      "ml": {
+        "analyzer": "window-standardized-distance",
+        "version": "0.1.0",
+        "api_id": "GET /api/records/{id}",
+        "status": "ok",
+        "score": 22.197551457379507,
+        "threshold": 2.277639306047827,
+        "anomalous": true,
+        "error": null,
+        "detail": {
+          "method": "maximum absolute learned standardized distance",
+          "library": "1.6.0",
+          "mean": [
+            9.875,
+            0.1645833333333333,
+            2.5,
+            6.10672346875,
+            6.1067231875,
+            0.02495265151515151,
+            0.0,
+            0.0,
+            533.75,
+            533.75,
+            0.0,
+            9.783617424242424
+          ],
+          "scale": [
+            1.4523687548277813,
+            0.024206145913796356,
+            0.5,
+            0.9038769256784642,
+            0.9038771259907387,
+            0.043925896527686484,
+            1.0,
+            1.0,
+            41.060169264142104,
+            41.060169264142104,
+            1.0,
+            0.12454391705424342
+          ],
+          "training_windows": 16,
+          "calibration_windows": 8,
+          "threshold_method": "max held-out normal calibration distance; provisional"
+        },
+        "schema_version": "screening-result-v0",
+        "case_id": "denials",
+        "reference_id": "c0dcc78ecb14f181fa80c2a310b9b12f09416ba69b3732731c33868fe97669fd",
+        "feature_version": "screening-features/1",
+        "decision": "suspect",
+        "elapsed_seconds": 0.0004413999995449558,
+        "signals": {
+          "first_stage_selection": {
+            "matched": true,
+            "observed": {
+              "anomaly_score": 22.197551457379507,
+              "request_count": 10,
+              "requests_per_second": 0.16666666666666666,
+              "distinct_record_ids": 2,
+              "median_gap_seconds": 5.9,
+              "min_gap_seconds": 5.9,
+              "auth_failure_ratio": 1.0,
+              "not_found_ratio": 0.0,
+              "server_error_ratio": 0.0,
+              "response_body_bytes_mean": 550,
+              "response_bytes_max": 550,
+              "request_body_bytes_mean": 0,
+              "duration_ms_mean": 10
+            },
+            "limits": {
+              "anomaly_score": 2.277639306047827
+            }
+          },
+          "reference_deviation_auth_failure_ratio": {
+            "matched": true,
+            "observed": {
+              "auth_failure_ratio": 1.0
+            },
+            "limits": {
+              "auth_failure_ratio": 0.125
+            }
+          }
+        },
+        "meaning": "first-stage review candidate, never an authorization verdict"
+      },
+      "iforest-control": {
+        "analyzer": "window-isolation-forest",
+        "version": "0.1.0",
+        "api_id": "GET /api/records/{id}",
+        "status": "ok",
+        "score": 0.5653250035241746,
+        "threshold": 0.626501166144814,
+        "anomalous": false,
+        "error": null,
+        "detail": {
+          "method": "IsolationForest",
+          "library": "1.6.0",
+          "random_state": 172,
+          "training_windows": 16,
+          "calibration_windows": 8,
+          "threshold_method": "max held-out normal calibration score; provisional"
+        },
+        "schema_version": "screening-result-v0",
+        "case_id": "denials",
+        "reference_id": "c0dcc78ecb14f181fa80c2a310b9b12f09416ba69b3732731c33868fe97669fd",
+        "feature_version": "screening-features/1",
+        "decision": "normal",
+        "elapsed_seconds": 0.006584100003237836,
+        "signals": {},
+        "meaning": "first-stage review candidate, never an authorization verdict"
+      },
+      "semif": {
+        "analyzer": "window-semif-provisional",
+        "version": "0.1.0",
+        "api_id": "GET /api/records/{id}",
+        "status": "ok",
+        "score": 0.9999004528905943,
+        "threshold": 0.05,
+        "anomalous": true,
+        "error": null,
+        "detail": {
+          "method": "SemIf local conditional option scores, not official Jev",
+          "decision": "suspect",
+          "probabilities": {
+            "normal": 9.954710940570006e-05,
+            "suspect": 0.9998459417695803,
+            "insufficient": 5.451112101406447e-05
+          },
+          "prompt_sha256": "884163b61455675d31119057c74bd5c0b79c22690d012b9c3547b156aaf1eeda",
+          "input_tokens": 670,
+          "model": {
+            "backend": "llamacpp-high-level-last-logits",
+            "device_requested": "cuda",
+            "n_gpu_layers_requested": -1,
+            "gpu_offload_supported": true,
+            "threads": 6,
+            "context_tokens": 2048,
+            "gguf": {
+              "file": "Qwen3-4B-Q4_K_M.gguf",
+              "bytes": 2497280256,
+              "sha256": "7485fe6f11af29433bc51cab58009521f205840f5b4ae3a32fa7f92e8534fdf5"
+            },
+            "tokenizer_revision": "1cfa9a7208912126459214e8b04321603b3df60c",
+            "llama_cpp_python_version": "0.3.35",
+            "transformers_version": "5.17.0"
+          },
+          "threshold_status": "unvalidated 0.05 placeholder"
+        },
+        "schema_version": "screening-result-v0",
+        "case_id": "denials",
+        "reference_id": "c0dcc78ecb14f181fa80c2a310b9b12f09416ba69b3732731c33868fe97669fd",
+        "feature_version": "screening-features/1",
+        "decision": "suspect",
+        "elapsed_seconds": 0.3944545999984257,
+        "signals": {
+          "first_stage_selection": {
+            "matched": true,
+            "observed": {
+              "anomaly_score": 0.9999004528905943,
+              "request_count": 10,
+              "requests_per_second": 0.16666666666666666,
+              "distinct_record_ids": 2,
+              "median_gap_seconds": 5.9,
+              "min_gap_seconds": 5.9,
+              "auth_failure_ratio": 1.0,
+              "not_found_ratio": 0.0,
+              "server_error_ratio": 0.0,
+              "response_body_bytes_mean": 550,
+              "response_bytes_max": 550,
+              "request_body_bytes_mean": 0,
+              "duration_ms_mean": 10
+            },
+            "limits": {
+              "anomaly_score": 0.05
+            }
+          },
+          "reference_deviation_auth_failure_ratio": {
+            "matched": true,
+            "observed": {
+              "auth_failure_ratio": 1.0
+            },
+            "limits": {
+              "auth_failure_ratio": 0.125
+            }
+          }
+        },
+        "meaning": "first-stage review candidate, never an authorization verdict"
+      },
+      "semif-guarded": {
+        "analyzer": "window-semif-with-numeric-guard",
+        "version": "0.1.0",
+        "api_id": "GET /api/records/{id}",
+        "status": "ok",
+        "score": 19.998009057811885,
+        "threshold": 1.0,
+        "anomalous": true,
+        "error": null,
+        "detail": {
+          "method": "SemIf conditional scores plus explicit numerical guard",
+          "score_meaning": "max(model score/0.05, numerical score/1); not probability",
+          "model_result": {
+            "analyzer": "window-semif-provisional",
+            "version": "0.1.0",
+            "api_id": "GET /api/records/{id}",
+            "status": "ok",
+            "score": 0.9999004528905943,
+            "threshold": 0.05,
+            "anomalous": true,
+            "error": null,
+            "detail": {
+              "method": "SemIf local conditional option scores, not official Jev",
+              "decision": "suspect",
+              "probabilities": {
+                "normal": 9.954710940570006e-05,
+                "suspect": 0.9998459417695803,
+                "insufficient": 5.451112101406447e-05
+              },
+              "prompt_sha256": "884163b61455675d31119057c74bd5c0b79c22690d012b9c3547b156aaf1eeda",
+              "input_tokens": 670,
+              "model": {
+                "backend": "llamacpp-high-level-last-logits",
+                "device_requested": "cuda",
+                "n_gpu_layers_requested": -1,
+                "gpu_offload_supported": true,
+                "threads": 6,
+                "context_tokens": 2048,
+                "gguf": {
+                  "file": "Qwen3-4B-Q4_K_M.gguf",
+                  "bytes": 2497280256,
+                  "sha256": "7485fe6f11af29433bc51cab58009521f205840f5b4ae3a32fa7f92e8534fdf5"
+                },
+                "tokenizer_revision": "1cfa9a7208912126459214e8b04321603b3df60c",
+                "llama_cpp_python_version": "0.3.35",
+                "transformers_version": "5.17.0"
+              },
+              "threshold_status": "unvalidated 0.05 placeholder"
+            },
+            "schema_version": "screening-result-v0",
+            "case_id": "denials",
+            "reference_id": "c0dcc78ecb14f181fa80c2a310b9b12f09416ba69b3732731c33868fe97669fd",
+            "feature_version": "screening-features/1",
+            "decision": "suspect",
+            "elapsed_seconds": 0.00021410000044852495,
+            "signals": {
+              "first_stage_selection": {
+                "matched": true,
+                "observed": {
+                  "anomaly_score": 0.9999004528905943,
+                  "request_count": 10,
+                  "requests_per_second": 0.16666666666666666,
+                  "distinct_record_ids": 2,
+                  "median_gap_seconds": 5.9,
+                  "min_gap_seconds": 5.9,
+                  "auth_failure_ratio": 1.0,
+                  "not_found_ratio": 0.0,
+                  "server_error_ratio": 0.0,
+                  "response_body_bytes_mean": 550,
+                  "response_bytes_max": 550,
+                  "request_body_bytes_mean": 0,
+                  "duration_ms_mean": 10
+                },
+                "limits": {
+                  "anomaly_score": 0.05
+                }
+              },
+              "reference_deviation_auth_failure_ratio": {
+                "matched": true,
+                "observed": {
+                  "auth_failure_ratio": 1.0
+                },
+                "limits": {
+                  "auth_failure_ratio": 0.125
+                }
+              }
+            },
+            "meaning": "first-stage review candidate, never an authorization verdict"
+          },
+          "numeric_guard_result": {
+            "analyzer": "window-rules-provisional",
+            "version": "0.1.0",
+            "api_id": "GET /api/records/{id}",
+            "status": "ok",
+            "score": 2.6666666666666665,
+            "threshold": 1.0,
+            "anomalous": true,
+            "error": null,
+            "detail": {
+              "method": "fixed 3x historical bound, ratio floor 0.2; unvalidated",
+              "normalized_rule_scores": {
+                "request_count": 0.2777777777777778,
+                "requests_per_second": 0.27777777777777773,
+                "distinct_record_ids": 0.2222222222222222,
+                "median_gap_seconds": 0.2777777966101695,
+                "min_gap_seconds": 0.27777774011299433,
+                "auth_failure_ratio": 2.6666666666666665,
+                "not_found_ratio": 0.0,
+                "server_error_ratio": 0.0,
+                "response_body_bytes_mean": 0.3055555555555556,
+                "response_bytes_max": 0.3055555555555556,
+                "request_body_bytes_mean": 0.0,
+                "duration_ms_mean": 0.3333333333333333
+              }
+            },
+            "schema_version": "screening-result-v0",
+            "case_id": "denials",
+            "reference_id": "c0dcc78ecb14f181fa80c2a310b9b12f09416ba69b3732731c33868fe97669fd",
+            "feature_version": "screening-features/1",
+            "decision": "suspect",
+            "elapsed_seconds": 6.880000000819564e-05,
+            "signals": {
+              "first_stage_selection": {
+                "matched": true,
+                "observed": {
+                  "anomaly_score": 2.6666666666666665,
+                  "request_count": 10,
+                  "requests_per_second": 0.16666666666666666,
+                  "distinct_record_ids": 2,
+                  "median_gap_seconds": 5.9,
+                  "min_gap_seconds": 5.9,
+                  "auth_failure_ratio": 1.0,
+                  "not_found_ratio": 0.0,
+                  "server_error_ratio": 0.0,
+                  "response_body_bytes_mean": 550,
+                  "response_bytes_max": 550,
+                  "request_body_bytes_mean": 0,
+                  "duration_ms_mean": 10
+                },
+                "limits": {
+                  "anomaly_score": 1.0
+                }
+              },
+              "reference_deviation_auth_failure_ratio": {
+                "matched": true,
+                "observed": {
+                  "auth_failure_ratio": 1.0
+                },
+                "limits": {
+                  "auth_failure_ratio": 0.125
+                }
+              }
+            },
+            "meaning": "first-stage review candidate, never an authorization verdict"
+          },
+          "numeric_guard_triggered": true,
+          "model_failed": false,
+          "decision": "suspect"
+        },
+        "schema_version": "screening-result-v0",
+        "case_id": "denials",
+        "reference_id": "c0dcc78ecb14f181fa80c2a310b9b12f09416ba69b3732731c33868fe97669fd",
+        "feature_version": "screening-features/1",
+        "decision": "suspect",
+        "elapsed_seconds": 0.0004175999929429963,
+        "signals": {
+          "first_stage_selection": {
+            "matched": true,
+            "observed": {
+              "anomaly_score": 19.998009057811885,
+              "request_count": 10,
+              "requests_per_second": 0.16666666666666666,
+              "distinct_record_ids": 2,
+              "median_gap_seconds": 5.9,
+              "min_gap_seconds": 5.9,
+              "auth_failure_ratio": 1.0,
+              "not_found_ratio": 0.0,
+              "server_error_ratio": 0.0,
+              "response_body_bytes_mean": 550,
+              "response_bytes_max": 550,
+              "request_body_bytes_mean": 0,
+              "duration_ms_mean": 10
+            },
+            "limits": {
+              "anomaly_score": 1.0
+            }
+          },
+          "reference_deviation_auth_failure_ratio": {
+            "matched": true,
+            "observed": {
+              "auth_failure_ratio": 1.0
+            },
+            "limits": {
+              "auth_failure_ratio": 0.125
+            }
+          }
+        },
+        "meaning": "first-stage review candidate, never an authorization verdict"
+      }
+    },
+    "scope": "provisional same-input comparison; no final BOLA verdict",
+    "authored_expectation": "suspect"
+  },
+  {
+    "case_id": "missing-response",
+    "selected": "semif-guarded",
+    "first_stage": {
+      "analyzer": "window-semif-with-numeric-guard",
+      "version": "0.1.0",
+      "api_id": "GET /api/records/{id}",
+      "status": "unavailable",
+      "score": null,
+      "threshold": null,
+      "anomalous": null,
+      "error": "required observation features are missing",
+      "detail": {},
+      "schema_version": "screening-result-v0",
+      "case_id": "missing-response",
+      "reference_id": "c0dcc78ecb14f181fa80c2a310b9b12f09416ba69b3732731c33868fe97669fd",
+      "feature_version": "screening-features/1",
+      "decision": "insufficient",
+      "elapsed_seconds": 2.6500012609176338e-05,
+      "signals": {},
+      "meaning": "first-stage review candidate, never an authorization verdict"
+    },
+    "comparison": {
+      "rules": {
+        "analyzer": "window-rules-provisional",
+        "version": "0.1.0",
+        "api_id": "GET /api/records/{id}",
+        "status": "unavailable",
+        "score": null,
+        "threshold": null,
+        "anomalous": null,
+        "error": "required observation features are missing",
+        "detail": {},
+        "schema_version": "screening-result-v0",
+        "case_id": "missing-response",
+        "reference_id": "c0dcc78ecb14f181fa80c2a310b9b12f09416ba69b3732731c33868fe97669fd",
+        "feature_version": "screening-features/1",
+        "decision": "insufficient",
+        "elapsed_seconds": 3.9700011257082224e-05,
+        "signals": {},
+        "meaning": "first-stage review candidate, never an authorization verdict"
+      },
+      "ml": {
+        "analyzer": "window-standardized-distance",
+        "version": "0.1.0",
+        "api_id": "GET /api/records/{id}",
+        "status": "unavailable",
+        "score": null,
+        "threshold": null,
+        "anomalous": null,
+        "error": "required observation features are missing",
+        "detail": {},
+        "schema_version": "screening-result-v0",
+        "case_id": "missing-response",
+        "reference_id": "c0dcc78ecb14f181fa80c2a310b9b12f09416ba69b3732731c33868fe97669fd",
+        "feature_version": "screening-features/1",
+        "decision": "insufficient",
+        "elapsed_seconds": 2.8399997972883284e-05,
+        "signals": {},
+        "meaning": "first-stage review candidate, never an authorization verdict"
+      },
+      "iforest-control": {
+        "analyzer": "window-isolation-forest",
+        "version": "0.1.0",
+        "api_id": "GET /api/records/{id}",
+        "status": "unavailable",
+        "score": null,
+        "threshold": null,
+        "anomalous": null,
+        "error": "required observation features are missing",
+        "detail": {},
+        "schema_version": "screening-result-v0",
+        "case_id": "missing-response",
+        "reference_id": "c0dcc78ecb14f181fa80c2a310b9b12f09416ba69b3732731c33868fe97669fd",
+        "feature_version": "screening-features/1",
+        "decision": "insufficient",
+        "elapsed_seconds": 2.5900008040480316e-05,
+        "signals": {},
+        "meaning": "first-stage review candidate, never an authorization verdict"
+      },
+      "semif": {
+        "analyzer": "window-semif-provisional",
+        "version": "0.1.0",
+        "api_id": "GET /api/records/{id}",
+        "status": "unavailable",
+        "score": null,
+        "threshold": null,
+        "anomalous": null,
+        "error": "required observation features are missing",
+        "detail": {},
+        "schema_version": "screening-result-v0",
+        "case_id": "missing-response",
+        "reference_id": "c0dcc78ecb14f181fa80c2a310b9b12f09416ba69b3732731c33868fe97669fd",
+        "feature_version": "screening-features/1",
+        "decision": "insufficient",
+        "elapsed_seconds": 2.7399990358389914e-05,
+        "signals": {},
+        "meaning": "first-stage review candidate, never an authorization verdict"
+      },
+      "semif-guarded": {
+        "analyzer": "window-semif-with-numeric-guard",
+        "version": "0.1.0",
+        "api_id": "GET /api/records/{id}",
+        "status": "unavailable",
+        "score": null,
+        "threshold": null,
+        "anomalous": null,
+        "error": "required observation features are missing",
+        "detail": {},
+        "schema_version": "screening-result-v0",
+        "case_id": "missing-response",
+        "reference_id": "c0dcc78ecb14f181fa80c2a310b9b12f09416ba69b3732731c33868fe97669fd",
+        "feature_version": "screening-features/1",
+        "decision": "insufficient",
+        "elapsed_seconds": 2.6500012609176338e-05,
+        "signals": {},
+        "meaning": "first-stage review candidate, never an authorization verdict"
+      }
+    },
+    "scope": "provisional same-input comparison; no final BOLA verdict",
+    "authored_expectation": "insufficient"
+  },
+  {
+    "case_id": "empty-window",
+    "selected": "semif-guarded",
+    "first_stage": {
+      "analyzer": "window-semif-with-numeric-guard",
+      "version": "0.1.0",
+      "api_id": "GET /api/records/{id}",
+      "status": "unavailable",
+      "score": null,
+      "threshold": null,
+      "anomalous": null,
+      "error": "required observation features are missing",
+      "detail": {},
+      "schema_version": "screening-result-v0",
+      "case_id": "empty-window",
+      "reference_id": "c0dcc78ecb14f181fa80c2a310b9b12f09416ba69b3732731c33868fe97669fd",
+      "feature_version": "screening-features/1",
+      "decision": "insufficient",
+      "elapsed_seconds": 2.4500011932104826e-05,
+      "signals": {},
+      "meaning": "first-stage review candidate, never an authorization verdict"
+    },
+    "comparison": {
+      "rules": {
+        "analyzer": "window-rules-provisional",
+        "version": "0.1.0",
+        "api_id": "GET /api/records/{id}",
+        "status": "unavailable",
+        "score": null,
+        "threshold": null,
+        "anomalous": null,
+        "error": "required observation features are missing",
+        "detail": {},
+        "schema_version": "screening-result-v0",
+        "case_id": "empty-window",
+        "reference_id": "c0dcc78ecb14f181fa80c2a310b9b12f09416ba69b3732731c33868fe97669fd",
+        "feature_version": "screening-features/1",
+        "decision": "insufficient",
+        "elapsed_seconds": 3.0199997127056122e-05,
+        "signals": {},
+        "meaning": "first-stage review candidate, never an authorization verdict"
+      },
+      "ml": {
+        "analyzer": "window-standardized-distance",
+        "version": "0.1.0",
+        "api_id": "GET /api/records/{id}",
+        "status": "unavailable",
+        "score": null,
+        "threshold": null,
+        "anomalous": null,
+        "error": "required observation features are missing",
+        "detail": {},
+        "schema_version": "screening-result-v0",
+        "case_id": "empty-window",
+        "reference_id": "c0dcc78ecb14f181fa80c2a310b9b12f09416ba69b3732731c33868fe97669fd",
+        "feature_version": "screening-features/1",
+        "decision": "insufficient",
+        "elapsed_seconds": 2.6699999580159783e-05,
+        "signals": {},
+        "meaning": "first-stage review candidate, never an authorization verdict"
+      },
+      "iforest-control": {
+        "analyzer": "window-isolation-forest",
+        "version": "0.1.0",
+        "api_id": "GET /api/records/{id}",
+        "status": "unavailable",
+        "score": null,
+        "threshold": null,
+        "anomalous": null,
+        "error": "required observation features are missing",
+        "detail": {},
+        "schema_version": "screening-result-v0",
+        "case_id": "empty-window",
+        "reference_id": "c0dcc78ecb14f181fa80c2a310b9b12f09416ba69b3732731c33868fe97669fd",
+        "feature_version": "screening-features/1",
+        "decision": "insufficient",
+        "elapsed_seconds": 2.61999957729131e-05,
+        "signals": {},
+        "meaning": "first-stage review candidate, never an authorization verdict"
+      },
+      "semif": {
+        "analyzer": "window-semif-provisional",
+        "version": "0.1.0",
+        "api_id": "GET /api/records/{id}",
+        "status": "unavailable",
+        "score": null,
+        "threshold": null,
+        "anomalous": null,
+        "error": "required observation features are missing",
+        "detail": {},
+        "schema_version": "screening-result-v0",
+        "case_id": "empty-window",
+        "reference_id": "c0dcc78ecb14f181fa80c2a310b9b12f09416ba69b3732731c33868fe97669fd",
+        "feature_version": "screening-features/1",
+        "decision": "insufficient",
+        "elapsed_seconds": 2.5599991204217076e-05,
+        "signals": {},
+        "meaning": "first-stage review candidate, never an authorization verdict"
+      },
+      "semif-guarded": {
+        "analyzer": "window-semif-with-numeric-guard",
+        "version": "0.1.0",
+        "api_id": "GET /api/records/{id}",
+        "status": "unavailable",
+        "score": null,
+        "threshold": null,
+        "anomalous": null,
+        "error": "required observation features are missing",
+        "detail": {},
+        "schema_version": "screening-result-v0",
+        "case_id": "empty-window",
+        "reference_id": "c0dcc78ecb14f181fa80c2a310b9b12f09416ba69b3732731c33868fe97669fd",
+        "feature_version": "screening-features/1",
+        "decision": "insufficient",
+        "elapsed_seconds": 2.4500011932104826e-05,
+        "signals": {},
+        "meaning": "first-stage review candidate, never an authorization verdict"
+      }
+    },
+    "scope": "provisional same-input comparison; no final BOLA verdict",
+    "authored_expectation": "insufficient"
+  }
+]

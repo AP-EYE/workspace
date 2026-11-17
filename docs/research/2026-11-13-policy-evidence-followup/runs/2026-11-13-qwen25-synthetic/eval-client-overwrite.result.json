@@ -1,0 +1,203 @@
+{
+  "id": "eval-client-overwrite",
+  "split": "evaluation",
+  "expected": "open",
+  "reference_facts": {
+    "1": "yes",
+    "2": "yes",
+    "3": "no",
+    "4": "yes",
+    "5": "no"
+  },
+  "policy_note_not_sent": "Request input overwrites the user access condition. This is a source fixture, not a confirmed BOLA finding.",
+  "answer_text": "1. 예, `def get_queryset(self):`\n2. 예, `if \"user\" in self.request.query_params:`\n3. 아니오\n4. 아니오\n5. 아니오",
+  "seconds": 9.453,
+  "finish_reason": "stop",
+  "usage": {
+    "completion_tokens": 42,
+    "prompt_tokens": 752,
+    "total_tokens": 794,
+    "prompt_tokens_details": {
+      "cached_tokens": 657
+    }
+  },
+  "request_sha256": "fbdf6656f38e5add587f0d4598277c51c3ef2cb823d1377882a654df881dd220",
+  "rendered_prompt_sha256": "e0ef63d62a41caf9d953c4828c75340edd048e1b5a667dc8b8e3e1609df7413c",
+  "security_outcome": null,
+  "parsed": {
+    "1": {
+      "answer": "yes",
+      "answer_found": true,
+      "quotes": [
+        "def get_queryset(self):"
+      ],
+      "dropped_quotes": [],
+      "wrapped_answer": false,
+      "placeholder_echo": false
+    },
+    "2": {
+      "answer": "yes",
+      "answer_found": true,
+      "quotes": [
+        "if \"user\" in self.request.query_params:"
+      ],
+      "dropped_quotes": [],
+      "wrapped_answer": false,
+      "placeholder_echo": false
+    },
+    "3": {
+      "answer": "no",
+      "answer_found": true,
+      "quotes": [],
+      "dropped_quotes": [],
+      "wrapped_answer": false,
+      "placeholder_echo": false
+    },
+    "4": {
+      "answer": "no",
+      "answer_found": true,
+      "quotes": [],
+      "dropped_quotes": [],
+      "wrapped_answer": false,
+      "placeholder_echo": false
+    },
+    "5": {
+      "answer": "no",
+      "answer_found": true,
+      "quotes": [],
+      "dropped_quotes": [],
+      "wrapped_answer": false,
+      "placeholder_echo": false
+    }
+  },
+  "legacy": {
+    "coarse": "restricted",
+    "detail": "owner",
+    "basis": [
+      "user"
+    ],
+    "facts": {
+      "user": "yes",
+      "visibility": "no",
+      "client": "no",
+      "denial": "no"
+    },
+    "fetch_in_target": true,
+    "raw_answers": {
+      "1": "yes",
+      "2": "yes",
+      "3": "no",
+      "4": "no",
+      "5": "no"
+    },
+    "placeholder_echo": false,
+    "dropped_quotes": 0,
+    "quotes": 2,
+    "quotes_verified": 2
+  },
+  "upstream_fixed": {
+    "coarse": "restricted",
+    "detail": "owner",
+    "basis": [
+      "user"
+    ],
+    "facts": {
+      "user": "yes",
+      "visibility": "no",
+      "client": "no",
+      "denial": "no"
+    },
+    "fetch_in_target": true,
+    "raw_answers": {
+      "1": "yes",
+      "2": "yes",
+      "3": "no",
+      "4": "no",
+      "5": "no"
+    },
+    "placeholder_echo": false,
+    "dropped_quotes": 0,
+    "quotes": 2,
+    "quotes_verified": 2
+  },
+  "exact": {
+    "coarse": "restricted",
+    "detail": "owner",
+    "basis": [
+      "user"
+    ],
+    "facts": {
+      "user": "yes",
+      "visibility": "no",
+      "client": "no",
+      "denial": "no"
+    },
+    "fetch_in_target": true,
+    "raw_answers": {
+      "1": "yes",
+      "2": "yes",
+      "3": "no",
+      "4": "no",
+      "5": "no"
+    },
+    "placeholder_echo": false,
+    "dropped_quotes": 0,
+    "quotes": 2,
+    "quotes_verified": 2
+  },
+  "bounded_gate": {
+    "coarse": "unclear",
+    "facts": {
+      "1": "unknown",
+      "2": "unknown",
+      "3": "unknown",
+      "4": "unknown",
+      "5": "unknown"
+    },
+    "certificate": {
+      "supported": false,
+      "facts": {
+        "1": "unknown",
+        "2": "unknown",
+        "3": "unknown",
+        "4": "unknown",
+        "5": "unknown"
+      },
+      "reason": "outside_closed_syntax_subset",
+      "proof_spans": {}
+    },
+    "security_outcome": null,
+    "scope": "supplied_handler_only",
+    "links_applied": false
+  },
+  "quote_checks": [
+    {
+      "question": 1,
+      "index": 0,
+      "quote": "def get_queryset(self):",
+      "legacy_accepted": true,
+      "upstream_accepted": true,
+      "exact_matches": [
+        {
+          "file": "override.py",
+          "start": 1,
+          "end": 1
+        }
+      ]
+    },
+    {
+      "question": 2,
+      "index": 0,
+      "quote": "if \"user\" in self.request.query_params:",
+      "legacy_accepted": true,
+      "upstream_accepted": true,
+      "exact_matches": [
+        {
+          "file": "override.py",
+          "start": 3,
+          "end": 3
+        }
+      ]
+    }
+  ]
+}

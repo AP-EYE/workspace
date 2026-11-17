@@ -1,0 +1,9 @@
+{
+  "observed_at": "2026-11-13T04:36:50.721424+00:00",
+  "stage": "startup_before_any_generation",
+  "model_calls": 0,
+  "memory_limit_bytes": 8589934592,
+  "server_started": false,
+  "log": "warn: LLAMA_ARG_HOST environment variable is set, but will be overwritten by command line argument --host\nwarn: LLAMA_ARG_PORT environment variable is set, but will be overwritten by command line argument --port\nwarning: no usable GPU found, --gpu-layers option will be ignored\nwarning: one possible reason is that llama.cpp was compiled without GPU support\nwarning: consult docs/build.md for compilation instructions\n0.00.076.524 I srv  llama_server: initializing ...\n0.00.076.591 I cmn  common_param: common_params_print_info: verbosity = 3 (adjust with the `-lv N` CLI arg)\n0.00.081.973 W srv  server_setup: security: no API key is set and CORS allows all origins (see https://github.com/ggml-org/llama.cpp/pull/25655)\n0.00.085.934 I srv    load_model: loading model '/models/qwen2.5-coder-7b.gguf'\n0.00.573.396 W load: control-looking token: 128247 '</s>' was not control-type; this is probably a bug in the model. its type will be overridden\n",
+  "memory_events": "low 0\nhigh 0\nmax 334\noom 1\noom_kill 1\noom_group_kill 0\n"
+}

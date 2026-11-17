@@ -1,0 +1,26 @@
+{
+  "python": "3.13.5",
+  "cases": 7,
+  "methods": 4,
+  "feature_count": 8,
+  "same_reference_all_methods": true,
+  "chronological_reference_before_evaluation": true,
+  "no_authored_expectation_in_frames": true,
+  "source_hashes_match": true,
+  "actual_second_stage_generate_calls": 1,
+  "actual_second_stage_status": "ok",
+  "normal_second_stage_calls": 0,
+  "missing_inputs_unavailable_not_normal": true,
+  "packages": {
+    "scikit-learn": "1.6.0",
+    "scipy": "1.18.1",
+    "numpy": "2.2.6",
+    "llama-cpp-python": "0.3.35",
+    "transformers": "5.17.0",
+    "psycopg": "3.3.9"
+  },
+  "local_backend_sha256": "05dafe4628d11d0453bd0dd072c91cc3a94fd7d91dabe10d5c50ef4c48cbf466",
+  "regression_tests": 104,
+  "regression_exit_code": 0,
+  "real_model_cli_exit_code": 0
+}

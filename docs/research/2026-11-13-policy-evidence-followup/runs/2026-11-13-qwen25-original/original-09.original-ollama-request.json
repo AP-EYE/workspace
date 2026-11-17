@@ -1,0 +1,20 @@
+{
+  "model": "qwen2.5-coder:7b",
+  "stream": false,
+  "messages": [
+    {
+      "role": "system",
+      "content": "너는 코드에서 사실만 찾아 적는 보조자다. 판단이나 추측은 하지 않고, 코드에 없는 이름을 지어내지 않는다. '[대상 경로]' 코드에 대해 다섯 가지를 번호대로 답한다. 각 줄은 반드시 번호와 마침표 다음에 예, 아니오, 모름 중 한 단어로 시작하고, 그 뒤에 근거 코드를 백틱(`)으로 감싸 한 줄씩 그대로 인용한다. 인용은 줄마다 최대 두 개다. '[참고]' 코드는 대상 경로가 그 함수를 직접 부를 때만 근거로 쓴다. 로그인 사용자 값은 서버가 세션이나 토큰에서 꺼낸 지금 요청한 사용자다. 클라이언트가 보낸 값이 아니다.\n1. [대상 경로] 안에서 객체를 실제로 조회하거나 돌려주는 줄은? 함수 정의 줄(def, func)이 아니라 [대상 경로] 안의 그 줄을 인용한다.\n2. 1의 줄(또는 그 줄이 직접 부르는 [참고]의 함수)에 지금 요청한 로그인 사용자와 객체 필드를 비교하는 조건이 있는가? 그 코드에 비교가 보이지 않으면 '아니오'다.\n3. 1의 줄(또는 그 줄이 직접 부르는 [참고]의 함수)에서 객체의 공개·공유 여부 같은 필드 값에 따라 결과가 달라지는가?\n4. 2나 3의 조건에 쓰이는 값을 클라이언트가 보낸 값으로 정하거나 덮어쓰는가? 클라이언트 값은 요청의 경로·쿼리·본문 값뿐이고 로그인 사용자 값, 서버 설정, 내부 플래그는 아니다. 객체 ID로 객체를 고르는 것은 해당하지 않는다.\n5. [대상 경로] 안에 권한 때문에 객체를 돌려주지 않는 코드가 있는가? 403·404 같은 접근 거부 상태나 빈 결과를 돌려주면 '예'다. 서버 오류, 입력 형식 오류, 정상 반환은 해당하지 않는다.\n질문을 다시 쓰지 말고 다섯 줄만 쓴다. 각 줄은 번호와 마침표, 예·아니오·모름 중 한 단어, 근거가 있으면 백틱으로 감싼 실제 코드 한 줄을 차례로 쓴다. 설명과 코드 블록은 쓰지 않는다."
+    },
+    {
+      "role": "user",
+      "content": "[대상 경로]\n### server/memo.go:355-390 (GET /memo/:memoId)\n355: \tg.GET(\"/memo/:memoId\", func(c echo.Context) error {\n356: \t\tctx := c.Request().Context()\n357: \t\tmemoID, err := strconv.Atoi(c.Param(\"memoId\"))\n358: \t\tif err != nil {\n359: \t\t\treturn echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf(\"ID is not a number: %s\", c.Param(\"memoId\"))).SetInternal(err)\n360: \t\t}\n361: \n362: \t\tmemoFind := &api.MemoFind{\n363: \t\t\tID: &memoID,\n364: \t\t}\n365: \t\tmemo, err := s.Store.FindMemo(ctx, memoFind)\n366: \t\tif err != nil {\n367: \t\t\tif common.ErrorCode(err) == common.NotFound {\n368: \t\t\t\treturn echo.NewHTTPError(http.StatusNotFound, fmt.Sprintf(\"Memo ID not found: %d\", memoID)).SetInternal(err)\n369: \t\t\t}\n370: \n371: \t\t\treturn echo.NewHTTPError(http.StatusInternalServerError, fmt.Sprintf(\"Failed to find memo by ID: %v\", memoID)).SetInternal(err)\n372: \t\t}\n373: \n374: \t\tuserID, ok := c.Get(getUserIDContextKey()).(int)\n375: \t\tif memo.Visibility == api.Private {\n376: \t\t\tif !ok || memo.CreatorID != userID {\n377: \t\t\t\treturn echo.NewHTTPError(http.StatusForbidden, \"this memo is private only\")\n378: \t\t\t}\n379: \t\t} else if memo.Visibility == api.Protected {\n380: \t\t\tif !ok {\n381: \t\t\t\treturn echo.NewHTTPError(http.StatusForbidden, \"this memo is protected, missing user in session\")\n382: \t\t\t}\n383: \t\t}\n384: \n385: \t\tc.Response().Header().Set(echo.HeaderContentType, echo.MIMEApplicationJSONCharsetUTF8)\n386: \t\tif err := json.NewEncoder(c.Response().Writer).Encode(composeResponse(memo)); err != nil {\n387: \t\t\treturn echo.NewHTTPError(http.StatusInternalServerError, \"Failed to encode memo response\").SetInternal(err)\n388: \t\t}\n389: \t\treturn nil\n390: \t})\n\n[참고]\n(없음)\n\n[대상 경로]에 대해 1~5번을 답해줘."
+    }
+  ],
+  "options": {
+    "temperature": 0,
+    "seed": 150,
+    "num_ctx": 16384,
+    "num_predict": 350
+  }
+}

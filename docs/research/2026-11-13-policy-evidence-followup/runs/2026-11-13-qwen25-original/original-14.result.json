@@ -1,0 +1,259 @@
+{
+  "id": "original-14",
+  "split": "holdout",
+  "expected": "open",
+  "reference_facts": {
+    "1": "yes",
+    "2": "no",
+    "3": "no",
+    "4": "no",
+    "5": "no"
+  },
+  "policy_note_not_sent": "518의 objects.all(). 515~516은 문서 생성용이며 거부가 아니다.",
+  "answer_text": "1. 예, `return MaxRepetitionsConfig.objects.all()` (`wger/manager/api/views.py:518`)\n2. 아니오\n3. 아니오\n4. 아니오\n5. 아니오",
+  "seconds": 17.359,
+  "finish_reason": "stop",
+  "usage": {
+    "completion_tokens": 47,
+    "prompt_tokens": 870,
+    "total_tokens": 917,
+    "prompt_tokens_details": {
+      "cached_tokens": 618
+    }
+  },
+  "request_sha256": "8341c06e79739420c2453b63f223a59437d49d1d231caf9763436c20674ed085",
+  "rendered_prompt_sha256": "21268d84406c0dce834ad9000c815f34f2893d811da52b68f9bcfeed02e0e6d5",
+  "security_outcome": null,
+  "parsed": {
+    "1": {
+      "answer": "yes",
+      "answer_found": true,
+      "quotes": [
+        "return MaxRepetitionsConfig.objects.all()",
+        "wger/manager/api/views.py:518"
+      ],
+      "dropped_quotes": [],
+      "wrapped_answer": false,
+      "placeholder_echo": false
+    },
+    "2": {
+      "answer": "no",
+      "answer_found": true,
+      "quotes": [],
+      "dropped_quotes": [],
+      "wrapped_answer": false,
+      "placeholder_echo": false
+    },
+    "3": {
+      "answer": "no",
+      "answer_found": true,
+      "quotes": [],
+      "dropped_quotes": [],
+      "wrapped_answer": false,
+      "placeholder_echo": false
+    },
+    "4": {
+      "answer": "no",
+      "answer_found": true,
+      "quotes": [],
+      "dropped_quotes": [],
+      "wrapped_answer": false,
+      "placeholder_echo": false
+    },
+    "5": {
+      "answer": "no",
+      "answer_found": true,
+      "quotes": [],
+      "dropped_quotes": [],
+      "wrapped_answer": false,
+      "placeholder_echo": false
+    }
+  },
+  "legacy": {
+    "coarse": "open",
+    "detail": "가져오는 줄에 사용자·공개 범위 조건과 거부 검사가 없음",
+    "basis": [
+      "fetch",
+      "user=no",
+      "denial=no"
+    ],
+    "facts": {
+      "user": "no",
+      "visibility": "no",
+      "client": "no",
+      "denial": "no"
+    },
+    "fetch_in_target": true,
+    "raw_answers": {
+      "1": "yes",
+      "2": "no",
+      "3": "no",
+      "4": "no",
+      "5": "no"
+    },
+    "placeholder_echo": false,
+    "dropped_quotes": 0,
+    "quotes": 2,
+    "quotes_verified": 1
+  },
+  "upstream_fixed": {
+    "coarse": "open",
+    "detail": "가져오는 줄에 사용자·공개 범위 조건과 거부 검사가 없음",
+    "basis": [
+      "fetch",
+      "user=no",
+      "denial=no"
+    ],
+    "facts": {
+      "user": "no",
+      "visibility": "no",
+      "client": "no",
+      "denial": "no"
+    },
+    "fetch_in_target": true,
+    "raw_answers": {
+      "1": "yes",
+      "2": "no",
+      "3": "no",
+      "4": "no",
+      "5": "no"
+    },
+    "placeholder_echo": false,
+    "dropped_quotes": 0,
+    "quotes": 2,
+    "quotes_verified": 1
+  },
+  "exact": {
+    "coarse": "open",
+    "detail": "가져오는 줄에 사용자·공개 범위 조건과 거부 검사가 없음",
+    "basis": [
+      "fetch",
+      "user=no",
+      "denial=no"
+    ],
+    "facts": {
+      "user": "no",
+      "visibility": "no",
+      "client": "no",
+      "denial": "no"
+    },
+    "fetch_in_target": true,
+    "raw_answers": {
+      "1": "yes",
+      "2": "no",
+      "3": "no",
+      "4": "no",
+      "5": "no"
+    },
+    "placeholder_echo": false,
+    "dropped_quotes": 0,
+    "quotes": 2,
+    "quotes_verified": 1
+  },
+  "bounded_gate": {
+    "coarse": "open",
+    "facts": {
+      "1": "yes",
+      "2": "no",
+      "3": "no",
+      "4": "no",
+      "5": "no"
+    },
+    "certificate": {
+      "supported": true,
+      "facts": {
+        "1": "yes",
+        "2": "no",
+        "3": "no",
+        "4": "no",
+        "5": "no"
+      },
+      "reason": "closed_queryset_syntax",
+      "proof_spans": {
+        "1": [
+          {
+            "file": "wger/manager/api/views.py",
+            "start": 518,
+            "end": 518
+          }
+        ]
+      }
+    },
+    "security_outcome": null,
+    "scope": "supplied_handler_only",
+    "links_applied": false
+  },
+  "quote_checks": [
+    {
+      "question": 1,
+      "index": 0,
+      "quote": "return MaxRepetitionsConfig.objects.all()",
+      "legacy_accepted": true,
+      "upstream_accepted": true,
+      "exact_matches": [
+        {
+          "file": "wger/manager/api/views.py",
+          "start": 518,
+          "end": 518
+        }
+      ]
+    },
+    {
+      "question": 1,
+      "index": 1,
+      "quote": "wger/manager/api/views.py:518",
+      "legacy_accepted": false,
+      "upstream_accepted": false,
+      "exact_matches": []
+    }
+  ],
+  "app": "wger-2.4",
+  "endpoint": "MaxRepetitionsConfigViewSet.get_queryset",
+  "class": "MaxRepetitionsConfigViewSet",
+  "uses_get_object": false,
+  "original_parsed": {
+    "1": {
+      "answer": "yes",
+      "answer_found": true,
+      "quotes": [
+        "return MaxRepetitionsConfig.objects.all()",
+        "wger/manager/api/views.py:518"
+      ],
+      "dropped_quotes": [],
+      "wrapped_answer": false,
+      "placeholder_echo": false
+    },
+    "2": {
+      "answer": "no",
+      "answer_found": true,
+      "quotes": [],
+      "dropped_quotes": [],
+      "wrapped_answer": false,
+      "placeholder_echo": false
+    },
+    "3": {
+      "answer": "no",
+      "answer_found": true,
+      "quotes": [],
+      "dropped_quotes": [],
+      "wrapped_answer": false,
+      "placeholder_echo": false
+    },
+    "4": {
+      "answer": "no",
+      "answer_found": true,
+      "quotes": [],
+      "dropped_quotes": [],
+      "wrapped_answer": false,
+      "placeholder_echo": false
+    },
+    "5": {
+      "answer": "no",
+      "answer_found": true,
+      "quotes": [],
+      "dropped_quotes": [],
+      "wrapped_answer": false,
+      "placeholder_echo": false
+    }
+  }
+}

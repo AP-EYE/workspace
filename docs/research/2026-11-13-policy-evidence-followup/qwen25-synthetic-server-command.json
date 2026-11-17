@@ -1,0 +1,28 @@
+{
+  "command": [
+    "/app/llama-server",
+    "-m",
+    "/models/qwen2.5-coder-7b.gguf",
+    "--host",
+    "0.0.0.0",
+    "--port",
+    "8080",
+    "--ctx-size",
+    "4096",
+    "--n-gpu-layers",
+    "0",
+    "--threads",
+    "8",
+    "--parallel",
+    "1",
+    "--jinja",
+    "--alias",
+    "qwen2.5-coder:7b",
+    "--no-repack",
+    "--load-mode",
+    "mmap",
+    "--fit",
+    "off"
+  ],
+  "reason": "same synthetic context as Qwen3; original suite remains archived at 16384"
+}

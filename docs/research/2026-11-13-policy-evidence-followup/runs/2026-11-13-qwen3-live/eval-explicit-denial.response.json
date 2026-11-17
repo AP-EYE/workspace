@@ -1,0 +1,36 @@
+{
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "1. 예, `item = Note.objects.get(pk=pk)`  \n2. 아니오  \n3. 아니오  \n4. 아니오  \n5. 예, `return Response(status=403)`"
+      }
+    }
+  ],
+  "created": 1794531258,
+  "model": "local-qwen3-8b",
+  "system_fingerprint": "b12030-a91eab67d",
+  "object": "chat.completion",
+  "usage": {
+    "completion_tokens": 43,
+    "prompt_tokens": 750,
+    "total_tokens": 793,
+    "prompt_tokens_details": {
+      "cached_tokens": 657
+    }
+  },
+  "id": "chatcmpl-rHUfV7ibtLNdnH8wl3DVwxVfCLvscHHC",
+  "timings": {
+    "cache_n": 657,
+    "prompt_n": 93,
+    "prompt_ms": 4712.705,
+    "prompt_per_token_ms": 50.674247311827955,
+    "prompt_per_second": 19.733889560241945,
+    "predicted_n": 43,
+    "predicted_ms": 5621.0,
+    "predicted_per_token_ms": 133.83333333333334,
+    "predicted_per_second": 7.471980074719801
+  }
+}

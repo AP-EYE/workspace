@@ -1,0 +1,645 @@
+{
+  "training": [
+    {
+      "feature_version": "screening-features/0",
+      "api_id": "GET /api/records/{id}",
+      "actor": "fed07fa412c4c313477cc9ce68b07992abd1c41aaf0b912729f463f5a5bedbee",
+      "start": "2026-11-14T00:00:00+00:00",
+      "end": "2026-11-14T00:01:00+00:00",
+      "seconds": 60,
+      "requests": 8,
+      "values": {
+        "requests_per_second": 0.13333333333333333,
+        "distinct_record_ids": 2,
+        "median_gap_seconds": 7.375,
+        "auth_failure_ratio": 0.125,
+        "server_error_ratio": 0.0,
+        "response_body_bytes_mean": 480,
+        "request_body_bytes_mean": 0,
+        "duration_ms_mean": 9.625,
+        "response_object_count_mean": null,
+        "ip_reputation": null
+      },
+      "missing": {
+        "response_object_count_mean": "not_collected",
+        "ip_reputation": "not_collected"
+      },
+      "coverage_basis": "caller_declared_capture_interval"
+    },
+    {
+      "feature_version": "screening-features/0",
+      "api_id": "GET /api/records/{id}",
+      "actor": "fed07fa412c4c313477cc9ce68b07992abd1c41aaf0b912729f463f5a5bedbee",
+      "start": "2026-11-14T00:01:00+00:00",
+      "end": "2026-11-14T00:02:00+00:00",
+      "seconds": 60,
+      "requests": 9,
+      "values": {
+        "requests_per_second": 0.15,
+        "distinct_record_ids": 3,
+        "median_gap_seconds": 6.5555555000000005,
+        "auth_failure_ratio": 0.0,
+        "server_error_ratio": 0.0,
+        "response_body_bytes_mean": 500,
+        "request_body_bytes_mean": 0,
+        "duration_ms_mean": 9.777777777777779,
+        "response_object_count_mean": null,
+        "ip_reputation": null
+      },
+      "missing": {
+        "response_object_count_mean": "not_collected",
+        "ip_reputation": "not_collected"
+      },
+      "coverage_basis": "caller_declared_capture_interval"
+    },
+    {
+      "feature_version": "screening-features/0",
+      "api_id": "GET /api/records/{id}",
+      "actor": "fed07fa412c4c313477cc9ce68b07992abd1c41aaf0b912729f463f5a5bedbee",
+      "start": "2026-11-14T00:02:00+00:00",
+      "end": "2026-11-14T00:03:00+00:00",
+      "seconds": 60,
+      "requests": 10,
+      "values": {
+        "requests_per_second": 0.16666666666666666,
+        "distinct_record_ids": 2,
+        "median_gap_seconds": 5.9,
+        "auth_failure_ratio": 0.0,
+        "server_error_ratio": 0.0,
+        "response_body_bytes_mean": 520,
+        "request_body_bytes_mean": 0,
+        "duration_ms_mean": 10,
+        "response_object_count_mean": null,
+        "ip_reputation": null
+      },
+      "missing": {
+        "response_object_count_mean": "not_collected",
+        "ip_reputation": "not_collected"
+      },
+      "coverage_basis": "caller_declared_capture_interval"
+    },
+    {
+      "feature_version": "screening-features/0",
+      "api_id": "GET /api/records/{id}",
+      "actor": "fed07fa412c4c313477cc9ce68b07992abd1c41aaf0b912729f463f5a5bedbee",
+      "start": "2026-11-14T00:03:00+00:00",
+      "end": "2026-11-14T00:04:00+00:00",
+      "seconds": 60,
+      "requests": 11,
+      "values": {
+        "requests_per_second": 0.18333333333333332,
+        "distinct_record_ids": 3,
+        "median_gap_seconds": 5.363636,
+        "auth_failure_ratio": 0.0,
+        "server_error_ratio": 0.0,
+        "response_body_bytes_mean": 540,
+        "request_body_bytes_mean": 0,
+        "duration_ms_mean": 9.818181818181818,
+        "response_object_count_mean": null,
+        "ip_reputation": null
+      },
+      "missing": {
+        "response_object_count_mean": "not_collected",
+        "ip_reputation": "not_collected"
+      },
+      "coverage_basis": "caller_declared_capture_interval"
+    },
+    {
+      "feature_version": "screening-features/0",
+      "api_id": "GET /api/records/{id}",
+      "actor": "fed07fa412c4c313477cc9ce68b07992abd1c41aaf0b912729f463f5a5bedbee",
+      "start": "2026-11-14T00:04:00+00:00",
+      "end": "2026-11-14T00:05:00+00:00",
+      "seconds": 60,
+      "requests": 12,
+      "values": {
+        "requests_per_second": 0.2,
+        "distinct_record_ids": 2,
+        "median_gap_seconds": 4.916667,
+        "auth_failure_ratio": 0.08333333333333333,
+        "server_error_ratio": 0.0,
+        "response_body_bytes_mean": 560,
+        "request_body_bytes_mean": 0,
+        "duration_ms_mean": 9.75,
+        "response_object_count_mean": null,
+        "ip_reputation": null
+      },
+      "missing": {
+        "response_object_count_mean": "not_collected",
+        "ip_reputation": "not_collected"
+      },
+      "coverage_basis": "caller_declared_capture_interval"
+    },
+    {
+      "feature_version": "screening-features/0",
+      "api_id": "GET /api/records/{id}",
+      "actor": "fed07fa412c4c313477cc9ce68b07992abd1c41aaf0b912729f463f5a5bedbee",
+      "start": "2026-11-14T00:05:00+00:00",
+      "end": "2026-11-14T00:06:00+00:00",
+      "seconds": 60,
+      "requests": 8,
+      "values": {
+        "requests_per_second": 0.13333333333333333,
+        "distinct_record_ids": 3,
+        "median_gap_seconds": 7.375,
+        "auth_failure_ratio": 0.0,
+        "server_error_ratio": 0.0,
+        "response_body_bytes_mean": 580,
+        "request_body_bytes_mean": 0,
+        "duration_ms_mean": 9.625,
+        "response_object_count_mean": null,
+        "ip_reputation": null
+      },
+      "missing": {
+        "response_object_count_mean": "not_collected",
+        "ip_reputation": "not_collected"
+      },
+      "coverage_basis": "caller_declared_capture_interval"
+    },
+    {
+      "feature_version": "screening-features/0",
+      "api_id": "GET /api/records/{id}",
+      "actor": "fed07fa412c4c313477cc9ce68b07992abd1c41aaf0b912729f463f5a5bedbee",
+      "start": "2026-11-14T00:06:00+00:00",
+      "end": "2026-11-14T00:07:00+00:00",
+      "seconds": 60,
+      "requests": 9,
+      "values": {
+        "requests_per_second": 0.15,
+        "distinct_record_ids": 2,
+        "median_gap_seconds": 6.5555555000000005,
+        "auth_failure_ratio": 0.0,
+        "server_error_ratio": 0.0,
+        "response_body_bytes_mean": 600,
+        "request_body_bytes_mean": 0,
+        "duration_ms_mean": 9.777777777777779,
+        "response_object_count_mean": null,
+        "ip_reputation": null
+      },
+      "missing": {
+        "response_object_count_mean": "not_collected",
+        "ip_reputation": "not_collected"
+      },
+      "coverage_basis": "caller_declared_capture_interval"
+    },
+    {
+      "feature_version": "screening-features/0",
+      "api_id": "GET /api/records/{id}",
+      "actor": "fed07fa412c4c313477cc9ce68b07992abd1c41aaf0b912729f463f5a5bedbee",
+      "start": "2026-11-14T00:07:00+00:00",
+      "end": "2026-11-14T00:08:00+00:00",
+      "seconds": 60,
+      "requests": 10,
+      "values": {
+        "requests_per_second": 0.16666666666666666,
+        "distinct_record_ids": 3,
+        "median_gap_seconds": 5.9,
+        "auth_failure_ratio": 0.0,
+        "server_error_ratio": 0.0,
+        "response_body_bytes_mean": 480,
+        "request_body_bytes_mean": 0,
+        "duration_ms_mean": 10,
+        "response_object_count_mean": null,
+        "ip_reputation": null
+      },
+      "missing": {
+        "response_object_count_mean": "not_collected",
+        "ip_reputation": "not_collected"
+      },
+      "coverage_basis": "caller_declared_capture_interval"
+    },
+    {
+      "feature_version": "screening-features/0",
+      "api_id": "GET /api/records/{id}",
+      "actor": "fed07fa412c4c313477cc9ce68b07992abd1c41aaf0b912729f463f5a5bedbee",
+      "start": "2026-11-14T00:08:00+00:00",
+      "end": "2026-11-14T00:09:00+00:00",
+      "seconds": 60,
+      "requests": 11,
+      "values": {
+        "requests_per_second": 0.18333333333333332,
+        "distinct_record_ids": 2,
+        "median_gap_seconds": 5.363636,
+        "auth_failure_ratio": 0.09090909090909091,
+        "server_error_ratio": 0.0,
+        "response_body_bytes_mean": 500,
+        "request_body_bytes_mean": 0,
+        "duration_ms_mean": 9.818181818181818,
+        "response_object_count_mean": null,
+        "ip_reputation": null
+      },
+      "missing": {
+        "response_object_count_mean": "not_collected",
+        "ip_reputation": "not_collected"
+      },
+      "coverage_basis": "caller_declared_capture_interval"
+    },
+    {
+      "feature_version": "screening-features/0",
+      "api_id": "GET /api/records/{id}",
+      "actor": "fed07fa412c4c313477cc9ce68b07992abd1c41aaf0b912729f463f5a5bedbee",
+      "start": "2026-11-14T00:09:00+00:00",
+      "end": "2026-11-14T00:10:00+00:00",
+      "seconds": 60,
+      "requests": 12,
+      "values": {
+        "requests_per_second": 0.2,
+        "distinct_record_ids": 3,
+        "median_gap_seconds": 4.916667,
+        "auth_failure_ratio": 0.0,
+        "server_error_ratio": 0.0,
+        "response_body_bytes_mean": 520,
+        "request_body_bytes_mean": 0,
+        "duration_ms_mean": 9.75,
+        "response_object_count_mean": null,
+        "ip_reputation": null
+      },
+      "missing": {
+        "response_object_count_mean": "not_collected",
+        "ip_reputation": "not_collected"
+      },
+      "coverage_basis": "caller_declared_capture_interval"
+    },
+    {
+      "feature_version": "screening-features/0",
+      "api_id": "GET /api/records/{id}",
+      "actor": "fed07fa412c4c313477cc9ce68b07992abd1c41aaf0b912729f463f5a5bedbee",
+      "start": "2026-11-14T00:10:00+00:00",
+      "end": "2026-11-14T00:11:00+00:00",
+      "seconds": 60,
+      "requests": 8,
+      "values": {
+        "requests_per_second": 0.13333333333333333,
+        "distinct_record_ids": 2,
+        "median_gap_seconds": 7.375,
+        "auth_failure_ratio": 0.0,
+        "server_error_ratio": 0.0,
+        "response_body_bytes_mean": 540,
+        "request_body_bytes_mean": 0,
+        "duration_ms_mean": 9.625,
+        "response_object_count_mean": null,
+        "ip_reputation": null
+      },
+      "missing": {
+        "response_object_count_mean": "not_collected",
+        "ip_reputation": "not_collected"
+      },
+      "coverage_basis": "caller_declared_capture_interval"
+    },
+    {
+      "feature_version": "screening-features/0",
+      "api_id": "GET /api/records/{id}",
+      "actor": "fed07fa412c4c313477cc9ce68b07992abd1c41aaf0b912729f463f5a5bedbee",
+      "start": "2026-11-14T00:11:00+00:00",
+      "end": "2026-11-14T00:12:00+00:00",
+      "seconds": 60,
+      "requests": 9,
+      "values": {
+        "requests_per_second": 0.15,
+        "distinct_record_ids": 3,
+        "median_gap_seconds": 6.5555555000000005,
+        "auth_failure_ratio": 0.0,
+        "server_error_ratio": 0.0,
+        "response_body_bytes_mean": 560,
+        "request_body_bytes_mean": 0,
+        "duration_ms_mean": 9.777777777777779,
+        "response_object_count_mean": null,
+        "ip_reputation": null
+      },
+      "missing": {
+        "response_object_count_mean": "not_collected",
+        "ip_reputation": "not_collected"
+      },
+      "coverage_basis": "caller_declared_capture_interval"
+    },
+    {
+      "feature_version": "screening-features/0",
+      "api_id": "GET /api/records/{id}",
+      "actor": "fed07fa412c4c313477cc9ce68b07992abd1c41aaf0b912729f463f5a5bedbee",
+      "start": "2026-11-14T00:12:00+00:00",
+      "end": "2026-11-14T00:13:00+00:00",
+      "seconds": 60,
+      "requests": 10,
+      "values": {
+        "requests_per_second": 0.16666666666666666,
+        "distinct_record_ids": 2,
+        "median_gap_seconds": 5.9,
+        "auth_failure_ratio": 0.1,
+        "server_error_ratio": 0.0,
+        "response_body_bytes_mean": 580,
+        "request_body_bytes_mean": 0,
+        "duration_ms_mean": 10,
+        "response_object_count_mean": null,
+        "ip_reputation": null
+      },
+      "missing": {
+        "response_object_count_mean": "not_collected",
+        "ip_reputation": "not_collected"
+      },
+      "coverage_basis": "caller_declared_capture_interval"
+    },
+    {
+      "feature_version": "screening-features/0",
+      "api_id": "GET /api/records/{id}",
+      "actor": "fed07fa412c4c313477cc9ce68b07992abd1c41aaf0b912729f463f5a5bedbee",
+      "start": "2026-11-14T00:13:00+00:00",
+      "end": "2026-11-14T00:14:00+00:00",
+      "seconds": 60,
+      "requests": 11,
+      "values": {
+        "requests_per_second": 0.18333333333333332,
+        "distinct_record_ids": 3,
+        "median_gap_seconds": 5.363636,
+        "auth_failure_ratio": 0.0,
+        "server_error_ratio": 0.0,
+        "response_body_bytes_mean": 600,
+        "request_body_bytes_mean": 0,
+        "duration_ms_mean": 9.818181818181818,
+        "response_object_count_mean": null,
+        "ip_reputation": null
+      },
+      "missing": {
+        "response_object_count_mean": "not_collected",
+        "ip_reputation": "not_collected"
+      },
+      "coverage_basis": "caller_declared_capture_interval"
+    },
+    {
+      "feature_version": "screening-features/0",
+      "api_id": "GET /api/records/{id}",
+      "actor": "fed07fa412c4c313477cc9ce68b07992abd1c41aaf0b912729f463f5a5bedbee",
+      "start": "2026-11-14T00:14:00+00:00",
+      "end": "2026-11-14T00:15:00+00:00",
+      "seconds": 60,
+      "requests": 12,
+      "values": {
+        "requests_per_second": 0.2,
+        "distinct_record_ids": 2,
+        "median_gap_seconds": 4.916667,
+        "auth_failure_ratio": 0.0,
+        "server_error_ratio": 0.0,
+        "response_body_bytes_mean": 480,
+        "request_body_bytes_mean": 0,
+        "duration_ms_mean": 9.75,
+        "response_object_count_mean": null,
+        "ip_reputation": null
+      },
+      "missing": {
+        "response_object_count_mean": "not_collected",
+        "ip_reputation": "not_collected"
+      },
+      "coverage_basis": "caller_declared_capture_interval"
+    },
+    {
+      "feature_version": "screening-features/0",
+      "api_id": "GET /api/records/{id}",
+      "actor": "fed07fa412c4c313477cc9ce68b07992abd1c41aaf0b912729f463f5a5bedbee",
+      "start": "2026-11-14T00:15:00+00:00",
+      "end": "2026-11-14T00:16:00+00:00",
+      "seconds": 60,
+      "requests": 8,
+      "values": {
+        "requests_per_second": 0.13333333333333333,
+        "distinct_record_ids": 3,
+        "median_gap_seconds": 7.375,
+        "auth_failure_ratio": 0.0,
+        "server_error_ratio": 0.0,
+        "response_body_bytes_mean": 500,
+        "request_body_bytes_mean": 0,
+        "duration_ms_mean": 9.625,
+        "response_object_count_mean": null,
+        "ip_reputation": null
+      },
+      "missing": {
+        "response_object_count_mean": "not_collected",
+        "ip_reputation": "not_collected"
+      },
+      "coverage_basis": "caller_declared_capture_interval"
+    }
+  ],
+  "calibration": [
+    {
+      "feature_version": "screening-features/0",
+      "api_id": "GET /api/records/{id}",
+      "actor": "fed07fa412c4c313477cc9ce68b07992abd1c41aaf0b912729f463f5a5bedbee",
+      "start": "2026-11-14T00:16:00+00:00",
+      "end": "2026-11-14T00:17:00+00:00",
+      "seconds": 60,
+      "requests": 9,
+      "values": {
+        "requests_per_second": 0.15,
+        "distinct_record_ids": 2,
+        "median_gap_seconds": 6.5555555000000005,
+        "auth_failure_ratio": 0.1111111111111111,
+        "server_error_ratio": 0.0,
+        "response_body_bytes_mean": 520,
+        "request_body_bytes_mean": 0,
+        "duration_ms_mean": 9.777777777777779,
+        "response_object_count_mean": null,
+        "ip_reputation": null
+      },
+      "missing": {
+        "response_object_count_mean": "not_collected",
+        "ip_reputation": "not_collected"
+      },
+      "coverage_basis": "caller_declared_capture_interval"
+    },
+    {
+      "feature_version": "screening-features/0",
+      "api_id": "GET /api/records/{id}",
+      "actor": "fed07fa412c4c313477cc9ce68b07992abd1c41aaf0b912729f463f5a5bedbee",
+      "start": "2026-11-14T00:17:00+00:00",
+      "end": "2026-11-14T00:18:00+00:00",
+      "seconds": 60,
+      "requests": 10,
+      "values": {
+        "requests_per_second": 0.16666666666666666,
+        "distinct_record_ids": 3,
+        "median_gap_seconds": 5.9,
+        "auth_failure_ratio": 0.0,
+        "server_error_ratio": 0.0,
+        "response_body_bytes_mean": 540,
+        "request_body_bytes_mean": 0,
+        "duration_ms_mean": 10,
+        "response_object_count_mean": null,
+        "ip_reputation": null
+      },
+      "missing": {
+        "response_object_count_mean": "not_collected",
+        "ip_reputation": "not_collected"
+      },
+      "coverage_basis": "caller_declared_capture_interval"
+    },
+    {
+      "feature_version": "screening-features/0",
+      "api_id": "GET /api/records/{id}",
+      "actor": "fed07fa412c4c313477cc9ce68b07992abd1c41aaf0b912729f463f5a5bedbee",
+      "start": "2026-11-14T00:18:00+00:00",
+      "end": "2026-11-14T00:19:00+00:00",
+      "seconds": 60,
+      "requests": 11,
+      "values": {
+        "requests_per_second": 0.18333333333333332,
+        "distinct_record_ids": 2,
+        "median_gap_seconds": 5.363636,
+        "auth_failure_ratio": 0.0,
+        "server_error_ratio": 0.0,
+        "response_body_bytes_mean": 560,
+        "request_body_bytes_mean": 0,
+        "duration_ms_mean": 9.818181818181818,
+        "response_object_count_mean": null,
+        "ip_reputation": null
+      },
+      "missing": {
+        "response_object_count_mean": "not_collected",
+        "ip_reputation": "not_collected"
+      },
+      "coverage_basis": "caller_declared_capture_interval"
+    },
+    {
+      "feature_version": "screening-features/0",
+      "api_id": "GET /api/records/{id}",
+      "actor": "fed07fa412c4c313477cc9ce68b07992abd1c41aaf0b912729f463f5a5bedbee",
+      "start": "2026-11-14T00:19:00+00:00",
+      "end": "2026-11-14T00:20:00+00:00",
+      "seconds": 60,
+      "requests": 12,
+      "values": {
+        "requests_per_second": 0.2,
+        "distinct_record_ids": 3,
+        "median_gap_seconds": 4.916667,
+        "auth_failure_ratio": 0.0,
+        "server_error_ratio": 0.0,
+        "response_body_bytes_mean": 580,
+        "request_body_bytes_mean": 0,
+        "duration_ms_mean": 9.75,
+        "response_object_count_mean": null,
+        "ip_reputation": null
+      },
+      "missing": {
+        "response_object_count_mean": "not_collected",
+        "ip_reputation": "not_collected"
+      },
+      "coverage_basis": "caller_declared_capture_interval"
+    },
+    {
+      "feature_version": "screening-features/0",
+      "api_id": "GET /api/records/{id}",
+      "actor": "fed07fa412c4c313477cc9ce68b07992abd1c41aaf0b912729f463f5a5bedbee",
+      "start": "2026-11-14T00:20:00+00:00",
+      "end": "2026-11-14T00:21:00+00:00",
+      "seconds": 60,
+      "requests": 8,
+      "values": {
+        "requests_per_second": 0.13333333333333333,
+        "distinct_record_ids": 2,
+        "median_gap_seconds": 7.375,
+        "auth_failure_ratio": 0.125,
+        "server_error_ratio": 0.0,
+        "response_body_bytes_mean": 600,
+        "request_body_bytes_mean": 0,
+        "duration_ms_mean": 9.625,
+        "response_object_count_mean": null,
+        "ip_reputation": null
+      },
+      "missing": {
+        "response_object_count_mean": "not_collected",
+        "ip_reputation": "not_collected"
+      },
+      "coverage_basis": "caller_declared_capture_interval"
+    },
+    {
+      "feature_version": "screening-features/0",
+      "api_id": "GET /api/records/{id}",
+      "actor": "fed07fa412c4c313477cc9ce68b07992abd1c41aaf0b912729f463f5a5bedbee",
+      "start": "2026-11-14T00:21:00+00:00",
+      "end": "2026-11-14T00:22:00+00:00",
+      "seconds": 60,
+      "requests": 9,
+      "values": {
+        "requests_per_second": 0.15,
+        "distinct_record_ids": 3,
+        "median_gap_seconds": 6.5555555000000005,
+        "auth_failure_ratio": 0.0,
+        "server_error_ratio": 0.0,
+        "response_body_bytes_mean": 480,
+        "request_body_bytes_mean": 0,
+        "duration_ms_mean": 9.777777777777779,
+        "response_object_count_mean": null,
+        "ip_reputation": null
+      },
+      "missing": {
+        "response_object_count_mean": "not_collected",
+        "ip_reputation": "not_collected"
+      },
+      "coverage_basis": "caller_declared_capture_interval"
+    },
+    {
+      "feature_version": "screening-features/0",
+      "api_id": "GET /api/records/{id}",
+      "actor": "fed07fa412c4c313477cc9ce68b07992abd1c41aaf0b912729f463f5a5bedbee",
+      "start": "2026-11-14T00:22:00+00:00",
+      "end": "2026-11-14T00:23:00+00:00",
+      "seconds": 60,
+      "requests": 10,
+      "values": {
+        "requests_per_second": 0.16666666666666666,
+        "distinct_record_ids": 2,
+        "median_gap_seconds": 5.9,
+        "auth_failure_ratio": 0.0,
+        "server_error_ratio": 0.0,
+        "response_body_bytes_mean": 500,
+        "request_body_bytes_mean": 0,
+        "duration_ms_mean": 10,
+        "response_object_count_mean": null,
+        "ip_reputation": null
+      },
+      "missing": {
+        "response_object_count_mean": "not_collected",
+        "ip_reputation": "not_collected"
+      },
+      "coverage_basis": "caller_declared_capture_interval"
+    },
+    {
+      "feature_version": "screening-features/0",
+      "api_id": "GET /api/records/{id}",
+      "actor": "fed07fa412c4c313477cc9ce68b07992abd1c41aaf0b912729f463f5a5bedbee",
+      "start": "2026-11-14T00:23:00+00:00",
+      "end": "2026-11-14T00:24:00+00:00",
+      "seconds": 60,
+      "requests": 11,
+      "values": {
+        "requests_per_second": 0.18333333333333332,
+        "distinct_record_ids": 3,
+        "median_gap_seconds": 5.363636,
+        "auth_failure_ratio": 0.0,
+        "server_error_ratio": 0.0,
+        "response_body_bytes_mean": 520,
+        "request_body_bytes_mean": 0,
+        "duration_ms_mean": 9.818181818181818,
+        "response_object_count_mean": null,
+        "ip_reputation": null
+      },
+      "missing": {
+        "response_object_count_mean": "not_collected",
+        "ip_reputation": "not_collected"
+      },
+      "coverage_basis": "caller_declared_capture_interval"
+    }
+  ],
+  "features": [
+    "requests_per_second",
+    "distinct_record_ids",
+    "median_gap_seconds",
+    "auth_failure_ratio",
+    "server_error_ratio",
+    "response_body_bytes_mean",
+    "request_body_bytes_mean",
+    "duration_ms_mean"
+  ],
+  "excluded": {
+    "response_object_count_mean": "missing_in_reference",
+    "ip_reputation": "missing_in_reference"
+  },
+  "id": "d18009bb1ffd536991a46207fadc87902cd1db166ab56b44d957e360303e3287"
+}

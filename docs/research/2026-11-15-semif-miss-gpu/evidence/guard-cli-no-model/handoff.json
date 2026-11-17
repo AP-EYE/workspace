@@ -1,0 +1,134 @@
+[
+  {
+    "case_id": "usual",
+    "analysis_id": "usual",
+    "first_stage_state": "unavailable",
+    "first_stage": {
+      "analyzer": "window-semif-with-numeric-guard",
+      "version": "0.1.0",
+      "api_id": "GET /api/records/{id}",
+      "status": "unavailable",
+      "score": null,
+      "threshold": null,
+      "anomalous": null,
+      "error": "SemIf unavailable and no numerical alert",
+      "detail": {},
+      "schema_version": "screening-result-v0",
+      "case_id": "usual",
+      "reference_id": "c0dcc78ecb14f181fa80c2a310b9b12f09416ba69b3732731c33868fe97669fd",
+      "feature_version": "screening-features/1",
+      "decision": "insufficient",
+      "elapsed_seconds": 0.00016709999181330204,
+      "signals": {},
+      "meaning": "first-stage review candidate, never an authorization verdict"
+    },
+    "model_calls": 0,
+    "ai_explanation": null,
+    "judgment": {
+      "verdict": "보류",
+      "confidence": null,
+      "evidence_refs": [],
+      "meaning": "임시 판정: 1차 신호와 LLM 설명만으로 BOLA/정상을 확정하지 않음"
+    }
+  },
+  {
+    "case_id": "burst",
+    "status": "pending",
+    "reason": "explanation not requested",
+    "judgment": {
+      "verdict": "보류",
+      "confidence": null
+    }
+  },
+  {
+    "case_id": "large-response",
+    "status": "pending",
+    "reason": "explanation not requested",
+    "judgment": {
+      "verdict": "보류",
+      "confidence": null
+    }
+  },
+  {
+    "case_id": "many-objects",
+    "status": "pending",
+    "reason": "explanation not requested",
+    "judgment": {
+      "verdict": "보류",
+      "confidence": null
+    }
+  },
+  {
+    "case_id": "denials",
+    "status": "pending",
+    "reason": "explanation not requested",
+    "judgment": {
+      "verdict": "보류",
+      "confidence": null
+    }
+  },
+  {
+    "case_id": "missing-response",
+    "analysis_id": "missing-response",
+    "first_stage_state": "unavailable",
+    "first_stage": {
+      "analyzer": "window-semif-with-numeric-guard",
+      "version": "0.1.0",
+      "api_id": "GET /api/records/{id}",
+      "status": "unavailable",
+      "score": null,
+      "threshold": null,
+      "anomalous": null,
+      "error": "required observation features are missing",
+      "detail": {},
+      "schema_version": "screening-result-v0",
+      "case_id": "missing-response",
+      "reference_id": "c0dcc78ecb14f181fa80c2a310b9b12f09416ba69b3732731c33868fe97669fd",
+      "feature_version": "screening-features/1",
+      "decision": "insufficient",
+      "elapsed_seconds": 1.6699996194802225e-05,
+      "signals": {},
+      "meaning": "first-stage review candidate, never an authorization verdict"
+    },
+    "model_calls": 0,
+    "ai_explanation": null,
+    "judgment": {
+      "verdict": "보류",
+      "confidence": null,
+      "evidence_refs": [],
+      "meaning": "임시 판정: 1차 신호와 LLM 설명만으로 BOLA/정상을 확정하지 않음"
+    }
+  },
+  {
+    "case_id": "empty-window",
+    "analysis_id": "empty-window",
+    "first_stage_state": "unavailable",
+    "first_stage": {
+      "analyzer": "window-semif-with-numeric-guard",
+      "version": "0.1.0",
+      "api_id": "GET /api/records/{id}",
+      "status": "unavailable",
+      "score": null,
+      "threshold": null,
+      "anomalous": null,
+      "error": "required observation features are missing",
+      "detail": {},
+      "schema_version": "screening-result-v0",
+      "case_id": "empty-window",
+      "reference_id": "c0dcc78ecb14f181fa80c2a310b9b12f09416ba69b3732731c33868fe97669fd",
+      "feature_version": "screening-features/1",
+      "decision": "insufficient",
+      "elapsed_seconds": 1.6299993149004877e-05,
+      "signals": {},
+      "meaning": "first-stage review candidate, never an authorization verdict"
+    },
+    "model_calls": 0,
+    "ai_explanation": null,
+    "judgment": {
+      "verdict": "보류",
+      "confidence": null,
+      "evidence_refs": [],
+      "meaning": "임시 판정: 1차 신호와 LLM 설명만으로 BOLA/정상을 확정하지 않음"
+    }
+  }
+]

@@ -1,0 +1,39 @@
+{
+  "run_id": "20261113T004715Z-7ee279eb",
+  "started_at": "2026-11-13T00:47:15.678683+00:00",
+  "python": "3.12.10",
+  "execution": "offline_saved_answer_replay",
+  "new_model_calls": 0,
+  "inputs_sha256": {
+    "annotations.lock.json": "209880087395f69c2ca6976a4f79887fb5ce92322b3107b3416dfd0dbf142b40",
+    "baseline.py": "cafd1b0cbee7d8e115aefbddd986e2cb044a48a7cb3ab11b6dafb6f2f8802449",
+    "inputs.lock.json": "2b789cc6d72356377a3cecf41919b19309b44be7bccf1c14190a65ee36738db2",
+    "prepare_inputs.py": "c71d49eb66cbfd634c3c0cd5e42b50dcbdcc5b8d4003eaf1fad707e40c485087",
+    "PROTOCOL.md": "c89709562796541349d0270a55ad1bb24a01427e3f0a21b03fdcd3277bc90ad9",
+    "run.py": "5c014e9c4135796106605679b3cd60c16278cc60b2aff52e498e3d025817c68b",
+    "source_review.py": "18d786c66501e2069074667e6634964fa8248c6b73c4bfb17ae962388da32d18",
+    "test_verifier.py": "a73836e608ed24486a5db749fa7ed57c842668f87d0c7415ce87417f39644d38",
+    "verifier.py": "63b83a18f78b2c2198a0b5f1b931b52f0d62efb44d4621f33cb66c5c20588b53"
+  },
+  "original_model_runtime": {
+    "digest": null,
+    "ollama_version": null,
+    "run_id": null,
+    "reason": "not recorded in original tune JSON"
+  },
+  "model_rerun": {
+    "status": "not_run",
+    "reason": "offline replay by design; this command does not probe or call a model",
+    "original_study_preflight": "2026-11-13 KST: no ollama command/process/default executable found; loopback api/tags refused",
+    "downloads": 0
+  },
+  "end_reason": "completed",
+  "output_sha256": {
+    "cases.jsonl": "93bb9ca27a6eae2dfd7f2a1ef5d0999ea6e1a00d578eee842b25dcf0ac28d32c",
+    "facts.jsonl": "17d6bce2bdcab699a85f87f12d13446e91deda973b7ad0b070409a6661589682",
+    "quotes.jsonl": "e1962fb6576c8dd32f7e250ce3cb6b845ed461908064ad7f67501ce3f89294ca",
+    "summary.json": "28bb4d0ac11b170f8b0e27c98e484ded72bdf55f8846d41c183a4900331fbe7d",
+    "tests.txt": "5726fea30fd2592aa606855242086915c000447bfc33b9ca4b27cecc16dcb81d"
+  },
+  "finished_at": "2026-11-13T00:47:16.039181+00:00"
+}

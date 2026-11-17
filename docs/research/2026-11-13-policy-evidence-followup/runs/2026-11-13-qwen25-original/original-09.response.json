@@ -1,0 +1,36 @@
+{
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "1. 예, `memo, err := s.Store.FindMemo(ctx, memoFind)` 줄에서 객체를 조회하고 돌려줍니다.\n2. 예, `if memo.Visibility == api.Private { ... }`와 `if memo.Visibility == api.Protected { ... }` 조건에서 로그인 사용자와 객체 필드를 비교합니다.\n3. 예, `if memo.Visibility == api.Private { ... }`와 `if memo.Visibility == api.Protected { ... }` 조건에서 객체의 공개·공유 여부에 따라 결과가 달라집니다.\n4. 아니오, 클라이언트가 보낸 값은 요청의 경로·쿼리·본문 값이지만, 여기서는 클라이언트 값이 사용되지 않습니다.\n5. 예, `if memo.Visibility == api.Private { ... }`와 `if memo.Visibility == api.Protected { ... }` 조건에서 권한 때문에 객체를 돌려주지 않습니다."
+      }
+    }
+  ],
+  "created": 1794545030,
+  "model": "qwen2.5-coder:7b",
+  "system_fingerprint": "b12030-a91eab67d",
+  "object": "chat.completion",
+  "usage": {
+    "completion_tokens": 208,
+    "prompt_tokens": 1177,
+    "total_tokens": 1385,
+    "prompt_tokens_details": {
+      "cached_tokens": 615
+    }
+  },
+  "id": "chatcmpl-VIQ14bgOsQmFs4x2uop2k2bwe31BNF2r",
+  "timings": {
+    "cache_n": 615,
+    "prompt_n": 562,
+    "prompt_ms": 20779.125,
+    "prompt_per_token_ms": 36.97353202846975,
+    "prompt_per_second": 27.046374666883228,
+    "predicted_n": 208,
+    "predicted_ms": 36828.073,
+    "predicted_per_token_ms": 177.91339613526569,
+    "predicted_per_second": 5.620712221353531
+  }
+}

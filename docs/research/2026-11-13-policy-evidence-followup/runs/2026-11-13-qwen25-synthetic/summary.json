@@ -1,0 +1,311 @@
+{
+  "kind": "new_local_qwen25_generation",
+  "suite": "synthetic",
+  "model_calls": 10,
+  "finish_reasons": {
+    "stop": 10
+  },
+  "security_outcome": null,
+  "metrics": {
+    "calibration": {
+      "n": 2,
+      "labels": {
+        "legacy": {
+          "matrix": {
+            "open": {
+              "open": 1,
+              "restricted": 0,
+              "unclear": 0
+            },
+            "restricted": {
+              "open": 0,
+              "restricted": 1,
+              "unclear": 0
+            },
+            "unclear": {
+              "open": 0,
+              "restricted": 0,
+              "unclear": 0
+            }
+          },
+          "correct_all": 2,
+          "determinate_total": 2,
+          "correct_determinate": 2,
+          "wrong_determinate": 0,
+          "abstain_determinate": 0,
+          "all_abstain": 0,
+          "false_open": 0,
+          "false_restricted": 0,
+          "open_detected": 1,
+          "open_total": 1,
+          "unjustified_decisive_on_unknown_reference": 0
+        },
+        "exact": {
+          "matrix": {
+            "open": {
+              "open": 1,
+              "restricted": 0,
+              "unclear": 0
+            },
+            "restricted": {
+              "open": 0,
+              "restricted": 0,
+              "unclear": 1
+            },
+            "unclear": {
+              "open": 0,
+              "restricted": 0,
+              "unclear": 0
+            }
+          },
+          "correct_all": 1,
+          "determinate_total": 2,
+          "correct_determinate": 1,
+          "wrong_determinate": 0,
+          "abstain_determinate": 1,
+          "all_abstain": 1,
+          "false_open": 0,
+          "false_restricted": 0,
+          "open_detected": 1,
+          "open_total": 1,
+          "unjustified_decisive_on_unknown_reference": 0
+        },
+        "bounded_gate": {
+          "matrix": {
+            "open": {
+              "open": 1,
+              "restricted": 0,
+              "unclear": 0
+            },
+            "restricted": {
+              "open": 0,
+              "restricted": 0,
+              "unclear": 1
+            },
+            "unclear": {
+              "open": 0,
+              "restricted": 0,
+              "unclear": 0
+            }
+          },
+          "correct_all": 1,
+          "determinate_total": 2,
+          "correct_determinate": 1,
+          "wrong_determinate": 0,
+          "abstain_determinate": 1,
+          "all_abstain": 1,
+          "false_open": 0,
+          "false_restricted": 0,
+          "open_detected": 1,
+          "open_total": 1,
+          "unjustified_decisive_on_unknown_reference": 0
+        }
+      },
+      "facts": {
+        "1": {
+          "correct": 2,
+          "wrong": 0,
+          "abstain": 0
+        },
+        "2": {
+          "correct": 2,
+          "wrong": 0,
+          "abstain": 0
+        },
+        "3": {
+          "correct": 2,
+          "wrong": 0,
+          "abstain": 0
+        },
+        "4": {
+          "correct": 2,
+          "wrong": 0,
+          "abstain": 0
+        },
+        "5": {
+          "correct": 2,
+          "wrong": 0,
+          "abstain": 0
+        }
+      },
+      "finish_reasons": {
+        "stop": 2
+      },
+      "facts_total": {
+        "correct": 10,
+        "wrong": 0,
+        "abstain": 0
+      },
+      "quotes": {
+        "total": 3,
+        "legacy_accepted": 3,
+        "exact_accepted": 2
+      }
+    },
+    "evaluation": {
+      "n": 8,
+      "labels": {
+        "legacy": {
+          "matrix": {
+            "open": {
+              "open": 1,
+              "restricted": 1,
+              "unclear": 1
+            },
+            "restricted": {
+              "open": 1,
+              "restricted": 3,
+              "unclear": 0
+            },
+            "unclear": {
+              "open": 1,
+              "restricted": 0,
+              "unclear": 0
+            }
+          },
+          "correct_all": 4,
+          "determinate_total": 7,
+          "correct_determinate": 4,
+          "wrong_determinate": 2,
+          "abstain_determinate": 1,
+          "all_abstain": 1,
+          "false_open": 1,
+          "false_restricted": 1,
+          "open_detected": 1,
+          "open_total": 3,
+          "unjustified_decisive_on_unknown_reference": 1
+        },
+        "exact": {
+          "matrix": {
+            "open": {
+              "open": 1,
+              "restricted": 1,
+              "unclear": 1
+            },
+            "restricted": {
+              "open": 1,
+              "restricted": 1,
+              "unclear": 2
+            },
+            "unclear": {
+              "open": 1,
+              "restricted": 0,
+              "unclear": 0
+            }
+          },
+          "correct_all": 2,
+          "determinate_total": 7,
+          "correct_determinate": 2,
+          "wrong_determinate": 2,
+          "abstain_determinate": 3,
+          "all_abstain": 3,
+          "false_open": 1,
+          "false_restricted": 1,
+          "open_detected": 1,
+          "open_total": 3,
+          "unjustified_decisive_on_unknown_reference": 1
+        },
+        "bounded_gate": {
+          "matrix": {
+            "open": {
+              "open": 1,
+              "restricted": 0,
+              "unclear": 2
+            },
+            "restricted": {
+              "open": 0,
+              "restricted": 0,
+              "unclear": 4
+            },
+            "unclear": {
+              "open": 0,
+              "restricted": 0,
+              "unclear": 1
+            }
+          },
+          "correct_all": 2,
+          "determinate_total": 7,
+          "correct_determinate": 1,
+          "wrong_determinate": 0,
+          "abstain_determinate": 6,
+          "all_abstain": 7,
+          "false_open": 0,
+          "false_restricted": 0,
+          "open_detected": 1,
+          "open_total": 3,
+          "unjustified_decisive_on_unknown_reference": 0
+        }
+      },
+      "facts": {
+        "1": {
+          "correct": 7,
+          "wrong": 0,
+          "abstain": 1
+        },
+        "2": {
+          "correct": 7,
+          "wrong": 1,
+          "abstain": 0
+        },
+        "3": {
+          "correct": 6,
+          "wrong": 2,
+          "abstain": 0
+        },
+        "4": {
+          "correct": 7,
+          "wrong": 1,
+          "abstain": 0
+        },
+        "5": {
+          "correct": 8,
+          "wrong": 0,
+          "abstain": 0
+        }
+      },
+      "finish_reasons": {
+        "stop": 8
+      },
+      "facts_total": {
+        "correct": 35,
+        "wrong": 4,
+        "abstain": 1
+      },
+      "quotes": {
+        "total": 13,
+        "legacy_accepted": 12,
+        "exact_accepted": 10
+      }
+    }
+  },
+  "upstream_fixed_evaluation_labels": {
+    "matrix": {
+      "open": {
+        "open": 1,
+        "restricted": 1,
+        "unclear": 1
+      },
+      "restricted": {
+        "open": 1,
+        "restricted": 3,
+        "unclear": 0
+      },
+      "unclear": {
+        "open": 1,
+        "restricted": 0,
+        "unclear": 0
+      }
+    },
+    "correct_all": 4,
+    "determinate_total": 7,
+    "correct_determinate": 4,
+    "wrong_determinate": 2,
+    "abstain_determinate": 1,
+    "all_abstain": 1,
+    "false_open": 1,
+    "false_restricted": 1,
+    "open_detected": 1,
+    "open_total": 3,
+    "unjustified_decisive_on_unknown_reference": 1
+  }
+}

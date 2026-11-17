@@ -1,0 +1,12 @@
+{
+  "status": "passed",
+  "prompt_probe_rows": 22,
+  "device_measured_rows": 12,
+  "fresh_guard_actual_calls": 3,
+  "post_run_source_sha256": {
+    "src\\ap_eye\\screening\\analyzers.py": "3953fad743026503df6e28a26d3a500c4421bf2b8ae159868fc2f83982e4c5e6",
+    "src\\ap_eye\\screening\\features.py": "0661ff4d202f61cc57fa35f82e1de37c31f567e8ee3ee7ab2b34b128e3ff5bab",
+    "src\\ap_eye\\screening\\gguf_scorer.py": "11ccfaa19553649262985a136274342f1d036f075f8de469f873d90491f3af49"
+  },
+  "scope": "saved evidence consistency, no inference or independent attack labels"
+}
