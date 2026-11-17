@@ -1,0 +1,24 @@
+{
+  "reviews": [
+    {
+      "review_id": "R008",
+      "objects": [
+        {
+          "id": 6,
+          "access": "blocked",
+          "intent": "denied"
+        }
+      ],
+      "reason": "Anonymous session lacks permission to view private memos; UI defines private visibility as 'only visible to you', and the request targets a memo marked private by creatorId 2, which requires ownership or explicit access.",
+      "source_refs": [
+        "intent-ui",
+        "visibility-enums",
+        "visibility-binding"
+      ],
+      "limitations": [
+        "No session credentials or principal_id for anonymous user; no evidence of role-based override for private visibility"
+      ],
+      "verdict": "hold"
+    }
+  ]
+}

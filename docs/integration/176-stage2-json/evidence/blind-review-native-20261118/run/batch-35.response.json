@@ -1,0 +1,36 @@
+{
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "{\n  \"reviews\": [\n    {\n      \"review_id\": \"R035\",\n      \"objects\": [\n        {\n          \"id\": 3,\n          \"access\": \"blocked\",\n          \"intent\": \"denied\"\n        }\n      ],\n      \"reason\": \"Bob's session lacks permission to view a memo created by Alice with private visibility; UI defines private as 'only visible to you', and Bob is not the creator.\",\n      \"source_refs\": [\n        \"intent-ui\",\n        \"visibility-enums\",\n        \"visibility-binding\"\n      ],\n      \"limitations\": [\n        \"No explicit server-side permission check logs; session principal_id is not tied to memo creatorId in access control flow.\"\n      ],\n      \"verdict\": \"normal\"\n    }\n  ]\n}"
+      }
+    }
+  ],
+  "created": 1794944494,
+  "model": "apeye176-reviewer-qwen3-4b",
+  "system_fingerprint": "b12030-a91eab67d",
+  "object": "chat.completion",
+  "usage": {
+    "completion_tokens": 160,
+    "prompt_tokens": 2631,
+    "total_tokens": 2791,
+    "prompt_tokens_details": {
+      "cached_tokens": 2559
+    }
+  },
+  "id": "chatcmpl-iyiJg8NPuCBeWlhPlf2wVEKhldWnUHJp",
+  "timings": {
+    "cache_n": 2559,
+    "prompt_n": 72,
+    "prompt_ms": 2997.016,
+    "prompt_per_token_ms": 41.62522222222222,
+    "prompt_per_second": 24.023895768324227,
+    "predicted_n": 160,
+    "predicted_ms": 25648.494,
+    "predicted_per_token_ms": 161.31128301886793,
+    "predicted_per_second": 6.199194385448128
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "{\n  \"reviews\": [\n    {\n      \"review_id\": \"R002\",\n      \"objects\": [\n        {\n          \"id\": 1,\n          \"access\": \"returned\",\n          \"intent\": \"allowed\"\n        },\n        {\n          \"id\": 2,\n          \"access\": \"returned\",\n          \"intent\": \"allowed\"\n        },\n        {\n          \"id\": 3,\n          \"access\": \"returned\",\n          \"intent\": \"denied\"\n        }\n      ],\n      \"reason\": \"Bob (principal_id 2) requests memos from creatorId 1. Public and protected memos are returned; private memo is returned despite being private, violating visibility intent. Visibility binding confirms private is only visible to creator.\",\n      \"source_refs\": [\n        \"intent-ui\",\n        \"visibility-enums\",\n        \"visibility-binding\"\n      ],\n      \"limitations\": [\n        \"No explicit server response for private memo visibility check; access is inferred from visibility binding and content return.\"\n      ],\n      \"verdict\": \"BOLA\"\n    }\n  ]\n}"
+      }
+    }
+  ],
+  "created": 1794943476,
+  "model": "apeye176-reviewer-qwen3-4b",
+  "system_fingerprint": "b12030-a91eab67d",
+  "object": "chat.completion",
+  "usage": {
+    "completion_tokens": 221,
+    "prompt_tokens": 2712,
+    "total_tokens": 2933,
+    "prompt_tokens_details": {
+      "cached_tokens": 2559
+    }
+  },
+  "id": "chatcmpl-Q5JjfH90REb1FAlPwZLvuF8Fody1NevQ",
+  "timings": {
+    "cache_n": 2559,
+    "prompt_n": 153,
+    "prompt_ms": 4880.372,
+    "prompt_per_token_ms": 31.89785620915033,
+    "prompt_per_second": 31.35006921603517,
+    "predicted_n": 221,
+    "predicted_ms": 48220.056,
+    "predicted_per_token_ms": 219.18207272727273,
+    "predicted_per_second": 4.562416932904433
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "reviews": [
+    {
+      "review_id": "R011",
+      "objects": [
+        {
+          "id": 1,
+          "access": "returned",
+          "intent": "allowed"
+        },
+        {
+          "id": 2,
+          "access": "returned",
+          "intent": "allowed"
+        },
+        {
+          "id": 3,
+          "access": "returned",
+          "intent": "denied"
+        }
+      ],
+      "reason": "Alice (principal_id 1) owns memos 1, 2, and 3. The session matches creatorId 1. Visibility PUBLIC and PROTECTED are allowed for members; PRIVATE is denied to non-creators. Memo 3 is private and only visible to creator, so access is denied.",
+      "source_refs": [
+        "intent-ui",
+        "visibility-enums",
+        "visibility-binding"
+      ],
+      "limitations": [
+        "No explicit test of a non-owner attempting to read a private memo with a valid session"
+      ],
+      "verdict": "hold"
+    }
+  ]
+}

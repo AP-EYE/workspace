@@ -1,0 +1,22 @@
+{
+  "reviews": [
+    {
+      "review_id": "R022",
+      "objects": [
+        {
+          "id": 3,
+          "access": "blocked",
+          "intent": "denied"
+        }
+      ],
+      "reason": "Anonymous session requests a private memo (id 3) owned by alice. UI defines private as 'only visible to you', so non-creator access is denied. 403 error confirms no access, no content returned.",
+      "source_refs": [
+        "intent-ui",
+        "visibility-enums",
+        "visibility-binding"
+      ],
+      "limitations": [],
+      "verdict": "hold"
+    }
+  ]
+}

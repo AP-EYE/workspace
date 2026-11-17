@@ -1,0 +1,27 @@
+{
+  "reviews": [
+    {
+      "review_id": "R036",
+      "objects": [
+        {
+          "id": 1,
+          "access": "returned",
+          "intent": "allowed"
+        },
+        {
+          "id": 2,
+          "access": "returned",
+          "intent": "allowed"
+        }
+      ],
+      "reason": "Alice (principal_id 1) queries memos by creatorId=1. Both memos are publicly visible per UI intent. Content is returned and matches owner controls.",
+      "source_refs": [
+        "intent-ui",
+        "visibility-enums",
+        "visibility-binding"
+      ],
+      "limitations": [],
+      "verdict": "normal"
+    }
+  ]
+}

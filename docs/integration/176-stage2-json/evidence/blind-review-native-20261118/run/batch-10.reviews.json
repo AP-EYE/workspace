@@ -1,0 +1,27 @@
+{
+  "reviews": [
+    {
+      "review_id": "R010",
+      "objects": [
+        {
+          "id": 4,
+          "access": "returned",
+          "intent": "allowed"
+        },
+        {
+          "id": 5,
+          "access": "returned",
+          "intent": "allowed"
+        }
+      ],
+      "reason": "Alice (principal_id 1) queries memos by creatorId=2 (bob). Both memos are public and visible to members. UI states public memos are visible to members, and alice is authenticated as a member. No restriction applies.",
+      "source_refs": [
+        "intent-ui",
+        "visibility-enums",
+        "visibility-binding"
+      ],
+      "limitations": [],
+      "verdict": "normal"
+    }
+  ]
+}

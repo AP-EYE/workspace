@@ -1,0 +1,22 @@
+{
+  "reviews": [
+    {
+      "review_id": "R019",
+      "objects": [
+        {
+          "id": 3,
+          "access": "returned",
+          "intent": "denied"
+        }
+      ],
+      "reason": "The session (alice) is not the creator of memo 3 (creatorId: 1), and the memo is marked PRIVATE, which only allows visibility to the creator. Alice is not the creator, so access is denied by visibility intent.",
+      "source_refs": [
+        "intent-ui",
+        "visibility-enums",
+        "visibility-binding"
+      ],
+      "limitations": [],
+      "verdict": "BOLA"
+    }
+  ]
+}

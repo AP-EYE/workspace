@@ -1,0 +1,26 @@
+{
+  "reviews": [
+    {
+      "review_id": "R030",
+      "objects": [
+        {
+          "id": 1,
+          "access": "returned",
+          "intent": "allowed"
+        },
+        {
+          "id": 2,
+          "access": "returned",
+          "intent": "allowed"
+        }
+      ],
+      "reason": "Bob (principal_id 2) requests memos from creatorId 1. Both memos are publicly visible per intent-ui; public visibility allows all members to see them. No role or session control overrides this.",
+      "source_refs": [
+        "intent-ui",
+        "visibility-enums"
+      ],
+      "limitations": [],
+      "verdict": "normal"
+    }
+  ]
+}

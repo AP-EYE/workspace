@@ -1,0 +1,36 @@
+{
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "{\n  \"reviews\": [\n    {\n      \"review_id\": \"R034\",\n      \"objects\": [\n        {\n          \"id\": 1,\n          \"access\": \"returned\",\n          \"intent\": \"allowed\"\n        }\n      ],\n      \"reason\": \"Anonymous session requests memos from creatorId=1. The memo is publicly visible per intent-ui; public visibility allows all users to see it, including anonymous ones. Evidence confirms visibility and content match.\",\n      \"source_refs\": [\n        \"intent-ui\",\n        \"visibility-enums\"\n      ],\n      \"limitations\": [],\n      \"verdict\": \"normal\"\n    }\n  ]\n}"
+      }
+    }
+  ],
+  "created": 1794944465,
+  "model": "apeye176-reviewer-qwen3-4b",
+  "system_fingerprint": "b12030-a91eab67d",
+  "object": "chat.completion",
+  "usage": {
+    "completion_tokens": 134,
+    "prompt_tokens": 2641,
+    "total_tokens": 2775,
+    "prompt_tokens_details": {
+      "cached_tokens": 2559
+    }
+  },
+  "id": "chatcmpl-5Zxa3hZ3hNqicWXsBbKCiLVDGQOc1e3j",
+  "timings": {
+    "cache_n": 2559,
+    "prompt_n": 82,
+    "prompt_ms": 3406.547,
+    "prompt_per_token_ms": 41.54325609756098,
+    "prompt_per_second": 24.07129565510178,
+    "predicted_n": 134,
+    "predicted_ms": 21399.154,
+    "predicted_per_token_ms": 160.89589473684208,
+    "predicted_per_second": 6.215198974688438
+  }
+}

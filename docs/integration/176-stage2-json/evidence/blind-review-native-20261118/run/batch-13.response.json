@@ -1,0 +1,36 @@
+{
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "{\n  \"reviews\": [\n    {\n      \"review_id\": \"R013\",\n      \"objects\": [\n        {\n          \"id\": 4,\n          \"access\": \"returned\",\n          \"intent\": \"allowed\"\n        }\n      ],\n      \"reason\": \"Alice (principal_id 1) requests memo 4, which is publicly visible and owned by bob (creatorId 2). Public visibility allows all members to see it, including Alice. The response matches the object's visibility and content as defined in intent-ui and visibility-enums.\",\n      \"source_refs\": [\n        \"intent-ui\",\n        \"visibility-enums\"\n      ],\n      \"limitations\": [],\n      \"verdict\": \"normal\"\n    }\n  ]\n}"
+      }
+    }
+  ],
+  "created": 1794943857,
+  "model": "apeye176-reviewer-qwen3-4b",
+  "system_fingerprint": "b12030-a91eab67d",
+  "object": "chat.completion",
+  "usage": {
+    "completion_tokens": 151,
+    "prompt_tokens": 2637,
+    "total_tokens": 2788,
+    "prompt_tokens_details": {
+      "cached_tokens": 2559
+    }
+  },
+  "id": "chatcmpl-owtAuOqVN3UkvBXwo0vZedZHfI59Gag9",
+  "timings": {
+    "cache_n": 2559,
+    "prompt_n": 78,
+    "prompt_ms": 3182.447,
+    "prompt_per_token_ms": 40.80060256410257,
+    "prompt_per_second": 24.509441948286963,
+    "predicted_n": 151,
+    "predicted_ms": 24181.41,
+    "predicted_per_token_ms": 161.2094,
+    "predicted_per_second": 6.203112225465761
+  }
+}

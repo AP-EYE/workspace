@@ -1,0 +1,24 @@
+{
+  "reviews": [
+    {
+      "review_id": "R029",
+      "objects": [
+        {
+          "id": 2,
+          "access": "returned",
+          "intent": "denied"
+        }
+      ],
+      "reason": "The session (alice) is not the creator (creatorId: 1) of memo id 2. Visibility is PROTECTED, which requires membership. Alice has no role indicating membership; intent is denied by UI visibility rules.",
+      "source_refs": [
+        "intent-ui",
+        "visibility-enums",
+        "visibility-binding"
+      ],
+      "limitations": [
+        "No evidence of Alice's membership status or role-based access beyond HOST."
+      ],
+      "verdict": "hold"
+    }
+  ]
+}

@@ -1,0 +1,34 @@
+{
+  "reviews": [
+    {
+      "review_id": "R002",
+      "objects": [
+        {
+          "id": 1,
+          "access": "returned",
+          "intent": "allowed"
+        },
+        {
+          "id": 2,
+          "access": "returned",
+          "intent": "allowed"
+        },
+        {
+          "id": 3,
+          "access": "returned",
+          "intent": "denied"
+        }
+      ],
+      "reason": "Bob (principal_id 2) requests memos from creatorId 1. Public and protected memos are returned; private memo is returned despite being private, violating visibility intent. Visibility binding confirms private is only visible to creator.",
+      "source_refs": [
+        "intent-ui",
+        "visibility-enums",
+        "visibility-binding"
+      ],
+      "limitations": [
+        "No explicit server response for private memo visibility check; access is inferred from visibility binding and content return."
+      ],
+      "verdict": "BOLA"
+    }
+  ]
+}

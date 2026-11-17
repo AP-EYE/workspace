@@ -1,0 +1,22 @@
+{
+  "reviews": [
+    {
+      "review_id": "R027",
+      "objects": [
+        {
+          "id": 4,
+          "access": "returned",
+          "intent": "allowed"
+        }
+      ],
+      "reason": "Bob's session (principal_id 2) accesses memo 4, which is publicly visible. The UI defines public visibility as 'everyone can see', and the memo content is returned successfully with correct visibility and content.",
+      "source_refs": [
+        "intent-ui",
+        "visibility-enums",
+        "visibility-binding"
+      ],
+      "limitations": [],
+      "verdict": "normal"
+    }
+  ]
+}

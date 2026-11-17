@@ -1,0 +1,36 @@
+{
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "{\n  \"reviews\": [\n    {\n      \"review_id\": \"R036\",\n      \"objects\": [\n        {\n          \"id\": 1,\n          \"access\": \"returned\",\n          \"intent\": \"allowed\"\n        },\n        {\n          \"id\": 2,\n          \"access\": \"returned\",\n          \"intent\": \"allowed\"\n        }\n      ],\n      \"reason\": \"Alice (principal_id 1) queries memos by creatorId=1. Both memos are publicly visible per UI intent. Content is returned and matches owner controls.\",\n      \"source_refs\": [\n        \"intent-ui\",\n        \"visibility-enums\",\n        \"visibility-binding\"\n      ],\n      \"limitations\": [],\n      \"verdict\": \"normal\"\n    }\n  ]\n}"
+      }
+    }
+  ],
+  "created": 1794944526,
+  "model": "apeye176-reviewer-qwen3-4b",
+  "system_fingerprint": "b12030-a91eab67d",
+  "object": "chat.completion",
+  "usage": {
+    "completion_tokens": 158,
+    "prompt_tokens": 2673,
+    "total_tokens": 2831,
+    "prompt_tokens_details": {
+      "cached_tokens": 2559
+    }
+  },
+  "id": "chatcmpl-6X6PP3kh9D2mrtMBJWpg3dz4NtiA61Os",
+  "timings": {
+    "cache_n": 2559,
+    "prompt_n": 114,
+    "prompt_ms": 4183.504,
+    "prompt_per_token_ms": 36.69740350877193,
+    "prompt_per_second": 27.24988430750873,
+    "predicted_n": 158,
+    "predicted_ms": 27353.182,
+    "predicted_per_token_ms": 174.22408917197453,
+    "predicted_per_second": 5.739734411886705
+  }
+}

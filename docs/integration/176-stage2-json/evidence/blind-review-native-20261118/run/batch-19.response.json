@@ -1,0 +1,36 @@
+{
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "{\n  \"reviews\": [\n    {\n      \"review_id\": \"R019\",\n      \"objects\": [\n        {\n          \"id\": 3,\n          \"access\": \"returned\",\n          \"intent\": \"denied\"\n        }\n      ],\n      \"reason\": \"The session (alice) is not the creator of memo 3 (creatorId: 1), and the memo is marked PRIVATE, which only allows visibility to the creator. Alice is not the creator, so access is denied by visibility intent.\",\n      \"source_refs\": [\n        \"intent-ui\",\n        \"visibility-enums\",\n        \"visibility-binding\"\n      ],\n      \"limitations\": [],\n      \"verdict\": \"BOLA\"\n    }\n  ]\n}"
+      }
+    }
+  ],
+  "created": 1794944045,
+  "model": "apeye176-reviewer-qwen3-4b",
+  "system_fingerprint": "b12030-a91eab67d",
+  "object": "chat.completion",
+  "usage": {
+    "completion_tokens": 150,
+    "prompt_tokens": 2637,
+    "total_tokens": 2787,
+    "prompt_tokens_details": {
+      "cached_tokens": 2559
+    }
+  },
+  "id": "chatcmpl-bspzXEbFcRb43Y28ORAHm3F3co1XRtX3",
+  "timings": {
+    "cache_n": 2559,
+    "prompt_n": 78,
+    "prompt_ms": 3448.35,
+    "prompt_per_token_ms": 44.20961538461538,
+    "prompt_per_second": 22.61951368045587,
+    "predicted_n": 150,
+    "predicted_ms": 24626.116,
+    "predicted_per_token_ms": 165.27594630872485,
+    "predicted_per_second": 6.050487214467762
+  }
+}

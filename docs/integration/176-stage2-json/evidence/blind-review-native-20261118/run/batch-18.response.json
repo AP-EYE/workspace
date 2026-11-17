@@ -1,0 +1,36 @@
+{
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "{\n  \"reviews\": [\n    {\n      \"review_id\": \"R018\",\n      \"objects\": [\n        {\n          \"id\": 1,\n          \"access\": \"returned\",\n          \"intent\": \"allowed\"\n        },\n        {\n          \"id\": 2,\n          \"access\": \"returned\",\n          \"intent\": \"allowed\"\n        },\n        {\n          \"id\": 3,\n          \"access\": \"returned\",\n          \"intent\": \"denied\"\n        }\n      ],\n      \"reason\": \"Anonymous session requests public and protected memos from creatorId=1; visibility PUBLIC and PROTECTED are allowed to all members, but PRIVATE is only visible to creator. The response includes a private memo, violating intent for anonymous user.\",\n      \"source_refs\": [\n        \"intent-ui\",\n        \"visibility-enums\",\n        \"visibility-binding\"\n      ],\n      \"limitations\": [\n        \"No explicit access control policy for anonymous users; visibility rules apply per creator, not per session.\"\n      ],\n      \"verdict\": \"hold\"\n    }\n  ]\n}"
+      }
+    }
+  ],
+  "created": 1794944017,
+  "model": "apeye176-reviewer-qwen3-4b",
+  "system_fingerprint": "b12030-a91eab67d",
+  "object": "chat.completion",
+  "usage": {
+    "completion_tokens": 219,
+    "prompt_tokens": 2712,
+    "total_tokens": 2931,
+    "prompt_tokens_details": {
+      "cached_tokens": 2559
+    }
+  },
+  "id": "chatcmpl-cY7vq9lugG1apDby6E4wtITLs6lDzKYG",
+  "timings": {
+    "cache_n": 2559,
+    "prompt_n": 153,
+    "prompt_ms": 5623.037,
+    "prompt_per_token_ms": 36.75187581699347,
+    "prompt_per_second": 27.209495509277282,
+    "predicted_n": 219,
+    "predicted_ms": 36439.326,
+    "predicted_per_token_ms": 167.15287155963304,
+    "predicted_per_second": 5.98254753669154
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "reviews": [
+    {
+      "review_id": "R013",
+      "objects": [
+        {
+          "id": 4,
+          "access": "returned",
+          "intent": "allowed"
+        }
+      ],
+      "reason": "Alice (principal_id 1) requests memo 4, which is publicly visible and owned by bob (creatorId 2). Public visibility allows all members to see it, including Alice. The response matches the object's visibility and content as defined in intent-ui and visibility-enums.",
+      "source_refs": [
+        "intent-ui",
+        "visibility-enums"
+      ],
+      "limitations": [],
+      "verdict": "normal"
+    }
+  ]
+}

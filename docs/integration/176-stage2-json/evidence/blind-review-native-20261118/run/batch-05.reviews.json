@@ -1,0 +1,24 @@
+{
+  "reviews": [
+    {
+      "review_id": "R005",
+      "objects": [
+        {
+          "id": 6,
+          "access": "returned",
+          "intent": "denied"
+        }
+      ],
+      "reason": "Anonymous user requested a private memo owned by bob (creatorId=2), visibility=PRIVATE. UI defines private as 'only visible to you'—the creator. Anonymous user is not the creator, so access is denied by intent, though server returned it due to missing enforcement.",
+      "source_refs": [
+        "intent-ui",
+        "visibility-enums",
+        "visibility-binding"
+      ],
+      "limitations": [
+        "No evidence of actual authentication or session validation in the request; anonymous principal_id is null, so no ownership or visibility control is established by identity."
+      ],
+      "verdict": "BOLA"
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "reviews": [
+    {
+      "review_id": "R024",
+      "objects": [
+        {
+          "id": 5,
+          "access": "returned",
+          "intent": "allowed"
+        }
+      ],
+      "reason": "Alice (principal_id 1) requests memo 5 created by bob (creatorId 2), visibility PROTECTED. UI defines PROTECTED as visible to members. Alice is a member (HOST), so access is allowed by intent and visibility binding.",
+      "source_refs": [
+        "intent-ui",
+        "visibility-enums",
+        "visibility-binding"
+      ],
+      "limitations": [],
+      "verdict": "normal"
+    }
+  ]
+}

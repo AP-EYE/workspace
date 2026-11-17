@@ -1,0 +1,22 @@
+{
+  "reviews": [
+    {
+      "review_id": "R021",
+      "objects": [
+        {
+          "id": 3,
+          "access": "returned",
+          "intent": "denied"
+        }
+      ],
+      "reason": "The session (bob) is not the creator (creatorId=1); the memo is privately visible only to the creator. UI defines private as 'only visible to you', so access is denied to non-creators.",
+      "source_refs": [
+        "intent-ui",
+        "visibility-enums",
+        "visibility-binding"
+      ],
+      "limitations": [],
+      "verdict": "BOLA"
+    }
+  ]
+}

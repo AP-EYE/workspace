@@ -1,0 +1,21 @@
+{
+  "reviews": [
+    {
+      "review_id": "R009",
+      "objects": [
+        {
+          "id": 1,
+          "access": "returned",
+          "intent": "allowed"
+        }
+      ],
+      "reason": "Alice (principal_id 1) created memo 1 with public visibility; the session matches the owner and the UI defines public as visible to everyone, so access is allowed by intent and product logic.",
+      "source_refs": [
+        "intent-ui",
+        "visibility-enums"
+      ],
+      "limitations": [],
+      "verdict": "normal"
+    }
+  ]
+}
