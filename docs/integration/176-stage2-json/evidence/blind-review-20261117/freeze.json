@@ -1,0 +1,26 @@
+{
+  "protocol": "ap-eye.blind-label-review/1",
+  "frozen_at": "2026-11-17T12:11:20.995447+00:00",
+  "case_count": 36,
+  "sha256_encoding": "UTF-8 text bytes with CRLF normalized to LF",
+  "capture_path": "docs/dataset/validation-2026-10-06/evidence/memos-http.json",
+  "capture_sha256": "6b745bc82c6a82dba11b5fd3b79a4f663d9619a6ca9ca7698ec42c884e8b40d0",
+  "files": {
+    "packet.json": "6f85a6c872778d973d7c808bbcff9ec1483a9fe17f4f83a34be4563249404596",
+    "mapping.json": "6b598cb5d05dc851b156f80eaf8aa2b564bbbf9527fdf02652b398e56b9dd036",
+    "system.txt": "980d9524d8bbce5f411e48f88dbde61b33c23c518083ffb67bfb75cb4d867f85"
+  },
+  "reviewer_model": "llama3.1:8b",
+  "reviewer_model_digest": "46e0c10c039e019119339687c3c1757cc81b9da49709a3b3924863ba87ca666e",
+  "batch_size": 6,
+  "options": {
+    "temperature": 0,
+    "seed": 176182,
+    "num_ctx": 16384,
+    "num_predict": 4096
+  },
+  "human_verified": false,
+  "coordinator_prior_label_exposure": true,
+  "reviewer_prior_label_exposure": false,
+  "comparison_before_seal": false
+}
