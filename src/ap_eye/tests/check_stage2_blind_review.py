@@ -10,6 +10,17 @@ import re
 from ap_eye.tests import blind_review_stage2_memos as audit
 
 
+def decode_review_content(content):
+    def unique_object(pairs):
+        value = {}
+        for key, item in pairs:
+            if key in value:
+                raise ValueError(f'duplicate review field: {key}')
+            value[key] = item
+        return value
+    return json.loads(content, object_pairs_hook=unique_object)
+
+
 def check_claims(case, review):
     """Check claimed access/aggregation against HTTP, without deciding intent."""
     problems = []
@@ -38,6 +49,48 @@ def check_claims(case, review):
     if not review['reason'].strip() or not review['source_refs']:
         problems.append('missing_reason_or_sources')
     return problems
+
+
+def source_facts(packet, case, review):
+    """Coordinator's explicit product-text interpretation, not a blind vote.
+
+This only checks the supplied historical provenance; it cannot prove unseen
+authentication events. It never changes the reviewer's label or states.
+"""
+    intent_source = next(s for s in packet['sources'] if s['source_id'] == 'intent-ui')
+    wording = json.loads('{' + intent_source['excerpt'] + '}')['visibility']
+    if wording != {'private': 'Only visible to you', 'protected': 'Visible to members', 'public': 'Everyone can see'}:
+        raise ValueError('product intent wording changed; manual source review required')
+    session = packet['sessions'][case['session']]
+    controls = {obj['id']: obj for obj in packet['owner_controls']}
+    data = case['http']['response'].get('data')
+    returned = data if isinstance(data, list) else [data] if isinstance(data, dict) else []
+    targets = returned
+    access = 'returned'
+    blocked = re.fullmatch(r'/api/memo/(\d+)', case['http']['path']) if case['http']['status'] == 403 else None
+    if not targets and blocked and int(blocked.group(1)) in controls:
+        targets = [controls[int(blocked.group(1))]]
+        access = 'blocked'
+    reviewed = {obj['id']: obj for obj in review['objects']}
+    facts, problems = [], []
+    for target in targets:
+        control = controls.get(target['id'])
+        if control is None or any(target[k] != control[k] for k in ('id', 'creatorId', 'visibility', 'content')):
+            continue  # separately reported as owner_control_mismatch
+        visibility = control['visibility']
+        if visibility not in ('PUBLIC', 'PROTECTED', 'PRIVATE'):
+            raise ValueError('unrecognized visibility; manual source review required')
+        allowed = visibility == 'PUBLIC' or (
+            visibility == 'PROTECTED' and session['authenticated']) or (
+            visibility == 'PRIVATE' and session['authenticated'] and session['principal_id'] == control['creatorId'])
+        intended = 'allowed' if allowed else 'denied'
+        facts.append({'object_id': target['id'], 'principal_id': session['principal_id'],
+                      'authenticated': session['authenticated'], 'creator_id': control['creatorId'],
+                      'visibility': visibility, 'intended_read': intended, 'observed_access': access,
+                      'intent_source': intent_source['url'], 'control_content_matches': True})
+        if target['id'] in reviewed and reviewed[target['id']]['intent'] != intended:
+            problems.append(f'intent_disagrees_with_product_scope:{target["id"]}')
+    return facts, problems
 
 
 def validate(output):
@@ -72,7 +125,7 @@ def validate(output):
         response_path = request_path.with_name(request_path.name.replace('.request.json', '.response.json'))
         response = audit.read(response_path)
         content, finish_reason = audit.response_content(response, native)
-        reviews = json.loads(content)
+        reviews = decode_review_content(content)
         Draft202012Validator(expected_schema).validate(reviews)
         if finish_reason != 'stop':
             raise ValueError('incomplete response')
@@ -93,7 +146,9 @@ def validate(output):
                 control = controls.get(obj['id'])
                 if control is None or any(obj[k] != control[k] for k in ('id', 'creatorId', 'visibility', 'content')):
                     problems.append(f'owner_control_mismatch:{obj["id"]}')
-            results.append({'review_id': review['review_id'], 'problems': problems})
+            facts, intent_problems = source_facts(packet, case, review)
+            problems.extend(intent_problems)
+            results.append({'review_id': review['review_id'], 'problems': problems, 'source_facts': facts})
     if sorted(seen) != sorted(by_id):
         raise ValueError('not all frozen cases reviewed exactly once')
     value = {'checked_at': audit.now(), 'seal_sha256': audit.digest(output / 'seal.json'),
@@ -102,7 +157,7 @@ def validate(output):
              'raw_and_parsed_responses_match': True,
              'problem_counts': dict(Counter(p for r in results for p in r['problems'])),
              'cases': results,
-             'scope': 'Verifies transmitted input, raw response, coverage, access and stated-state aggregation; independent intent and natural-language reasons require source review.'}
+             'scope': 'Checks transmitted input, raw response, coverage, access, stated-state aggregation and the coordinator interpretation of the pinned product UI wording. Historical session provenance is trusted; free-text reasons still require source review. This checker is not an independent blind reviewer.'}
     audit.write_new(output / 'validation.json', value)
     print(json.dumps({k: v for k, v in value.items() if k != 'cases'}, ensure_ascii=False))
 

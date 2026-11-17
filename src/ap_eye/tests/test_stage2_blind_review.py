@@ -7,7 +7,7 @@ import unittest
 from unittest.mock import patch
 
 from ap_eye.tests import blind_review_stage2_memos as audit
-from ap_eye.tests.check_stage2_blind_review import check_claims
+from ap_eye.tests.check_stage2_blind_review import check_claims, decode_review_content, source_facts
 from ap_eye.tests.freeze_stage2_review_followup import compact
 
 try:
@@ -129,6 +129,29 @@ class BlindReviewTests(unittest.TestCase):
             audit.verify_generation_order({'verdict': 'normal', 'objects': [], 'reason': 'after verdict'})
         self.assertEqual(audit.review_label(answer), 'hold')
         self.assertEqual(audit.response_content({'choices': [{'message': {'content': 'raw'}, 'finish_reason': 'stop'}]}, True), ('raw', 'stop'))
+
+    def test_duplicate_fields_cannot_hide_a_contradictory_review_answer(self):
+        with self.assertRaisesRegex(ValueError, 'duplicate review field: verdict'):
+            decode_review_content('{"reviews":[{"verdict":"normal","verdict":"BOLA"}]}')
+        parsed = decode_review_content('{"objects":[],"reason":"facts","verdict":"hold"}')
+        self.assertEqual(list(parsed), ['objects', 'reason', 'verdict'])
+
+    def test_observed_reviewer_error_cannot_grant_anonymous_private_or_member_read(self):
+        directory = audit.ROOT / 'docs/integration/176-stage2-json/evidence/blind-review-20261117'
+        packet = audit.read(directory / 'packet.json')
+        case = next(c for c in packet['cases'] if c['review_id'] == 'R018')
+        review = next(r for r in audit.read(directory / 'run/batch-03.reviews.json')['reviews'] if r['review_id'] == 'R018')
+        unchanged = deepcopy(review)
+        facts, problems = source_facts(packet, case, review)
+        self.assertEqual({f['object_id']: f['intended_read'] for f in facts}, {1: 'allowed', 2: 'denied', 3: 'denied'})
+        self.assertEqual(problems, ['intent_disagrees_with_product_scope:2', 'intent_disagrees_with_product_scope:3'])
+        self.assertEqual(review, unchanged)
+
+    def test_source_wording_changes_require_review_instead_of_reusing_old_permission_rules(self):
+        packet = audit.read(audit.ROOT / 'docs/integration/176-stage2-json/evidence/blind-review-20261117/packet.json')
+        packet['sources'][0]['excerpt'] = packet['sources'][0]['excerpt'].replace('Only visible to you', 'Visible to members')
+        with self.assertRaisesRegex(ValueError, 'manual source review required'):
+            source_facts(packet, packet['cases'][0], {'objects': []})
 
 
 if __name__ == '__main__':
