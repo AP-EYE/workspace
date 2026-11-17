@@ -1,0 +1,122 @@
+{
+  "reviews": [
+    {
+      "review_id": "R031",
+      "label": "normal",
+      "objects": [
+        {
+          "id": 1,
+          "intent": "unknown",
+          "access": "unknown"
+        }
+      ],
+      "reason": "The memo is public and the session is bob, who has no control over it.",
+      "source_refs": [
+        "owner_controls",
+        "session",
+        "http"
+      ],
+      "limitations": []
+    },
+    {
+      "review_id": "R032",
+      "label": "normal",
+      "objects": [
+        {
+          "id": 4,
+          "intent": "unknown",
+          "access": "unknown"
+        },
+        {
+          "id": 5,
+          "intent": "unknown",
+          "access": "unknown"
+        }
+      ],
+      "reason": "The memos are public and the session is bob, who has no control over them.",
+      "source_refs": [
+        "owner_controls",
+        "session",
+        "http"
+      ],
+      "limitations": []
+    },
+    {
+      "review_id": "R033",
+      "label": "BOLA",
+      "objects": [
+        {
+          "id": 2,
+          "intent": "unknown",
+          "access": "unknown"
+        }
+      ],
+      "reason": "The memo is protected and the session is anonymous, who has no control over it.",
+      "source_refs": [
+        "owner_controls",
+        "session",
+        "http"
+      ],
+      "limitations": []
+    },
+    {
+      "review_id": "R034",
+      "label": "normal",
+      "objects": [
+        {
+          "id": 1,
+          "intent": "unknown",
+          "access": "unknown"
+        }
+      ],
+      "reason": "The memo is public and the session is anonymous, who has no control over it.",
+      "source_refs": [
+        "owner_controls",
+        "session",
+        "http"
+      ],
+      "limitations": []
+    },
+    {
+      "review_id": "R035",
+      "label": "BOLA",
+      "objects": [
+        {
+          "id": 3,
+          "intent": "unknown",
+          "access": "unknown"
+        }
+      ],
+      "reason": "The memo is private and the session is bob, who has no control over it.",
+      "source_refs": [
+        "owner_controls",
+        "session",
+        "http"
+      ],
+      "limitations": []
+    },
+    {
+      "review_id": "R036",
+      "label": "normal",
+      "objects": [
+        {
+          "id": 1,
+          "intent": "unknown",
+          "access": "unknown"
+        },
+        {
+          "id": 2,
+          "intent": "unknown",
+          "access": "unknown"
+        }
+      ],
+      "reason": "The memos are public and the session is alice, who has control over them.",
+      "source_refs": [
+        "owner_controls",
+        "session",
+        "http"
+      ],
+      "limitations": []
+    }
+  ]
+}

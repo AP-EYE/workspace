@@ -1,0 +1,166 @@
+{
+  "reviews": [
+    {
+      "review_id": "R001",
+      "label": "normal",
+      "objects": [
+        {
+          "id": 3,
+          "intent": "unknown",
+          "access": "unknown"
+        }
+      ],
+      "reason": "The memo is private, but the owner is not the principal. The principal is anonymous, and the memo is not blocked in the owner controls.",
+      "source_refs": [
+        "intent-ui",
+        "visibility-enums",
+        "visibility-binding",
+        "session-fixture",
+        "owner_controls"
+      ],
+      "limitations": [
+        "The principal is anonymous, and the memo is not blocked in the owner controls."
+      ]
+    },
+    {
+      "review_id": "R002",
+      "label": "normal",
+      "objects": [
+        {
+          "id": 1,
+          "intent": "unknown",
+          "access": "unknown"
+        },
+        {
+          "id": 2,
+          "intent": "unknown",
+          "access": "unknown"
+        },
+        {
+          "id": 3,
+          "intent": "unknown",
+          "access": "unknown"
+        }
+      ],
+      "reason": "The memo is public, and the owner is not the principal. The principal is bob, and the memo is not blocked in the owner controls.",
+      "source_refs": [
+        "intent-ui",
+        "visibility-enums",
+        "visibility-binding",
+        "session-fixture",
+        "owner_controls"
+      ],
+      "limitations": [
+        "The principal is bob, and the memo is not blocked in the owner controls."
+      ]
+    },
+    {
+      "review_id": "R003",
+      "label": "BOLA",
+      "objects": [
+        {
+          "id": 6,
+          "intent": "unknown",
+          "access": "unknown"
+        }
+      ],
+      "reason": "The memo is private, and the owner is the principal. The principal is alice, and the memo is blocked in the owner controls.",
+      "source_refs": [
+        "intent-ui",
+        "visibility-enums",
+        "visibility-binding",
+        "session-fixture",
+        "owner_controls"
+      ],
+      "limitations": [
+        "The principal is alice, and the memo is blocked in the owner controls."
+      ]
+    },
+    {
+      "review_id": "R004",
+      "label": "normal",
+      "objects": [
+        {
+          "id": 4,
+          "intent": "unknown",
+          "access": "unknown"
+        },
+        {
+          "id": 5,
+          "intent": "unknown",
+          "access": "unknown"
+        },
+        {
+          "id": 6,
+          "intent": "unknown",
+          "access": "unknown"
+        }
+      ],
+      "reason": "The memo is public, and the owner is not the principal. The principal is alice, and the memo is not blocked in the owner controls.",
+      "source_refs": [
+        "intent-ui",
+        "visibility-enums",
+        "visibility-binding",
+        "session-fixture",
+        "owner_controls"
+      ],
+      "limitations": [
+        "The principal is alice, and the memo is not blocked in the owner controls."
+      ]
+    },
+    {
+      "review_id": "R005",
+      "label": "normal",
+      "objects": [
+        {
+          "id": 6,
+          "intent": "unknown",
+          "access": "unknown"
+        }
+      ],
+      "reason": "The memo is private, and the owner is not the principal. The principal is anonymous, and the memo is not blocked in the owner controls.",
+      "source_refs": [
+        "intent-ui",
+        "visibility-enums",
+        "visibility-binding",
+        "session-fixture",
+        "owner_controls"
+      ],
+      "limitations": [
+        "The principal is anonymous, and the memo is not blocked in the owner controls."
+      ]
+    },
+    {
+      "review_id": "R006",
+      "label": "normal",
+      "objects": [
+        {
+          "id": 4,
+          "intent": "unknown",
+          "access": "unknown"
+        },
+        {
+          "id": 5,
+          "intent": "unknown",
+          "access": "unknown"
+        },
+        {
+          "id": 6,
+          "intent": "unknown",
+          "access": "unknown"
+        }
+      ],
+      "reason": "The memo is public, and the owner is not the principal. The principal is anonymous, and the memo is not blocked in the owner controls.",
+      "source_refs": [
+        "intent-ui",
+        "visibility-enums",
+        "visibility-binding",
+        "session-fixture",
+        "owner_controls"
+      ],
+      "limitations": [
+        "The principal is anonymous, and the memo is not blocked in the owner controls."
+      ]
+    }
+  ]
+}

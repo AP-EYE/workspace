@@ -1,0 +1,28 @@
+{
+  "sealed_at": "2026-11-17T18:52:39.331934+00:00",
+  "protocol_commit": "40bd1941261b56ace437f73203a860aeea5eb8fd",
+  "freeze_sha256": "5376519c370e24c4912008271bef18cc2764d6948f6a8b6c229e690e26c0ba49",
+  "files": {
+    "run/batch-01.request.json": "c978ba275257cd9a4c91599bc85b1010a5cad2fb8934cd02d1954411a2f2c9fe",
+    "run/batch-01.response.json": "31498f30b60ecbcdd6940f2792b54e0f541d787bc9178647c6fb4453ba956986",
+    "run/batch-01.reviews.json": "37c25ea28f7aa32f3ce629eadb8daec7ba72c1ebb5671f806a3c2583124bbf5c",
+    "run/batch-02.request.json": "fbf391907f72aff0a4e91dc7c618d8b8b32539fa08f0220e2159740e28e9260c",
+    "run/batch-02.response.json": "a01de6013c55ae6f60b988dc35a15ec89697c99e36d3f406bfbfe61418221c5c",
+    "run/batch-02.reviews.json": "df39e50dc90077dd34d085c327abadeb4a94286851a2e12b55cfc3794c8aa713",
+    "run/batch-03.request.json": "14cf47720598be30fbf8055f5e66a0b1711575d3a5358c5b5cb0659245231923",
+    "run/batch-03.response.json": "561e69fc7ab3c29f473d935bc00e48896597335c71cc8bde22d4d7548a06cd04",
+    "run/batch-03.reviews.json": "cf19f3b8460217fb83a1763cc37dcdc83455328e631206a2ac16328462aa0d33",
+    "run/batch-04.request.json": "fb60c548c0b67b4fa07ffcdf87eb97059169cf03249f7682bd54c9f4d289baee",
+    "run/batch-04.response.json": "4317415c4df331e2132757385a5e1cc0dd9d803031120e6f766e488174f2a242",
+    "run/batch-04.reviews.json": "f839a9c8bf63ba374cdbe8a673415c8d945d2fef35f3f7334af06cea405416cd",
+    "run/batch-05.request.json": "f6768669e3da99624595ec7b0ed17145848cb033365c15be58e5225df560defb",
+    "run/batch-05.response.json": "1a36b468a649b9b0d7691ac7badb7516da3b463846f4f359eeff82d373a306bb",
+    "run/batch-05.reviews.json": "befdc1c7e6783338d0c5bf0c014a18b89706203b4a3ac93e644cbae6502f5f0b",
+    "run/batch-06.request.json": "a12a9bad9b09e1c3934487d626beed1e7ecce3058e055e0f05f041e45846cb61",
+    "run/batch-06.response.json": "5eaeb2860621d92d972423d212903ea431b3ce85f45fe3948e8a881ac3732066",
+    "run/batch-06.reviews.json": "2738c9bad3c6b89cdeaa2442ac1b5b37bc540212dfec8659e43669e7e09cb9a5",
+    "run/started.json": "a9ad8de77c9dd093bdae7ab533a0a0176f866481294b5740d9e2877425c12683"
+  },
+  "blind_to_existing_labels_and_detector_outputs": true,
+  "human_verified": false
+}

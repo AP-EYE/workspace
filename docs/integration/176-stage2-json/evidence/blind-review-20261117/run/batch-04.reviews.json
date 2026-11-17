@@ -1,0 +1,112 @@
+{
+  "reviews": [
+    {
+      "review_id": "R019",
+      "label": "normal",
+      "objects": [
+        {
+          "id": 3,
+          "intent": "unknown",
+          "access": "unknown"
+        }
+      ],
+      "reason": "The memo with id 3 has visibility set to PRIVATE, but the session is alice, who is the creator of the memo. Therefore, the access is normal.",
+      "source_refs": [
+        "owner_controls",
+        "session",
+        "http"
+      ],
+      "limitations": []
+    },
+    {
+      "review_id": "R020",
+      "label": "normal",
+      "objects": [
+        {
+          "id": 6,
+          "intent": "unknown",
+          "access": "unknown"
+        }
+      ],
+      "reason": "The memo with id 6 has visibility set to PRIVATE, but the session is bob, who is not the creator of the memo. Therefore, the access is normal.",
+      "source_refs": [
+        "owner_controls",
+        "session",
+        "http"
+      ],
+      "limitations": []
+    },
+    {
+      "review_id": "R021",
+      "label": "normal",
+      "objects": [
+        {
+          "id": 3,
+          "intent": "unknown",
+          "access": "unknown"
+        }
+      ],
+      "reason": "The memo with id 3 has visibility set to PRIVATE, but the session is bob, who is not the creator of the memo. Therefore, the access is normal.",
+      "source_refs": [
+        "owner_controls",
+        "session",
+        "http"
+      ],
+      "limitations": []
+    },
+    {
+      "review_id": "R022",
+      "label": "BOLA",
+      "objects": [
+        {
+          "id": 3,
+          "intent": "unknown",
+          "access": "unknown"
+        }
+      ],
+      "reason": "The memo with id 3 has visibility set to PRIVATE, but the session is anonymous, who is not the creator of the memo. Therefore, the access is BOLA.",
+      "source_refs": [
+        "owner_controls",
+        "session",
+        "http"
+      ],
+      "limitations": []
+    },
+    {
+      "review_id": "R023",
+      "label": "normal",
+      "objects": [
+        {
+          "id": 6,
+          "intent": "unknown",
+          "access": "unknown"
+        }
+      ],
+      "reason": "The memo with id 6 has visibility set to PRIVATE, but the session is alice, who is not the creator of the memo. Therefore, the access is normal.",
+      "source_refs": [
+        "owner_controls",
+        "session",
+        "http"
+      ],
+      "limitations": []
+    },
+    {
+      "review_id": "R024",
+      "label": "normal",
+      "objects": [
+        {
+          "id": 5,
+          "intent": "unknown",
+          "access": "unknown"
+        }
+      ],
+      "reason": "The memo with id 5 has visibility set to PROTECTED, but the session is alice, who is the creator of the memo. Therefore, the access is normal.",
+      "source_refs": [
+        "owner_controls",
+        "session",
+        "http"
+      ],
+      "limitations": []
+    }
+  ]
+}
