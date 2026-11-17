@@ -1,6 +1,6 @@
 # #176 2차 LLM 연결 — JSON v4와 운영 흐름
 
-2026-11-17. **1차 의심·정보 부족 후보 → 실제 로컬 LLM → JSON 검증 → PostgreSQL → 운영 화면**을 연결했다. 정책 없는 후보도 분석한다. [#176](https://github.com/AP-EYE/workspace/issues/176)의 전체 범위를 [#182](https://github.com/AP-EYE/workspace/pull/182)에서 완료하므로 `Closes #176`을 유지한다.
+2026-11-18. **1차 의심·정보 부족 후보 → 실제 로컬 LLM → JSON 검증 → PostgreSQL → 운영 화면**을 연결했다. 정책 없는 후보도 분석한다. 선정한 Memos 36건의 [별도 모델 블라인드 검토와 근거 조정](independent-review.md)까지 기록했다. [#176](https://github.com/AP-EYE/workspace/issues/176)의 완료 조건별 산출물을 [#182](https://github.com/AP-EYE/workspace/pull/182)에 갖추므로 `Closes #176`을 유지한다. 팀 승인·병합은 별도다.
 
 ## 1. 리뷰 반영과 규격
 
@@ -14,6 +14,7 @@
 | [result.schema.json](result.schema.json) | `ap-eye.stage2-result/4`: 서버 결과 봉투 |
 | [analysis.example.json](analysis.example.json) · [results.example.json](results.example.json) | 설명용 예시. 실제 모델 결과와 구분 |
 | [review-criteria.md](review-criteria.md) | 모델 답과 독립된 평가 정답 검토 기준 |
+| [independent-review.md](independent-review.md) | 36건 블라인드 검토 원답·오류·공식 근거 조정, 완료 조건 대응 |
 | [verification.md](verification.md) | 실제 실행·회귀 검증과 한계 |
 
 본문의 모든 키는 필수다. `decision`은 정상·보류·BOLA, `confidence`는 0~1 또는 -1, `reason`은 전체 판단 이유다. `basis`는 신원·객체 대응·읽기 허용 의도·실제 반환/차단의 상태와 근거 ID, `evidence`는 근거의 해석 이유, `context`는 한계와 추가 확인 사항이다.
