@@ -6,7 +6,7 @@ from datetime import timedelta
 from pathlib import Path
 
 from ap_eye.collector.gateway import to_event
-from ap_eye.screening.features import Reference, collector_events, window, stamp
+from ap_eye.screening.features import Reference, collector_events, response_object_count, window, stamp
 from ap_eye.screening.analyzers import Rules, StandardizedDistance, IsolationForest, SemIf, run
 from ap_eye.research.screening_compare import fixture
 from ap_eye.screening.handoff import handoff
@@ -74,6 +74,7 @@ class FeatureTests(SharedFixture, unittest.TestCase):
                             seconds=60, **self.provenance["coverage"])
             self.assertEqual(result["values"]["response_bytes_mean"], -1)
             self.assertEqual(result["values"]["response_bytes_max"], -1)
+            self.assertEqual(result["values"]["response_bytes_sum"], -1)
 
     def test_draft174_uses_actual_minimum_maximum_and_404_count(self):
         rows = [dict(self.events[0], timestamp=(stamp(self.training[0]["start"]) + timedelta(seconds=t)).isoformat(),
@@ -268,7 +269,7 @@ class Draft174FeatureTests(SharedFixture, unittest.TestCase):
     def test_unknown_2xx_object_count_is_missing_not_zero(self):
         result = self.values(self.rows([(0, 200, 52, 1), (1, 200, 51, None)]))
         self.assertEqual(result["values"]["response_object_sum"], -1)
-        self.assertEqual(result["missing"]["response_object_sum"], "response_body_not_logged")
+        self.assertEqual(result["missing"]["response_object_sum"], "object_count_unknown")
         self.assertEqual(result["values"]["response_bytes_sum"], 103)
 
     def test_object_count_reads_only_fully_logged_json(self):
@@ -283,6 +284,14 @@ class Draft174FeatureTests(SharedFixture, unittest.TestCase):
                                  event(None, "skipped"), event(None, "withheld")], pseudonym_key=b"test-key-1234567890")
         self.assertEqual([row["response_object_count"] for row in rows], [3, 1, None, None])
         self.assertNotIn('"id"', json.dumps(rows))
+
+    def test_object_count_is_unknown_for_scalar_or_absent_json(self):
+        """Fully logged bodies that are not an array or object, or lack content, are unknown (not 0 or 1)."""
+        for content in (5, "text", None, True, False):
+            self.assertIsNone(response_object_count({"response": {"logged": "full", "content": content}}))
+        self.assertIsNone(response_object_count({"response": {"logged": "full"}}))
+        self.assertIsNone(response_object_count({"response": None}))
+        self.assertIsNone(response_object_count({}))
 
     def test_repository_gateway_sample_matches_feature_draft_example(self):
         """#174 check with the repository gateway sample (docs/research/2026-11-15-api-request-features, section 5)."""

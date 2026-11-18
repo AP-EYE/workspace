@@ -162,7 +162,7 @@ def window(events: list[dict], *, api_id: str, actor: str, start: str, seconds: 
         values[name] = compute() if count and ok else None
         if values[name] is None:
             reasons[name] = ("empty_window" if not count else
-                             "response_body_not_logged" if name == "response_object_sum" else "not_collected_or_invalid")
+                             "object_count_unknown" if name == "response_object_sum" else "not_collected_or_invalid")
     for name in ("ip_reputation",):
         values[name], reasons[name] = None, "not_collected"
     values = {name: MISSING if value is None else value for name, value in values.items()}
