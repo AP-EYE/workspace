@@ -1,6 +1,6 @@
 # 1차 선별용 API 요청·응답 피처 정의 (#174, 초안)
 
-**상태: 11/16 중간 점검용 초안이다. 추출 코드는 아직 없고, 이 표가 확정된 뒤 이 표대로 만든다.**
+**상태: 정의는 #179에서 병합했다. 추출 코드는 #172의 공통 피처 함수(`src/ap_eye/screening/features.py`)를 이어 받아 `screening-features/2`로 구현했다(8절). 미룬 것은 9절에 모았다.**
 
 1차 선별(정상 패턴 ML·규칙·SemIf)이 같이 쓸 피처를 정한다. 피처는 게이트웨이 로그의 요청·응답을 **숫자로 바꾼 값**이다. 응답 본문 전체를 학습에 넣지 않고, "이 API가 평소보다 크게 응답했다", "이 요청자가 5분 동안 객체를 평소보다 많이 가져갔다"처럼 비교할 수 있는 숫자만 남긴다. 이상 징후만으로 BOLA를 확정하지 않는다.
 
@@ -58,7 +58,7 @@
 | `request_count` | 창 안 요청 수 | 정수 | 없음 | 5분 | 낮음 | 있음 | **불가**(요청자 없음) |
 | `min_gap_seconds` | 창 안 연속 요청 간격의 최솟값 | 소수 | 요청이 2개 미만이면 결측 | 5분 | 낮음 | 있음 | 불가 |
 | `distinct_object_count` | 창 안에서 접근한 서로 다른 객체 ID 수 | 정수 | 경로에 객체 ID가 없는 API면 결측 | 5분 | 낮음 | 있음 | 불가 |
-| `denied_ratio` | 401·403 응답 비율 | 비율 | 요청 0이면 결측 | 5분 | 중간 | 있음 | 불가 |
+| `auth_failure_ratio` | 401·403 응답 비율 | 비율 | 요청 0이면 결측 | 5분 | 중간 | 있음 | 불가 |
 | `not_found_ratio` | 404 응답 비율. 남의 객체 ID를 차례로 넣어 볼 때 늘어난다 | 비율 | 요청 0이면 결측 | 5분 | 중간 | 있음 | 불가 |
 | `response_bytes_max` | 창 안 응답 크기 최댓값 | 정수 | 응답 크기가 모두 결측이면 결측 | 5분 | 높음(A와 같음) | 있음 | 불가 |
 | `response_object_sum` | 창 안 응답 객체 수 합 | 정수 | 객체 수가 모두 결측이면 결측 | 5분 | 중간 | 있음 | 불가 |
@@ -84,7 +84,7 @@
 
 | 피처 | 정의 | 자료형 | 결측 처리 | 시간 단위 | 누수 위험 | 우리 로그 | 근거 |
 |---|---|---|---|---|---|---|---|
-| `other_error_ratio` | 403·404를 뺀 4xx·5xx 응답 비율(400 잘못된 요청, 500 서버 오류 등). 403·404는 `denied_ratio`·`not_found_ratio`가 이미 세므로 겹치지 않게 뺐다 | 비율 | 요청 0이면 결측 | 5분 | 중간 | 있음 | Akamai 오류 수, F5 오류율 |
+| `other_error_ratio` | 401·403·404를 뺀 4xx·5xx 응답 비율(400 잘못된 요청, 429 요청 과다, 500 서버 오류 등). 401·403·404는 `auth_failure_ratio`·`not_found_ratio`가 이미 세므로 겹치지 않게 뺐다 | 비율 | 요청 0이면 결측 | 5분 | 중간 | 있음 | Akamai 오류 수, F5 오류율 |
 | `response_bytes_sum` | 창 안 응답 크기 합(가져간 데이터 양) | 정수 | 응답 크기가 모두 결측이면 결측 | 5분 | 높음(A와 같음) | 있음 | Akamai 가져간 데이터 양, F5 응답 처리량 |
 | `sequential_object_ratio` | 창 안 숫자 객체 ID를 정렬했을 때 바로 다음 번호(+1)로 이어지는 비율. 객체 ID를 차례로 넣어 보는 행동 | 비율 | 숫자 ID가 2개 미만이거나 ID가 숫자가 아니면 결측 | 5분 | 낮음 | 있음(경로 안 ID) | F5 비공개 자원 식별자의 체계적 열거·반복 탐색. 우리 정의는 그중 연속 번호 형태만 본다. UUID나 무작위 순서로 훑는 경우는 잡지 못한다 |
 | `new_object_ratio` | 창 안 객체 중 이 요청자가 학습 기간에 한 번도 접근하지 않은 객체의 비율 | 비율 | 학습 기간 기록이 없으면 결측 | 5분 | **높음.** 학습 기간 기록만 써야 한다 | 있음 | F5 사용자-객체 접근 관계 |
@@ -115,15 +115,15 @@
 
 ```json
 {
-  "feature_version": "api-features/0.1-draft",
-  "feature_order": ["request_count", "min_gap_seconds", "distinct_object_count", "denied_ratio",
+  "feature_version": "screening-features/2",
+  "feature_order": ["request_count", "min_gap_seconds", "distinct_object_count", "auth_failure_ratio",
                     "not_found_ratio", "response_bytes_max", "response_object_sum"],
   "api_id": "GET /api/records/{recordId}",
   "actor": "hmac:93d6ba1bc963bf5e",
   "window_start": "2026-10-30T06:00:00+00:00",
   "window_seconds": 300,
   "features": {"request_count": 4, "min_gap_seconds": 0.0, "distinct_object_count": 4,
-               "denied_ratio": 0.25, "not_found_ratio": 0.25,
+               "auth_failure_ratio": 0.25, "not_found_ratio": 0.25,
                "response_bytes_max": 349, "response_object_sum": 2}
 }
 ```
@@ -134,7 +134,7 @@
 
 ```json
 {"features": {"request_count": 1, "min_gap_seconds": -1, "distinct_object_count": 1,
-              "denied_ratio": 0, "not_found_ratio": 0,
+              "auth_failure_ratio": 0, "not_found_ratio": 0,
               "response_bytes_max": 120, "response_object_sum": -1}}
 ```
 
@@ -174,7 +174,7 @@
 | `request_count` | 4 | 4건 |
 | `min_gap_seconds` | 0.0 | 4건이 같은 초에 왔다 |
 | `distinct_object_count` | 4 | 객체 2, 3, 4, 9 |
-| `denied_ratio` | 0.25 | 403 1건 ÷ 4 |
+| `auth_failure_ratio` | 0.25 | 403 1건 ÷ 4 |
 | `not_found_ratio` | 0.25 | 404 1건 ÷ 4 |
 | `response_bytes_max` | 349 | 403 응답의 크기 |
 | `response_object_sum` | 2 | 본문이 남은 2건만 셈 |
@@ -204,18 +204,61 @@ C 묶음(평소 대비)은 정상 기간 값이 없어 계산하지 않았고, D
    - **AI 추천:** 이번 버전에서는 **빼고**, 사용자 구분은 `actor`(인증 헤더·쿠키 지문)로 한다. 운영 환경에서 실제 사용자 IP가 찍히는지(`X-Forwarded-For` 등) 확인한 뒤 다음 버전에서 다시 정한다.
 4. **누수 위험이 높은 피처(`response_bytes` 등)를 학습에서 뺄지.**
    - **AI 추천:** 빼지 않는다. 응답 크기의 누수는 ATRDF·APISentry 같은 **공개 데이터셋에서 공격 응답 크기가 정답과 겹치는 문제**라, 1번 추천대로 우리 로그로 학습하면 해당하지 않는다. 공개 데이터셋으로 평가할 때만 이 피처를 뺀 결과도 함께 본다. 시각 자체와 쿠키는 계속 쓰지 않는다.
-5. **응답 크기 피처를 2xx 응답만으로 계산할지.** 5절 예시에서 최댓값이 403 오류 응답으로 정해졌다. F5도 API 요청·응답 학습에 2xx·3xx 응답만 쓴다(#178 D절).
-   - **AI 추천:** 응답 크기 피처(`response_bytes_max`, `response_bytes_sum`, `response_bytes_vs_usual`)는 **2xx 응답만으로 계산**한다. 오류가 났다는 사실은 `denied_ratio`·`not_found_ratio`·`other_error_ratio`가 따로 세므로 정보가 빠지지 않는다. 다만 성공 응답을 반환하는 BOLA도 있어 2xx만으로 정상을 보증하지는 못한다.
+5. **응답 크기 피처를 2xx 응답만으로 계산할지. → 반영(8절)** 5절 예시에서 최댓값이 403 오류 응답으로 정해졌다. F5도 API 요청·응답 학습에 2xx·3xx 응답만 쓴다(#178 D절).
+   - **AI 추천:** 응답 크기 피처(`response_bytes_max`, `response_bytes_sum`, `response_bytes_vs_usual`)는 **2xx 응답만으로 계산**한다. 오류가 났다는 사실은 `auth_failure_ratio`·`not_found_ratio`·`other_error_ratio`가 따로 세므로 정보가 빠지지 않는다. 다만 성공 응답을 반환하는 BOLA도 있어 2xx만으로 정상을 보증하지는 못한다.
 6. **요청 간격에 밀리초가 필요한지.** 게이트웨이 시각이 초 단위라 같은 초의 요청은 간격 0초가 된다.
    - **AI 추천:** 이번 버전은 `min_gap_seconds`를 초 단위 그대로 두고 "1초 미만은 구분 못 함"을 한계로 적는다. 게이트웨이 로그에 밀리초 시각을 더하는 일(nginx `$msec`)은 게이트웨이 변경이라 별도 이슈로 낸다.
-7. **E 묶음(상용 제품 참고 후보 5개)을 이번 버전에 넣을지.**
+7. **E 묶음(상용 제품 참고 후보 5개)을 이번 버전에 넣을지. → `other_error_ratio`, `response_bytes_sum` 반영, 나머지 3개는 다음 버전(9절)**
    - **AI 추천:** 로그만으로 바로 계산되는 `other_error_ratio`, `response_bytes_sum`, `sequential_object_ratio`, `api_distinct_actor_count`는 **넣는다.** `new_object_ratio`는 요청자별 과거 접근 기록을 따로 저장해야 해서 **다음 버전**으로 미룬다.
-8. **피처 이름·버전을 #180(#172 시제품)과 하나로 맞추기.** #180은 이미 일부 피처를 다른 이름으로 구현했다(`denied_ratio` ↔ `auth_failure_ratio`, `distinct_object_count` ↔ `distinct_record_ids`, 버전 `screening-features/1` ↔ 이 문서 `api-features/0.1-draft`).
+8. **피처 이름·버전을 #180(#172 시제품)과 하나로 맞추기. → 반영(8절). 대응 이름이 같으면 #180 이름을 따르고, 뜻이 흐린 것만 바꿨다** #180은 이미 일부 피처를 다른 이름으로 구현했다(`denied_ratio` ↔ `auth_failure_ratio`, `distinct_object_count` ↔ `distinct_record_ids`, 버전 `screening-features/1` ↔ 이 문서 `api-features/0.1-draft`).
    - **AI 추천:** 피처 이름은 **이 문서의 이름**을 기준으로 하고 #180이 대응표로 맞춘다. 버전 이름은 #180이 이미 코드에 쓰는 **`screening-features`로 통일**하고, 이 문서 확정본을 `screening-features/1`로 한다.
-9. **일부 값이 결측일 때 최댓값·합을 남길지.** 이 문서는 "모두 결측일 때만 결측"이고, #180은 "하나라도 결측이면 결측"이다. 일부만 보고 구한 최댓값은 실제 최댓값보다 작을 수 있다(#180 `feature-draft-174.md`).
+9. **일부 값이 결측일 때 최댓값·합을 남길지. → 하나라도 모르면 -1(8절)** 이 문서는 "모두 결측일 때만 결측"이고, #180은 "하나라도 결측이면 결측"이다. 일부만 보고 구한 최댓값은 실제 최댓값보다 작을 수 있다(#180 `feature-draft-174.md`).
    - **AI 추천:** #180처럼 **하나라도 결측이면 결측**으로 둔다. 2번(입력이 부족하면 정상으로 통과시키지 않음)과도 맞는다. 일부 값이 꼭 필요해지면 "완전한 창인지" 표시를 함께 추가한다.
+
+## 8. 구현: `screening-features/2` (#174 추출 코드)
+
+#172가 만든 공통 피처 함수(`src/ap_eye/screening/features.py`의 `collector_events`, `window`)를 새로 만들지 않고 이어 받아 고쳤다. 규칙·통계 ML·SemIf가 이 함수의 출력을 같이 쓴다. 이름과 정의가 바뀌어 버전을 `screening-features/1`에서 `/2`로 올렸다. `/1`로 만든 기존 실험 기록과 섞지 않는다.
+
+| 피처 (코드 이름) | `/1`에서 | 계산 |
+|---|---|---|
+| `request_count`, `requests_per_second` | 같음 | 창 안 요청 수, 초당 요청 수 |
+| `distinct_object_count` | `distinct_record_ids`에서 이름 변경 | 서로 다른 객체 ID 수. 개수라는 뜻과 BOLA의 object 용어에 맞췄다 |
+| `median_gap_seconds`, `min_gap_seconds` | 같음 | 요청 간격 중앙값·최솟값. 요청 2개 미만이면 -1 |
+| `auth_failure_ratio` | 같음 (이 문서의 `denied_ratio`) | 401·403 비율 |
+| `not_found_ratio` | 같음 | 404 비율 |
+| `other_error_ratio` | `server_error_ratio`(5xx만)를 바꿈 | 401·403·404를 뺀 4xx·5xx 비율. 위 두 비율과 겹치지 않는다 |
+| `response_bytes_mean`, `response_bytes_max` | `response_body_bytes_mean`에서 이름 변경, 계산 범위 변경 | **2xx 응답만** 평균·최댓값 |
+| `response_bytes_sum` | 새로 추가 | 2xx 응답 크기 합(가져간 데이터 양) |
+| `response_object_sum` | `response_object_count_mean`(미수집)을 바꿈 | 2xx 응답 중 본문이 남은(`logged: full`) JSON의 객체 수 합. 최상위가 배열이면 원소 수, 객체면 1. 본문 내용은 복사하지 않고 개수만 남긴다 |
+| `request_bytes_mean` | `request_body_bytes_mean`에서 이름 변경 | 요청 본문 크기 평균 |
+| `duration_ms_mean` | 같음 | 응답 시간 평균 |
+| `ip_reputation` | 같음 | 데이터에 없음. 항상 -1 |
+
+**결측과 2xx 규칙**
+
+- 값을 구할 수 없으면 -1이고 `missing`에 이유를 남긴다(4절, #172 구현 그대로).
+- 창 안에 요청은 있지만 2xx 응답이 하나도 없으면, 응답 크기·객체 수 피처는 **0**이다. 실제로 받은 데이터가 없다는 뜻이며 결측이 아니다.
+- 2xx 응답 중 하나라도 크기나 객체 수를 모르면 그 피처는 -1이다. 일부만 보고 구한 최댓값·합은 실제보다 작을 수 있어서다.
+
+**검증**
+
+- `src/ap_eye/tests/test_screening_features.py`의 `Draft174FeatureTests`: 오류 비율 세 개가 겹치지 않는지, 2xx가 없는 창, 2xx 객체 수를 모를 때, 본문이 남은 JSON만 세는지, 그리고 5절의 레포 게이트웨이 시험 로그 4건이 5절 표와 같은 값이 되는지 확인한다(2xx만 세므로 응답 크기 최댓값은 52, 합은 103).
+- 이름을 바꾼 기존 #172 테스트(`test_screening_features.py`, `test_semif_guard.py`)와 `research/semif_miss_probe.py`를 함께 고쳤다. 404 응답 크기를 최댓값에 넣던 기존 테스트는 2xx 규칙에 맞게 기대값을 바꿨다.
+
+## 9. 다음 버전으로 미룬 것
+
+| 항목 | 미룬 이유 | 관련 |
+|---|---|---|
+| `sequential_object_ratio` (객체 번호 순차 탐색) | 공통 함수가 개인정보 보호를 위해 객체 ID를 지문(해시)으로 바꿔 넘겨서, 번호가 이어지는지 알 수 없다. 원래 번호를 남길지 설계부터 정해야 한다 | 3절 E, #178 |
+| `api_distinct_actor_count` (API별 요청자 수) | 지금 함수는 "요청자 × API × 창" 단위다. API 단위 집계 함수를 따로 만들어야 한다 | 3절 E, #178 |
+| `new_object_ratio` (처음 보는 객체 비율) | 요청자별 과거 접근 기록을 따로 저장해야 한다 | 3절 E, #178 |
+| 평소 대비 피처 (`response_bytes_vs_usual`, `object_count_vs_usual`) | 같은 API 정상 기간 값이 필요하다. 학습 데이터(7절 1번)가 정해진 뒤 만든다 | 3절 C, #175 |
+| IP·UA 피처 | 수집기가 버린다. 넣을지 미정(7절 3번) | 3절 D, 6절 |
+| 요청 간격 밀리초 | 게이트웨이 시각이 초 단위다. 게이트웨이 변경이라 별도 이슈가 필요하다(7절 6번) | 5절 |
+| 감싼 목록의 객체 수 | `{"data": [...]}`처럼 목록을 감싼 응답은 최상위가 객체라 1로 센다. 검사 설정의 응답 위치(예: Memos `/data`)를 받아 세도록 고쳐야 한다 | 8절 |
+| 학습 데이터 선택 | 7절 1번 미정. 11/16 점검에서 학습 데이터는 보류하고 ML 학습은 뒤로 미뤘다 | #175 |
 
 ## 한계
 
-- 초안이다. 정상·이상 예시로 값을 직접 검증하는 일과 추출 코드는 아직 하지 않았다.
+- 추출 코드 검증은 레포 시험 로그와 합성 이벤트로 했다. 실제 운영 트래픽으로는 아직 계산해 보지 않았다.
 - ATRDF 열은 @h34hg0가 #175 조사로 2026-11-15 팀 채널에 공유한 데이터셋 후보 조사표 `ap-eye-175-dataset-candidates_v2.csv`(44개 후보, 레포 미포함)의 1순위 ATRDF dataset_2 행을 따랐다. 원본 데이터는 직접 열어 확인하지 않았다. 조사표가 #175에서 레포에 올라가면 경로로 바꾼다. `duration_ms`는 조사표에 없어 미확인으로 두었다.

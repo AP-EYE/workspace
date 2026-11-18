@@ -3,6 +3,7 @@ import copy
 import json
 import unittest
 from datetime import timedelta
+from pathlib import Path
 
 from ap_eye.collector.gateway import to_event
 from ap_eye.screening.features import Reference, collector_events, window, stamp
@@ -62,16 +63,16 @@ class FeatureTests(SharedFixture, unittest.TestCase):
         rows[1]["response_body_bytes"] = None
         result = window(rows, api_id=rows[0]["api_id"], actor=rows[0]["actor"], start=self.training[0]["start"],
                         seconds=60, **self.provenance["coverage"])
-        self.assertEqual(result["values"]["response_body_bytes_mean"], -1)
-        self.assertIn("response_body_bytes_mean", result["missing"])
-        self.assertEqual(result["values"]["response_object_count_mean"], -1)
+        self.assertEqual(result["values"]["response_bytes_mean"], -1)
+        self.assertIn("response_bytes_mean", result["missing"])
+        self.assertEqual(result["values"]["response_object_sum"], -1)
 
     def test_invalid_and_boolean_response_sizes_are_missing(self):
         for value in (True, -1, float("inf"), "300"):
-            rows = [{**self.events[0], "response_body_bytes": value}]
+            rows = [{**self.events[0], "status": 200, "response_body_bytes": value}]
             result = window(rows, api_id=rows[0]["api_id"], actor=rows[0]["actor"], start=self.training[0]["start"],
                             seconds=60, **self.provenance["coverage"])
-            self.assertEqual(result["values"]["response_body_bytes_mean"], -1)
+            self.assertEqual(result["values"]["response_bytes_mean"], -1)
             self.assertEqual(result["values"]["response_bytes_max"], -1)
 
     def test_draft174_uses_actual_minimum_maximum_and_404_count(self):
@@ -83,12 +84,14 @@ class FeatureTests(SharedFixture, unittest.TestCase):
         self.assertEqual(values["request_count"], 3)
         self.assertEqual(values["min_gap_seconds"], 3)
         self.assertEqual(values["median_gap_seconds"], 5)
-        self.assertEqual(values["response_bytes_max"], 60000)
-        self.assertEqual(values["response_body_bytes_mean"], 20400)
+        # #174: response size counts 2xx responses only; the two 404 pages are not received data.
+        self.assertEqual(values["response_bytes_max"], 600)
+        self.assertEqual(values["response_bytes_mean"], 600)
+        self.assertEqual(values["response_bytes_sum"], 600)
         self.assertEqual(values["not_found_ratio"], 2 / 3)
 
     def test_partial_response_capture_does_not_claim_a_complete_maximum(self):
-        rows = [dict(self.events[0], response_body_bytes=size) for size in (60000, None)]
+        rows = [dict(self.events[0], status=200, response_body_bytes=size) for size in (60000, None)]
         result = window(rows, api_id=rows[0]["api_id"], actor=rows[0]["actor"], start=self.training[0]["start"],
                         seconds=60, **self.provenance["coverage"])
         self.assertEqual(result["values"]["response_bytes_max"], -1)
@@ -116,15 +119,15 @@ class FeatureTests(SharedFixture, unittest.TestCase):
         self.assertEqual(result["status"], "error")
 
     def test_feature_availability_is_frozen_before_evaluation(self):
-        self.assertIn("response_body_bytes_mean", self.reference.features)
+        self.assertIn("response_bytes_mean", self.reference.features)
         frame = self.reference.frame(self.cases[-2][1], case_id="missing")
-        self.assertIn("response_body_bytes_mean", frame["features"])
-        self.assertEqual(frame["observed_window"][frame["features"].index("response_body_bytes_mean")], -1)
+        self.assertIn("response_bytes_mean", frame["features"])
+        self.assertEqual(frame["observed_window"][frame["features"].index("response_bytes_mean")], -1)
         self.assertEqual(Rules(self.reference).predict(frame)["status"], "unavailable")
 
     def test_missing_is_minus_one_never_null_and_never_a_real_value(self):
         missing = copy.deepcopy(self.cases[-2][1])
-        name = "response_body_bytes_mean"
+        name = "response_bytes_mean"
         self.assertEqual(missing["values"][name], -1)
         self.assertTrue(missing["missing"][name])
         self.assertTrue(all(value is not None for value in missing["values"].values()))
@@ -233,6 +236,72 @@ class AnalyzerTests(SharedFixture, unittest.TestCase):
         self.assertEqual(result["ai_explanation"]["status"], "ok")
         self.assertEqual(result["judgment"]["verdict"], "보류")
         self.assertEqual(result["first_stage"], candidate)
+
+
+class Draft174FeatureTests(SharedFixture, unittest.TestCase):
+    """#174 names and rules on top of the shared #172 window function."""
+
+    def rows(self, specs):
+        begin = stamp(self.training[0]["start"])
+        return [dict(self.events[0], timestamp=(begin + timedelta(seconds=t)).isoformat(), status=status,
+                     response_body_bytes=size, response_object_count=objects)
+                for t, status, size, objects in specs]
+
+    def values(self, rows):
+        return window(rows, api_id=rows[0]["api_id"], actor=rows[0]["actor"], start=self.training[0]["start"],
+                      seconds=60, **self.provenance["coverage"])
+
+    def test_error_ratios_do_not_overlap(self):
+        rows = self.rows([(0, 200, 10, 1), (1, 401, 10, 1), (2, 403, 10, 1), (3, 404, 10, 1),
+                          (4, 400, 10, 1), (5, 429, 10, 1), (6, 500, 10, 1), (7, 503, 10, 1)])
+        values = self.values(rows)["values"]
+        self.assertEqual(values["auth_failure_ratio"], 2 / 8)
+        self.assertEqual(values["not_found_ratio"], 1 / 8)
+        self.assertEqual(values["other_error_ratio"], 4 / 8)
+
+    def test_window_without_2xx_received_nothing(self):
+        result = self.values(self.rows([(0, 403, 349, None), (1, 404, 330, None)]))
+        for name in ("response_bytes_mean", "response_bytes_max", "response_bytes_sum", "response_object_sum"):
+            self.assertEqual(result["values"][name], 0)
+            self.assertNotIn(name, result["missing"])
+
+    def test_unknown_2xx_object_count_is_missing_not_zero(self):
+        result = self.values(self.rows([(0, 200, 52, 1), (1, 200, 51, None)]))
+        self.assertEqual(result["values"]["response_object_sum"], -1)
+        self.assertEqual(result["missing"]["response_object_sum"], "response_body_not_logged")
+        self.assertEqual(result["values"]["response_bytes_sum"], 103)
+
+    def test_object_count_reads_only_fully_logged_json(self):
+        def event(content, logged="full"):
+            body = {"bytes": 10, "logged": logged}
+            if content is not None:
+                body["content"] = content
+            return to_event({"time": "2026-11-14T00:00:00Z", "method": "GET", "path": "/a/1", "status": 200,
+                             "request": {"headers": {"authorization": "hmac:test"}},
+                             "response": {"headers": {"content-type": "application/json"}, "body": body}})
+        rows = collector_events([event([{"id": 1}, {"id": 2}, {"id": 3}]), event({"id": 1}),
+                                 event(None, "skipped"), event(None, "withheld")], pseudonym_key=b"test-key-1234567890")
+        self.assertEqual([row["response_object_count"] for row in rows], [3, 1, None, None])
+        self.assertNotIn('"id"', json.dumps(rows))
+
+    def test_repository_gateway_sample_matches_feature_draft_example(self):
+        """#174 check with the repository gateway sample (docs/research/2026-11-15-api-request-features, section 5)."""
+        lines = (Path(__file__).parent / "data" / "gateway_access.jsonl").read_text(encoding="utf-8").splitlines()
+        events = collector_events([to_event(json.loads(line)) for line in lines], pseudonym_key=b"test-key-1234567890")
+        target = next(e for e in events if e["api_id"] == "GET /api/records/{id}" and e["status"] == 403)
+        values = window(events, api_id=target["api_id"], actor=target["actor"], start="2026-10-30T06:00:00+00:00",
+                        seconds=300, coverage_start="2026-10-30T06:00:00+00:00",
+                        coverage_end="2026-10-30T06:05:00+00:00")["values"]
+        self.assertEqual(values["request_count"], 4)
+        self.assertEqual(values["distinct_object_count"], 4)
+        self.assertEqual(values["min_gap_seconds"], 0)
+        self.assertEqual(values["auth_failure_ratio"], 0.25)
+        self.assertEqual(values["not_found_ratio"], 0.25)
+        self.assertEqual(values["other_error_ratio"], 0)
+        # 2xx only: 52 + 51 bytes; the 403/404 HTML pages (349, 330 bytes) are excluded.
+        self.assertEqual(values["response_bytes_max"], 52)
+        self.assertEqual(values["response_bytes_sum"], 103)
+        self.assertEqual(values["response_object_sum"], 2)
 
 
 if __name__ == "__main__":
