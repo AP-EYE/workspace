@@ -12,23 +12,24 @@ from statistics import mean, median
 from ap_eye.analyzers.security_features import filter_event
 from ap_eye.inventory.traffic import normalize_path
 
-VERSION = "screening-features/1"
+VERSION = "screening-features/2"  # /2: #174 names, 2xx-only response size, object sum, other errors
 # Keys are always present; a value that cannot be computed is -1 (never null). All features are >= 0.
 MISSING = -1
 FEATURES = {
     "request_count": "requests/window",
     "requests_per_second": "requests/second",
-    "distinct_record_ids": "objects/window",
+    "distinct_object_count": "objects/window",
     "median_gap_seconds": "seconds",
     "min_gap_seconds": "seconds",
     "auth_failure_ratio": "fraction (401 or 403)",
     "not_found_ratio": "fraction (404)",
-    "server_error_ratio": "fraction (500..599)",
-    "response_body_bytes_mean": "bytes/request",
-    "response_bytes_max": "bytes/request (window maximum)",
-    "request_body_bytes_mean": "bytes/request",
+    "other_error_ratio": "fraction (4xx/5xx except 401, 403, 404)",
+    "response_bytes_mean": "bytes/2xx response",
+    "response_bytes_max": "bytes/2xx response (window maximum)",
+    "response_bytes_sum": "bytes/window (2xx responses)",
+    "request_bytes_mean": "bytes/request",
     "duration_ms_mean": "milliseconds/request",
-    "response_object_count_mean": "not collected",
+    "response_object_sum": "objects/window (2xx JSON bodies)",
     "ip_reputation": "not collected",
 }
 
@@ -54,6 +55,21 @@ def present(value) -> bool:
 def fingerprint(value) -> str:
     return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(",", ":"),
                                      allow_nan=False).encode()).hexdigest()
+
+
+def response_object_count(event: dict) -> int | None:
+    """Count objects in a fully logged JSON response body without copying the body (#174).
+
+    A top-level array counts its items and a top-level object counts as one. Anything not
+    fully logged (non-JSON, over the gateway limit, absent) is unknown, not zero.
+    """
+    response = event.get("response")
+    if not isinstance(response, dict) or response.get("logged") != "full":
+        return None
+    content = response.get("content")
+    if isinstance(content, list):
+        return len(content)
+    return 1 if isinstance(content, dict) else None
 
 
 def collector_events(events: list[dict], *, pseudonym_key: bytes, templates=()) -> list[dict]:
@@ -82,6 +98,7 @@ def collector_events(events: list[dict], *, pseudonym_key: bytes, templates=()) 
                      "actor": pseudonym(event["actor"]) if event.get("actor") else None,
                      "record_id": pseudonym(object_id) if object_id is not None else None,
                      "status": event["status"],
+                     "response_object_count": response_object_count(event),
                      **{key: filtered["features"][key] for key in
                         ("response_body_bytes", "request_body_bytes", "duration_ms")}})
     return safe
@@ -113,30 +130,40 @@ def window(events: list[dict], *, api_id: str, actor: str, start: str, seconds: 
     gaps = [(rows[i][0] - rows[i - 1][0]).total_seconds() for i in range(1, count)]
     ids = [event.get("record_id") for _, event in rows]
     values = {"request_count": count, "requests_per_second": count / seconds,
-              "distinct_record_ids": len(set(ids)) if count and all(v is not None for v in ids) else None,
+              "distinct_object_count": len(set(ids)) if count and all(v is not None for v in ids) else None,
               "median_gap_seconds": median(gaps) if gaps else None,
               "min_gap_seconds": min(gaps) if gaps else None,
               "auth_failure_ratio": sum(e["status"] in (401, 403) for _, e in rows) / count if count else None,
               "not_found_ratio": sum(e["status"] == 404 for _, e in rows) / count if count else None,
-              "server_error_ratio": sum(e["status"] >= 500 for _, e in rows) / count if count else None}
+              "other_error_ratio": sum(e["status"] >= 400 and e["status"] not in (401, 403, 404)
+                                       for _, e in rows) / count if count else None}
     reasons = {name: "needs_two_requests" if name in ("median_gap_seconds", "min_gap_seconds") else
-               "incomplete_object_ids" if name == "distinct_record_ids" and count else "empty_window"
+               "incomplete_object_ids" if name == "distinct_object_count" and count else "empty_window"
                for name, value in values.items() if value is None}
-    for source, target in (("response_body_bytes", "response_body_bytes_mean"),
-                           ("request_body_bytes", "request_body_bytes_mean"), ("duration_ms", "duration_ms_mean")):
+    for source, target in (("request_body_bytes", "request_bytes_mean"), ("duration_ms", "duration_ms_mean")):
         observed = [event.get(source) for _, event in rows]
         maximum = 86_400_000 if source == "duration_ms" else 1_000_000_000
         valid = bool(observed) and all(finite(v) and 0 <= v <= maximum for v in observed)
         values[target] = mean(observed) if valid else None
         if not valid:
             reasons[target] = "not_collected_or_invalid" if count else "empty_window"
-        if source == "response_body_bytes":
-            # A partial maximum is only a lower bound, not a complete-window
-            # maximum. Keep it unavailable until capture completeness is known.
-            values["response_bytes_max"] = max(observed) if valid else None
-            if not valid:
-                reasons["response_bytes_max"] = reasons[target]
-    for name in ("response_object_count_mean", "ip_reputation"):
+    # Response size and object features use 2xx responses only (#174): an error page's size is
+    # not data the caller received. A window with requests but no 2xx response received nothing (0).
+    # One unknown 2xx value makes the whole feature unknown: a partial maximum is only a lower bound.
+    success = [event for _, event in rows if 200 <= event["status"] <= 299]
+    sizes = [event.get("response_body_bytes") for event in success]
+    objects = [event.get("response_object_count") for event in success]
+    size_ok = all(finite(v) and 0 <= v <= 1_000_000_000 for v in sizes)
+    object_ok = all(type(v) is int and v >= 0 for v in objects)
+    for name, compute, ok in (("response_bytes_mean", lambda: mean(sizes) if sizes else 0, size_ok),
+                              ("response_bytes_max", lambda: max(sizes) if sizes else 0, size_ok),
+                              ("response_bytes_sum", lambda: sum(sizes), size_ok),
+                              ("response_object_sum", lambda: sum(objects), object_ok)):
+        values[name] = compute() if count and ok else None
+        if values[name] is None:
+            reasons[name] = ("empty_window" if not count else
+                             "object_count_unknown" if name == "response_object_sum" else "not_collected_or_invalid")
+    for name in ("ip_reputation",):
         values[name], reasons[name] = None, "not_collected"
     values = {name: MISSING if value is None else value for name, value in values.items()}
     return {"feature_version": VERSION, "api_id": api_id, "actor": actor,

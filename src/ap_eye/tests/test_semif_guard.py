@@ -54,7 +54,7 @@ class GuardTests(unittest.TestCase):
 
     def test_three_times_bound_is_strict_and_not_case_id_dependent(self):
         frame = self.frame(0)
-        index = frame["features"].index("response_body_bytes_mean")
+        index = frame["features"].index("response_bytes_mean")
         bound = max(row[index] for row in frame["baseline_windows"]) * 3
         stage = GuardedSemIf(self.reference, scorer=lambda _: {"probabilities": [1, 0, 0]})
         frame["observed_window"][index] = bound
@@ -76,7 +76,7 @@ class GuardTests(unittest.TestCase):
                                   start=(begin + timedelta(seconds=n * 300)).isoformat(), seconds=300, **coverage))
         reference = Reference(windows[:16], windows[16:24])
         frame = reference.frame(windows[-1], case_id="single-peak-300s")
-        self.assertEqual(windows[-1]["values"]["response_body_bytes_mean"], 1194)
+        self.assertEqual(windows[-1]["values"]["response_bytes_mean"], 1194)
         self.assertEqual(windows[-1]["values"]["response_bytes_max"], 60000)
         stage = GuardedSemIf(reference, scorer=lambda _: {"probabilities": [1, 0, 0]})
         result = stage.predict(frame)
