@@ -261,13 +261,16 @@ function opsStage2(id, job, user, analysis) {
     ? `${Number((body.confidence * 100).toFixed(1))}%` : '미확인';
   const errorNames = {model_unreachable:'로컬 모델에 연결할 수 없습니다', model_timeout:'모델 응답 시간이 초과됐습니다',
     config_invalid:'로컬 모델 설정을 확인하세요', model_error:'모델 서버 오류', response_truncated:'모델 응답이 잘렸습니다',
+    invalid_first_stage_result:'1차 분석 결과의 상태를 해석할 수 없습니다', stage2_input_too_large:'2차 분석 입력이 32KB를 초과했습니다',
+    invalid_input:'2차 분석 입력을 준비할 수 없습니다',
     invalid_stage2_json:'모델이 올바른 JSON을 반환하지 않았습니다', invalid_stage2_analysis:'모델 판단이 근거·형식 검증을 통과하지 못했습니다',
     unknown_stage2_reference:'제공하지 않은 근거를 인용했습니다', empty_response:'모델 응답이 비었습니다'};
+  const errorCode = result?.error_code || (job?.state === 'failed' ? job.reason : null);
   const detail = body ? `<p><strong class="stage2-decision">${safe(body.decision)}</strong> · 신뢰도 ${confidence}</p><p>${safe(body.reason)}</p>
     <details><summary>2차 판단 근거와 한계</summary>${body.evidence.map(item => `<p><code>${safe(item.ref)}</code> ${safe(item.reason)}</p>`).join('')}
     <dl class="stage2-basis">${Object.entries(body.basis).map(([kind, item]) => `<div><dt>${safe(basisNames[kind] || kind)}</dt><dd>${safe(basisStates[item.state] || item.state)}${item.refs.length ? ` · ${item.refs.map(safe).join(', ')}` : ''}</dd></div>`).join('')}</dl>${body.context.limitations.map(text => `<p>한계: ${safe(text)}</p>`).join('')}
     ${body.context.suggested_checks.map(text => `<p>추가 확인: ${safe(text)}</p>`).join('')}</details>`
-    : result ? `<p>${safe(errorNames[result.error_code] || result.error_code)}</p>`
+    : errorCode ? `<p>${safe(errorNames[errorCode] || errorCode)}</p>`
     : `<p class="hint">${disabled ? '1차에서 분석 대상으로 선택되지 않았습니다.' : busy ? '1차 후보를 로컬 모델이 분석하면 결과가 자동 표시됩니다.' : '이전에 저장한 결과입니다. 분석을 요청할 수 있습니다.'}</p>`;
   return `<section class="llm-explain stage2" data-stage2-section="${safe(id)}" aria-label="2차 LLM 판단"><strong>2차 LLM 판단</strong> ${button}
     <span class="stage2-status" role="status">${safe(states[job?.state] || '분석 미요청')}</span>${detail}

@@ -13,8 +13,8 @@ from time import perf_counter
 from psycopg.types.json import Jsonb
 
 from ap_eye.inventory.store import connect
-from ap_eye.model.contract import STAGE2_RESULT_VERSION
-from ap_eye.model.stage2 import ANALYZER_VERSION, analyze_stage2, load_stage2_config, prepare_input
+from ap_eye.model.contract import STAGE2_RESULT_VERSION, Stage2ContractError
+from ap_eye.model.stage2 import ANALYZER_VERSION, analyze_stage2, first_stage_state, load_stage2_config, prepare_input
 from . import auth
 
 LOG = logging.getLogger(__name__)
@@ -66,30 +66,43 @@ def enqueue(conn, analysis_id: str, payload: dict, username: str, *, retry=False
         signature = source_signature(payload)
         rows = _rows(conn, analysis_id)
         if evidence is None:
-            previous = next((r['payload'] for r in rows if r['payload']['source_signature'] == signature), None)
+            previous = next((r['payload'] for r in rows if r['payload']['source_signature'] == signature
+                             and r['payload'].get('input') is not None), None)
             # A retry keeps the same reviewed sources; a changed source revision
             # never inherits old case evidence implicitly.
             evidence = [item for item in previous['input']['evidence'] if item['ref'] != 'ev:observation:1'] if previous else ()
-        prepared = prepare_input(payload.get('first_stage') or payload['result'], evidence=evidence)
+        first = payload.get('first_stage') or payload.get('result')
+        try:
+            prepared = prepare_input(first, evidence=evidence)
+        except ValueError as error:
+            # Persist a terminal attempt alongside the first-stage record.
+            prepared = None
+            first_state = first_stage_state(first)
+            job_state = 'failed'
+            reason = error.code if isinstance(error, Stage2ContractError) else 'invalid_input'
+        else:
+            first_state = prepared['first_stage_state']
+            if first_state in ('suspect', 'insufficient'):
+                job_state, reason = 'pending', None
+            else:
+                job_state, reason = 'skipped', 'first_stage_' + first_state
         if config is None:
             try:
                 config = load_stage2_config()
             except Exception:
                 config = {'invalid': True}
-        fingerprint = digest({'source': signature, 'input': prepared, 'config': config,
+        input_key = prepared if prepared is not None else {'error': reason}
+        fingerprint = digest({'source': signature, 'input': input_key, 'config': config,
                               'result_version': STAGE2_RESULT_VERSION, 'analyzer_version': ANALYZER_VERSION})
         matching = [r for r in rows if r['payload'].get('fingerprint') == fingerprint]
         if matching and (not retry or matching[0]['payload']['state'] in ('pending', 'running')):
             return public(matching[0])
         attempt = max((r['payload'].get('attempt', 0) for r in rows), default=0) + 1
         key = 'stage2:' + digest([analysis_id, fingerprint, attempt])
-        state = prepared['first_stage_state']
-        candidate = state in ('suspect', 'insufficient')
         value = {'analysis_id': analysis_id, 'source_signature': signature, 'fingerprint': fingerprint,
                  'environment': payload.get('environment', 'observed'), 'input': prepared,
-                 'input_digest': digest(prepared), 'config': config, 'attempt': attempt,
-                 'first_stage_state': state, 'state': 'pending' if candidate else 'skipped',
-                 'reason': None if candidate else 'first_stage_' + state,
+                 'input_digest': digest(prepared) if prepared is not None else None, 'config': config, 'attempt': attempt,
+                 'first_stage_state': first_state, 'state': job_state, 'reason': reason,
                  'result': None, 'model_calls': 0, 'elapsed_seconds': 0,
                  'analyzer_version': ANALYZER_VERSION, 'validation_error': None}
         row = conn.execute("INSERT INTO ops_records(id,kind,username,payload) VALUES (%s,%s,%s,%s) RETURNING id,payload,at",

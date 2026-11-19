@@ -75,7 +75,7 @@ def prepare_input(first: dict, *, evidence: list | tuple = ()) -> dict:
     """
     state = first_stage_state(first)
     if state == 'invalid':
-        raise ValueError('invalid first-stage result')
+        raise Stage2ContractError('invalid_first_stage_result')
     if not isinstance(evidence, (list, tuple)) or len(evidence) > 16:
         raise ValueError('invalid evidence summaries')
     numeric = build_summary(first)
@@ -103,7 +103,7 @@ def prepare_input(first: dict, *, evidence: list | tuple = ()) -> dict:
         raise ValueError('duplicate evidence reference')
     result = {'schema_version': INPUT_VERSION, 'first_stage_state': state, 'evidence': items}
     if len(json.dumps(result, ensure_ascii=False).encode('utf-8')) > 32768:
-        raise ValueError('stage2 input too large')
+        raise Stage2ContractError('stage2_input_too_large')
     return result
 
 

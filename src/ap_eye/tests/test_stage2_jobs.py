@@ -51,6 +51,20 @@ class Stage2JobTests(unittest.TestCase):
             jobs.process_one(conn, 'observed', backend=Backend())
             self.assertEqual([r['payload']['state'] for r in jobs._rows(conn, 'case-176')], ['completed', 'failed'])
 
+    def test_input_preparation_failure_is_idempotent_and_can_be_retried(self):
+        with connect(DSN) as conn:
+            payload = self.seed(conn)
+            invalid_evidence = [{'text': 'incomplete evidence fixture'}]
+            failed = jobs.enqueue(conn, 'case-176', payload, 'ana', evidence=invalid_evidence, config=CONFIG)
+            self.assertEqual((failed['state'], failed['reason'], failed['model_calls']), ('failed', 'invalid_input', 0))
+            duplicate = jobs.enqueue(conn, 'case-176', payload, 'ana', evidence=invalid_evidence, config=CONFIG)
+            self.assertEqual(duplicate['id'], failed['id'])
+            self.assertIsNone(jobs._rows(conn, 'case-176')[0]['payload']['input'])
+            self.assertFalse(jobs.process_one(conn, 'observed', backend=Backend()))
+            queued = jobs.enqueue(conn, 'case-176', payload, 'ana', retry=True, config=CONFIG)
+            self.assertEqual((queued['attempt'], queued['state']), (2, 'pending'))
+            self.assertEqual([r['id'] for r in jobs._rows(conn, 'case-176')], [queued['id'], failed['id']])
+
     def test_analyzer_revision_invalidates_reuse_and_preserves_validation_location(self):
         with connect(DSN) as conn:
             payload = self.seed(conn)

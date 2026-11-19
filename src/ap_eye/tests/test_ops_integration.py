@@ -13,6 +13,7 @@ from unittest.mock import patch
 from ap_eye.inventory.store import connect
 from ap_eye.ops import auth
 from ap_eye.ops.server import create_app
+from ap_eye.analyzers.behavior_rules import evaluate_events
 from ap_eye.analyzers.rule_config import load_rules
 from ap_eye.tests.test_inventory_store import DSN, database_up
 from ap_eye.tests import test_ops
@@ -110,6 +111,53 @@ class OpsIntegrationTests(unittest.TestCase):
         payload = {"api_id": batch['api_id'], "observed_start": batch['observed_start'],
                    "actor": data['groups'][0]['actor'], "config": data['rules']}
         return client, payload
+
+    def assert_stage2_registration_failure(self, client, analysis_id, reason):
+        response = client.get(f'/api/results/{analysis_id}/stage2')
+        self.assertEqual(response.status_code, 200, response.text)
+        current = response.json()['current']
+        self.assertEqual((current['state'], current['reason'], current['model_calls']),
+                         ('failed', reason, 0))
+        self.assertIsNone(current['result'])
+        self.assertEqual(response.json()['history'], [current])
+
+    def test_replay_keeps_first_stage_when_stage2_input_is_too_large(self):
+        admin, payload = self.prepare()
+        metrics = {f'fixture_metric_{index}': 20 for index in range(16)}
+        signals = {f'fixture_rule_{index}': {'matched': True, 'observed': metrics, 'limits': metrics}
+                   for index in range(64)}
+
+        def oversized_result(*args, **kwargs):
+            observed, decision, consumed = evaluate_events(*args, **kwargs)
+            return observed, {**decision, 'signals': signals}, consumed
+
+        with patch('ap_eye.ops.operations.evaluate_events', side_effect=oversized_result):
+            response = admin.post('/api/analyzers/replay', json=payload)
+        self.assertEqual(response.status_code, 200, response.text)
+        replay = response.json()
+        row = next(row for row in admin.get('/api/operations').json()['analyses'] if row['id'] == replay['id'])
+        self.assertEqual(row['payload']['result'], replay['result'])
+        self.assertEqual(row['payload']['result']['signals'], signals)
+        self.assert_stage2_registration_failure(admin, replay['id'], 'stage2_input_too_large')
+
+    def test_live_import_keeps_first_stage_when_stage2_rejects_its_status(self):
+        admin = self.login('root')
+        self.assertEqual(admin.post('/api/inputs/spec', json={'text': json.dumps(SPEC)}).status_code, 200)
+
+        def invalid_result(*args, **kwargs):
+            observed, decision, consumed = evaluate_events(*args, **kwargs)
+            return observed, {**decision, 'status': 'invalid'}, consumed
+
+        with patch('ap_eye.ops.live_analysis.evaluate_events', side_effect=invalid_result):
+            response = admin.post('/api/inputs/gateway', json=real_gateway_body(gateway_log()))
+        self.assertEqual(response.status_code, 200, response.text)
+        imported = response.json()
+        self.assertEqual(imported['evaluations'], 1)
+        row = next(row for row in admin.get('/api/operations').json()['analyses']
+                   if row['payload']['batch_id'] == imported['id'])
+        result = row['payload']['result']
+        self.assertEqual((result['status'], result['observed']['requests']), ('invalid', 20))
+        self.assert_stage2_registration_failure(admin, row['id'], 'invalid_first_stage_result')
 
     def test_shipped_five_minute_variables_are_recorded_without_alert_or_baseline(self):
         # An isolated test DB: neither the legacy fixture nor a saved revision is used.
