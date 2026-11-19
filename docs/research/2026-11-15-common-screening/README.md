@@ -193,6 +193,6 @@ python docs/research/2026-11-15-common-screening/report.py --run docs/research/2
 - #174의 피처 명칭·단위·결측 처리가 확정되면 `features.py`와 frame 버전을 맞춘다.
 - #175의 독립 데이터로 학습·보정·평가를 다시 수행한다. 공격 혼입 조건과 새 사용자에 대한 평가를 추가해야 한다.
 - #176과 JSON 필드·근거 참조·화면 표시를 합의한다. 현재 `evidence_refs`가 빈 보류 판정을 최종 권한 검증 완료로 읽지 않는다.
-- 실제 운영 화면 선택·저장 API 연결은 후속 통합 대상이다. 이번 문서는 CLI·Python API 검증 범위다.
+- 운영 화면 실시간 경로 연결: `AP_EYE_FIRST_STAGE=semif`로 운영 서버를 띄우면 게이트웨이 수집 창마다 `window-semif-with-numeric-guard`가 1차 선별을 하고 결과를 #176 2차 작업 대기열에 넣는다. 기본값은 `rules`(기존 규칙 엔진)다. 기준선은 같은 요청자·API의 직전 비어 있지 않은 창 12개(학습 8, 보정 4)이고, 모자라면 `insufficient_baseline`(정상 아님)으로 2차에 넘긴다. SemIf가 설치되지 않은 서버에서는 수치 가드만 동작하고, 가드 알림이 없으면 `unavailable`로 남긴다.
 
 기존 기준선·SemIf 문서와 함께 읽으려면 [입력 비교 실험](../2026-11-15-semif-input-comparison/README.md), [초보자용 사용 설명서](../../guides/semif-first-stage-manual.md)를 참고한다.

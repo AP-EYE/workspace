@@ -159,6 +159,21 @@ class OpsIntegrationTests(unittest.TestCase):
         self.assertEqual((result['status'], result['observed']['requests']), ('invalid', 20))
         self.assert_stage2_registration_failure(admin, row['id'], 'invalid_first_stage_result')
 
+    def test_live_import_with_semif_selector_registers_stage2(self):
+        admin = self.login('root')
+        self.assertEqual(admin.post('/api/inputs/spec', json={'text': json.dumps(SPEC)}).status_code, 200)
+        with patch.dict(os.environ, {'AP_EYE_FIRST_STAGE': 'semif'}):
+            response = admin.post('/api/inputs/gateway', json=real_gateway_body(gateway_log()))
+        self.assertEqual(response.status_code, 200, response.text)
+        row = next(row for row in admin.get('/api/operations').json()['analyses']
+                   if row['payload']['batch_id'] == response.json()['id'])
+        self.assertEqual(row['payload']['first_stage_selector'], 'semif')
+        # One imported window has no earlier baseline: insufficient, never normal, and sent to stage2.
+        self.assertEqual((row['payload']['result']['status'], row['payload']['result']['alert']),
+                         ('insufficient_baseline', None))
+        stage2 = admin.get(f"/api/results/{row['id']}/stage2").json()['current']
+        self.assertNotEqual(stage2['state'], 'skipped')
+
     def test_shipped_five_minute_variables_are_recorded_without_alert_or_baseline(self):
         # An isolated test DB: neither the legacy fixture nor a saved revision is used.
         with patch('ap_eye.ops.operations.load_rules', load_rules):
