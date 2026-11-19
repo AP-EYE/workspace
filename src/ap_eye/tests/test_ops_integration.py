@@ -174,6 +174,36 @@ class OpsIntegrationTests(unittest.TestCase):
         stage2 = admin.get(f"/api/results/{row['id']}/stage2").json()['current']
         self.assertNotEqual(stage2['state'], 'skipped')
 
+    @unittest.skipUnless(os.environ.get('AP_EYE_SEMIF_GGUF'), 'real SemIf model not configured')
+    def test_live_import_runs_real_semif_and_registers_suspect_for_stage2(self):
+        # 13 usual windows (the first is partly before capture start, so 12 count) then a burst.
+        base = datetime(2026, 10, 1, tzinfo=timezone.utc)
+        lines = []
+        for index in range(14):
+            burst = index == 13
+            for request in range(40 if burst else 3):
+                lines.append(json.dumps({
+                    "time": (base + timedelta(minutes=5 * index, seconds=5 + request * 7)).isoformat(),
+                    "method": "GET", "path": f"/api/records/{1000 + request if burst else 7}", "status": 200,
+                    "request": {"headers": {"authorization": "source-fingerprint"},
+                                "body": {"content": "private-body-never-store"}}}))
+        admin = self.login('root')
+        self.assertEqual(admin.post('/api/inputs/spec', json={'text': json.dumps(SPEC)}).status_code, 200)
+        with patch.dict(os.environ, {'AP_EYE_FIRST_STAGE': 'semif'}):
+            response = admin.post('/api/inputs/gateway', json=real_gateway_body('\n'.join(lines)))
+        self.assertEqual(response.status_code, 200, response.text)
+        row = next(row for row in admin.get('/api/operations').json()['analyses']
+                   if row['payload']['batch_id'] == response.json()['id'])
+        result = row['payload']['result']
+        self.assertIn("detail", result, result)
+        model = result['detail']['model_result']
+        self.assertEqual((result['status'], result['decision'], result['alert']), ('ok', 'suspect', True))
+        self.assertEqual(model['status'], 'ok')  # the real local SemIf model answered, not only the guard
+        self.assertEqual(model['detail']['model']['gguf']['file'], 'Qwen3-4B-Q4_K_M.gguf')
+        stage2 = admin.get(f"/api/results/{row['id']}/stage2").json()['current']
+        self.assertEqual(stage2['first_stage_state'], 'suspect')
+        self.assertNotEqual(stage2['state'], 'skipped')
+
     def test_shipped_five_minute_variables_are_recorded_without_alert_or_baseline(self):
         # An isolated test DB: neither the legacy fixture nor a saved revision is used.
         with patch('ap_eye.ops.operations.load_rules', load_rules):
