@@ -1,0 +1,36 @@
+{
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "{\n  \"reviews\": [\n    {\n      \"review_id\": \"R001\",\n      \"objects\": [\n        {\n          \"id\": 3,\n          \"access\": \"returned\",\n          \"intent\": \"denied\"\n        }\n      ],\n      \"reason\": \"The anonymous session requested a private memo from creatorId 1, but private memos are only visible to the creator. The UI defines private as 'Only visible to you', so anonymous access is denied by intent, even though the memo was returned.\",\n      \"source_refs\": [\n        \"intent-ui\",\n        \"visibility-enums\",\n        \"visibility-binding\"\n      ],\n      \"limitations\": [\n        \"No evidence of the anonymous user's session being authorized to view private memos; the returned memo content does not imply permission.\"\n      ],\n      \"verdict\": \"BOLA\"\n    }\n  ]\n}"
+      }
+    }
+  ],
+  "created": 1794943423,
+  "model": "apeye176-reviewer-qwen3-4b",
+  "system_fingerprint": "b12030-a91eab67d",
+  "object": "chat.completion",
+  "usage": {
+    "completion_tokens": 180,
+    "prompt_tokens": 2645,
+    "total_tokens": 2825,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    }
+  },
+  "id": "chatcmpl-qRGTOBZeugFoaxmqnZZHWWkyXktx8x4x",
+  "timings": {
+    "cache_n": 0,
+    "prompt_n": 2645,
+    "prompt_ms": 58279.961,
+    "prompt_per_token_ms": 22.034011720226843,
+    "prompt_per_second": 45.38438177746893,
+    "predicted_n": 180,
+    "predicted_ms": 19284.233,
+    "predicted_per_token_ms": 107.73314525139665,
+    "predicted_per_second": 9.282194422770145
+  }
+}

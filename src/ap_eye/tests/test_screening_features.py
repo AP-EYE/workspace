@@ -173,7 +173,7 @@ class AnalyzerTests(SharedFixture, unittest.TestCase):
         result = screen(frame, stages, selected="ml")
         self.assertEqual([stages[key].calls for key in stages], [0, 1, 0])
         self.assertEqual(result["model_calls"], 0)
-        self.assertEqual(result["judgment"]["verdict"], "보류")
+        self.assertIsNone(result["judgment"])  # no 2nd-stage call is not an LLM hold decision
 
     def test_statistical_model_fit_and_threshold_ignore_evaluation_values(self):
         model = StandardizedDistance(self.reference)

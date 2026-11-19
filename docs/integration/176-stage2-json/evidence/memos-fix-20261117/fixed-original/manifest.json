@@ -1,0 +1,15 @@
+{
+  "diagnostic_capture_only": false,
+  "model": "qwen3:8b",
+  "model_version": "500a1f067a9f782620b40bee6f7b0c89e17ae61f686b92c24933e4ca4b2b8b41",
+  "temperature": 0,
+  "expected_labels_sent_to_model": false,
+  "analyzer_version": "ap-eye.stage2-analyzer/2",
+  "source_sha256": {
+    "stage2.py": "041def0a9938a9e5359bda63b011675ec2eb661739f22be5e76033f6f70f5008",
+    "stage2_generation.py": "ebc23a37f9797791935ac0d4fd7eb0c8dcbad699af14ed8fd81a6bc2259e6b4a"
+  },
+  "input_unchanged_from_original": true,
+  "base_commit": "fca86f8eb4db526c18edd918c9c08002bcb1bdd7",
+  "working_tree_modified": true
+}

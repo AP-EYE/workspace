@@ -1,0 +1,36 @@
+{
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "{\n  \"reviews\": [\n    {\n      \"review_id\": \"R015\",\n      \"objects\": [\n        {\n          \"id\": 2,\n          \"access\": \"returned\",\n          \"intent\": \"denied\"\n        }\n      ],\n      \"reason\": \"Bob (principal_id 2) requested a memo owned by Alice (creatorId 1) with visibility 'PROTECTED', visible only to members. Bob is a USER, not a member with access to Alice's protected memo. Official UI defines PROTECTED as visible to members, not all users. Access is denied by visibility intent.\",\n      \"source_refs\": [\n        \"intent-ui\",\n        \"visibility-enums\",\n        \"visibility-binding\"\n      ],\n      \"limitations\": [\n        \"No explicit evidence of member role assignment or access delegation in the session or owner controls\"\n      ],\n      \"verdict\": \"hold\"\n    }\n  ]\n}"
+      }
+    }
+  ],
+  "created": 1794943920,
+  "model": "apeye176-reviewer-qwen3-4b",
+  "system_fingerprint": "b12030-a91eab67d",
+  "object": "chat.completion",
+  "usage": {
+    "completion_tokens": 188,
+    "prompt_tokens": 2639,
+    "total_tokens": 2827,
+    "prompt_tokens_details": {
+      "cached_tokens": 2559
+    }
+  },
+  "id": "chatcmpl-JRKTzTjOaR1R1HuHMqE8NN8USIGujxKt",
+  "timings": {
+    "cache_n": 2559,
+    "prompt_n": 80,
+    "prompt_ms": 3373.197,
+    "prompt_per_token_ms": 42.1649625,
+    "prompt_per_second": 23.716373517467257,
+    "predicted_n": 188,
+    "predicted_ms": 30928.177,
+    "predicted_per_token_ms": 165.39132085561496,
+    "predicted_per_second": 6.046266483795667
+  }
+}

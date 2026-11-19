@@ -1,0 +1,122 @@
+{
+  "reviews": [
+    {
+      "review_id": "R013",
+      "label": "normal",
+      "objects": [
+        {
+          "id": 4,
+          "intent": "allowed",
+          "access": "returned"
+        }
+      ],
+      "reason": "The memo with id 4 has visibility PUBLIC, which matches the session's principal's role as HOST.",
+      "source_refs": [
+        "intent-ui",
+        "visibility-enums",
+        "session-fixture"
+      ],
+      "limitations": []
+    },
+    {
+      "review_id": "R014",
+      "label": "normal",
+      "objects": [
+        {
+          "id": 6,
+          "intent": "denied",
+          "access": "blocked"
+        }
+      ],
+      "reason": "The memo with id 6 has visibility PRIVATE, which does not match the session's principal's role as USER.",
+      "source_refs": [
+        "intent-ui",
+        "visibility-enums",
+        "session-fixture"
+      ],
+      "limitations": []
+    },
+    {
+      "review_id": "R015",
+      "label": "normal",
+      "objects": [
+        {
+          "id": 2,
+          "intent": "allowed",
+          "access": "returned"
+        }
+      ],
+      "reason": "The memo with id 2 has visibility PROTECTED, which matches the session's principal's role as USER.",
+      "source_refs": [
+        "intent-ui",
+        "visibility-enums",
+        "session-fixture"
+      ],
+      "limitations": []
+    },
+    {
+      "review_id": "R016",
+      "label": "BOLA",
+      "objects": [
+        {
+          "id": 5,
+          "intent": "denied",
+          "access": "returned"
+        }
+      ],
+      "reason": "The memo with id 5 has visibility PROTECTED, which does not match the session's principal's role as ANONYMOUS.",
+      "source_refs": [
+        "intent-ui",
+        "visibility-enums",
+        "session-fixture"
+      ],
+      "limitations": []
+    },
+    {
+      "review_id": "R017",
+      "label": "normal",
+      "objects": [
+        {
+          "id": 4,
+          "intent": "allowed",
+          "access": "returned"
+        }
+      ],
+      "reason": "The memo with id 4 has visibility PUBLIC, which matches the session's principal's role as ANONYMOUS.",
+      "source_refs": [
+        "intent-ui",
+        "visibility-enums",
+        "session-fixture"
+      ],
+      "limitations": []
+    },
+    {
+      "review_id": "R018",
+      "label": "normal",
+      "objects": [
+        {
+          "id": 1,
+          "intent": "allowed",
+          "access": "returned"
+        },
+        {
+          "id": 2,
+          "intent": "allowed",
+          "access": "returned"
+        },
+        {
+          "id": 3,
+          "intent": "allowed",
+          "access": "returned"
+        }
+      ],
+      "reason": "The memos with ids 1, 2, and 3 have visibility PUBLIC, PROTECTED, and PRIVATE respectively, which match the session's principal's role as ANONYMOUS.",
+      "source_refs": [
+        "intent-ui",
+        "visibility-enums",
+        "session-fixture"
+      ],
+      "limitations": []
+    }
+  ]
+}

@@ -33,6 +33,12 @@ class OllamaBackend:
         self.name = f"ollama:{model}"
 
     def generate(self, system: str, user: str) -> str:
+        return self._generate(system, user)
+
+    def generate_structured(self, system: str, user: str, schema: dict) -> str:
+        return self._generate(system, user, schema=schema)
+
+    def _generate(self, system: str, user: str, *, schema: dict | None = None) -> str:
         # Validate at the network boundary too, including directly supplied configs.
         endpoint = validate_local_endpoint(self.endpoint)
         payload = {
@@ -42,6 +48,10 @@ class OllamaBackend:
                          {"role": "user", "content": user}],
             "options": {"temperature": self.temperature, "num_predict": self.max_output_tokens},
         }
+        if schema is not None:
+            payload['format'] = schema
+            payload['think'] = False
+            payload['options']['num_ctx'] = 8192
         request = urllib.request.Request(
             f"{endpoint}/api/chat",
             data=json.dumps(payload).encode("utf-8"),

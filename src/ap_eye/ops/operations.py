@@ -36,6 +36,7 @@ from ap_eye.query_evidence import QueryKeys
 from . import auth
 from .live_analysis import evaluate_import, retained_input_start
 from .traffic_chart import read_local, summarize
+from . import stage2_jobs
 
 
 def cancelled_result(boundary) -> dict:
@@ -378,7 +379,9 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
                 "groups": list(groups.values()), "rules": active_config,
                 "rules_revision": active_revision,
                 "rule_history": rule_history,
-                "analyses": analyses, "explanations": explanations(conn, analyses), "scans": records(conn, "scan"),
+                "analyses": analyses, "explanations": explanations(conn, analyses),
+                "stage2": {row['id']: stage2_jobs.current(conn, row['id'], row['payload']) for row in analyses},
+                "scans": records(conn, "scan"),
                 "analyzers": [{"name": "baseline-rules", "status": "available", "meaning": "정규화 이벤트 규칙 분석"},
                               {"name": "조직 ML 분석기", "status": "unavailable", "meaning": "연결된 실제 분석기 없음"}]}
 
@@ -493,6 +496,8 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
                                                 "rules_digest": hashlib.sha256(json.dumps(config, sort_keys=True).encode()).hexdigest()})
             verification = save(conn, "rule_preview", user, {"config": config, "batch_id": batch["id"],
                                                              "status": result["status"], "rules_revision": revision})
+            saved_analysis = conn.execute("SELECT payload FROM ops_records WHERE id=%s", (key,)).fetchone()['payload']
+            stage2_jobs.enqueue(conn, key, saved_analysis, user['username'])
             auth.audit(conn, user["username"], "analysis.replay", "ok", key, {"status": result["status"], "alert": result["alert"]})
         return {"id": key, "verification_id": verification, "result": result, "rules_revision": revision}
 
@@ -813,7 +818,6 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
                         max_llm_calls=plan['max_llm_calls'], context={**context, 'model': selected_model}, consume=consume)
                 except ValueError:
                     raise HTTPException(409, '실행 중인 검사·인증 설정·승인 범위를 확인하세요') from None
-                from fastapi.responses import JSONResponse
                 return JSONResponse(payload, status_code=202)
             # Existing configured flow remains synchronous.
             consume()
@@ -868,6 +872,27 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
             raise HTTPException(409, '완료 근거·정책 버전·과거 조건 및 비교 키를 확인하세요') from None
         auth.audit(conn, user['username'], 'scan.rejudge', 'held', key, {'judgment_id': value['id']})
         return value
+
+    def stage2_source(conn, key):
+        # A result ID must belong to the server's traffic environment, even when
+        # supplied directly instead of selected from the overview's latest 50.
+        row = conn.execute("SELECT a.payload FROM ops_records a JOIN ops_records t "
+                           "ON t.id=a.payload->>'batch_id' AND t.kind='traffic' "
+                           "WHERE a.id=%s AND a.kind='analysis' AND " + traffic_scope(test_source, 't.'), (key,)).fetchone()
+        if not row:
+            raise HTTPException(404, '없는 분석 결과입니다')
+        return row['payload']
+
+    @app.get('/api/results/{key}/stage2')
+    def read_stage2(key: str, _user=Depends(require('viewer')), conn=Depends(db)):
+        payload = stage2_source(conn, key)
+        return {'current': stage2_jobs.current(conn, key, payload),
+                'history': [stage2_jobs.public(row) for row in stage2_jobs._rows(conn, key)]}
+
+    @app.post('/api/results/{key}/stage2', status_code=202)
+    def retry_stage2(key: str, _body: Body, user=Depends(require('analyst')), conn=Depends(db)):
+        payload = stage2_source(conn, key)
+        return stage2_jobs.enqueue(conn, key, payload, user['username'], retry=True)
 
     @app.post("/api/results/{key}/explain")
     def explain(key: str, user=Depends(require("analyst")), conn=Depends(db)):

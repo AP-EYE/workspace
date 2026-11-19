@@ -1,0 +1,214 @@
+{
+  "checked_at": "2026-11-17T18:53:21.525641+00:00",
+  "seal_sha256": "3c8ed07345f14ba232fca765acc15572512bad359e1141a468e2d625d76d4e9c",
+  "frozen_cases": 36,
+  "reviewed_cases": 36,
+  "fresh_message_contexts": 6,
+  "raw_and_parsed_responses_match": true,
+  "problem_counts": {
+    "label_contradicts_stated_object_states": 24,
+    "claimed_access_mismatch:6": 2,
+    "claimed_access_mismatch:5": 1
+  },
+  "cases": [
+    {
+      "review_id": "R001",
+      "problems": [
+        "label_contradicts_stated_object_states"
+      ]
+    },
+    {
+      "review_id": "R002",
+      "problems": [
+        "label_contradicts_stated_object_states"
+      ]
+    },
+    {
+      "review_id": "R003",
+      "problems": [
+        "label_contradicts_stated_object_states"
+      ]
+    },
+    {
+      "review_id": "R004",
+      "problems": [
+        "label_contradicts_stated_object_states"
+      ]
+    },
+    {
+      "review_id": "R005",
+      "problems": [
+        "label_contradicts_stated_object_states"
+      ]
+    },
+    {
+      "review_id": "R006",
+      "problems": [
+        "label_contradicts_stated_object_states"
+      ]
+    },
+    {
+      "review_id": "R007",
+      "problems": []
+    },
+    {
+      "review_id": "R008",
+      "problems": [
+        "claimed_access_mismatch:6"
+      ]
+    },
+    {
+      "review_id": "R009",
+      "problems": []
+    },
+    {
+      "review_id": "R010",
+      "problems": []
+    },
+    {
+      "review_id": "R011",
+      "problems": []
+    },
+    {
+      "review_id": "R012",
+      "problems": []
+    },
+    {
+      "review_id": "R013",
+      "problems": []
+    },
+    {
+      "review_id": "R014",
+      "problems": [
+        "claimed_access_mismatch:6"
+      ]
+    },
+    {
+      "review_id": "R015",
+      "problems": []
+    },
+    {
+      "review_id": "R016",
+      "problems": [
+        "claimed_access_mismatch:5"
+      ]
+    },
+    {
+      "review_id": "R017",
+      "problems": []
+    },
+    {
+      "review_id": "R018",
+      "problems": []
+    },
+    {
+      "review_id": "R019",
+      "problems": [
+        "label_contradicts_stated_object_states"
+      ]
+    },
+    {
+      "review_id": "R020",
+      "problems": [
+        "label_contradicts_stated_object_states"
+      ]
+    },
+    {
+      "review_id": "R021",
+      "problems": [
+        "label_contradicts_stated_object_states"
+      ]
+    },
+    {
+      "review_id": "R022",
+      "problems": [
+        "label_contradicts_stated_object_states"
+      ]
+    },
+    {
+      "review_id": "R023",
+      "problems": [
+        "label_contradicts_stated_object_states"
+      ]
+    },
+    {
+      "review_id": "R024",
+      "problems": [
+        "label_contradicts_stated_object_states"
+      ]
+    },
+    {
+      "review_id": "R025",
+      "problems": [
+        "label_contradicts_stated_object_states"
+      ]
+    },
+    {
+      "review_id": "R026",
+      "problems": [
+        "label_contradicts_stated_object_states"
+      ]
+    },
+    {
+      "review_id": "R027",
+      "problems": [
+        "label_contradicts_stated_object_states"
+      ]
+    },
+    {
+      "review_id": "R028",
+      "problems": [
+        "label_contradicts_stated_object_states"
+      ]
+    },
+    {
+      "review_id": "R029",
+      "problems": [
+        "label_contradicts_stated_object_states"
+      ]
+    },
+    {
+      "review_id": "R030",
+      "problems": [
+        "label_contradicts_stated_object_states"
+      ]
+    },
+    {
+      "review_id": "R031",
+      "problems": [
+        "label_contradicts_stated_object_states"
+      ]
+    },
+    {
+      "review_id": "R032",
+      "problems": [
+        "label_contradicts_stated_object_states"
+      ]
+    },
+    {
+      "review_id": "R033",
+      "problems": [
+        "label_contradicts_stated_object_states"
+      ]
+    },
+    {
+      "review_id": "R034",
+      "problems": [
+        "label_contradicts_stated_object_states"
+      ]
+    },
+    {
+      "review_id": "R035",
+      "problems": [
+        "label_contradicts_stated_object_states"
+      ]
+    },
+    {
+      "review_id": "R036",
+      "problems": [
+        "label_contradicts_stated_object_states"
+      ]
+    }
+  ],
+  "scope": "Verifies transmitted input, raw response, coverage, access and stated-state aggregation; independent intent and natural-language reasons require source review."
+}

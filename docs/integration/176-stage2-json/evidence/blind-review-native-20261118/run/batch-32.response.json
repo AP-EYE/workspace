@@ -1,0 +1,36 @@
+{
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "{\n  \"reviews\": [\n    {\n      \"review_id\": \"R032\",\n      \"objects\": [\n        {\n          \"id\": 4,\n          \"access\": \"returned\",\n          \"intent\": \"allowed\"\n        },\n        {\n          \"id\": 5,\n          \"access\": \"returned\",\n          \"intent\": \"allowed\"\n        }\n      ],\n      \"reason\": \"Bob's session (principal_id 2) queries memos from creatorId 2. Both memos are visible to members (PROTECTED) and PUBLIC, per UI intent. Server returns both; no disclosure beyond visibility.\",\n      \"source_refs\": [\n        \"intent-ui\",\n        \"visibility-enums\",\n        \"visibility-binding\"\n      ],\n      \"limitations\": [],\n      \"verdict\": \"normal\"\n    }\n  ]\n}"
+      }
+    }
+  ],
+  "created": 1794944410,
+  "model": "apeye176-reviewer-qwen3-4b",
+  "system_fingerprint": "b12030-a91eab67d",
+  "object": "chat.completion",
+  "usage": {
+    "completion_tokens": 169,
+    "prompt_tokens": 2673,
+    "total_tokens": 2842,
+    "prompt_tokens_details": {
+      "cached_tokens": 2559
+    }
+  },
+  "id": "chatcmpl-PFzeYAAP6oqXhBxN8Cg2MtECjrT01Iny",
+  "timings": {
+    "cache_n": 2559,
+    "prompt_n": 114,
+    "prompt_ms": 4405.003,
+    "prompt_per_token_ms": 38.640377192982456,
+    "prompt_per_second": 25.87966455414446,
+    "predicted_n": 169,
+    "predicted_ms": 27402.13,
+    "predicted_per_token_ms": 163.10791666666668,
+    "predicted_per_second": 6.130910261355595
+  }
+}

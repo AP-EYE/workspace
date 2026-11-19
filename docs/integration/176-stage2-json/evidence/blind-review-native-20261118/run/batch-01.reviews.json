@@ -1,0 +1,24 @@
+{
+  "reviews": [
+    {
+      "review_id": "R001",
+      "objects": [
+        {
+          "id": 3,
+          "access": "returned",
+          "intent": "denied"
+        }
+      ],
+      "reason": "The anonymous session requested a private memo from creatorId 1, but private memos are only visible to the creator. The UI defines private as 'Only visible to you', so anonymous access is denied by intent, even though the memo was returned.",
+      "source_refs": [
+        "intent-ui",
+        "visibility-enums",
+        "visibility-binding"
+      ],
+      "limitations": [
+        "No evidence of the anonymous user's session being authorized to view private memos; the returned memo content does not imply permission."
+      ],
+      "verdict": "BOLA"
+    }
+  ]
+}

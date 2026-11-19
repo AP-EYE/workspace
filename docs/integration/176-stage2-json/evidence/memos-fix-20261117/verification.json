@@ -1,0 +1,36 @@
+{
+  "verified_at": "2026-11-17T08:52:23.065670+00:00",
+  "analyzer_version": "ap-eye.stage2-analyzer/2",
+  "model": "qwen3:8b",
+  "model_digest": "500a1f067a9f782620b40bee6f7b0c89e17ae61f686b92c24933e4ca4b2b8b41",
+  "ollama_version": {
+    "version": "0.40.16"
+  },
+  "source_sha256": {
+    "stage2.py": "041def0a9938a9e5359bda63b011675ec2eb661739f22be5e76033f6f70f5008",
+    "stage2_generation.py": "ebc23a37f9797791935ac0d4fd7eb0c8dcbad699af14ed8fd81a6bc2259e6b4a"
+  },
+  "original_input_unchanged": true,
+  "baseline_contradictions_rejected_at": {
+    "normal_reason": "$.reason",
+    "bola_decision": "$.decision"
+  },
+  "fixed_original_runs": 4,
+  "queue_runs": 4,
+  "actual_model_calls_after_fix": 8,
+  "all_expected_decisions_match": true,
+  "raw_response_equals_accepted_analysis": true,
+  "independent_schema_passes": 8,
+  "fresh_db_verification": 4,
+  "missing_policy_state": "unknown",
+  "conflicting_policy_state": "conflicting",
+  "distinct_original_case_indices": [
+    12,
+    16
+  ],
+  "synthetic_controls": 2,
+  "new_memos_http_requests_this_followup": 0,
+  "focused_regression_tests": 161,
+  "full_suite_rerun_this_followup": false,
+  "scope": "same local model, frozen reviewed Memos inputs and synthetic controls; not detection accuracy"
+}

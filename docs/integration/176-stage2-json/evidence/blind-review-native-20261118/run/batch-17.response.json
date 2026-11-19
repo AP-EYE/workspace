@@ -1,0 +1,36 @@
+{
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "{\n  \"reviews\": [\n    {\n      \"review_id\": \"R017\",\n      \"objects\": [\n        {\n          \"id\": 4,\n          \"access\": \"returned\",\n          \"intent\": \"allowed\"\n        }\n      ],\n      \"reason\": \"Anonymous session requests public memo (id:4) created by bob. Public visibility allows everyone to see it, including anonymous users. UI defines public as 'everyone can see'.\",\n      \"source_refs\": [\n        \"intent-ui\",\n        \"visibility-enums\"\n      ],\n      \"limitations\": [],\n      \"verdict\": \"normal\"\n    }\n  ]\n}"
+      }
+    }
+  ],
+  "created": 1794943975,
+  "model": "apeye176-reviewer-qwen3-4b",
+  "system_fingerprint": "b12030-a91eab67d",
+  "object": "chat.completion",
+  "usage": {
+    "completion_tokens": 130,
+    "prompt_tokens": 2637,
+    "total_tokens": 2767,
+    "prompt_tokens_details": {
+      "cached_tokens": 2559
+    }
+  },
+  "id": "chatcmpl-OdaxyElMHyEHOENlLTWB9eS8hIGj4FPs",
+  "timings": {
+    "cache_n": 2559,
+    "prompt_n": 78,
+    "prompt_ms": 3126.854,
+    "prompt_per_token_ms": 40.087871794871795,
+    "prompt_per_second": 24.945200511440575,
+    "predicted_n": 130,
+    "predicted_ms": 21106.32,
+    "predicted_per_token_ms": 163.61488372093024,
+    "predicted_per_second": 6.11191339845127
+  }
+}

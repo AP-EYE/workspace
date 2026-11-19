@@ -158,7 +158,8 @@ const explained = context.opsResults([{id: 'replay-2', at: '2026-11-02T00:00:00Z
     {metric: 'fixed_status_5xx_count', op: 'gte', value: 1}]}}
 }}], 'analysis', {role: 'analyst'}, [], {});
 assert.match(explained, /서버 오류 관측/);
-assert.match(explained, /LLM 상세 분석/);
+assert.match(explained, /2차 LLM 판단/);
+assert.match(explained, /data-stage2="replay-2"/);
 const navigation = fs.readFileSync(new URL('../ops/web/index.html', import.meta.url), 'utf8');
 assert.doesNotMatch(navigation, /href="\/analyzers\/backups"/);
 assert.match(fs.readFileSync(new URL('../ops/web/operations.js', import.meta.url), 'utf8'), /backup-shortcut/);

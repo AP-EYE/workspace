@@ -1,0 +1,36 @@
+{
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "{\n  \"reviews\": [\n    {\n      \"review_id\": \"R023\",\n      \"objects\": [\n        {\n          \"id\": 6,\n          \"access\": \"returned\",\n          \"intent\": \"denied\"\n        }\n      ],\n      \"reason\": \"The session (alice) is not the creator of memo id 6 (creatorId: 2). The memo is marked PRIVATE, visible only to the creator. Alice has no ownership or access rights to it per visibility intent.\",\n      \"source_refs\": [\n        \"intent-ui\",\n        \"visibility-enums\",\n        \"visibility-binding\"\n      ],\n      \"limitations\": [\n        \"No explicit access control policy is provided for cross-creator private memo reads; access is governed solely by visibility and ownership.\"\n      ],\n      \"verdict\": \"BOLA\"\n    }\n  ]\n}"
+      }
+    }
+  ],
+  "created": 1794944164,
+  "model": "apeye176-reviewer-qwen3-4b",
+  "system_fingerprint": "b12030-a91eab67d",
+  "object": "chat.completion",
+  "usage": {
+    "completion_tokens": 175,
+    "prompt_tokens": 2645,
+    "total_tokens": 2820,
+    "prompt_tokens_details": {
+      "cached_tokens": 2559
+    }
+  },
+  "id": "chatcmpl-YTQL7L3VKamVtHlF2ejdjB8CQK83lGzI",
+  "timings": {
+    "cache_n": 2559,
+    "prompt_n": 86,
+    "prompt_ms": 3512.034,
+    "prompt_per_token_ms": 40.83760465116279,
+    "prompt_per_second": 24.487234462992102,
+    "predicted_n": 175,
+    "predicted_ms": 28731.412,
+    "predicted_per_token_ms": 165.12305747126436,
+    "predicted_per_second": 6.056089411825635
+  }
+}

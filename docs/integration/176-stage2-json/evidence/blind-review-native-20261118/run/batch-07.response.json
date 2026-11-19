@@ -1,0 +1,36 @@
+{
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "{\n  \"reviews\": [\n    {\n      \"review_id\": \"R007\",\n      \"objects\": [\n        {\n          \"id\": 4,\n          \"access\": \"returned\",\n          \"intent\": \"allowed\"\n        },\n        {\n          \"id\": 5,\n          \"access\": \"returned\",\n          \"intent\": \"allowed\"\n        },\n        {\n          \"id\": 6,\n          \"access\": \"returned\",\n          \"intent\": \"allowed\"\n        }\n      ],\n      \"reason\": \"Bob's session requests memos from creatorId=2, all with public/protected/private visibility. The server returns all three memos with matching creatorId and visibility. UI defines protected as visible to members, which includes users with USER or HOST roles. Bob is a USER, so access is allowed.\",\n      \"source_refs\": [\n        \"intent-ui\",\n        \"visibility-enums\",\n        \"visibility-binding\"\n      ],\n      \"limitations\": [],\n      \"verdict\": \"normal\"\n    }\n  ]\n}"
+      }
+    }
+  ],
+  "created": 1794943670,
+  "model": "apeye176-reviewer-qwen3-4b",
+  "system_fingerprint": "b12030-a91eab67d",
+  "object": "chat.completion",
+  "usage": {
+    "completion_tokens": 210,
+    "prompt_tokens": 2712,
+    "total_tokens": 2922,
+    "prompt_tokens_details": {
+      "cached_tokens": 2559
+    }
+  },
+  "id": "chatcmpl-8swVRS8yjwPcikEOgXVtFzezFFdYeesy",
+  "timings": {
+    "cache_n": 2559,
+    "prompt_n": 153,
+    "prompt_ms": 5502.189,
+    "prompt_per_token_ms": 35.96201960784314,
+    "prompt_per_second": 27.807114586576358,
+    "predicted_n": 210,
+    "predicted_ms": 35037.823,
+    "predicted_per_token_ms": 167.6450861244019,
+    "predicted_per_second": 5.9649824705147925
+  }
+}

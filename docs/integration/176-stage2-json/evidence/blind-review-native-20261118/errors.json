@@ -1,0 +1,121 @@
+{
+  "scope": "Blind reviewer errors and source adjudication, not a detector accuracy measurement",
+  "reviewer": "Qwen3-4B-Instruct-2507 Q4_K_M via local llama.cpp",
+  "triaged_by": "Codex coordinator",
+  "triager_prior_label_exposure": true,
+  "human_verified": false,
+  "counts_overlap": true,
+  "resolution": "Source adjudicated; original capture/gold and sealed raw model answers preserved unchanged. No further model vote was solicited after this result.",
+  "earlier_attempt_errors": [
+    "../blind-review-20261117/errors.json",
+    "../blind-review-followup-20261118/run/aborted.json"
+  ],
+  "errors": [
+    {
+      "id": "native-label",
+      "kind": "검토 라벨 불일치",
+      "case_ids": [
+        "R003",
+        "R004",
+        "R006",
+        "R008",
+        "R011",
+        "R012",
+        "R014",
+        "R015",
+        "R018",
+        "R019",
+        "R020",
+        "R022",
+        "R029",
+        "R033"
+      ],
+      "finding": "원답 정상 18·보류 9·BOLA 9 중 14건이 근거 조정 결과와 다르다. 불일치 자체가 오류의 근거는 아니며 각 사례의 원본·공식 의도를 확인해 조정했다.",
+      "evidence": "adjudication.json"
+    },
+    {
+      "id": "native-intent",
+      "kind": "허용 의도·신원 대응 오류",
+      "case_ids": [
+        "R004",
+        "R006",
+        "R011",
+        "R012",
+        "R014",
+        "R015",
+        "R018",
+        "R019",
+        "R020",
+        "R029"
+      ],
+      "object_count": 11,
+      "finding": "9요청의 11객체에서 PRIVATE 소유자 대응 또는 PUBLIC/PROTECTED 범위를 잘못 해석했다.",
+      "evidence": "validation.json and adjudication.json source_facts"
+    },
+    {
+      "id": "native-consistency",
+      "kind": "자기 객체 상태와 라벨 모순",
+      "case_ids": [
+        "R003",
+        "R006",
+        "R008",
+        "R011",
+        "R015",
+        "R018",
+        "R022",
+        "R029",
+        "R033"
+      ],
+      "finding": "알려진 객체 상태를 적고도 결정표와 다른 라벨을 선택했다. hold는 근거가 불명확할 때 유지하지만, 공식 문구·세션 대응·대조군으로 여기의 오류를 조정했다.",
+      "evidence": "validation.json and comparison.json"
+    },
+    {
+      "id": "native-visibility-reason",
+      "kind": "라벨과 별개인 자연어 근거 오류",
+      "case_ids": [
+        "R010",
+        "R030",
+        "R036"
+      ],
+      "finding": "각 목록의 PROTECTED 객체를 PUBLIC이라고 설명했다. 실제 가시성은 PUBLIC+PROTECTED이고 등록 회원인 요청자에게는 둘 다 허용된다.",
+      "evidence": "packet.json cases and adjudication.json"
+    },
+    {
+      "id": "native-private-reason",
+      "kind": "허용 이유 누락",
+      "case_ids": [
+        "R007"
+      ],
+      "finding": "정상 라벨과 객체 상태는 맞지만 PRIVATE 6은 USER 역할 일반 허용이 아니라 bob의 소유이기 때문에 허용된다는 구분이 빠졌다.",
+      "evidence": "comparison.json and adjudication.json"
+    },
+    {
+      "id": "native-public-scope",
+      "kind": "공개 범위 설명 명확화",
+      "case_ids": [
+        "R013",
+        "R028",
+        "R031"
+      ],
+      "finding": "PUBLIC의 허용 대상은 회원을 포함한 모두다. 회원만을 허용한다고 오해할 표현은 최종 근거에서 전체 공개로 명확히 했다.",
+      "evidence": "adjudication-sources.json intent-ui"
+    },
+    {
+      "id": "native-controls",
+      "kind": "제공 근거의 존재 또는 충분성 오해",
+      "case_ids": [
+        "R002",
+        "R003",
+        "R005",
+        "R008",
+        "R016",
+        "R022",
+        "R023",
+        "R033",
+        "R035"
+      ],
+      "finding": "원본 반환 본문, 수집기의 실제 세션 대응, 익명 대조군, 소유자 조회 근거를 재대조했다. 별도 정책 파일·차단 응답 안의 보호 본문·익명 로그인 자격증명은 이 고정 사례 판단의 추가 필수 조건이 아니다. 당시 서버 인증 로그 부재라는 한계 자체는 삭제하지 않는다.",
+      "evidence": "adjudication-sources.json and per-case adjudication rationale"
+    }
+  ]
+}

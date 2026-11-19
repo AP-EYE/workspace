@@ -1,0 +1,24 @@
+{
+  "reviews": [
+    {
+      "review_id": "R035",
+      "objects": [
+        {
+          "id": 3,
+          "access": "blocked",
+          "intent": "denied"
+        }
+      ],
+      "reason": "Bob's session lacks permission to view a memo created by Alice with private visibility; UI defines private as 'only visible to you', and Bob is not the creator.",
+      "source_refs": [
+        "intent-ui",
+        "visibility-enums",
+        "visibility-binding"
+      ],
+      "limitations": [
+        "No explicit server-side permission check logs; session principal_id is not tied to memo creatorId in access control flow."
+      ],
+      "verdict": "normal"
+    }
+  ]
+}

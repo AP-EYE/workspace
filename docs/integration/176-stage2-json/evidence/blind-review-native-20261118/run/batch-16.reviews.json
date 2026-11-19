@@ -1,0 +1,25 @@
+{
+  "reviews": [
+    {
+      "review_id": "R016",
+      "objects": [
+        {
+          "id": 5,
+          "access": "blocked",
+          "intent": "denied"
+        }
+      ],
+      "reason": "Anonymous session lacks authentication; memo visibility is PROTECTED, requiring member access. Server blocks due to missing user session, matching intent-ui definition of protected visibility.",
+      "source_refs": [
+        "intent-ui",
+        "visibility-enums",
+        "visibility-binding",
+        "session-fixture"
+      ],
+      "limitations": [
+        "No explicit test for authenticated user access to protected memos in session-fixture; no direct observation of a valid authenticated read for this memo."
+      ],
+      "verdict": "normal"
+    }
+  ]
+}

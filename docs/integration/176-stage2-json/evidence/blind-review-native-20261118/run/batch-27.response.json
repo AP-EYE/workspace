@@ -1,0 +1,36 @@
+{
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "{\n  \"reviews\": [\n    {\n      \"review_id\": \"R027\",\n      \"objects\": [\n        {\n          \"id\": 4,\n          \"access\": \"returned\",\n          \"intent\": \"allowed\"\n        }\n      ],\n      \"reason\": \"Bob's session (principal_id 2) accesses memo 4, which is publicly visible. The UI defines public visibility as 'everyone can see', and the memo content is returned successfully with correct visibility and content.\",\n      \"source_refs\": [\n        \"intent-ui\",\n        \"visibility-enums\",\n        \"visibility-binding\"\n      ],\n      \"limitations\": [],\n      \"verdict\": \"normal\"\n    }\n  ]\n}"
+      }
+    }
+  ],
+  "created": 1794944267,
+  "model": "apeye176-reviewer-qwen3-4b",
+  "system_fingerprint": "b12030-a91eab67d",
+  "object": "chat.completion",
+  "usage": {
+    "completion_tokens": 142,
+    "prompt_tokens": 2637,
+    "total_tokens": 2779,
+    "prompt_tokens_details": {
+      "cached_tokens": 2559
+    }
+  },
+  "id": "chatcmpl-PmVnA3MbaABOFYTrjkh0bO72yPME2lHs",
+  "timings": {
+    "cache_n": 2559,
+    "prompt_n": 78,
+    "prompt_ms": 3133.083,
+    "prompt_per_token_ms": 40.16773076923077,
+    "prompt_per_second": 24.895606021289574,
+    "predicted_n": 142,
+    "predicted_ms": 22216.557,
+    "predicted_per_token_ms": 157.5642340425532,
+    "predicted_per_second": 6.34661797505347
+  }
+}

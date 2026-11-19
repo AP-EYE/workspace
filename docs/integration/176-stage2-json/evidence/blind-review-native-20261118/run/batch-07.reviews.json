@@ -1,0 +1,32 @@
+{
+  "reviews": [
+    {
+      "review_id": "R007",
+      "objects": [
+        {
+          "id": 4,
+          "access": "returned",
+          "intent": "allowed"
+        },
+        {
+          "id": 5,
+          "access": "returned",
+          "intent": "allowed"
+        },
+        {
+          "id": 6,
+          "access": "returned",
+          "intent": "allowed"
+        }
+      ],
+      "reason": "Bob's session requests memos from creatorId=2, all with public/protected/private visibility. The server returns all three memos with matching creatorId and visibility. UI defines protected as visible to members, which includes users with USER or HOST roles. Bob is a USER, so access is allowed.",
+      "source_refs": [
+        "intent-ui",
+        "visibility-enums",
+        "visibility-binding"
+      ],
+      "limitations": [],
+      "verdict": "normal"
+    }
+  ]
+}

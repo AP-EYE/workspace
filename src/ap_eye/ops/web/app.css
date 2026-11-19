@@ -514,3 +514,11 @@ button { font-size: inherit; }
   :is(#inventory-list, #analysis-results, #ops-scan-results) .empty > :is(button, a),
   .candidate-workflow .candidate-empty > :is(button, a) { transition: none; }
 }
+
+/* Structured second-stage findings (#176). */
+.stage2-status { margin-left: .5rem; }
+.stage2-basis { display: grid; gap: .5rem; margin: 1rem 0; }
+.stage2-basis > div { display: flex; flex-wrap: wrap; gap: .5rem; }
+.stage2-basis dt { font-weight: 600; min-width: 8rem; }
+.stage2-basis dd { margin: 0; overflow-wrap: anywhere; }
+.stage2-decision { padding: .15rem .4rem; background: #eef2ff; border-radius: .25rem; }

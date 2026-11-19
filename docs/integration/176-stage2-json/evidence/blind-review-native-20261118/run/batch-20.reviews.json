@@ -1,0 +1,24 @@
+{
+  "reviews": [
+    {
+      "review_id": "R020",
+      "objects": [
+        {
+          "id": 6,
+          "access": "returned",
+          "intent": "denied"
+        }
+      ],
+      "reason": "Bob (principal_id 2) requested a private memo (id 6) created by Bob, but the UI defines private visibility as 'only visible to you' — the creator, not others. Access is denied by intent, yet the memo was returned, creating a contradiction.",
+      "source_refs": [
+        "intent-ui",
+        "visibility-enums",
+        "visibility-binding"
+      ],
+      "limitations": [
+        "No explicit server-level access control policy is provided; the returned content implies visibility but does not validate access permission."
+      ],
+      "verdict": "BOLA"
+    }
+  ]
+}
