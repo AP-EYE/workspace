@@ -384,7 +384,12 @@ IP·UA는 원문을 남기지 않으면서도 "같은 값인지"는 알아야 �
 - 키 없음: `ip`·`ua`가 `null`, 종류는 그대로 나온다.
 - Memos 전체 실행(`run_memos_target.py`)은 하지 않았다.
 
-**④ 전체 테스트**: 게이트웨이를 띄운 상태에서 `unittest discover` 758개 통과, 167개 건너뜀(Docker 밖 외부 모델 등 기존 조건).
+**④ 운영 자동 수집** (`test_auto_ingest`, Postgres 시험 DB `ap_eye_test`)
+
+- #188 형식(`client` 객체) 로그가 실패 없이 반영되고, 운영 저장(`ops_records`)에 IP·UA 지문과 종류가 들어가지 않는다.
+- 모르는 `ua_kind`(예: `robot`)는 실패로 세고 그 구간 반영이 멈춘다. 종류 목록을 맞춰야 하는 이유다(아래 "남은 것").
+
+**⑤ 전체 테스트**: Postgres·게이트웨이를 띄운 상태에서 `unittest discover` 760개 중 759개 통과, 3개 건너뜀. 실패 1개(`test_scan_candidates`의 `test_rate_deadline_and_unknown_policy`)는 0.02초 시간 제한에 기대는 테스트로, 따로 3번 돌리면 2번 통과해 불안정하다. 이 브랜치는 스캔 코드를 바꾸지 않았다.
 
 ### 남은 것
 
