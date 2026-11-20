@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Literal
 from zoneinfo import ZoneInfo
 
-from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Response
+from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Query, Response
 from fastapi.responses import JSONResponse
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field
@@ -33,7 +33,7 @@ from ap_eye.guard import ScanBoundary, ScopeDenied
 from ap_eye.scanner.candidates import discover, build_plan
 from ap_eye.targets import parse_config
 from ap_eye.query_evidence import QueryKeys
-from . import auth
+from . import auth, ml_models
 from .live_analysis import evaluate_import, retained_input_start
 from .traffic_chart import read_local, summarize
 from . import stage2_jobs
@@ -87,6 +87,16 @@ class RuleBackupRequest(Body):
 
 class RuleImport(Body):
     config: dict
+
+
+class MlModelUpload(Body):
+    name: str
+    detector_name: Literal['iforest', 'hbos', 'ocsvm', 'pca', 'copod', 'ecod', 'gmm', 'inne', 'kpca', 'loda', 'mcd', 'qmcd', 'rgraph', 'cblof']
+    bundle_b64: str
+
+
+class MlModelRevision(Body):
+    active_revision: str | None
 
 
 class ScanPlan(Body):
@@ -655,6 +665,49 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
     @app.get('/api/scans')
     def scan_history(_user=Depends(require('viewer')), conn=Depends(db)):
         return {'scans': records(conn, 'scan')}
+
+    def ml_call(action):
+        """Run a ml_models operation and turn its errors into the ops {error: ...} responses."""
+        try:
+            return action()
+        except ml_models.MlModelError as problem:
+            raise HTTPException(problem.status, problem.message) from None
+
+    @app.get('/api/analyzers/ml-models')
+    def list_ml_models(limit: int = Query(50, ge=1, le=200), offset: int = Query(0, ge=0),
+                       _user=Depends(require('admin')), conn=Depends(db)):
+        return ml_models.list_models(conn, context, limit, offset)
+
+    @app.post('/api/analyzers/ml-models')
+    def upload_ml_model(body: MlModelUpload, user=Depends(require('admin')), conn=Depends(db)):
+        payload, _name = ml_call(lambda: ml_models.validate_upload(body.name, body.detector_name, body.bundle_b64))
+        with conn.transaction():
+            key = ml_models.insert_model(conn, context, user['username'], payload)
+            auth.audit(conn, user['username'], 'ml_model.upload', 'ok', key)
+        return {'model': ml_models.model_metadata(conn, context, key)}
+
+    @app.post('/api/analyzers/ml-models/default')
+    def use_default_ml_model(body: MlModelRevision, user=Depends(require('admin')), conn=Depends(db)):
+        def run():
+            return ml_models.use_default(conn, context, user['username'], body.active_revision,
+                                         lambda action, target: auth.audit(conn, user['username'], action, 'ok', target))
+        result = ml_call(run)
+        return {'active_model_id': None, 'active_revision': result['active_revision']}
+
+    @app.post('/api/analyzers/ml-models/{key}/activate')
+    def activate_ml_model(key: str, body: MlModelRevision, user=Depends(require('admin')), conn=Depends(db)):
+        def run():
+            return ml_models.activate(conn, context, user['username'], key, body.active_revision,
+                                      lambda action, target: auth.audit(conn, user['username'], action, 'ok', target))
+        result = ml_call(run)
+        return {'active_model_id': key, 'active_revision': result['active_revision'],
+                'model': ml_call(lambda: ml_models.model_metadata(conn, context, key))}
+
+    @app.delete('/api/analyzers/ml-models/{key}')
+    def delete_ml_model(key: str, user=Depends(require('admin')), conn=Depends(db)):
+        ml_call(lambda: ml_models.delete(conn, context, key,
+                                         lambda action, target: auth.audit(conn, user['username'], action, 'ok', target)))
+        return {'deleted': key}
 
     @app.post("/api/scans/preview")
     def preview_scan(body: ScanPlan, user=Depends(require("admin")), conn=Depends(db)):

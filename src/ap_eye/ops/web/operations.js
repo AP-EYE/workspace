@@ -164,6 +164,92 @@ function bindTrafficChart() {
   setInterval(() => { if (!document.hidden) { refresh(); refreshSecurity(); } }, 15000);
 }
 
+// ML 참고 신호 전용 헬퍼: 규칙용 숫자 헬퍼와 분리한다. 표시용 반올림만 하며 원본 값은 바꾸지 않는다.
+const opsMlSuperscript = {'-': '⁻', '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹'};
+const opsMlStates = {
+  anomalous: {label: 'ML 이상 신호', color: 'red'},
+  clear: {label: 'ML 이상 신호 없음', color: 'teal'},
+  insufficient_data: {label: 'ML 자료 부족', color: 'gray'},
+  error: {label: 'ML 분석 오류', color: 'gray'},
+  unavailable: {label: 'ML 사용 불가', color: 'gray'},
+  unknown: {label: 'ML 상태 확인 필요', color: 'gray'},
+  missing: {label: 'ML 기록 없음', color: 'gray'},
+};
+const opsMlPlaceholderApi = 'ops-default-window-screening';
+function opsMlParts(value) {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return null;
+  if (value === 0) return {text: '0', label: '0'};
+  const abs = Math.abs(value);
+  if (abs < 0.0001 || abs >= 1000000) {
+    const [mantissa, exponent] = value.toExponential(3).split('e');
+    const m = String(Number(mantissa)); const e = Number(exponent);
+    return {text: `${m} × 10${[...String(e)].map((char) => opsMlSuperscript[char]).join('')}`,
+      label: `${m} 곱하기 10의 ${e}승`, scientific: true};
+  }
+  const text = String(Number(value.toPrecision(4)));
+  return {text, label: text};
+}
+function opsMlNumber(value) { return opsMlParts(value)?.text ?? '값 없음'; }
+function opsMlNumberHtml(value) {
+  const parts = opsMlParts(value);
+  if (!parts) return '값 없음';
+  return parts.scientific ? `<span aria-hidden="true">${safe(parts.text)}</span><span class="ml-sr-only">${safe(parts.label)}</span>` : safe(parts.text);
+}
+function opsMlState(ml) {
+  let key = 'missing';
+  if (ml && typeof ml === 'object' && !Array.isArray(ml)) {
+    if (ml.status === 'ok') key = ml.anomalous === true ? 'anomalous' : ml.anomalous === false ? 'clear' : 'unknown';
+    else key = ['insufficient_data', 'error', 'unavailable'].includes(ml.status) ? ml.status : 'unknown';
+  }
+  return {key, ...opsMlStates[key]};
+}
+function opsMlUploaded(ml) {
+  return ml?.detail?.model_source === 'uploaded' || ml?.model_source === 'uploaded';
+}
+function opsMlModelLabel(ml) {
+  return String(ml?.detail?.model_name ?? ml?.model_name ?? ml?.detail?.model_id ?? ml?.model_id ?? '이름 없음');
+}
+function opsMlSummary(ml, describedBy) {
+  const state = opsMlState(ml);
+  const name = ml?.detail?.detector_name || ml?.analyzer;
+  const measured = state.key === 'anomalous' || state.key === 'clear';
+  const metrics = measured ? `<dl class="ml-metrics"><div><dt>점수</dt><dd>${opsMlNumberHtml(ml.score)}</dd></div><div><dt>임계값</dt><dd>${opsMlNumberHtml(ml.threshold)}</dd></div></dl>` : '';
+  return `<section class="ml-signal" data-ml-result data-ml-state="${state.key}" aria-label="ML 참고 신호"${describedBy ? ' aria-describedby="ml-screening-notice"' : ''}><div class="ml-signal-header"><span class="ml-badge ${state.color}">${state.label}</span>${measured && name ? `<span class="ml-analyzer">${safe(name)}</span>` : ''}${metrics}<span class="ml-note">${opsMlUploaded(ml) ? `업로드 모델 · ${safe(opsMlModelLabel(ml))} · 미검증` : '합성 모델 · 미검증'}</span></div></section>`;
+}
+function opsMlRaw(value) {
+  if (value === undefined || value === null) return '기록 없음';
+  return safe(typeof value === 'string' ? value : JSON.stringify(value));
+}
+function opsMlEvidence(ml, actualApiId) {
+  const title = '<strong>ML 참고 신호 근거</strong>';
+  if (!ml || typeof ml !== 'object' || Array.isArray(ml))
+    return `<section class="ml-evidence">${title}<p class="hint">ML 결과가 기록되지 않았습니다.</p></section>`;
+  const detail = ml.detail && typeof ml.detail === 'object' && !Array.isArray(ml.detail) ? ml.detail : {};
+  const state = opsMlState(ml);
+  const validated = detail.threshold_validated === false ? '미검증' : detail.threshold_validated === true
+    ? '검증 표시됨 (전체 모델 성능 검증을 뜻하지 않음)' : '기록 없음';
+  const modelApi = ml.api_id === opsMlPlaceholderApi ? `${safe(ml.api_id)} · 모델용 대체 식별자 · 실제 API 아님` : opsMlRaw(ml.api_id);
+  const entries = [
+    ['상태', `${safe(state.label)} (${opsMlRaw(ml.status)})`],
+    ['점수', opsMlNumberHtml(ml.score)],
+    ['임계값', opsMlNumberHtml(ml.threshold)],
+    ['anomalous 원값', opsMlRaw(ml.anomalous)],
+    ['탐지기', opsMlRaw(detail.detector_name)],
+    ['학습 구간 수', opsMlRaw(detail.trained_windows)],
+    ['임계값 출처', opsMlRaw(detail.threshold_source)],
+    ['임계값 검증', validated],
+    ['분석기', opsMlRaw(ml.analyzer)],
+    ['버전', opsMlRaw(ml.version)],
+    ['분석 대상 API', actualApiId ? safe(actualApiId) : '기록 없음'],
+    ['모델 api_id', modelApi],
+    ['오류', opsMlRaw(ml.error)],
+    ['기록된 caveat', opsMlRaw(detail.caveat)],
+  ];
+  if (opsMlUploaded(ml)) entries.push(['모델 출처', '관리자가 올린 모델 (학습 데이터 출처는 보증하지 않음)'],
+    ['모델 이름', opsMlRaw(detail.model_name ?? ml.model_name)], ['모델 ID', opsMlRaw(detail.model_id ?? ml.model_id)],
+    ['번들 SHA-256', opsMlRaw(detail.bundle_sha256 ?? ml.bundle_sha256)]);
+  return `<section class="ml-evidence">${title}<dl>${entries.map(([name, value]) => `<div><dt>${name}</dt><dd>${value}</dd></div>`).join('')}</dl><details class="ml-raw"><summary>ML 원본 값</summary>${opsJson(ml)}</details></section>`;
+}
 function opsEvidenceValue(metric, value) {
   if (value === null || !Number.isFinite(value)) return '값 없음';
   if (metric === 'distinct_ratio' || metric === 'error_ratio')
@@ -295,7 +381,7 @@ function opsScanExecution(result) {
   return `<p class="hint" data-scan-execution>검사 방식: ${safe(scanner)} · 검사 중 AI: ${model}</p>`;
 }
 
-function opsResults(rows, kind, user, ruleHistory = [], explanations = {}, stage2 = {}) {
+function opsResults(rows, kind, user, ruleHistory = [], explanations = {}, options = {}, stage2 = {}) {
   if (!rows.length) return '<p class="hint">아직 결과가 없습니다.</p>';
   return rows.map((row) => {
     const data = row.payload;
@@ -308,8 +394,10 @@ function opsResults(rows, kind, user, ruleHistory = [], explanations = {}, stage
     const savedRules = historical?.payload?.config?.rules || {};
     const ruleInfo = data.rule_info ? Object.fromEntries(Object.entries(data.rule_info).map(([id, info]) =>
       [id, { ...(!info.all && !info.when ? savedRules[id] || {} : {}), ...info }])) : savedRules;
-    let evidence = kind === 'analysis' ? opsAnalysisEvidence(result, ruleInfo)
+    let evidence = kind === 'analysis' ? opsAnalysisEvidence(result, ruleInfo) + opsMlEvidence(data.ml_result, result?.api_id)
       : kind === 'scan' && result ? result.findings.map((finding) => `<article class="inventory-row"><strong>${safe(finding.verdict)}</strong> <code>${safe(finding.path)}</code><p>${safe(finding.reason)}</p>${opsJson({ policy: finding.access_policy, evidence: finding.evidence })}</article>`).join('') : opsJson(result || { error: data.error });
+    const ml = data.ml_result;
+    const mlSummary = kind === 'analysis' ? opsMlSummary(ml, options.mlNotice) : '';
     const origin = Object.hasOwn(opsAnalysisOrigin, data.origin) ? opsAnalysisOrigin[data.origin] : '출처 미기록';
     if (kind === 'scan' && result) evidence = `<p>검사 경로: ${result.execution?.scanner === 'candidate-discovery' ? '명세·트래픽 후보 선택' : '수동 설정'}${result.incomplete ? ' · 중단되어 판정이 완결되지 않았습니다' : ''}</p>` + evidence + (result.candidate_provenance?.length ? `<details><summary>후보·정책 출처</summary>${opsJson(result.candidate_provenance)}</details>` : '');
     if (kind === 'scan' && ['running', 'starting'].includes(data.status)) evidence = `<p>${data.status === 'running' ? '승인한 범위에서 검사 중입니다.' : '서버에 실행을 요청했습니다. 시작 상태를 확인하고 있습니다.'}${data.expected_requests ? ` · 예상 GET ${safe(data.expected_requests)}회` : ''}</p><p class="hint">완료되면 이 항목에 판정과 근거가 자동으로 표시됩니다.</p>`;
@@ -318,7 +406,7 @@ function opsResults(rows, kind, user, ruleHistory = [], explanations = {}, stage
       (data.origin === 'import_window' || data.origin === 'auto_window')
       ? '<p class="hint">구간 완결성 미확인 · 이상 징후 부재나 정상 판정이 아닌 평가 유보입니다.</p>' : '';
     const metadata = `${kind === 'analysis' ? safe(origin) : '실행'}${data.source_name ? ' · 출처 ' + safe(data.source_name) : ''}${data.start ? ' · 구간 ' + safe(kst(data.start)) : ''} · 실행자 ${safe(row.username)}${data.batch_id ? ' · 입력 배치 ' + safe(data.batch_id) : ''}${kind === 'analysis' && data.rules_digest ? ' · 규칙 해시 ' + safe(data.rules_digest) : ''}${kind === 'analysis' && data.rules_revision ? ' · 평가 당시 적용본 ' + safe(data.rules_revision) : ''}`;
-    return `<article class="inventory-row result-row"><div class="inventory-heading"><strong>${safe(title)}</strong><span class="result-status">${safe(opsStatus[result?.status || data.status] || '')}</span>${control}<span class="save-status" role="status"></span></div><p class="result-time">${safe(kst(row.at))}${data.revised ? ' · 새 입력으로 재평가됨(조치 상태 재확인 필요)' : ''}</p>${coverage}${execution}${kind === 'scan' ? opsScanLifecycle(row, user) : ''}<details><summary>근거 보기</summary><p class="hint result-metadata">${metadata}</p>${kind === 'scan' && result ? `<p>${safe(result.authorized_scope || '')} · 실제 GET ${safe(result.requests_sent)}회</p>` : ''}${evidence}</details>${kind === 'analysis' ? opsStage2(row.id, stage2[row.id], user, result) + (explanations[row.id] ? `<details><summary>이전 평문 설명</summary>${opsExplain(row.id, explanations[row.id], user, result)}</details>` : '') : ''}</article>`;
+    return `<article class="inventory-row result-row"><div class="inventory-heading"><strong>${safe(title)}</strong><span class="result-status">${safe(opsStatus[result?.status || data.status] || '')}</span>${control}<span class="save-status" role="status"></span></div><p class="result-time">${safe(kst(row.at))}${data.revised ? ' · 새 입력으로 재평가됨(조치 상태 재확인 필요)' : ''}</p>${coverage}${mlSummary}${execution}${kind === 'scan' ? opsScanLifecycle(row, user) : ''}<details><summary>근거 보기</summary><p class="hint result-metadata">${metadata}</p>${kind === 'scan' && result ? `<p>${safe(result.authorized_scope || '')} · 실제 GET ${safe(result.requests_sent)}회</p>` : ''}${evidence}</details>${kind === 'analysis' ? opsStage2(row.id, stage2[row.id], user, result) + (explanations[row.id] ? `<details><summary>이전 평문 설명</summary>${opsExplain(row.id, explanations[row.id], user, result)}</details>` : '') : ''}</article>`;
   }).join('');
 }
 
@@ -1384,6 +1472,169 @@ async function renderRuleBackups(user) {
   });
 }
 
+const OPS_ML_MODELS = '/api/analyzers/ml-models';
+const OPS_ML_MODEL_MAX_BYTES = 6_000_000;
+const OPS_ML_PAGE = 50;
+
+async function opsRequest(url, method) {
+  const response = await fetch(url, { method });
+  if (response.status === 401) { location.href = '/login'; throw new Error('로그인이 필요합니다'); }
+  const result = await response.json();
+  if (!response.ok) throw Object.assign(new Error(result.error), { status: response.status });
+  return result;
+}
+
+function opsMlModelScope(model) {
+  return model.api_id === opsMlPlaceholderApi ? `공유 · 모든 API 창에 적용 (${model.api_id})` : `API 전용 · ${model.api_id}`;
+}
+
+function opsMlModelRows(view) {
+  if (!view.models.length) return '<p class="hint" id="ml-models-empty">업로드한 모델이 없어요. 모델을 활성화하기 전까지는 기본 합성 자리표시자 모델이 계속 사용됩니다.</p>';
+  return `<div class="rule-list">${view.models.map((model) => `<div class="rule-row ml-model-row${model.active ? ' is-active' : ''}" data-ml-model-row="${safe(model.id)}"><div><strong class="ml-model-name">${safe(model.name)}</strong>${model.active ? ' <span class="ml-model-active">사용 중</span>' : ''}<p>${safe(model.detector_name)} · ${safe(opsMlModelScope(model))}</p><p>특징 순서: ${safe((model.features || []).join(', '))} · 학습 창 ${safe(model.trained_windows)}개 · 임계값 ${safe(opsMlNumber(model.threshold))} (${model.threshold_validated ? '검증 표시됨' : '미검증'})</p><p>${safe(kst(model.at))} · ${safe(model.username)} · ID ${safe(String(model.id).slice(0, 8))}</p></div><div class="rule-row-actions"><button type="button" data-ml-activate="${safe(model.id)}"${model.active ? ' disabled' : ''}>활성화</button><button type="button" data-ml-delete="${safe(model.id)}"${model.active ? ' disabled title="사용 중인 모델은 삭제할 수 없어요"' : ''}>삭제</button></div></div>`).join('')}</div>`;
+}
+
+async function renderMlModels(user) {
+  if (user.role !== 'admin') { $('#page').textContent = '관리자만 ML 모델을 관리할 수 있어요.'; return; }
+  $('#page-title').textContent = 'ML 모델 관리';
+  $('#page').innerHTML = card('ML 모델 관리', `<p class="hint">관리자가 학습·검증한 skops 모델 파일(.skops, 최대 6MB)을 이름과 함께 보관하고, 하나를 골라 활성화합니다. 활성화한 모델은 <strong>다음 평가부터</strong>만 쓰이고 과거 결과와 규칙은 바뀌지 않아요. 활성 모델이 없으면 기본 합성 자리표시자 모델을 씁니다. 임계값은 검증되지 않았고 BOLA 판정이 아닙니다.</p>
+    <p id="ml-models-status" role="status"></p>
+    <p id="ml-models-current"></p>
+    <section id="ml-models-confirm" class="backup-warning" role="alert" hidden><strong id="ml-models-confirm-title"></strong><p id="ml-models-confirm-name"></p><p id="ml-models-confirm-body"></p><div class="backup-confirm-actions"><button type="button" id="ml-models-confirm-ok">확인</button><button type="button" id="ml-models-confirm-cancel">취소</button></div></section>
+    <h3>모델 올리기</h3>
+    <form id="ml-models-upload" class="ml-upload"><label>모델 이름<input id="ml-models-name" maxlength="100" required autocomplete="off"></label><label>탐지기<select id="ml-models-detector"><option value="iforest">iforest</option><option value="hbos">hbos</option><option value="ocsvm">ocsvm</option><option value="pca">pca</option><option value="copod">copod</option><option value="ecod">ecod</option><option value="gmm">gmm</option><option value="inne">inne</option><option value="kpca">kpca</option><option value="loda">loda</option><option value="mcd">mcd</option><option value="qmcd">qmcd</option><option value="rgraph">rgraph</option><option value="cblof">cblof</option></select></label>
+      <div id="ml-models-dropzone" class="backup-dropzone"><strong>모델 파일을 여기에 끌어다 놓기</strong><span>또는</span><button type="button" id="ml-models-select">파일 선택하기</button><input type="file" id="ml-models-file" class="sr-only" accept=".skops,.joblib,application/octet-stream"><span id="ml-models-file-name" role="status">선택한 파일 없음</span></div>
+      <button type="submit" id="ml-models-submit" disabled>올리기</button><p class="hint">올리기만 해서는 활성화되지 않아요. 파일 확장자는 검증 수단이 아니며 서버가 내용을 검사합니다.</p></form>
+    <h3>보관된 모델</h3><div id="ml-models-list"></div>
+    <div class="backup-actions"><button type="button" id="ml-models-prev" disabled>이전</button><button type="button" id="ml-models-next" disabled>다음</button><button type="button" id="ml-models-default" hidden>기본 모델로 되돌리기</button></div>`, {wide: true});
+  const status = $('#ml-models-status');
+  const confirmBox = $('#ml-models-confirm');
+  let view = {models: [], active_model_id: null, active_revision: null, next_offset: null};
+  let offset = 0;
+  let busy = false;
+  let pending = null;
+  let selectedFile = null;
+  const say = (text) => { status.textContent = text; };
+  const cancel = () => { pending = null; confirmBox.hidden = true; };
+  const load = async (at = offset) => {
+    view = await api(`${OPS_ML_MODELS}?limit=${OPS_ML_PAGE}&offset=${at}`);
+    offset = at;
+    $('#ml-models-list').innerHTML = opsMlModelRows(view);
+    const active = view.models.find((model) => model.id === view.active_model_id);
+    $('#ml-models-current').textContent = view.active_model_id
+      ? `현재 사용 중: ${active ? active.name : '다른 쪽 목록의 모델'} (ID ${view.active_model_id.slice(0, 8)})`
+      : '현재 사용 중: 기본 합성 자리표시자 모델';
+    $('#ml-models-prev').disabled = offset === 0;
+    $('#ml-models-next').disabled = view.next_offset === null;
+    $('#ml-models-default').hidden = view.active_model_id === null;
+  };
+  const guarded = async (work, after) => {
+    if (busy) return;
+    busy = true;
+    document.querySelectorAll('#page button').forEach((button) => { button.dataset.wasDisabled = button.disabled ? '1' : ''; button.disabled = true; });
+    try { await work(); }
+    catch (error) {
+      if (error.status === 409) { try { await load(); } catch (_) {} say(`${error.message} 목록을 새로 불러왔어요. 확인한 뒤 다시 시도하세요.`); }
+      else say(error.message);
+    } finally {
+      busy = false;
+      document.querySelectorAll('#page button').forEach((button) => { button.disabled = button.dataset.wasDisabled === '1'; });
+      await load().catch(() => {});  // restores per-row disabled states from the server's truth
+      $('#ml-models-submit').disabled = !selectedFile;
+      if (after) after();
+    }
+  };
+  const ask = (title, name, body, run) => {
+    pending = run;
+    $('#ml-models-confirm-title').textContent = title;
+    $('#ml-models-confirm-name').textContent = name;
+    $('#ml-models-confirm-body').textContent = body;
+    confirmBox.hidden = false;
+    say('');
+    confirmBox.scrollIntoView({block: 'center'});
+  };
+  const selectFile = (file) => {
+    selectedFile = file || null;
+    $('#ml-models-file-name').textContent = selectedFile ? selectedFile.name : '선택한 파일 없음';
+    $('#ml-models-submit').disabled = !selectedFile;
+    if (selectedFile && !$('#ml-models-name').value) $('#ml-models-name').value = selectedFile.name.replace(/\.[^.]*$/, '').slice(0, 100);
+    say(selectedFile && selectedFile.size > OPS_ML_MODEL_MAX_BYTES ? '6MB 이하의 모델 파일을 선택하세요' : '');
+  };
+  const readBase64 = (file) => new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('모델 파일을 읽을 수 없어요'));
+    reader.onload = () => { const text = String(reader.result); resolve(text.slice(text.indexOf(',') + 1)); };
+    reader.readAsDataURL(file);
+  });
+  const dropzone = $('#ml-models-dropzone');
+  $('#ml-models-select').addEventListener('click', () => $('#ml-models-file').click());
+  $('#ml-models-file').addEventListener('change', (event) => selectFile(event.target.files[0]));
+  for (const name of ['dragenter', 'dragover']) dropzone.addEventListener(name, (event) => { event.preventDefault(); dropzone.classList.add('is-dragging'); });
+  dropzone.addEventListener('dragleave', (event) => { if (!dropzone.contains(event.relatedTarget)) dropzone.classList.remove('is-dragging'); });
+  dropzone.addEventListener('drop', (event) => { event.preventDefault(); dropzone.classList.remove('is-dragging'); selectFile(event.dataTransfer?.files?.[0]); });
+  $('#ml-models-upload').addEventListener('submit', (event) => {
+    event.preventDefault();
+    if (!selectedFile) return;
+    const name = $('#ml-models-name').value;
+    if (!name.trim()) { say('모델 이름을 입력하세요'); return; }
+    if (selectedFile.size > OPS_ML_MODEL_MAX_BYTES) { say('6MB 이하의 모델 파일을 선택하세요'); return; }
+    guarded(async () => {
+      const bundle = await readBase64(selectedFile);
+      const saved = await opsPost(OPS_ML_MODELS, {name, detector_name: $('#ml-models-detector').value, bundle_b64: bundle});
+      await load(0);
+      if (!view.models.some((model) => model.id === saved.model.id)) throw new Error('올린 모델을 목록에서 확인하지 못했어요. 새로고침해 확인하세요');
+      say(`“${saved.model.name}” 모델을 보관했어요. 아직 활성화되지 않았어요.`);
+      selectedFile = null;
+      $('#ml-models-name').value = '';
+      $('#ml-models-file').value = '';
+      $('#ml-models-file-name').textContent = '선택한 파일 없음';
+    });
+  });
+  $('#ml-models-list').addEventListener('click', (event) => {
+    if (busy) return;
+    const activate = event.target.closest('[data-ml-activate]');
+    const remove = event.target.closest('[data-ml-delete]');
+    const button = activate || remove;
+    if (!button || button.disabled) return;
+    const model = view.models.find((item) => item.id === (activate ? button.dataset.mlActivate : button.dataset.mlDelete));
+    if (!model) return;
+    if (activate) {
+      ask('이 모델을 활성화할까요?', `${model.name} · ${model.detector_name} · ${opsMlModelScope(model)}`,
+        '다음 평가부터 이 모델이 쓰여요. 이미 저장된 과거 결과와 규칙은 바뀌지 않아요.', async () => {
+          const result = await opsPost(`${OPS_ML_MODELS}/${encodeURIComponent(model.id)}/activate`, {active_revision: view.active_revision});
+          await load();
+          if (view.active_model_id !== model.id || view.active_revision !== result.active_revision) throw new Error('활성화 결과를 목록에서 확인하지 못했어요');
+          say(`“${model.name}” 모델을 활성화했어요. 다음 평가부터 적용됩니다.`);
+        });
+    } else {
+      ask('이 모델을 삭제할까요?', `${model.name} · ID ${String(model.id).slice(0, 8)}`,
+        '보관된 모델 파일이 삭제되며 되돌릴 수 없어요. 사용 중인 모델은 삭제할 수 없어요.', async () => {
+          await opsRequest(`${OPS_ML_MODELS}/${encodeURIComponent(model.id)}`, 'DELETE');
+          await load();
+          if (view.models.some((item) => item.id === model.id)) throw new Error('삭제 결과를 목록에서 확인하지 못했어요');
+          say(`“${model.name}” 모델을 삭제했어요.`);
+        });
+    }
+  });
+  $('#ml-models-default').addEventListener('click', () => {
+    if (busy) return;
+    ask('기본 합성 모델로 되돌릴까요?', '업로드한 모델은 삭제되지 않아요', '다음 평가부터 기본 합성 자리표시자 모델을 써요. 과거 결과는 바뀌지 않아요.', async () => {
+      await opsPost(`${OPS_ML_MODELS}/default`, {active_revision: view.active_revision});
+      await load();
+      if (view.active_model_id !== null) throw new Error('기본 모델 전환 결과를 확인하지 못했어요');
+      say('기본 합성 모델로 되돌렸어요. 다음 평가부터 적용됩니다.');
+    });
+  });
+  $('#ml-models-confirm-cancel').addEventListener('click', cancel);
+  $('#ml-models-confirm-ok').addEventListener('click', () => {
+    const run = pending;
+    cancel();
+    if (run) guarded(run);
+  });
+  $('#ml-models-prev').addEventListener('click', () => guarded(() => load(Math.max(0, offset - OPS_ML_PAGE))));
+  $('#ml-models-next').addEventListener('click', () => { if (view.next_offset !== null) guarded(() => load(view.next_offset)); });
+  await load(0);
+}
+
 function opsTakeBackupDraft(data) {
   const raw = sessionStorage.getItem('ops-rule-backup-draft');
   if (!raw) return {draft: null, notice: '', sourceName: '', activeRules: null};
@@ -1404,25 +1655,29 @@ async function renderOps(user, path) {
   if (path === '/traffic') {
     $('#page-title').textContent = '트래픽 분석';
     const apis = [...new Set(data.analyses.map((row) => row.payload.result?.api_id).filter(Boolean))];
-    const filters = `<div class="inventory-tools"><label>API<select id="analysis-api"><option value="all">전체</option>${apis.map((name) => `<option value="${safe(name)}">${safe(name)}</option>`).join('')}</select></label><label>판정<select id="analysis-outcome"><option value="all">전체</option><option value="alert">알림 조건 충족</option><option value="clear">알림 조건 미충족</option><option value="observed">관측 전용</option><option value="hold">평가 유보</option></select></label><span id="analysis-count" role="status"></span></div>`;
+    const filters = `<div class="inventory-tools"><label>API<select id="analysis-api"><option value="all">전체</option>${apis.map((name) => `<option value="${safe(name)}">${safe(name)}</option>`).join('')}</select></label><label>판정<select id="analysis-outcome"><option value="all">전체</option><option value="alert">알림 조건 충족</option><option value="clear">알림 조건 미충족</option><option value="observed">관측 전용</option><option value="hold">평가 유보</option></select></label><label>ML 신호<select id="analysis-ml">${[['all', '전체'], ['anomalous', 'ML 이상 신호만'], ['clear', 'ML 이상 신호 없음'], ['insufficient_data', 'ML 자료 부족'], ['error', 'ML 분석 오류'], ['unavailable', 'ML 사용 불가'], ['missing', 'ML 기록 없음'], ['unknown', 'ML 상태 확인 필요']].map(([value, name]) => `<option value="${value}">${name}</option>`).join('')}</select></label><span id="analysis-count" role="status"></span></div>`;
     $('#page').innerHTML = (data.ingest?.state === 'running'
       ? '<div class="analysis-notice"><strong>게이트웨이 요청 자동 수집</strong><span>설정된 로그의 새 요청을 백그라운드에서 반영합니다. 닫힌 구간을 규칙으로 평가하며, 이상 징후는 BOLA 확정 판정이 아닙니다.</span></div>'
       : '<div class="analysis-notice"><strong>수집 반영 시 규칙 평가</strong><span>게이트웨이 로그를 반영할 때 설정된 기간의 변수를 집계하고 완료된 구간을 평가합니다. 자동 수집은 실행 중이지 않으며 BOLA 판정은 아닙니다.</span></div>')
       + card('API 요청 추이', trafficChartPanel())
       + card('요청별 API 보안 징후', `<div id="traffic-security" role="status">${opsSecurityStatus(data.input.traffic?.payload, data.input.traffic?.security_stale)}</div>`)
-      + card('규칙 평가 결과와 조치 상태', '<p class="hint">최근 50개 평가 기준입니다. 평가 유보는 정상 판정이 아니며 알림도 BOLA 확정 판정이 아닙니다.</p>' + filters + '<div id="analysis-results"></div>', { period: '트래픽 규칙', href: '/analyzers' });
+      + card('규칙 평가와 ML 참고 신호', '<p class="hint">최근 50개 평가 기준입니다. 평가 유보는 정상 판정이 아니며 알림도 BOLA 확정 판정이 아닙니다.</p><p id="ml-screening-notice" class="ml-notice">ML은 (관리자가 모델을 활성화하지 않았다면) 합성 기준 구간으로 만든 자리표시자 모델의 참고 신호입니다. 업로드 모델의 학습 데이터 출처는 보증하지 않습니다. 임계값과 탐지 품질은 검증되지 않았으며 BOLA 판정이 아닙니다. 규칙 알림·조치 상태와 별개입니다.</p>' + filters + '<div id="analysis-results"></div>', { period: '트래픽 규칙', href: '/analyzers' });
     const drawResults = () => {
+      const outcomeOf = (row) => row.payload.result?.status === 'disabled' ? 'observed' : row.payload.result?.alert === true ? 'alert' : row.payload.result?.alert === false ? 'clear' : 'hold';
       const rows = data.analyses.filter((row) => ($('#analysis-api').value === 'all' || row.payload.result?.api_id === $('#analysis-api').value)
-        && ($('#analysis-outcome').value === 'all' || (row.payload.result?.status === 'disabled' ? 'observed' : row.payload.result?.alert === true ? 'alert' : row.payload.result?.alert === false ? 'clear' : 'hold') === $('#analysis-outcome').value));
-      $('#analysis-count').textContent = `${rows.length} / ${data.analyses.length}회`;
-      $('#analysis-results').innerHTML = rows.length ? opsResults(rows, 'analysis', user, data.rule_history, data.explanations, data.stage2) : data.analyses.length
+        && ($('#analysis-outcome').value === 'all' || outcomeOf(row) === $('#analysis-outcome').value)
+        && ($('#analysis-ml').value === 'all' || opsMlState(row.payload.ml_result).key === $('#analysis-ml').value));
+      const mlAnomalous = rows.filter((row) => opsMlState(row.payload.ml_result).key === 'anomalous').length;
+      $('#analysis-count').textContent = `표시 ${rows.length} / 최근 ${data.analyses.length}회 · 표시 중 ML 이상 ${mlAnomalous}회`;
+      $('#analysis-results').innerHTML = rows.length ? opsResults(rows, 'analysis', user, data.rule_history, data.explanations, {mlNotice: true}, data.stage2) : data.analyses.length
         ? '<div class="empty"><strong>선택한 조건의 분석 결과가 없습니다</strong><p>다른 API나 판정을 선택하면 결과를 볼 수 있습니다.</p><button type="button" id="analysis-clear">필터 초기화</button></div>'
         : '<div class="empty"><strong>아직 분석한 트래픽이 없습니다</strong><p>게이트웨이 로그를 반영하면 규칙 평가 결과가 표시됩니다.</p><a href="/inventory">로그 반영 상태 확인하기</a></div>';
-      $('#analysis-clear')?.addEventListener('click', () => { $('#analysis-api').value = 'all'; $('#analysis-outcome').value = 'all'; drawResults(); });
+      $('#analysis-clear')?.addEventListener('click', () => { $('#analysis-api').value = 'all'; $('#analysis-outcome').value = 'all'; $('#analysis-ml').value = 'all'; drawResults(); });
       opsBindStates(); opsBindExplain(data.explanations, drawResults); opsBindStage2(refreshStage2);
     };
     $('#analysis-api').addEventListener('change', drawResults);
     $('#analysis-outcome').addEventListener('change', drawResults);
+    $('#analysis-ml').addEventListener('change', drawResults);
     async function refreshStage2() {
       if (location.pathname !== '/traffic' || document.hidden) return;
       const fresh = await api('/api/operations');
@@ -1446,7 +1701,7 @@ async function renderOps(user, path) {
     const otherChanges = changeSummary === '추가: 없음 · 수정: 없음 · 삭제: 없음 · 기준값·변수·구간 설정: 동일';
     $('#page').innerHTML = '<div class="analysis-notice"><strong>규칙 설정</strong><span>관리자는 조건을 수정하고 바로 적용할 수 있습니다. 저장만으로 과거 로그 분석이나 실시간 감시는 시작되지 않습니다.</span></div>'
       + (draft ? `<div id="ops-loaded-backup" class="backup-loaded" role="status"><strong>백업 불러옴 · ${safe(sourceName)}</strong><p>현재 적용본과 비교한 ${sameRules ? '변경 없음' : `변경 사항: ${otherChanges ? '기타 설정이 다릅니다' : safe(changeSummary)}`}</p><span>아직 적용되지 않았습니다. 내용을 확인한 뒤 ‘규칙 적용’을 누르고 경고를 확인해야 적용됩니다.</span></div>` : '')
-      + (user.role === 'admin' ? `<p class="backup-shortcut"><a href="/analyzers/backups">규칙 백업 관리 · 파일 불러오기</a></p>` : '')
+      + (user.role === 'admin' ? `<p class="backup-shortcut"><a href="/analyzers/backups">규칙 백업 관리 · 파일 불러오기</a></p><p class="backup-shortcut"><a href="/analyzers/ml-models">ML 모델 관리 · 업로드·활성화</a></p>` : '')
       + (notice ? `<p class="form-error" role="status">${safe(notice)}</p>` : '')
       + (user.role === 'viewer' ? card('현재 규칙', opsRuleList(data.rules, false)) : opsReplayForm(user, draft ? {...data, rules: draft} : data, user.role === 'admin'))
       + `<div id="ops-rule-history">${opsRuleHistory(data.rule_history)}</div>`
