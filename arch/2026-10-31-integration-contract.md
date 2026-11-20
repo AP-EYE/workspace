@@ -8,7 +8,7 @@
 
 | 연결 | 입력 | 출력과 필수 연결 정보 | 담당·상태 |
 |---|---|---|---|
-| 게이트웨이 → 수집기 | JSONL의 `time, method, path, status`, 선택 `host, request_id, request.headers` | `source, request_id, time, host, method, path, query, status, actor, duration_ms, request, response`; 별도 `received, parsed, failed, failures` 집계 | 심재훈, 현재 `collector/gateway.py` |
+| 게이트웨이 → 수집기 | JSONL의 `time, method, path, status`, 선택 `host, request_id, request.headers, client` | `source, request_id, time, host, method, path, query, status, actor, duration_ms, client_ip, client_ip_kind, user_agent, user_agent_kind, request, response`; 별도 `received, parsed, failed, failures` 집계 | 심재훈, 현재 `collector/gateway.py`. `client_*`·`user_agent*`는 #188 |
 | 수집기 → 인벤토리 | 수집 이벤트와 OpenAPI 경로 템플릿 | `api_id, host, method, path, sources, first_seen, last_seen, status`; `spec_only/traffic_only/both` 대조와 변경 이력 | 심재훈, 현재 `inventory/` |
 | 수집기 → 분석 입력 | 시각·메서드·경로·가명 요청자·HTTP 상태, 명세 템플릿 | 이벤트는 `timestamp, api_id, actor, record_id, status`만 전달. API·요청자별 `normal_starts, observed_start`와 규칙 스냅샷을 별도로 전달 | 임성빈 #97, 운영 화면의 수동 변환만 현재 `develop`(#102)에 있음 |
 | 구간 → 규칙 분석기 | `input_kind=http-events-v1`, `api_id, actor, events, normal_starts, observed_start` | `run_replay()`의 `status, alert, reason, signals, observed, normal_request_counts`와 API·요청자·시작 시각·구간 길이 | 임성빈, 분석 함수 현재 구현, 자동 호출·저장은 #97 |
@@ -34,6 +34,7 @@
 
 - 공통 대상 게이트웨이는 대상 앱용 메타데이터 템플릿(`src/ap_eye/gateway/metadata.js`, #102)을 사용한다. `AP_EYE_LOG_KEY`로 인증 헤더 또는 쿠키의 HMAC 지문을 만들고, 수집기는 인증 헤더 지문을 우선 선택한다. 키나 인증값이 없으면 이 템플릿은 `actor=null`을 남긴다.
 - `develop`에는 두 규격이 함께 있다. 내장 게이트웨이(`src/ap_eye/gateway/log.js`)는 HMAC 앞 16자리, 키가 없을 때 `***`를 쓴다. 대상 앱용 템플릿(`metadata.js`)은 앞 24자리·인증값 없을 때 `null`을 쓴다. 두 규격의 출처·기준 구간을 섞지 않으며, 기존 내장 게이트웨이가 새 템플릿으로 바뀌었다고 안내하지 않는다.
+- 요청 출처(#188): 두 게이트웨이 모두 `origin.js`로 `client`에 IP·User-Agent의 지문(`ip`, `ua`)과 종류(`ip_kind`, `ua_kind`)만 남긴다. 지문 길이와 키가 없을 때의 값은 각 게이트웨이 규격을 따른다(내장 `null`·헤더 `***`, 템플릿 `null`). 수집기는 `hmac:`으로 시작하지 않는 값과 #188 이전의 IP 원문 문자열을 복사하지 않고 `null`로 둔다.
 - 분석용 `actor`는 운영 화면(#102)과 맞춰 수집된 지문 문자열을 UTF-8 SHA-256으로 변환한 소문자 16진수 앞 24자리로 정한다. #97의 공통 변환부에서 한 번만 변환하고 #99는 다시 해시하지 않는다. 아직 이 공통 변환부는 없다.
 - 인증값 없음, 마스킹 표식 `***`, 출처가 불명확한 지문을 동일 사용자로 묶지 않는다. 사용자별 평가에서 제외하고 이유·건수를 남긴다. 운영 화면(#102)은 `actor` 없음만 제외하므로 표식 검증은 #97에서 보완한다.
 - 지문은 실제 사용자 신원을 증명하지 않는다. 키 변경·세션 쿠키 갱신으로 지문이 바뀔 수 있다. 같은 `source_id` 안에서만 기준 구간을 공유하고 키 교체 시 새 출처 식별자를 사용한다.
