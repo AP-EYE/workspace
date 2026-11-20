@@ -12,7 +12,8 @@ from statistics import mean, median
 from ap_eye.analyzers.security_features import filter_event
 from ap_eye.inventory.traffic import normalize_path
 
-VERSION = "screening-features/2"  # /2: #174 names, 2xx-only response size, object sum, other errors
+VERSION = "screening-features/3"  # /3: #188 request origin (IP·UA fingerprints and kinds)
+# /2: #174 names, 2xx-only response size, object sum, other errors
 # Keys are always present; a value that cannot be computed is -1 (never null). All features are >= 0.
 MISSING = -1
 FEATURES = {
@@ -30,8 +31,13 @@ FEATURES = {
     "request_bytes_mean": "bytes/request",
     "duration_ms_mean": "milliseconds/request",
     "response_object_sum": "objects/window (2xx JSON bodies)",
+    "ip_distinct_count": "IP fingerprints/window",
+    "ua_distinct_count": "User-Agent values/window (no User-Agent counts as one value)",
+    "ua_automation_ratio": "fraction (tool or scanner User-Agent, or none)",
     "ip_reputation": "not collected",
 }
+# User-Agent kinds that look automated (#188). Browsers and mobile apps always send one.
+AUTOMATION_UA = {"tool", "scanner", "none"}
 
 
 def stamp(value: str) -> datetime:
@@ -75,6 +81,9 @@ def response_object_count(event: dict) -> int | None:
 def collector_events(events: list[dict], *, pseudonym_key: bytes, templates=()) -> list[dict]:
     """Project #70 collector events; never copy bodies, queries, headers, IP or UA.
 
+    IP and User-Agent arrive as gateway fingerprints (#188) and are pseudonymized again here,
+    like the actor. Only their kinds (private/public, browser/tool/...) are copied as-is.
+
     Anonymous requests have no stable per-user identity and are not silently
     combined into an authenticated user's baseline. Callers report them separately.
     """
@@ -97,6 +106,10 @@ def collector_events(events: list[dict], *, pseudonym_key: bytes, templates=()) 
         safe.append({"timestamp": event["time"], "api_id": f"{event['method']} {path}",
                      "actor": pseudonym(event["actor"]) if event.get("actor") else None,
                      "record_id": pseudonym(object_id) if object_id is not None else None,
+                     "ip": pseudonym(event["client_ip"]) if event.get("client_ip") else None,
+                     "ip_kind": event.get("client_ip_kind"),
+                     "ua": pseudonym(event["user_agent"]) if event.get("user_agent") else None,
+                     "ua_kind": event.get("user_agent_kind"),
                      "status": event["status"],
                      "response_object_count": response_object_count(event),
                      **{key: filtered["features"][key] for key in
@@ -163,6 +176,19 @@ def window(events: list[dict], *, api_id: str, actor: str, start: str, seconds: 
         if values[name] is None:
             reasons[name] = ("empty_window" if not count else
                              "object_count_unknown" if name == "response_object_sum" else "not_collected_or_invalid")
+    # Request origin (#188). One request with unknown IP/UA makes the feature unknown, as above.
+    # A request without a User-Agent is a known value ("none"), not missing data.
+    ips = [event.get("ip") for _, event in rows]
+    uas = [event.get("ua") or ("none" if event.get("ua_kind") == "none" else None) for _, event in rows]
+    kinds = [event.get("ua_kind") for _, event in rows]
+    for name, observed, compute in (
+            ("ip_distinct_count", ips, lambda: len(set(ips))),
+            ("ua_distinct_count", uas, lambda: len(set(uas))),
+            ("ua_automation_ratio", kinds, lambda: sum(kind in AUTOMATION_UA for kind in kinds) / count)):
+        known = count and all(value is not None for value in observed)
+        values[name] = compute() if known else None
+        if not known:
+            reasons[name] = "empty_window" if not count else "origin_not_collected"
     for name in ("ip_reputation",):
         values[name], reasons[name] = None, "not_collected"
     values = {name: MISSING if value is None else value for name, value in values.items()}

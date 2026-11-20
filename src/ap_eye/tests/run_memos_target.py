@@ -196,6 +196,7 @@ def start(args) -> dict:
         env.chmod(0o600)
         mounts = [(SRC / 'ap_eye/gateway/target.conf.template', '/etc/nginx/templates/nginx.conf.template', True),
                   (SRC / 'ap_eye/gateway/metadata.js', '/etc/nginx/njs/metadata.js', True),
+                  (SRC / 'ap_eye/gateway/origin.js', '/etc/nginx/njs/origin.js', True),
                   (run / 'logs', '/var/log/ap_eye', False)]
         mount_args = [item for local, remote, ro in mounts for item in
                       ['--mount', f'type=bind,source={local},target={remote}' + (',readonly' if ro else '')]]

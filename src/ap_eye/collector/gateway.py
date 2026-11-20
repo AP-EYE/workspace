@@ -11,6 +11,9 @@ SOURCE = "gateway"
 REQUIRED = ("time", "method", "path", "status")
 MAX_FAILURES = 100  # 줄 번호와 이유를 남기는 실패 수. failed는 끝까지 센다
 METHOD = re.compile(r"[A-Z]+")
+# 요청 출처(#188). 게이트웨이(origin.js)가 원문 대신 남긴 종류
+IP_KINDS = {"private", "public", "unknown"}
+UA_KINDS = {"browser", "app", "tool", "scanner", "other", "none"}
 
 
 class Invalid(ValueError):
@@ -50,6 +53,27 @@ def _part(part, field: str) -> dict:
     }
 
 
+def _client(client) -> dict:
+    """요청 출처를 지문과 종류로만 옮긴다(#188). 원문은 어떤 경우에도 복사하지 않는다.
+
+    #188 이전 로그는 client가 IP 원문 문자열이라 전부 모름(None)이다. 지문 키가 없어 생긴
+    표식(***)이나 hmac: 이 아닌 값도 같은 사람으로 묶이지 않게 모름으로 둔다.
+    """
+    if client is None or isinstance(client, str):
+        return {"client_ip": None, "client_ip_kind": None, "user_agent": None, "user_agent_kind": None}
+    if not isinstance(client, dict):
+        raise Invalid("invalid client")
+    ip_kind, ua_kind = client.get("ip_kind"), client.get("ua_kind")
+    if (ip_kind is not None and ip_kind not in IP_KINDS) or (ua_kind is not None and ua_kind not in UA_KINDS):
+        raise Invalid("invalid client")
+
+    def printed(value):
+        return value if isinstance(value, str) and value.startswith("hmac:") else None
+
+    return {"client_ip": printed(client.get("ip")), "client_ip_kind": ip_kind,
+            "user_agent": printed(client.get("ua")), "user_agent_kind": ua_kind}
+
+
 def to_event(record: dict) -> dict:
     """게이트웨이 로그 한 줄(dict)을 공통 이벤트로 바꾼다. 형식이 틀리면 Invalid."""
     missing = [key for key in REQUIRED if record.get(key) in (None, "")]
@@ -76,6 +100,7 @@ def to_event(record: dict) -> dict:
         # 요청자: 게이트웨이가 남긴 인증 헤더 지문, 없으면 쿠키 지문. 둘 다 없으면 비로그인(None)
         "actor": _text(headers.get("authorization") or headers.get("cookie"), "request"),
         "duration_ms": record.get("duration_ms"),
+        **_client(record.get("client")),
         "request": request,
         "response": response,
     }

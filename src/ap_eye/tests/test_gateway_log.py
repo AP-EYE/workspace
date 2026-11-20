@@ -16,6 +16,8 @@ LOG = os.environ.get(
 )
 # 로그 어디에도 원문이 남으면 안 되는 값
 SECRETS = ("demo-alice", "demo-bob", "tok-q7v", "pw-9x2", "sess-4kd", "key-z81")
+# #188: IP·User-Agent 원문도 남으면 안 된다
+ORIGIN_UA, FORWARDED_IP = "ap-eye-test-ua-m4r", "198.51.100.77"
 
 
 def send(path: str, run: str, *, headers: dict | None = None, data: bytes | None = None) -> None:
@@ -55,17 +57,19 @@ class GatewayLogTests(unittest.TestCase):
         send("/api/login", run, data=b"user=alice&pass%77ord=pw-9x2&bad%=pw-9x2",
              headers={"Content-Type": "application/x-www-form-urlencoded"})
         send("/api/records/2?to%6Ben=tok-q7v", run)
+        # #188: User-Agent·X-Forwarded-For 원문은 남기지 않는다. XFF는 위조할 수 있어 클라이언트 IP로 쓰지 않는다
+        send("/api/records/2", run, headers={**alice, "User-Agent": ORIGIN_UA, "X-Forwarded-For": FORWARDED_IP})
         # nginx는 응답을 보낸 뒤 로그를 쓴다
         for _ in range(30):
             with open(LOG, encoding="utf-8") as handle:
                 cls.raw = [line for line in handle if run in line]
-            if len(cls.raw) == 10:
+            if len(cls.raw) == 11:
                 break
             time.sleep(0.1)
         cls.lines = [json.loads(line) for line in cls.raw]
 
     def test_every_request_is_one_json_line(self) -> None:
-        self.assertEqual(len(self.lines), 10)
+        self.assertEqual(len(self.lines), 11)
         for line in self.lines:
             self.assertLessEqual({"time", "method", "path", "query", "status", "request", "response"}, set(line))
 
@@ -78,6 +82,21 @@ class GatewayLogTests(unittest.TestCase):
         self.assertTrue(all(value.startswith("hmac:") for value in auth))
         self.assertEqual(auth[0], auth[1])
         self.assertNotEqual(auth[0], auth[2])
+
+    def test_origin_is_fingerprinted_not_raw(self) -> None:
+        """#188: IP·UA는 지문과 종류만. 같은 UA는 같은 지문, 컨테이너 밖에서 보낸 요청은 사설 IP(Docker NAT)."""
+        self.assertFalse([raw for raw in self.raw if ORIGIN_UA in raw or FORWARDED_IP in raw])
+        self.assertFalse([raw for raw in self.raw if "Python-urllib" in raw])
+        clients = [line["client"] for line in self.lines]
+        self.assertTrue(all(c["ip"].startswith("hmac:") and c["ua"].startswith("hmac:") for c in clients))
+        self.assertEqual({c["ip_kind"] for c in clients}, {"private"})
+        self.assertEqual(clients[0]["ua_kind"], "tool")  # urllib 기본 UA
+        self.assertEqual(clients[0]["ua"], clients[1]["ua"])
+        self.assertEqual((clients[10]["ua_kind"], clients[10]["ip"]), ("other", clients[0]["ip"]))
+        self.assertNotEqual(clients[10]["ua"], clients[0]["ua"])
+        headers = self.lines[10]["request"]["headers"]
+        self.assertEqual(headers["user-agent"], clients[10]["ua"])
+        self.assertTrue(headers["x-forwarded-for"].startswith("hmac:"))
 
     def test_json_response_body_is_kept(self) -> None:
         response = self.lines[0]["response"]
@@ -116,6 +135,7 @@ class GatewayLogTests(unittest.TestCase):
 # 게이트웨이 컨테이너 안의 njs로 log.js 함수를 바로 부른다(nginx 요청 없이)
 NJS_CASES = """
 import log from "log.js";
+import origin from "origin.js";
 console.log(JSON.stringify([
   log.body('{"password":"pw-9x2', 'application/json', 200),
   log.body('<password>pw-9x2</password>', 'application/xml', 27),
@@ -123,6 +143,10 @@ console.log(JSON.stringify([
   log.body('{"password":"pw-9x2","id":1}', 'application/json', 28),
   log.body('pass%77ord=pw-9x2', 'application/x-www-form-urlencoded', 17),
   log.maskPairs('a=1&%E0%A4%A=pw-9x2'),
+  ['curl/8.12.1', 'sqlmap/1.8', 'okhttp/4.12.0', 'Mozilla/5.0 (X11; Linux x86_64) Chrome/131.0 Safari/537.36', '', 'x']
+    .map(origin.uaKind),
+  ['172.29.0.1', '10.1.2.3', '127.0.0.1', '8.8.8.8', '::1', 'fd00::1', '2001:db8::1', '::ffff:10.0.0.1', 'unix:']
+    .map(origin.ipKind),
 ]));
 """
 
@@ -135,7 +159,8 @@ class LogFunctionTests(unittest.TestCase):
             ["docker", "compose", "exec", "-T", "gateway", "sh", "-c", "cat > /tmp/t.mjs && njs -p /etc/nginx/njs /tmp/t.mjs"],
             input=NJS_CASES, capture_output=True, text=True, timeout=30, cwd=os.path.join(os.path.dirname(__file__), "..", ".."),
         ).stdout
-        cls.truncated, cls.xml, cls.broken, cls.full, cls.form, cls.bad_key = json.loads(output.strip().splitlines()[-1])
+        (cls.truncated, cls.xml, cls.broken, cls.full, cls.form, cls.bad_key,
+         cls.ua_kinds, cls.ip_kinds) = json.loads(output.strip().splitlines()[-1])
 
     def test_truncated_and_unreadable_bodies_keep_no_content(self) -> None:
         self.assertEqual(self.truncated, {"bytes": 200, "logged": "withheld"})  # 잘린 응답
@@ -146,6 +171,11 @@ class LogFunctionTests(unittest.TestCase):
         self.assertEqual(self.full["content"], {"password": "***", "id": 1})
         self.assertEqual(self.form["content"], "pass%77ord=***")
         self.assertEqual(self.bad_key, "a=1&%E0%A4%A=***")
+
+    def test_origin_kinds(self) -> None:
+        self.assertEqual(self.ua_kinds, ["tool", "scanner", "app", "browser", "none", "other"])
+        self.assertEqual(self.ip_kinds, ["private", "private", "private", "public", "private", "private",
+                                         "public", "private", "unknown"])
 
 
 if __name__ == "__main__":

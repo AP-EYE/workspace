@@ -4,7 +4,7 @@ import json
 import os
 import unittest
 
-from ap_eye.collector.gateway import read_gateway_log
+from ap_eye.collector.gateway import read_gateway_log, to_event
 
 SAMPLE = os.path.join(os.path.dirname(__file__), "data", "gateway_access.jsonl")
 
@@ -90,6 +90,39 @@ class GatewayFailureTests(unittest.TestCase):
 
     def test_no_lines_is_zero_received_not_success(self) -> None:
         self.assertEqual(read_gateway_log([]), ([], {"received": 0, "parsed": 0, "failed": 0, "failures": []}))
+
+
+class GatewayOriginTests(unittest.TestCase):
+    """#188: IP·UA는 게이트웨이 지문과 종류로만 옮기고 원문은 복사하지 않는다."""
+
+    good = {"time": "2026-11-20T13:00:00+09:00", "method": "GET", "path": "/a", "status": 200}
+
+    def test_fingerprints_and_kinds_are_kept(self) -> None:
+        client = {"ip": "hmac:1111aaaa2222bbbb", "ip_kind": "private", "ua": "hmac:3333cccc4444dddd", "ua_kind": "tool"}
+        event = to_event({**self.good, "client": client})
+        self.assertEqual((event["client_ip"], event["client_ip_kind"], event["user_agent"], event["user_agent_kind"]),
+                         ("hmac:1111aaaa2222bbbb", "private", "hmac:3333cccc4444dddd", "tool"))
+
+    def test_raw_values_are_never_copied(self) -> None:
+        """#188 이전 로그(IP 원문 문자열), 키가 없을 때의 ***, 지문이 아닌 값은 모두 모름(None)이다."""
+        for client in ("172.29.0.1", {"ip": "203.0.113.9", "ua": "curl/8.12.1"}, {"ip": "***", "ua": "***"}, None):
+            event = to_event({**self.good, "client": client})
+            self.assertEqual((event["client_ip"], event["user_agent"]), (None, None), client)
+            self.assertNotIn("203.0.113.9", json.dumps(event))
+            self.assertNotIn("curl", json.dumps(event))
+        self.assertIsNone(to_event(self.good)["client_ip_kind"])
+
+    def test_sample_log_before_188_has_no_origin(self) -> None:
+        with open(SAMPLE, encoding="utf-8") as handle:
+            events, _ = read_gateway_log(handle)
+        self.assertTrue(all(event["client_ip"] is None and event["user_agent"] is None for event in events))
+        self.assertNotIn("172.29.0.1", json.dumps(events))
+
+    def test_unknown_kinds_and_wrong_types_fail(self) -> None:
+        cases = [{**self.good, "client": [1]}, {**self.good, "client": {"ip_kind": "office"}},
+                 {**self.good, "client": {"ua_kind": "robot"}}]
+        events, stats = read_gateway_log([json.dumps(record) for record in cases])
+        self.assertEqual((events, [failure["reason"] for failure in stats["failures"]]), ([], ["invalid client"] * 3))
 
 
 if __name__ == "__main__":
