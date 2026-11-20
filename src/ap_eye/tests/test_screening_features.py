@@ -314,7 +314,7 @@ class Draft174FeatureTests(SharedFixture, unittest.TestCase):
 
 
 class SequentialObjectTests(unittest.TestCase):
-    """#189: step between object numbers (clipped), never the numbers themselves."""
+    """#189: step from the nearest seen object number (clipped), never the numbers themselves."""
 
     def events(self, ids, *, actor="hmac:alice", path="/api/memos/{}", start=0):
         records = [to_event({"time": f"2026-11-20T00:00:{start + i:02d}Z", "method": "GET",
@@ -341,13 +341,33 @@ class SequentialObjectTests(unittest.TestCase):
 
     def test_scattered_reads_are_not_sequential(self):
         rows, result = self.ratio([2, 40, 7, 7, 300])
-        self.assertEqual([row["record_step"] for row in rows], [None, 11, -11, 0, 11])  # clipped to +-11
+        # nearest seen: 40-2 (clipped), 7-2, 7-7 (revisit), 300-40 (clipped)
+        self.assertEqual([row["record_step"] for row in rows], [None, 11, 5, 0, 11])
         self.assertEqual(result["values"]["sequential_object_ratio"], 0)
 
     def test_back_and_forth_between_own_adjacent_objects_is_not_enumeration(self):
         rows, result = self.ratio([105, 106, 105, 106, 105])
-        self.assertEqual([row["record_revisit"] for row in rows], [False, False, True, True, True])
+        self.assertEqual([row["record_step"] for row in rows], [None, 1, 0, 0, 0])  # revisits are 0
         self.assertEqual(result["values"]["sequential_object_ratio"], 1 / 4)  # only 105 -> 106 is new
+
+    def test_enumeration_with_normal_reads_in_between(self):
+        rows, result = self.ratio([101, 5, 102, 7, 103])
+        self.assertEqual([row["record_sequential"] for row in rows], [None, False, True, False, True])
+        self.assertEqual(result["values"]["sequential_object_ratio"], 2 / 4)
+
+    def test_constant_stride_enumeration(self):
+        rows, result = self.ratio([2, 4, 6, 8, 10])
+        self.assertEqual([row["record_sequential"] for row in rows], [None, False, True, True, True])
+        self.assertEqual(result["values"]["sequential_object_ratio"], 3 / 4)
+
+    def test_gaps_filled_in_random_order(self):
+        _, result = self.ratio([10, 14, 12, 11, 13])  # 11 and 13 sit next to seen numbers
+        self.assertEqual(result["values"]["sequential_object_ratio"], 2 / 4)
+
+    def test_limit_opening_own_consecutive_objects_looks_like_enumeration(self):
+        """Known limit (docs section 9): the feature cannot tell own objects from others' objects."""
+        _, result = self.ratio([201, 202, 203, 204, 205])  # e.g. five memos this user created in a row
+        self.assertEqual(result["values"]["sequential_object_ratio"], 1.0)
 
     def test_non_numeric_or_single_ids_have_no_steps(self):
         uuids = ["3f2a9c1e-5b7d-4c1a-9e2f-1a2b3c4d5e6f", "3f2a9c1e-5b7d-4c1a-9e2f-1a2b3c4d5e70"]
