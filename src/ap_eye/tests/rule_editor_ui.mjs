@@ -16,6 +16,32 @@ const observedOnly = {status: 'disabled', alert: null, signals: {},
   observed_variables: {recent_requests: {value: 2, window_seconds: 300},
     recent_errors: {value: 0, window_seconds: 300}}};
 const observedEvidence = context.opsAnalysisEvidence(observedOnly);
+assert.equal(context.opsHoldReason({status:'insufficient_baseline', reason:'needs 12 earlier non-empty windows of this actor and API, found 3'}),
+  '같은 요청자와 API의 이전 요청 구간이 12개 필요하지만 3개만 확인됐습니다.');
+assert.equal(context.opsHoldReason({status:'insufficient_baseline', reason:'baseline unusable: invalid'}),
+  '비교할 이전 요청 구간이 부족하거나 기준 자료를 사용할 수 없습니다.');
+const pendingRow = (id, actor, start, count) => ({id, at:start, username:'fixture', payload:{
+  api_id:'GET /api/memo', actor, start, origin:'auto_window',
+  result:{api_id:'GET /api/memo', status:'insufficient_baseline', alert:null,
+    reason:`needs 12 earlier non-empty windows of this actor and API, found ${count}`}}});
+const grouped = context.opsAnalysisResults([
+  pendingRow('one', 'actor-one', '2026-11-01T00:00:00Z', 0),
+  pendingRow('two', 'actor-one', '2026-11-01T00:05:00Z', 3),
+  pendingRow('three', 'actor-two', '2026-11-01T00:05:00Z', 1),
+], {role:'viewer'}, [], {}, {});
+assert.match(grouped, /분석 준비 중/);
+assert.match(grouped, /2개 대상/);
+assert.match(grouped, /3 \/ 12 구간/);
+assert.match(grouped, /1 \/ 12 구간/);
+assert.match(grouped, /기준 기록 부족 평가 3건 보기/);
+assert.doesNotMatch(grouped, /0 \/ 12 구간/);
+assert.equal(context.opsBaselineProgress({status:'insufficient_baseline', reason:'baseline unusable: invalid'}), null);
+const later = pendingRow('later', 'actor-one', '2026-11-01T00:10:00Z', 12);
+later.payload.result = {api_id:'GET /api/memo', status:'ok', alert:true};
+const historyOnly = context.opsAnalysisResults([pendingRow('one', 'actor-one', '2026-11-01T00:00:00Z', 0)],
+  {role:'viewer'}, [], {}, {}, [later, pendingRow('one', 'actor-one', '2026-11-01T00:00:00Z', 0)]);
+assert.match(historyOnly, /이전 기준 기록 부족/);
+assert.doesNotMatch(historyOnly, /<strong>분석 준비 중<\/strong>/);
 assert.match(observedEvidence, /recent_requests/);
 assert.match(observedEvidence, /최근 5분/);
 assert.match(observedEvidence, /recent_errors/);
@@ -38,15 +64,15 @@ for (const name of builtins) {
   assert.match(help, /API|요청자/);
 }
 assert.match(context.opsMetricHelp(initial, 'error_ratio'), /403·404.*÷.*요청 수/);
-assert.match(context.opsMetricHelp(initial, 'distinct_ids'), /객체 ID.*식별되지 않으면.*유보/);
-assert.match(context.opsMetricHelp(initial, 'median_gap_seconds'), /요청.*1건.*유보/);
+assert.match(context.opsMetricHelp(initial, 'distinct_ids'), /객체 ID.*식별되지 않으면.*평가할 수 없/);
+assert.match(context.opsMetricHelp(initial, 'median_gap_seconds'), /요청.*1건.*평가할 수 없/);
 assert.match(context.opsMetricHelp(initial, 'fixed_missing_object_id_count'), /객체 ID.*없는 요청/);
 const withCustomHelp = JSON.parse(JSON.stringify(initial));
 withCustomHelp.event_variables.missing_ids = {aggregate:'count_if', field:'record_id', compare:'eq', value:null};
 withCustomHelp.derived_metrics.missing_rate = {op:'div', args:[{metric:'missing_ids'}, {metric:'requests'}]};
 assert.match(context.opsMetricHelp(withCustomHelp, 'missing_ids'), /객체 ID가 없는 요청/);
 assert.match(context.opsMetricHelp(withCustomHelp, 'missing_rate'), /missing_ids.*÷.*requests/);
-assert.match(context.opsMetricHelp(withCustomHelp, 'missing_rate'), /0.*유보/);
+assert.match(context.opsMetricHelp(withCustomHelp, 'missing_rate'), /0.*평가할 수 없/);
 withCustomHelp.event_variables.hostile = {aggregate:'count_if', field:'actor', compare:'eq', value:'<img src=x onerror=alert(1)>'};
 assert.doesNotMatch(context.opsMetricHelp(withCustomHelp, 'hostile'), /<img/);
 assert.match(context.opsMetricHelp(withCustomHelp, 'hostile'), /&lt;img/);
@@ -114,13 +140,13 @@ const autoResult = context.opsResults([{id: 'window-2', at: '2026-11-02T00:00:00
   state: 'open', result: {api_id: 'GET /records/{id}', status: 'insufficient_data', alert: null}
 }}], 'analysis', {role: 'viewer'});
 assert.match(autoResult, /자동 수집 평가/);
-assert.match(autoResult, /평가 유보/);
+assert.match(autoResult, /추가 확인 필요/);
 const partiallyKnown = context.opsRuleReplayResult({status:'ok', alert:true, signals:{
   server_error: {matched:true, observed:{fixed_status_5xx_count:1}},
   gap_needed: {matched:null, observed:{}}
 }});
 assert.match(partiallyKnown, /server_error<\/strong><span>조건 일치/);
-assert.match(partiallyKnown, /gap_needed<\/strong><span>판정 유보/);
+assert.match(partiallyKnown, /gap_needed<\/strong><span>확인 필요/);
 assert.doesNotMatch(partiallyKnown, /gap_needed<\/strong><span>조건 미일치/);
 const inputStatus = vm.runInContext('opsInputStatus', context);
 const waiting = inputStatus({environment:'test', input:{spec:null, traffic:null}, ingest:{state:'gap', source_name:'trusted-gateway', failed:1}});
@@ -135,7 +161,7 @@ assert.match(running, /data-input-count="analyzable">2건/);
 const deferred = context.opsResults([{id: 'window-2', at: '2026-11-02T00:00:00Z', username: 'analyst', payload: {
   origin: 'import_window', state: 'open', result: {api_id: 'GET /records/{id}', status: 'insufficient_data', alert: null, reason: 'window coverage unconfirmed'}
 }}], 'analysis', {role: 'viewer'});
-assert.match(deferred, /구간 완결성 미확인/);
+assert.match(deferred, /구간 전체를 포함했는지 확인할 수 없어/);
 assert.doesNotMatch(deferred, /알림 없음/);
 const automatic = context.opsResults([{id: 'window-3', at: '2026-11-02T00:00:00Z', username: 'analyst', payload: {
   origin: 'auto_window', state: 'open', result: {api_id: 'GET /records/{id}', status: 'insufficient_data', alert: null}
@@ -380,7 +406,7 @@ assert.match(context.opsEventVariablePreview('all_requests', {aggregate:'count'}
 assert.match(context.opsEventVariablePreview('large_error', {aggregate:'count_if', field:'status', compare:'gt', value:499}), /499보다 큰 요청을 세어/);
 assert.match(context.opsEventVariablePreview('known_ids', {aggregate:'count_if', field:'record_id', compare:'ne', value:null}), /객체 ID가 있는 요청을 세어/);
 assert.match(context.opsDerivedVariablePreview(eventDefined, 'not_found_rate', {op:'div', args:[{metric:'not_found'}, {metric:'requests'}]}), /not_found ÷ 요청 수/);
-assert.match(context.opsDerivedVariablePreview(eventDefined, 'ratio', {op:'div', args:[{metric:'not_found'}, {const:0}]}), /0이면 평가를 유보/);
+assert.match(context.opsDerivedVariablePreview(eventDefined, 'ratio', {op:'div', args:[{metric:'not_found'}, {const:0}]}), /0이면 평가할 수 없/);
 assert.match(context.opsDerivedVariablePreview(eventDefined, 'nested', {op:'div', args:[{op:'add', args:[{metric:'requests'}, {const:1}]}, {metric:'requests'}]}), /중첩 계산식/);
 assert.doesNotMatch(context.opsEventVariablePreview('<script>', {aggregate:'count'}), /<script>/);
 const previewHtml = context.opsRuleReplayResult({status: 'ok', alert: true,
@@ -440,7 +466,7 @@ const undefinedPercent = context.opsResults([{id: 'undefined-percent', at: '2026
     all: [{metric: 'error_ratio', op: 'gte', value: .2}]}},
   result: {api_id: 'GET /notes', status: 'insufficient_data', alert: null,
     signals: {percent: {matched: null, observed: {}}}}}}], 'analysis', {role: 'viewer'});
-assert.match(undefinedPercent, /판정 유보/);
+assert.match(undefinedPercent, /확인 필요/);
 assert.match(undefinedPercent, /오류 응답 비율.*관측값 없음.*고정 기준 20%/);
 assert.doesNotMatch(undefinedPercent, /오류 응답 비율 0%|오류 응답 비율.*≥.*고정 기준/);
 const whenPercent = context.opsResults([{id: 'when-percent', at: '2026-11-01T00:00:00Z', username: 'u', payload: {
@@ -492,6 +518,11 @@ assert.equal(stateOf(okMl()).label, 'ML 이상 신호 없음');
 assert.doesNotMatch(Object.values(vm.runInContext('opsMlStates', context)).map((state) => state.label).join('|'), /정상|안전/);
 
 const mlRow = (id, payload) => ({id, at: '2026-11-01T00:00:00Z', username: 'u', payload});
+const preparingWithMlAlert = pendingRow('ml-pending', 'actor-one', '2026-11-01T00:00:00Z', 0);
+preparingWithMlAlert.payload.ml_result = okMl({anomalous: true});
+const alertOutsideGroup = context.opsAnalysisResults([preparingWithMlAlert], {role:'viewer'}, [], {}, {});
+assert.match(alertOutsideGroup, /data-ml-state="anomalous"/);
+assert.doesNotMatch(alertOutsideGroup, /data-preparing-history/);
 const ruleResult = {api_id: 'GET /notes', status: 'disabled', alert: null, signals: {}, observed_variables: {}};
 const mlCases = {
   anomalous: okMl({anomalous: true}), clear: okMl(),
@@ -558,7 +589,7 @@ assert.match(emptyRules, /평가 당시 규칙 정보나 규칙별 판정이 기
 const hostile = context.opsResults([mlRow('h', {result: {...ruleResult, api_id: '<img src=x onerror=alert(1)>'},
   ml_result: okMl({status: 'ok', api_id: '<script>x</script>', analyzer: '<i>a</i>', error: '<svg onload=1>',
     detail: {detector_name: '<u>d</u>', threshold_source: '"><b>', caveat: '<s>c</s>'}})})], 'analysis', {role: 'viewer'});
-assert.doesNotMatch(hostile, /<img|<script|<svg|<u>|<i>|<s>|<b>/);
+assert.doesNotMatch(hostile, /<img|<script|<svg[^>]*onload|<u>|<i>|<s>|<b>/);
 assert.match(hostile, /&lt;script&gt;x&lt;\/script&gt;/);
 // detail 없는 결과도 예외 없이
 assert.doesNotThrow(() => context.opsResults([mlRow('n', {result: ruleResult, ml_result: {status: 'ok', anomalous: false, score: 1, threshold: 2}})], 'analysis', {role: 'viewer'}));
@@ -604,7 +635,7 @@ assert.match(traffic.page(), /BOLA 판정이 아닙니다\. 규칙 알림·조�
 assert.ok(traffic.page().indexOf('ml-screening-notice') < traffic.page().indexOf('id="analysis-api"'));
 assert.doesNotMatch(traffic.page(), /학습 구간 수 24|24개 구간/);
 assert.equal(traffic.rows(), 8);
-assert.equal(traffic.count(), '표시 8 / 최근 8회 · 표시 중 ML 이상 2회');
+assert.equal(traffic.count(), '평가 8건 · ML 이상 2건');
 assert.equal((traffic.el('#analysis-results').innerHTML.match(/ML은 합성 기준 구간으로 만든/g) || []).length, 0);
 assert.equal((traffic.el('#analysis-results').innerHTML.match(/aria-describedby="ml-screening-notice"/g) || []).length, 8);
 assert.deepEqual([...traffic.page().matchAll(/<select id="analysis-api">(.*?)<\/select>/g)][0][1].match(/value="[^"]*"/g), ['value="all"', 'value="GET /notes"', 'value="GET /other"']);
@@ -612,7 +643,7 @@ assert.match(traffic.page(), /<select id="analysis-ml">(<option value="[a-z_]+">
 // 관측 전용 + ML 이상만 -> 이상 행만 (a1)
 traffic.apply('#analysis-outcome', 'observed'); traffic.apply('#analysis-ml', 'anomalous');
 assert.equal(traffic.rows(), 1);
-assert.equal(traffic.count(), '표시 1 / 최근 8회 · 표시 중 ML 이상 1회');
+assert.equal(traffic.count(), '1건 표시 · 전체 8건 · ML 이상 1건');
 // 기존 alert 필터는 ML 이상만으로 행을 편입하지 않는다 (a8 은 alert 이므로 포함, a1 은 observed 라 제외)
 traffic.apply('#analysis-outcome', 'alert'); traffic.apply('#analysis-ml', 'all');
 assert.equal(traffic.rows(), 2);                      // a4, a8
@@ -624,7 +655,7 @@ const expectedByState = {all: 8, anomalous: 2, clear: 1, insufficient_data: 1, e
 for (const [state, n] of Object.entries(expectedByState)) {
   traffic.apply('#analysis-ml', state);
   assert.equal(traffic.rows(), n, state);
-  assert.match(traffic.count(), new RegExp(`^표시 ${n} / 최근 8회`));
+  assert.match(traffic.count(), n === 8 ? /^평가 8건/ : new RegExp(`^${n}건 표시 · 전체 8건`));
   assert.equal(noticeCount(), 1);                     // 재렌더 후에도 공통 경고는 하나
   if (state !== 'all') assert.equal((traffic.el('#analysis-results').innerHTML.match(new RegExp(`data-ml-state="${state}"`, 'g')) || []).length, n);
 }
@@ -635,11 +666,11 @@ traffic.apply('#analysis-ml', 'clear');
 assert.equal(traffic.rows(), 0);
 assert.match(traffic.el('#analysis-results').innerHTML, /선택한 조건의 분석 결과가 없습니다/);
 assert.doesNotMatch(traffic.el('#analysis-results').innerHTML, /게이트웨이 로그를 반영/);
-assert.equal(traffic.count(), '표시 0 / 최근 8회 · 표시 중 ML 이상 0회');
+assert.equal(traffic.count(), '0건 표시 · 전체 8건 · ML 이상 0건');
 // 실제 데이터 없음에서는 기존 안내 유지
 const emptyTraffic = await renderTraffic([]);
 assert.match(emptyTraffic.el('#analysis-results').innerHTML, /아직 분석한 트래픽이 없습니다/);
-assert.equal(emptyTraffic.count(), '표시 0 / 최근 0회 · 표시 중 ML 이상 0회');
+assert.equal(emptyTraffic.count(), '평가 0건 · ML 이상 0건');
 // ML 필터링은 입력 데이터를 바꾸지 않는다
 assert.equal(JSON.stringify(trafficRows), trafficSnapshot);
 console.log('rule editor ui passed');

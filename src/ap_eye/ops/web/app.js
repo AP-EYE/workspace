@@ -21,12 +21,18 @@ function card(title, body, { period = '', wide = false, href = '' } = {}) {
   return `<section class="card${wide ? ' wide' : ''}"><header><h2>${safe(title)}</h2>${detail}</header>${body}</section>`;
 }
 
+function summaryMetric(label, value, unit = '') {
+  return `<div class="kpi-main"><span>${safe(label)}</span><strong>${safe(value)}</strong>${unit ? `<span>${safe(unit)}</span>` : ''}</div>`;
+}
+
 async function renderHome(user) {
   const summary = await api('/api/summary');
   const operations = await api('/api/operations');
-  const evaluated = operations.analyses.map((row) => row.payload.result);
+  const automatic = operations.analyses.filter((row) => row.payload.origin === 'auto_window');
+  const preparingCount = automatic.filter((row) => row.payload.result?.status === 'insufficient_baseline').length;
+  const ingestLabel = operations.ingest?.state === 'running' ? '자동 수집 중' : operations.ingest?.state === 'waiting' ? '요청 대기 중' : '자동 수집 상태 확인 필요';
   const findings = operations.scans.flatMap((row) => row.payload.result?.findings || []);
-  const inventory = `<div class="kpi-main"><span>전체 API</span><strong>${safe(summary.apis)}</strong></div>
+  const inventory = `${summaryMetric('전체 API', summary.apis)}
     <div class="kpi-row"><div><strong class="red">${safe(summary.traffic_only)}</strong><span>트래픽에만 있음</span></div>
     <div><strong class="gray">${safe(summary.spec_only)}</strong><span>명세에만 있음</span></div>
     <div><strong class="teal">${safe(summary.both)}</strong><span>명세 + 트래픽</span></div></div>`;
@@ -34,19 +40,20 @@ async function renderHome(user) {
   const cards = [
     card('API 인벤토리 현황', inventory, { period: '누적', href: '/inventory' }),
     card('트래픽 수집', seen, { period: '누적', href: '/traffic' }),
-    card('이상 징후 알림', `<p>자동 분석 미연결</p><p class="hint">수동 규칙 검증 ${evaluated.length}회 · 알림 조건 충족 ${evaluated.filter((row) => row.alert === true).length}회. 실시간 알림과 구분합니다.</p>`, { period: '검증 결과', href: '/traffic' }),
+    card('트래픽 분석', `${summaryMetric('이상 징후', automatic.filter((row) => row.payload.result?.alert === true).length, '건')}<p class="hint">${ingestLabel} · 최근 자동 평가 ${automatic.length}건${preparingCount ? ` · 기준 부족 ${preparingCount}건` : ''}</p>`, { period: '최근 결과', href: '/traffic' }),
     card('읽기 검사 결과', `<p>${['BOLA', '정상', '보류'].map((label) => `${label} <strong>${findings.filter((row) => row.verdict === label).length}</strong>`).join(' · ')}</p><p class="hint">${operations.scans.length ? `저장된 실행 ${operations.scans.length}회 · 실패 ${operations.scans.filter((row) => row.payload.status === 'failed').length}회` : '아직 검사하지 않았습니다'}. 이상 알림이 검사를 자동 실행하지 않습니다.</p>`, { period: '최근 50회 검사', href: '/scan' }),
-    card('트래픽 규칙', `<p>규칙 설정·적용·변경 이력</p><p class="hint">규칙 적용은 설정만 저장합니다. 별도 수동 재생 API에서 사용할 수 있지만, 수집 중인 요청의 주기적 자동 평가는 아직 연결되지 않았습니다.</p>`, { href: '/analyzers' }),
+    card('트래픽 규칙', `<p>규칙 설정과 변경 이력을 확인하세요.</p><p class="hint">자동 평가에 사용되는 분석 방식은 실행 설정에 따라 달라집니다.</p>`, { href: '/analyzers' }),
   ];
   if (user.role === 'admin') {
     const rows = (await api('/api/audit')).slice(0, 6);
     cards.push(card('최근 감사 이력', auditTable(rows), { period: '최근 6건', wide: true, href: '/audit' }));
   }
-  $('#page').innerHTML = `<div class="grid">${card('API 트래픽', trafficChartPanel(), { wide: true })}${cards.join('')}</div>`;
+  $('#page').innerHTML = `<div class="grid home-grid">${card('API 트래픽', trafficChartPanel(), { wide: true })}${cards.join('')}</div>`;
   bindTrafficChart();
 }
 
-const resultLabel = { ok: '성공', failed: '실패', denied: '거부', locked: '잠김' };
+const resultLabel = { ok: '성공', completed: '완료', pending: '대기 중', running: '진행 중', failed: '실패', denied: '거부', locked: '잠김', skipped: '생략' };
+const auditActionLabel = { login: '로그인', logout: '로그아웃', 'analysis.stage2.enqueue': '2차 분석 등록', 'analysis.stage2.complete': '2차 분석 완료', 'spec.import': 'API 명세 반영', 'inventory.annotate': 'API 정보 수정', access: '접근 확인' };
 const inventoryStatus = { spec_only: '명세에만 있음', traffic_only: '트래픽에만 있음', both: '명세 + 트래픽' };
 const criticalityLabel = { high: '높음', medium: '보통', low: '낮음' };
 const changeLabel = { added: '명세에 추가', changed: '명세 변경', removed: '명세에서 빠짐', observed: '트래픽에서 처음 관측', gone: '사라짐' };
@@ -55,13 +62,13 @@ async function renderInventory(user) {
   const data = await api('/api/inventory');
   const operations = await api('/api/operations');
   const editable = user.role === 'admin' || user.role === 'analyst';
-  const reviewNames = { shadow: 'Shadow 후보', stale: 'Zombie 후보', unobserved: '관측 기록 없음' };
+  const reviewNames = { shadow: '명세 미확인', stale: '오래 관측되지 않음', unobserved: '관측 기록 없음' };
   const days = data.review_policy?.stale_after_days;
   $('#page-title').textContent = 'API 인벤토리';
   const filters = `<div class="inventory-tools"><label class="inventory-search">검색<input type="search" id="inventory-search" placeholder="경로·설명·담당자" maxlength="200"></label><label>대조 결과<select id="inventory-status"><option value="all">전체</option>${Object.entries(inventoryStatus).map(([key, label]) => `<option value="${key}">${label}</option>`).join('')}</select></label><label>출처<select id="inventory-source"><option value="all">전체</option><option value="openapi">OpenAPI</option><option value="traffic">트래픽</option></select></label><label>검토 대상<select id="inventory-review"><option value="all">전체</option>${Object.entries(reviewNames).map(([key, label]) => `<option value="${key}">${label}</option>`).join('')}</select></label><span id="inventory-count" role="status"></span></div>`;
-  const review = `<div class="inventory-review" aria-label="검토 후보">${Object.entries(reviewNames).map(([key, label]) => `<button type="button" data-inventory-review="${key}" aria-pressed="false">${label}<strong>${data.apis.filter((row) => row.review_flags?.includes(key)).length}</strong></button>`).join('')}</div><p class="inventory-note">Shadow 후보는 현재 명세에 없는 관측 API입니다. Zombie 후보는 ${safe(days ?? '설정된')}일 넘게 관측되지 않은 API로, 확정에는 수집 누락·폐기 여부·현재 응답의 추가 확인이 필요합니다. 관측 이력이 없으면 따로 표시합니다.</p>`;
+  const review = `<div class="inventory-review" aria-label="검토 후보">${Object.entries(reviewNames).map(([key, label]) => `<button type="button" data-inventory-review="${key}" aria-pressed="false">${label}<strong>${data.apis.filter((row) => row.review_flags?.includes(key)).length}</strong></button>`).join('')}</div><p class="inventory-note">명세와 관측 기록을 비교한 확인 대상입니다. 오래 관측되지 않음은 ${safe(days ?? '설정된')}일 기준이며, 수집 누락이나 폐기 여부를 확인해야 합니다. 경로를 식별하지 못한 요청도 명세 미확인에 포함됩니다.</p>`;
   const history = `<details class="inventory-history"><summary>최근 변경 이력 ${data.changes.length}건</summary><div class="table-wrap"><table><thead><tr><th>시각</th><th>API</th><th>변경</th><th>출처</th></tr></thead><tbody>${data.changes.map((row) => `<tr><td>${safe(kst(row.at))}</td><td><code>${safe(row.api_id)}</code></td><td>${safe(changeLabel[row.change] || row.change)}</td><td>${safe(row.source)}</td></tr>`).join('')}</tbody></table></div>${data.changes.length ? '' : '<p class="hint">아직 변경 이력이 없습니다.</p>'}</details>`;
-  $('#page').innerHTML = card('API 인벤토리', review + filters + '<div id="inventory-list" class="table-wrap"></div>' + history, { wide: true })
+  $('#page').innerHTML = card('API 인벤토리', review + filters + '<div id="inventory-list" class="table-wrap" role="region" aria-label="API 목록" tabindex="0"></div>' + history, { wide: true })
     + '<dialog id="inventory-dialog" class="inventory-dialog" aria-labelledby="inventory-dialog-title"></dialog>';
   const dialog = $('#inventory-dialog');
   let openedId = null;
@@ -72,7 +79,7 @@ async function renderInventory(user) {
       && ($('#inventory-source').value === 'all' || row.sources.includes($('#inventory-source').value))
       && ($('#inventory-review').value === 'all' || row.review_flags?.includes($('#inventory-review').value))
       && (!query || [row.api_id, row.owner, row.schema?.summary, row.schema?.description].some((value) => String(value || '').toLocaleLowerCase().includes(query))));
-    $('#inventory-count').textContent = `${shown.length} / ${data.apis.length}개`;
+    $('#inventory-count').textContent = shown.length === data.apis.length ? `API ${shown.length}개` : `${shown.length}개 표시 · 전체 ${data.apis.length}개`;
     document.querySelectorAll('[data-inventory-review]').forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.inventoryReview === $('#inventory-review').value)));
     const rows = shown.map((row) => {
       const summary = row.schema?.summary || '';
@@ -150,7 +157,7 @@ async function renderInventory(user) {
 function auditTable(rows) {
   if (!rows.length) return '<div class="empty"><strong>표시할 정보가 없습니다</strong></div>';
   return `<div class="table-wrap" role="region" aria-label="감사 이력 표" tabindex="0"><table><thead><tr><th>시각</th><th>사용자</th><th>작업</th><th>대상</th><th>결과</th></tr></thead><tbody>${rows.map((row) =>
-    `<tr><td>${safe(kst(row.at))}</td><td>${safe(row.username || '-')}</td><td>${safe(row.action)}</td><td>${safe(row.target || '-')}</td>`
+    `<tr><td>${safe(kst(row.at))}</td><td>${safe(row.username || '-')}</td><td>${safe(auditActionLabel[row.action] || row.action)}</td><td class="audit-target" title="${safe(row.target || '-')}">${safe(row.target || '-')}</td>`
     + `<td><span class="result result-${safe(row.result)}">${safe(resultLabel[row.result] || row.result)}</span></td></tr>`).join('')}</tbody></table></div>`;
 }
 

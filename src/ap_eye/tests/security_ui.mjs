@@ -14,7 +14,7 @@ const data = {input: {spec: null, traffic: {payload: {source_name: 'fixture',
 const html = context.opsInputStatus(data);
 assert.match(html, /경로 탐색 시도/);
 assert.match(html, /1건/);
-assert.match(html, /취약점 확정 아님/);
+assert.match(html, /취약점 확정이 아닙니다/);
 assert.match(html, /시험 요청/);
 assert.match(context.opsSecurityStatus({security: null}, true), /이전 수집 세대/);
 const elements = new Map([

@@ -259,18 +259,58 @@ function opsEvidenceValue(metric, value) {
     : metric === 'median_gap_seconds' || metric === 'fixed_request_span_seconds' ? '초' : '';
   return `${value}${unit}`;
 }
+function opsHoldReason(result) {
+  if (result?.status === 'insufficient_baseline') {
+    const counts = /^needs (\d+) earlier non-empty windows of this actor and API, found (\d+)$/.exec(result.reason || '');
+    if (counts) return `같은 요청자와 API의 이전 요청 구간이 ${counts[1]}개 필요하지만 ${counts[2]}개만 확인됐습니다.`;
+    return '비교할 이전 요청 구간이 부족하거나 기준 자료를 사용할 수 없습니다.';
+  }
+  if (result?.status === 'insufficient_data') return '요청 자료가 부족해 이 구간을 평가할 수 없습니다.';
+  return '';
+}
+
+function opsBaselineProgress(result) {
+  if (result?.status !== 'insufficient_baseline') return null;
+  const match = /^needs (\d+) earlier non-empty windows of this actor and API, found (\d+)$/.exec(result.reason || '');
+  return match ? {required: Number(match[1]), found: Number(match[2])} : null;
+}
+
+function opsAnalysisResults(rows, user, ruleHistory, explanations, stage2, allRows = rows) {
+  // Keep an ML anomaly visible as its own card even if SemIf needs more history.
+  const preparing = rows.filter((row) => opsBaselineProgress(row.payload.result) && opsMlState(row.payload.ml_result).key !== 'anomalous');
+  const other = rows.filter((row) => !opsBaselineProgress(row.payload.result) || opsMlState(row.payload.ml_result).key === 'anomalous');
+  let group = '';
+  if (preparing.length) {
+    const latest = new Map();
+    for (const row of allRows) {
+      const key = JSON.stringify([row.payload.api_id, row.payload.actor]);
+      const previous = latest.get(key);
+      if (!previous || String(row.payload.start || row.at) > String(previous.payload.start || previous.at)) latest.set(key, row);
+    }
+    const selected = new Set(preparing.map((row) => JSON.stringify([row.payload.api_id, row.payload.actor])));
+    const current = [...latest.entries()].filter(([key, row]) => selected.has(key) && opsBaselineProgress(row.payload.result)).map(([, row]) => row);
+    const entries = current.map((row) => {
+      const progress = opsBaselineProgress(row.payload.result);
+      const actor = row.payload.actor ? `요청자 ${String(row.payload.actor).slice(0, 8)}` : '요청자 미확인';
+      return `<li><span><code>${safe(row.payload.api_id || row.payload.result?.api_id || 'API 미확인')}</code><small>${safe(actor)}</small></span><strong>${safe(progress.found)} / ${safe(progress.required)} 구간</strong></li>`;
+    }).join('');
+    group = `<section class="analysis-preparing" aria-label="기준 기록 부족 이력"><div class="analysis-preparing-head"><div><strong>${current.length ? '분석 준비 중' : '이전 기준 기록 부족'}</strong><p>${current.length ? '같은 요청자와 API의 이전 요청 구간이 부족합니다. 마지막 평가 기준이며 정상 판정은 아닙니다.' : '이전 평가에서 기준 기록이 부족했던 이력입니다.'}</p></div>${current.length ? `<span>${current.length}개 대상</span>` : ''}</div>${current.length ? `<ul class="analysis-preparing-list">${entries}</ul>` : ''}<details class="analysis-preparing-history" data-preparing-history><summary>기준 기록 부족 평가 ${preparing.length}건 보기</summary><div class="analysis-history-grid">${opsResults(preparing, 'analysis', user, ruleHistory, explanations, {mlNotice:true}, stage2)}</div></details></section>`;
+  }
+  return group + (other.length ? opsResults(other, 'analysis', user, ruleHistory, explanations, {mlNotice:true}, stage2) : '');
+}
+
 function opsAnalysisEvidence(result, ruleInfo = {}) {
   const observed = Object.entries(result?.observed_variables || {}).map(([name, entry]) =>
     `<div class="variable-row"><strong>${safe(name)}</strong><span>최근 ${safe(Number(entry.window_seconds) / 60)}분 · ${entry.value === null ? '자료 부족' : '관측값 ' + safe(entry.value)}</span></div>`).join('');
   const signals = result?.signals || {};
   const ids = [...new Set([...Object.keys(ruleInfo).filter((id) => ruleInfo[id]?.enabled),
     ...Object.keys(signals).filter((id) => ruleInfo[id]?.enabled !== false)])];
-  if (!ids.length) return observed || '<p class="hint">평가 당시 규칙 정보나 규칙별 판정이 기록되지 않았습니다.</p>';
+  if (!ids.length) return observed || (opsHoldReason(result) ? '' : '<p class="hint">평가 당시 규칙 정보나 규칙별 판정이 기록되지 않았습니다.</p>');
   return observed + ids.map((id) => {
     const info = ruleInfo[id] || {};
     const name = info.name || info.description || (Object.hasOwn(ruleInfo, id) ? opsRuleNames[id] : null) || '이름 기록 없음';
     const signal = signals[id];
-    const verdict = !signal || signal.matched === null ? '판정 유보' : signal.matched ? '조건 일치' : '조건 미일치';
+    const verdict = !signal || signal.matched === null ? '확인 필요' : signal.matched ? '조건 일치' : '조건 미일치';
     const measures = (values) => Object.entries(values || {}).map(([key, value]) =>
       `${opsMetricNames[key] || key} ${opsEvidenceValue(key, value)}`).join(' · ');
     const comparisonsIn = (node) => {
@@ -332,8 +372,19 @@ function opsBindExplain(explanations, redraw) {
   }));
 }
 
+// Small decorative line icons; the adjacent text remains the accessible label.
+function opsLineIcon(name) {
+  const shapes = {
+    analysis: '<path d="M4 19h16M6 15V9m6 6V5m6 10v-4"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    evidence: '<path d="M9 3H5v18h14V3h-4M9 3v4h6V3M8 12h8M8 16h6"/>',
+    model: '<rect x="5" y="5" width="14" height="14" rx="3"/><path d="M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3M9 10h6v4H9z"/>',
+  };
+  return `<svg class="result-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${shapes[name] || ''}</svg>`;
+}
+
 function opsStage2(id, job, user, analysis) {
-  const states = {pending:'분석 대기', running:'분석 중', completed:'분석 완료', failed:'분석 실패',
+  const states = {pending:'분석 대기', running:'분석 중', completed:'', failed:'분석 실패',
     interrupted:'분석 중단 · 재시도 필요', superseded:'입력 변경 · 이전 분석', skipped:'2차 분석 생략'};
   const disabled = analysis?.status === 'disabled' || job?.state === 'skipped';
   const busy = ['pending', 'running'].includes(job?.state);
@@ -352,15 +403,18 @@ function opsStage2(id, job, user, analysis) {
     invalid_stage2_json:'모델이 올바른 JSON을 반환하지 않았습니다', invalid_stage2_analysis:'모델 판단이 근거·형식 검증을 통과하지 못했습니다',
     unknown_stage2_reference:'제공하지 않은 근거를 인용했습니다', empty_response:'모델 응답이 비었습니다'};
   const errorCode = result?.error_code || (job?.state === 'failed' ? job.reason : null);
-  const detail = body ? `<p><strong class="stage2-decision">${safe(body.decision)}</strong> · 신뢰도 ${confidence}</p><p>${safe(body.reason)}</p>
-    <details><summary>2차 판단 근거와 한계</summary>${body.evidence.map(item => `<p><code>${safe(item.ref)}</code> ${safe(item.reason)}</p>`).join('')}
+  const detail = body ? `<p><strong>판단 이유</strong> ${safe(body.reason)}</p>
+    ${body.evidence.map(item => `<p><code>${safe(item.ref)}</code> ${safe(item.reason)}</p>`).join('')}
     <dl class="stage2-basis">${Object.entries(body.basis).map(([kind, item]) => `<div><dt>${safe(basisNames[kind] || kind)}</dt><dd>${safe(basisStates[item.state] || item.state)}${item.refs.length ? ` · ${item.refs.map(safe).join(', ')}` : ''}</dd></div>`).join('')}</dl>${body.context.limitations.map(text => `<p>한계: ${safe(text)}</p>`).join('')}
-    ${body.context.suggested_checks.map(text => `<p>추가 확인: ${safe(text)}</p>`).join('')}</details>`
+    ${body.context.suggested_checks.map(text => `<p>추가 확인: ${safe(text)}</p>`).join('')}`
     : errorCode ? `<p>${safe(errorNames[errorCode] || errorCode)}</p>`
     : `<p class="hint">${disabled ? '1차에서 분석 대상으로 선택되지 않았습니다.' : busy ? '1차 후보를 로컬 모델이 분석하면 결과가 자동 표시됩니다.' : '이전에 저장한 결과입니다. 분석을 요청할 수 있습니다.'}</p>`;
-  return `<section class="llm-explain stage2" data-stage2-section="${safe(id)}" aria-label="2차 LLM 판단"><strong>2차 LLM 판단</strong> ${button}
-    <span class="stage2-status" role="status">${safe(states[job?.state] || '분석 미요청')}</span>${detail}
-    ${result ? `<p class="hint">출처 LLM · ${safe(result.model)} · ${safe(result.model_version)} · ${safe(kst(result.created_at))} · 실제 호출 ${safe(job.model_calls)}회 · ${safe(Number(job.elapsed_seconds).toFixed(1))}초</p>` : ''}</section>`;
+  const decisions = {normal:'정상 의견', suspect:'의심 의견', insufficient:'추가 확인 필요'};
+  const summary = body ? `<strong class="stage2-decision">${safe(decisions[body.decision] || body.decision)}</strong><span class="stage2-confidence">신뢰도 ${confidence}</span>` : '';
+  return `<section class="llm-explain stage2" data-stage2-section="${safe(id)}" aria-label="2차 LLM 판단"><div class="stage2-heading"><strong class="result-icon-label">${opsLineIcon('model')}2차 LLM</strong><span class="stage2-status" role="status">${safe(states[job?.state] ?? '분석 미요청')}</span>${summary}</div>
+    ${errorCode ? `<p class="stage2-error">${safe(errorNames[errorCode] || errorCode)}</p>` : ''}
+    <details class="stage2-details"><summary>분석 상세</summary>${detail}
+    ${result ? `<p class="hint">출처 LLM · ${safe(result.model)} · ${safe(result.model_version)} · ${safe(kst(result.created_at))} · 실제 호출 ${safe(job.model_calls)}회 · ${safe(Number(job.elapsed_seconds).toFixed(1))}초</p>` : ''}${button}</details></section>`;
 }
 
 function opsBindStage2(refresh) {
@@ -381,12 +435,18 @@ function opsScanExecution(result) {
   return `<p class="hint" data-scan-execution>검사 방식: ${safe(scanner)} · 검사 중 AI: ${model}</p>`;
 }
 
+function opsBaselineHold(result) {
+  if (result?.status !== 'insufficient_baseline') return '';
+  const match = /^needs (\d+) earlier non-empty windows of this actor and API, found (\d+)$/.exec(result.reason || '');
+  return match ? `같은 요청자와 API의 이전 요청 구간 ${match[1]}개 중 ${match[2]}개를 확인했습니다.` : '비교할 이전 요청 기록을 확인해야 합니다.';
+}
+
 function opsResults(rows, kind, user, ruleHistory = [], explanations = {}, options = {}, stage2 = {}) {
   if (!rows.length) return '<p class="hint">아직 결과가 없습니다.</p>';
   return rows.map((row) => {
     const data = row.payload;
     const result = data.result;
-    const title = kind === 'analysis' ? `${result?.api_id || ''} · ${result?.status === 'disabled' ? '관측 전용' : result?.alert === true ? '이상 징후' : result?.alert === false ? '알림 없음' : '평가 유보'}` : (result?.target || data.target || '읽기 검사');
+    const title = kind === 'analysis' ? `${result?.api_id || ''} · ${result?.status === 'disabled' ? '관측 전용' : result?.alert === true ? '이상 징후' : result?.alert === false ? '알림 없음' : opsBaselineProgress(result) ? '분석 준비 중' : '추가 확인 필요'}` : (result?.target || data.target || '읽기 검사');
     const state = data.state || 'open';
     const control = user.role === 'viewer' || ['starting', 'running'].includes(data.status) ? `<span class="result-state-label">${opsState[state]}</span>` : `<select class="result-state-select" aria-label="조치 상태" data-result-state="${safe(row.id)}">${Object.entries(opsState).map(([key, name]) => `<option value="${key}"${state === key ? ' selected' : ''}>${name}</option>`).join('')}</select>`;
     const historical = ['auto_window', 'import_window'].includes(data.origin)
@@ -404,9 +464,10 @@ function opsResults(rows, kind, user, ruleHistory = [], explanations = {}, optio
     const execution = kind === 'scan' && result ? opsScanExecution(result) : '';
     const coverage = kind === 'analysis' && result?.status === 'insufficient_data' &&
       (data.origin === 'import_window' || data.origin === 'auto_window')
-      ? '<p class="hint">구간 완결성 미확인 · 이상 징후 부재나 정상 판정이 아닌 평가 유보입니다.</p>' : '';
+      ? '<p class="hint">수집이 해당 구간 전체를 포함했는지 확인할 수 없어 정상 여부를 판단할 수 없습니다.</p>' : '';
     const metadata = `${kind === 'analysis' ? safe(origin) : '실행'}${data.source_name ? ' · 출처 ' + safe(data.source_name) : ''}${data.start ? ' · 구간 ' + safe(kst(data.start)) : ''} · 실행자 ${safe(row.username)}${data.batch_id ? ' · 입력 배치 ' + safe(data.batch_id) : ''}${kind === 'analysis' && data.rules_digest ? ' · 규칙 해시 ' + safe(data.rules_digest) : ''}${kind === 'analysis' && data.rules_revision ? ' · 평가 당시 적용본 ' + safe(data.rules_revision) : ''}`;
-    return `<article class="inventory-row result-row"><div class="inventory-heading"><strong>${safe(title)}</strong><span class="result-status">${safe(opsStatus[result?.status || data.status] || '')}</span>${control}<span class="save-status" role="status"></span></div><p class="result-time">${safe(kst(row.at))}${data.revised ? ' · 새 입력으로 재평가됨(조치 상태 재확인 필요)' : ''}</p>${coverage}${mlSummary}${execution}${kind === 'scan' ? opsScanLifecycle(row, user) : ''}<details><summary>근거 보기</summary><p class="hint result-metadata">${metadata}</p>${kind === 'scan' && result ? `<p>${safe(result.authorized_scope || '')} · 실제 GET ${safe(result.requests_sent)}회</p>` : ''}${evidence}</details>${kind === 'analysis' ? opsStage2(row.id, stage2[row.id], user, result) + (explanations[row.id] ? `<details><summary>이전 평문 설명</summary>${opsExplain(row.id, explanations[row.id], user, result)}</details>` : '') : ''}</article>`;
+    const holdReason = kind === 'analysis' ? opsHoldReason(result) : '';
+    return `<article class="inventory-row result-row"><div class="inventory-heading"><strong class="result-icon-label">${kind === 'analysis' ? opsLineIcon('analysis') : ''}${safe(title)}</strong><span class="result-status">${safe(opsStatus[result?.status || data.status] || '')}</span>${control}<span class="save-status" role="status"></span></div><p class="result-time result-icon-label">${kind === 'analysis' ? opsLineIcon('clock') : ''}${safe(kst(row.at))}${data.revised ? ' · 새 입력으로 재평가됨(조치 상태 재확인 필요)' : ''}</p>${holdReason ? `<p class="result-hold-reason"><strong>확인할 내용</strong> ${safe(holdReason)}</p>` : ''}${coverage}${mlSummary}${execution}${kind === 'scan' ? opsScanLifecycle(row, user) : ''}<details><summary>${kind === 'analysis' ? opsLineIcon('evidence') : ''}근거 보기</summary>${kind === 'scan' && result ? `<p>${safe(result.authorized_scope || '')} · 실제 GET ${safe(result.requests_sent)}회</p>` : ''}${evidence}<details class="result-technical"><summary>기술 정보</summary><p class="hint result-metadata">${metadata}</p></details></details>${kind === 'analysis' ? opsStage2(row.id, stage2[row.id], user, result) + (explanations[row.id] ? `<details><summary>이전 평문 설명</summary>${opsExplain(row.id, explanations[row.id], user, result)}</details>` : '') : ''}</article>`;
   }).join('');
 }
 
@@ -466,13 +527,14 @@ async function opsLoadFile(input, textarea) {
 }
 
 function opsSecurityStatus(batch, stale = false) {
-  if (stale) return '<p class="hint">수집 갭 뒤 이전 수집 세대의 경고는 현재 신호가 아닙니다. 새 요청 반영 전까지 평가 유보입니다.</p>';
+  if (stale) return '<p class="hint">수집 갭 뒤 이전 수집 세대의 경고는 현재 신호가 아닙니다. 새 요청이 반영되기 전까지 확인할 수 없습니다.</p>';
   const security = batch?.security;
   if (!security) return '<p class="hint">이 입력에는 요청별 보안 징후 평가가 없습니다. 기존 반영분은 다시 반영해야 합니다.</p>';
   const count = (value) => Number.isInteger(value) && value >= 0 ? `${safe(value)}건` : '미집계';
   const alerts = Array.isArray(security.alerts) ? security.alerts.slice(-10) : [];
-  return `<p class="hint">원본 경로·쿼리·인증값 없이 필터링한 신호입니다. 공격 시도 후보이며 취약점 확정 아님. 경로 탐색은 요청 경로(path)만 검사하며 쿼리 값의 ../는 평가하지 않습니다. 다른 공격 유형은 이 규칙의 대상이 아닙니다.</p><p>경로 탐색 시도 ${count(security.alert_count)} · 평가 요청 ${count(security.evaluated)} · 입력 불명 ${count(security.unavailable)}</p>`
-    + (alerts.length ? `<p class="hint">최근 ${alerts.length}건만 표시합니다.</p><ul>${alerts.map((row) => `<li>경로 탐색 시도 · ${safe(kst(row.timestamp))} · ${safe(row.method)} · HTTP ${safe(row.http_status)}</li>`).join('')}</ul>` : '<p class="hint">일치한 경로 탐색 시도 없음. 안전 판정은 아닙니다.</p>');
+  return `<p class="security-summary"><strong>경로 탐색 시도 ${count(security.alert_count)}</strong><span>확인한 요청 ${count(security.evaluated)} · 확인할 수 없는 요청 ${count(security.unavailable)}</span></p>`
+    + (alerts.length ? `<details class="security-detail"><summary>최근 징후 ${alerts.length}건 보기</summary><ul>${alerts.map((row) => `<li>경로 탐색 시도 · ${safe(kst(row.timestamp))} · ${safe(row.method)} · HTTP ${safe(row.http_status)}</li>`).join('')}</ul></details>` : '<p class="hint">일치한 요청이 없습니다. 안전 판정은 아닙니다.</p>')
+    + '<details class="security-detail"><summary>확인 범위</summary><p class="hint">요청 경로에서 경로 탐색 패턴을 확인합니다. 쿼리 값과 다른 공격 유형은 평가하지 않으며, 발견된 징후는 취약점 확정이 아닙니다.</p></details>';
 }
 
 function opsInputStatus(data) {
@@ -600,21 +662,21 @@ const opsMetrics = (config) => [...Object.keys(opsMetricNames), ...Object.keys(c
 const opsEventFields = {status: '응답 상태 코드', record_id: '객체 ID', actor: '요청자 ID', api_id: 'API ID', timestamp: '요청 시각'};
 // Keep the definitions aligned with aggregate_window and FIXED_EVENT_METRICS.
 const opsBuiltinHelp = {
-  requests: ['구간에 포함된 요청 건수를 셉니다.', '건', '요청이 0건이면 규칙 평가를 유보합니다.'],
-  distinct_ids: ['record_id(객체 ID)의 서로 다른 값 개수를 셉니다.', '개', '요청 중 객체 ID가 식별되지 않으면 이 지표를 사용하는 평가를 유보합니다.'],
-  distinct_ratio: ['서로 다른 객체 ID 수 ÷ 구간 요청 수입니다. 퍼센트가 아닌 0~1의 비율입니다.', '비율(0~1)', '요청이 0건이거나 객체 ID가 식별되지 않으면 이 지표를 사용하는 평가를 유보합니다.'],
-  median_gap_seconds: ['시간순으로 이웃한 요청의 시각 차이(초)들을 구해 중앙값을 취합니다.', '초', '요청이 1건 이하이면 간격을 구할 수 없어 이 지표를 사용하는 평가를 유보합니다.'],
-  error_ratio: ['HTTP 응답 상태가 403·404인 요청 수 ÷ 구간 요청 수입니다. 401·5xx 등 다른 오류는 포함하지 않습니다.', '비율(0~1)', '요청이 0건이면 분모가 없어 평가를 유보합니다.'],
-  fixed_status_401_count: ['HTTP 응답 상태가 401인 요청 수를 셉니다.', '건', '요청이 0건이면 평가를 유보합니다. 해당 코드가 없으면 0건입니다.'],
-  fixed_status_403_count: ['HTTP 응답 상태가 403인 요청 수를 셉니다.', '건', '요청이 0건이면 평가를 유보합니다. 해당 코드가 없으면 0건입니다.'],
-  fixed_status_404_count: ['HTTP 응답 상태가 404인 요청 수를 셉니다.', '건', '요청이 0건이면 평가를 유보합니다. 해당 코드가 없으면 0건입니다.'],
-  fixed_status_5xx_count: ['HTTP 응답 상태가 500 이상인 요청 수를 셉니다(유효 상태 범위 100~599).', '건', '요청이 0건이면 평가를 유보합니다. 해당 코드가 없으면 0건입니다.'],
-  fixed_missing_object_id_count: ['record_id(객체 ID)가 없는 요청을 셉니다. 식별된 ID가 없다는 사실 자체를 측정합니다.', '건', '요청이 0건이면 평가를 유보합니다. ID가 모두 있으면 0건입니다.'],
-  fixed_distinct_status_count: ['서로 다른 HTTP 응답 상태 코드의 개수를 셉니다.', '개', '요청이 0건이면 평가를 유보합니다.'],
-  fixed_request_span_seconds: ['마지막 요청 시각 − 첫 요청 시각입니다. 요청을 시간순으로 정렬합니다.', '초', '요청이 1건 이하이면 구간 내 경과 시간을 구할 수 없어 이 지표를 사용하는 평가를 유보합니다.'],
-  fixed_avg_status: ['구간의 응답 상태 코드 합계 ÷ 요청 수입니다. 성공률이 아닌 코드의 산술평균입니다.', '상태 코드 평균값', '요청이 0건이면 평균을 구할 수 없어 평가를 유보합니다.'],
-  fixed_min_status: ['구간에서 관측된 응답 상태 코드 중 최솟값입니다.', 'HTTP 상태 코드', '요청이 0건이면 최솟값을 구할 수 없어 평가를 유보합니다.'],
-  fixed_max_status: ['구간에서 관측된 응답 상태 코드 중 최댓값입니다.', 'HTTP 상태 코드', '요청이 0건이면 최댓값을 구할 수 없어 평가를 유보합니다.']
+  requests: ['구간에 포함된 요청 건수를 셉니다.', '건', '요청이 0건이면 규칙을 평가할 수 없습니다.'],
+  distinct_ids: ['record_id(객체 ID)의 서로 다른 값 개수를 셉니다.', '개', '요청 중 객체 ID가 식별되지 않으면 이 지표를 사용하는 조건은 평가할 수 없습니다.'],
+  distinct_ratio: ['서로 다른 객체 ID 수 ÷ 구간 요청 수입니다. 퍼센트가 아닌 0~1의 비율입니다.', '비율(0~1)', '요청이 0건이거나 객체 ID가 식별되지 않으면 이 지표를 사용하는 조건은 평가할 수 없습니다.'],
+  median_gap_seconds: ['시간순으로 이웃한 요청의 시각 차이(초)들을 구해 중앙값을 취합니다.', '초', '요청이 1건 이하이면 간격을 구할 수 없어 이 지표를 사용하는 조건은 평가할 수 없습니다.'],
+  error_ratio: ['HTTP 응답 상태가 403·404인 요청 수 ÷ 구간 요청 수입니다. 401·5xx 등 다른 오류는 포함하지 않습니다.', '비율(0~1)', '요청이 0건이면 분모가 없어 평가할 수 없습니다.'],
+  fixed_status_401_count: ['HTTP 응답 상태가 401인 요청 수를 셉니다.', '건', '요청이 0건이면 평가할 수 없습니다. 해당 코드가 없으면 0건입니다.'],
+  fixed_status_403_count: ['HTTP 응답 상태가 403인 요청 수를 셉니다.', '건', '요청이 0건이면 평가할 수 없습니다. 해당 코드가 없으면 0건입니다.'],
+  fixed_status_404_count: ['HTTP 응답 상태가 404인 요청 수를 셉니다.', '건', '요청이 0건이면 평가할 수 없습니다. 해당 코드가 없으면 0건입니다.'],
+  fixed_status_5xx_count: ['HTTP 응답 상태가 500 이상인 요청 수를 셉니다(유효 상태 범위 100~599).', '건', '요청이 0건이면 평가할 수 없습니다. 해당 코드가 없으면 0건입니다.'],
+  fixed_missing_object_id_count: ['record_id(객체 ID)가 없는 요청을 셉니다. 식별된 ID가 없다는 사실 자체를 측정합니다.', '건', '요청이 0건이면 평가할 수 없습니다. ID가 모두 있으면 0건입니다.'],
+  fixed_distinct_status_count: ['서로 다른 HTTP 응답 상태 코드의 개수를 셉니다.', '개', '요청이 0건이면 평가할 수 없습니다.'],
+  fixed_request_span_seconds: ['마지막 요청 시각 − 첫 요청 시각입니다. 요청을 시간순으로 정렬합니다.', '초', '요청이 1건 이하이면 구간 내 경과 시간을 구할 수 없어 이 지표를 사용하는 조건은 평가할 수 없습니다.'],
+  fixed_avg_status: ['구간의 응답 상태 코드 합계 ÷ 요청 수입니다. 성공률이 아닌 코드의 산술평균입니다.', '상태 코드 평균값', '요청이 0건이면 평균을 구할 수 없어 평가할 수 없습니다.'],
+  fixed_min_status: ['구간에서 관측된 응답 상태 코드 중 최솟값입니다.', 'HTTP 상태 코드', '요청이 0건이면 최솟값을 구할 수 없어 평가할 수 없습니다.'],
+  fixed_max_status: ['구간에서 관측된 응답 상태 코드 중 최댓값입니다.', 'HTTP 상태 코드', '요청이 0건이면 최댓값을 구할 수 없어 평가할 수 없습니다.']
 };
 function opsMetricHelp(config, name) {
   let info = opsBuiltinHelp[name];
@@ -632,15 +694,15 @@ function opsMetricHelp(config, name) {
     else { calculation = `${field}의 ${{sum:'합계',avg:'산술평균',min:'최솟값',max:'최댓값'}[spec.aggregate]}을 계산합니다.`; unit = '상태 코드 값'; }
     const needsIds = spec.field === 'record_id' && (spec.aggregate === 'distinct' ||
       spec.aggregate === 'count_if' && !(spec.compare === 'eq' && spec.value === null));
-    const missing = needsIds ? '객체 ID를 식별하지 못한 요청이 있으면 이 지표를 사용하는 평가를 유보합니다.'
-      : ['span_seconds', 'avg', 'min', 'max'].includes(spec.aggregate) ? `요청이 ${spec.aggregate === 'span_seconds' ? '1건 이하' : '0건'}이면 계산할 수 없어 평가를 유보합니다.`
-      : '요청이 0건이면 평가를 유보합니다. 조건에 맞는 요청이 없으면 0입니다.';
+    const missing = needsIds ? '객체 ID를 식별하지 못한 요청이 있으면 이 지표를 사용하는 조건은 평가할 수 없습니다.'
+      : ['span_seconds', 'avg', 'min', 'max'].includes(spec.aggregate) ? `요청이 ${spec.aggregate === 'span_seconds' ? '1건 이하' : '0건'}이면 계산할 수 없어 평가할 수 없습니다.`
+      : '요청이 0건이면 평가할 수 없습니다. 조건에 맞는 요청이 없으면 0입니다.';
     info = [calculation, unit, missing];
   }
   if (!info && Object.hasOwn(config.derived_metrics, name)) {
     info = [`설정한 계산식: ${opsFormulaText(config.derived_metrics[name])}. 같은 구간의 지표와 숫자로 계산합니다.`,
       '피연산자의 단위와 수식에 따라 달라집니다.',
-      '참조한 지표가 없거나 나누는 값이 0 또는 결과가 유한하지 않으면 이 지표를 사용하는 평가를 유보합니다.'];
+      '참조한 지표가 없거나 나누는 값이 0 또는 결과가 유한하지 않으면 이 지표를 사용하는 조건은 평가할 수 없습니다.'];
   }
   if (!info) return '';
   return `<h3>${safe(opsMetricNames[name] || name)} <small>${safe(name)}</small></h3>
@@ -785,9 +847,9 @@ function opsDerivedVariablePreview(config, name, spec) {
   if ('metric' in spec || 'const' in spec) return `<strong>${safe(name || '계산 변수')}</strong> = ${safe(operand(spec))}`;
   const symbol = {add:'+',sub:'−',mul:'×',div:'÷'}[spec.op] || '+';
   const args = spec.args || [{metric:'requests'}, {const:1}];
-  if (args.some((arg) => 'op' in arg)) return `<strong>${safe(name || '계산 변수')}</strong> · 중첩 계산식: ${safe(opsFormulaText(spec))}${opsFormulaText(spec).includes('÷') ? '<br><small>나누는 값이 0이면 평가를 유보합니다.</small>' : ''}`;
+  if (args.some((arg) => 'op' in arg)) return `<strong>${safe(name || '계산 변수')}</strong> · 중첩 계산식: ${safe(opsFormulaText(spec))}${opsFormulaText(spec).includes('÷') ? '<br><small>나누는 값이 0이면 평가할 수 없습니다.</small>' : ''}`;
   const formula = `${operand(args[0])} ${symbol} ${operand(args[1])}`;
-  return `<strong>${safe(name || '계산 변수')}</strong> = ${safe(formula)}${spec.op === 'div' ? '<br><small>나누는 값이 0이면 평가를 유보합니다.</small>' : ''}`;
+  return `<strong>${safe(name || '계산 변수')}</strong> = ${safe(formula)}${spec.op === 'div' ? '<br><small>나누는 값이 0이면 평가할 수 없습니다.</small>' : ''}`;
 }
 function opsVariableList(config, editRules) {
   const rows = (section) => Object.entries(config[section]).map(([name, spec]) =>
@@ -812,7 +874,7 @@ function opsDerivedMetricForm(config, name = '') {
     <p id="formula-feedback" data-formula-feedback></p></section>
     <section class="variable-step-card"><span class="variable-step">2 · 이름 정하기</span><h4>규칙에서 선택할 계산 지표</h4>
     <label>계산 지표 이름<input name="variable_name" type="text" required maxlength="64" pattern="[a-z][a-z0-9_]*" value="${safe(name)}" placeholder="예: not_found_rate" ${name ? 'readonly' : ''}></label>
-    <p class="variable-help">이름에는 영문 소문자·숫자·밑줄을 사용합니다.${name ? ' 참조 무결성을 위해 기존 이름은 변경할 수 없습니다.' : ''} 나누는 값이 0이면 평가를 유보합니다.</p></section></div>
+    <p class="variable-help">이름에는 영문 소문자·숫자·밑줄을 사용합니다.${name ? ' 참조 무결성을 위해 기존 이름은 변경할 수 없습니다.' : ''} 나누는 값이 0이면 평가할 수 없습니다.</p></section></div>
     <div class="variable-preview"><span>계산 결과 미리보기</span><p data-variable-preview aria-live="polite">${expr ? opsDerivedVariablePreview(config, name, expr) : '지표와 숫자로 계산식을 구성합니다.'}</p></div>
     <div class="rule-edit-actions"><button type="submit">지표 추가하기</button><button type="button" data-variable-cancel>취소</button></div><p role="status"></p></form>`;
 }
@@ -868,12 +930,12 @@ function opsRuleList(config, editRules, active = true) {
   }).join('')}</div>`;
 }
 function opsRuleReplayResult(result) {
-  const verdict = result.alert === true ? '이상 징후' : result.alert === false ? '알림 없음' : '평가 유보';
+  const verdict = result.alert === true ? '이상 징후' : result.alert === false ? '알림 없음' : '추가 확인 필요';
   const signals = Object.entries(result.signals || {}).map(([name, signal]) => {
     const scope = signal.scope?.type === 'last_requests' ? `최근 ${signal.scope.count}건 요청`
       : signal.scope?.type === 'time_window' ? `최근 ${signal.scope.seconds}초` : '';
     const evidence = signal.evidence ? ` · 관측 ${signal.evidence.requests}건 (${signal.evidence.start} ~ ${signal.evidence.end})` : '';
-    return `<div class="variable-row"><strong>${safe(opsRuleNames[name] || name)}</strong><span>${signal.matched === null ? '판정 유보' : signal.matched ? '조건 일치' : '조건 미일치'} · ${safe(scope + evidence)} · ${safe(Object.entries(signal.observed || {}).map(([metric, value]) =>
+    return `<div class="variable-row"><strong>${safe(opsRuleNames[name] || name)}</strong><span>${signal.matched === null ? '확인 필요' : signal.matched ? '조건 일치' : '조건 미일치'} · ${safe(scope + evidence)} · ${safe(Object.entries(signal.observed || {}).map(([metric, value]) =>
       `${opsMetricNames[metric] || metric}: ${value}`).join(' · ') || '관측값 없음')}</span></div>`;
   }).join('');
   return `<div class="ops-rule-result"><strong>${verdict}</strong><p class="hint">규칙 일치는 트래픽 이상 신호이며 BOLA 확정 판정이 아닙니다.${result.reason ? ` · ${safe(result.reason)}` : ''}</p>${signals}</div>`;
@@ -1655,21 +1717,21 @@ async function renderOps(user, path) {
   if (path === '/traffic') {
     $('#page-title').textContent = '트래픽 분석';
     const apis = [...new Set(data.analyses.map((row) => row.payload.result?.api_id).filter(Boolean))];
-    const filters = `<div class="inventory-tools"><label>API<select id="analysis-api"><option value="all">전체</option>${apis.map((name) => `<option value="${safe(name)}">${safe(name)}</option>`).join('')}</select></label><label>판정<select id="analysis-outcome"><option value="all">전체</option><option value="alert">알림 조건 충족</option><option value="clear">알림 조건 미충족</option><option value="observed">관측 전용</option><option value="hold">평가 유보</option></select></label><label>ML 신호<select id="analysis-ml">${[['all', '전체'], ['anomalous', 'ML 이상 신호만'], ['clear', 'ML 이상 신호 없음'], ['insufficient_data', 'ML 자료 부족'], ['error', 'ML 분석 오류'], ['unavailable', 'ML 사용 불가'], ['missing', 'ML 기록 없음'], ['unknown', 'ML 상태 확인 필요']].map(([value, name]) => `<option value="${value}">${name}</option>`).join('')}</select></label><span id="analysis-count" role="status"></span></div>`;
+    const filters = `<div class="analysis-toolbar"><div class="analysis-filters"><label>API <select id="analysis-api"><option value="all">모든 API</option>${apis.map((name) => `<option value="${safe(name)}">${safe(name)}</option>`).join('')}</select></label><label>결과 <select id="analysis-outcome"><option value="all">모든 결과</option><option value="alert">알림 조건 충족</option><option value="clear">알림 조건 미충족</option><option value="observed">관측 전용</option><option value="preparing">분석 준비 중</option><option value="hold">추가 확인 필요</option></select></label><label>ML 신호<select id="analysis-ml">${[['all', '전체'], ['anomalous', 'ML 이상 신호만'], ['clear', 'ML 이상 신호 없음'], ['insufficient_data', 'ML 자료 부족'], ['error', 'ML 분석 오류'], ['unavailable', 'ML 사용 불가'], ['missing', 'ML 기록 없음'], ['unknown', 'ML 상태 확인 필요']].map(([value, name]) => `<option value="${value}">${name}</option>`).join('')}</select></label></div><span id="analysis-count" role="status"></span></div>`;
     $('#page').innerHTML = (data.ingest?.state === 'running'
-      ? '<div class="analysis-notice"><strong>게이트웨이 요청 자동 수집</strong><span>설정된 로그의 새 요청을 백그라운드에서 반영합니다. 닫힌 구간을 규칙으로 평가하며, 이상 징후는 BOLA 확정 판정이 아닙니다.</span></div>'
-      : '<div class="analysis-notice"><strong>수집 반영 시 규칙 평가</strong><span>게이트웨이 로그를 반영할 때 설정된 기간의 변수를 집계하고 완료된 구간을 평가합니다. 자동 수집은 실행 중이지 않으며 BOLA 판정은 아닙니다.</span></div>')
+      ? '<div class="analysis-notice"><strong>자동 수집 중</strong><span>새 요청을 수집하고 완료된 구간을 분석합니다. 이상 징후는 BOLA 확정 판정이 아닙니다.</span></div>'
+      : '<div class="analysis-notice"><strong>자동 수집 상태 확인 필요</strong><span>반영된 로그의 완료 구간을 분석합니다. 현재 자동 수집은 실행 중이 아닙니다.</span></div>')
       + card('API 요청 추이', trafficChartPanel())
       + card('요청별 API 보안 징후', `<div id="traffic-security" role="status">${opsSecurityStatus(data.input.traffic?.payload, data.input.traffic?.security_stale)}</div>`)
-      + card('규칙 평가와 ML 참고 신호', '<p class="hint">최근 50개 평가 기준입니다. 평가 유보는 정상 판정이 아니며 알림도 BOLA 확정 판정이 아닙니다.</p><p id="ml-screening-notice" class="ml-notice">ML은 (관리자가 모델을 활성화하지 않았다면) 합성 기준 구간으로 만든 자리표시자 모델의 참고 신호입니다. 업로드 모델의 학습 데이터 출처는 보증하지 않습니다. 임계값과 탐지 품질은 검증되지 않았으며 BOLA 판정이 아닙니다. 규칙 알림·조치 상태와 별개입니다.</p>' + filters + '<div id="analysis-results"></div>', { period: '트래픽 규칙', href: '/analyzers' });
+      + card('규칙 평가와 ML 참고 신호', '<p class="hint">최근 평가 50건입니다. 분석 준비 중이거나 확인이 필요한 항목은 정상 판정이 아닙니다.</p><p id="ml-screening-notice" class="ml-notice">ML은 (관리자가 모델을 활성화하지 않았다면) 합성 기준 구간으로 만든 자리표시자 모델의 참고 신호입니다. 업로드 모델의 학습 데이터 출처는 보증하지 않습니다. 임계값과 탐지 품질은 검증되지 않았으며 BOLA 판정이 아닙니다. 규칙 알림·조치 상태와 별개입니다.</p>' + filters + '<div id="analysis-results"></div>', { period: '트래픽 규칙', href: '/analyzers' });
     const drawResults = () => {
-      const outcomeOf = (row) => row.payload.result?.status === 'disabled' ? 'observed' : row.payload.result?.alert === true ? 'alert' : row.payload.result?.alert === false ? 'clear' : 'hold';
+      const outcomeOf = (row) => row.payload.result?.status === 'disabled' ? 'observed' : row.payload.result?.alert === true ? 'alert' : row.payload.result?.alert === false ? 'clear' : opsBaselineProgress(row.payload.result) ? 'preparing' : 'hold';
       const rows = data.analyses.filter((row) => ($('#analysis-api').value === 'all' || row.payload.result?.api_id === $('#analysis-api').value)
         && ($('#analysis-outcome').value === 'all' || outcomeOf(row) === $('#analysis-outcome').value)
         && ($('#analysis-ml').value === 'all' || opsMlState(row.payload.ml_result).key === $('#analysis-ml').value));
       const mlAnomalous = rows.filter((row) => opsMlState(row.payload.ml_result).key === 'anomalous').length;
-      $('#analysis-count').textContent = `표시 ${rows.length} / 최근 ${data.analyses.length}회 · 표시 중 ML 이상 ${mlAnomalous}회`;
-      $('#analysis-results').innerHTML = rows.length ? opsResults(rows, 'analysis', user, data.rule_history, data.explanations, {mlNotice: true}, data.stage2) : data.analyses.length
+      $('#analysis-count').textContent = (rows.length === data.analyses.length ? `평가 ${rows.length}건` : `${rows.length}건 표시 · 전체 ${data.analyses.length}건`) + ` · ML 이상 ${mlAnomalous}건`;
+      $('#analysis-results').innerHTML = rows.length ? opsAnalysisResults(rows, user, data.rule_history, data.explanations, data.stage2, data.analyses) : data.analyses.length
         ? '<div class="empty"><strong>선택한 조건의 분석 결과가 없습니다</strong><p>다른 API나 판정을 선택하면 결과를 볼 수 있습니다.</p><button type="button" id="analysis-clear">필터 초기화</button></div>'
         : '<div class="empty"><strong>아직 분석한 트래픽이 없습니다</strong><p>게이트웨이 로그를 반영하면 규칙 평가 결과가 표시됩니다.</p><a href="/inventory">로그 반영 상태 확인하기</a></div>';
       $('#analysis-clear')?.addEventListener('click', () => { $('#analysis-api').value = 'all'; $('#analysis-outcome').value = 'all'; $('#analysis-ml').value = 'all'; drawResults(); });
@@ -1683,7 +1745,9 @@ async function renderOps(user, path) {
       const fresh = await api('/api/operations');
       if (JSON.stringify([fresh.analyses, fresh.stage2]) !== JSON.stringify([data.analyses, data.stage2])) {
         const opened = [...document.querySelectorAll('[data-stage2-section] details[open]')].map(e => e.parentElement.dataset.stage2Section);
+        const preparingOpen = Boolean(document.querySelector('[data-preparing-history][open]'));
         Object.assign(data, fresh); drawResults();
+        if (preparingOpen) document.querySelector('[data-preparing-history]')?.setAttribute('open', '');
         document.querySelectorAll('[data-stage2-section]').forEach(e => { if (opened.includes(e.dataset.stage2Section)) e.querySelector('details')?.setAttribute('open', ''); });
       }
     }
@@ -1699,7 +1763,7 @@ async function renderOps(user, path) {
     const changeSummary = draft ? opsRuleChanges(activeRules || data.rules, draft) : '';
     const sameRules = draft && opsSameConfig(activeRules || data.rules, draft);
     const otherChanges = changeSummary === '추가: 없음 · 수정: 없음 · 삭제: 없음 · 기준값·변수·구간 설정: 동일';
-    $('#page').innerHTML = '<div class="analysis-notice"><strong>규칙 설정</strong><span>관리자는 조건을 수정하고 바로 적용할 수 있습니다. 저장만으로 과거 로그 분석이나 실시간 감시는 시작되지 않습니다.</span></div>'
+    $('#page').innerHTML = '<div class="analysis-notice"><strong>규칙 설정</strong><span>관리자가 조건을 수정하고 적용할 수 있습니다. 현재 자동 평가에 쓰는 분석 방식은 실행 설정에 따라 달라집니다.</span></div>'
       + (draft ? `<div id="ops-loaded-backup" class="backup-loaded" role="status"><strong>백업 불러옴 · ${safe(sourceName)}</strong><p>현재 적용본과 비교한 ${sameRules ? '변경 없음' : `변경 사항: ${otherChanges ? '기타 설정이 다릅니다' : safe(changeSummary)}`}</p><span>아직 적용되지 않았습니다. 내용을 확인한 뒤 ‘규칙 적용’을 누르고 경고를 확인해야 적용됩니다.</span></div>` : '')
       + (user.role === 'admin' ? `<p class="backup-shortcut"><a href="/analyzers/backups">규칙 백업 관리 · 파일 불러오기</a></p><p class="backup-shortcut"><a href="/analyzers/ml-models">ML 모델 관리 · 업로드·활성화</a></p>` : '')
       + (notice ? `<p class="form-error" role="status">${safe(notice)}</p>` : '')

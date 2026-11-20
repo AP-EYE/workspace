@@ -11,6 +11,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import os
 import secrets
 from collections import Counter
 from datetime import datetime, timedelta, timezone
@@ -25,6 +26,59 @@ from ap_eye.analyzers.contract import build_event_input, validate_input
 from ap_eye.analyzers.ml_default_bundle import DEFAULT_API_ID, default_model_path, ensure_default_bundle
 from ap_eye.analyzers.ml_window_adapter import window_to_vector
 from ap_eye.analyzers.rule_config import rule_info, validate_rules
+from ap_eye.screening.analyzers import GuardedSemIf
+from ap_eye.screening.features import Reference, window as feature_window
+
+FIRST_STAGES = ('rules', 'semif')
+TRAINING_WINDOWS, CALIBRATION_WINDOWS = 8, 4  # Reference minimums (#172)
+
+
+def first_stage_selector() -> str:
+    """AP_EYE_FIRST_STAGE picks one first-stage analyzer for live windows; rules stays the default."""
+    selected = os.environ.get('AP_EYE_FIRST_STAGE', 'rules')
+    if selected not in FIRST_STAGES:
+        raise ValueError('AP_EYE_FIRST_STAGE must be rules or semif')
+    return selected
+
+
+def semif_result(scoped: list[dict], *, api_id: str, actor: str, start: str, seconds: int,
+                 coverage_start: str, coverage_end: str, case_id: str, scorer=None) -> tuple[dict, list[dict]]:
+    """GuardedSemIf on the common screening features for one completed window (#172, #176).
+
+    ponytail: the baseline is this actor's latest 12 earlier non-empty windows in the retained batch
+    (8 training, 4 calibration). An operator-chosen baseline replaces it when one exists.
+    Returns (result in the dashboard/stage2 shape, events that fed it).
+    """
+    begin, floor = _utc(start), _utc(coverage_start)
+
+    def at(moment: datetime) -> dict:
+        return feature_window(scoped, api_id=api_id, actor=actor, start=_stamp(moment), seconds=seconds,
+                              coverage_start=coverage_start, coverage_end=coverage_end)
+
+    earlier = sorted({datetime.fromtimestamp(int(_utc(event['timestamp']).timestamp()) // seconds * seconds, timezone.utc)
+                      for event in scoped} - {begin})
+    history = [item for item in (at(moment) for moment in earlier if floor <= moment < begin) if item['requests']]
+    history = history[-(TRAINING_WINDOWS + CALIBRATION_WINDOWS):]
+    lower = _utc(history[0]['start']) if history else begin
+    used = [event for event in scoped if lower <= _utc(event['timestamp']) < begin + timedelta(seconds=seconds)]
+    reason = None
+    if len(history) < TRAINING_WINDOWS + CALIBRATION_WINDOWS:
+        reason = (f'needs {TRAINING_WINDOWS + CALIBRATION_WINDOWS} earlier non-empty windows of this actor '
+                  f'and API, found {len(history)}')
+    else:
+        try:
+            reference = Reference(history[:TRAINING_WINDOWS], history[TRAINING_WINDOWS:])
+        except ValueError as error:
+            reason = f'baseline unusable: {error}'
+    if reason:
+        return ({'analyzer': GuardedSemIf.name, 'api_id': api_id, 'status': 'insufficient_baseline',
+                 'decision': 'insufficient', 'alert': None, 'reason': reason, 'signals': {}}, used)
+    stage = GuardedSemIf(reference, scorer=scorer).predict(reference.frame(at(begin), case_id=case_id))
+    if stage.get('detail', {}).get('numeric_guard_triggered'):
+        # The model answering "insufficient" must not hide a numeric alert.
+        stage = {**stage, 'decision': 'suspect'}
+    alert = {'suspect': True, 'normal': False}.get(stage['decision'])
+    return {**stage, 'alert': alert, 'reason': stage.get('error')}, used
 
 from . import ml_models
 
@@ -143,6 +197,7 @@ def evaluate_import(conn, batch_id: str, batch: dict, username: str, default_rul
     rules = validate_rules(default_rules)
     seconds = rules['window_seconds']
     active_revision = rules_revision
+    selector = first_stage_selector()
     now = datetime.now(timezone.utc)
     groups: dict[tuple[str, str], list[dict]] = {}
     for event in events:
@@ -157,17 +212,22 @@ def evaluate_import(conn, batch_id: str, batch: dict, username: str, default_rul
         complete = complete[-1:]  # one explicit unevaluated status, not a wall of historical false negatives
         for start in complete:
             validate_input(build_event_input(scoped, api_id=api_id, actor=actor, observed_start=start))
-            observed, decision, used = evaluate_events(scoped, api_id=api_id, actor=actor,
-                start=start, seconds=seconds, config=rules, min_valid_start=batch.get('min_valid_start'))
-            result = {**decision,
-                      'observed': {'requests': observed['requests'], 'distinct_ids': observed['distinct_ids']}}
-            result['observed_variables'] = observed_variables(observed, rules)
-
             # One review record per source/window. New evidence revises the same record,
             # rather than creating a second open alert beside a reviewed one.
             scope = {'environment': batch['environment'], 'source_id': batch['source_id'],
                      'api_id': api_id, 'actor': actor, 'start': start, 'seconds': seconds}
             key = _digest(scope)
+            # The rule window also feeds the additive ml_result, whichever first stage is selected.
+            observed, decision, used = evaluate_events(scoped, api_id=api_id, actor=actor,
+                start=start, seconds=seconds, config=rules, min_valid_start=batch.get('min_valid_start'))
+            if selector == 'semif':
+                coverage = batch.get('min_valid_start') or min(event['timestamp'] for event in scoped)
+                result, used = semif_result(scoped, api_id=api_id, actor=actor, start=start, seconds=seconds,
+                                            coverage_start=coverage, coverage_end=_stamp(now), case_id=key)
+            else:
+                result = {**decision,
+                          'observed': {'requests': observed['requests'], 'distinct_ids': observed['distinct_ids']}}
+                result['observed_variables'] = observed_variables(observed, rules)
             input_digest = _digest({'events': sorted(used, key=lambda event: json.dumps(event, sort_keys=True)),
                                     'min_valid_start': batch.get('min_valid_start')})
             if result['status'] == 'ok' and result['alert'] is False:
@@ -179,7 +239,7 @@ def evaluate_import(conn, batch_id: str, batch: dict, username: str, default_rul
                        'api_id': api_id, 'actor': actor,
                        'start': start, 'duration_seconds': seconds, 'batch_id': batch_id,
                        'rules_digest': _digest(rules), 'rule_info': rule_info(rules),
-                       'rules_revision': active_revision,
+                       'rules_revision': active_revision, 'first_stage_selector': selector,
                        'input_digest': input_digest, 'result': result, 'state': 'open', 'revised': False}
             payload['ml_result'] = build_ml_result(observed, conn=conn, environment=batch['environment'],
                                                    source_name=batch['source_name'])
@@ -192,6 +252,7 @@ def evaluate_import(conn, batch_id: str, batch: dict, username: str, default_rul
                                        "OR ops_records.payload->>'rules_digest' IS DISTINCT FROM EXCLUDED.payload->>'rules_digest' "
                                        "OR ops_records.payload->>'rules_revision' IS DISTINCT FROM EXCLUDED.payload->>'rules_revision' "
                                        "OR ops_records.payload->'result' IS DISTINCT FROM EXCLUDED.payload->'result' "
+                                       "OR ops_records.payload->>'first_stage_selector' IS DISTINCT FROM EXCLUDED.payload->>'first_stage_selector' "
                                        "OR ops_records.payload->'ml_result' IS DISTINCT FROM EXCLUDED.payload->'ml_result' "
                                        "RETURNING id",
                                        (key, username, Jsonb(payload))).fetchone()
