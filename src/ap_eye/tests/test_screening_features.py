@@ -313,5 +313,60 @@ class Draft174FeatureTests(SharedFixture, unittest.TestCase):
         self.assertEqual(values["response_object_sum"], 2)
 
 
+class OriginFeatureTests(SharedFixture, unittest.TestCase):
+    """#188 request origin: IP·UA fingerprints and kinds, never raw values."""
+
+    def record(self, seconds, ip, ip_kind, ua, ua_kind, token="hmac:alice-token"):
+        return to_event({"time": f"2026-11-20T00:00:{seconds:02d}Z", "method": "GET", "path": "/a/1", "status": 200,
+                         "client": {"ip": ip, "ip_kind": ip_kind, "ua": ua, "ua_kind": ua_kind},
+                         "request": {"headers": {"authorization": token}}})
+
+    def values(self, records):
+        rows = collector_events(records, pseudonym_key=b"test-key-1234567890")
+        return rows, window(rows, api_id=rows[0]["api_id"], actor=rows[0]["actor"], start="2026-11-20T00:00:00Z",
+                            seconds=60, coverage_start="2026-11-20T00:00:00Z", coverage_end="2026-11-20T00:01:00Z")
+
+    def test_one_actor_from_several_ips_and_tools(self):
+        rows, result = self.values([
+            self.record(0, "hmac:ip-a", "private", "hmac:chrome", "browser"),
+            self.record(1, "hmac:ip-b", "private", "hmac:chrome", "browser"),
+            self.record(2, "hmac:ip-b", "private", "hmac:curl", "tool"),
+            self.record(3, "hmac:ip-c", "public", None, "none")])
+        values = result["values"]
+        self.assertEqual(values["ip_distinct_count"], 3)
+        self.assertEqual(values["ua_distinct_count"], 3)  # chrome, curl, no User-Agent
+        self.assertEqual(values["ua_automation_ratio"], 2 / 4)
+        self.assertEqual(values["ip_reputation"], -1)
+        # Gateway fingerprints are pseudonymized again, like the actor; kinds stay readable.
+        self.assertNotIn("hmac:ip-a", json.dumps(rows))
+        self.assertEqual([row["ip_kind"] for row in rows], ["private", "private", "private", "public"])
+
+    def test_one_unknown_origin_makes_the_feature_missing(self):
+        _, result = self.values([self.record(0, "hmac:ip-a", "private", "hmac:chrome", "browser"),
+                                 self.record(1, "***", "private", "***", "browser")])
+        for name in ("ip_distinct_count", "ua_distinct_count"):
+            self.assertEqual(result["values"][name], -1)
+            self.assertEqual(result["missing"][name], "origin_not_collected")
+        self.assertEqual(result["values"]["ua_automation_ratio"], 0)  # kinds are known without a key
+
+    def test_unknown_ua_kind_makes_only_the_ratio_missing(self):
+        """#190 review: a kind added to origin.js but not to the collector list is unknown, not a failure."""
+        _, result = self.values([self.record(0, "hmac:ip-a", "private", "hmac:chrome", "browser"),
+                                 self.record(1, "hmac:ip-a", "private", "hmac:new", "robot")])
+        self.assertEqual(result["values"]["ua_automation_ratio"], -1)
+        self.assertEqual(result["values"]["ua_distinct_count"], 2)  # fingerprints are still known
+        self.assertEqual(result["missing"]["ua_automation_ratio"], "origin_kind_unknown")
+
+    def test_logs_before_188_have_no_origin_features(self):
+        lines = (Path(__file__).parent / "data" / "gateway_access.jsonl").read_text(encoding="utf-8").splitlines()
+        events = collector_events([to_event(json.loads(line)) for line in lines], pseudonym_key=b"test-key-1234567890")
+        target = next(e for e in events if e["actor"])
+        result = window(events, api_id=target["api_id"], actor=target["actor"], start="2026-10-30T06:00:00+00:00",
+                        seconds=300, coverage_start="2026-10-30T06:00:00+00:00",
+                        coverage_end="2026-10-30T06:05:00+00:00")
+        for name in ("ip_distinct_count", "ua_distinct_count", "ua_automation_ratio"):
+            self.assertEqual((result["values"][name], result["missing"][name]), (-1, "origin_not_collected"))
+
+
 if __name__ == "__main__":
     unittest.main()

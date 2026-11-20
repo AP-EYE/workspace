@@ -1,5 +1,7 @@
 // 게이트웨이 로그(#69): 요청·응답 하나를 JSON 한 줄로 만든다.
-// 토큰·비밀번호는 파일에 쓰기 전에 여기서 가린다. 설정은 nginx.conf.
+// 토큰·비밀번호·IP·User-Agent는 파일에 쓰기 전에 여기서 가린다. 설정은 nginx.conf.
+
+import origin from 'origin.js';  // IP·UA 지문과 종류(#188)
 
 const crypto = require('crypto');
 
@@ -12,19 +14,24 @@ const MASKABLE = /json|x-www-form-urlencoded/i;
 const SECRET = /(password|passwd|pwd|secret|token|apikey|session|sessionid|cookie|authorization)$/;
 // 비밀번호류는 지문도 남기지 않는다. 짧은 값은 지문을 대입해 거꾸로 찾을 수 있다
 const NO_PRINT = /(password|passwd|pwd|secret)$/;
+// 요청 출처 헤더(#188). IP·UA 원문이 담겨 값을 지문으로 바꾼다. 이름은 소문자, -·_ 제거
+const ORIGIN = /^(useragent|xforwardedfor|xrealip|forwarded|trueclientip|cfconnectingip)$/;
 
 function secretName(name) {
     return SECRET.test(String(name).toLowerCase().replace(/[-_]/g, ''));
 }
 
-// 가린 값. 토큰은 같은 값이면 같은 지문이 나와서 원문 없이 요청자를 묶을 수 있다
-function mask(name, value) {
+// 지문. 같은 값이면 같은 지문이 나와서 원문 없이 요청자를 묶을 수 있다. 키가 없으면 null
+function print(text) {
     const key = process.env.AP_EYE_LOG_KEY;
-    if (!key || NO_PRINT.test(String(name).toLowerCase().replace(/[-_]/g, ''))) {
-        return '***';
-    }
+    return key ? 'hmac:' + crypto.createHmac('sha256', key).update(text).digest('hex').slice(0, 16) : null;
+}
+
+// 가린 값. 비밀번호류이거나 키가 없으면 ***
+function mask(name, value) {
     const text = typeof value === 'string' ? value : JSON.stringify(value);
-    return 'hmac:' + crypto.createHmac('sha256', key).update(text).digest('hex').slice(0, 16);
+    const printed = NO_PRINT.test(String(name).toLowerCase().replace(/[-_]/g, '')) ? null : print(text);
+    return printed || '***';
 }
 
 function maskJson(node) {
@@ -74,7 +81,8 @@ function headers(raw, special) {
             return;
         }
         const name = pair[0].toLowerCase();
-        const value = secretName(name) ? mask(name, pair[1]) : pair[1];
+        const plain = !secretName(name) && !ORIGIN.test(name.replace(/[-_]/g, ''));
+        const value = plain ? pair[1] : mask(name, pair[1]);
         out[name] = name in out ? out[name] + ', ' + value : value;
     });
     return out;
@@ -133,7 +141,7 @@ function line(r) {
     return JSON.stringify({
         time: v.time_iso8601,
         request_id: v.request_id,
-        client: v.remote_addr,
+        client: origin.client(r, print),
         method: r.method,
         host: v.host,
         path: cut < 0 ? uri : uri.slice(0, cut),

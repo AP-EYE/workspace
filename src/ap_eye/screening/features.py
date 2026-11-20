@@ -12,7 +12,8 @@ from statistics import mean, median
 from ap_eye.analyzers.security_features import filter_event
 from ap_eye.inventory.traffic import normalize_path
 
-VERSION = "screening-features/2"  # /2: #174 names, 2xx-only response size, object sum, other errors
+VERSION = "screening-features/3"  # /3: #188 request origin (IP·UA fingerprints and kinds)
+# /2: #174 names, 2xx-only response size, object sum, other errors
 # Keys are always present; a value that cannot be computed is -1 (never null). All features are >= 0.
 MISSING = -1
 FEATURES = {
@@ -30,8 +31,17 @@ FEATURES = {
     "request_bytes_mean": "bytes/request",
     "duration_ms_mean": "milliseconds/request",
     "response_object_sum": "objects/window (2xx JSON bodies)",
+    "ip_distinct_count": "IP fingerprints/window",
+    "ua_distinct_count": "User-Agent values/window (no User-Agent counts as one value)",
+    "ua_automation_ratio": "fraction (tool or scanner User-Agent, or none)",
     "ip_reputation": "not collected",
 }
+# User-Agent kinds (#188). Every kind in collector.gateway.UA_KINDS must be in exactly one of these
+# (OriginKindListTests). A kind in neither, such as "unknown", makes ua_automation_ratio -1, never 0.
+# "other" (unclassified, e.g. company SDKs) is not automation on purpose: counting it would flag
+# legitimate non-browser clients; the cost is missing scripts that set their own User-Agent.
+AUTOMATION_UA = {"tool", "scanner", "none"}
+NON_AUTOMATION_UA = {"browser", "app", "other"}
 
 
 def stamp(value: str) -> datetime:
@@ -75,6 +85,9 @@ def response_object_count(event: dict) -> int | None:
 def collector_events(events: list[dict], *, pseudonym_key: bytes, templates=()) -> list[dict]:
     """Project #70 collector events; never copy bodies, queries, headers, IP or UA.
 
+    IP and User-Agent arrive as gateway fingerprints (#188) and are pseudonymized again here,
+    like the actor. Only their kinds (private/public, browser/tool/...) are copied as-is.
+
     Anonymous requests have no stable per-user identity and are not silently
     combined into an authenticated user's baseline. Callers report them separately.
     """
@@ -97,6 +110,10 @@ def collector_events(events: list[dict], *, pseudonym_key: bytes, templates=()) 
         safe.append({"timestamp": event["time"], "api_id": f"{event['method']} {path}",
                      "actor": pseudonym(event["actor"]) if event.get("actor") else None,
                      "record_id": pseudonym(object_id) if object_id is not None else None,
+                     "ip": pseudonym(event["client_ip"]) if event.get("client_ip") else "",
+                     "ip_kind": event.get("client_ip_kind") or "unknown",
+                     "ua": pseudonym(event["user_agent"]) if event.get("user_agent") else "",
+                     "ua_kind": event.get("user_agent_kind") or "unknown",
                      "status": event["status"],
                      "response_object_count": response_object_count(event),
                      **{key: filtered["features"][key] for key in
@@ -163,6 +180,24 @@ def window(events: list[dict], *, api_id: str, actor: str, start: str, seconds: 
         if values[name] is None:
             reasons[name] = ("empty_window" if not count else
                              "object_count_unknown" if name == "response_object_sum" else "not_collected_or_invalid")
+    # Request origin (#188). One request with unknown IP/UA makes the feature unknown, as above.
+    # Unknown fingerprints are "" and unknown kinds "unknown" (no null). A request without a
+    # User-Agent header is a known value (kind "none"), not missing data.
+    origin = [(event.get("ip") or "", event.get("ua") or "", event.get("ua_kind") or "unknown") for _, event in rows]
+    ips = [ip for ip, _, _ in origin]
+    uas = [ua or ("none" if kind == "none" else "") for _, ua, kind in origin]
+    kinds = [kind for _, _, kind in origin]
+    classified = [kind in AUTOMATION_UA or kind in NON_AUTOMATION_UA for kind in kinds]
+    for name, known, compute, reason in (
+            ("ip_distinct_count", all(ips), lambda: len(set(ips)), "origin_not_collected"),
+            ("ua_distinct_count", all(uas), lambda: len(set(uas)), "origin_not_collected"),
+            # A kind outside both lists (an "unknown" from the collector, or a list out of sync) shows up
+            # as its own reason instead of silently counting as non-automation (#190 review).
+            ("ua_automation_ratio", all(classified), lambda: sum(kind in AUTOMATION_UA for kind in kinds) / count,
+             "origin_not_collected" if any(not ip and not ua for ip, ua, _ in origin) else "origin_kind_unknown")):
+        values[name] = compute() if count and known else None
+        if values[name] is None:
+            reasons[name] = "empty_window" if not count else reason
     for name in ("ip_reputation",):
         values[name], reasons[name] = None, "not_collected"
     values = {name: MISSING if value is None else value for name, value in values.items()}
