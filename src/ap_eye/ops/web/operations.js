@@ -47,9 +47,9 @@ function opsMountScanList(user, initialRows) {
       const result = await api('/api/scans');
       if (!current() || sequence !== request) return;
       rows = result.scans; draw();
-      notice.textContent = '자동 갱신 중 · 최근 50개 실행';
+      notice.textContent = '자동 갱신 중';
     } catch (error) {
-      if (current() && sequence === request) notice.textContent = `목록 갱신 지연: ${error.message}. 자동으로 다시 확인합니다.`;
+      if (current() && sequence === request) notice.textContent = `갱신 지연: ${error.message}`;
     }
   }
   async function poll() {
@@ -86,7 +86,7 @@ function opsMountScanList(user, initialRows) {
 }
 
 function trafficChartPanel() {
-  return `<div class="traffic-chart-tools"><label>데이터 <select id="chart-source"><option value="auto">로컬 로그 우선</option><option value="local">로컬 게이트웨이</option><option value="imported">반영한 로그</option></select></label><div class="chart-range" role="group" aria-label="트래픽 표시 범위"><span>범위</span><button type="button" data-chart-range="60" aria-pressed="true">1h</button><button type="button" data-chart-range="360" aria-pressed="false">6h</button><button type="button" data-chart-range="1440" aria-pressed="false">24h</button><button type="button" data-chart-range="0" aria-pressed="false">전체</button></div><span id="chart-summary" role="status">로그를 읽고 있습니다</span></div><div id="traffic-charts"></div><p class="hint">최근 최대 5000줄·2MB의 로그 범위입니다. 빈 구간은 관측 자료 없음이며 0건 측정값이 아닙니다. 로컬 로그는 15초마다 다시 읽으며, 분석·검사는 실행하지 않습니다.</p>`;
+  return `<div class="traffic-chart-tools"><div class="chart-range" role="group" aria-label="트래픽 표시 범위"><button type="button" data-chart-range="60" aria-pressed="true">1h</button><button type="button" data-chart-range="360" aria-pressed="false">6h</button><button type="button" data-chart-range="1440" aria-pressed="false">24h</button><button type="button" data-chart-range="0" aria-pressed="false">전체</button></div><select id="chart-source" aria-label="데이터 출처"><option value="auto">로컬 로그 우선</option><option value="local">로컬 게이트웨이</option><option value="imported">반영한 로그</option></select><span id="chart-summary" role="status">로그를 읽고 있습니다</span></div><div id="traffic-charts"></div>`;
 }
 
 function drawTrafficChart(data) {
@@ -96,8 +96,8 @@ function drawTrafficChart(data) {
     return;
   }
   const status = data.statuses;
-  if ($('#traffic-last-seen')) $('#traffic-last-seen').textContent = kst(data.latest_at);
-  $('#chart-summary').textContent = `${data.environment === 'test' ? `${data.source_name} 시험 요청` : data.source === 'local' ? '로컬 게이트웨이' : '반영한 로그'} · 요청 ${data.total}건 · API ${data.api_count}개 · 4xx ${status['4xx'] || 0}건 · 5xx ${status['5xx'] || 0}건${data.observation_stale ? ' · 최근 2분 수신 없음: 마지막 관측 자료' : ''}`;
+  if ($('#traffic-last-seen')) $('#traffic-last-seen').textContent = kst(data.latest_at).slice(5, 16);
+  $('#chart-summary').textContent = `요청 ${data.total} · API ${data.api_count} · 4xx ${status['4xx'] || 0} · 5xx ${status['5xx'] || 0}${data.environment === 'test' ? ` · ${data.source_name} 시험 요청` : ''}${data.observation_stale ? ' · 2분 넘게 수신 없음' : ''}`;
   const max = Math.max(...data.timeline.map((row) => row.requests || 0), 1);
   const ceiling = Math.max(4, Math.ceil(max / 4) * 4);
   const containerWidth = $('#traffic-charts').clientWidth;
@@ -123,7 +123,7 @@ function drawTrafficChart(data) {
   const ticks = indices.map((index) => `<text x="${left + column * (index + .5)}" y="212" text-anchor="${index === 0 ? 'start' : index === count - 1 ? 'end' : 'middle'}">${safe(kst(data.timeline[index].start).slice(11, 16))}</text>`).join('');
   const topCount = data.apis[0]?.requests || 1;
   const ranking = data.apis.map((row) => `<li><div><code>${safe(row.api_id)}</code><strong>${row.requests}건</strong></div><div class="rank-track"><span style="width:${row.requests / topCount * 100}%"></span></div></li>`).join('');
-  $('#traffic-charts').innerHTML = `<p class="chart-period">최근 관측 ${safe(kst(data.latest_at))} · ${data.interval_seconds / 60}분 단위${data.truncated ? ' · 로그 일부만 읽음' : ''}${data.failed ? ` · 해석 실패 ${data.failed}줄 제외` : ''}${data.stale ? ' · 명세 변경 전 분류, 로그 재반영 필요' : ''}</p><div class="traffic-chart-layout"><section><h3>시간별 요청량</h3><div class="chart-scroll"><svg viewBox="0 0 ${svgWidth} 238" role="img" aria-label="시간별 API 요청 ${data.total}건. 상세 수치는 아래 표에서 확인할 수 있습니다">${lines}${bars}${ticks}</svg></div><p class="chart-legend"><span class="legend-good">1xx~3xx</span><span class="legend-client">4xx</span><span class="legend-server">5xx</span></p></section><section><h3>API별 요청량 상위 10개</h3><ol class="api-ranking">${ranking}</ol></section></div><details class="chart-data"><summary>구간별 수치 보기</summary><div class="table-wrap"><table><thead><tr><th>구간 시작</th><th>요청</th><th>4xx</th><th>5xx</th></tr></thead><tbody>${data.timeline.map((row) => `<tr><td>${safe(kst(row.start))}</td><td>${row.requests ?? '관측 자료 없음'}</td><td>${row.client_errors ?? '-'}</td><td>${row.server_errors ?? '-'}</td></tr>`).join('')}</tbody></table></div></details>`;
+  $('#traffic-charts').innerHTML = `${[data.truncated && '로그 일부만 읽음', data.failed && `해석 실패 ${data.failed}줄 제외`, data.stale && '명세 변경 전 분류, 로그 재반영 필요'].filter(Boolean).map((text) => `<p class="chart-period">${safe(text)}</p>`).join('')}<div class="traffic-chart-layout"><section><h3>시간별 요청량 <small>${data.interval_seconds / 60}분 단위</small></h3><div class="chart-scroll"><svg viewBox="0 0 ${svgWidth} 238" role="img" aria-label="시간별 API 요청 ${data.total}건. 상세 수치는 아래 표에서 확인할 수 있습니다">${lines}${bars}${ticks}</svg></div><p class="chart-legend"><span class="legend-good">1xx~3xx</span><span class="legend-client">4xx</span><span class="legend-server">5xx</span></p></section><section><h3>API별 상위 10개</h3><ol class="api-ranking">${ranking}</ol></section></div><details class="chart-data"><summary>구간별 수치 보기</summary><div class="table-wrap"><table><thead><tr><th>구간 시작</th><th>요청</th><th>4xx</th><th>5xx</th></tr></thead><tbody>${data.timeline.map((row) => `<tr><td>${safe(kst(row.start))}</td><td>${row.requests ?? '관측 자료 없음'}</td><td>${row.client_errors ?? '-'}</td><td>${row.server_errors ?? '-'}</td></tr>`).join('')}</tbody></table></div></details>`;
 }
 
 function bindTrafficChart() {
@@ -132,6 +132,7 @@ function bindTrafficChart() {
   let chartData = null;
   let resizeTimer;
   async function refresh() {
+    if (!$('#chart-source')) return;
     const current = ++request;
     try {
       const data = await api(`/api/traffic/chart?minutes=${minutes}&source=${$('#chart-source').value}`);
@@ -155,7 +156,7 @@ function bindTrafficChart() {
     document.querySelectorAll('[data-chart-range]').forEach((item) => item.setAttribute('aria-pressed', String(item === button)));
     refresh();
   }));
-  $('#chart-source').addEventListener('change', refresh);
+  $('#chart-source')?.addEventListener('change', refresh);
   window.addEventListener('resize', () => {
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(() => { if (chartData) drawTrafficChart(chartData); }, 150);
@@ -1058,13 +1059,12 @@ function opsRuleHistory(history) {
 function opsReplayForm(user, data, editRules) {
   if (user.role === 'viewer') return '';
   if (!editRules) return card('현재 규칙', opsRuleList(data.rules, false));
-  const editor = `<div class="rule-start"><div><strong>새 규칙 만들기</strong><p>요청 수 같은 지표와 기준값을 선택해 감시할 상황을 정합니다.</p></div><div class="rule-start-fields"><label>규칙 ID <small>비워두면 자동 생성</small><input id="ops-rule-name" placeholder="예: request_burst"></label><label>시작 방법<select id="ops-rule-template"><option value="__blank__">처음부터 만들기</option>${Object.keys(data.rules.rules).map((name) => `<option value="${safe(name)}">${safe(name)} 복사</option>`).join('')}</select></label><button type="button" id="ops-add-rule">규칙 만들기</button></div></div><p class="hint">현재 적용 규칙: <span id="ops-rule-current-revision">${safe(data.rules_revision || '출고 기본값')}</span> · 관리자만 적용할 수 있습니다.</p><p id="ops-rule-changes" class="hint" role="status">변경 없음</p>`;
+  const editor = `<div class="rule-start"><div><strong>새 규칙 만들기</strong></div><div class="rule-start-fields"><label>규칙 ID<input id="ops-rule-name" placeholder="비우면 자동 생성"></label><label>시작 방법<select id="ops-rule-template"><option value="__blank__">처음부터 만들기</option>${Object.keys(data.rules.rules).map((name) => `<option value="${safe(name)}">${safe(name)} 복사</option>`).join('')}</select></label><button type="button" id="ops-add-rule">규칙 만들기</button></div></div><p class="hint">현재 적용 규칙: <span id="ops-rule-current-revision">${safe(data.rules_revision || '출고 기본값')}</span> · <span id="ops-rule-changes" role="status">변경 없음</span></p>`;
   return card('규칙 설정', `${editor}${opsRuleList(data.rules, true)}<div id="ops-rule-editor"></div>
-    <details class="ops-variable-panel"><summary>규칙에 쓸 지표 <span>고정 지표를 선택하거나 이름을 지정한 계산 지표를 만들 수 있습니다</span></summary>
+    <details class="ops-variable-panel"><summary>규칙에 쓸 지표</summary>
       ${opsVariableList(data.rules, true)}<div class="variable-choice"><button type="button" id="ops-add-derived-variable"><strong>지표로 계산하기</strong><span>예: 404 응답 수 ÷ 전체 요청 수</span></button></div><div id="ops-variable-editor"></div><p id="ops-variable-status" role="status"></p></details>
     <dialog id="ops-metric-dialog" class="metric-help-dialog" aria-label="지표 계산 도움말"><div id="ops-metric-dialog-content"></div><form method="dialog"><button type="submit">닫기</button></form></dialog>
     <form id="ops-replay" class="ops-form"><input type="hidden" name="config">
-      <p class="hint">로그나 시간대 선택 없이 규칙 설정을 저장합니다. 적용만으로 기존 로그를 분석하거나 실시간 감시를 시작하지 않습니다.</p>
       <button type="submit" id="ops-save-rules">규칙 적용</button>
       <section id="ops-rule-apply-confirm" class="backup-warning" role="alert" hidden><strong>이 규칙을 적용할까요?</strong><p id="ops-rule-apply-changes"></p><p>확인하면 현재 적용 중인 규칙이 새 버전으로 바뀝니다. 취소하면 변경 사항은 화면에만 남습니다. 적용해도 과거 로그를 재분석하거나 실시간 감시를 시작하지 않습니다.</p><div class="backup-confirm-actions"><button type="button" id="ops-confirm-rule-apply">적용 확인</button><button type="button" id="ops-cancel-rule-apply">취소</button></div></section>
       <p id="ops-replay-status" class="save-status" role="status"></p><div id="ops-replay-result"></div></form>`);
@@ -1718,12 +1718,10 @@ async function renderOps(user, path) {
     $('#page-title').textContent = '트래픽 분석';
     const apis = [...new Set(data.analyses.map((row) => row.payload.result?.api_id).filter(Boolean))];
     const filters = `<div class="analysis-toolbar"><div class="analysis-filters"><label>API <select id="analysis-api"><option value="all">모든 API</option>${apis.map((name) => `<option value="${safe(name)}">${safe(name)}</option>`).join('')}</select></label><label>결과 <select id="analysis-outcome"><option value="all">모든 결과</option><option value="alert">알림 조건 충족</option><option value="clear">알림 조건 미충족</option><option value="observed">관측 전용</option><option value="preparing">분석 준비 중</option><option value="hold">추가 확인 필요</option></select></label><label>ML 신호<select id="analysis-ml">${[['all', '전체'], ['anomalous', 'ML 이상 신호만'], ['clear', 'ML 이상 신호 없음'], ['insufficient_data', 'ML 자료 부족'], ['error', 'ML 분석 오류'], ['unavailable', 'ML 사용 불가'], ['missing', 'ML 기록 없음'], ['unknown', 'ML 상태 확인 필요']].map(([value, name]) => `<option value="${value}">${name}</option>`).join('')}</select></label></div><span id="analysis-count" role="status"></span></div>`;
-    $('#page').innerHTML = (data.ingest?.state === 'running'
-      ? '<div class="analysis-notice"><strong>자동 수집 중</strong><span>새 요청을 수집하고 완료된 구간을 분석합니다. 이상 징후는 BOLA 확정 판정이 아닙니다.</span></div>'
-      : '<div class="analysis-notice"><strong>자동 수집 상태 확인 필요</strong><span>반영된 로그의 완료 구간을 분석합니다. 현재 자동 수집은 실행 중이 아닙니다.</span></div>')
-      + card('API 요청 추이', trafficChartPanel())
-      + card('요청별 API 보안 징후', `<div id="traffic-security" role="status">${opsSecurityStatus(data.input.traffic?.payload, data.input.traffic?.security_stale)}</div>`)
-      + card('규칙 평가와 ML 참고 신호', '<p class="hint">최근 평가 50건입니다. 분석 준비 중이거나 확인이 필요한 항목은 정상 판정이 아닙니다.</p><p id="ml-screening-notice" class="ml-notice">ML은 (관리자가 모델을 활성화하지 않았다면) 합성 기준 구간으로 만든 자리표시자 모델의 참고 신호입니다. 업로드 모델의 학습 데이터 출처는 보증하지 않습니다. 임계값과 탐지 품질은 검증되지 않았으며 BOLA 판정이 아닙니다. 규칙 알림·조치 상태와 별개입니다.</p>' + filters + '<div id="analysis-results"></div>', { period: '트래픽 규칙', href: '/analyzers' });
+    const ingest = data.ingest?.state === 'running' ? ['자동 수집 중', 'teal'] : ['자동 수집 꺼짐', 'gray'];
+    $('#page').innerHTML = `<p class="page-status"><span class="dot dot-${ingest[1]}"></span>${ingest[0]} <span class="hint-inline">이상 징후는 BOLA 확정 판정이 아닙니다 · 요청 추이는 <a href="/">대시보드</a></span></p>`
+      + card('요청별 보안 징후', `<div id="traffic-security" role="status">${opsSecurityStatus(data.input.traffic?.payload, data.input.traffic?.security_stale)}</div>`)
+      + card('규칙 평가와 ML 참고 신호', '<details class="ml-notice"><summary>ML 신호는 참고용입니다</summary><p id="ml-screening-notice">ML은 (관리자가 모델을 활성화하지 않았다면) 합성 기준 구간으로 만든 자리표시자 모델의 참고 신호입니다. 업로드 모델의 학습 데이터 출처는 보증하지 않습니다. 임계값과 탐지 품질은 검증되지 않았으며 BOLA 판정이 아닙니다. 규칙 알림·조치 상태와 별개입니다.</p></details>' + filters + '<div id="analysis-results"></div>', { period: '규칙 설정', href: '/analyzers', info: '최근 평가 50건. 분석 준비 중이거나 확인이 필요한 항목은 정상 판정이 아닙니다.' });
     const drawResults = () => {
       const outcomeOf = (row) => row.payload.result?.status === 'disabled' ? 'observed' : row.payload.result?.alert === true ? 'alert' : row.payload.result?.alert === false ? 'clear' : opsBaselineProgress(row.payload.result) ? 'preparing' : 'hold';
       const rows = data.analyses.filter((row) => ($('#analysis-api').value === 'all' || row.payload.result?.api_id === $('#analysis-api').value)
@@ -1763,9 +1761,8 @@ async function renderOps(user, path) {
     const changeSummary = draft ? opsRuleChanges(activeRules || data.rules, draft) : '';
     const sameRules = draft && opsSameConfig(activeRules || data.rules, draft);
     const otherChanges = changeSummary === '추가: 없음 · 수정: 없음 · 삭제: 없음 · 기준값·변수·구간 설정: 동일';
-    $('#page').innerHTML = '<div class="analysis-notice"><strong>규칙 설정</strong><span>관리자가 조건을 수정하고 적용할 수 있습니다. 현재 자동 평가에 쓰는 분석 방식은 실행 설정에 따라 달라집니다.</span></div>'
-      + (draft ? `<div id="ops-loaded-backup" class="backup-loaded" role="status"><strong>백업 불러옴 · ${safe(sourceName)}</strong><p>현재 적용본과 비교한 ${sameRules ? '변경 없음' : `변경 사항: ${otherChanges ? '기타 설정이 다릅니다' : safe(changeSummary)}`}</p><span>아직 적용되지 않았습니다. 내용을 확인한 뒤 ‘규칙 적용’을 누르고 경고를 확인해야 적용됩니다.</span></div>` : '')
-      + (user.role === 'admin' ? `<p class="backup-shortcut"><a href="/analyzers/backups">규칙 백업 관리 · 파일 불러오기</a></p><p class="backup-shortcut"><a href="/analyzers/ml-models">ML 모델 관리 · 업로드·활성화</a></p>` : '')
+    $('#page').innerHTML = (draft ? `<div id="ops-loaded-backup" class="backup-loaded" role="status"><strong>백업 불러옴 · ${safe(sourceName)}</strong><p>현재 적용본과 비교한 ${sameRules ? '변경 없음' : `변경 사항: ${otherChanges ? '기타 설정이 다릅니다' : safe(changeSummary)}`}</p><span>아직 적용되지 않았습니다. 내용을 확인한 뒤 ‘규칙 적용’을 누르고 경고를 확인해야 적용됩니다.</span></div>` : '')
+      + (user.role === 'admin' ? `<nav class="page-links" aria-label="규칙 관련 화면"><span class="backup-shortcut"><a href="/analyzers/backups">규칙 백업</a></span><span class="backup-shortcut"><a href="/analyzers/ml-models">ML 모델</a></span></nav>` : '')
       + (notice ? `<p class="form-error" role="status">${safe(notice)}</p>` : '')
       + (user.role === 'viewer' ? card('현재 규칙', opsRuleList(data.rules, false)) : opsReplayForm(user, draft ? {...data, rules: draft} : data, user.role === 'admin'))
       + `<div id="ops-rule-history">${opsRuleHistory(data.rule_history)}</div>`
@@ -1773,7 +1770,7 @@ async function renderOps(user, path) {
     opsBindReplay(data, user.role === 'admin', draft, activeRules);
   } else {
     $('#page-title').textContent = '능동 검사';
-    $('#page').innerHTML = card('읽기 검사 후보 탐색', opsCandidateForm(user)) + `<details class="candidate-manual"><summary>고급: JSON으로 직접 검사 설정</summary>${card('수동 설정 검사', opsScanForm(user))}</details>` + card('읽기 검사 결과와 근거', '<p id="ops-scan-list-status" class="hint" role="status">자동 갱신 중 · 최근 50개 실행</p><div id="ops-scan-results"></div>');
+    $('#page').innerHTML = card('읽기 검사', opsCandidateForm(user), { info: '등록된 계정 두 개로 후보를 찾고, 마지막 승인 후에만 실제 읽기 요청을 보냅니다.' }) + `<details class="candidate-manual"><summary>고급: JSON으로 직접 검사 설정</summary>${card('수동 설정 검사', opsScanForm(user))}</details>` + card('검사 결과', '<div id="ops-scan-results"></div>', { period: '최근 50회' }).replace('</header>', '<span id="ops-scan-list-status" class="header-status" role="status">자동 갱신 중</span></header>');
     opsMountScanList(user, data.scans);
     opsBindScan(); opsBindCandidates();
   }
@@ -1784,24 +1781,22 @@ async function renderOps(user, path) {
 function opsCandidateForm(user) {
   if (user.role !== 'admin') return '<p>관리자만 후보를 검토하고 승인할 수 있습니다.</p>';
   return `<form id="candidate-form" class="ops-form candidate-workflow">
-    <p class="candidate-intro">등록된 계정 두 개를 선택하고 후보를 찾으세요. 실제 읽기 요청은 마지막 승인 후에만 전송됩니다.</p>
     <div class="candidate-layout">
       <section class="candidate-section"><h3><span>1</span> 검사 범위</h3>
         <label>등록된 대상<select name="target" required disabled><option value="">불러오는 중</option></select></label>
-        <label>서버 주소<input name="origin" readonly><small>서버에 등록된 대상 주소입니다.</small></label>
+        <label>서버 주소<input name="origin" readonly></label>
         <div class="candidate-pair">
-          <label>객체 소유 계정<select name="ownerAccount" required disabled></select><small>검사할 객체를 소유한 테스트 계정</small></label>
-          <label>비교 계정<select name="readerAccount" required disabled></select><small>같은 객체의 읽기 권한을 비교할 계정</small></label>
+          <label>객체 소유 계정<select name="ownerAccount" required disabled></select></label>
+          <label>비교 계정<select name="readerAccount" required disabled></select></label>
         </div>
         <p id="candidate-account-help" class="hint" role="status"></p>
-        <label>검사할 경로<textarea name="allow" rows="2" required placeholder="예: /api/memo/{id}"></textarea><small>등록된 경로를 채웁니다. 필요하면 한 줄에 하나씩 수정하세요.</small></label>
-        <details class="candidate-advanced"><summary>요청 한도·제외 경로 설정</summary>
+        <label>검사할 경로<textarea name="allow" rows="2" required placeholder="한 줄에 하나, 예: /api/memo/{id}"></textarea></label>
+        <details class="candidate-advanced"><summary>요청 한도·제외 경로 <small>기본 20회 · 60초 · 500ms</small></summary>
           <div class="candidate-pair"><label>최대 요청 수<input name="budget" type="number" min="2" max="200" value="20"></label>
           <label>최대 시간 (초)<input name="duration" type="number" min="1" max="60" value="60"></label></div>
           <label>요청 간격 (ms)<input name="interval" type="number" min="0" max="60000" value="500"><small>500ms는 초당 최대 2회입니다.</small></label>
           <label>제외 경로<textarea name="exclude" rows="2" placeholder="예: /api/memo/reset"></textarea></label>
         </details>
-        <p class="hint">기본 한도: 최대 20회 · 60초 · 요청 간격 500ms</p>
         <button id="candidate-discover" disabled>후보 찾기</button>
         <p id="candidate-status" class="save-status" role="status"></p>
       </section>

@@ -10,7 +10,7 @@
   <script src="/app.js" defer></script>
 </head>
 <body>
-  <header class="topbar">
+  <aside class="topbar">
     <a class="brand" href="/"><img src="/logo.png" alt="" width="48" height="24"><strong>AP-EYE</strong></a>
     <nav aria-label="주요 메뉴">
       <a href="/" data-nav="/">대시보드</a>
@@ -20,9 +20,8 @@
       <a href="/analyzers" data-nav="/analyzers">트래픽 규칙</a>
       <a href="/audit" data-nav="/audit" data-role="admin" hidden>감사 이력</a>
     </nav>
-    <span id="now" class="nav-clock"></span>
-    <div class="account"><span id="user-name"></span><span id="user-role" class="role-badge"></span><button id="logout" type="button">로그아웃</button></div>
-  </header>
+    <div class="account"><span id="now" class="nav-clock"></span><span><span id="user-name"></span> <span id="user-role" class="role-badge"></span></span><button id="logout" type="button">로그아웃</button></div>
+  </aside>
   <h1 id="page-title" class="sr-only">대시보드</h1>
   <main id="page" class="page"></main>
 </body>
