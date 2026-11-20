@@ -192,7 +192,7 @@ class EvaluateImportPayloadTest(unittest.TestCase):
         conn = Connection()
         with tempfile.TemporaryDirectory() as tmp, \
                 patch.object(ml_models, "read_active_snapshot", return_value=None) as snapshot, \
-                patch.object(live_analysis, "enqueue"), \
+                patch.object(live_analysis, "enqueue") as enqueued, \
                 patch.dict("os.environ", {"AP_EYE_ML_DEFAULT_MODEL_PATH": str(Path(tmp) / "m.joblib")}):
             live_analysis.evaluate_import(conn, "b", batch, "tester", fixed_rules(), None)
         self.assertEqual(snapshot.call_args.args[1], {"environment": "test", "source_name": "fixture"})
@@ -202,6 +202,9 @@ class EvaluateImportPayloadTest(unittest.TestCase):
         self.assertIn("result", payload)
         self.assertIn("ml_result", payload)
         self.assertIn("payload->'ml_result' IS DISTINCT FROM", statement)
+        # The ml_result write and the stage2 job registration happen in the same
+        # transaction (#176): a saved analysis must still trigger enqueue.
+        enqueued.assert_called_once()
 
 
 @unittest.skipUnless(database_up(), "separate PostgreSQL test database required")
