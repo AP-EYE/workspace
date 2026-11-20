@@ -314,7 +314,7 @@ class Draft174FeatureTests(SharedFixture, unittest.TestCase):
 
 
 class SequentialObjectTests(unittest.TestCase):
-    """#189: step from the nearest seen object number (clipped), never the numbers themselves."""
+    """#189: a 1/0/-1 enumeration flag per request, never the numbers or steps themselves."""
 
     def events(self, ids, *, actor="hmac:alice", path="/api/memos/{}", start=0):
         records = [to_event({"time": f"2026-11-20T00:00:{start + i:02d}Z", "method": "GET",
@@ -331,7 +331,9 @@ class SequentialObjectTests(unittest.TestCase):
 
     def test_enumeration_is_sequential(self):
         rows, result = self.ratio([734101, 734102, 734103, 734104, 734105])
-        self.assertEqual([row["record_step"] for row in rows], [None, 1, 1, 1, 1])
+        self.assertEqual([row["record_sequential"] for row in rows], [-1, 1, 1, 1, 1])
+        self.assertNotIn(None, [row["record_sequential"] for row in rows])
+        self.assertNotIn("record_step", rows[0])  # steps are not kept
         self.assertEqual(result["values"]["sequential_object_ratio"], 1.0)
         self.assertNotIn("7341", json.dumps([{k: v for k, v in row.items() if k != "record_id"} for row in rows]))
 
@@ -341,23 +343,23 @@ class SequentialObjectTests(unittest.TestCase):
 
     def test_scattered_reads_are_not_sequential(self):
         rows, result = self.ratio([2, 40, 7, 7, 300])
-        # nearest seen: 40-2 (clipped), 7-2, 7-7 (revisit), 300-40 (clipped)
-        self.assertEqual([row["record_step"] for row in rows], [None, 11, 5, 0, 11])
+        # steps to the nearest seen number: 38, 5, 0 (revisit), 260
+        self.assertEqual([row["record_sequential"] for row in rows], [-1, 0, 0, 0, 0])
         self.assertEqual(result["values"]["sequential_object_ratio"], 0)
 
     def test_back_and_forth_between_own_adjacent_objects_is_not_enumeration(self):
         rows, result = self.ratio([105, 106, 105, 106, 105])
-        self.assertEqual([row["record_step"] for row in rows], [None, 1, 0, 0, 0])  # revisits are 0
+        self.assertEqual([row["record_sequential"] for row in rows], [-1, 1, 0, 0, 0])  # revisits never count
         self.assertEqual(result["values"]["sequential_object_ratio"], 1 / 4)  # only 105 -> 106 is new
 
     def test_enumeration_with_normal_reads_in_between(self):
         rows, result = self.ratio([101, 5, 102, 7, 103])
-        self.assertEqual([row["record_sequential"] for row in rows], [None, False, True, False, True])
+        self.assertEqual([row["record_sequential"] for row in rows], [-1, 0, 1, 0, 1])
         self.assertEqual(result["values"]["sequential_object_ratio"], 2 / 4)
 
     def test_constant_stride_enumeration(self):
         rows, result = self.ratio([2, 4, 6, 8, 10])
-        self.assertEqual([row["record_sequential"] for row in rows], [None, False, True, True, True])
+        self.assertEqual([row["record_sequential"] for row in rows], [-1, 0, 1, 1, 1])
         self.assertEqual(result["values"]["sequential_object_ratio"], 3 / 4)
 
     def test_gaps_filled_in_random_order(self):
@@ -385,7 +387,7 @@ class SequentialObjectTests(unittest.TestCase):
         anonymous = self.events([15], actor=None, start=8)
         rows = collector_events(list(reversed(mine)) + other_user + other_api + anonymous,
                                 pseudonym_key=b"test-key-1234567890")
-        self.assertEqual([row["record_step"] for row in rows], [1, 1, None, None, None, None])
+        self.assertEqual([row["record_sequential"] for row in rows], [1, 1, -1, -1, -1, -1])
 
     def test_repository_gateway_sample(self):
         """#174 sample log: one actor read objects 2, 3, 4, 9 (docs section 5)."""
@@ -395,8 +397,8 @@ class SequentialObjectTests(unittest.TestCase):
         result = window(events, api_id=target["api_id"], actor=target["actor"], start="2026-10-30T06:00:00+00:00",
                         seconds=300, coverage_start="2026-10-30T06:00:00+00:00",
                         coverage_end="2026-10-30T06:05:00+00:00")
-        steps = [e["record_step"] for e in events if e["actor"] == target["actor"] and e["api_id"] == target["api_id"]]
-        self.assertEqual(steps, [None, 1, 1, 5])  # 2 -> 3 -> 4 -> 9
+        flags = [e["record_sequential"] for e in events if e["actor"] == target["actor"] and e["api_id"] == target["api_id"]]
+        self.assertEqual(flags, [-1, 1, 1, 0])  # 2 -> 3 -> 4 -> 9
         self.assertEqual(result["values"]["sequential_object_ratio"], 2 / 3)
 
 

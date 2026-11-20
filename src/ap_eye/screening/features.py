@@ -13,16 +13,16 @@ from statistics import mean, median
 from ap_eye.analyzers.security_features import filter_event
 from ap_eye.inventory.traffic import normalize_path
 
-VERSION = "screening-features/3"  # /3: #189 sequential object access (step between object numbers)
+VERSION = "screening-features/3"  # /3: #189 sequential object access (record_sequential flag)
 # /2: #174 names, 2xx-only response size, object sum, other errors
 # Keys are always present; a value that cannot be computed is -1 (never null). All features are >= 0.
 MISSING = -1
-# Sequential object access (#189). The step from the nearest object number this actor already asked
-# for is kept, never the number. Steps beyond +-STEP_LIMIT are stored as +-(STEP_LIMIT + 1) ("far"),
-# so a known number cannot be walked back to distant ones. A new number counts as enumeration when
-# it is +-SEQUENTIAL_STEP from a seen one, or repeats the previous step (a stride of 2..STEP_LIMIT).
-# Revisits have step 0 and never count, so going back and forth between own objects does not.
-STEP_LIMIT = 10
+# Sequential object access (#189). Only a flag is kept per request, never the number or the step:
+# record_sequential is 1 (looks like enumeration), 0 (does not) or -1 (cannot tell); no null (11/16).
+# A new number looks like enumeration when it is +-SEQUENTIAL_STEP from the nearest number this actor
+# already asked for, or repeats the previous step (a stride of 2..STRIDE_LIMIT). Revisits (step 0)
+# never count, so going back and forth between own objects does not.
+STRIDE_LIMIT = 10
 SEQUENTIAL_STEP = 1
 NUMERIC_ID = re.compile(r"\d{1,18}")
 FEATURES = {
@@ -113,26 +113,25 @@ def collector_events(events: list[dict], *, pseudonym_key: bytes, templates=()) 
                      "response_object_count": response_object_count(event),
                      **{key: filtered["features"][key] for key in
                         ("response_body_bytes", "request_body_bytes", "duration_ms")}})
-    _record_steps(safe, raw_ids)
+    _sequential_flags(safe, raw_ids)
     return safe
 
 
-def _record_steps(safe: list[dict], raw_ids: list) -> None:
-    """Add record_step and record_sequential, per actor and API in time order (#189).
+def _sequential_flags(safe: list[dict], raw_ids: list) -> None:
+    """Add record_sequential (1, 0 or -1), per actor and API in time order (#189).
 
-    record_step is the object number minus the nearest number this actor already asked for on this
-    API in the batch (0 for a revisit), clipped to +-(STEP_LIMIT + 1). Using the nearest seen number
-    rather than the previous request keeps enumeration visible when normal reads are interleaved
-    (101, 5, 102, 7, 103) or when gaps are filled in random order. record_sequential says whether the
-    request looks like enumeration (see SEQUENTIAL_STEP). Both are None for the first numeric request
-    of a chain, non-numeric IDs (UUIDs) and anonymous requests (no stable user to follow).
-    Raw numbers and the seen lists stay in memory inside this function.
+    The step is the object number minus the nearest number this actor already asked for on this API
+    in the batch (0 for a revisit). Using the nearest seen number rather than the previous request
+    keeps enumeration visible when normal reads are interleaved (101, 5, 102, 7, 103) or when gaps
+    are filled in random order. The flag is -1 for the first numeric request of a chain, non-numeric
+    IDs (UUIDs) and anonymous requests (no stable user to follow).
+    Raw numbers, steps and the seen lists stay in memory inside this function; only the flag leaves.
     """
     seen: dict = {}
     last_step: dict = {}
     order = sorted(range(len(safe)), key=lambda i: (stamp(safe[i]["timestamp"]), i))
     for i in order:
-        safe[i]["record_step"] = safe[i]["record_sequential"] = None
+        safe[i]["record_sequential"] = MISSING
         current = raw_ids[i]
         if current is None or not safe[i]["actor"] or not NUMERIC_ID.fullmatch(current):
             continue
@@ -144,9 +143,8 @@ def _record_steps(safe: list[dict], raw_ids: list) -> None:
         at = bisect_left(numbers, number)
         near = [numbers[j] for j in (at - 1, at) if 0 <= j < len(numbers)]
         diff = number - min(near, key=lambda value: (abs(number - value), value))  # tie: lower number
-        safe[i]["record_step"] = max(-STEP_LIMIT - 1, min(STEP_LIMIT + 1, diff))
-        safe[i]["record_sequential"] = (abs(diff) == SEQUENTIAL_STEP or
-                                        (SEQUENTIAL_STEP < abs(diff) <= STEP_LIMIT and diff == last_step.get(key)))
+        safe[i]["record_sequential"] = int(abs(diff) == SEQUENTIAL_STEP or
+                                           (SEQUENTIAL_STEP < abs(diff) <= STRIDE_LIMIT and diff == last_step.get(key)))
         last_step[key] = diff
         if diff:  # 0 is a revisit; the number is already in the list
             insort(numbers, number)
@@ -189,9 +187,9 @@ def window(events: list[dict], *, api_id: str, actor: str, start: str, seconds: 
                "incomplete_object_ids" if name == "distinct_object_count" and count else "empty_window"
                for name, value in values.items() if value is None}
     # Sequential object access (#189): share of requests that look like enumeration among those with a
-    # step. Unlike sizes, unknown steps are skipped instead of failing the window: the first request of
-    # every chain has no step, and a ratio over known steps has no fixed bias.
-    known = [event["record_sequential"] for _, event in rows if type(event.get("record_sequential")) is bool]
+    # known flag. Unlike sizes, unknown flags (-1) are skipped instead of failing the window: the first
+    # request of every chain has none, and a ratio over known flags has no fixed bias.
+    known = [event["record_sequential"] for _, event in rows if event.get("record_sequential") in (0, 1)]
     values["sequential_object_ratio"] = sum(known) / len(known) if known else None
     if not known:
         reasons["sequential_object_ratio"] = "empty_window" if not count else "no_numeric_object_steps"
