@@ -158,7 +158,8 @@ const explained = context.opsResults([{id: 'replay-2', at: '2026-11-02T00:00:00Z
     {metric: 'fixed_status_5xx_count', op: 'gte', value: 1}]}}
 }}], 'analysis', {role: 'analyst'}, [], {});
 assert.match(explained, /서버 오류 관측/);
-assert.match(explained, /LLM 상세 분석/);
+assert.match(explained, /2차 LLM 판단/);
+assert.match(explained, /data-stage2="replay-2"/);
 const navigation = fs.readFileSync(new URL('../ops/web/index.html', import.meta.url), 'utf8');
 assert.doesNotMatch(navigation, /href="\/analyzers\/backups"/);
 assert.match(fs.readFileSync(new URL('../ops/web/operations.js', import.meta.url), 'utf8'), /backup-shortcut/);
@@ -513,7 +514,7 @@ for (const [key, ml] of Object.entries(mlCases)) {
   assert.equal((html.match(/data-ml-result/g) || []).length, 1);
   assert.match(html, /합성 모델 · 미검증/);
   assert.match(html, /관측 전용/);              // 규칙 제목/상태 불변
-  assert.match(html, /data-explain|LLM 상세 분석/);
+  assert.match(html, /data-stage2-section/);
   assert.doesNotMatch(html, /ML 신호 · |role="alert"|aria-live/);
   assert.doesNotMatch(html, /aria-describedby/);   // 옵션 없이는 존재하지 않는 ID를 참조하지 않는다
   assert.match(html, /ML 참고 신호 근거/);
@@ -571,6 +572,7 @@ async function renderTraffic(analyses) {
     $: el, api: async () => ({analyses, ingest: {state: 'stopped'}, input: {}, rule_history: [], explanations: {}}),
     trafficChartPanel: () => '', bindTrafficChart: () => calls.push('chart'), opsSecurityStatus: () => '',
     opsBindStates: () => calls.push('states'), opsBindExplain: () => calls.push('explain'),
+    opsBindStage2: () => {}, setTimeout: () => 0, location: {pathname: '/traffic'},
     opsPost: () => { throw new Error('unexpected POST'); }});
   vm.runInContext(code, ctx);
   ctx.document = {querySelectorAll: () => [], addEventListener() {}};

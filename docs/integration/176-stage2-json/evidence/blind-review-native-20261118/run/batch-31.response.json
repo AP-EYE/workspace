@@ -1,0 +1,36 @@
+{
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "{\n  \"reviews\": [\n    {\n      \"review_id\": \"R031\",\n      \"objects\": [\n        {\n          \"id\": 1,\n          \"access\": \"returned\",\n          \"intent\": \"allowed\"\n        }\n      ],\n      \"reason\": \"Session 'bob' (principal_id 2) accesses memo id 1 created by alice (creatorId 1). Memo visibility is PUBLIC, so all members can see it. The product UI defines PUBLIC as 'Everyone can see'. Access is permitted by visibility rules.\",\n      \"source_refs\": [\n        \"intent-ui\",\n        \"visibility-enums\",\n        \"visibility-binding\"\n      ],\n      \"limitations\": [],\n      \"verdict\": \"normal\"\n    }\n  ]\n}"
+      }
+    }
+  ],
+  "created": 1794944378,
+  "model": "apeye176-reviewer-qwen3-4b",
+  "system_fingerprint": "b12030-a91eab67d",
+  "object": "chat.completion",
+  "usage": {
+    "completion_tokens": 153,
+    "prompt_tokens": 2637,
+    "total_tokens": 2790,
+    "prompt_tokens_details": {
+      "cached_tokens": 2559
+    }
+  },
+  "id": "chatcmpl-jucShpCakPCpibA9S0fMRGB6KBY3Ib0q",
+  "timings": {
+    "cache_n": 2559,
+    "prompt_n": 78,
+    "prompt_ms": 3271.798,
+    "prompt_per_token_ms": 41.946128205128204,
+    "prompt_per_second": 23.84010259802103,
+    "predicted_n": 153,
+    "predicted_ms": 24216.911,
+    "predicted_per_token_ms": 159.32178289473686,
+    "predicted_per_second": 6.276605633146192
+  }
+}

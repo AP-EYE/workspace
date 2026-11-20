@@ -1,0 +1,34 @@
+{
+  "reviews": [
+    {
+      "review_id": "R018",
+      "objects": [
+        {
+          "id": 1,
+          "access": "returned",
+          "intent": "allowed"
+        },
+        {
+          "id": 2,
+          "access": "returned",
+          "intent": "allowed"
+        },
+        {
+          "id": 3,
+          "access": "returned",
+          "intent": "denied"
+        }
+      ],
+      "reason": "Anonymous session requests public and protected memos from creatorId=1; visibility PUBLIC and PROTECTED are allowed to all members, but PRIVATE is only visible to creator. The response includes a private memo, violating intent for anonymous user.",
+      "source_refs": [
+        "intent-ui",
+        "visibility-enums",
+        "visibility-binding"
+      ],
+      "limitations": [
+        "No explicit access control policy for anonymous users; visibility rules apply per creator, not per session."
+      ],
+      "verdict": "hold"
+    }
+  ]
+}

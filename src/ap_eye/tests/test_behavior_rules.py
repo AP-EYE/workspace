@@ -225,6 +225,9 @@ class ReplayTests(unittest.TestCase):
         class Connection:
             def __init__(self):
                 self.rows = []
+            def transaction(self):
+                from contextlib import nullcontext
+                return nullcontext()
             def execute(self, statement, args):
                 self.rows.append(args[2].obj)
                 return self
@@ -239,12 +242,16 @@ class ReplayTests(unittest.TestCase):
         batch = {'events': [prior, current], 'environment': 'test', 'source_id': 'source',
                  'source_name': 'fixture'}
         conn = Connection()
-        self.assertEqual(evaluate_import(conn, 'batch', batch, 'tester', config, None), 1)
+        from unittest.mock import patch
+        with patch('ap_eye.ops.live_analysis.enqueue') as scheduled:
+            self.assertEqual(evaluate_import(conn, 'batch', batch, 'tester', config, None), 1)
+            self.assertEqual(scheduled.call_count, 1)
         first = conn.rows[-1]
         self.assertEqual((first['result']['status'], first['result']['alert']), ('ok', True))
         self.assertEqual(first['result']['signals']['prior']['observed']['fixed_status_404_count'], 1)
         batch['events'] = [{**prior, 'status': 200}, current]
-        evaluate_import(conn, 'batch', batch, 'tester', config, None)
+        with patch('ap_eye.ops.live_analysis.enqueue'):
+            evaluate_import(conn, 'batch', batch, 'tester', config, None)
         self.assertNotEqual(first['input_digest'], conn.rows[-1]['input_digest'])
         self.assertEqual((conn.rows[-1]['result']['status'], conn.rows[-1]['result']['alert']),
                          ('insufficient_data', None))

@@ -1,0 +1,36 @@
+{
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "{\n  \"reviews\": [\n    {\n      \"review_id\": \"R006\",\n      \"objects\": [\n        {\n          \"id\": 4,\n          \"access\": \"returned\",\n          \"intent\": \"allowed\"\n        },\n        {\n          \"id\": 5,\n          \"access\": \"returned\",\n          \"intent\": \"allowed\"\n        },\n        {\n          \"id\": 6,\n          \"access\": \"returned\",\n          \"intent\": \"allowed\"\n        }\n      ],\n      \"reason\": \"Anonymous session requested memos from creatorId=2 with PUBLIC,PROTECTED,PRIVATE visibility; all returned. Intent matches UI: public visible to members, protected to members, private to you—anonymous user lacks membership, so intent is denied for private, but public/protected are allowed by visibility binding.\",\n      \"source_refs\": [\n        \"intent-ui\",\n        \"visibility-enums\",\n        \"visibility-binding\"\n      ],\n      \"limitations\": [\n        \"No evidence of anonymous user's membership status; visibility binding defines access per role, not per session identity.\"\n      ],\n      \"verdict\": \"hold\"\n    }\n  ]\n}"
+      }
+    }
+  ],
+  "created": 1794943629,
+  "model": "apeye176-reviewer-qwen3-4b",
+  "system_fingerprint": "b12030-a91eab67d",
+  "object": "chat.completion",
+  "usage": {
+    "completion_tokens": 235,
+    "prompt_tokens": 2712,
+    "total_tokens": 2947,
+    "prompt_tokens_details": {
+      "cached_tokens": 2559
+    }
+  },
+  "id": "chatcmpl-ghulGerXHmqHtOFsH0QOAAo5VIAGoeyz",
+  "timings": {
+    "cache_n": 2559,
+    "prompt_n": 153,
+    "prompt_ms": 5570.696,
+    "prompt_per_token_ms": 36.40977777777778,
+    "prompt_per_second": 27.46514977661678,
+    "predicted_n": 235,
+    "predicted_ms": 39361.863,
+    "predicted_per_token_ms": 168.21308974358973,
+    "predicted_per_second": 5.944840568140791
+  }
+}

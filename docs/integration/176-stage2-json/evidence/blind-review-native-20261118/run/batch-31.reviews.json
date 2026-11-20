@@ -1,0 +1,22 @@
+{
+  "reviews": [
+    {
+      "review_id": "R031",
+      "objects": [
+        {
+          "id": 1,
+          "access": "returned",
+          "intent": "allowed"
+        }
+      ],
+      "reason": "Session 'bob' (principal_id 2) accesses memo id 1 created by alice (creatorId 1). Memo visibility is PUBLIC, so all members can see it. The product UI defines PUBLIC as 'Everyone can see'. Access is permitted by visibility rules.",
+      "source_refs": [
+        "intent-ui",
+        "visibility-enums",
+        "visibility-binding"
+      ],
+      "limitations": [],
+      "verdict": "normal"
+    }
+  ]
+}

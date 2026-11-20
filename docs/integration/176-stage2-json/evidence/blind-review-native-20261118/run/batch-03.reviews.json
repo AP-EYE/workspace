@@ -1,0 +1,25 @@
+{
+  "reviews": [
+    {
+      "review_id": "R003",
+      "objects": [
+        {
+          "id": 6,
+          "access": "blocked",
+          "intent": "denied"
+        }
+      ],
+      "reason": "The memo with id 6 is privately visible only to its creator (bob), and Alice (principal_id 1) is not the creator. The server returns a 403 error, confirming access denial per visibility intent.",
+      "source_refs": [
+        "intent-ui",
+        "visibility-enums",
+        "visibility-binding",
+        "session-fixture"
+      ],
+      "limitations": [
+        "No direct access log from the server shows which principal attempted to read; session principal_id is known but not tied to the request actor."
+      ],
+      "verdict": "hold"
+    }
+  ]
+}

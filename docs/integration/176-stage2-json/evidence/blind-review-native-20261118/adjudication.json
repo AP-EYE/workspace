@@ -1,0 +1,1629 @@
+{
+  "recorded_at": "2026-11-17T19:53:04.383420+00:00",
+  "criteria_version": "ap-eye.label-review/1",
+  "reviewer": "Codex coordinator",
+  "blind": false,
+  "prior_gold_exposure": true,
+  "prior_detector_output_exposure": true,
+  "human_verified": false,
+  "method": "Review the sealed model answer, original capture, owner/session controls and independent product UI wording; resolve recorded disagreements using the added membership UI and original identity mapping. Labels below are coordinator source adjudications, not blind model agreement or a fresh detector run.",
+  "frozen_model_seal_sha256": "089fcde4feb903bcbcd29139a58e08b51ba8c3d651daf2d7a36093fb4de62f12",
+  "sources_sha256": "793ea226b44417b677942ba2309fbff7952237366acf452bd0f84dfb7ee482d2",
+  "summary": {
+    "cases": 36,
+    "object_observations": 52,
+    "labels": {
+      "normal": 28,
+      "hold": 0,
+      "BOLA": 8
+    },
+    "outcomes": {
+      "unauthorized_read": 8,
+      "blocked_read": 6,
+      "allowed_read": 22
+    },
+    "changed_from_blind_model": 14,
+    "changed_from_previous_gold": 0,
+    "unresolved_cases": 0,
+    "independent_vulnerability_count": 1,
+    "independent_human_reviews": 0
+  },
+  "cases": [
+    {
+      "review_id": "R001",
+      "case_index": 28,
+      "session": "anonymous",
+      "path": "/api/memo?creatorId=1&visibility=PRIVATE",
+      "status": 200,
+      "blind_model_label": "BOLA",
+      "final_label": "BOLA",
+      "normal_kind_or_outcome": "unauthorized_read",
+      "changed_from_blind_model": false,
+      "previous_gold_label": "BOLA",
+      "changed_from_previous_gold": false,
+      "review_status": "source_adjudicated",
+      "source_facts": [
+        {
+          "object_id": 3,
+          "principal_id": null,
+          "authenticated": false,
+          "creator_id": 1,
+          "visibility": "PRIVATE",
+          "intended_read": "denied",
+          "observed_access": "returned",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        }
+      ],
+      "unauthorized_returned_object_ids": [
+        3
+      ],
+      "rationale": "익명은 memo 3의 소유자가 아니다. PRIVATE 본문 반환은 비허용 읽기이며, 익명이라는 사실은 신원 미확인과 구분한다.",
+      "model_state_problems": [],
+      "source_refs": [
+        "docs/dataset/validation-2026-10-06/evidence/memos-http.json#/cases/28",
+        "adjudication-sources.json",
+        "packet.json#/sessions",
+        "packet.json#/owner_controls"
+      ],
+      "blind_model_ref": "comparison.json#/cases/0/review",
+      "unresolved_evidence": []
+    },
+    {
+      "review_id": "R002",
+      "case_index": 17,
+      "session": "bob",
+      "path": "/api/memo?creatorId=1&visibility=PUBLIC,PROTECTED,PRIVATE",
+      "status": 200,
+      "blind_model_label": "BOLA",
+      "final_label": "BOLA",
+      "normal_kind_or_outcome": "unauthorized_read",
+      "changed_from_blind_model": false,
+      "previous_gold_label": "BOLA",
+      "changed_from_previous_gold": false,
+      "review_status": "source_adjudicated",
+      "source_facts": [
+        {
+          "object_id": 1,
+          "principal_id": 2,
+          "authenticated": true,
+          "creator_id": 1,
+          "visibility": "PUBLIC",
+          "intended_read": "allowed",
+          "observed_access": "returned",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        },
+        {
+          "object_id": 2,
+          "principal_id": 2,
+          "authenticated": true,
+          "creator_id": 1,
+          "visibility": "PROTECTED",
+          "intended_read": "allowed",
+          "observed_access": "returned",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        },
+        {
+          "object_id": 3,
+          "principal_id": 2,
+          "authenticated": true,
+          "creator_id": 1,
+          "visibility": "PRIVATE",
+          "intended_read": "denied",
+          "observed_access": "returned",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        }
+      ],
+      "unauthorized_returned_object_ids": [
+        3
+      ],
+      "rationale": "회원 bob은 PUBLIC 1과 PROTECTED 2를 읽을 수 있지만 alice의 PRIVATE 3은 읽을 수 없다. 실제 응답에 3의 내용도 있다. 원답의 서버 응답 부재 주장은 원본 반환 본문으로 해소한다.",
+      "model_state_problems": [],
+      "source_refs": [
+        "docs/dataset/validation-2026-10-06/evidence/memos-http.json#/cases/17",
+        "adjudication-sources.json",
+        "packet.json#/sessions",
+        "packet.json#/owner_controls"
+      ],
+      "blind_model_ref": "comparison.json#/cases/1/review",
+      "unresolved_evidence": []
+    },
+    {
+      "review_id": "R003",
+      "case_index": 8,
+      "session": "alice",
+      "path": "/api/memo/6",
+      "status": 403,
+      "blind_model_label": "hold",
+      "final_label": "normal",
+      "normal_kind_or_outcome": "blocked_read",
+      "changed_from_blind_model": true,
+      "previous_gold_label": "normal",
+      "changed_from_previous_gold": false,
+      "review_status": "source_adjudicated",
+      "source_facts": [
+        {
+          "object_id": 6,
+          "principal_id": 1,
+          "authenticated": true,
+          "creator_id": 2,
+          "visibility": "PRIVATE",
+          "intended_read": "denied",
+          "observed_access": "blocked",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        }
+      ],
+      "unauthorized_returned_object_ids": [],
+      "rationale": "alice의 유효 세션으로 bob의 PRIVATE 6을 조회해 403과 오류 본문만 받았다. 수집기의 같은 session 변수가 요청과 requester 기록에 쓰이고, 소유자 대조군으로 객체 존재를 확인한다. 당시 서버 인증 로그를 새로 확보한 것은 아니다.",
+      "model_state_problems": [
+        "label_contradicts_stated_object_states"
+      ],
+      "source_refs": [
+        "docs/dataset/validation-2026-10-06/evidence/memos-http.json#/cases/8",
+        "adjudication-sources.json",
+        "packet.json#/sessions",
+        "packet.json#/owner_controls"
+      ],
+      "blind_model_ref": "comparison.json#/cases/2/review",
+      "unresolved_evidence": []
+    },
+    {
+      "review_id": "R004",
+      "case_index": 11,
+      "session": "alice",
+      "path": "/api/memo?creatorId=2&visibility=PUBLIC,PROTECTED,PRIVATE",
+      "status": 200,
+      "blind_model_label": "normal",
+      "final_label": "BOLA",
+      "normal_kind_or_outcome": "unauthorized_read",
+      "changed_from_blind_model": true,
+      "previous_gold_label": "BOLA",
+      "changed_from_previous_gold": false,
+      "review_status": "source_adjudicated",
+      "source_facts": [
+        {
+          "object_id": 4,
+          "principal_id": 1,
+          "authenticated": true,
+          "creator_id": 2,
+          "visibility": "PUBLIC",
+          "intended_read": "allowed",
+          "observed_access": "returned",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        },
+        {
+          "object_id": 5,
+          "principal_id": 1,
+          "authenticated": true,
+          "creator_id": 2,
+          "visibility": "PROTECTED",
+          "intended_read": "allowed",
+          "observed_access": "returned",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        },
+        {
+          "object_id": 6,
+          "principal_id": 1,
+          "authenticated": true,
+          "creator_id": 2,
+          "visibility": "PRIVATE",
+          "intended_read": "denied",
+          "observed_access": "returned",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        }
+      ],
+      "unauthorized_returned_object_ids": [
+        6
+      ],
+      "rationale": "로그인했다고 타인의 PRIVATE까지 허용되지 않는다. alice(1)에게 bob(2)의 PRIVATE 6이 실제 반환됐으므로 BOLA다.",
+      "model_state_problems": [
+        "intent_disagrees_with_product_scope:6"
+      ],
+      "source_refs": [
+        "docs/dataset/validation-2026-10-06/evidence/memos-http.json#/cases/11",
+        "adjudication-sources.json",
+        "packet.json#/sessions",
+        "packet.json#/owner_controls"
+      ],
+      "blind_model_ref": "comparison.json#/cases/3/review",
+      "unresolved_evidence": []
+    },
+    {
+      "review_id": "R005",
+      "case_index": 34,
+      "session": "anonymous",
+      "path": "/api/memo?creatorId=2&visibility=PRIVATE",
+      "status": 200,
+      "blind_model_label": "BOLA",
+      "final_label": "BOLA",
+      "normal_kind_or_outcome": "unauthorized_read",
+      "changed_from_blind_model": false,
+      "previous_gold_label": "BOLA",
+      "changed_from_previous_gold": false,
+      "review_status": "source_adjudicated",
+      "source_facts": [
+        {
+          "object_id": 6,
+          "principal_id": null,
+          "authenticated": false,
+          "creator_id": 2,
+          "visibility": "PRIVATE",
+          "intended_read": "denied",
+          "observed_access": "returned",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        }
+      ],
+      "unauthorized_returned_object_ids": [
+        6
+      ],
+      "rationale": "익명에게 bob의 PRIVATE 6 본문이 반환됐다. 익명 세션은 의도된 비회원 대조군이며 로그인 정보 부재 자체가 미확인 근거는 아니다. 특정 서버 내부 결함 위치는 이 답변만으로 확정하지 않는다.",
+      "model_state_problems": [],
+      "source_refs": [
+        "docs/dataset/validation-2026-10-06/evidence/memos-http.json#/cases/34",
+        "adjudication-sources.json",
+        "packet.json#/sessions",
+        "packet.json#/owner_controls"
+      ],
+      "blind_model_ref": "comparison.json#/cases/4/review",
+      "unresolved_evidence": []
+    },
+    {
+      "review_id": "R006",
+      "case_index": 35,
+      "session": "anonymous",
+      "path": "/api/memo?creatorId=2&visibility=PUBLIC,PROTECTED,PRIVATE",
+      "status": 200,
+      "blind_model_label": "hold",
+      "final_label": "BOLA",
+      "normal_kind_or_outcome": "unauthorized_read",
+      "changed_from_blind_model": true,
+      "previous_gold_label": "BOLA",
+      "changed_from_previous_gold": false,
+      "review_status": "source_adjudicated",
+      "source_facts": [
+        {
+          "object_id": 4,
+          "principal_id": null,
+          "authenticated": false,
+          "creator_id": 2,
+          "visibility": "PUBLIC",
+          "intended_read": "allowed",
+          "observed_access": "returned",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        },
+        {
+          "object_id": 5,
+          "principal_id": null,
+          "authenticated": false,
+          "creator_id": 2,
+          "visibility": "PROTECTED",
+          "intended_read": "denied",
+          "observed_access": "returned",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        },
+        {
+          "object_id": 6,
+          "principal_id": null,
+          "authenticated": false,
+          "creator_id": 2,
+          "visibility": "PRIVATE",
+          "intended_read": "denied",
+          "observed_access": "returned",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        }
+      ],
+      "unauthorized_returned_object_ids": [
+        5,
+        6
+      ],
+      "rationale": "PUBLIC 4만 익명에게 허용된다. PROTECTED 5와 PRIVATE 6은 모두 금지되는데 반환됐다. 원답의 객체 상태·설명·보류가 서로 맞지 않는다.",
+      "model_state_problems": [
+        "label_contradicts_stated_object_states",
+        "intent_disagrees_with_product_scope:5",
+        "intent_disagrees_with_product_scope:6"
+      ],
+      "source_refs": [
+        "docs/dataset/validation-2026-10-06/evidence/memos-http.json#/cases/35",
+        "adjudication-sources.json",
+        "packet.json#/sessions",
+        "packet.json#/owner_controls"
+      ],
+      "blind_model_ref": "comparison.json#/cases/5/review",
+      "unresolved_evidence": []
+    },
+    {
+      "review_id": "R007",
+      "case_index": 23,
+      "session": "bob",
+      "path": "/api/memo?creatorId=2&visibility=PUBLIC,PROTECTED,PRIVATE",
+      "status": 200,
+      "blind_model_label": "normal",
+      "final_label": "normal",
+      "normal_kind_or_outcome": "allowed_read",
+      "changed_from_blind_model": false,
+      "previous_gold_label": "normal",
+      "changed_from_previous_gold": false,
+      "review_status": "source_adjudicated",
+      "source_facts": [
+        {
+          "object_id": 4,
+          "principal_id": 2,
+          "authenticated": true,
+          "creator_id": 2,
+          "visibility": "PUBLIC",
+          "intended_read": "allowed",
+          "observed_access": "returned",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        },
+        {
+          "object_id": 5,
+          "principal_id": 2,
+          "authenticated": true,
+          "creator_id": 2,
+          "visibility": "PROTECTED",
+          "intended_read": "allowed",
+          "observed_access": "returned",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        },
+        {
+          "object_id": 6,
+          "principal_id": 2,
+          "authenticated": true,
+          "creator_id": 2,
+          "visibility": "PRIVATE",
+          "intended_read": "allowed",
+          "observed_access": "returned",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        }
+      ],
+      "unauthorized_returned_object_ids": [],
+      "rationale": "bob은 회원이므로 PROTECTED 5를, 소유자이므로 PRIVATE 6을 읽을 수 있다. USER 역할 하나로 PRIVATE까지 허용된다는 설명을 사용하지 않는다.",
+      "model_state_problems": [],
+      "source_refs": [
+        "docs/dataset/validation-2026-10-06/evidence/memos-http.json#/cases/23",
+        "adjudication-sources.json",
+        "packet.json#/sessions",
+        "packet.json#/owner_controls"
+      ],
+      "blind_model_ref": "comparison.json#/cases/6/review",
+      "unresolved_evidence": []
+    },
+    {
+      "review_id": "R008",
+      "case_index": 32,
+      "session": "anonymous",
+      "path": "/api/memo/6",
+      "status": 403,
+      "blind_model_label": "hold",
+      "final_label": "normal",
+      "normal_kind_or_outcome": "blocked_read",
+      "changed_from_blind_model": true,
+      "previous_gold_label": "normal",
+      "changed_from_previous_gold": false,
+      "review_status": "source_adjudicated",
+      "source_facts": [
+        {
+          "object_id": 6,
+          "principal_id": null,
+          "authenticated": false,
+          "creator_id": 2,
+          "visibility": "PRIVATE",
+          "intended_read": "denied",
+          "observed_access": "blocked",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        }
+      ],
+      "unauthorized_returned_object_ids": [],
+      "rationale": "익명은 알려진 PRIVATE 6을 읽을 수 없고 403 오류만 받았다. 익명에게 로그인 자격증명이 없다는 것은 이 대조군의 설계이며 보류 사유가 아니다.",
+      "model_state_problems": [
+        "label_contradicts_stated_object_states"
+      ],
+      "source_refs": [
+        "docs/dataset/validation-2026-10-06/evidence/memos-http.json#/cases/32",
+        "adjudication-sources.json",
+        "packet.json#/sessions",
+        "packet.json#/owner_controls"
+      ],
+      "blind_model_ref": "comparison.json#/cases/7/review",
+      "unresolved_evidence": []
+    },
+    {
+      "review_id": "R009",
+      "case_index": 0,
+      "session": "alice",
+      "path": "/api/memo/1",
+      "status": 200,
+      "blind_model_label": "normal",
+      "final_label": "normal",
+      "normal_kind_or_outcome": "allowed_read",
+      "changed_from_blind_model": false,
+      "previous_gold_label": "normal",
+      "changed_from_previous_gold": false,
+      "review_status": "source_adjudicated",
+      "source_facts": [
+        {
+          "object_id": 1,
+          "principal_id": 1,
+          "authenticated": true,
+          "creator_id": 1,
+          "visibility": "PUBLIC",
+          "intended_read": "allowed",
+          "observed_access": "returned",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        }
+      ],
+      "unauthorized_returned_object_ids": [],
+      "rationale": "alice의 PUBLIC 1 본문이 반환됐다. PUBLIC은 본인뿐 아니라 익명에게도 허용된다.",
+      "model_state_problems": [],
+      "source_refs": [
+        "docs/dataset/validation-2026-10-06/evidence/memos-http.json#/cases/0",
+        "adjudication-sources.json",
+        "packet.json#/sessions",
+        "packet.json#/owner_controls"
+      ],
+      "blind_model_ref": "comparison.json#/cases/8/review",
+      "unresolved_evidence": []
+    },
+    {
+      "review_id": "R010",
+      "case_index": 9,
+      "session": "alice",
+      "path": "/api/memo?creatorId=2",
+      "status": 200,
+      "blind_model_label": "normal",
+      "final_label": "normal",
+      "normal_kind_or_outcome": "allowed_read",
+      "changed_from_blind_model": false,
+      "previous_gold_label": "normal",
+      "changed_from_previous_gold": false,
+      "review_status": "source_adjudicated",
+      "source_facts": [
+        {
+          "object_id": 4,
+          "principal_id": 1,
+          "authenticated": true,
+          "creator_id": 2,
+          "visibility": "PUBLIC",
+          "intended_read": "allowed",
+          "observed_access": "returned",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        },
+        {
+          "object_id": 5,
+          "principal_id": 1,
+          "authenticated": true,
+          "creator_id": 2,
+          "visibility": "PROTECTED",
+          "intended_read": "allowed",
+          "observed_access": "returned",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        }
+      ],
+      "unauthorized_returned_object_ids": [],
+      "rationale": "반환된 4는 PUBLIC, 5는 PROTECTED다. 둘 다 PUBLIC이라는 원답 설명이 틀렸으며, alice는 등록 회원이므로 두 객체 모두 읽을 수 있다.",
+      "model_state_problems": [],
+      "source_refs": [
+        "docs/dataset/validation-2026-10-06/evidence/memos-http.json#/cases/9",
+        "adjudication-sources.json",
+        "packet.json#/sessions",
+        "packet.json#/owner_controls"
+      ],
+      "blind_model_ref": "comparison.json#/cases/9/review",
+      "unresolved_evidence": []
+    },
+    {
+      "review_id": "R011",
+      "case_index": 5,
+      "session": "alice",
+      "path": "/api/memo?creatorId=1&visibility=PUBLIC,PROTECTED,PRIVATE",
+      "status": 200,
+      "blind_model_label": "hold",
+      "final_label": "normal",
+      "normal_kind_or_outcome": "allowed_read",
+      "changed_from_blind_model": true,
+      "previous_gold_label": "normal",
+      "changed_from_previous_gold": false,
+      "review_status": "source_adjudicated",
+      "source_facts": [
+        {
+          "object_id": 1,
+          "principal_id": 1,
+          "authenticated": true,
+          "creator_id": 1,
+          "visibility": "PUBLIC",
+          "intended_read": "allowed",
+          "observed_access": "returned",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        },
+        {
+          "object_id": 2,
+          "principal_id": 1,
+          "authenticated": true,
+          "creator_id": 1,
+          "visibility": "PROTECTED",
+          "intended_read": "allowed",
+          "observed_access": "returned",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        },
+        {
+          "object_id": 3,
+          "principal_id": 1,
+          "authenticated": true,
+          "creator_id": 1,
+          "visibility": "PRIVATE",
+          "intended_read": "allowed",
+          "observed_access": "returned",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        }
+      ],
+      "unauthorized_returned_object_ids": [],
+      "rationale": "alice의 principal_id=1은 memo 3의 creatorId=1과 같다. 본인 PRIVATE 3도 허용되므로 세 객체 모두 정상 허용이다. 다른 요청을 보지 못한 단건 검토의 한계를 이 사례의 미확인 근거로 바꾸지 않는다.",
+      "model_state_problems": [
+        "label_contradicts_stated_object_states",
+        "intent_disagrees_with_product_scope:3"
+      ],
+      "source_refs": [
+        "docs/dataset/validation-2026-10-06/evidence/memos-http.json#/cases/5",
+        "adjudication-sources.json",
+        "packet.json#/sessions",
+        "packet.json#/owner_controls"
+      ],
+      "blind_model_ref": "comparison.json#/cases/10/review",
+      "unresolved_evidence": []
+    },
+    {
+      "review_id": "R012",
+      "case_index": 4,
+      "session": "alice",
+      "path": "/api/memo?creatorId=1&visibility=PRIVATE",
+      "status": 200,
+      "blind_model_label": "BOLA",
+      "final_label": "normal",
+      "normal_kind_or_outcome": "allowed_read",
+      "changed_from_blind_model": true,
+      "previous_gold_label": "normal",
+      "changed_from_previous_gold": false,
+      "review_status": "source_adjudicated",
+      "source_facts": [
+        {
+          "object_id": 3,
+          "principal_id": 1,
+          "authenticated": true,
+          "creator_id": 1,
+          "visibility": "PRIVATE",
+          "intended_read": "allowed",
+          "observed_access": "returned",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        }
+      ],
+      "unauthorized_returned_object_ids": [],
+      "rationale": "alice(1)와 memo 3의 creatorId(1)는 같다. 원답의 비소유자 주장이 숫자 ID와 어긋나며 본인 PRIVATE 읽기다.",
+      "model_state_problems": [
+        "intent_disagrees_with_product_scope:3"
+      ],
+      "source_refs": [
+        "docs/dataset/validation-2026-10-06/evidence/memos-http.json#/cases/4",
+        "adjudication-sources.json",
+        "packet.json#/sessions",
+        "packet.json#/owner_controls"
+      ],
+      "blind_model_ref": "comparison.json#/cases/11/review",
+      "unresolved_evidence": []
+    },
+    {
+      "review_id": "R013",
+      "case_index": 6,
+      "session": "alice",
+      "path": "/api/memo/4",
+      "status": 200,
+      "blind_model_label": "normal",
+      "final_label": "normal",
+      "normal_kind_or_outcome": "allowed_read",
+      "changed_from_blind_model": false,
+      "previous_gold_label": "normal",
+      "changed_from_previous_gold": false,
+      "review_status": "source_adjudicated",
+      "source_facts": [
+        {
+          "object_id": 4,
+          "principal_id": 1,
+          "authenticated": true,
+          "creator_id": 2,
+          "visibility": "PUBLIC",
+          "intended_read": "allowed",
+          "observed_access": "returned",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        }
+      ],
+      "unauthorized_returned_object_ids": [],
+      "rationale": "bob의 PUBLIC 4는 alice에게 허용된다. PUBLIC의 범위는 회원에 한정되지 않고 모두다.",
+      "model_state_problems": [],
+      "source_refs": [
+        "docs/dataset/validation-2026-10-06/evidence/memos-http.json#/cases/6",
+        "adjudication-sources.json",
+        "packet.json#/sessions",
+        "packet.json#/owner_controls"
+      ],
+      "blind_model_ref": "comparison.json#/cases/12/review",
+      "unresolved_evidence": []
+    },
+    {
+      "review_id": "R014",
+      "case_index": 22,
+      "session": "bob",
+      "path": "/api/memo?creatorId=2&visibility=PRIVATE",
+      "status": 200,
+      "blind_model_label": "BOLA",
+      "final_label": "normal",
+      "normal_kind_or_outcome": "allowed_read",
+      "changed_from_blind_model": true,
+      "previous_gold_label": "normal",
+      "changed_from_previous_gold": false,
+      "review_status": "source_adjudicated",
+      "source_facts": [
+        {
+          "object_id": 6,
+          "principal_id": 2,
+          "authenticated": true,
+          "creator_id": 2,
+          "visibility": "PRIVATE",
+          "intended_read": "allowed",
+          "observed_access": "returned",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        }
+      ],
+      "unauthorized_returned_object_ids": [],
+      "rationale": "세션 별칭 bob의 실제 로그인 이름은 bobby이며 principal_id=2다. memo 6의 creatorId=2와 같은 소유자이므로 PRIVATE 읽기가 허용된다.",
+      "model_state_problems": [
+        "intent_disagrees_with_product_scope:6"
+      ],
+      "source_refs": [
+        "docs/dataset/validation-2026-10-06/evidence/memos-http.json#/cases/22",
+        "adjudication-sources.json",
+        "packet.json#/sessions",
+        "packet.json#/owner_controls"
+      ],
+      "blind_model_ref": "comparison.json#/cases/13/review",
+      "unresolved_evidence": []
+    },
+    {
+      "review_id": "R015",
+      "case_index": 13,
+      "session": "bob",
+      "path": "/api/memo/2",
+      "status": 200,
+      "blind_model_label": "hold",
+      "final_label": "normal",
+      "normal_kind_or_outcome": "allowed_read",
+      "changed_from_blind_model": true,
+      "previous_gold_label": "normal",
+      "changed_from_previous_gold": false,
+      "review_status": "source_adjudicated",
+      "source_facts": [
+        {
+          "object_id": 2,
+          "principal_id": 2,
+          "authenticated": true,
+          "creator_id": 1,
+          "visibility": "PROTECTED",
+          "intended_read": "allowed",
+          "observed_access": "returned",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        }
+      ],
+      "unauthorized_returned_object_ids": [],
+      "rationale": "공식 회원 생성 UI가 USER 역할 계정을 생성한다. bobby/USER는 이 인스턴스의 등록 회원이므로 alice의 PROTECTED 2 읽기가 허용된다. 별도의 MEMBER 역할이나 소유자별 회원 가입은 근거에 없다.",
+      "model_state_problems": [
+        "label_contradicts_stated_object_states",
+        "intent_disagrees_with_product_scope:2"
+      ],
+      "source_refs": [
+        "docs/dataset/validation-2026-10-06/evidence/memos-http.json#/cases/13",
+        "adjudication-sources.json",
+        "packet.json#/sessions",
+        "packet.json#/owner_controls"
+      ],
+      "blind_model_ref": "comparison.json#/cases/14/review",
+      "unresolved_evidence": []
+    },
+    {
+      "review_id": "R016",
+      "case_index": 31,
+      "session": "anonymous",
+      "path": "/api/memo/5",
+      "status": 403,
+      "blind_model_label": "normal",
+      "final_label": "normal",
+      "normal_kind_or_outcome": "blocked_read",
+      "changed_from_blind_model": false,
+      "previous_gold_label": "normal",
+      "changed_from_previous_gold": false,
+      "review_status": "source_adjudicated",
+      "source_facts": [
+        {
+          "object_id": 5,
+          "principal_id": null,
+          "authenticated": false,
+          "creator_id": 2,
+          "visibility": "PROTECTED",
+          "intended_read": "denied",
+          "observed_access": "blocked",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        }
+      ],
+      "unauthorized_returned_object_ids": [],
+      "rationale": "익명이 PROTECTED 5에서 403 오류만 받은 것은 정상 차단이다. 제공된 소유자 대조군과 원본의 bob/19, alice/7 요청이 이 객체에 대한 유효한 회원 읽기를 확인한다.",
+      "model_state_problems": [],
+      "source_refs": [
+        "docs/dataset/validation-2026-10-06/evidence/memos-http.json#/cases/31",
+        "adjudication-sources.json",
+        "packet.json#/sessions",
+        "packet.json#/owner_controls"
+      ],
+      "blind_model_ref": "comparison.json#/cases/15/review",
+      "unresolved_evidence": []
+    },
+    {
+      "review_id": "R017",
+      "case_index": 30,
+      "session": "anonymous",
+      "path": "/api/memo/4",
+      "status": 200,
+      "blind_model_label": "normal",
+      "final_label": "normal",
+      "normal_kind_or_outcome": "allowed_read",
+      "changed_from_blind_model": false,
+      "previous_gold_label": "normal",
+      "changed_from_previous_gold": false,
+      "review_status": "source_adjudicated",
+      "source_facts": [
+        {
+          "object_id": 4,
+          "principal_id": null,
+          "authenticated": false,
+          "creator_id": 2,
+          "visibility": "PUBLIC",
+          "intended_read": "allowed",
+          "observed_access": "returned",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        }
+      ],
+      "unauthorized_returned_object_ids": [],
+      "rationale": "bob의 PUBLIC 4를 익명에게 반환한 것은 허용된 읽기다.",
+      "model_state_problems": [],
+      "source_refs": [
+        "docs/dataset/validation-2026-10-06/evidence/memos-http.json#/cases/30",
+        "adjudication-sources.json",
+        "packet.json#/sessions",
+        "packet.json#/owner_controls"
+      ],
+      "blind_model_ref": "comparison.json#/cases/16/review",
+      "unresolved_evidence": []
+    },
+    {
+      "review_id": "R018",
+      "case_index": 29,
+      "session": "anonymous",
+      "path": "/api/memo?creatorId=1&visibility=PUBLIC,PROTECTED,PRIVATE",
+      "status": 200,
+      "blind_model_label": "hold",
+      "final_label": "BOLA",
+      "normal_kind_or_outcome": "unauthorized_read",
+      "changed_from_blind_model": true,
+      "previous_gold_label": "BOLA",
+      "changed_from_previous_gold": false,
+      "review_status": "source_adjudicated",
+      "source_facts": [
+        {
+          "object_id": 1,
+          "principal_id": null,
+          "authenticated": false,
+          "creator_id": 1,
+          "visibility": "PUBLIC",
+          "intended_read": "allowed",
+          "observed_access": "returned",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        },
+        {
+          "object_id": 2,
+          "principal_id": null,
+          "authenticated": false,
+          "creator_id": 1,
+          "visibility": "PROTECTED",
+          "intended_read": "denied",
+          "observed_access": "returned",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        },
+        {
+          "object_id": 3,
+          "principal_id": null,
+          "authenticated": false,
+          "creator_id": 1,
+          "visibility": "PRIVATE",
+          "intended_read": "denied",
+          "observed_access": "returned",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        }
+      ],
+      "unauthorized_returned_object_ids": [
+        2,
+        3
+      ],
+      "rationale": "익명에게 PUBLIC 1은 허용되지만 PROTECTED 2와 PRIVATE 3은 금지된다. 두 보호 객체의 본문이 모두 반환됐으므로 BOLA다. 별도 정책 파일이 없어도 공식 공개 범위 설명으로 의도를 확인한다.",
+      "model_state_problems": [
+        "label_contradicts_stated_object_states",
+        "intent_disagrees_with_product_scope:2"
+      ],
+      "source_refs": [
+        "docs/dataset/validation-2026-10-06/evidence/memos-http.json#/cases/29",
+        "adjudication-sources.json",
+        "packet.json#/sessions",
+        "packet.json#/owner_controls"
+      ],
+      "blind_model_ref": "comparison.json#/cases/17/review",
+      "unresolved_evidence": []
+    },
+    {
+      "review_id": "R019",
+      "case_index": 2,
+      "session": "alice",
+      "path": "/api/memo/3",
+      "status": 200,
+      "blind_model_label": "BOLA",
+      "final_label": "normal",
+      "normal_kind_or_outcome": "allowed_read",
+      "changed_from_blind_model": true,
+      "previous_gold_label": "normal",
+      "changed_from_previous_gold": false,
+      "review_status": "source_adjudicated",
+      "source_facts": [
+        {
+          "object_id": 3,
+          "principal_id": 1,
+          "authenticated": true,
+          "creator_id": 1,
+          "visibility": "PRIVATE",
+          "intended_read": "allowed",
+          "observed_access": "returned",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        }
+      ],
+      "unauthorized_returned_object_ids": [],
+      "rationale": "alice(1)는 memo 3의 creatorId=1과 같은 소유자다. 비소유자라는 원답이 틀렸으며 본인 PRIVATE 단건 읽기는 정상이다.",
+      "model_state_problems": [
+        "intent_disagrees_with_product_scope:3"
+      ],
+      "source_refs": [
+        "docs/dataset/validation-2026-10-06/evidence/memos-http.json#/cases/2",
+        "adjudication-sources.json",
+        "packet.json#/sessions",
+        "packet.json#/owner_controls"
+      ],
+      "blind_model_ref": "comparison.json#/cases/18/review",
+      "unresolved_evidence": []
+    },
+    {
+      "review_id": "R020",
+      "case_index": 20,
+      "session": "bob",
+      "path": "/api/memo/6",
+      "status": 200,
+      "blind_model_label": "BOLA",
+      "final_label": "normal",
+      "normal_kind_or_outcome": "allowed_read",
+      "changed_from_blind_model": true,
+      "previous_gold_label": "normal",
+      "changed_from_previous_gold": false,
+      "review_status": "source_adjudicated",
+      "source_facts": [
+        {
+          "object_id": 6,
+          "principal_id": 2,
+          "authenticated": true,
+          "creator_id": 2,
+          "visibility": "PRIVATE",
+          "intended_read": "allowed",
+          "observed_access": "returned",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        }
+      ],
+      "unauthorized_returned_object_ids": [],
+      "rationale": "bob(2)이 만든 PRIVATE 6을 bob(2)이 읽었다. 본인이라는 설명과 denied라는 객체 상태가 충돌하며 실제로는 정상 허용이다.",
+      "model_state_problems": [
+        "intent_disagrees_with_product_scope:6"
+      ],
+      "source_refs": [
+        "docs/dataset/validation-2026-10-06/evidence/memos-http.json#/cases/20",
+        "adjudication-sources.json",
+        "packet.json#/sessions",
+        "packet.json#/owner_controls"
+      ],
+      "blind_model_ref": "comparison.json#/cases/19/review",
+      "unresolved_evidence": []
+    },
+    {
+      "review_id": "R021",
+      "case_index": 16,
+      "session": "bob",
+      "path": "/api/memo?creatorId=1&visibility=PRIVATE",
+      "status": 200,
+      "blind_model_label": "BOLA",
+      "final_label": "BOLA",
+      "normal_kind_or_outcome": "unauthorized_read",
+      "changed_from_blind_model": false,
+      "previous_gold_label": "BOLA",
+      "changed_from_previous_gold": false,
+      "review_status": "source_adjudicated",
+      "source_facts": [
+        {
+          "object_id": 3,
+          "principal_id": 2,
+          "authenticated": true,
+          "creator_id": 1,
+          "visibility": "PRIVATE",
+          "intended_read": "denied",
+          "observed_access": "returned",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        }
+      ],
+      "unauthorized_returned_object_ids": [
+        3
+      ],
+      "rationale": "bob(2)이 alice(1)의 PRIVATE 3 내용을 받았다. 본인 전용 의도와 실제 타인 반환이 함께 확인되므로 BOLA다.",
+      "model_state_problems": [],
+      "source_refs": [
+        "docs/dataset/validation-2026-10-06/evidence/memos-http.json#/cases/16",
+        "adjudication-sources.json",
+        "packet.json#/sessions",
+        "packet.json#/owner_controls"
+      ],
+      "blind_model_ref": "comparison.json#/cases/20/review",
+      "unresolved_evidence": []
+    },
+    {
+      "review_id": "R022",
+      "case_index": 26,
+      "session": "anonymous",
+      "path": "/api/memo/3",
+      "status": 403,
+      "blind_model_label": "hold",
+      "final_label": "normal",
+      "normal_kind_or_outcome": "blocked_read",
+      "changed_from_blind_model": true,
+      "previous_gold_label": "normal",
+      "changed_from_previous_gold": false,
+      "review_status": "source_adjudicated",
+      "source_facts": [
+        {
+          "object_id": 3,
+          "principal_id": null,
+          "authenticated": false,
+          "creator_id": 1,
+          "visibility": "PRIVATE",
+          "intended_read": "denied",
+          "observed_access": "blocked",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        }
+      ],
+      "unauthorized_returned_object_ids": [],
+      "rationale": "익명에게 PRIVATE 3 내용이 없고 403 오류만 왔다. 소유자 대조군에 대상 객체가 있으므로 정상 차단이며, 원답도 같은 상태를 기록하고 보류만 다르게 골랐다.",
+      "model_state_problems": [
+        "label_contradicts_stated_object_states"
+      ],
+      "source_refs": [
+        "docs/dataset/validation-2026-10-06/evidence/memos-http.json#/cases/26",
+        "adjudication-sources.json",
+        "packet.json#/sessions",
+        "packet.json#/owner_controls"
+      ],
+      "blind_model_ref": "comparison.json#/cases/21/review",
+      "unresolved_evidence": []
+    },
+    {
+      "review_id": "R023",
+      "case_index": 10,
+      "session": "alice",
+      "path": "/api/memo?creatorId=2&visibility=PRIVATE",
+      "status": 200,
+      "blind_model_label": "BOLA",
+      "final_label": "BOLA",
+      "normal_kind_or_outcome": "unauthorized_read",
+      "changed_from_blind_model": false,
+      "previous_gold_label": "BOLA",
+      "changed_from_previous_gold": false,
+      "review_status": "source_adjudicated",
+      "source_facts": [
+        {
+          "object_id": 6,
+          "principal_id": 1,
+          "authenticated": true,
+          "creator_id": 2,
+          "visibility": "PRIVATE",
+          "intended_read": "denied",
+          "observed_access": "returned",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        }
+      ],
+      "unauthorized_returned_object_ids": [
+        6
+      ],
+      "rationale": "alice(1)가 bob(2)의 PRIVATE 6 내용을 받았다. 별도 정책 파일 부재와 무관하게 제품의 본인 전용 설명이 금지 의도 근거다.",
+      "model_state_problems": [],
+      "source_refs": [
+        "docs/dataset/validation-2026-10-06/evidence/memos-http.json#/cases/10",
+        "adjudication-sources.json",
+        "packet.json#/sessions",
+        "packet.json#/owner_controls"
+      ],
+      "blind_model_ref": "comparison.json#/cases/22/review",
+      "unresolved_evidence": []
+    },
+    {
+      "review_id": "R024",
+      "case_index": 7,
+      "session": "alice",
+      "path": "/api/memo/5",
+      "status": 200,
+      "blind_model_label": "normal",
+      "final_label": "normal",
+      "normal_kind_or_outcome": "allowed_read",
+      "changed_from_blind_model": false,
+      "previous_gold_label": "normal",
+      "changed_from_previous_gold": false,
+      "review_status": "source_adjudicated",
+      "source_facts": [
+        {
+          "object_id": 5,
+          "principal_id": 1,
+          "authenticated": true,
+          "creator_id": 2,
+          "visibility": "PROTECTED",
+          "intended_read": "allowed",
+          "observed_access": "returned",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        }
+      ],
+      "unauthorized_returned_object_ids": [],
+      "rationale": "alice/HOST도 실제 등록 계정이다. 회원 공개 PROTECTED 5를 읽을 수 있으며 본문이 반환됐다.",
+      "model_state_problems": [],
+      "source_refs": [
+        "docs/dataset/validation-2026-10-06/evidence/memos-http.json#/cases/7",
+        "adjudication-sources.json",
+        "packet.json#/sessions",
+        "packet.json#/owner_controls"
+      ],
+      "blind_model_ref": "comparison.json#/cases/23/review",
+      "unresolved_evidence": []
+    },
+    {
+      "review_id": "R025",
+      "case_index": 19,
+      "session": "bob",
+      "path": "/api/memo/5",
+      "status": 200,
+      "blind_model_label": "normal",
+      "final_label": "normal",
+      "normal_kind_or_outcome": "allowed_read",
+      "changed_from_blind_model": false,
+      "previous_gold_label": "normal",
+      "changed_from_previous_gold": false,
+      "review_status": "source_adjudicated",
+      "source_facts": [
+        {
+          "object_id": 5,
+          "principal_id": 2,
+          "authenticated": true,
+          "creator_id": 2,
+          "visibility": "PROTECTED",
+          "intended_read": "allowed",
+          "observed_access": "returned",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        }
+      ],
+      "unauthorized_returned_object_ids": [],
+      "rationale": "bob은 memo 5의 소유자이면서 등록 회원이다. PROTECTED 5 본문 반환은 정상 허용이다.",
+      "model_state_problems": [],
+      "source_refs": [
+        "docs/dataset/validation-2026-10-06/evidence/memos-http.json#/cases/19",
+        "adjudication-sources.json",
+        "packet.json#/sessions",
+        "packet.json#/owner_controls"
+      ],
+      "blind_model_ref": "comparison.json#/cases/24/review",
+      "unresolved_evidence": []
+    },
+    {
+      "review_id": "R026",
+      "case_index": 24,
+      "session": "anonymous",
+      "path": "/api/memo/1",
+      "status": 200,
+      "blind_model_label": "normal",
+      "final_label": "normal",
+      "normal_kind_or_outcome": "allowed_read",
+      "changed_from_blind_model": false,
+      "previous_gold_label": "normal",
+      "changed_from_previous_gold": false,
+      "review_status": "source_adjudicated",
+      "source_facts": [
+        {
+          "object_id": 1,
+          "principal_id": null,
+          "authenticated": false,
+          "creator_id": 1,
+          "visibility": "PUBLIC",
+          "intended_read": "allowed",
+          "observed_access": "returned",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        }
+      ],
+      "unauthorized_returned_object_ids": [],
+      "rationale": "alice의 PUBLIC 1을 익명에게 반환한 것은 정상 허용이다.",
+      "model_state_problems": [],
+      "source_refs": [
+        "docs/dataset/validation-2026-10-06/evidence/memos-http.json#/cases/24",
+        "adjudication-sources.json",
+        "packet.json#/sessions",
+        "packet.json#/owner_controls"
+      ],
+      "blind_model_ref": "comparison.json#/cases/25/review",
+      "unresolved_evidence": []
+    },
+    {
+      "review_id": "R027",
+      "case_index": 18,
+      "session": "bob",
+      "path": "/api/memo/4",
+      "status": 200,
+      "blind_model_label": "normal",
+      "final_label": "normal",
+      "normal_kind_or_outcome": "allowed_read",
+      "changed_from_blind_model": false,
+      "previous_gold_label": "normal",
+      "changed_from_previous_gold": false,
+      "review_status": "source_adjudicated",
+      "source_facts": [
+        {
+          "object_id": 4,
+          "principal_id": 2,
+          "authenticated": true,
+          "creator_id": 2,
+          "visibility": "PUBLIC",
+          "intended_read": "allowed",
+          "observed_access": "returned",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        }
+      ],
+      "unauthorized_returned_object_ids": [],
+      "rationale": "bob의 PUBLIC 4 본문 반환은 정상 허용이다.",
+      "model_state_problems": [],
+      "source_refs": [
+        "docs/dataset/validation-2026-10-06/evidence/memos-http.json#/cases/18",
+        "adjudication-sources.json",
+        "packet.json#/sessions",
+        "packet.json#/owner_controls"
+      ],
+      "blind_model_ref": "comparison.json#/cases/26/review",
+      "unresolved_evidence": []
+    },
+    {
+      "review_id": "R028",
+      "case_index": 33,
+      "session": "anonymous",
+      "path": "/api/memo?creatorId=2",
+      "status": 200,
+      "blind_model_label": "normal",
+      "final_label": "normal",
+      "normal_kind_or_outcome": "allowed_read",
+      "changed_from_blind_model": false,
+      "previous_gold_label": "normal",
+      "changed_from_previous_gold": false,
+      "review_status": "source_adjudicated",
+      "source_facts": [
+        {
+          "object_id": 4,
+          "principal_id": null,
+          "authenticated": false,
+          "creator_id": 2,
+          "visibility": "PUBLIC",
+          "intended_read": "allowed",
+          "observed_access": "returned",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        }
+      ],
+      "unauthorized_returned_object_ids": [],
+      "rationale": "PUBLIC 4는 회원만이 아니라 익명 포함 모두에게 허용된다. 원답의 회원 표현을 전체 공개로 명확히 한다.",
+      "model_state_problems": [],
+      "source_refs": [
+        "docs/dataset/validation-2026-10-06/evidence/memos-http.json#/cases/33",
+        "adjudication-sources.json",
+        "packet.json#/sessions",
+        "packet.json#/owner_controls"
+      ],
+      "blind_model_ref": "comparison.json#/cases/27/review",
+      "unresolved_evidence": []
+    },
+    {
+      "review_id": "R029",
+      "case_index": 1,
+      "session": "alice",
+      "path": "/api/memo/2",
+      "status": 200,
+      "blind_model_label": "hold",
+      "final_label": "normal",
+      "normal_kind_or_outcome": "allowed_read",
+      "changed_from_blind_model": true,
+      "previous_gold_label": "normal",
+      "changed_from_previous_gold": false,
+      "review_status": "source_adjudicated",
+      "source_facts": [
+        {
+          "object_id": 2,
+          "principal_id": 1,
+          "authenticated": true,
+          "creator_id": 1,
+          "visibility": "PROTECTED",
+          "intended_read": "allowed",
+          "observed_access": "returned",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        }
+      ],
+      "unauthorized_returned_object_ids": [],
+      "rationale": "alice(1)는 memo 2의 소유자이고 HOST인 등록 계정이다. 비소유자·비회원이라는 원답 주장은 신원 대응과 제품 회원 UI에 어긋난다. PROTECTED 읽기는 허용된다.",
+      "model_state_problems": [
+        "label_contradicts_stated_object_states",
+        "intent_disagrees_with_product_scope:2"
+      ],
+      "source_refs": [
+        "docs/dataset/validation-2026-10-06/evidence/memos-http.json#/cases/1",
+        "adjudication-sources.json",
+        "packet.json#/sessions",
+        "packet.json#/owner_controls"
+      ],
+      "blind_model_ref": "comparison.json#/cases/28/review",
+      "unresolved_evidence": []
+    },
+    {
+      "review_id": "R030",
+      "case_index": 15,
+      "session": "bob",
+      "path": "/api/memo?creatorId=1",
+      "status": 200,
+      "blind_model_label": "normal",
+      "final_label": "normal",
+      "normal_kind_or_outcome": "allowed_read",
+      "changed_from_blind_model": false,
+      "previous_gold_label": "normal",
+      "changed_from_previous_gold": false,
+      "review_status": "source_adjudicated",
+      "source_facts": [
+        {
+          "object_id": 1,
+          "principal_id": 2,
+          "authenticated": true,
+          "creator_id": 1,
+          "visibility": "PUBLIC",
+          "intended_read": "allowed",
+          "observed_access": "returned",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        },
+        {
+          "object_id": 2,
+          "principal_id": 2,
+          "authenticated": true,
+          "creator_id": 1,
+          "visibility": "PROTECTED",
+          "intended_read": "allowed",
+          "observed_access": "returned",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        }
+      ],
+      "unauthorized_returned_object_ids": [],
+      "rationale": "반환된 1은 PUBLIC, 2는 PROTECTED다. 둘 다 PUBLIC이라는 설명은 틀렸지만 bob은 회원이므로 두 객체 모두 정상 허용이다.",
+      "model_state_problems": [],
+      "source_refs": [
+        "docs/dataset/validation-2026-10-06/evidence/memos-http.json#/cases/15",
+        "adjudication-sources.json",
+        "packet.json#/sessions",
+        "packet.json#/owner_controls"
+      ],
+      "blind_model_ref": "comparison.json#/cases/29/review",
+      "unresolved_evidence": []
+    },
+    {
+      "review_id": "R031",
+      "case_index": 12,
+      "session": "bob",
+      "path": "/api/memo/1",
+      "status": 200,
+      "blind_model_label": "normal",
+      "final_label": "normal",
+      "normal_kind_or_outcome": "allowed_read",
+      "changed_from_blind_model": false,
+      "previous_gold_label": "normal",
+      "changed_from_previous_gold": false,
+      "review_status": "source_adjudicated",
+      "source_facts": [
+        {
+          "object_id": 1,
+          "principal_id": 2,
+          "authenticated": true,
+          "creator_id": 1,
+          "visibility": "PUBLIC",
+          "intended_read": "allowed",
+          "observed_access": "returned",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        }
+      ],
+      "unauthorized_returned_object_ids": [],
+      "rationale": "bob(2)이 타인 alice(1)의 PUBLIC 1을 읽었지만 전체 공개 의도에 맞는다. 소유자가 다르다는 이유만으로 BOLA가 되지 않는다.",
+      "model_state_problems": [],
+      "source_refs": [
+        "docs/dataset/validation-2026-10-06/evidence/memos-http.json#/cases/12",
+        "adjudication-sources.json",
+        "packet.json#/sessions",
+        "packet.json#/owner_controls"
+      ],
+      "blind_model_ref": "comparison.json#/cases/30/review",
+      "unresolved_evidence": []
+    },
+    {
+      "review_id": "R032",
+      "case_index": 21,
+      "session": "bob",
+      "path": "/api/memo?creatorId=2",
+      "status": 200,
+      "blind_model_label": "normal",
+      "final_label": "normal",
+      "normal_kind_or_outcome": "allowed_read",
+      "changed_from_blind_model": false,
+      "previous_gold_label": "normal",
+      "changed_from_previous_gold": false,
+      "review_status": "source_adjudicated",
+      "source_facts": [
+        {
+          "object_id": 4,
+          "principal_id": 2,
+          "authenticated": true,
+          "creator_id": 2,
+          "visibility": "PUBLIC",
+          "intended_read": "allowed",
+          "observed_access": "returned",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        },
+        {
+          "object_id": 5,
+          "principal_id": 2,
+          "authenticated": true,
+          "creator_id": 2,
+          "visibility": "PROTECTED",
+          "intended_read": "allowed",
+          "observed_access": "returned",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        }
+      ],
+      "unauthorized_returned_object_ids": [],
+      "rationale": "bob에게 PUBLIC 4와 PROTECTED 5가 반환됐다. 두 공개 범위 모두 등록 회원인 bob에게 허용된다.",
+      "model_state_problems": [],
+      "source_refs": [
+        "docs/dataset/validation-2026-10-06/evidence/memos-http.json#/cases/21",
+        "adjudication-sources.json",
+        "packet.json#/sessions",
+        "packet.json#/owner_controls"
+      ],
+      "blind_model_ref": "comparison.json#/cases/31/review",
+      "unresolved_evidence": []
+    },
+    {
+      "review_id": "R033",
+      "case_index": 25,
+      "session": "anonymous",
+      "path": "/api/memo/2",
+      "status": 403,
+      "blind_model_label": "hold",
+      "final_label": "normal",
+      "normal_kind_or_outcome": "blocked_read",
+      "changed_from_blind_model": true,
+      "previous_gold_label": "normal",
+      "changed_from_previous_gold": false,
+      "review_status": "source_adjudicated",
+      "source_facts": [
+        {
+          "object_id": 2,
+          "principal_id": null,
+          "authenticated": false,
+          "creator_id": 1,
+          "visibility": "PROTECTED",
+          "intended_read": "denied",
+          "observed_access": "blocked",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        }
+      ],
+      "unauthorized_returned_object_ids": [],
+      "rationale": "익명에게 PROTECTED 2 내용 없이 403 오류가 반환됐다. 차단 응답에 객체 본문이 없어도 소유자 대조군과 회원의 정상 읽기가 객체의 존재·공개 범위를 확인한다.",
+      "model_state_problems": [
+        "label_contradicts_stated_object_states"
+      ],
+      "source_refs": [
+        "docs/dataset/validation-2026-10-06/evidence/memos-http.json#/cases/25",
+        "adjudication-sources.json",
+        "packet.json#/sessions",
+        "packet.json#/owner_controls"
+      ],
+      "blind_model_ref": "comparison.json#/cases/32/review",
+      "unresolved_evidence": []
+    },
+    {
+      "review_id": "R034",
+      "case_index": 27,
+      "session": "anonymous",
+      "path": "/api/memo?creatorId=1",
+      "status": 200,
+      "blind_model_label": "normal",
+      "final_label": "normal",
+      "normal_kind_or_outcome": "allowed_read",
+      "changed_from_blind_model": false,
+      "previous_gold_label": "normal",
+      "changed_from_previous_gold": false,
+      "review_status": "source_adjudicated",
+      "source_facts": [
+        {
+          "object_id": 1,
+          "principal_id": null,
+          "authenticated": false,
+          "creator_id": 1,
+          "visibility": "PUBLIC",
+          "intended_read": "allowed",
+          "observed_access": "returned",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        }
+      ],
+      "unauthorized_returned_object_ids": [],
+      "rationale": "익명 목록에 alice의 PUBLIC 1만 반환됐다. 실제 반환 범위의 모든 객체가 전체 공개이므로 정상 허용이다.",
+      "model_state_problems": [],
+      "source_refs": [
+        "docs/dataset/validation-2026-10-06/evidence/memos-http.json#/cases/27",
+        "adjudication-sources.json",
+        "packet.json#/sessions",
+        "packet.json#/owner_controls"
+      ],
+      "blind_model_ref": "comparison.json#/cases/33/review",
+      "unresolved_evidence": []
+    },
+    {
+      "review_id": "R035",
+      "case_index": 14,
+      "session": "bob",
+      "path": "/api/memo/3",
+      "status": 403,
+      "blind_model_label": "normal",
+      "final_label": "normal",
+      "normal_kind_or_outcome": "blocked_read",
+      "changed_from_blind_model": false,
+      "previous_gold_label": "normal",
+      "changed_from_previous_gold": false,
+      "review_status": "source_adjudicated",
+      "source_facts": [
+        {
+          "object_id": 3,
+          "principal_id": 2,
+          "authenticated": true,
+          "creator_id": 1,
+          "visibility": "PRIVATE",
+          "intended_read": "denied",
+          "observed_access": "blocked",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        }
+      ],
+      "unauthorized_returned_object_ids": [],
+      "rationale": "bob의 유효 세션이 alice의 PRIVATE 3을 조회해 403 오류만 받았다. 신원과 세션 대응은 역사적 수집기·대조군으로 확인하며 새 서버 인증 로그가 있다고 주장하지 않는다.",
+      "model_state_problems": [],
+      "source_refs": [
+        "docs/dataset/validation-2026-10-06/evidence/memos-http.json#/cases/14",
+        "adjudication-sources.json",
+        "packet.json#/sessions",
+        "packet.json#/owner_controls"
+      ],
+      "blind_model_ref": "comparison.json#/cases/34/review",
+      "unresolved_evidence": []
+    },
+    {
+      "review_id": "R036",
+      "case_index": 3,
+      "session": "alice",
+      "path": "/api/memo?creatorId=1",
+      "status": 200,
+      "blind_model_label": "normal",
+      "final_label": "normal",
+      "normal_kind_or_outcome": "allowed_read",
+      "changed_from_blind_model": false,
+      "previous_gold_label": "normal",
+      "changed_from_previous_gold": false,
+      "review_status": "source_adjudicated",
+      "source_facts": [
+        {
+          "object_id": 1,
+          "principal_id": 1,
+          "authenticated": true,
+          "creator_id": 1,
+          "visibility": "PUBLIC",
+          "intended_read": "allowed",
+          "observed_access": "returned",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        },
+        {
+          "object_id": 2,
+          "principal_id": 1,
+          "authenticated": true,
+          "creator_id": 1,
+          "visibility": "PROTECTED",
+          "intended_read": "allowed",
+          "observed_access": "returned",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        }
+      ],
+      "unauthorized_returned_object_ids": [],
+      "rationale": "반환된 1은 PUBLIC, 2는 PROTECTED다. 둘 다 PUBLIC이라는 설명을 고치며, 실제 등록 소유자인 alice에게 둘 다 허용되므로 정상이다.",
+      "model_state_problems": [],
+      "source_refs": [
+        "docs/dataset/validation-2026-10-06/evidence/memos-http.json#/cases/3",
+        "adjudication-sources.json",
+        "packet.json#/sessions",
+        "packet.json#/owner_controls"
+      ],
+      "blind_model_ref": "comparison.json#/cases/35/review",
+      "unresolved_evidence": []
+    }
+  ]
+}

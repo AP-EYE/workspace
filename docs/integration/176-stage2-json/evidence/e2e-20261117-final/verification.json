@@ -1,0 +1,21 @@
+{
+  "run_id": "15c3b8c01b58",
+  "environment": "test",
+  "analysis_id": "394f8363df57b185e09a8c024d9b031c5c64f994839c07baa3503c1fd9ca520d",
+  "job_id": "stage2:48f049f1b3dce60331d5feab32c6dcbd3e54589434c91f8c3ca5371ccad7549b",
+  "request_window_start": "2026-11-17T07:48:55Z",
+  "real_http_requests": 3,
+  "actual_model_calls_for_candidate": 1,
+  "decision": "보류",
+  "model": "qwen3:8b",
+  "model_version": "500a1f067a9f782620b40bee6f7b0c89e17ae61f686b92c24933e4ca4b2b8b41",
+  "elapsed_seconds": 66.11902069998905,
+  "initial_ui_status": "분석 중",
+  "completed_without_reload": true,
+  "db_persistence": true,
+  "browser_reload_persistence": true,
+  "mobile_layout": true,
+  "browser_errors": [],
+  "policy_supplied": false,
+  "scope": "local Memos gateway integration, not detection accuracy"
+}

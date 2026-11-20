@@ -1,0 +1,39 @@
+{
+  "schema_version": "ap-eye.stage2-analysis/4",
+  "decision": "보류",
+  "confidence": -1,
+  "reason": "평소보다 많은 객체를 조회했지만 해당 계정의 접근 허용 여부와 실제 반환 객체를 확인할 근거가 부족하다.",
+  "basis": {
+    "identity": {
+      "state": "unknown",
+      "refs": []
+    },
+    "object": {
+      "state": "unknown",
+      "refs": []
+    },
+    "authorization": {
+      "state": "unknown",
+      "refs": []
+    },
+    "access": {
+      "state": "unknown",
+      "refs": []
+    }
+  },
+  "evidence": [
+    {
+      "ref": "ev:many_objects",
+      "reason": "서로 다른 객체 20개를 조회해 기준 6개를 넘었다."
+    }
+  ],
+  "context": {
+    "refs": [],
+    "limitations": [
+      "요청 주체·대상 객체·읽기 허용 여부·실제 반환 내용을 확인할 근거가 없다."
+    ],
+    "suggested_checks": [
+      "요청 주체와 반환 객체를 확인하고 공개·공유·업무상 허용 범위를 조사한다."
+    ]
+  }
+}

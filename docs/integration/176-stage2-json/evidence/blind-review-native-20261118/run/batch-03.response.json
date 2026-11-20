@@ -1,0 +1,36 @@
+{
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "{\n  \"reviews\": [\n    {\n      \"review_id\": \"R003\",\n      \"objects\": [\n        {\n          \"id\": 6,\n          \"access\": \"blocked\",\n          \"intent\": \"denied\"\n        }\n      ],\n      \"reason\": \"The memo with id 6 is privately visible only to its creator (bob), and Alice (principal_id 1) is not the creator. The server returns a 403 error, confirming access denial per visibility intent.\",\n      \"source_refs\": [\n        \"intent-ui\",\n        \"visibility-enums\",\n        \"visibility-binding\",\n        \"session-fixture\"\n      ],\n      \"limitations\": [\n        \"No direct access log from the server shows which principal attempted to read; session principal_id is known but not tied to the request actor.\"\n      ],\n      \"verdict\": \"hold\"\n    }\n  ]\n}"
+      }
+    }
+  ],
+  "created": 1794943510,
+  "model": "apeye176-reviewer-qwen3-4b",
+  "system_fingerprint": "b12030-a91eab67d",
+  "object": "chat.completion",
+  "usage": {
+    "completion_tokens": 183,
+    "prompt_tokens": 2631,
+    "total_tokens": 2814,
+    "prompt_tokens_details": {
+      "cached_tokens": 2559
+    }
+  },
+  "id": "chatcmpl-YczHgD1DFsNYmdraNwQNlstgUWOnY0Zw",
+  "timings": {
+    "cache_n": 2559,
+    "prompt_n": 72,
+    "prompt_ms": 3214.35,
+    "prompt_per_token_ms": 44.64375,
+    "prompt_per_second": 22.39955200895982,
+    "predicted_n": 183,
+    "predicted_ms": 30449.943,
+    "predicted_per_token_ms": 167.30737912087912,
+    "predicted_per_second": 5.977022682768241
+  }
+}

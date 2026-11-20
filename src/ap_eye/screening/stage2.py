@@ -1,0 +1,23 @@
+"""Versioned #176 handoff for the common #172 first-stage result.
+
+The old research handoff remains readable. Product integrations use this path
+and preserve the original first-stage output and the actual LLM call count.
+"""
+from copy import deepcopy
+
+from ap_eye.model.stage2 import analyze_stage2, first_stage_state, prepare_input
+
+
+def handoff_stage2(first_stage, *, analysis_id=None, evidence=(), backend=None, config=None):
+    state = first_stage_state(first_stage)
+    run = None
+    if state in ('suspect', 'insufficient'):
+        run = analyze_stage2(prepare_input(first_stage, evidence=evidence), analysis_id=analysis_id,
+                             backend=backend, config=config)
+    result = run['result'] if run else None
+    body = result['analysis'] if result and result['status'] == 'ok' else None
+    return {'schema_version': 'screening-handoff/1', 'analysis_id': analysis_id,
+            'first_stage_state': state, 'first_stage': deepcopy(first_stage),
+            'model_calls': run['model_calls'] if run else 0, 'ai_explanation': result,
+            'judgment': {'verdict': body['decision'], 'reason': body['reason'], 'confidence': body['confidence'],
+                         'evidence_refs': [item['ref'] for item in body['evidence']], 'source': 'llm'} if body else None}

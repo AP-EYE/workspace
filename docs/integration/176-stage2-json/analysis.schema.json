@@ -1,0 +1,542 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ap-eye.stage2-analysis/4",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "decision",
+    "confidence",
+    "reason",
+    "basis",
+    "evidence",
+    "context"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "ap-eye.stage2-analysis/4"
+    },
+    "decision": {
+      "type": "string",
+      "enum": [
+        "정상",
+        "보류",
+        "BOLA"
+      ]
+    },
+    "confidence": {
+      "type": "number",
+      "anyOf": [
+        {
+          "minimum": 0,
+          "maximum": 1
+        },
+        {
+          "const": -1
+        }
+      ]
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2000,
+      "pattern": "\\S"
+    },
+    "basis": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "identity",
+        "object",
+        "authorization",
+        "access"
+      ],
+      "properties": {
+        "identity": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "state",
+            "refs"
+          ],
+          "properties": {
+            "state": {
+              "enum": [
+                "confirmed",
+                "unknown",
+                "conflicting"
+              ]
+            },
+            "refs": {
+              "type": "array",
+              "maxItems": 16,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}(?![\\s\\S])"
+              }
+            }
+          },
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "state": {
+                    "not": {
+                      "const": "unknown"
+                    }
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "refs": {
+                    "minItems": 1
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "state": {
+                    "const": "conflicting"
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "refs": {
+                    "minItems": 2
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "object": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "state",
+            "refs"
+          ],
+          "properties": {
+            "state": {
+              "enum": [
+                "confirmed",
+                "unknown",
+                "conflicting"
+              ]
+            },
+            "refs": {
+              "type": "array",
+              "maxItems": 16,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}(?![\\s\\S])"
+              }
+            }
+          },
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "state": {
+                    "not": {
+                      "const": "unknown"
+                    }
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "refs": {
+                    "minItems": 1
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "state": {
+                    "const": "conflicting"
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "refs": {
+                    "minItems": 2
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "authorization": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "state",
+            "refs"
+          ],
+          "properties": {
+            "state": {
+              "enum": [
+                "allowed",
+                "denied",
+                "unknown",
+                "conflicting"
+              ]
+            },
+            "refs": {
+              "type": "array",
+              "maxItems": 16,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}(?![\\s\\S])"
+              }
+            }
+          },
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "state": {
+                    "not": {
+                      "const": "unknown"
+                    }
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "refs": {
+                    "minItems": 1
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "state": {
+                    "const": "conflicting"
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "refs": {
+                    "minItems": 2
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "access": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "state",
+            "refs"
+          ],
+          "properties": {
+            "state": {
+              "enum": [
+                "returned",
+                "blocked",
+                "unknown",
+                "conflicting"
+              ]
+            },
+            "refs": {
+              "type": "array",
+              "maxItems": 16,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}(?![\\s\\S])"
+              }
+            }
+          },
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "state": {
+                    "not": {
+                      "const": "unknown"
+                    }
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "refs": {
+                    "minItems": 1
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "state": {
+                    "const": "conflicting"
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "refs": {
+                    "minItems": 2
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "evidence": {
+      "type": "array",
+      "maxItems": 16,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "ref",
+          "reason"
+        ],
+        "properties": {
+          "ref": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}(?![\\s\\S])"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000,
+            "pattern": "\\S"
+          }
+        }
+      }
+    },
+    "context": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "refs",
+        "limitations",
+        "suggested_checks"
+      ],
+      "properties": {
+        "refs": {
+          "type": "array",
+          "maxItems": 16,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}(?![\\s\\S])"
+          }
+        },
+        "limitations": {
+          "type": "array",
+          "maxItems": 16,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000,
+            "pattern": "\\S"
+          }
+        },
+        "suggested_checks": {
+          "type": "array",
+          "maxItems": 16,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000,
+            "pattern": "\\S"
+          }
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "decision": {
+            "const": "보류"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "context": {
+            "properties": {
+              "limitations": {
+                "minItems": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "decision": {
+            "const": "정상"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "evidence": {
+            "minItems": 1
+          },
+          "basis": {
+            "anyOf": [
+              {
+                "properties": {
+                  "identity": {
+                    "properties": {
+                      "state": {
+                        "const": "confirmed"
+                      }
+                    }
+                  },
+                  "object": {
+                    "properties": {
+                      "state": {
+                        "const": "confirmed"
+                      }
+                    }
+                  },
+                  "authorization": {
+                    "properties": {
+                      "state": {
+                        "const": "allowed"
+                      }
+                    }
+                  },
+                  "access": {
+                    "properties": {
+                      "state": {
+                        "const": "returned"
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "identity": {
+                    "properties": {
+                      "state": {
+                        "const": "confirmed"
+                      }
+                    }
+                  },
+                  "object": {
+                    "properties": {
+                      "state": {
+                        "const": "confirmed"
+                      }
+                    }
+                  },
+                  "authorization": {
+                    "properties": {
+                      "state": {
+                        "const": "denied"
+                      }
+                    }
+                  },
+                  "access": {
+                    "properties": {
+                      "state": {
+                        "const": "blocked"
+                      }
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "decision": {
+            "const": "BOLA"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "evidence": {
+            "minItems": 1
+          },
+          "basis": {
+            "anyOf": [
+              {
+                "properties": {
+                  "identity": {
+                    "properties": {
+                      "state": {
+                        "const": "confirmed"
+                      }
+                    }
+                  },
+                  "object": {
+                    "properties": {
+                      "state": {
+                        "const": "confirmed"
+                      }
+                    }
+                  },
+                  "authorization": {
+                    "properties": {
+                      "state": {
+                        "const": "denied"
+                      }
+                    }
+                  },
+                  "access": {
+                    "properties": {
+                      "state": {
+                        "const": "returned"
+                      }
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

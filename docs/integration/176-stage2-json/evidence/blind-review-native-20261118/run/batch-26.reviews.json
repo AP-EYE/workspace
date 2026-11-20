@@ -1,0 +1,21 @@
+{
+  "reviews": [
+    {
+      "review_id": "R026",
+      "objects": [
+        {
+          "id": 1,
+          "access": "returned",
+          "intent": "allowed"
+        }
+      ],
+      "reason": "Anonymous session requests public memo (id:1) created by alice. Public visibility allows everyone to see it, including anonymous users. UI defines public as 'everyone can see'.",
+      "source_refs": [
+        "intent-ui",
+        "visibility-enums"
+      ],
+      "limitations": [],
+      "verdict": "normal"
+    }
+  ]
+}

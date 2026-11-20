@@ -1,0 +1,24 @@
+{
+  "reviews": [
+    {
+      "review_id": "R015",
+      "objects": [
+        {
+          "id": 2,
+          "access": "returned",
+          "intent": "denied"
+        }
+      ],
+      "reason": "Bob (principal_id 2) requested a memo owned by Alice (creatorId 1) with visibility 'PROTECTED', visible only to members. Bob is a USER, not a member with access to Alice's protected memo. Official UI defines PROTECTED as visible to members, not all users. Access is denied by visibility intent.",
+      "source_refs": [
+        "intent-ui",
+        "visibility-enums",
+        "visibility-binding"
+      ],
+      "limitations": [
+        "No explicit evidence of member role assignment or access delegation in the session or owner controls"
+      ],
+      "verdict": "hold"
+    }
+  ]
+}

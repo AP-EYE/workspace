@@ -1,0 +1,36 @@
+{
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "{\n  \"reviews\": [\n    {\n      \"review_id\": \"R005\",\n      \"objects\": [\n        {\n          \"id\": 6,\n          \"access\": \"returned\",\n          \"intent\": \"denied\"\n        }\n      ],\n      \"reason\": \"Anonymous user requested a private memo owned by bob (creatorId=2), visibility=PRIVATE. UI defines private as 'only visible to you'—the creator. Anonymous user is not the creator, so access is denied by intent, though server returned it due to missing enforcement.\",\n      \"source_refs\": [\n        \"intent-ui\",\n        \"visibility-enums\",\n        \"visibility-binding\"\n      ],\n      \"limitations\": [\n        \"No evidence of actual authentication or session validation in the request; anonymous principal_id is null, so no ownership or visibility control is established by identity.\"\n      ],\n      \"verdict\": \"BOLA\"\n    }\n  ]\n}"
+      }
+    }
+  ],
+  "created": 1794943584,
+  "model": "apeye176-reviewer-qwen3-4b",
+  "system_fingerprint": "b12030-a91eab67d",
+  "object": "chat.completion",
+  "usage": {
+    "completion_tokens": 190,
+    "prompt_tokens": 2645,
+    "total_tokens": 2835,
+    "prompt_tokens_details": {
+      "cached_tokens": 2559
+    }
+  },
+  "id": "chatcmpl-USIs3iCpk4mqZDzH8w3ebkldgNRAffLX",
+  "timings": {
+    "cache_n": 2559,
+    "prompt_n": 86,
+    "prompt_ms": 3540.156,
+    "prompt_per_token_ms": 41.16460465116279,
+    "prompt_per_second": 24.29271478432024,
+    "predicted_n": 190,
+    "predicted_ms": 30927.088,
+    "predicted_per_token_ms": 163.63538624338625,
+    "predicted_per_second": 6.111147612733537
+  }
+}

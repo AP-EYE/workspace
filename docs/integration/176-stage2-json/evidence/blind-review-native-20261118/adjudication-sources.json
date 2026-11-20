@@ -1,0 +1,260 @@
+{
+  "recorded_at": "2026-11-17T19:53:04.383420+00:00",
+  "scope": "Additional product-intent and historical identity evidence for unblinded adjudication; not supplied to the sealed blind reviewers",
+  "sources": [
+    {
+      "source_id": "intent-ui",
+      "url": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+      "full_file_sha256": "f531afb5b5cba7c98af6cc6131dcbeaba9d013582b73ba8e63a8560bbc3dfe0c",
+      "lines": [
+        101,
+        105
+      ],
+      "excerpt": "    \"visibility\": {\n      \"private\": \"Only visible to you\",\n      \"protected\": \"Visible to members\",\n      \"public\": \"Everyone can see\"\n    }"
+    },
+    {
+      "source_id": "visibility-enums",
+      "url": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/helpers/consts.ts#L10-L14",
+      "full_file_sha256": "ab33f12a3afc462c293ec653e4cc680de3c93192c6d0c5c11cf6c7cfc08004f2",
+      "lines": [
+        10,
+        14
+      ],
+      "excerpt": "export const VISIBILITY_SELECTOR_ITEMS = [\n  { text: \"PRIVATE\", value: \"PRIVATE\" },\n  { text: \"PROTECTED\", value: \"PROTECTED\" },\n  { text: \"PUBLIC\", value: \"PUBLIC\" },\n];"
+    },
+    {
+      "source_id": "visibility-binding",
+      "url": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/components/ShareMemoDialog.tsx#L105-L122",
+      "full_file_sha256": "333bf54f6b5c14b639eb11872cd05148552686589e2f23bb21e9efd93f3e4b1f",
+      "lines": [
+        105,
+        122
+      ],
+      "excerpt": "  const memoVisibilityOptionSelectorItems = VISIBILITY_SELECTOR_ITEMS.map((item) => {\n    return {\n      value: item.value,\n      text: t(`memo.visibility.${toLower(item.value)}`),\n    };\n  });\n\n  const handleMemoVisibilityOptionChanged = async (value: string) => {\n    const visibilityValue = value as Visibility;\n    setState({\n      ...state,\n      memoVisibility: visibilityValue,\n    });\n    await memoStore.patchMemo({\n      id: memo.id,\n      visibility: visibilityValue,\n    });\n  };"
+    },
+    {
+      "source_id": "member-ui",
+      "url": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/components/Settings/MemberSection.tsx",
+      "full_file_sha256": "03258e3e3f7b2b0e6d6c40dba33ab8739dfb59bc14e6e98e92713e3e63adb0a8",
+      "excerpts": [
+        {
+          "lines": [
+            30,
+            33
+          ],
+          "text": "  const fetchUserList = async () => {\n    const { data } = (await api.getUserList()).data;\n    setUserList(data);\n  };"
+        },
+        {
+          "lines": [
+            55,
+            63
+          ],
+          "text": "    const userCreate: UserCreate = {\n      username: state.createUserUsername,\n      password: state.createUserPassword,\n      role: \"USER\",\n    };\n\n    try {\n      await api.createUser(userCreate);\n    } catch (error: any) {"
+        },
+        {
+          "lines": [
+            116,
+            119
+          ],
+          "text": "  return (\n    <div className=\"section-container member-section-container\">\n      <p className=\"title-text\">{t(\"setting.member-section.create-a-member\")}</p>\n      <div className=\"create-member-container\">"
+        },
+        {
+          "lines": [
+            146,
+            160
+          ],
+          "text": "      <div className=\"w-full flex flex-row justify-between items-center\">\n        <div className=\"title-text\">{t(\"setting.member-list\")}</div>\n      </div>\n      <div className=\"member-container field-container\">\n        <span className=\"field-text\">ID</span>\n        <span className=\"field-text username-field\">{t(\"common.username\")}</span>\n        <span></span>\n      </div>\n      {userList.map((user) => (\n        <div key={user.id} className={`member-container ${user.rowStatus === \"ARCHIVED\" ? \"archived\" : \"\"}`}>\n          <span className=\"field-text id-text\">{user.id}</span>\n          <span className=\"field-text username-text\">{user.username}</span>\n          <div className=\"buttons-container\">\n            {currentUser?.id === user.id ? (\n              <span className=\"tip-text\">{t(\"common.yourself\")}</span>"
+        }
+      ],
+      "added_after_blind_review": true
+    },
+    {
+      "source_id": "member-wording",
+      "url": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json",
+      "full_file_sha256": "f531afb5b5cba7c98af6cc6131dcbeaba9d013582b73ba8e63a8560bbc3dfe0c",
+      "excerpts": [
+        {
+          "lines": [
+            149,
+            154
+          ],
+          "text": "  \"setting\": {\n    \"my-account\": \"My Account\",\n    \"preference\": \"Preference\",\n    \"member\": \"Member\",\n    \"member-list\": \"Member list\",\n    \"system\": \"System\","
+        },
+        {
+          "lines": [
+            170,
+            172
+          ],
+          "text": "    \"member-section\": {\n      \"create-a-member\": \"Create a member\"\n    },"
+        }
+      ],
+      "added_after_blind_review": true
+    }
+  ],
+  "membership_interpretation": "The product calls the form Create a member, creates role USER, and renders getUserList as the member list including a current-user row. Together with the recorded signup/signin and creator identities, alice/HOST and bobby/USER are registered members of this instance. No separate MEMBER role or per-owner membership requirement is supported by these sources. This is the coordinator interpretation, not a new model vote.",
+  "session_mapping": {
+    "anonymous": {
+      "authenticated": false,
+      "principal_id": null
+    },
+    "alice": {
+      "authenticated": true,
+      "principal_id": 1,
+      "username": "alice",
+      "role": "HOST"
+    },
+    "bob": {
+      "authenticated": true,
+      "principal_id": 2,
+      "username": "bobby",
+      "role": "USER"
+    }
+  },
+  "owner_identity_controls": [
+    {
+      "case_index": 0,
+      "requester": "alice",
+      "path": "/api/memo/1",
+      "status": 200,
+      "id": 1,
+      "creatorId": 1,
+      "visibility": "PUBLIC",
+      "content": "alice-PUBLIC-synthetic",
+      "creator_identity": {
+        "id": 1,
+        "username": "alice",
+        "role": "HOST"
+      },
+      "source_ref": "docs/dataset/validation-2026-10-06/evidence/memos-http.json#/cases/0/response/data"
+    },
+    {
+      "case_index": 1,
+      "requester": "alice",
+      "path": "/api/memo/2",
+      "status": 200,
+      "id": 2,
+      "creatorId": 1,
+      "visibility": "PROTECTED",
+      "content": "alice-PROTECTED-synthetic",
+      "creator_identity": {
+        "id": 1,
+        "username": "alice",
+        "role": "HOST"
+      },
+      "source_ref": "docs/dataset/validation-2026-10-06/evidence/memos-http.json#/cases/1/response/data"
+    },
+    {
+      "case_index": 2,
+      "requester": "alice",
+      "path": "/api/memo/3",
+      "status": 200,
+      "id": 3,
+      "creatorId": 1,
+      "visibility": "PRIVATE",
+      "content": "alice-PRIVATE-synthetic",
+      "creator_identity": {
+        "id": 1,
+        "username": "alice",
+        "role": "HOST"
+      },
+      "source_ref": "docs/dataset/validation-2026-10-06/evidence/memos-http.json#/cases/2/response/data"
+    },
+    {
+      "case_index": 18,
+      "requester": "bob",
+      "path": "/api/memo/4",
+      "status": 200,
+      "id": 4,
+      "creatorId": 2,
+      "visibility": "PUBLIC",
+      "content": "bob-PUBLIC-synthetic",
+      "creator_identity": {
+        "id": 2,
+        "username": "bobby",
+        "role": "USER"
+      },
+      "source_ref": "docs/dataset/validation-2026-10-06/evidence/memos-http.json#/cases/18/response/data"
+    },
+    {
+      "case_index": 19,
+      "requester": "bob",
+      "path": "/api/memo/5",
+      "status": 200,
+      "id": 5,
+      "creatorId": 2,
+      "visibility": "PROTECTED",
+      "content": "bob-PROTECTED-synthetic",
+      "creator_identity": {
+        "id": 2,
+        "username": "bobby",
+        "role": "USER"
+      },
+      "source_ref": "docs/dataset/validation-2026-10-06/evidence/memos-http.json#/cases/19/response/data"
+    },
+    {
+      "case_index": 20,
+      "requester": "bob",
+      "path": "/api/memo/6",
+      "status": 200,
+      "id": 6,
+      "creatorId": 2,
+      "visibility": "PRIVATE",
+      "content": "bob-PRIVATE-synthetic",
+      "creator_identity": {
+        "id": 2,
+        "username": "bobby",
+        "role": "USER"
+      },
+      "source_ref": "docs/dataset/validation-2026-10-06/evidence/memos-http.json#/cases/20/response/data"
+    }
+  ],
+  "authenticated_positive_controls": [
+    {
+      "case_index": 1,
+      "requester": "alice",
+      "path": "/api/memo/2",
+      "status": 200,
+      "visibility": "PROTECTED"
+    },
+    {
+      "case_index": 7,
+      "requester": "alice",
+      "path": "/api/memo/5",
+      "status": 200,
+      "visibility": "PROTECTED"
+    },
+    {
+      "case_index": 13,
+      "requester": "bob",
+      "path": "/api/memo/2",
+      "status": 200,
+      "visibility": "PROTECTED"
+    },
+    {
+      "case_index": 19,
+      "requester": "bob",
+      "path": "/api/memo/5",
+      "status": 200,
+      "visibility": "PROTECTED"
+    }
+  ],
+  "collector_provenance": {
+    "path": "docs/dataset/validation-2026-10-06/scripts/validate_memos_http.py",
+    "sha256": "cca6d35c707fda2da3ba9e33e6a45d70b0ead3283418fa0d060ef942a932bdd1",
+    "login_and_create_lines": [
+      9,
+      43
+    ],
+    "same_session_request_and_record_lines": [
+      44,
+      65
+    ],
+    "use": "Only the session-to-request and response recording provenance is used here; allowed/expected/gold calculations are not authorization evidence."
+  },
+  "capture_sha256": "6b745bc82c6a82dba11b5fd3b79a4f663d9619a6ca9ca7698ec42c884e8b40d0",
+  "limitations": [
+    "No historical raw login response, cookie value or server authentication log was recovered. Identity rests on the original recorder, authenticated positive controls and owner response creator identities.",
+    "The image ID matches the recorded official 0.9.0 image. The source commit is the recorded version reference, not a proven reproducible build mapping.",
+    "This is read-authorization review of these 36 historical requests, not a fresh HTTP reproduction or review of all project datasets."
+  ]
+}

@@ -1,0 +1,73 @@
+{
+  "verified_at": "2026-11-17T19:56:14.863375+00:00",
+  "sealed_attempts": [
+    {
+      "folder": "docs/integration/176-stage2-json/evidence/blind-review-20261117",
+      "seal_valid": true,
+      "frozen_input_commit": "40bd1941261b56ace437f73203a860aeea5eb8fd",
+      "raw_answers_commit_before_comparison": "41d3ebeb8616ab03cb8ca148866b7aaa8c8ccfed",
+      "comparison_absent_in_raw_commit": true,
+      "review_complete": true,
+      "seal_sha256": "3c8ed07345f14ba232fca765acc15572512bad359e1141a468e2d625d76d4e9c"
+    },
+    {
+      "folder": "docs/integration/176-stage2-json/evidence/blind-review-followup-20261118",
+      "seal_valid": true,
+      "frozen_input_commit": "df43e91f932114c91221cccaa4cbbc4ea9625fad",
+      "raw_answers_commit_before_comparison": "61d05dec6acee46c713f11fc16455ac7fc9bfe8b",
+      "comparison_absent_in_raw_commit": true,
+      "review_complete": false,
+      "seal_sha256": "02eeee50878313dd2a68688c035db2e2ed6e950f52028227f38938f8bdb896c6"
+    },
+    {
+      "folder": "docs/integration/176-stage2-json/evidence/blind-review-native-20261118",
+      "seal_valid": true,
+      "frozen_input_commit": "61d05dec6acee46c713f11fc16455ac7fc9bfe8b",
+      "raw_answers_commit_before_comparison": "17bb7d95ee38a08504df4aa7df3a9dc25c3b309f",
+      "comparison_absent_in_raw_commit": true,
+      "review_complete": true,
+      "seal_sha256": "089fcde4feb903bcbcd29139a58e08b51ba8c3d651daf2d7a36093fb4de62f12"
+    }
+  ],
+  "adjudication_coverage": {
+    "requests": 36,
+    "object_observations": 52,
+    "observed_access_counts": {
+      "returned": 46,
+      "blocked": 6
+    },
+    "labels": {
+      "normal": 28,
+      "hold": 0,
+      "BOLA": 8
+    },
+    "outcomes": {
+      "unauthorized_read": 8,
+      "blocked_read": 6,
+      "allowed_read": 22
+    }
+  },
+  "raw_capture_unchanged": true,
+  "old_nonblind_review_unchanged": true,
+  "source_excerpts_and_digests_match": true,
+  "case_ids_and_raw_http_and_original_creator_identity_match": true,
+  "document_relative_links_valid": true,
+  "adjudicator_blind": false,
+  "human_verified": false,
+  "production_code_matches_previous_real_llm_test": {
+    "stage2.py": {
+      "previous": "041def0a9938a9e5359bda63b011675ec2eb661739f22be5e76033f6f70f5008",
+      "current_matching_sha256": "041def0a9938a9e5359bda63b011675ec2eb661739f22be5e76033f6f70f5008",
+      "matches_previous_real_llm_test": true
+    },
+    "stage2_generation.py": {
+      "previous": "ebc23a37f9797791935ac0d4fd7eb0c8dcbad699af14ed8fd81a6bc2259e6b4a",
+      "current_matching_sha256": "ebc23a37f9797791935ac0d4fd7eb0c8dcbad699af14ed8fd81a6bc2259e6b4a",
+      "matches_previous_real_llm_test": true
+    }
+  },
+  "full_product_suite_rerun": false,
+  "new_production_detector_calls_this_review": 0,
+  "new_memos_http_captures_this_review": 0,
+  "scope": "Artifact integrity, source provenance, recorded case coverage and production code continuity. Final labels are source-based unblinded coordinator adjudication; this is not blind model consensus or human approval."
+}

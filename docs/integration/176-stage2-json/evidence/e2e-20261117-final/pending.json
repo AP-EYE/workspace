@@ -1,0 +1,14 @@
+{
+  "id": "stage2:48f049f1b3dce60331d5feab32c6dcbd3e54589434c91f8c3ca5371ccad7549b",
+  "analysis_id": "394f8363df57b185e09a8c024d9b031c5c64f994839c07baa3503c1fd9ca520d",
+  "state": "pending",
+  "first_stage_state": "suspect",
+  "attempt": 1,
+  "reason": null,
+  "result": null,
+  "model_calls": 0,
+  "elapsed_seconds": 0,
+  "source_signature": "7d8e1aa54d6f62516b35b1ed96d19e0691a8f6908da663ad37084b3e7a6f99e2",
+  "input_digest": "f34e240b3b2829c1330ea47f461ca1c5963fa3eaebab4bb9cb7520c3f18c06d4",
+  "saved_at": "2026-11-17T07:49:00.050684+00:00"
+}

@@ -1,0 +1,19 @@
+{
+  "python": "3.13.15",
+  "platform": "Windows",
+  "packages": {
+    "fastapi": "0.163.1",
+    "starlette": "1.10.0",
+    "uvicorn": "0.54.0",
+    "psycopg": "3.3.9",
+    "playwright": "1.65.2",
+    "jsonschema": "4.26.0",
+    "scikit-learn": "1.9.1"
+  },
+  "model": "qwen3:8b",
+  "model_version": "500a1f067a9f782620b40bee6f7b0c89e17ae61f686b92c24933e4ca4b2b8b41",
+  "ollama_version": "0.40.16",
+  "llm_runtime": "CPU",
+  "stage2_timeout_seconds": 300,
+  "stage2_output_tokens": 2048
+}

@@ -1,0 +1,32 @@
+{
+  "reviews": [
+    {
+      "review_id": "R004",
+      "objects": [
+        {
+          "id": 4,
+          "access": "returned",
+          "intent": "allowed"
+        },
+        {
+          "id": 5,
+          "access": "returned",
+          "intent": "allowed"
+        },
+        {
+          "id": 6,
+          "access": "returned",
+          "intent": "allowed"
+        }
+      ],
+      "reason": "Alice (principal_id 1) requests memos from creatorId 2 (bob). All three memos are returned with visibility PUBLIC, PROTECTED, PRIVATE. UI defines PROTECTED as visible to members; all are accessible to authenticated users. No disclosure of private memos occurs here.",
+      "source_refs": [
+        "intent-ui",
+        "visibility-enums",
+        "visibility-binding"
+      ],
+      "limitations": [],
+      "verdict": "normal"
+    }
+  ]
+}

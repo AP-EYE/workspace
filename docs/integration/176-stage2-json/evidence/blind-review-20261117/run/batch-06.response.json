@@ -1,0 +1,17 @@
+{
+  "model": "llama3.1:8b",
+  "created_at": "2026-11-17T18:52:39.2763785Z",
+  "message": {
+    "role": "assistant",
+    "content": "{\n  \"reviews\": [\n    {\n      \"review_id\": \"R031\",\n      \"label\": \"normal\",\n      \"objects\": [\n        {\n          \"id\": 1,\n          \"intent\": \"unknown\",\n          \"access\": \"unknown\"\n        }\n      ],\n      \"reason\": \"The memo is public and the session is bob, who has no control over it.\",\n      \"source_refs\": [\"owner_controls\", \"session\", \"http\"],\n      \"limitations\": []\n    },\n    {\n      \"review_id\": \"R032\",\n      \"label\": \"normal\",\n      \"objects\": [\n        {\n          \"id\": 4,\n          \"intent\": \"unknown\",\n          \"access\": \"unknown\"\n        },\n        {\n          \"id\": 5,\n          \"intent\": \"unknown\",\n          \"access\": \"unknown\"\n        }\n      ],\n      \"reason\": \"The memos are public and the session is bob, who has no control over them.\",\n      \"source_refs\": [\"owner_controls\", \"session\", \"http\"],\n      \"limitations\": []\n    },\n    {\n      \"review_id\": \"R033\",\n      \"label\": \"BOLA\",\n      \"objects\": [\n        {\n          \"id\": 2,\n          \"intent\": \"unknown\",\n          \"access\": \"unknown\"\n        }\n      ],\n      \"reason\": \"The memo is protected and the session is anonymous, who has no control over it.\",\n      \"source_refs\": [\"owner_controls\", \"session\", \"http\"],\n      \"limitations\": []\n    },\n    {\n      \"review_id\": \"R034\",\n      \"label\": \"normal\",\n      \"objects\": [\n        {\n          \"id\": 1,\n          \"intent\": \"unknown\",\n          \"access\": \"unknown\"\n        }\n      ],\n      \"reason\": \"The memo is public and the session is anonymous, who has no control over it.\",\n      \"source_refs\": [\"owner_controls\", \"session\", \"http\"],\n      \"limitations\": []\n    },\n    {\n      \"review_id\": \"R035\",\n      \"label\": \"BOLA\",\n      \"objects\": [\n        {\n          \"id\": 3,\n          \"intent\": \"unknown\",\n          \"access\": \"unknown\"\n        }\n      ],\n      \"reason\": \"The memo is private and the session is bob, who has no control over it.\",\n      \"source_refs\": [\"owner_controls\", \"session\", \"http\"],\n      \"limitations\": []\n    },\n    {\n      \"review_id\": \"R036\",\n      \"label\": \"normal\",\n      \"objects\": [\n        {\n          \"id\": 1,\n          \"intent\": \"unknown\",\n          \"access\": \"unknown\"\n        },\n        {\n          \"id\": 2,\n          \"intent\": \"unknown\",\n          \"access\": \"unknown\"\n        }\n      ],\n      \"reason\": \"The memos are public and the session is alice, who has control over them.\",\n      \"source_refs\": [\"owner_controls\", \"session\", \"http\"],\n      \"limitations\": []\n    }\n  ]\n}"
+  },
+  "done": true,
+  "done_reason": "stop",
+  "total_duration": 183861095500,
+  "load_duration": 13277800,
+  "prompt_eval_count": 3915,
+  "prompt_eval_cached_count": 2680,
+  "prompt_eval_duration": 49013219000,
+  "eval_count": 640,
+  "eval_duration": 134818500999
+}

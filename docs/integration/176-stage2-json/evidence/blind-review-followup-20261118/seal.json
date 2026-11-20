@@ -1,0 +1,16 @@
+{
+  "sealed_at": "2026-11-17T19:17:06.096080+00:00",
+  "protocol_commit": "df43e91f932114c91221cccaa4cbbc4ea9625fad",
+  "freeze_sha256": "0fc438c7783de24d11cd7c0c641bc5c442c9541eeb6e5c9089c994debc144275",
+  "files": {
+    "run/aborted.json": "460cf78fdc7a2be4507440e7066fa71f2ed62aa7d1b7abb5d738894f1e3c7628",
+    "run/batch-01.error.json": "3fc6150b7d08482b863cba398d1b2ad18d5490e029f2e4fd563efe8908768f76",
+    "run/batch-01.request.json": "25f5b2d42e1cc0304b0fd4dcd4f7a98da55a1ee8340970b2f7afe3271af3837a",
+    "run/batch-01.response.json": "fc8ec0b825238a8e968304b35400ef658e1217e10477f8aa3b91c70b4d68013d",
+    "run/batch-02.request.json": "625d750b2165f6431849ae698af545cd94184a2d0fc3ccb96aa5004303a09c59",
+    "run/started.json": "6108ec7230a10ef94f3231c0f7e9bc6fa875098a63056cb8c29984c136fd1ba8"
+  },
+  "blind_to_existing_labels_and_detector_outputs": true,
+  "human_verified": false,
+  "review_complete": false
+}

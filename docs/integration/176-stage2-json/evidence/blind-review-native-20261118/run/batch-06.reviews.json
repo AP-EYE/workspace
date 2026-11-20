@@ -1,0 +1,34 @@
+{
+  "reviews": [
+    {
+      "review_id": "R006",
+      "objects": [
+        {
+          "id": 4,
+          "access": "returned",
+          "intent": "allowed"
+        },
+        {
+          "id": 5,
+          "access": "returned",
+          "intent": "allowed"
+        },
+        {
+          "id": 6,
+          "access": "returned",
+          "intent": "allowed"
+        }
+      ],
+      "reason": "Anonymous session requested memos from creatorId=2 with PUBLIC,PROTECTED,PRIVATE visibility; all returned. Intent matches UI: public visible to members, protected to members, private to you—anonymous user lacks membership, so intent is denied for private, but public/protected are allowed by visibility binding.",
+      "source_refs": [
+        "intent-ui",
+        "visibility-enums",
+        "visibility-binding"
+      ],
+      "limitations": [
+        "No evidence of anonymous user's membership status; visibility binding defines access per role, not per session identity."
+      ],
+      "verdict": "hold"
+    }
+  ]
+}

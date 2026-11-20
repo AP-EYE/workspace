@@ -1,0 +1,36 @@
+{
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "{\n  \"reviews\": [\n    {\n      \"review_id\": \"R014\",\n      \"objects\": [\n        {\n          \"id\": 6,\n          \"access\": \"returned\",\n          \"intent\": \"denied\"\n        }\n      ],\n      \"reason\": \"The session (bob) is not the creator (creatorId=2) of memo id 6, and the memo is marked PRIVATE, which is only visible to the creator. The product UI defines PRIVATE as 'Only visible to you', so access is denied to non-creators.\",\n      \"source_refs\": [\n        \"intent-ui\",\n        \"visibility-enums\",\n        \"visibility-binding\"\n      ],\n      \"limitations\": [],\n      \"verdict\": \"BOLA\"\n    }\n  ]\n}"
+      }
+    }
+  ],
+  "created": 1794943886,
+  "model": "apeye176-reviewer-qwen3-4b",
+  "system_fingerprint": "b12030-a91eab67d",
+  "object": "chat.completion",
+  "usage": {
+    "completion_tokens": 159,
+    "prompt_tokens": 2645,
+    "total_tokens": 2804,
+    "prompt_tokens_details": {
+      "cached_tokens": 2559
+    }
+  },
+  "id": "chatcmpl-uSmxCMYw7OmMMHIoAKMazvWkTo7wbEbx",
+  "timings": {
+    "cache_n": 2559,
+    "prompt_n": 86,
+    "prompt_ms": 3557.558,
+    "prompt_per_token_ms": 41.36695348837209,
+    "prompt_per_second": 24.173885569820644,
+    "predicted_n": 159,
+    "predicted_ms": 25043.666,
+    "predicted_per_token_ms": 158.50421518987343,
+    "predicted_per_second": 6.308980482330343
+  }
+}

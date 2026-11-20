@@ -24,7 +24,7 @@ def captured_row(reference, frame):
 
 def variants(row: dict, frame: dict) -> list[tuple[str, dict]]:
     rows = [("original", copy.deepcopy(row))]
-    response_line = next(line for line in row["state"].splitlines() if line.startswith("response_body_bytes_mean:"))
+    response_line = next(line for line in row["state"].splitlines() if line.startswith("response_bytes_mean:"))
     only = copy.deepcopy(row)
     only["state"] = row["state"].splitlines()[0] + "\n" + response_line
     rows.append(("response-only", only))
@@ -33,10 +33,10 @@ def variants(row: dict, frame: dict) -> list[tuple[str, dict]]:
     first["state"] = "\n".join([lines[0], response_line] + [line for line in lines[1:] if line != response_line])
     rows.append(("response-first", first))
     renamed = copy.deepcopy(row)
-    renamed["state"] = renamed["state"].replace("response_body_bytes_mean", "average response size in bytes")
+    renamed["state"] = renamed["state"].replace("response_bytes_mean", "average response size in bytes")
     rows.append(("response-name", renamed))
     compared = copy.deepcopy(row)
-    index = frame["features"].index("response_body_bytes_mean")
+    index = frame["features"].index("response_bytes_mean")
     current = frame["observed_window"][index]
     maximum = max(values[index] for values in frame["baseline_windows"])
     compared["state"] += (f"\nComputed response-size comparison: observed {current} bytes "

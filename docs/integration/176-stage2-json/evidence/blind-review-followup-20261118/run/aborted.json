@@ -1,0 +1,8 @@
+{
+  "aborted_at": "2026-11-17T19:17:06.095198+00:00",
+  "reason": "First response exhausted 4096 output tokens, repeated invalid text and failed JSON parsing. Actual field order was label first despite facts_first schema order. Second request canceled before response; remaining batches not submitted. No gold comparison performed.",
+  "completed_reviews": 0,
+  "submitted_requests": 2,
+  "finished_responses": 1,
+  "review_complete": false
+}

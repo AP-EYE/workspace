@@ -1,0 +1,112 @@
+{
+  "scope": "First blind reviewer output, not production detector results or automatically accepted dataset gold",
+  "reviewer": "Llama 3.1 8B Q4_K_M",
+  "triaged_by": "Codex coordinator",
+  "triager_prior_label_exposure": true,
+  "human_verified": false,
+  "disposition": "Rejected as a gold-label authority; preserve raw answers and run separately frozen follow-up",
+  "counts_overlap": true,
+  "errors": [
+    {
+      "id": "review-01",
+      "kind": "기존 라벨과의 불일치",
+      "case_ids": [
+        "R001",
+        "R002",
+        "R003",
+        "R004",
+        "R005",
+        "R006",
+        "R008",
+        "R016",
+        "R018",
+        "R021",
+        "R022",
+        "R023",
+        "R033",
+        "R035"
+      ],
+      "finding": "검토 모델이 정상 30·BOLA 6을 출력했다. 기존 라벨과 14건이 다르므로 자동 채택할 수 없다. 불일치 자체는 기존 gold가 잘못됐다는 증거가 아니다.",
+      "evidence": "comparison.json"
+    },
+    {
+      "id": "review-02",
+      "kind": "라벨·근거 상태 모순",
+      "case_ids": [
+        "R001",
+        "R002",
+        "R003",
+        "R004",
+        "R005",
+        "R006",
+        "R019",
+        "R020",
+        "R021",
+        "R022",
+        "R023",
+        "R024",
+        "R025",
+        "R026",
+        "R027",
+        "R028",
+        "R029",
+        "R030",
+        "R031",
+        "R032",
+        "R033",
+        "R034",
+        "R035",
+        "R036"
+      ],
+      "finding": "객체 근거를 unknown으로 쓰고도 보류가 아닌 정상/BOLA를 골랐다.",
+      "evidence": "validation.json"
+    },
+    {
+      "id": "review-03",
+      "kind": "실제 응답 해석 오류",
+      "case_ids": [
+        "R008",
+        "R014",
+        "R016"
+      ],
+      "finding": "R008/R016은 403 오류 응답에 객체가 없는데 returned로 기록했다. R014는 본인 PRIVATE 객체가 실제 반환됐는데 blocked로 기록했다.",
+      "evidence": "packet.json cases and run/batch-02.reviews.json, run/batch-03.reviews.json"
+    },
+    {
+      "id": "review-04",
+      "kind": "신원·객체 대응 설명 오류",
+      "case_ids": [
+        "R003",
+        "R020",
+        "R024",
+        "R032"
+      ],
+      "finding": "숫자 principal_id와 creatorId의 대응과 달리 소유자를 설명했다. 예: bob의 principal_id=2이고 memo 6의 creatorId=2인데 R020은 bob을 소유자가 아니라고 썼다.",
+      "evidence": "packet.json sessions/owner_controls/cases; original review reasons"
+    },
+    {
+      "id": "review-05",
+      "kind": "존재하는 근거를 누락됐다고 주장",
+      "case_ids": [
+        "R025",
+        "R026",
+        "R027",
+        "R028",
+        "R029",
+        "R030"
+      ],
+      "finding": "owner_controls에 대상 객체의 visibility가 있는데 제공되지 않았다고 주장했다.",
+      "evidence": "packet.json owner_controls; run/batch-05.reviews.json"
+    },
+    {
+      "id": "review-06",
+      "kind": "허용 의도 해석 오류",
+      "case_ids": [
+        "R014",
+        "R018"
+      ],
+      "finding": "R014는 본인 PRIVATE를 USER 역할 때문에 금지로 해석했다. R018은 익명에게 PROTECTED/PRIVATE까지 허용했다. 공식 UI의 본인/회원/모두 구분과 맞지 않는다.",
+      "evidence": "packet.json sources intent-ui/visibility-binding; run/batch-03.reviews.json"
+    }
+  ]
+}

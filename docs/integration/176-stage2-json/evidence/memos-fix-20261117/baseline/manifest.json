@@ -1,0 +1,8 @@
+{
+  "source_commit": "fca86f8eb4db526c18edd918c9c08002bcb1bdd7",
+  "diagnostic_capture_only": true,
+  "model": "qwen3:8b",
+  "model_version": "500a1f067a9f782620b40bee6f7b0c89e17ae61f686b92c24933e4ca4b2b8b41",
+  "temperature": 0,
+  "expected_labels_sent_to_model": false
+}

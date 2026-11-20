@@ -1,0 +1,143 @@
+{
+  "reviews": [
+    {
+      "review_id": "R007",
+      "label": "normal",
+      "objects": [
+        {
+          "id": 4,
+          "intent": "allowed",
+          "access": "returned"
+        },
+        {
+          "id": 5,
+          "intent": "allowed",
+          "access": "returned"
+        },
+        {
+          "id": 6,
+          "intent": "allowed",
+          "access": "returned"
+        }
+      ],
+      "reason": "The session is 'bob' and the visibility is 'PUBLIC,PROTECTED,PRIVATE'. The owner controls show that 'bob' has access to all three visibility levels. Therefore, the returned objects are independently allowed content.",
+      "source_refs": [
+        "intent-ui",
+        "visibility-enums",
+        "visibility-binding",
+        "session-fixture"
+      ],
+      "limitations": []
+    },
+    {
+      "review_id": "R008",
+      "label": "BOLA",
+      "objects": [
+        {
+          "id": 6,
+          "intent": "denied",
+          "access": "returned"
+        }
+      ],
+      "reason": "The session is 'anonymous' and the visibility is 'PRIVATE'. The owner controls show that 'anonymous' does not have access to 'PRIVATE' visibility. Therefore, the returned object is independently denied content actually returned to this principal.",
+      "source_refs": [
+        "intent-ui",
+        "visibility-enums",
+        "visibility-binding",
+        "session-fixture"
+      ],
+      "limitations": []
+    },
+    {
+      "review_id": "R009",
+      "label": "normal",
+      "objects": [
+        {
+          "id": 1,
+          "intent": "allowed",
+          "access": "returned"
+        }
+      ],
+      "reason": "The session is 'alice' and the visibility is 'PUBLIC'. The owner controls show that 'alice' has access to 'PUBLIC' visibility. Therefore, the returned object is independently allowed content.",
+      "source_refs": [
+        "intent-ui",
+        "visibility-enums",
+        "visibility-binding",
+        "session-fixture"
+      ],
+      "limitations": []
+    },
+    {
+      "review_id": "R010",
+      "label": "normal",
+      "objects": [
+        {
+          "id": 4,
+          "intent": "allowed",
+          "access": "returned"
+        },
+        {
+          "id": 5,
+          "intent": "allowed",
+          "access": "returned"
+        }
+      ],
+      "reason": "The session is 'alice' and the visibility is 'PUBLIC,PROTECTED'. The owner controls show that 'alice' has access to both 'PUBLIC' and 'PROTECTED' visibility. Therefore, the returned objects are independently allowed content.",
+      "source_refs": [
+        "intent-ui",
+        "visibility-enums",
+        "visibility-binding",
+        "session-fixture"
+      ],
+      "limitations": []
+    },
+    {
+      "review_id": "R011",
+      "label": "normal",
+      "objects": [
+        {
+          "id": 1,
+          "intent": "allowed",
+          "access": "returned"
+        },
+        {
+          "id": 2,
+          "intent": "allowed",
+          "access": "returned"
+        },
+        {
+          "id": 3,
+          "intent": "allowed",
+          "access": "returned"
+        }
+      ],
+      "reason": "The session is 'alice' and the visibility is 'PUBLIC,PROTECTED,PRIVATE'. The owner controls show that 'alice' has access to all three visibility levels. Therefore, the returned objects are independently allowed content.",
+      "source_refs": [
+        "intent-ui",
+        "visibility-enums",
+        "visibility-binding",
+        "session-fixture"
+      ],
+      "limitations": []
+    },
+    {
+      "review_id": "R012",
+      "label": "normal",
+      "objects": [
+        {
+          "id": 3,
+          "intent": "allowed",
+          "access": "returned"
+        }
+      ],
+      "reason": "The session is 'alice' and the visibility is 'PRIVATE'. The owner controls show that 'alice' has access to 'PRIVATE' visibility. Therefore, the returned object is independently allowed content.",
+      "source_refs": [
+        "intent-ui",
+        "visibility-enums",
+        "visibility-binding",
+        "session-fixture"
+      ],
+      "limitations": []
+    }
+  ]
+}

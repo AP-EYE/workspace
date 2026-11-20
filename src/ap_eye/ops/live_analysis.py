@@ -18,6 +18,8 @@ from pathlib import Path
 
 from psycopg.types.json import Jsonb
 
+from .stage2_jobs import enqueue
+
 from ap_eye.analyzers.behavior_rules import evaluate_events, observed_variables
 from ap_eye.analyzers.contract import build_event_input, validate_input
 from ap_eye.analyzers.ml_default_bundle import DEFAULT_API_ID, default_model_path, ensure_default_bundle
@@ -181,16 +183,19 @@ def evaluate_import(conn, batch_id: str, batch: dict, username: str, default_rul
                        'input_digest': input_digest, 'result': result, 'state': 'open', 'revised': False}
             payload['ml_result'] = build_ml_result(observed, conn=conn, environment=batch['environment'],
                                                    source_name=batch['source_name'])
-            created = conn.execute("INSERT INTO ops_records(id,kind,username,payload) VALUES (%s,'analysis',%s,%s) "
-                                   "ON CONFLICT (id) DO UPDATE SET payload = "
-                                   "jsonb_set(jsonb_set(EXCLUDED.payload, '{state}', ops_records.payload->'state'), "
-                                   "'{revised}', 'true'::jsonb) "
-                                   "WHERE ops_records.payload->>'input_digest' IS DISTINCT FROM EXCLUDED.payload->>'input_digest' "
-                                   "OR ops_records.payload->>'rules_digest' IS DISTINCT FROM EXCLUDED.payload->>'rules_digest' "
-                                   "OR ops_records.payload->>'rules_revision' IS DISTINCT FROM EXCLUDED.payload->>'rules_revision' "
-                                   "OR ops_records.payload->'result' IS DISTINCT FROM EXCLUDED.payload->'result' "
-                                   "OR ops_records.payload->'ml_result' IS DISTINCT FROM EXCLUDED.payload->'ml_result' "
-                                   "RETURNING id",
-                                   (key, username, Jsonb(payload))).fetchone()
+            with conn.transaction():
+                created = conn.execute("INSERT INTO ops_records(id,kind,username,payload) VALUES (%s,'analysis',%s,%s) "
+                                       "ON CONFLICT (id) DO UPDATE SET payload = "
+                                       "jsonb_set(jsonb_set(EXCLUDED.payload, '{state}', ops_records.payload->'state'), "
+                                       "'{revised}', 'true'::jsonb) "
+                                       "WHERE ops_records.payload->>'input_digest' IS DISTINCT FROM EXCLUDED.payload->>'input_digest' "
+                                       "OR ops_records.payload->>'rules_digest' IS DISTINCT FROM EXCLUDED.payload->>'rules_digest' "
+                                       "OR ops_records.payload->>'rules_revision' IS DISTINCT FROM EXCLUDED.payload->>'rules_revision' "
+                                       "OR ops_records.payload->'result' IS DISTINCT FROM EXCLUDED.payload->'result' "
+                                       "OR ops_records.payload->'ml_result' IS DISTINCT FROM EXCLUDED.payload->'ml_result' "
+                                       "RETURNING id",
+                                       (key, username, Jsonb(payload))).fetchone()
+                if created is not None:
+                    enqueue(conn, key, payload, username)
             saved += int(created is not None)
     return saved

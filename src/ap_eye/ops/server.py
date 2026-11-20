@@ -74,7 +74,7 @@ def inventory_review(apis: list[dict], *, after_days: float, now: datetime | Non
     return rows
 
 
-def create_app(dsn: str, *, test_source: str | None = None) -> FastAPI:
+def create_app(dsn: str, *, test_source: str | None = None, stage2_backend=None) -> FastAPI:
     if test_source is not None and (not isinstance(test_source, str) or not test_source.strip()):
         raise ValueError('A test source must have a non-empty name')
     if test_source is not None and not conninfo_to_dict(dsn).get('dbname', '').endswith('_test'):
@@ -97,6 +97,11 @@ def create_app(dsn: str, *, test_source: str | None = None) -> FastAPI:
             auth.ensure_schema(conn)
         _app.state.artex_runs.recover()
         stopped = threading.Event()
+        from .stage2_jobs import run_worker as run_stage2_worker
+        stage2_worker = threading.Thread(target=run_stage2_worker, args=(dsn, stopped),
+                                        kwargs={'environment': 'test' if test_source else 'observed',
+                                                'backend': stage2_backend}, name='ap-eye-stage2', daemon=True)
+        stage2_worker.start()
         worker = None
         if enabled:
             from .auto_ingest import run_worker
@@ -108,6 +113,7 @@ def create_app(dsn: str, *, test_source: str | None = None) -> FastAPI:
             yield
         finally:
             stopped.set()
+            stage2_worker.join(timeout=10)
             _app.state.artex_runs.close()
             _app.state.clear_query_plans()
             if worker is not None:

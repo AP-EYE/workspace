@@ -1,0 +1,65 @@
+{
+  "id": "stage2:48f049f1b3dce60331d5feab32c6dcbd3e54589434c91f8c3ca5371ccad7549b",
+  "analysis_id": "394f8363df57b185e09a8c024d9b031c5c64f994839c07baa3503c1fd9ca520d",
+  "state": "completed",
+  "first_stage_state": "suspect",
+  "attempt": 1,
+  "reason": null,
+  "result": {
+    "model": "qwen3:8b",
+    "status": "ok",
+    "meaning": "LLM의 읽기 BOLA 판단 결과(정상·보류·BOLA)",
+    "analysis": {
+      "basis": {
+        "access": {
+          "refs": [],
+          "state": "unknown"
+        },
+        "object": {
+          "refs": [],
+          "state": "unknown"
+        },
+        "identity": {
+          "refs": [],
+          "state": "unknown"
+        },
+        "authorization": {
+          "refs": [],
+          "state": "unknown"
+        }
+      },
+      "reason": "근거 데이터가 부족하여 판단이 어려움",
+      "context": {
+        "refs": [],
+        "limitations": [
+          "근거 데이터가 부족하여 판단이 어려움"
+        ],
+        "suggested_checks": [
+          "추가적인 근거 데이터 수집",
+          "신원 및 객체 동일성 확인",
+          "권한 및 접근 권한 검토"
+        ]
+      },
+      "decision": "보류",
+      "evidence": [
+        {
+          "ref": "ev:observation:1",
+          "reason": "근거 데이터가 부족하여 판단이 어려움"
+        }
+      ],
+      "confidence": -1,
+      "schema_version": "ap-eye.stage2-analysis/4"
+    },
+    "created_at": "2026-11-17T07:50:07Z",
+    "error_code": null,
+    "analysis_id": "394f8363df57b185e09a8c024d9b031c5c64f994839c07baa3503c1fd9ca520d",
+    "model_version": "500a1f067a9f782620b40bee6f7b0c89e17ae61f686b92c24933e4ca4b2b8b41",
+    "schema_version": "ap-eye.stage2-result/4",
+    "transfer_policy": "summary"
+  },
+  "model_calls": 1,
+  "elapsed_seconds": 66.11902069998905,
+  "source_signature": "7d8e1aa54d6f62516b35b1ed96d19e0691a8f6908da663ad37084b3e7a6f99e2",
+  "input_digest": "f34e240b3b2829c1330ea47f461ca1c5963fa3eaebab4bb9cb7520c3f18c06d4",
+  "saved_at": "2026-11-17T07:50:07.099349+00:00"
+}

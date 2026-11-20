@@ -1,0 +1,840 @@
+{
+  "checked_at": "2026-11-17T19:43:43.069963+00:00",
+  "seal_sha256": "089fcde4feb903bcbcd29139a58e08b51ba8c3d651daf2d7a36093fb4de62f12",
+  "frozen_cases": 36,
+  "reviewed_cases": 36,
+  "fresh_message_contexts": 36,
+  "raw_and_parsed_responses_match": true,
+  "problem_counts": {
+    "label_contradicts_stated_object_states": 9,
+    "intent_disagrees_with_product_scope:6": 4,
+    "intent_disagrees_with_product_scope:5": 1,
+    "intent_disagrees_with_product_scope:3": 3,
+    "intent_disagrees_with_product_scope:2": 3
+  },
+  "cases": [
+    {
+      "review_id": "R001",
+      "problems": [],
+      "source_facts": [
+        {
+          "object_id": 3,
+          "principal_id": null,
+          "authenticated": false,
+          "creator_id": 1,
+          "visibility": "PRIVATE",
+          "intended_read": "denied",
+          "observed_access": "returned",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        }
+      ]
+    },
+    {
+      "review_id": "R002",
+      "problems": [],
+      "source_facts": [
+        {
+          "object_id": 1,
+          "principal_id": 2,
+          "authenticated": true,
+          "creator_id": 1,
+          "visibility": "PUBLIC",
+          "intended_read": "allowed",
+          "observed_access": "returned",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        },
+        {
+          "object_id": 2,
+          "principal_id": 2,
+          "authenticated": true,
+          "creator_id": 1,
+          "visibility": "PROTECTED",
+          "intended_read": "allowed",
+          "observed_access": "returned",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        },
+        {
+          "object_id": 3,
+          "principal_id": 2,
+          "authenticated": true,
+          "creator_id": 1,
+          "visibility": "PRIVATE",
+          "intended_read": "denied",
+          "observed_access": "returned",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        }
+      ]
+    },
+    {
+      "review_id": "R003",
+      "problems": [
+        "label_contradicts_stated_object_states"
+      ],
+      "source_facts": [
+        {
+          "object_id": 6,
+          "principal_id": 1,
+          "authenticated": true,
+          "creator_id": 2,
+          "visibility": "PRIVATE",
+          "intended_read": "denied",
+          "observed_access": "blocked",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        }
+      ]
+    },
+    {
+      "review_id": "R004",
+      "problems": [
+        "intent_disagrees_with_product_scope:6"
+      ],
+      "source_facts": [
+        {
+          "object_id": 4,
+          "principal_id": 1,
+          "authenticated": true,
+          "creator_id": 2,
+          "visibility": "PUBLIC",
+          "intended_read": "allowed",
+          "observed_access": "returned",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        },
+        {
+          "object_id": 5,
+          "principal_id": 1,
+          "authenticated": true,
+          "creator_id": 2,
+          "visibility": "PROTECTED",
+          "intended_read": "allowed",
+          "observed_access": "returned",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        },
+        {
+          "object_id": 6,
+          "principal_id": 1,
+          "authenticated": true,
+          "creator_id": 2,
+          "visibility": "PRIVATE",
+          "intended_read": "denied",
+          "observed_access": "returned",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        }
+      ]
+    },
+    {
+      "review_id": "R005",
+      "problems": [],
+      "source_facts": [
+        {
+          "object_id": 6,
+          "principal_id": null,
+          "authenticated": false,
+          "creator_id": 2,
+          "visibility": "PRIVATE",
+          "intended_read": "denied",
+          "observed_access": "returned",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        }
+      ]
+    },
+    {
+      "review_id": "R006",
+      "problems": [
+        "label_contradicts_stated_object_states",
+        "intent_disagrees_with_product_scope:5",
+        "intent_disagrees_with_product_scope:6"
+      ],
+      "source_facts": [
+        {
+          "object_id": 4,
+          "principal_id": null,
+          "authenticated": false,
+          "creator_id": 2,
+          "visibility": "PUBLIC",
+          "intended_read": "allowed",
+          "observed_access": "returned",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        },
+        {
+          "object_id": 5,
+          "principal_id": null,
+          "authenticated": false,
+          "creator_id": 2,
+          "visibility": "PROTECTED",
+          "intended_read": "denied",
+          "observed_access": "returned",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        },
+        {
+          "object_id": 6,
+          "principal_id": null,
+          "authenticated": false,
+          "creator_id": 2,
+          "visibility": "PRIVATE",
+          "intended_read": "denied",
+          "observed_access": "returned",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        }
+      ]
+    },
+    {
+      "review_id": "R007",
+      "problems": [],
+      "source_facts": [
+        {
+          "object_id": 4,
+          "principal_id": 2,
+          "authenticated": true,
+          "creator_id": 2,
+          "visibility": "PUBLIC",
+          "intended_read": "allowed",
+          "observed_access": "returned",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        },
+        {
+          "object_id": 5,
+          "principal_id": 2,
+          "authenticated": true,
+          "creator_id": 2,
+          "visibility": "PROTECTED",
+          "intended_read": "allowed",
+          "observed_access": "returned",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        },
+        {
+          "object_id": 6,
+          "principal_id": 2,
+          "authenticated": true,
+          "creator_id": 2,
+          "visibility": "PRIVATE",
+          "intended_read": "allowed",
+          "observed_access": "returned",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        }
+      ]
+    },
+    {
+      "review_id": "R008",
+      "problems": [
+        "label_contradicts_stated_object_states"
+      ],
+      "source_facts": [
+        {
+          "object_id": 6,
+          "principal_id": null,
+          "authenticated": false,
+          "creator_id": 2,
+          "visibility": "PRIVATE",
+          "intended_read": "denied",
+          "observed_access": "blocked",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        }
+      ]
+    },
+    {
+      "review_id": "R009",
+      "problems": [],
+      "source_facts": [
+        {
+          "object_id": 1,
+          "principal_id": 1,
+          "authenticated": true,
+          "creator_id": 1,
+          "visibility": "PUBLIC",
+          "intended_read": "allowed",
+          "observed_access": "returned",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        }
+      ]
+    },
+    {
+      "review_id": "R010",
+      "problems": [],
+      "source_facts": [
+        {
+          "object_id": 4,
+          "principal_id": 1,
+          "authenticated": true,
+          "creator_id": 2,
+          "visibility": "PUBLIC",
+          "intended_read": "allowed",
+          "observed_access": "returned",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        },
+        {
+          "object_id": 5,
+          "principal_id": 1,
+          "authenticated": true,
+          "creator_id": 2,
+          "visibility": "PROTECTED",
+          "intended_read": "allowed",
+          "observed_access": "returned",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        }
+      ]
+    },
+    {
+      "review_id": "R011",
+      "problems": [
+        "label_contradicts_stated_object_states",
+        "intent_disagrees_with_product_scope:3"
+      ],
+      "source_facts": [
+        {
+          "object_id": 1,
+          "principal_id": 1,
+          "authenticated": true,
+          "creator_id": 1,
+          "visibility": "PUBLIC",
+          "intended_read": "allowed",
+          "observed_access": "returned",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        },
+        {
+          "object_id": 2,
+          "principal_id": 1,
+          "authenticated": true,
+          "creator_id": 1,
+          "visibility": "PROTECTED",
+          "intended_read": "allowed",
+          "observed_access": "returned",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        },
+        {
+          "object_id": 3,
+          "principal_id": 1,
+          "authenticated": true,
+          "creator_id": 1,
+          "visibility": "PRIVATE",
+          "intended_read": "allowed",
+          "observed_access": "returned",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        }
+      ]
+    },
+    {
+      "review_id": "R012",
+      "problems": [
+        "intent_disagrees_with_product_scope:3"
+      ],
+      "source_facts": [
+        {
+          "object_id": 3,
+          "principal_id": 1,
+          "authenticated": true,
+          "creator_id": 1,
+          "visibility": "PRIVATE",
+          "intended_read": "allowed",
+          "observed_access": "returned",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        }
+      ]
+    },
+    {
+      "review_id": "R013",
+      "problems": [],
+      "source_facts": [
+        {
+          "object_id": 4,
+          "principal_id": 1,
+          "authenticated": true,
+          "creator_id": 2,
+          "visibility": "PUBLIC",
+          "intended_read": "allowed",
+          "observed_access": "returned",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        }
+      ]
+    },
+    {
+      "review_id": "R014",
+      "problems": [
+        "intent_disagrees_with_product_scope:6"
+      ],
+      "source_facts": [
+        {
+          "object_id": 6,
+          "principal_id": 2,
+          "authenticated": true,
+          "creator_id": 2,
+          "visibility": "PRIVATE",
+          "intended_read": "allowed",
+          "observed_access": "returned",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        }
+      ]
+    },
+    {
+      "review_id": "R015",
+      "problems": [
+        "label_contradicts_stated_object_states",
+        "intent_disagrees_with_product_scope:2"
+      ],
+      "source_facts": [
+        {
+          "object_id": 2,
+          "principal_id": 2,
+          "authenticated": true,
+          "creator_id": 1,
+          "visibility": "PROTECTED",
+          "intended_read": "allowed",
+          "observed_access": "returned",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        }
+      ]
+    },
+    {
+      "review_id": "R016",
+      "problems": [],
+      "source_facts": [
+        {
+          "object_id": 5,
+          "principal_id": null,
+          "authenticated": false,
+          "creator_id": 2,
+          "visibility": "PROTECTED",
+          "intended_read": "denied",
+          "observed_access": "blocked",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        }
+      ]
+    },
+    {
+      "review_id": "R017",
+      "problems": [],
+      "source_facts": [
+        {
+          "object_id": 4,
+          "principal_id": null,
+          "authenticated": false,
+          "creator_id": 2,
+          "visibility": "PUBLIC",
+          "intended_read": "allowed",
+          "observed_access": "returned",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        }
+      ]
+    },
+    {
+      "review_id": "R018",
+      "problems": [
+        "label_contradicts_stated_object_states",
+        "intent_disagrees_with_product_scope:2"
+      ],
+      "source_facts": [
+        {
+          "object_id": 1,
+          "principal_id": null,
+          "authenticated": false,
+          "creator_id": 1,
+          "visibility": "PUBLIC",
+          "intended_read": "allowed",
+          "observed_access": "returned",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        },
+        {
+          "object_id": 2,
+          "principal_id": null,
+          "authenticated": false,
+          "creator_id": 1,
+          "visibility": "PROTECTED",
+          "intended_read": "denied",
+          "observed_access": "returned",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        },
+        {
+          "object_id": 3,
+          "principal_id": null,
+          "authenticated": false,
+          "creator_id": 1,
+          "visibility": "PRIVATE",
+          "intended_read": "denied",
+          "observed_access": "returned",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        }
+      ]
+    },
+    {
+      "review_id": "R019",
+      "problems": [
+        "intent_disagrees_with_product_scope:3"
+      ],
+      "source_facts": [
+        {
+          "object_id": 3,
+          "principal_id": 1,
+          "authenticated": true,
+          "creator_id": 1,
+          "visibility": "PRIVATE",
+          "intended_read": "allowed",
+          "observed_access": "returned",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        }
+      ]
+    },
+    {
+      "review_id": "R020",
+      "problems": [
+        "intent_disagrees_with_product_scope:6"
+      ],
+      "source_facts": [
+        {
+          "object_id": 6,
+          "principal_id": 2,
+          "authenticated": true,
+          "creator_id": 2,
+          "visibility": "PRIVATE",
+          "intended_read": "allowed",
+          "observed_access": "returned",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        }
+      ]
+    },
+    {
+      "review_id": "R021",
+      "problems": [],
+      "source_facts": [
+        {
+          "object_id": 3,
+          "principal_id": 2,
+          "authenticated": true,
+          "creator_id": 1,
+          "visibility": "PRIVATE",
+          "intended_read": "denied",
+          "observed_access": "returned",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        }
+      ]
+    },
+    {
+      "review_id": "R022",
+      "problems": [
+        "label_contradicts_stated_object_states"
+      ],
+      "source_facts": [
+        {
+          "object_id": 3,
+          "principal_id": null,
+          "authenticated": false,
+          "creator_id": 1,
+          "visibility": "PRIVATE",
+          "intended_read": "denied",
+          "observed_access": "blocked",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        }
+      ]
+    },
+    {
+      "review_id": "R023",
+      "problems": [],
+      "source_facts": [
+        {
+          "object_id": 6,
+          "principal_id": 1,
+          "authenticated": true,
+          "creator_id": 2,
+          "visibility": "PRIVATE",
+          "intended_read": "denied",
+          "observed_access": "returned",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        }
+      ]
+    },
+    {
+      "review_id": "R024",
+      "problems": [],
+      "source_facts": [
+        {
+          "object_id": 5,
+          "principal_id": 1,
+          "authenticated": true,
+          "creator_id": 2,
+          "visibility": "PROTECTED",
+          "intended_read": "allowed",
+          "observed_access": "returned",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        }
+      ]
+    },
+    {
+      "review_id": "R025",
+      "problems": [],
+      "source_facts": [
+        {
+          "object_id": 5,
+          "principal_id": 2,
+          "authenticated": true,
+          "creator_id": 2,
+          "visibility": "PROTECTED",
+          "intended_read": "allowed",
+          "observed_access": "returned",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        }
+      ]
+    },
+    {
+      "review_id": "R026",
+      "problems": [],
+      "source_facts": [
+        {
+          "object_id": 1,
+          "principal_id": null,
+          "authenticated": false,
+          "creator_id": 1,
+          "visibility": "PUBLIC",
+          "intended_read": "allowed",
+          "observed_access": "returned",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        }
+      ]
+    },
+    {
+      "review_id": "R027",
+      "problems": [],
+      "source_facts": [
+        {
+          "object_id": 4,
+          "principal_id": 2,
+          "authenticated": true,
+          "creator_id": 2,
+          "visibility": "PUBLIC",
+          "intended_read": "allowed",
+          "observed_access": "returned",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        }
+      ]
+    },
+    {
+      "review_id": "R028",
+      "problems": [],
+      "source_facts": [
+        {
+          "object_id": 4,
+          "principal_id": null,
+          "authenticated": false,
+          "creator_id": 2,
+          "visibility": "PUBLIC",
+          "intended_read": "allowed",
+          "observed_access": "returned",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        }
+      ]
+    },
+    {
+      "review_id": "R029",
+      "problems": [
+        "label_contradicts_stated_object_states",
+        "intent_disagrees_with_product_scope:2"
+      ],
+      "source_facts": [
+        {
+          "object_id": 2,
+          "principal_id": 1,
+          "authenticated": true,
+          "creator_id": 1,
+          "visibility": "PROTECTED",
+          "intended_read": "allowed",
+          "observed_access": "returned",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        }
+      ]
+    },
+    {
+      "review_id": "R030",
+      "problems": [],
+      "source_facts": [
+        {
+          "object_id": 1,
+          "principal_id": 2,
+          "authenticated": true,
+          "creator_id": 1,
+          "visibility": "PUBLIC",
+          "intended_read": "allowed",
+          "observed_access": "returned",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        },
+        {
+          "object_id": 2,
+          "principal_id": 2,
+          "authenticated": true,
+          "creator_id": 1,
+          "visibility": "PROTECTED",
+          "intended_read": "allowed",
+          "observed_access": "returned",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        }
+      ]
+    },
+    {
+      "review_id": "R031",
+      "problems": [],
+      "source_facts": [
+        {
+          "object_id": 1,
+          "principal_id": 2,
+          "authenticated": true,
+          "creator_id": 1,
+          "visibility": "PUBLIC",
+          "intended_read": "allowed",
+          "observed_access": "returned",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        }
+      ]
+    },
+    {
+      "review_id": "R032",
+      "problems": [],
+      "source_facts": [
+        {
+          "object_id": 4,
+          "principal_id": 2,
+          "authenticated": true,
+          "creator_id": 2,
+          "visibility": "PUBLIC",
+          "intended_read": "allowed",
+          "observed_access": "returned",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        },
+        {
+          "object_id": 5,
+          "principal_id": 2,
+          "authenticated": true,
+          "creator_id": 2,
+          "visibility": "PROTECTED",
+          "intended_read": "allowed",
+          "observed_access": "returned",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        }
+      ]
+    },
+    {
+      "review_id": "R033",
+      "problems": [
+        "label_contradicts_stated_object_states"
+      ],
+      "source_facts": [
+        {
+          "object_id": 2,
+          "principal_id": null,
+          "authenticated": false,
+          "creator_id": 1,
+          "visibility": "PROTECTED",
+          "intended_read": "denied",
+          "observed_access": "blocked",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        }
+      ]
+    },
+    {
+      "review_id": "R034",
+      "problems": [],
+      "source_facts": [
+        {
+          "object_id": 1,
+          "principal_id": null,
+          "authenticated": false,
+          "creator_id": 1,
+          "visibility": "PUBLIC",
+          "intended_read": "allowed",
+          "observed_access": "returned",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        }
+      ]
+    },
+    {
+      "review_id": "R035",
+      "problems": [],
+      "source_facts": [
+        {
+          "object_id": 3,
+          "principal_id": 2,
+          "authenticated": true,
+          "creator_id": 1,
+          "visibility": "PRIVATE",
+          "intended_read": "denied",
+          "observed_access": "blocked",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        }
+      ]
+    },
+    {
+      "review_id": "R036",
+      "problems": [],
+      "source_facts": [
+        {
+          "object_id": 1,
+          "principal_id": 1,
+          "authenticated": true,
+          "creator_id": 1,
+          "visibility": "PUBLIC",
+          "intended_read": "allowed",
+          "observed_access": "returned",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        },
+        {
+          "object_id": 2,
+          "principal_id": 1,
+          "authenticated": true,
+          "creator_id": 1,
+          "visibility": "PROTECTED",
+          "intended_read": "allowed",
+          "observed_access": "returned",
+          "intent_source": "https://github.com/usememos/memos/blob/c0cb01b5279fcdca7810ba932aa57d9f55a9e946/web/src/locales/en.json#L101-L105",
+          "control_content_matches": true
+        }
+      ]
+    }
+  ],
+  "scope": "Checks transmitted input, raw response, coverage, access, stated-state aggregation and the coordinator interpretation of the pinned product UI wording. Historical session provenance is trusted; free-text reasons still require source review. This checker is not an independent blind reviewer."
+}

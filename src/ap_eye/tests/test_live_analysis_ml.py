@@ -192,6 +192,7 @@ class EvaluateImportPayloadTest(unittest.TestCase):
         conn = Connection()
         with tempfile.TemporaryDirectory() as tmp, \
                 patch.object(ml_models, "read_active_snapshot", return_value=None) as snapshot, \
+                patch.object(live_analysis, "enqueue"), \
                 patch.dict("os.environ", {"AP_EYE_ML_DEFAULT_MODEL_PATH": str(Path(tmp) / "m.joblib")}):
             live_analysis.evaluate_import(conn, "b", batch, "tester", fixed_rules(), None)
         self.assertEqual(snapshot.call_args.args[1], {"environment": "test", "source_name": "fixture"})
