@@ -12,13 +12,22 @@ from statistics import mean, median
 from ap_eye.analyzers.security_features import filter_event
 from ap_eye.inventory.traffic import normalize_path
 
-VERSION = "screening-features/2"  # /2: #174 names, 2xx-only response size, object sum, other errors
+VERSION = "screening-features/3"  # /3: #189 sequential object access (step between object numbers)
+# /2: #174 names, 2xx-only response size, object sum, other errors
 # Keys are always present; a value that cannot be computed is -1 (never null). All features are >= 0.
 MISSING = -1
+# Sequential object access (#189). The step to the previous object number is kept, never the number.
+# Steps beyond +-STEP_LIMIT are stored as +-(STEP_LIMIT + 1) ("far"), so a known number cannot be
+# walked back to distant ones. SEQUENTIAL_STEP to a number not seen before counts as enumeration;
+# moving back and forth between two adjacent own objects (105 <-> 106) does not.
+STEP_LIMIT = 10
+SEQUENTIAL_STEP = 1
+NUMERIC_ID = re.compile(r"\d{1,18}")
 FEATURES = {
     "request_count": "requests/window",
     "requests_per_second": "requests/second",
     "distinct_object_count": "objects/window",
+    "sequential_object_ratio": "fraction (object number +-1 from the previous request, not seen before)",
     "median_gap_seconds": "seconds",
     "min_gap_seconds": "seconds",
     "auth_failure_ratio": "fraction (401 or 403)",
@@ -84,7 +93,7 @@ def collector_events(events: list[dict], *, pseudonym_key: bytes, templates=()) 
     def pseudonym(value):
         return hmac.new(pseudonym_key, str(value).encode(), hashlib.sha256).hexdigest()
 
-    safe = []
+    safe, raw_ids = [], []
     for event in events:
         filtered = filter_event(event)
         stamp(event["time"])
@@ -94,6 +103,7 @@ def collector_events(events: list[dict], *, pseudonym_key: bytes, templates=()) 
         segments, actual = path.split("/"), event["path"].split("/")
         variables = [i for i, segment in enumerate(segments) if re.fullmatch(r"\{[^{}]+\}", segment)]
         object_id = actual[variables[0]] if len(variables) == 1 and len(segments) == len(actual) else None
+        raw_ids.append(object_id)
         safe.append({"timestamp": event["time"], "api_id": f"{event['method']} {path}",
                      "actor": pseudonym(event["actor"]) if event.get("actor") else None,
                      "record_id": pseudonym(object_id) if object_id is not None else None,
@@ -101,7 +111,35 @@ def collector_events(events: list[dict], *, pseudonym_key: bytes, templates=()) 
                      "response_object_count": response_object_count(event),
                      **{key: filtered["features"][key] for key in
                         ("response_body_bytes", "request_body_bytes", "duration_ms")}})
+    _record_steps(safe, raw_ids)
     return safe
+
+
+def _record_steps(safe: list[dict], raw_ids: list) -> None:
+    """Add record_step and record_revisit, per actor and API in time order (#189).
+
+    record_step is the object number minus the previous one, where the previous request is the
+    latest earlier one in the same actor/API that had an object ID. It is None for the first such
+    request in this batch, a non-numeric ID on either side, or anonymous requests (no stable user
+    to follow). record_revisit says whether this actor already asked for the object in this batch.
+    Raw numbers and the seen-set stay in memory inside this function.
+    """
+    chains: dict = {}
+    seen: dict = {}
+    order = sorted(range(len(safe)), key=lambda i: (stamp(safe[i]["timestamp"]), i))
+    for i in order:
+        safe[i]["record_step"] = safe[i]["record_revisit"] = None
+        current = raw_ids[i]
+        if current is None or not safe[i]["actor"]:
+            continue
+        key = (safe[i]["actor"], safe[i]["api_id"])
+        previous, chains[key] = chains.get(key), current
+        visited = seen.setdefault(key, set())
+        safe[i]["record_revisit"] = current in visited
+        visited.add(current)
+        if previous is not None and NUMERIC_ID.fullmatch(previous) and NUMERIC_ID.fullmatch(current):
+            step = int(current) - int(previous)
+            safe[i]["record_step"] = max(-STEP_LIMIT - 1, min(STEP_LIMIT + 1, step))
 
 
 def window(events: list[dict], *, api_id: str, actor: str, start: str, seconds: int,
@@ -140,6 +178,15 @@ def window(events: list[dict], *, api_id: str, actor: str, start: str, seconds: 
     reasons = {name: "needs_two_requests" if name in ("median_gap_seconds", "min_gap_seconds") else
                "incomplete_object_ids" if name == "distinct_object_count" and count else "empty_window"
                for name, value in values.items() if value is None}
+    # Sequential object access (#189): share of known steps that move to the next or previous number
+    # not asked for before. Unlike sizes, unknown steps are skipped instead of failing the window:
+    # the first request of every batch has no step, and a ratio over known steps has no fixed bias.
+    known = [(event["record_step"], event.get("record_revisit")) for _, event in rows
+             if type(event.get("record_step")) is int]
+    values["sequential_object_ratio"] = (sum(abs(step) == SEQUENTIAL_STEP and revisit is False
+                                             for step, revisit in known) / len(known) if known else None)
+    if not known:
+        reasons["sequential_object_ratio"] = "empty_window" if not count else "no_numeric_object_steps"
     for source, target in (("request_body_bytes", "request_bytes_mean"), ("duration_ms", "duration_ms_mean")):
         observed = [event.get(source) for _, event in rows]
         maximum = 86_400_000 if source == "duration_ms" else 1_000_000_000

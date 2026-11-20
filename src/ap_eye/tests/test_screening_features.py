@@ -313,5 +313,72 @@ class Draft174FeatureTests(SharedFixture, unittest.TestCase):
         self.assertEqual(values["response_object_sum"], 2)
 
 
+class SequentialObjectTests(unittest.TestCase):
+    """#189: step between object numbers (clipped), never the numbers themselves."""
+
+    def events(self, ids, *, actor="hmac:alice", path="/api/memos/{}", start=0):
+        records = [to_event({"time": f"2026-11-20T00:00:{start + i:02d}Z", "method": "GET",
+                             "path": path.format(value), "status": 200,
+                             "request": {"headers": {"authorization": actor} if actor else {}}})
+                   for i, value in enumerate(ids)]
+        return records
+
+    def ratio(self, ids, **kwargs):
+        rows = collector_events(self.events(ids, **kwargs), pseudonym_key=b"test-key-1234567890")
+        result = window(rows, api_id=rows[0]["api_id"], actor=rows[0]["actor"], start="2026-11-20T00:00:00Z",
+                        seconds=60, coverage_start="2026-11-20T00:00:00Z", coverage_end="2026-11-20T00:01:00Z")
+        return rows, result
+
+    def test_enumeration_is_sequential(self):
+        rows, result = self.ratio([734101, 734102, 734103, 734104, 734105])
+        self.assertEqual([row["record_step"] for row in rows], [None, 1, 1, 1, 1])
+        self.assertEqual(result["values"]["sequential_object_ratio"], 1.0)
+        self.assertNotIn("7341", json.dumps([{k: v for k, v in row.items() if k != "record_id"} for row in rows]))
+
+    def test_descending_enumeration_counts(self):
+        _, result = self.ratio([50, 49, 48, 47])
+        self.assertEqual(result["values"]["sequential_object_ratio"], 1.0)
+
+    def test_scattered_reads_are_not_sequential(self):
+        rows, result = self.ratio([2, 40, 7, 7, 300])
+        self.assertEqual([row["record_step"] for row in rows], [None, 11, -11, 0, 11])  # clipped to +-11
+        self.assertEqual(result["values"]["sequential_object_ratio"], 0)
+
+    def test_back_and_forth_between_own_adjacent_objects_is_not_enumeration(self):
+        rows, result = self.ratio([105, 106, 105, 106, 105])
+        self.assertEqual([row["record_revisit"] for row in rows], [False, False, True, True, True])
+        self.assertEqual(result["values"]["sequential_object_ratio"], 1 / 4)  # only 105 -> 106 is new
+
+    def test_non_numeric_or_single_ids_have_no_steps(self):
+        uuids = ["3f2a9c1e-5b7d-4c1a-9e2f-1a2b3c4d5e6f", "3f2a9c1e-5b7d-4c1a-9e2f-1a2b3c4d5e70"]
+        for ids in (uuids, [7]):
+            rows, result = self.ratio(ids)
+            self.assertTrue(all(row["record_id"] for row in rows))  # recognised as object IDs
+            self.assertEqual(result["values"]["sequential_object_ratio"], -1)
+            self.assertEqual(result["missing"]["sequential_object_ratio"], "no_numeric_object_steps")
+
+    def test_steps_follow_time_per_actor_and_api(self):
+        """Input order, other users and other APIs do not form a chain; anonymous requests have no step."""
+        mine = self.events([10, 11], start=0) + self.events([12], start=5)
+        other_user = self.events([13], actor="hmac:bob", start=6)
+        other_api = self.events([14], path="/api/notes/{}", start=7)
+        anonymous = self.events([15], actor=None, start=8)
+        rows = collector_events(list(reversed(mine)) + other_user + other_api + anonymous,
+                                pseudonym_key=b"test-key-1234567890")
+        self.assertEqual([row["record_step"] for row in rows], [1, 1, None, None, None, None])
+
+    def test_repository_gateway_sample(self):
+        """#174 sample log: one actor read objects 2, 3, 4, 9 (docs section 5)."""
+        lines = (Path(__file__).parent / "data" / "gateway_access.jsonl").read_text(encoding="utf-8").splitlines()
+        events = collector_events([to_event(json.loads(line)) for line in lines], pseudonym_key=b"test-key-1234567890")
+        target = next(e for e in events if e["api_id"] == "GET /api/records/{id}" and e["status"] == 403)
+        result = window(events, api_id=target["api_id"], actor=target["actor"], start="2026-10-30T06:00:00+00:00",
+                        seconds=300, coverage_start="2026-10-30T06:00:00+00:00",
+                        coverage_end="2026-10-30T06:05:00+00:00")
+        steps = [e["record_step"] for e in events if e["actor"] == target["actor"] and e["api_id"] == target["api_id"]]
+        self.assertEqual(steps, [None, 1, 1, 5])  # 2 -> 3 -> 4 -> 9
+        self.assertEqual(result["values"]["sequential_object_ratio"], 2 / 3)
+
+
 if __name__ == "__main__":
     unittest.main()
