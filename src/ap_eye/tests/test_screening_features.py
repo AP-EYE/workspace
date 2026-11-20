@@ -2,7 +2,7 @@
 import copy
 import json
 import unittest
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from ap_eye.collector.gateway import to_event
@@ -383,6 +383,51 @@ class SequentialObjectTests(unittest.TestCase):
         result = window(rows, api_id=rows[0]["api_id"], actor=rows[0]["actor"], start="2026-11-20T00:00:00Z",
                         seconds=60, coverage_start="2026-11-20T00:00:00Z", coverage_end="2026-11-20T00:01:00Z")
         return rows, result
+
+    def at(self, pairs, actor="hmac:alice"):
+        """Events from (seconds after 00:00, object number) pairs, for tests that need real time gaps."""
+        base = datetime(2026, 11, 20, tzinfo=timezone.utc)
+        return [to_event({"time": (base + timedelta(seconds=t)).isoformat(), "method": "GET",
+                          "path": f"/api/memos/{n}", "status": 200,
+                          "request": {"headers": {"authorization": actor}}}) for t, n in pairs]
+
+    def test_revisit_in_the_middle_keeps_the_stride(self):
+        """#191 review (h34hg0 F1): revisiting 4 must not reset the stride of 2, so 8 still counts."""
+        rows, _ = self.ratio([2, 4, 6, 4, 8])
+        self.assertEqual([row["record_sequential"] for row in rows], [-1, 0, 1, 0, 1])
+
+    def test_too_few_steps_is_missing_not_one(self):
+        """#191 review (J4EH00N): a normal user opening memo 5 then 6 must not read as 1.0."""
+        _, result = self.ratio([5, 6])
+        self.assertEqual(result["values"]["sequential_object_ratio"], -1)
+        self.assertEqual(result["missing"]["sequential_object_ratio"], "too_few_object_steps")
+        self.assertEqual(result["values"]["sequential_object_steps"], 1)  # denominator is always reported
+
+    def test_denominator_is_reported_and_never_missing(self):
+        """#191 review (h34hg0): how many flags the ratio used, 0 when there were none."""
+        _, result = self.ratio([734101, 734102, 734103, 734104, 734105])
+        self.assertEqual(result["values"]["sequential_object_steps"], 4)
+        _, uuid_only = self.ratio(["3f2a9c1e-5b7d-4c1a-9e2f-1a2b3c4d5e6f"])
+        self.assertEqual(uuid_only["values"]["sequential_object_steps"], 0)
+        self.assertNotIn("sequential_object_steps", uuid_only["missing"])
+
+    def test_numbers_older_than_the_lookback_are_forgotten(self):
+        rows = collector_events(self.at([(0, 100), (400, 101)]), pseudonym_key=b"test-key-1234567890")
+        self.assertEqual([row["record_sequential"] for row in rows], [-1, -1])  # 100 was 400 s ago
+
+    def test_same_flags_however_the_log_is_split_into_batches(self):
+        """#191 review (J4EH00N): the value must not depend on where a batch was cut, given a warm-up."""
+        log = self.at([(0, 10), (100, 11), (250, 30), (420, 12), (500, 13), (560, 31), (700, 14), (760, 15)])
+        whole = collector_events(log, pseudonym_key=b"test-key-1234567890")
+        # A second batch that starts LOOKBACK_SECONDS (300 s) before the window being evaluated.
+        later = collector_events(log[2:], pseudonym_key=b"test-key-1234567890")
+        start, end = "2026-11-20T00:09:00+00:00", "2026-11-20T00:14:00+00:00"  # window [540 s, 840 s)
+        values = [window(rows, api_id=rows[0]["api_id"], actor=rows[0]["actor"], start=start, seconds=300,
+                         coverage_start="2026-11-20T00:00:00+00:00", coverage_end=end)["values"]
+                  for rows in (whole, later)]
+        self.assertEqual(values[0]["sequential_object_ratio"], values[1]["sequential_object_ratio"])
+        self.assertEqual(values[0]["sequential_object_steps"], values[1]["sequential_object_steps"])
+        self.assertEqual((values[0]["sequential_object_ratio"], values[0]["sequential_object_steps"]), (2 / 3, 3))
 
     def test_enumeration_is_sequential(self):
         rows, result = self.ratio([734101, 734102, 734103, 734104, 734105])
