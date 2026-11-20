@@ -30,7 +30,8 @@ from .operations import mount
 WEB = Path(__file__).resolve().parent / "web"
 LOGO = Path(__file__).resolve().parent.parent / "dashboard" / "web" / "logo.png"
 COOKIE = "ap_eye_session"
-PAGES = ("/", "/inventory", "/traffic", "/scan", "/analyzers", "/analyzers/backups", "/audit")
+PAGES = ("/", "/inventory", "/traffic", "/scan", "/analyzers", "/analyzers/backups", "/analyzers/ml-models", "/audit")
+ML_UPLOAD_GATE = 9_000_000  # base64 of MAX_UPLOAD_BYTES (6 MB) is 8 MB; only the ML upload route may exceed 3 MB
 ASSETS = {"/app.css": WEB / "app.css", "/app.js": WEB / "app.js", "/login.js": WEB / "login.js", "/logo.png": LOGO}
 ASSETS["/operations.js"] = WEB / "operations.js"
 ASSETS['/environment.js'] = WEB / 'environment.js'
@@ -159,11 +160,13 @@ def create_app(dsn: str, *, test_source: str | None = None, stage2_backend=None)
     async def secure_headers(request: Request, call_next):
         if request.method == "POST":
             total = 0
+            # The ML model upload carries a base64 skops archive (up to MAX_UPLOAD_BYTES raw, ~4/3 larger encoded).
+            limit = ML_UPLOAD_GATE if request.url.path == "/api/analyzers/ml-models" else 3_000_000
             chunks = []
             async for chunk in request.stream():
                 total += len(chunk)
-                if total > 3_000_000:
-                    return JSONResponse({"error": "요청은 3MB 이하여야 합니다"}, status_code=413)
+                if total > limit:
+                    return JSONResponse({"error": f"요청은 {limit // 1_000_000}MB 이하여야 합니다"}, status_code=413)
                 chunks.append(chunk)
             # BaseHTTPMiddleware replays the cached body to FastAPI after this bounded read.
             request._body = b"".join(chunks)

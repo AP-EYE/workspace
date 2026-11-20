@@ -1,17 +1,21 @@
 """Import-triggered event rule evaluations for the operations dashboard (#97).
 
-Only sanitized collector events enter this module. Baselines are explicitly chosen by
-an operator, and a saved rule snapshot is used for each evaluation. This is not a
-background scheduler or a BOLA authorization verdict.
+Only sanitized collector events enter this module. Rule baselines are explicitly chosen by
+an operator, and a saved rule snapshot is used for each evaluation. Each saved record also
+carries an additive ``ml_result`` from a shared synthetic placeholder IForest bundle (pipeline
+wiring only, not measured normal traffic, not an operator-chosen baseline); it never changes
+``result``. This is not a background scheduler or a BOLA authorization verdict.
 """
 from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import os
 import secrets
 from collections import Counter
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 from psycopg.types.json import Jsonb
 
@@ -19,6 +23,8 @@ from .stage2_jobs import enqueue
 
 from ap_eye.analyzers.behavior_rules import evaluate_events, observed_variables
 from ap_eye.analyzers.contract import build_event_input, validate_input
+from ap_eye.analyzers.ml_default_bundle import DEFAULT_API_ID, default_model_path, ensure_default_bundle
+from ap_eye.analyzers.ml_window_adapter import window_to_vector
 from ap_eye.analyzers.rule_config import rule_info, validate_rules
 from ap_eye.screening.analyzers import GuardedSemIf
 from ap_eye.screening.features import Reference, window as feature_window
@@ -74,6 +80,10 @@ def semif_result(scoped: list[dict], *, api_id: str, actor: str, start: str, sec
     alert = {'suspect': True, 'normal': False}.get(stage['decision'])
     return {**stage, 'alert': alert, 'reason': stage.get('error')}, used
 
+from . import ml_models
+
+logger = logging.getLogger(__name__)
+
 
 def _utc(value: str) -> datetime:
     moment = datetime.fromisoformat(value.replace('Z', '+00:00'))
@@ -89,6 +99,75 @@ def _stamp(moment: datetime) -> str:
 def _digest(value: object) -> str:
     return hashlib.sha256(json.dumps(value, sort_keys=True, ensure_ascii=False,
                                      separators=(',', ':'), allow_nan=False).encode('utf-8')).hexdigest()
+
+
+def _named_model(conn, environment: str, source_name: str | None) -> dict | None:
+    """The scoped active uploaded model, or None when no pointer exists / it points at the default.
+
+    One read per call, no cache. The lookup runs in a savepoint so a failed query cannot leave the caller's
+    (rule-result) transaction aborted. A pointer whose model is gone raises: never a silent fallback.
+    """
+    context = {"environment": environment, "source_name": source_name}
+    with conn.transaction():
+        snapshot = ml_models.read_active_snapshot(conn, context)
+    if snapshot is None or snapshot["model_id"] is None:
+        return None
+    if snapshot["model"] is None:
+        raise RuntimeError(f"active ML model {snapshot['model_id']} no longer exists")
+    return {"id": snapshot["model_id"], "payload": snapshot["model"]}
+
+
+def _with_provenance(result: dict, named: dict) -> dict:
+    provenance = {"model_id": named["id"], "model_name": named["payload"].get("name"),
+                  "model_source": "uploaded", "bundle_sha256": named["payload"].get("bundle_sha256")}
+    if isinstance(result.get("detail"), dict):
+        return {**result, "detail": {**result["detail"], **provenance}}
+    return {**result, **provenance}
+
+
+def build_ml_result(window: dict, model_path: Path | None = None, *, conn=None,
+                    environment: str = "observed", source_name: str | None = None) -> dict:
+    """Score one aggregated window with the admin-selected uploaded model or the shared placeholder bundle.
+
+    Priority: explicit ``model_path`` > the active uploaded model of this scope (when ``conn`` is given) >
+    the shared placeholder IForest bundle (default_model_path/ensure_default_bundle, exactly as before any
+    model was ever activated). Never raises: any failure becomes ``{"status": "error", ...}`` so the
+    rule-engine save is unaffected.
+
+    PLACEHOLDER API ID: the shared bundle is trained with ``api_id=DEFAULT_API_ID`` and the
+    analyzer rejects a different api_id, so the vector's api_id is replaced by DEFAULT_API_ID
+    before scoring and the returned contract result keeps that id (not the real API's), making
+    it visible that a shared placeholder model scored it. The same substitution applies to an uploaded
+    model only when it was trained with DEFAULT_API_ID; a model trained for a real API id keeps the
+    window's own api_id (so other APIs' windows are ``unavailable``). A window with a missing metric
+    yields ``{"status": "insufficient_data"}`` before any file or DB access.
+    """
+    named = None
+    try:
+        vector = window_to_vector(window)
+        if vector is None:
+            return {"status": "insufficient_data"}
+        from ap_eye.analyzers import run_analyzer
+        from ap_eye.analyzers.ml_screening import create_ml_analyzer  # lazy: needs pyod/skops
+
+        if model_path is None and conn is not None:
+            named = _named_model(conn, environment, source_name)
+        if named is not None:
+            payload = named["payload"]
+            data = ml_models.stored_bundle_bytes(payload)
+            scored = {**vector, "api_id": DEFAULT_API_ID} if payload.get("api_id") == DEFAULT_API_ID else vector
+            analyzer = create_ml_analyzer(detector_name=payload["detector_name"], model_bytes=data)
+            return _with_provenance(run_analyzer(analyzer, scored), named)
+        path = model_path if model_path is not None else default_model_path()
+        ensure_default_bundle(path, detector_name="iforest")
+        scored = {**vector, "api_id": DEFAULT_API_ID}
+        analyzer = create_ml_analyzer(detector_name="iforest", model_path=path)
+        return run_analyzer(analyzer, scored)
+    except Exception as exc:
+        logger.exception("ML screening failed; recording status=error")
+        message = exc.message if isinstance(exc, ml_models.MlModelError) else f"{type(exc).__name__}: {exc}"
+        failure = {"status": "error", "error": message}
+        return _with_provenance(failure, named) if named is not None else failure
 
 
 def retained_input_start(first_time: str, events: list[dict], previous: dict | None) -> str:
@@ -138,13 +217,14 @@ def evaluate_import(conn, batch_id: str, batch: dict, username: str, default_rul
             scope = {'environment': batch['environment'], 'source_id': batch['source_id'],
                      'api_id': api_id, 'actor': actor, 'start': start, 'seconds': seconds}
             key = _digest(scope)
+            # The rule window also feeds the additive ml_result, whichever first stage is selected.
+            observed, decision, used = evaluate_events(scoped, api_id=api_id, actor=actor,
+                start=start, seconds=seconds, config=rules, min_valid_start=batch.get('min_valid_start'))
             if selector == 'semif':
                 coverage = batch.get('min_valid_start') or min(event['timestamp'] for event in scoped)
                 result, used = semif_result(scoped, api_id=api_id, actor=actor, start=start, seconds=seconds,
                                             coverage_start=coverage, coverage_end=_stamp(now), case_id=key)
             else:
-                observed, decision, used = evaluate_events(scoped, api_id=api_id, actor=actor,
-                    start=start, seconds=seconds, config=rules, min_valid_start=batch.get('min_valid_start'))
                 result = {**decision,
                           'observed': {'requests': observed['requests'], 'distinct_ids': observed['distinct_ids']}}
                 result['observed_variables'] = observed_variables(observed, rules)
@@ -161,6 +241,8 @@ def evaluate_import(conn, batch_id: str, batch: dict, username: str, default_rul
                        'rules_digest': _digest(rules), 'rule_info': rule_info(rules),
                        'rules_revision': active_revision, 'first_stage_selector': selector,
                        'input_digest': input_digest, 'result': result, 'state': 'open', 'revised': False}
+            payload['ml_result'] = build_ml_result(observed, conn=conn, environment=batch['environment'],
+                                                   source_name=batch['source_name'])
             with conn.transaction():
                 created = conn.execute("INSERT INTO ops_records(id,kind,username,payload) VALUES (%s,'analysis',%s,%s) "
                                        "ON CONFLICT (id) DO UPDATE SET payload = "
@@ -171,6 +253,7 @@ def evaluate_import(conn, batch_id: str, batch: dict, username: str, default_rul
                                        "OR ops_records.payload->>'rules_revision' IS DISTINCT FROM EXCLUDED.payload->>'rules_revision' "
                                        "OR ops_records.payload->'result' IS DISTINCT FROM EXCLUDED.payload->'result' "
                                        "OR ops_records.payload->>'first_stage_selector' IS DISTINCT FROM EXCLUDED.payload->>'first_stage_selector' "
+                                       "OR ops_records.payload->'ml_result' IS DISTINCT FROM EXCLUDED.payload->'ml_result' "
                                        "RETURNING id",
                                        (key, username, Jsonb(payload))).fetchone()
                 if created is not None:

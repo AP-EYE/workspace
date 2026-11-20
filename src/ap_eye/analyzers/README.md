@@ -153,3 +153,123 @@ python -m unittest ap_eye.tests.test_behavior_rules -v  # 집계·고정 숫자 
 수집·마스킹된 이벤트를 `build_event_input(events, api_id=..., actor=..., observed_start=...)`로 묶어 `pipeline.analyze_behavior(input)`에 넘기면 `DEFAULT_ANALYZER`가 `rules.json`을 읽고 결과 계약의 `status`·`score`·`anomalous`·`detail.signals`를 반환한다. 기본 파일은 알림 규칙이 없어 `unavailable`/`anomalous=null`이다. 명시적으로 알림 규칙을 설정해 평가가 확정된 경우에만 `score`는 주 알림 여부를 뜻하는 0/1이다. 관측값 부족·객체 ID 누락도 `unavailable`/`anomalous=null`로 남겨 정상으로 오해하지 않는다. 원시 객체 ID는 근거 결과에 포함하지 않는다.
 
 관측 구간은 수집/저장 경로에서 하나의 완료된 공통 5분 창으로 집계된다. 데모의 `pipeline.run()`은 합성 이벤트를 재생하며, 운영의 로그 반영·자동 수집은 별도 경로다. 데모의 `mock-iforest`는 `platform_demo/mock_analyzer.py`에서 이벤트를 벡터로 바꿔 실행한다. 다른 벡터 기반 조직 ML에도 같은 유형의 어댑터가 필요하다. 관리자 웹에서는 규칙 적용·이력·권한을 관리한다.
+
+## PyOD ML 이상 탐지 분석기 (#175)
+
+조직이 직접 학습한 PyOD 탐지기를 분석기 계약에 꽂는 선택 모듈이다. 이름은 `pyod-screening`, 버전은 `0.1.0`이며 어떤 탐지기로 학습했든 같다. 탐지기 이름은 결과의 `detail.detector_name`에만 나타난다. 이 모듈은 이상 **신호**만 낸다. **임계값은 PyOD가 학습 데이터로 정한 값 그대로이며 검증되지 않았다.** 탐지 품질 평가가 아니고 BOLA 판정도 아니다. 기본 분석기·`pipeline.py`(데모)에는 연결하지 않았다. 운영 대시보드의 가져오기 평가 경로(`ops/live_analysis.py`의 `evaluate_import()`)에는 아래 ‘운영 대시보드 기본 ML 신호’ 절의 합성 자리표시자 번들로 연결되어 `payload['ml_result']`로 추가 저장된다.
+
+| 파일 | 역할 |
+|---|---|
+| `ml_detectors.py` | 허용된 탐지기 이름(`iforest`, `hbos`, `ocsvm`, `pca`, `copod`, `ecod`, `gmm`, `inne`, `kpca`, `loda`, `mcd`, `qmcd`, `rgraph`, `cblof` → 같은 이름의 PyOD 클래스. 아래 표 참고)만 만든다. 설정에서 받은 임의의 import 경로·클래스 이름은 실행하지 않는다. |
+| `ml_bundle.py` | 학습된 탐지기 번들의 구조·검증과 skops 직렬화(`dump_bundle_bytes`/`load_bundle_bytes`)·파일 저장·불러오기. |
+| `ml_screening.py` | `create_ml_analyzer(detector_name=..., model_path=...)`(또는 `model_bytes=...`)가 `Analyzer`를 돌려준다. |
+| `train_ml_screening.py` | 오프라인 학습 함수 `train_bundle(...)`와 CLI. |
+| `requirements.txt` | `pyod`·`numpy`·`skops`·`joblib`(출처 기록용) (이 환경에서 확인한 버전으로 고정). |
+
+설치(`src/`에서):
+
+```bash
+pip install -r ap_eye/analyzers/requirements.txt
+```
+
+학습: 입력 JSON은 벡터 계약의 `api_id`, `features`, `baseline_windows`만 쓴다(`observed_window`는 무시). 출력 파일이 이미 있으면 거부하며 덮어쓰려면 `--force`를 준다. 학습 실패는 0이 아닌 종료 코드로 끝난다.
+
+```bash
+python -m ap_eye.analyzers.train_ml_screening --detector iforest --input traffic.json --output models/iforest.skops --params '{"contamination": 0.1, "random_state": 0}'
+python -m ap_eye.analyzers.train_ml_screening --detector hbos   --input traffic.json --output models/hbos.skops   --params '{"contamination": 0.1}'
+```
+
+추론은 탐지기와 상관없이 같은 방식으로 호출한다. 요청의 `baseline_windows`는 계약 검증만 거치고 점수 계산에는 쓰지 않는다(비교 기준은 학습된 번들). 번들은 호출마다 새로 읽는다.
+
+```python
+from ap_eye.analyzers import run_analyzer
+from ap_eye.analyzers.ml_screening import create_ml_analyzer
+
+analyzer = create_ml_analyzer(detector_name="hbos", model_path="models/hbos.skops")
+result = run_analyzer(analyzer, vector_input)   # score = PyOD decision_function, threshold = PyOD threshold_, anomalous = score > threshold
+```
+
+번들은 **skops 아카이브**다. pickle/joblib 역직렬화는 하지 않는다. 불러오기는 탐지기별로 코드에 고정된 허용 목록(아래 표)에 있는 타입만 신뢰하며, 그 밖의 타입이 하나라도 있으면 파일을 읽기 전에 거부한다. 허용 목록은 업로드 내용으로 늘어나지 않는다. 불러오기 전에 ZIP 항목 수·압축 해제 크기를 먼저 검사한다. 파일 확장자로 형식을 판단하지 않는다(`.joblib` 이름에도 새 skops 바이트를 저장할 수 있다). 이 검사는 pickle 실행 경로를 없애지만 임의 파일에 대한 완전한 샌드박스는 아니다. skops 0.16 변경 기록에 따르면 악의적으로 조작된 `Tree` 내부 노드 값은 추론 중 네이티브 충돌을 일으킬 수 있어 기본 신뢰 대상에서 빠졌다. 그래서 **관리자가 직접 학습·검증한 파일만** 올려야 한다. 공격자가 만든 모델에도 서비스가 살아 있어야 한다면 별도의 격리된 작업 프로세스가 필요하다.
+
+| 탐지기 | 허용 타입(skops, 코드에 고정) |
+|---|---|
+| `iforest` | `pyod.models.iforest.IForest`, `sklearn.tree._tree.Tree` |
+| `hbos` | `pyod.models.hbos.HBOS` |
+| `ocsvm` | `pyod.models.ocsvm.OCSVM` (kernel `rbf`/`linear`/`poly`에서 동일함을 확인) |
+| `pca` | `pyod.models.pca.PCA` |
+| `copod` | `pyod.models.copod.COPOD` |
+| `ecod` | `pyod.models.ecod.ECOD` |
+| `gmm` | `pyod.models.gmm.GMM` (covariance_type full/tied/diag/spherical, n_components=2에서 동일함을 확인) |
+| `inne` | `pyod.models.inne.INNE` |
+| `kpca` | `pyod.models.kpca.KPCA`, `pyod.models.kpca.PyODKernelPCA` (kernel 기본/linear/poly/rbf/cosine에서 동일함을 확인; sigmoid는 200×4 데이터에서 fit 자체가 `ValueError`(negative eigenvalues)로 실패해 지원 대상으로 보지 않음) |
+| `loda` | `pyod.models.loda.LODA` |
+| `mcd` | `pyod.models.mcd.MCD` |
+| `qmcd` | `pyod.models.qmcd.QMCD` |
+| `rgraph` | `pyod.models.rgraph.RGraph` |
+| `cblof` | `pyod.models.cblof.CBLOF` (**기본 파라미터만** 확인: 운영 기본 번들 24×4, 60×3 픽스처, 무작위 10/24/40/200×4, 시드 6개에서 fit 성공·타입 1개·한 행 점수 유한·`cluster_centers_.shape == (8, 특성 수)`. 학습에는 n≥10 필요(n=5·8은 `ValueError`). `n_clusters=4` 등 기본값이 아닌 설정은 무작위 60×4 한 건에서 fit 실패가 있어 지원한다고 말하지 않는다) |
+
+각 허용 목록은 해당 탐지기를 새로 학습해 `skops.io.get_untrusted_types`로 확인한 값이다. 확인 범위: pyod 3.6.8 / scikit-learn 1.9.1 / skops 0.16.0, 24×4(운영 기본 번들)·60×3(테스트 픽스처)·200×4 데이터, 표에 적은 파라미터 조합. 이 범위 밖의 버전·파라미터에서는 타입 구성이 달라질 수 있고, 그 경우 번들은 거부된다(허용 목록은 넓히지 않는다). 특성 수는 `ml_bundle._TRUE_FEATURE_COUNT`가 모델의 실제 학습 폭에서 읽어 `features`와 대조한다.
+
+**LOF·KNN을 검토했으나 제외한 이유.** (LOF: 같은 이유로 제외. 데이터가 아주 작으면(24×4) sklearn이 brute 탐색으로 바꿔 `pyod.models.lof.LOF`만 나오지만, 60×3 데이터에서는 `EuclideanDistance64`와 `KDTree`가 추가되고, `algorithm`/`metric`에 따라 `BallTree`/`ManhattanDistance64`로 바뀐다. 즉 데이터 크기·설정에 따라 달라진다.) PyOD `KNN`의 skops 미신뢰 타입 집합은 하이퍼파라미터에 따라 달라진다. `metric='euclidean'`(기본)은 `sklearn.metrics._dist_metrics.EuclideanDistance64`를, `metric='manhattan'`은 대신 `ManhattanDistance64`를 포함하고, `algorithm='auto'`/`'kd_tree'`(기본)는 `sklearn.neighbors._kd_tree.KDTree`를, `'ball_tree'`는 대신 `sklearn.neighbors._ball_tree.BallTree`를 포함한다. 고정된 허용 목록 하나로는 관리자가 올바르게 학습한 KNN 모델(기본값이 아닌 metric/algorithm)을 거부하거나, 함께 검증하지 않은 타입의 합집합으로 넓혀야 한다. 그래서 타입 구성이 하이퍼파라미터와 무관한 위 탐지기만 지원한다. 나중에 다시 검토한다면 설정 조합별 허용 목록 설계가 필요하다(`test_ml_bundle_security.KnnExclusionTest` 참고).
+
+**PyOD 전체 모듈 검토에서 추가로 제외한 탐지기와 이유** (재현 테스트: `test_ml_bundle_security.PyodExclusionTest`). torch/tensorflow/pytorch-geometric/xgboost/hdbscan이 필요한 모듈, 시계열 전용(`ts_*`), 다른 탐지기를 감싸는 메타·유틸 모듈은 범위 밖이다.
+
+| 탐지기 | 제외 이유 (pyod 3.6.8 / sklearn 1.9.1 / skops 0.16.0에서 재현) |
+|---|---|
+| `abod`, `kde`, `sampling` | KNN/LOF와 같은 타입 불안정. abod는 4특성 n=10이면 PyOD 클래스뿐이지만 n=24·30·60에서는 `EuclideanDistance64`와 `KDTree`가 추가된다. kde는 `algorithm='ball_tree'`면 `KDTree` 대신 `BallTree`, sampling은 `metric='manhattan'`이면 `EuclideanDistance64` 대신 `ManhattanDistance64`가 나온다. |
+| `loci`, `rod`, `sos` | 타입 구성은 안정적이지만 학습된 특성 수를 알려주는 속성이 없다(폭 차원을 가진 배열 속성 없음). loci·sos는 폭이 다른 입력에도 `decision_function`이 예외 없이 점수를 낸다(HBOS에서 고친 것과 같은 조용한 오점수 위험). rod는 4특성 학습 모델에서는 예외를 내지만 3특성 학습 모델에 2열 입력은 조용히 점수를 내므로 안전하다고 볼 수 없다. 신뢰할 수 있는 추출 방법이 없어 `_TRUE_FEATURE_COUNT`에 등록할 수 없다. |
+| `cof` | 운영 점수 계약(`decision_function([관측 행])[0]`, 한 행) 위반. 타입은 `pyod.models.cof.COF` 하나이고 fit도 성공하지만, 한 행 호출이 `IndexError`로 실패한다(24×4·40×4에서 재현). fit/타입이 유효하다는 사실과 서빙 호환성은 별개다. |
+| `lmdd` | 학습된 모델이 살아있는 generator를 가져 skops가 직렬화 자체를 못 한다(`TypeError: cannot pickle 'generator' object`, 24×4 데이터). |
+| `mad` | 단변량 전용: 4특성 데이터는 `ValueError('MAD algorithm is just for univariate data...')`. 이 프로젝트의 윈도 계약(4특성)과 맞지 않는다. |
+| `sod` | 운영 점수 계약(한 행) 위반. 타입은 `pyod.models.sod.SOD` 하나이고 n>20이면 fit도 성공하지만, 한 행 호출은 `ValueError`(기본 `n_neighbors=20`이 `n_samples_fit=1`보다 작아야 함)로 실패한다(24×4·40×4에서 재현). |
+
+| 상황 | 결과 `status` |
+|---|---|
+| PyOD 미설치 | `unavailable` |
+| 모델 파일 없음·읽기 불가·손상(잘림 포함) | `unavailable` |
+| 번들 `schema_version` 불일치·필수 키 누락·`threshold` 불일치 | `unavailable` |
+| 번들의 `api_id`가 요청과 다름 | `unavailable` |
+| 번들의 특징 이름·**순서**가 요청과 다름 | `unavailable` |
+| 설정한 `detector_name`이 번들에 저장된 이름과 다름 | `unavailable` |
+| `observed_window`에 숫자가 아닌 값·bool·NaN·inf | `error` (호출자 오류) |
+| 탐지기 내부의 실제 버그(예외) | `error` |
+
+점수가 임계값과 정확히 같으면 `anomalous`는 `false`다(`score > threshold`). 테스트는 `ap_eye/tests/test_ml_screening.py`와 합성 자료 `ap_eye/tests/data/ml_screening.json`이다. 이 합성 자료의 통과는 실환경 탐지율·오경보율이 아니다.
+
+### 운영 대시보드 기본 ML 신호 (합성 자리표시자)
+
+`ops/live_analysis.py`의 `evaluate_import()`는 규칙 엔진 결과(`payload['result']`)는 그대로 두고, 같은 5분 창에 대해 `iforest` ML 결과 전체(분석기 계약 딕셔너리)를 `payload['ml_result']`로 **추가** 저장한다. 규칙 판정·알림 의미는 바뀌지 않는다.
+
+**지금 유일하게 활성인 신호다.** `rules.json`의 `rules`가 비어 있어(`"rules": {}`) 규칙 엔진은 현재 develop에서 `status=disabled`만 내므로, 운영자가 별도로 규칙을 설정하기 전까지는 이 자리표시자 ML 신호가 이 가져오기 경로에서 **유일하게 값(score/anomalous)을 내는** screening 계산이다. 그렇다고 이 신호가 "검증된 기본 탐지"라는 뜻은 아니다.
+
+- `ml_window_adapter.window_to_vector(window)`: 특징 순서는 `requests, distinct_ratio, median_gap_seconds, error_ratio`. 이 프로젝트의 `error_ratio`는 일반적인 오류율이 아니라 `aggregate_window`의 **403+404 비율**이다. `distinct_ratio`·`median_gap_seconds`·`error_ratio` 중 하나라도 `None`이면 0으로 대체하지 않고 벡터를 만들지 않아 `ml_result`는 `{"status": "insufficient_data"}`가 된다.
+- `ml_default_bundle.py`: 모델 파일이 **없을 때만** 합성 기준 창으로 자리표시자 번들을 만든다(`AP_EYE_ML_DEFAULT_MODEL_PATH` 환경변수, 없으면 임시 디렉터리의 `ap-eye/ml/ops-default-iforest.joblib`; 이름은 그대로지만 새로 만드는 내용은 skops 바이트다). 이미 있는 파일은 내용과 상관없이 그대로 둔다.
+- **이 번들은 합성 자리표시자 데이터로 파이프라인 연결 검증용일 뿐 실측 정상 트래픽이 아니다.** #174/#175의 실제 데이터 출처 결정은 보류 중이며 ATRDF 등 다운로드 데이터는 쓰지 않는다. 점수·임계값은 탐지 품질을 뜻하지 않는다.
+- **자리표시자 `api_id` 동작:** 공용 번들은 `api_id="ops-default-window-screening"`으로 학습되었다. 분석기는 번들 `api_id`와 다른 입력을 `unavailable`로 거부하므로, `build_ml_result`는 점수 계산 직전에 입력의 `api_id`를 이 값으로 바꾼다. 저장되는 `ml_result.api_id`도 실제 API가 아닌 `ops-default-window-screening`으로 남아, 특정 API 전용 모델이 아니라 공용 자리표시자 모델로 채점되었음을 보여 준다. API별로 학습한 모델을 쓰게 되면 이 치환은 필요 없다.
+- ML 경로의 어떤 실패(PyOD 미설치 등)도 `{"status": "error", ...}`로 기록될 뿐 가져오기 평가를 중단시키지 않는다. `pyod` 등 ML 의존성은 `ml_result` 계산 시점에만 지연 import 된다.
+- **누락값 경계 (`None` ≠ `-1`):** 실제 집계기 `behavior_rules.aggregate_window`는 계산할 수 없는 값(빈 구간, 요청 1건의 `median_gap_seconds` 등)을 `None`으로 내며 `-1`은 내지 않는다. `ml_window_adapter.window_to_vector`는 `distinct_ratio`·`median_gap_seconds`·`error_ratio` 중 하나라도 `None`이면 `None`을 돌려주고, `build_ml_result`는 모델·DB에 접근하기 전에 `{"status": "insufficient_data"}`로 끝낸다. 공통 선별 모듈 `ap_eye/screening/features.py`(#172/#174)의 `MISSING = -1`·`present()`·`validate_window()`는 **별개 파이프라인**의 규약이며 이 어댑터에는 적용되지 않는다. PyOD 탐지기는 `present()`를 인식하지 못하므로 `-1`이 들어오면 실제 음수 측정값으로 점수가 매겨진다. **주의:** 어댑터는 `None`만 걸러내고 외부에서 직접 넘긴 `-1`을 방어적으로 거부하지는 **않는다**(현재 그런 호출자는 없음). 실제 집계기 출력이 `-1`을 내지 않음은 `test_ml_window_adapter.py`의 회귀 테스트가 확인한다.
+- **특징 이름 차이:** 이 어댑터는 `requests`/`distinct_ratio`/`median_gap_seconds`/`error_ratio`(`error_ratio`는 403+404 비율)를 쓰며 #172/#174 공통 선별 특징 집합과 다르다. 이번 PR에서는 이름·차원을 바꾸지 않는다. #174 특징 계약이 확정된 뒤(현재 문서상으로는 AI 제안 권고일 뿐 확정된 구현 계약이 아니다) 통합 여부를 다시 검토한다.
+- 테스트: `ap_eye/tests/test_ml_window_adapter.py`, `test_ml_default_bundle.py`, `test_live_analysis_ml.py`.
+
+### 관리자 지정 이름 ML 모델 (업로드·활성화)
+
+관리자는 웹 화면 **트래픽 규칙 → ML 모델 관리**(`/analyzers/ml-models`)에서 위 CLI로 만든 skops 파일을 이름과 함께 올려 여러 개 보관하고, 그중 하나를 활성화할 수 있다. API는 모두 관리자 전용이다(`GET/POST /api/analyzers/ml-models`, `POST .../{id}/activate`, `POST .../default`, `DELETE .../{id}`).
+
+- **저장:** 새 테이블 없이 `ops_records`(`kind='ml_model'`)에 불변 행으로 보관한다. 이름은 표시용 원문(1~100자, 중복 허용)이며 파일명·경로로 쓰지 않는다. 메타데이터(탐지기·API 범위·특징 순서·학습 창 수·임계값)는 요청이 아니라 **검증된 번들에서** 읽는다. 목록·감사 이력에는 모델 바이트를 싣지 않는다. 다만 모델 바이트는 DB에 들어 있으므로 **DB 백업에는 모델 파일이 포함된다.**
+- **크기 제한:** 원본 6,000,000바이트(base64 전송은 약 8MB; 이 경로만 HTTP 본문 한도가 9MB이고 다른 POST는 기존 3MB). ZIP 항목 4096개·압축 해제 합계 64MB·schema 항목 8MB. 초과·잘못된 base64·허용 목록 밖 타입·스키마 불일치는 저장 전에 400, ML 의존성(skops/pyod) 미설치는 503이다.
+- **활성화:** 환경(관측/시험 출처)마다 활성 모델 포인터가 하나 있다. 활성화 때 저장된 바이트를 다시 검증하고 특징 목록이 실시간 창 특징(`requests, distinct_ratio, median_gap_seconds, error_ratio`)과 같아야 한다(다르면 400). 활성 모델은 삭제할 수 없고(409), 활성화·기본값 전환·삭제는 한 트랜잭션에서 감사 이력과 함께 기록된다. 다른 관리자가 먼저 바꿨다면 `active_revision` 불일치로 409다.
+- **적용 시점:** **다음** 평가(가져오기·자동 수집)부터만 쓰인다. 과거 `ml_result`와 규칙 결과·규칙 revision은 바뀌지 않는다. 활성 모델이 가리키는 모델이 사라졌거나 손상됐다면 합성 모델로 몰래 바꾸지 않고 `ml_result.status=error`로 남긴다.
+- **API 범위:** 번들 `api_id`가 `ops-default-window-screening`이면 공용 모델로 모든 창에 적용된다(기존 치환 동작). 실제 API ID로 학습한 모델은 그 API의 창에서만 점수를 내고 다른 API 창은 `unavailable`이다.
+- **출처 표시:** 업로드 모델의 결과 `detail`에 `model_id`, `model_name`, `model_source='uploaded'`, `bundle_sha256`이 추가된다. 임계값은 여전히 미검증이며 BOLA 판정이 아니다. 업로드 모델의 학습 데이터 출처는 시스템이 보증하지 않는다.
+- **기본 경로 보존:** 활성 모델이 한 번도 없거나 `기본 모델로 되돌리기`를 한 상태에서는 위 ‘합성 자리표시자’ 경로(`AP_EYE_ML_DEFAULT_MODEL_PATH`·없을 때만 생성·기존 파일 비변경)가 이전과 똑같이 동작한다. 업로드·활성화가 이 파일을 만들거나 바꾸지 않는다. 직접 `model_path`를 넘기는 호출은 DB 활성 모델보다 우선한다.
+
+#### 기존 pickle/joblib 파일의 이전 (중요 · 의도된 보안 변경)
+
+파일 형식이 pickle/joblib에서 skops로 바뀌었다. **기존 pickle 번들은 더 이상 읽히지 않는다**(pickle 역직렬화를 완전히 없앤 대가이며, 두 가지를 동시에 만족할 수는 없다). 그래서 ‘무중단 아티팩트 호환’을 주장하지 않는다.
+
+1. 새 설치: 파일이 없으면 기존 `ensure_default_bundle`이 같은 경로에 skops 바이트를 만든다. 환경변수 경로에 이미 skops 파일이 있으면 그대로 쓴다.
+2. 기존 설치: 배포 전에 원본의 신뢰된 학습 데이터로 새 CLI를 실행해 **별도 경로**에 새 skops 파일을 만들고 확인한 뒤, 운영자가 기존 경로를 교체하거나 `AP_EYE_ML_DEFAULT_MODEL_PATH`를 새 경로로 바꾼다. 서비스는 기존 파일을 자동으로 삭제·덮어쓰지 않는다(`--output`/`--force` 정책 동일). 읽을 수 없는 구형 파일은 `unavailable`/`error`로 기록되며 평가는 계속된다.
+3. 합성 기본 번들의 구형 pickle은 백업 후 삭제해 다시 만들게 하거나, 미리 만든 새 파일로 교체한다.
+4. 학습 데이터가 없는 신뢰된 pickle은 배포 밖의 격리된 신뢰 환경에서 운영자가 승인한 경우에만 변환한다. 웹 API나 일반 `load_bundle`에는 구형 pickle 지원을 추가하지 않는다.
+
+테스트: `ap_eye/tests/test_ml_bundle_security.py`(코덱·허용 목록·제한), `test_ops_ml_models.py`(저장·API·권한·범위·감사), `test_live_analysis_ml.py`(활성 모델 연결과 기본 경로 회귀).

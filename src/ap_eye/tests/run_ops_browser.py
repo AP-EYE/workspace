@@ -25,6 +25,144 @@ from ap_eye.tests.test_ops import PASSWORD
 from ap_eye.tests.test_ops_integration import OpsIntegrationTests, SPEC, gateway_log, real_gateway_body
 from ap_eye.tests.test_configured_scan import configuration
 
+HTML_NAME = '<img src=x onerror="window.mlInjected=true">'
+
+
+def ml_models_acceptance(base, context, page, expect, output, errors, role_checks):
+    """Admin named-model flow against the real server + *_test DB (synthetic local fixtures only)."""
+    from ap_eye.tests.test_ops_ml_models import make_bundle
+    iforest, hbos = make_bundle('iforest'), make_bundle('hbos')
+    api = base + '/api/analyzers/ml-models'
+    console = []
+    page.on('console', lambda message: console.append(message.text) if message.type == 'error'
+            and 'Failed to load resource' not in message.text else None)
+    page.set_viewport_size({'width': 1280, 'height': 1000})
+
+    def upload(name, data, filename='m.skops', detector=None):
+        page.locator('#ml-models-file').set_input_files(
+            {'name': filename, 'mimeType': 'application/octet-stream', 'buffer': data})
+        page.locator('#ml-models-name').fill(name)
+        if detector:
+            page.locator('#ml-models-detector').select_option(detector)
+        page.locator('#ml-models-submit').click()
+
+    def rows():
+        return page.locator('[data-ml-model-row]')
+
+    page.goto(base + '/analyzers')
+    expect(page.locator('.backup-shortcut a[href="/analyzers/ml-models"]')).to_be_visible()
+    page.goto(base + '/analyzers/backups')  # existing backup UI still renders
+    expect(page.locator('#ops-create-backup')).to_be_visible()
+    page.goto(base + '/analyzers/ml-models')
+    expect(page.locator('#ml-models-empty')).to_be_visible()
+    expect(page.locator('#ml-models-current')).to_contain_text('기본 합성 자리표시자')
+    expect(page.locator('#ml-models-default')).to_be_hidden()
+    expect(page.locator('[data-nav="/analyzers"]')).to_have_class('active')
+
+    # rejected files: oversized (client-side) and corrupt (server-side); nothing stored
+    upload('too big', b'x' * 6_000_001)
+    expect(page.locator('#ml-models-status')).to_contain_text('6MB 이하')
+    upload('corrupt', b'garbage bytes', detector='iforest')
+    expect(page.locator('#ml-models-status')).to_contain_text('모델 파일을 사용할 수 없습니다')
+    expect(rows()).to_have_count(0)
+
+    # two models with the same HTML-shaped name; upload never auto-activates
+    upload(HTML_NAME, iforest, detector='iforest')
+    expect(rows()).to_have_count(1)
+    expect(page.locator('#ml-models-status')).to_contain_text('아직 활성화되지 않았어요')
+    page.locator('#ml-models-file').set_input_files(
+        {'name': '<svg onload=window.mlInjected=true>.skops', 'mimeType': 'application/octet-stream', 'buffer': hbos})
+    page.locator('#ml-models-name').fill(HTML_NAME)
+    page.locator('#ml-models-detector').select_option('hbos')
+    page.locator('#ml-models-submit').click()
+    expect(rows()).to_have_count(2)
+    expect(page.locator('.ml-model-name').first).to_have_text(HTML_NAME)
+    expect(page.locator('.ml-model-name').nth(1)).to_have_text(HTML_NAME)
+    assert page.locator('#page img, #page svg[onload]').count() == 0
+    assert page.evaluate('window.mlInjected === undefined')
+    expect(page.locator('.ml-model-active')).to_have_count(0)
+    assert context.request.get(api).json()['active_model_id'] is None
+    page.screenshot(path=str(output / 'ml-models-uploaded.png'), full_page=True)
+
+    # activate: cancel changes nothing, confirm activates, reload keeps the badge
+    ids = [row.get_attribute('data-ml-model-row') for row in rows().all()]
+    first = page.locator(f'[data-ml-model-row="{ids[0]}"]')
+    first.locator('[data-ml-activate]').click()
+    expect(page.locator('#ml-models-confirm')).to_be_visible()
+    expect(page.locator('#ml-models-confirm-body')).to_contain_text('다음 평가부터')
+    page.locator('#ml-models-confirm-cancel').click()
+    assert context.request.get(api).json()['active_model_id'] is None
+    first.locator('[data-ml-activate]').click()
+    page.locator('#ml-models-confirm-ok').click()
+    expect(page.locator('#ml-models-status')).to_contain_text('활성화했어요')
+    expect(page.locator('.ml-model-active')).to_have_count(1)
+    expect(first.locator('.ml-model-active')).to_be_visible()
+    expect(first.locator('[data-ml-delete]')).to_be_disabled()
+    page.reload()
+    expect(page.locator(f'[data-ml-model-row="{ids[0]}"] .ml-model-active')).to_be_visible()
+
+    # a newly evaluated import records the uploaded model's provenance and shows it escaped
+    imported = context.request.post(base + '/api/inputs/gateway', data=real_gateway_body(gateway_log()))
+    assert imported.ok, imported.text()
+    page.goto(base + '/traffic')
+    expect(page.locator('#analysis-results')).to_contain_text('업로드 모델')
+    expect(page.locator('#analysis-results')).to_contain_text('<img src=x')
+    assert page.locator('#analysis-results img').count() == 0
+    assert page.evaluate('window.mlInjected === undefined')
+    page.screenshot(path=str(output / 'ml-models-signal.png'), full_page=True)
+
+    # stale revision: another admin session changes the pointer; the old view's action gets a 409 and refreshes
+    page.goto(base + '/analyzers/ml-models')
+    expect(rows()).to_have_count(2)
+    current = context.request.get(api).json()
+    assert context.request.post(f'{api}/default', data={'active_revision': current['active_revision']}).ok
+    page.locator(f'[data-ml-model-row="{ids[1]}"] [data-ml-activate]').click()
+    page.locator('#ml-models-confirm-ok').click()
+    expect(page.locator('#ml-models-status')).to_contain_text('활성 모델이 바뀌었습니다')
+    expect(page.locator('.ml-model-active')).to_have_count(0)  # list refreshed from the server
+
+    # switch between named models, back to default, then delete an inactive model
+    page.locator(f'[data-ml-model-row="{ids[1]}"] [data-ml-activate]').click()
+    page.locator('#ml-models-confirm-ok').click()
+    expect(page.locator(f'[data-ml-model-row="{ids[1]}"] .ml-model-active')).to_be_visible()
+    page.locator(f'[data-ml-model-row="{ids[0]}"] [data-ml-activate]').click()
+    page.locator('#ml-models-confirm-ok').click()
+    expect(page.locator(f'[data-ml-model-row="{ids[0]}"] .ml-model-active')).to_be_visible()
+    expect(page.locator('#ml-models-default')).to_be_visible()
+    page.locator('#ml-models-default').click()
+    page.locator('#ml-models-confirm-ok').click()
+    expect(page.locator('#ml-models-current')).to_contain_text('기본 합성 자리표시자')
+    expect(page.locator('.ml-model-active')).to_have_count(0)
+    page.locator(f'[data-ml-model-row="{ids[1]}"] [data-ml-delete]').click()
+    expect(page.locator('#ml-models-confirm-title')).to_contain_text('삭제')
+    page.locator('#ml-models-confirm-ok').click()
+    expect(rows()).to_have_count(1)
+    assert [m['id'] for m in context.request.get(api).json()['models']] == [ids[0]]
+    page.screenshot(path=str(output / 'ml-models-final.png'), full_page=True)
+
+    # an active model's delete is refused by the server as well
+    revision = context.request.get(api).json()['active_revision']
+    assert context.request.post(f'{api}/{ids[0]}/activate', data={'active_revision': revision}).ok
+    assert context.request.delete(f'{api}/{ids[0]}').status == 409
+    assert context.request.post(f'{api}/default', data={'active_revision': context.request.get(api).json()['active_revision']}).ok
+    assert not console, console
+    errors.extend(role_checks)
+
+
+def ml_models_denied(base, session_page, role_context):
+    """analyst/viewer: direct URL shows a notice and never calls the management API."""
+    calls = []
+    session_page.on('request', lambda request: calls.append(request.url) if '/api/analyzers/ml-models' in request.url else None)
+    session_page.goto(base + '/analyzers/ml-models')
+    session_page.wait_for_selector('#page')
+    assert '관리자만' in session_page.locator('#page').inner_text()
+    assert not [url for url in calls if url.split('?')[0].endswith('/ml-models')], calls
+    assert role_context.request.get(base + '/api/analyzers/ml-models').status == 403
+    assert role_context.request.post(base + '/api/analyzers/ml-models/default', data={'active_revision': None}).status == 403
+    session_page.goto(base + '/analyzers')
+    assert session_page.locator('a[href="/analyzers/ml-models"]').count() == 0
+
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -109,7 +247,7 @@ def main():
                 assert held.ok and held.json()['result']['status'] == 'insufficient_data'
 
                 page.goto(base + '/traffic')
-                expect(page.locator('#analysis-count')).to_have_text('3 / 3회')
+                expect(page.locator('#analysis-count')).to_have_text('표시 3 / 최근 3회 · 표시 중 ML 이상 0회')
                 page.locator('#analysis-results details').first.locator('summary').click()
                 expect(page.locator('#analysis-results details').first).to_contain_text('many_objects')
                 expect(page.locator('#analysis-results details').first).to_contain_text('여러 객체 조회')
@@ -118,9 +256,9 @@ def main():
                 page.screenshot(path=str(args.output / 'traffic-rule-evidence.png'), full_page=True)
                 assert page.locator('#ops-replay, [data-input-kind]').count() == 0
                 page.locator('#analysis-outcome').select_option('hold')
-                expect(page.locator('#analysis-count')).to_have_text('1 / 3회')
+                expect(page.locator('#analysis-count')).to_have_text('표시 1 / 최근 3회 · 표시 중 ML 이상 0회')
                 page.locator('#analysis-outcome').select_option('alert')
-                expect(page.locator('#analysis-count')).to_have_text('2 / 3회')
+                expect(page.locator('#analysis-count')).to_have_text('표시 2 / 최근 3회 · 표시 중 ML 이상 0회')
                 page.locator('#analysis-results details').first.locator('summary').click()
                 expect(page.locator('#analysis-results details').first).to_contain_text('서로 다른 객체')
                 expect(page.locator('#analysis-results details').first).to_contain_text('10')
@@ -201,6 +339,7 @@ def main():
                 config = configuration(target.server_port)
                 for account in config['accounts']:
                     account['auth']['env'] = 'AP_EYE_TARGET_' + account['name'].upper()
+                page.locator('.candidate-manual > summary').click()  # develop #169: manual form is in a closed <details>
                 page.locator('#ops-scan [name=config]').fill(json.dumps(config))
                 page.locator('#ops-scan [type=submit]').click()
                 expect(page.locator('#ops-scan-status')).to_contain_text('승인하세요')
@@ -214,6 +353,8 @@ def main():
                 page.locator('details summary').last.click()
                 page.screenshot(path=str(args.output / 'scan.png'), full_page=True)
                 page.reload()
+                expect(page.locator('#ops-scan')).to_be_hidden()  # closed .candidate-manual after reload
+                page.locator('.candidate-manual > summary').click()
                 expect(page.locator('#ops-scan')).to_be_visible()
                 assert len(calls) == 2
 
@@ -234,6 +375,8 @@ def main():
                       offenders: [...document.querySelectorAll('body *')].filter(e => e.getBoundingClientRect().right > innerWidth + 1 && getComputedStyle(e).position !== 'fixed').slice(0, 20).map(e => [e.outerHTML.slice(0, 150), Math.round(e.getBoundingClientRect().right), e.scrollWidth]), wide: [...document.querySelectorAll('.page *')].filter(e => e.scrollWidth > e.clientWidth + 2).slice(0, 20).map(e => [e.tagName, e.className, e.clientWidth, e.scrollWidth, getComputedStyle(e).overflowX])})''')
                     assert overflow['scroll'] <= overflow['width'], (route, overflow)
                 page.screenshot(path=str(args.output / 'mobile.png'), full_page=True)
+                page.set_viewport_size({'width': 1920, 'height': 1080})
+                ml_models_acceptance(base, context, page, expect, args.output, errors, [])
                 context.close()
 
                 for username in ['ana', 'view']:
@@ -249,6 +392,7 @@ def main():
                     expect(role_page.locator('[data-input-count=received]')).to_have_text('20줄')
                     if username == 'view':
                         assert role_page.locator('[data-input-kind]').count() == 0
+                    ml_models_denied(base, role_page, role_context)
                     role_page.goto(base + '/analyzers')
                     assert role_page.locator('#ops-replay').count() == 0
                     assert role_page.locator('#ops-save-rules').count() == 0
@@ -257,6 +401,7 @@ def main():
             assert not errors, errors
             print('Browser OK: admin/analyst/viewer, direct rule apply, API replay, result filter/state, inventory edit,')
             print('approved local GET x2/no refresh rerun, chart/range, KST clock, mobile 390px; no JS errors.')
+            print('ML models: upload/list/activate(confirm+cancel)/switch/default/delete, stale revision, escaping, role denial.')
             print('Screenshots use the separate test DB and synthetic local fixtures:', args.output)
         finally:
             server.should_exit = True
