@@ -147,6 +147,7 @@ console.log(JSON.stringify([
     .map(origin.uaKind),
   ['172.29.0.1', '10.1.2.3', '127.0.0.1', '8.8.8.8', '::1', 'fd00::1', '2001:db8::1', '::ffff:10.0.0.1', 'unix:']
     .map(origin.ipKind),
+  origin.client({variables: {remote_addr: '10.0.0.1'}, headersIn: {}}, function () { return null; }),
 ]));
 """
 
@@ -160,7 +161,7 @@ class LogFunctionTests(unittest.TestCase):
             input=NJS_CASES, capture_output=True, text=True, timeout=30, cwd=os.path.join(os.path.dirname(__file__), "..", ".."),
         ).stdout
         (cls.truncated, cls.xml, cls.broken, cls.full, cls.form, cls.bad_key,
-         cls.ua_kinds, cls.ip_kinds) = json.loads(output.strip().splitlines()[-1])
+         cls.ua_kinds, cls.ip_kinds, cls.no_key) = json.loads(output.strip().splitlines()[-1])
 
     def test_truncated_and_unreadable_bodies_keep_no_content(self) -> None:
         self.assertEqual(self.truncated, {"bytes": 200, "logged": "withheld"})  # 잘린 응답
@@ -176,6 +177,10 @@ class LogFunctionTests(unittest.TestCase):
         self.assertEqual(self.ua_kinds, ["tool", "scanner", "app", "browser", "none", "other"])
         self.assertEqual(self.ip_kinds, ["private", "private", "private", "public", "private", "private",
                                          "public", "private", "unknown"])
+
+    def test_origin_has_no_null(self) -> None:
+        """교수님 11/16: 키는 항상 넣고 null 대신 정한 값. 키가 없거나 UA 헤더가 없으면 빈 문자열."""
+        self.assertEqual(self.no_key, {"ip": "", "ip_kind": "private", "ua": "", "ua_kind": "none"})
 
 
 if __name__ == "__main__":

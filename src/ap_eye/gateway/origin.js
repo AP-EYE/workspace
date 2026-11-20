@@ -51,14 +51,16 @@ function ipKind(address) {
 
 // 클라이언트 IP는 nginx가 본 접속 주소(remote_addr)만 쓴다. X-Forwarded-For는 클라이언트가 위조할 수 있어 믿지 않는다.
 // 운영에서 프록시 뒤에 두면 nginx realip 모듈(set_real_ip_from, real_ip_header)로 믿을 프록시를 정해 remote_addr를 바꾼다.
-// print(text): 지문 문자열, 키가 없으면 null
+// print(text): 지문 문자열, 키가 없으면 null.
+// null은 남기지 않는다(교수님 11/16: 키는 항상 넣고 없는 상황은 정한 값으로). 지문을 만들 수 없으면 빈 문자열이고,
+// UA 헤더가 없었다는 사실은 ua_kind 'none'이 알려 준다
 function client(r, print) {
     const address = r.variables.remote_addr;
     const ua = r.headersIn['User-Agent'];
     return {
-        ip: address ? print(address) : null,
+        ip: (address && print(address)) || '',
         ip_kind: ipKind(address),
-        ua: ua ? print(ua) : null,
+        ua: (ua && print(ua)) || '',
         ua_kind: uaKind(ua),
     };
 }

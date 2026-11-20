@@ -349,6 +349,14 @@ class OriginFeatureTests(SharedFixture, unittest.TestCase):
             self.assertEqual(result["missing"][name], "origin_not_collected")
         self.assertEqual(result["values"]["ua_automation_ratio"], 0)  # kinds are known without a key
 
+    def test_unknown_ua_kind_makes_only_the_ratio_missing(self):
+        """#190 review: a kind added to origin.js but not to the collector list is unknown, not a failure."""
+        _, result = self.values([self.record(0, "hmac:ip-a", "private", "hmac:chrome", "browser"),
+                                 self.record(1, "hmac:ip-a", "private", "hmac:new", "robot")])
+        self.assertEqual(result["values"]["ua_automation_ratio"], -1)
+        self.assertEqual(result["values"]["ua_distinct_count"], 2)  # fingerprints are still known
+        self.assertEqual(result["missing"]["ua_automation_ratio"], "origin_kind_unknown")
+
     def test_logs_before_188_have_no_origin_features(self):
         lines = (Path(__file__).parent / "data" / "gateway_access.jsonl").read_text(encoding="utf-8").splitlines()
         events = collector_events([to_event(json.loads(line)) for line in lines], pseudonym_key=b"test-key-1234567890")

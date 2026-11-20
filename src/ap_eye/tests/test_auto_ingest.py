@@ -70,17 +70,17 @@ class AutomaticIngestTests(unittest.TestCase):
             for value in ('ip-fingerprint', 'ua-fingerprint', 'private', 'tool'):
                 self.assertNotIn(value, stored)
 
-    def test_unknown_origin_kind_stops_ingest_until_lists_match(self):
-        """#188: origin.js에 종류를 더하고 수집기 목록을 안 고치면 그 구간 반영이 멈춘다(문서 10절)."""
+    def test_unknown_origin_kind_does_not_stop_ingest(self):
+        """#190 리뷰: origin.js에 종류를 더하고 수집기 목록을 못 고쳐도 자동 수집은 계속된다."""
         from ap_eye.ops.auto_ingest import ingest_once
         record = json.loads(line('2026-11-03T01:00:00Z', 1))
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / 'access.log'
             path.write_text(json.dumps({**record, 'client': {'ua_kind': 'robot'}}) + '\n', encoding='utf-8')
             result = ingest_once(DSN, path, 'trusted-gateway', test_source='auto-test')
-            self.assertEqual(result['failed'], 1)
+            self.assertEqual((result['parsed'], result['failed']), (1, 0))
             with connect(DSN) as conn:
-                self.assertEqual(conn.execute("SELECT count(*) AS n FROM ops_records WHERE kind='traffic'").fetchone()['n'], 0)
+                self.assertEqual(conn.execute("SELECT count(*) AS n FROM ops_records WHERE kind='traffic'").fetchone()['n'], 1)
 
     def test_background_worker_ingests_without_any_dashboard_request(self):
         from ap_eye.ops.auto_ingest import run_worker
