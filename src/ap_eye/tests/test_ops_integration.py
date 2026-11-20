@@ -173,6 +173,14 @@ class OpsIntegrationTests(unittest.TestCase):
                          ('insufficient_baseline', None))
         stage2 = admin.get(f"/api/results/{row['id']}/stage2").json()['current']
         self.assertNotEqual(stage2['state'], 'skipped')
+        self.assert_no_private_body(stage2)
+
+    def assert_no_private_body(self, stage2):
+        with connect(DSN) as conn:
+            stored = json.dumps([row['payload'] for row in conn.execute('SELECT payload FROM ops_records')])
+        for text in (stored, json.dumps(stage2)):
+            self.assertNotIn('private-body-never-store', text)
+            self.assertNotIn('source-fingerprint', text)
 
     @unittest.skipUnless(os.environ.get('AP_EYE_SEMIF_GGUF'), 'real SemIf model not configured')
     def test_live_import_runs_real_semif_and_registers_suspect_for_stage2(self):
@@ -203,6 +211,7 @@ class OpsIntegrationTests(unittest.TestCase):
         stage2 = admin.get(f"/api/results/{row['id']}/stage2").json()['current']
         self.assertEqual(stage2['first_stage_state'], 'suspect')
         self.assertNotEqual(stage2['state'], 'skipped')
+        self.assert_no_private_body(stage2)
 
     def test_shipped_five_minute_variables_are_recorded_without_alert_or_baseline(self):
         # An isolated test DB: neither the legacy fixture nor a saved revision is used.

@@ -54,6 +54,13 @@ class LiveSemIfTests(unittest.TestCase):
         self.assertEqual(first_stage_state(result), 'suspect')
         self.assertTrue(prepare_input(result)['evidence'])
 
+    def test_numeric_guard_is_not_hidden_by_model_insufficient(self):
+        insufficient = lambda _row: {'option_ids': ['normal', 'suspect', 'insufficient'],
+                                     'probabilities': [.1, .1, .8]}
+        result, _ = run(13, burst=True, scorer=insufficient)
+        self.assertEqual((result['decision'], result['alert']), ('suspect', True))
+        self.assertEqual(first_stage_state(result), 'suspect')
+
     def test_model_suspect_is_flagged(self):
         result, _ = run(13, scorer=score(.5))
         self.assertEqual(result['decision'], 'suspect')

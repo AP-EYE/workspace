@@ -68,6 +68,9 @@ def semif_result(scoped: list[dict], *, api_id: str, actor: str, start: str, sec
         return ({'analyzer': GuardedSemIf.name, 'api_id': api_id, 'status': 'insufficient_baseline',
                  'decision': 'insufficient', 'alert': None, 'reason': reason, 'signals': {}}, used)
     stage = GuardedSemIf(reference, scorer=scorer).predict(reference.frame(at(begin), case_id=case_id))
+    if stage.get('detail', {}).get('numeric_guard_triggered'):
+        # The model answering "insufficient" must not hide a numeric alert.
+        stage = {**stage, 'decision': 'suspect'}
     alert = {'suspect': True, 'normal': False}.get(stage['decision'])
     return {**stage, 'alert': alert, 'reason': stage.get('error')}, used
 
@@ -167,6 +170,7 @@ def evaluate_import(conn, batch_id: str, batch: dict, username: str, default_rul
                                        "OR ops_records.payload->>'rules_digest' IS DISTINCT FROM EXCLUDED.payload->>'rules_digest' "
                                        "OR ops_records.payload->>'rules_revision' IS DISTINCT FROM EXCLUDED.payload->>'rules_revision' "
                                        "OR ops_records.payload->'result' IS DISTINCT FROM EXCLUDED.payload->'result' "
+                                       "OR ops_records.payload->>'first_stage_selector' IS DISTINCT FROM EXCLUDED.payload->>'first_stage_selector' "
                                        "RETURNING id",
                                        (key, username, Jsonb(payload))).fetchone()
                 if created is not None:
