@@ -272,7 +272,8 @@ python -B -m unittest -v ap_eye.tests.test_get_adapter ap_eye.tests.test_evidenc
 | 필드 | 내용 |
 |---|---|
 | `time` | 시각 (ISO 8601, 시간대 포함) |
-| `request_id`, `client` | nginx가 붙인 요청 ID, 보낸 쪽 주소 |
+| `request_id` | nginx가 붙인 요청 ID |
+| `client` | 보낸 쪽 IP·User-Agent의 지문(`ip`, `ua`)과 종류(`ip_kind`, `ua_kind`). 원문은 남기지 않는다(#188) |
 | `method`, `host`, `path` | `path`는 쿼리를 뺀 원래 경로 (디코딩하지 않음) |
 | `query` | 쿼리 문자열 |
 | `status`, `upstream_status` | 게이트웨이 응답 상태, API 응답 상태 |
@@ -284,6 +285,8 @@ python -B -m unittest -v ap_eye.tests.test_get_adapter ap_eye.tests.test_evidenc
 - 내용(`content`)은 끝까지 읽은 JSON과 폼만 남긴다. XML·텍스트·HTML과 잘린 본문은 가리지 못한 값이 남을 수 있어 남기지 않는다(#81 리뷰)
 - `content`는 JSON 본문이면 객체, 아니면 문자열
 - 헤더 이름, JSON 키, 쿼리·폼 키(디코딩한 뒤)가 `password`, `passwd`, `pwd`, `secret`로 끝나면 값을 `***`로, `token`, `apikey`, `session`, `sessionid`, `cookie`, `authorization`으로 끝나면 `hmac:` 지문으로 바꾼다. 같은 토큰은 같은 지문이라 원문 없이 요청자를 묶을 수 있다. 지문 키는 `AP_EYE_LOG_KEY`
+- `User-Agent`, `X-Forwarded-For`, `X-Real-IP`, `Forwarded` 등 IP·UA가 담기는 헤더도 `hmac:` 지문으로 바꾼다. 클라이언트 IP는 nginx가 본 접속 주소(`remote_addr`)만 쓰고 `X-Forwarded-For`는 믿지 않는다. 종류 구분은 `ap_eye/gateway/origin.js`, 정의는 [피처 정의 10절](../docs/research/2026-11-15-api-request-features/README.md#10-구현-screening-features3-188-요청-출처)
+- 호스트에서 보내면 Docker NAT 때문에 IP가 모두 같다. 컨테이너별로 IP를 나눈 시험 트래픽은 `AP_EYE_TRAFFIC_RUN=<구분값> docker compose --profile traffic up client-a client-b client-c`(`platform_demo/origin_traffic.py`), 확인 테스트는 `ap_eye/tests/test_origin_traffic.py`
 - 설정을 바꾸면 `docker compose exec gateway nginx -s reload`
 - 확인 테스트(`ap_eye/tests/test_gateway_log.py`)는 게이트웨이가 떠 있을 때만 돈다
 

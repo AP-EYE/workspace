@@ -28,6 +28,7 @@ services:
     volumes:
       - ./ap_eye/gateway/nginx.conf:/etc/nginx/nginx.conf:ro
       - ./ap_eye/gateway/log.js:/etc/nginx/njs/log.js:ro
+      - ./ap_eye/gateway/origin.js:/etc/nginx/njs/origin.js:ro
       - ./.runtime/gateway:/var/log/ap_eye
 
   test-api:
@@ -36,6 +37,33 @@ services:
     command: ["python", "-c", "from http.server import ThreadingHTTPServer; from local_target import LocalTarget; ThreadingHTTPServer(('0.0.0.0', 8080), LocalTarget).serve_forever()"]
     volumes:
       - ./platform_demo/local_target.py:/app/local_target.py:ro
+
+  # #188 시험 트래픽: 컨테이너마다 IP가 달라 게이트웨이에서 IP를 구분할 수 있다(platform_demo/origin_traffic.py).
+  # 기본 up에는 뜨지 않는다. AP_EYE_TRAFFIC_RUN=<구분값> docker compose --profile traffic up client-a client-b client-c
+  client-a: &traffic-client
+    image: python:3.11-slim
+    profiles: ["traffic"]
+    depends_on:
+      - gateway
+    working_dir: /app
+    command: ["python", "origin_traffic.py"]
+    environment:
+      AP_EYE_TRAFFIC_CLIENT: a
+      AP_EYE_TRAFFIC_RUN: ${AP_EYE_TRAFFIC_RUN:-manual}
+    volumes:
+      - ./platform_demo/origin_traffic.py:/app/origin_traffic.py:ro
+
+  client-b:
+    <<: *traffic-client
+    environment:
+      AP_EYE_TRAFFIC_CLIENT: b
+      AP_EYE_TRAFFIC_RUN: ${AP_EYE_TRAFFIC_RUN:-manual}
+
+  client-c:
+    <<: *traffic-client
+    environment:
+      AP_EYE_TRAFFIC_CLIENT: c
+      AP_EYE_TRAFFIC_RUN: ${AP_EYE_TRAFFIC_RUN:-manual}
 
 volumes:
   ap_eye_pg:

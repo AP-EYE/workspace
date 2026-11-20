@@ -2,9 +2,12 @@
 
 import json
 import os
+import re
+from pathlib import Path
 import unittest
 
-from ap_eye.collector.gateway import read_gateway_log
+from ap_eye.collector.gateway import IP_KINDS, UA_KINDS, UNKNOWN, read_gateway_log, to_event
+from ap_eye.screening.features import AUTOMATION_UA, NON_AUTOMATION_UA
 
 SAMPLE = os.path.join(os.path.dirname(__file__), "data", "gateway_access.jsonl")
 
@@ -90,6 +93,68 @@ class GatewayFailureTests(unittest.TestCase):
 
     def test_no_lines_is_zero_received_not_success(self) -> None:
         self.assertEqual(read_gateway_log([]), ([], {"received": 0, "parsed": 0, "failed": 0, "failures": []}))
+
+
+class GatewayOriginTests(unittest.TestCase):
+    """#188: IP·UA는 게이트웨이 지문과 종류로만 옮기고 원문은 복사하지 않는다."""
+
+    good = {"time": "2026-11-20T13:00:00+09:00", "method": "GET", "path": "/a", "status": 200}
+
+    def test_fingerprints_and_kinds_are_kept(self) -> None:
+        client = {"ip": "hmac:1111aaaa2222bbbb", "ip_kind": "private", "ua": "hmac:3333cccc4444dddd", "ua_kind": "tool"}
+        event = to_event({**self.good, "client": client})
+        self.assertEqual((event["client_ip"], event["client_ip_kind"], event["user_agent"], event["user_agent_kind"]),
+                         ("hmac:1111aaaa2222bbbb", "private", "hmac:3333cccc4444dddd", "tool"))
+
+    def test_raw_values_are_never_copied(self) -> None:
+        """#188 이전 로그(IP 원문 문자열), 키가 없을 때의 ***, 지문이 아닌 값은 모두 모름("")이다. null은 없다."""
+        for client in ("172.29.0.1", {"ip": "203.0.113.9", "ua": "curl/8.12.1"}, {"ip": "***", "ua": "***"}, None):
+            event = to_event({**self.good, "client": client})
+            self.assertEqual((event["client_ip"], event["user_agent"]), ("", ""), client)
+            self.assertNotIn("203.0.113.9", json.dumps(event))
+            self.assertNotIn("curl", json.dumps(event))
+        self.assertEqual(to_event(self.good)["client_ip_kind"], "unknown")
+        self.assertNotIn(None, [to_event({**self.good, "client": c})[k] for c in (None, "1.2.3.4", {})
+                                for k in ("client_ip", "client_ip_kind", "user_agent", "user_agent_kind")])
+
+    def test_sample_log_before_188_has_no_origin(self) -> None:
+        with open(SAMPLE, encoding="utf-8") as handle:
+            events, _ = read_gateway_log(handle)
+        self.assertTrue(all(event["client_ip"] == "" and event["user_agent"] == "" for event in events))
+        self.assertNotIn("172.29.0.1", json.dumps(events))
+
+    def test_unknown_kinds_become_unknown_not_failures(self) -> None:
+        """#190 리뷰: origin.js에 종류를 더해도 수집이 멈추지 않게 모르는 종류는 "unknown"으로 둔다."""
+        cases = [{"ip_kind": "office", "ua_kind": "robot", "ip": "hmac:aaaa", "ua": "hmac:bbbb"},
+                 {"ip_kind": ["private"], "ua_kind": 3}]
+        events, stats = read_gateway_log([json.dumps({**self.good, "client": client}) for client in cases])
+        self.assertEqual(stats["failed"], 0)
+        self.assertEqual([(e["client_ip_kind"], e["user_agent_kind"]) for e in events], [("unknown", "unknown")] * 2)
+        self.assertEqual((events[0]["client_ip"], events[0]["user_agent"]), ("hmac:aaaa", "hmac:bbbb"))
+
+    def test_client_that_is_not_an_object_fails(self) -> None:
+        events, stats = read_gateway_log([json.dumps({**self.good, "client": [1]})])
+        self.assertEqual((events, [failure["reason"] for failure in stats["failures"]]), ([], ["invalid client"]))
+
+
+class OriginKindListTests(unittest.TestCase):
+    """#190 리뷰: origin.js, 수집기 목록, 피처의 자동화 구분이 서로 어긋나면 머지 전에 테스트가 실패한다."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        source = (Path(__file__).parents[1] / "gateway" / "origin.js").read_text(encoding="utf-8")
+        source = re.sub(r"//.*", "", source)  # comments may quote kind names
+        cls.ua = set(re.findall(r"'(\w+)'", source[source.index("const UA_KINDS"):source.index("function ipKind")]))
+        cls.ip = set(re.findall(r"'(\w+)'", source[source.index("function ipKind"):source.index("function client")]))
+
+    def test_collector_lists_match_origin_js(self) -> None:
+        self.assertEqual(self.ua, UA_KINDS)
+        self.assertEqual(self.ip, IP_KINDS)
+
+    def test_every_ua_kind_is_either_automation_or_not(self) -> None:
+        self.assertEqual(AUTOMATION_UA | NON_AUTOMATION_UA, UA_KINDS)
+        self.assertFalse(AUTOMATION_UA & NON_AUTOMATION_UA)
+        self.assertNotIn(UNKNOWN, AUTOMATION_UA | NON_AUTOMATION_UA)  # unknown must stay -1, never 0
 
 
 if __name__ == "__main__":

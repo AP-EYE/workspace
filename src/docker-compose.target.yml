@@ -15,4 +15,5 @@ services:
     volumes:
       - ./ap_eye/gateway/target.conf.template:/etc/nginx/templates/nginx.conf.template:ro
       - ./ap_eye/gateway/metadata.js:/etc/nginx/njs/metadata.js:ro
+      - ./ap_eye/gateway/origin.js:/etc/nginx/njs/origin.js:ro
       - ./.runtime/target-gateway/logs:/var/log/ap_eye

@@ -55,6 +55,33 @@ class AutomaticIngestTests(unittest.TestCase):
                 self.assertEqual(latest['environment'], 'test')
                 self.assertNotIn('hmac:person', str(latest))
 
+    def test_origin_fingerprints_are_ingested_but_not_stored(self):
+        """#188: 새 client 형식도 반영되고, IP·UA 지문은 운영 저장에 들어가지 않는다."""
+        from ap_eye.ops.auto_ingest import ingest_once
+        client = {'ip': 'hmac:ip-fingerprint', 'ip_kind': 'private', 'ua': 'hmac:ua-fingerprint', 'ua_kind': 'tool'}
+        record = json.loads(line('2026-11-03T01:00:00Z', 1))
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'access.log'
+            path.write_text(json.dumps({**record, 'client': client}) + '\n', encoding='utf-8')
+            result = ingest_once(DSN, path, 'trusted-gateway', test_source='auto-test')
+            self.assertEqual((result['parsed'], result['failed']), (1, 0))
+            with connect(DSN) as conn:
+                stored = str(conn.execute("SELECT payload FROM ops_records WHERE kind='traffic' ORDER BY at DESC LIMIT 1").fetchone())
+            for value in ('ip-fingerprint', 'ua-fingerprint', 'private', 'tool'):
+                self.assertNotIn(value, stored)
+
+    def test_unknown_origin_kind_does_not_stop_ingest(self):
+        """#190 리뷰: origin.js에 종류를 더하고 수집기 목록을 못 고쳐도 자동 수집은 계속된다."""
+        from ap_eye.ops.auto_ingest import ingest_once
+        record = json.loads(line('2026-11-03T01:00:00Z', 1))
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'access.log'
+            path.write_text(json.dumps({**record, 'client': {'ua_kind': 'robot'}}) + '\n', encoding='utf-8')
+            result = ingest_once(DSN, path, 'trusted-gateway', test_source='auto-test')
+            self.assertEqual((result['parsed'], result['failed']), (1, 0))
+            with connect(DSN) as conn:
+                self.assertEqual(conn.execute("SELECT count(*) AS n FROM ops_records WHERE kind='traffic'").fetchone()['n'], 1)
+
     def test_background_worker_ingests_without_any_dashboard_request(self):
         from ap_eye.ops.auto_ingest import run_worker
         from threading import Event, Thread
