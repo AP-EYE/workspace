@@ -53,6 +53,34 @@ class GatewaySampleTests(unittest.TestCase):
         self.assertTrue(self.events[7]["query"].startswith("page=1&access_token=hmac:"))
 
 
+class GatewayCookieActorTests(unittest.TestCase):
+    """#213: 게이트웨이가 쿠키를 {이름: 지문}으로 남기면 세션 쿠키로 요청자를 묶는다."""
+
+    @staticmethod
+    def actor(cookie, authorization=None) -> str | None:
+        headers = {"cookie": cookie} if authorization is None else {"cookie": cookie, "authorization": authorization}
+        record = {"time": "2026-11-21T13:00:00+09:00", "method": "GET", "path": "/a", "status": 200,
+                  "request": {"headers": headers}}
+        return to_event(record)["actor"]
+
+    def test_other_cookies_do_not_change_actor(self) -> None:
+        first = self.actor({"sid": "hmac:aaa", "_ga": "hmac:111"})
+        self.assertEqual(self.actor({"_ga": "hmac:222", "sid": "hmac:aaa", "theme": "hmac:dark"}), first)
+        self.assertNotEqual(self.actor({"sid": "hmac:bbb", "_ga": "hmac:111"}), first)
+
+    def test_all_cookies_when_no_session_name(self) -> None:
+        self.assertEqual(self.actor({"b": "hmac:2", "a": "hmac:1"}), "a=hmac:1; b=hmac:2")
+
+    def test_authorization_wins_and_old_string_cookie_still_works(self) -> None:
+        self.assertEqual(self.actor({"sid": "hmac:aaa"}, "hmac:tok"), "hmac:tok")
+        self.assertEqual(self.actor("hmac:whole"), "hmac:whole")
+        self.assertIsNone(self.actor({}))
+
+    def test_cookie_value_that_is_not_text_fails(self) -> None:
+        with self.assertRaises(ValueError):
+            self.actor({"sid": 1})
+
+
 class GatewayFailureTests(unittest.TestCase):
     def test_broken_lines_are_counted_not_dropped(self) -> None:
         good = {"time": "2026-10-30T13:00:00+09:00", "method": "get", "path": "/a", "status": 200}

@@ -253,7 +253,16 @@ ES_PASSWORD=... docker compose --profile elastic up -d gateway test-api filebeat
 3. 로그인 순간도 못 잇는다. 응답 `Set-Cookie`(`sid=AAA; Path=/; HttpOnly`)도 문자열 전체로 지문을 만들어서, 다음 요청의 `Cookie`(`sid=AAA`) 지문과 절대 같아지지 않는다(코드로 확인, 시험 API가 쿠키를 주지 않아 실측은 안 함).
 4. IP 지문은 보조 정보로만 쓴다.
 
-해결안(미적용): 게이트웨이가 쿠키를 이름별로 나눠 값마다 지문을 남긴다. 예: `cookie: {"sid": "hmac:...", "_ga": "hmac:..."}`. `Set-Cookie`도 이름=값 부분만 지문을 만들면 로그인 때 받은 쿠키와 다음 요청을 이을 수 있다. 헤더가 `flattened`라서 ES 쪽은 바꿀 것이 없다. 세션 쿠키 이름(`session`, `sid`, `JSESSIONID` 등)은 앱마다 달라서 취약 앱별로 확인해야 한다.
+해결(#213): 게이트웨이가 쿠키를 이름별로 나눠 값마다 지문을 남긴다. 예: `cookie: {"sid": "hmac:...", "_ga": "hmac:..."}`. `Set-Cookie`는 이름=값 부분만 지문을 만들어 로그인 때 받은 쿠키와 다음 요청의 지문이 같다. 헤더가 `flattened`라서 ES 쪽은 바꿀 것이 없다.
+
+| 보낸 쿠키 | `cookie.sid` 지문 |
+|---|---|
+| `sid=AAA` / `sid=AAA; _ga=1` / `sid=AAA; _ga=2` / `theme=dark; sid=AAA` / `sid=AAA;theme=dark` | 5건 모두 `4a56...` |
+| `sid=BBB; _ga=1` | `7cbc...` |
+
+ES에서 `ap_eye.request.headers.cookie.sid`를 term으로 찾으면 `sid=AAA` 세션 5건이 모두 나온다. `Set-Cookie`와 `Cookie` 지문이 같은지는 시험 API가 쿠키를 주지 않아 단위 테스트(`test_gateway_log.py`)로 확인했다.
+
+collector(`collector/gateway.py`)의 요청자(`actor`)도 바꿨다. 인증 헤더가 없으면 이름에 `sess`나 `sid`가 든 쿠키만 쓰고, 그런 이름이 없으면 모든 쿠키를 쓴다. #213 이전의 문자열 쿠키 로그도 그대로 읽는다. 세션 쿠키 이름이 이 규칙에 안 맞는 앱이 나오면 앱별 설정으로 받는다. 실제 운영 앱용 `metadata.js`는 쿠키를 아직 통째로 지문 처리한다(이번 범위 밖).
 
 ## 조사 범위 밖
 

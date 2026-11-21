@@ -39,6 +39,27 @@ def _text(value, field: str) -> str | None:
     return value
 
 
+# 세션 쿠키로 보는 이름. memos_session, JSESSIONID, PHPSESSID, connect.sid, sessionid 등
+# ponytail: 이름으로만 고른다. 앱별 세션 쿠키 이름이 이 규칙에 안 맞으면 앱 설정으로 받는다
+SESSION_COOKIE = re.compile(r"sess|sid", re.IGNORECASE)
+
+
+def _actor(headers: dict) -> str | None:
+    """요청자: 인증 헤더 지문, 없으면 세션 쿠키 지문. 둘 다 없으면 비로그인(None).
+
+    #213부터 게이트웨이는 쿠키를 {이름: 지문}으로 남긴다. 세션 쿠키만 쓰므로 분석 쿠키 등이 바뀌어도 요청자가 유지된다.
+    세션 쿠키로 볼 이름이 없으면 모든 쿠키를 쓴다. 문자열 쿠키(#213 이전 로그)는 그대로 쓴다.
+    """
+    authorization = _text(headers.get("authorization"), "request")
+    cookie = headers.get("cookie")
+    if authorization or cookie is None or isinstance(cookie, str):
+        return authorization or cookie
+    if not isinstance(cookie, dict) or not all(isinstance(value, str) for value in cookie.values()):
+        raise Invalid("invalid request")
+    names = sorted(name for name in cookie if SESSION_COOKIE.search(name)) or sorted(cookie)
+    return "; ".join(f"{name}={cookie[name]}" for name in names) or None
+
+
 def _part(part, field: str) -> dict:
     part = {} if part is None else part
     if not isinstance(part, dict):
@@ -102,8 +123,7 @@ def to_event(record: dict) -> dict:
         "path": path,
         "query": _text(record.get("query"), "query") or "",
         "status": status,
-        # 요청자: 게이트웨이가 남긴 인증 헤더 지문, 없으면 쿠키 지문. 둘 다 없으면 비로그인(None)
-        "actor": _text(headers.get("authorization") or headers.get("cookie"), "request"),
+        "actor": _actor(headers),
         "duration_ms": record.get("duration_ms"),
         **_client(record.get("client")),
         "request": request,

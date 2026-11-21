@@ -117,7 +117,7 @@ class GatewayLogTests(unittest.TestCase):
         self.assertEqual(content["password"], "***")  # 비밀번호는 지문도 남기지 않는다
         self.assertTrue(content["profile"]["apiKey"].startswith("hmac:"))
         self.assertEqual(content["profile"]["authorId"], 7)  # 소유자 같은 일반 값은 그대로
-        self.assertTrue(line["request"]["headers"]["cookie"].startswith("hmac:"))
+        self.assertTrue(line["request"]["headers"]["cookie"]["memos_session"].startswith("hmac:"))  # #213 이름별 지문
 
     def test_form_request_body_is_masked(self) -> None:
         self.assertEqual(self.lines[5]["request"]["body"]["content"], "username=alice&password=***")
@@ -148,6 +148,8 @@ console.log(JSON.stringify([
   ['172.29.0.1', '10.1.2.3', '127.0.0.1', '8.8.8.8', '::1', 'fd00::1', '2001:db8::1', '::ffff:10.0.0.1', 'unix:']
     .map(origin.ipKind),
   origin.client({variables: {remote_addr: '10.0.0.1'}, headersIn: {}}, function () { return null; }),
+  [log.headers([['Cookie', 'sid=sess-4kd; _ga=1']], []), log.headers([['Cookie', '_ga=2;theme=dark; sid=sess-4kd']], []),
+   log.headers([['Set-Cookie', 'sid=sess-4kd; Path=/; HttpOnly'], ['Set-Cookie', 'theme=dark']], [])],
 ]));
 """
 
@@ -161,7 +163,7 @@ class LogFunctionTests(unittest.TestCase):
             input=NJS_CASES, capture_output=True, text=True, timeout=30, cwd=os.path.join(os.path.dirname(__file__), "..", ".."),
         ).stdout
         (cls.truncated, cls.xml, cls.broken, cls.full, cls.form, cls.bad_key,
-         cls.ua_kinds, cls.ip_kinds, cls.no_key) = json.loads(output.strip().splitlines()[-1])
+         cls.ua_kinds, cls.ip_kinds, cls.no_key, cls.cookies) = json.loads(output.strip().splitlines()[-1])
 
     def test_truncated_and_unreadable_bodies_keep_no_content(self) -> None:
         self.assertEqual(self.truncated, {"bytes": 200, "logged": "withheld"})  # 잘린 응답
@@ -181,6 +183,16 @@ class LogFunctionTests(unittest.TestCase):
     def test_origin_has_no_null(self) -> None:
         """교수님 11/16: 키는 항상 넣고 null 대신 정한 값. 키가 없거나 UA 헤더가 없으면 빈 문자열."""
         self.assertEqual(self.no_key, {"ip": "", "ip_kind": "private", "ua": "", "ua_kind": "none"})
+
+    def test_cookies_are_fingerprinted_by_name(self) -> None:
+        """#213: 다른 쿠키·순서·공백이 바뀌어도 세션 쿠키 지문은 같고, 로그인 때 받은 Set-Cookie와도 같다."""
+        first, second, issued = self.cookies
+        self.assertEqual(sorted(first["cookie"]), ["_ga", "sid"])
+        self.assertEqual(first["cookie"]["sid"], second["cookie"]["sid"])
+        self.assertNotEqual(first["cookie"]["_ga"], second["cookie"]["_ga"])
+        self.assertEqual(issued["set-cookie"]["sid"], first["cookie"]["sid"])
+        self.assertEqual(sorted(issued["set-cookie"]), ["sid", "theme"])
+        self.assertNotIn("sess-4kd", json.dumps(self.cookies))
 
 
 if __name__ == "__main__":
