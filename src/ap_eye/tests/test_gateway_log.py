@@ -150,6 +150,13 @@ console.log(JSON.stringify([
   origin.client({variables: {remote_addr: '10.0.0.1'}, headersIn: {}}, function () { return null; }),
   [log.headers([['Cookie', 'sid=sess-4kd; _ga=1']], []), log.headers([['Cookie', '_ga=2;theme=dark; sid=sess-4kd']], []),
    log.headers([['Set-Cookie', 'sid=sess-4kd; Path=/; HttpOnly'], ['Set-Cookie', 'theme=dark']], [])],
+  [log.body('{"token":"tok-q7v"}', 'application/json', 19).content.token,
+   log.headers([['Authorization', 'Bearer tok-q7v']], []).authorization,
+   log.headers([['Authorization', 'bearer  tok-q7v']], []).authorization,
+   log.headers([['Authorization', 'Token tok-q7v']], []).authorization,
+   log.headers([['Authorization', 'JWT tok-q7v']], []).authorization,
+   log.headers([['Authorization', 'tok-q7v']], []).authorization,
+   log.headers([['Authorization', 'Bearer tok-other']], []).authorization],
 ]));
 """
 
@@ -163,7 +170,7 @@ class LogFunctionTests(unittest.TestCase):
             input=NJS_CASES, capture_output=True, text=True, timeout=30, cwd=os.path.join(os.path.dirname(__file__), "..", ".."),
         ).stdout
         (cls.truncated, cls.xml, cls.broken, cls.full, cls.form, cls.bad_key,
-         cls.ua_kinds, cls.ip_kinds, cls.no_key, cls.cookies) = json.loads(output.strip().splitlines()[-1])
+         cls.ua_kinds, cls.ip_kinds, cls.no_key, cls.cookies, cls.bearer) = json.loads(output.strip().splitlines()[-1])
 
     def test_truncated_and_unreadable_bodies_keep_no_content(self) -> None:
         self.assertEqual(self.truncated, {"bytes": 200, "logged": "withheld"})  # 잘린 응답
@@ -193,6 +200,13 @@ class LogFunctionTests(unittest.TestCase):
         self.assertEqual(issued["set-cookie"]["sid"], first["cookie"]["sid"])
         self.assertEqual(sorted(issued["set-cookie"]), ["sid", "theme"])
         self.assertNotIn("sess-4kd", json.dumps(self.cookies))
+
+    def test_bearer_token_matches_login_response(self) -> None:
+        """#222: 로그인 응답 본문의 토큰과 이후 Authorization 지문이 같다. 방식 이름(Bearer, DRF의 Token, JWT)은 뗀다."""
+        issued, *same, other = self.bearer
+        self.assertTrue(issued.startswith("hmac:"))
+        self.assertEqual(same, [issued] * 5)  # Bearer, bearer(공백 2개), Token, JWT, 방식 이름 없음
+        self.assertNotEqual(other, issued)  # 다른 토큰은 다른 지문
 
 
 if __name__ == "__main__":
