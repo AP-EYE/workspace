@@ -37,6 +37,8 @@ class RuntimeFixture:
         self.selections = [dict(api_key=a, object_id=o, account=c) for a, o, c in selections]
         if self.mode != 'task_failed_empty':
             self.first = broker.execute(self.selections[0])
+            if self.mode == 'repeat_complete':
+                assert broker.execute(self.selections[0]) == self.first
         if self.mode == 'fail':
             raise RuntimeError('private-upstream-details-never-save')
         if self.mode == 'complete' or self.mode.endswith('_complete'):
@@ -85,12 +87,15 @@ class ArtexOpsTests(unittest.TestCase):
         self.app.state.artex_runs.runtime_factory = RuntimeFixture
         self.calls = []
         calls = self.calls
+        self.request_ids = []
+        request_ids = self.request_ids
         self.target_body = {'data': {'id': 9, 'creatorId': '42', 'visibility': 'PRIVATE',
                                     'content': 'private-response-content'}}
         target_body = self.target_body
         class Target(BaseHTTPRequestHandler):
             def do_GET(self):
                 calls.append(self.path)
+                request_ids.append(self.headers.get('X-Request-ID'))
                 raw = json.dumps(target_body).encode()
                 self.send_response(200)
                 self.send_header('Content-Length', str(len(raw)))
@@ -148,6 +153,23 @@ class ArtexOpsTests(unittest.TestCase):
         self.assertEqual(payload['status'], 'completed')
         self.assertTrue(payload['termination_confirmed'])
         self.assertEqual(len(self.calls), 2)
+        ledger_response = self.login('view').get(f'/api/scans/{run_id}/requests')
+        self.assertEqual(ledger_response.status_code, 200)
+        events = ledger_response.json()['events']
+        self.assertEqual(len(events), 4)
+        ids = set(self.request_ids)
+        self.assertEqual(len(ids), 2)
+        self.assertEqual({event['correlation_id'] for event in events}, ids)
+        for request_id in ids:
+            self.assertEqual({event['phase'] for event in events
+                              if event['correlation_id'] == request_id},
+                             {'attempt_started', 'response_received'})
+        self.assertEqual({event.get('http_status') for event in events
+                          if event['phase'] == 'response_received'}, {200})
+        self.assertEqual(self.client().get(f'/api/scans/{run_id}/requests').status_code, 401)
+        self.assertNotIn('protected-query-fixture', ledger_response.text)
+        self.assertNotIn('owner-fixture-token', ledger_response.text)
+        self.assertNotIn('reader-fixture-token', ledger_response.text)
 
         self.assertTrue(all('token=protected-query-fixture' in p for p in self.calls))
         self.assertEqual(payload['result']['execution']['evidence_version'], 3)
@@ -163,6 +185,13 @@ class ArtexOpsTests(unittest.TestCase):
         self.assertEqual(self.login('view').get('/api/scans/' + run_id).status_code, 200)
         self.admin.get('/api/operations')
         self.assertEqual(len(self.calls), 2)
+
+    def test_cached_selection_does_not_add_wire_request_or_ledger_event(self):
+        RuntimeFixture.mode = 'repeat_complete'
+        run_id = self.start()
+        self.assertEqual(self.wait(run_id)['payload']['status'], 'completed')
+        self.assertEqual(len(self.calls), 2)
+        self.assertEqual(len(self.admin.get(f'/api/scans/{run_id}/requests').json()['events']), 4)
 
     def test_public_shared_and_missing_policy_survive_storage_and_readback(self):
         for visibility, readers, expected in (

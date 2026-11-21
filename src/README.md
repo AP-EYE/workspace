@@ -4,6 +4,8 @@
 
 ARTEX 운영 연동(#164)은 기존 `python -m ap_eye.ops`로 실행합니다. 로컬 모델(기본)과 OpenRouter(선택)는 [서버 환경변수](artex-model.env.example)로 선택하며 승인·실행·취소·저장·화면은 같은 제품 코드를 사용합니다. [실행 계약과 외부 API 전송 범위](../arch/164-artex-ops.md#기존-운영-앱에서-모델-선택)를 확인하세요.
 
+ARTEX의 실제 GET마다 호스트 송신 경계가 새 `X-Request-ID`를 붙입니다. 승인된 실행의 요청별 원장은 PostgreSQL `ops_records`의 `artex_request_event` 행에 `attempt_started`와 `response_received` 또는 `transport_error`를 각각 추가하며, `GET /api/scans/{run_id}/requests`로 조회합니다. 원장에는 계정 별칭·승인된 객체·응답 상태만 남기고 인증값, 쿼리 원문, 응답 본문은 남기지 않습니다. 동일 조합의 ARTEX 캐시 반환은 새 HTTP 요청이나 원장 행을 만들지 않습니다. 게이트웨이 원본의 `request.headers.x-request-id`, Filebeat를 거친 ES의 `ap_eye.request.headers.x-request-id`를 이 ID로 대조하세요. Nginx `request_id`와 ARTEX 내부 `execution.request_id`는 각각 별도 값입니다. `requests_sent`는 요청 예산 카운터여서 게이트웨이 관측 건수와 별도로 보고해야 합니다.
+
 - akto 기여용 코드는 여기가 아니라 fork 레포(예정, `AP-EYE/akto`)에서 작업한다. fork는 기여 지점이 정해지면 만든다.
 - 예전 킥오프 데모는 2026-11-03 사용 종료로 제거했다. [삭제 전 코드·실험 기록](https://github.com/AP-EYE/workspace/tree/2eb35c49a5d803a28ddb1da28f0dae502e71207a/notes/%EC%96%91%EC%9C%A0%EC%83%81/%EB%8D%B0%EB%AA%A8%EC%BD%94%EB%93%9C)은 Git 이력에서 확인할 수 있다.
 

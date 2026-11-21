@@ -95,7 +95,8 @@ class ArtexReadRun:
             envelope = {"execution": {"evidence_version": 1, "scanner": "artex",
                                       "adapter_version": "ops/1", "llm_used": True,
                                       "run_id": self.execution["run_id"],
-                                      "request_id": str(len(self.events) + 1)},
+                                      "request_id": str(len(self.events) + 1),
+                                      "correlation_id": raw.get("correlation_id")},
                         "evidence": legacy, "error": None}
             self.observations[key] = (row, public, envelope)
             self.events.append({"api_key": api.key, "record_id": obj.object_id,

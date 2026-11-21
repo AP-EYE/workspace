@@ -8,7 +8,9 @@ import os
 import socket
 import threading
 import time
+import uuid
 from collections.abc import Mapping
+from datetime import datetime, timezone
 
 from ..targets import TargetConfig, identifier
 
@@ -26,7 +28,7 @@ def deny(reason: str) -> None:
 
 class ScanBoundary:
     def __init__(self, config: TargetConfig, *, approved: bool = False,
-                 environ: Mapping[str, str] | None = None):
+                 environ: Mapping[str, str] | None = None, on_request_event=None):
         if not approved:
             deny("approval_required")
         self.config = config
@@ -35,6 +37,7 @@ class ScanBoundary:
         self._cancelled = threading.Event()
         self._next_request = 0.0
         self._deadline = time.monotonic() + config.max_duration_seconds
+        self.on_request_event = on_request_event
         environment = os.environ if environ is None else environ
         self._headers = {}
         self._secrets = []
@@ -100,8 +103,21 @@ class ScanBoundary:
             remaining = self._deadline - time.monotonic()
             if remaining <= 0:
                 deny("time_budget_exceeded")
+            correlation_id = uuid.uuid4().hex
+            request_event = {
+                "version": "artex-request-event/1", "correlation_id": correlation_id,
+                "api_key": api.key, "api_id": api.api_id,
+                "object_id": self.redact(obj.object_id), "owner_account": obj.owner_account,
+                "account": account, "method": "GET",
+                "path": self.redact(api.request_path(obj.object_id).split("?", 1)[0]),
+            }
+            # Persistence errors here must stop admission, never be translated into
+            # a target transport error by the HTTP exception handler below.
+            if self.on_request_event is not None:
+                self.on_request_event({**request_event, "phase": "attempt_started",
+                                       "at": datetime.now(timezone.utc).isoformat()})
             self._next_request = time.monotonic() + self.config.request_interval_ms / 1000
-            self._requests += 1  # Failed attempts consume the budget too.
+            self._requests += 1  # Failed transport attempts consume the budget too.
             connection_type = http.client.HTTPSConnection if self.config.https else http.client.HTTPConnection
             connection = connection_type(self.config.host, self.config.port,
                                          timeout=min(self.config.timeout_seconds, remaining))
@@ -116,10 +132,12 @@ class ScanBoundary:
             deadline_timer = threading.Timer(remaining, abort)
             deadline_timer.daemon = True
             deadline_timer.start()
-            result = {"account": account, "status": None, "body": None, "error": None}
+            result = {"account": account, "status": None, "body": None, "error": None,
+                      "correlation_id": correlation_id}
             try:
                 connection.request("GET", api.request_path(obj.object_id),
-                                   headers={**self._headers[account], "Accept": "application/json"})
+                                   headers={**self._headers[account], "Accept": "application/json",
+                                            "X-Request-ID": correlation_id})
                 active_socket[0] = connection.sock
                 response = connection.getresponse()
                 result["status"] = response.status
@@ -142,6 +160,12 @@ class ScanBoundary:
             finally:
                 deadline_timer.cancel()
                 connection.close()
+            if self.on_request_event is not None:
+                self.on_request_event({**request_event,
+                                       "phase": "transport_error" if result["error"] == "transport_error"
+                                       else "response_received",
+                                       "at": datetime.now(timezone.utc).isoformat(),
+                                       "http_status": result["status"], "result_error": result["error"]})
             return result
 
     def redact(self, value: object) -> object:

@@ -34,6 +34,7 @@ from ap_eye.scanner.candidates import discover, build_plan
 from ap_eye.targets import parse_config
 from ap_eye.query_evidence import QueryKeys
 from . import auth, ml_models
+from . import request_ledger
 from .live_analysis import evaluate_import, retained_input_start
 from .traffic_chart import read_local, summarize
 from . import stage2_jobs
@@ -903,6 +904,14 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
         refs = list({item['payload']['policy_ref'] for item in history})
         policies = conn.execute("SELECT id,payload FROM ops_records WHERE kind='scan_policy' AND id=ANY(%s) ORDER BY id", (refs,)).fetchall()
         return {**row, 'judgments': history, 'policies': policies}
+
+    @app.get('/api/scans/{key}/requests')
+    def scan_requests(key: str, _user=Depends(require('viewer')), conn=Depends(db)):
+        row = conn.execute("SELECT id FROM ops_records WHERE id=%s AND kind='scan' "
+                           "AND payload->>'engine'='artex'", (key,)).fetchone()
+        if not row:
+            raise HTTPException(404, '없는 ARTEX 검사입니다')
+        return {'run_id': key, 'events': request_ledger.list_for_run(conn, key)}
 
     @app.post('/api/scans/{key}/cancel')
     def cancel_scan(key: str, _body: Body, user=Depends(require('admin')), conn=Depends(db)):

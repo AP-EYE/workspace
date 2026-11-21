@@ -138,6 +138,31 @@ class ScanHTTPTests(unittest.TestCase):
         self.assertEqual([p for p, _ in self.calls], ["/notes/9", "/notes/9"])
         self.assertEqual(self.calls[0][1]["Authorization"], "Bearer " + SECRETS["TEST_OWNER"])
         self.assertEqual(self.calls[1][1]["Authorization"], "Bearer " + SECRETS["TEST_READER"])
+        ids = [headers["X-Request-ID"] for _, headers in self.calls]
+        self.assertEqual(len(set(ids)), 2)
+        self.assertTrue(all(len(value) == 32 for value in ids))
+
+    def test_request_event_write_failure_prevents_http_send(self):
+        def fail(_event):
+            raise RuntimeError('ledger_unavailable')
+
+        boundary = ScanBoundary(parse_config(self.data), approved=True, environ=SECRETS,
+                                on_request_event=fail)
+        with self.assertRaisesRegex(RuntimeError, 'ledger_unavailable'):
+            boundary.read('notes', 9, 'writer')
+        self.assertEqual(self.calls, [])
+        self.assertEqual(boundary.requests_sent, 0)
+
+    def test_transport_error_retains_request_id_and_outcome(self):
+        events = []
+        boundary = ScanBoundary(parse_config(self.data), approved=True, environ=SECRETS,
+                                on_request_event=events.append)
+        with patch('ap_eye.guard.boundary.http.client.HTTPConnection.request', side_effect=OSError):
+            result = boundary.read('notes', 9, 'writer')
+        self.assertEqual(result['error'], 'transport_error')
+        self.assertEqual([event['phase'] for event in events], ['attempt_started', 'transport_error'])
+        self.assertEqual({event['correlation_id'] for event in events}, {result['correlation_id']})
+        self.assertEqual(self.calls, [])
 
     def test_shared_evidence_preserves_configured_report_contract(self):
         # Requested ID remains a string; the target's observed ID remains an int.

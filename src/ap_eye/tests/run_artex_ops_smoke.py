@@ -118,7 +118,8 @@ def main():
     calls = []
     class Target(BaseHTTPRequestHandler):
         def do_GET(self):
-            calls.append({'path': self.path, 'method': self.command})
+            calls.append({'path': self.path, 'method': self.command,
+                          'correlation_id': self.headers.get('X-Request-ID')})
             body = json.dumps({'data': {'id': 10 if args.short_query else 9,
                                        'creatorId': 10 if args.short_query else '42', 'visibility': 'PRIVATE'}}).encode()
             self.send_response(200); self.send_header('Content-Length', str(len(body))); self.end_headers(); self.wfile.write(body)
@@ -181,6 +182,14 @@ def main():
                 assert time.monotonic() - started_at < config['max_duration_seconds'] - 20
             assert result['payload']['termination_confirmed']
             assert len(calls) == (2 if args.scenario == 'complete' else 1), calls
+            ledger = client.get('/api/scans/' + run_id + '/requests')
+            assert ledger.status_code == 200, ledger.text
+            events = ledger.json()['events']
+            assert len(events) == 2 * len(calls), events
+            assert {row['correlation_id'] for row in calls} == {row['correlation_id'] for row in events}
+            assert all(row['correlation_id'] for row in calls)
+            (args.output / 'request-events.json').write_text(
+                json.dumps(events, ensure_ascii=False, indent=2), encoding='utf-8')
             assert result['payload']['result']['findings'][0]['verdict'] == ('BOLA' if args.scenario == 'complete' else '보류')
             assert result['payload']['result']['execution']['evidence_version'] == 3
             if args.short_query:

@@ -14,6 +14,7 @@ from ap_eye.scanner.artex import ArtexReadRun, now
 from ap_eye.evidence import evidence_digest
 from ap_eye.scanner.artex_runtime import DockerArtex
 from . import auth
+from . import request_ledger
 
 RUNTIME_POLL_SECONDS = 2.0
 CONTROL_POLL_SECONDS = .25
@@ -103,6 +104,8 @@ class RunManager:
         usage = {'admitted_calls': None, 'input_tokens': None, 'output_tokens': None, 'accounting_complete': False}
         try:
             broker.on_evidence = lambda result: self.update(run_id, {'result': result})
+            broker.boundary.on_request_event = lambda event: request_ledger.append(
+                self.dsn, run_id, username, event)
             runtime = self.runtime_factory(run_id, cancelled, deadline)
             self.update(run_id, {'status': 'running'})
             task_id = runtime.prepare(config, max_calls, broker)
