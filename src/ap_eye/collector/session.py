@@ -5,7 +5,8 @@
   token   기준 요청과 같은 Authorization 지문
   cookie  기준 요청과 같은 세션 쿠키 지문(collector.gateway.SESSION_COOKIE 이름만)
   login   응답 본문이나 Set-Cookie에 그 지문이 처음 나온 요청(로그인)
-  ip      로그인 직전, 같은 IP 지문으로 토큰·세션 쿠키 없이 보낸 요청(정찰)
+  connection  로그인이나 세션 요청과 같은 TCP 연결(keep-alive)로 토큰 없이 보낸 요청(정찰). IP가 같아도 확실히 같은 클라이언트
+  ip      로그인 직전, 같은 IP·User-Agent 지문으로 토큰·세션 쿠키 없이 보낸 요청(정찰). 가장 약한 근거
 기준 요청에 토큰·세션 쿠키가 없으면 같은 IP 지문의 비로그인 요청을 모은다(basis ip).
 
 세션은 고정 구간이 아니라 요청 사이 간격으로 자른다(근거: docs/research/2026-11-22-세션-묶기-근거.md).
@@ -143,25 +144,41 @@ def _around(search: Search, must: list, at: datetime.datetime, until: datetime.d
     return hits
 
 
-def _chain(hits: list, start: dict, gap: datetime.timedelta, stop: Callable[[dict], bool] = lambda hit: False) -> list:
+def _chain(hits: list, start: dict, gap: datetime.timedelta, stop: Callable[[dict], bool] = lambda hit: False,
+           forward: bool = True) -> list:
     """start 요청에서 앞뒤로, 이웃 요청과의 간격이 gap 이하인 동안 이어진 요청만 남긴다.
-    stop에 걸리는 요청을 만나면 거기서 멈춘다(그 요청은 넣지 않는다)."""
+    stop에 걸리는 요청을 만나면 거기서 멈춘다(그 요청은 넣지 않는다). forward=False면 앞쪽(과거)으로만 간다."""
     hits = sorted({hit["_id"]: hit for hit in hits + [start]}.values(), key=_order)
     i = j = next(n for n, hit in enumerate(hits) if hit["_id"] == start["_id"])
     while i > 0 and _time(hits[i]) - _time(hits[i - 1]) <= gap and not stop(hits[i - 1]):
         i -= 1
-    while j + 1 < len(hits) and _time(hits[j + 1]) - _time(hits[j]) <= gap and not stop(hits[j + 1]):
+    while forward and j + 1 < len(hits) and _time(hits[j + 1]) - _time(hits[j]) <= gap and not stop(hits[j + 1]):
         j += 1
     return hits[i:j + 1]
 
 
-def _anonymous(search: Search, source: list, ip: str, start: dict, until: datetime.datetime, limit: int) -> list:
+def _anonymous(search: Search, source: list, ip: str, start: dict, until: datetime.datetime | None, limit: int) -> list:
     """같은 IP 지문으로 토큰 없이 보낸 요청 중 start에서 IP_GAP 간격으로 이어진 것.
     다른 사람의 요청(세션 쿠키, 로그인)을 만나면 멈춘다. 건너뛰고 이으면 그 너머의 요청은 누구 것인지 알 수 없다
     (#224 시험: Memos 로그인에서 거슬러 올라가다 앞서 VulnShop을 쓴 다른 사람의 요청 490건이 붙었다)."""
-    hits = _around(search, [*source, {"term": {"ap_eye.client.ip": ip}}], _time(start), until, limit,
+    # IP에 User-Agent 지문까지 같아야 이어 붙인다. 같은 NAT 뒤라도 도구·브라우저가 다르면 다른 사람으로 본다
+    ua = _get(start["_source"], "ap_eye.client.ua")
+    same = [{"term": {"ap_eye.client.ip": ip}}] + ([{"term": {"ap_eye.client.ua": ua}}] if ua else [])
+    # until이 없으면 start 이전만 본다(로그인 직전 정찰). 시각이 초 단위라 같은 초의 뒤 요청은 파일 순서로 거른다
+    hits = _around(search, [*source, *same], _time(start), until or _time(start), limit,
                    must_not=[{"exists": {"field": "ap_eye.request.headers.authorization"}}])
-    return _chain(hits, start, IP_GAP, stop=lambda hit: _someone_else(hit["_source"]))
+    return _chain(hits, start, IP_GAP, stop=lambda hit: _someone_else(hit["_source"]), forward=until is not None)
+
+
+def _same_connection(search: Search, source: list, hits: list, at: datetime.datetime, limit: int) -> list:
+    """hits와 같은 TCP 연결로 토큰 없이 보낸 요청. 연결이 같으면 같은 클라이언트라 IP 사슬보다 강한 근거다."""
+    ids = sorted({cid for hit in hits if (cid := _get(hit["_source"], "ap_eye.connection.id"))})
+    if not ids:
+        return []
+    # ponytail: 한 연결을 여러 사용자가 같이 쓰는 프록시(연결 풀)는 고려하지 않는다. 다른 사람의 로그인 응답만 뺀다
+    found = _around(search, [*source, {"terms": {"ap_eye.connection.id": ids}}], at, at + LOOKBACK, limit,
+                    must_not=[{"exists": {"field": "ap_eye.request.headers.authorization"}}])
+    return [hit for hit in found if not _someone_else(hit["_source"])]
 
 
 def group_session(search: Search, request_id: str, limit: int = LIMIT) -> list[dict]:
@@ -184,7 +201,8 @@ def group_session(search: Search, request_id: str, limit: int = LIMIT) -> list[d
             found.setdefault(hit["_id"], (hit, basis(hit) if callable(basis) else basis))
 
     if token or cookies:
-        keys = ([{"term": {"ap_eye.request.headers.authorization": token}}] if token else []) +                [{"term": {f"ap_eye.request.headers.cookie.{name}": value}} for name, value in cookies.items()]
+        keys = (([{"term": {"ap_eye.request.headers.authorization": token}}] if token else [])
+                + [{"term": {f"ap_eye.request.headers.cookie.{name}": value}} for name, value in cookies.items()])
         session = _chain(_around(search, source, at, at + LOOKBACK, limit, should=keys), anchor, IDLE)
 
         def basis(hit: dict) -> str:
@@ -192,25 +210,29 @@ def group_session(search: Search, request_id: str, limit: int = LIMIT) -> list[d
         add(session, basis)
         # 로그인: 세션 첫 요청 전 IDLE 안에서 응답 본문(키 이름과 상관없이 flattened 전체)이나
         # Set-Cookie로 그 지문을 처음 준 요청
-        issued = ([{"term": {"ap_eye.response.body.content": token}}] if token else []) +                  [{"term": {f"ap_eye.response.headers.set-cookie.{name}": value}} for name, value in cookies.items()]
+        issued = (([{"term": {"ap_eye.response.body.content": token}}] if token else [])
+                  + [{"term": {f"ap_eye.response.headers.set-cookie.{name}": value}} for name, value in cookies.items()])
         login = search(_query([_range(_time(session[0]) - IDLE, _time(session[-1])), *source], issued, size=1))
         add(login, "login")
-        # 정찰: 로그인 요청에서 거꾸로 IP_GAP 간격으로 이어진 비로그인 요청.
+        # 정찰 1: 로그인·세션 요청과 같은 연결로 온 비로그인 요청(강함)
+        add(_same_connection(search, source, login + session, _time(session[0]) - LOOKBACK, limit), "connection")
+        # 정찰 2: 로그인 요청에서 거꾸로 IP_GAP 간격으로 이어진 같은 IP·UA의 비로그인 요청(약함).
         # 로그인을 못 찾으면 붙이지 않는다. 같은 IP의 다른 사람 요청이 섞인다
         if login:
-            add(_anonymous(search, source, _get(login[0]["_source"], "ap_eye.client.ip"), login[0], _time(login[0]), limit), "ip")
+            add(_anonymous(search, source, _get(login[0]["_source"], "ap_eye.client.ip"), login[0], None, limit), "ip")
     elif ip:
+        add(_same_connection(search, source, [anchor], at - LOOKBACK, limit), "connection")
         add(_anonymous(search, source, ip, anchor, at + LOOKBACK, limit), "ip")
     else:
         add([anchor], "ip")  # 지문 키가 없던 로그. 기준 요청만 넘긴다
 
     events = []
-    # limit을 넘으면 기준 요청·로그인, 토큰·쿠키, IP 순서로 남기고, 같은 순위에서는 기준 요청에 가까운 것부터
+    # limit을 넘으면 기준 요청·로그인, 토큰·쿠키, 연결, IP 순서로 남기고, 같은 순위에서는 기준 요청에 가까운 것부터
     def rank(item: tuple) -> tuple:
         hit, basis = item
         first = hit["_id"] == anchor["_id"] or basis == "login"
         offset = (_get(hit["_source"], "log.offset") or 0) - (_get(anchor["_source"], "log.offset") or 0)
-        return (0 if first else 2 if basis == "ip" else 1), abs(_time(hit) - at), abs(offset)
+        return (0 if first else {"ip": 3, "connection": 2}.get(basis, 1)), abs(_time(hit) - at), abs(offset)
     kept = sorted(found.values(), key=rank)[:limit]
     for hit, basis in sorted(kept, key=lambda item: _order(item[0])):
         event = to_event(to_record(hit["_source"]))

@@ -29,6 +29,9 @@ def _match(doc, clause):
         field, value = next(iter(body.items()))
         found = _get(doc, field)
         return value in _leaves(found) if isinstance(found, dict) else found == value  # flattened 루트는 아무 값
+    if kind == "terms":
+        field, values = next(iter(body.items()))
+        return _get(doc, field) in values
     if kind == "exists":
         return _get(doc, body["field"]) is not None
     if kind == "range":
@@ -55,12 +58,14 @@ class FakeES:
         return found[:body.get("size", 10)]
 
 
-def doc(minute, path, rid, *, ip="hmac:ip-shared", auth=None, cookie=None, body=None, set_cookie=None, method="GET"):
+def doc(minute, path, rid, *, ip="hmac:ip-shared", auth=None, cookie=None, body=None, set_cookie=None, method="GET",
+        ua="hmac:ua", conn=None):
     request_headers = {**({"authorization": auth} if auth else {}), **({"cookie": cookie} if cookie else {})}
     response = {"headers": {"set-cookie": set_cookie} if set_cookie else {}, "body": {"logged": "full", "content": body}}
     return {"@timestamp": f"2026-11-22T01:{minute:02d}:00+00:00", "http": {"request": {"id": rid, "method": method},
             "response": {"status_code": 200}}, "url": {"path": path, "query": ""},
-            "ap_eye": {"client": {"ip": ip, "ip_kind": "private", "ua": "hmac:ua", "ua_kind": "tool"},
+            "ap_eye": {"client": {"ip": ip, "ip_kind": "private", "ua": ua, "ua_kind": "tool"},
+                       **({"connection": {"id": conn, "seq": 1}} if conn else {}),
                        "request": {"headers": request_headers}, "response": response}}
 
 
@@ -168,6 +173,40 @@ class BoundaryTests(unittest.TestCase):
         mine, theirs = at(1, 0, "/a", "mine", auth=JOHN), at(1, 1, "/b", "theirs", auth=JOHN)
         mine["agent"], theirs["agent"] = {"id": "pc-1"}, {"id": "pc-2"}
         self.assertEqual([e["request_id"] for e in group_session(FakeES([mine, theirs]), "mine")], ["mine"])
+
+
+class SameIpTests(unittest.TestCase):
+    """#224: 모두 IP가 같아도(NAT, 로컬 Docker) 연결 지문과 User-Agent로 다른 사람을 가른다.
+    두 시험 모두 jane이 john보다 먼저 같은 IP로 로그인해서, IP만으로는 john의 정찰을 붙일 수 없는 상황이다."""
+
+    def test_same_connection_links_recon_even_when_ip_chain_stops(self):
+        es = FakeES([at(1, 0, "/products", "john-recon", conn="hmac:c1"),
+                     at(1, 1, "/login", "jane-login", method="POST", body={"token": JANE}, conn="hmac:c2"),
+                     at(1, 2, "/login", "login", method="POST", body={"token": JOHN}, conn="hmac:c1"),
+                     at(1, 3, "/users/3", "bola", auth=JOHN, conn="hmac:c1")])
+        self.assertEqual([(e["request_id"], e["basis"]) for e in group_session(es, "bola")],
+                         [("john-recon", "connection"), ("login", "login"), ("bola", "token")])
+
+    def test_other_user_agent_does_not_stop_or_join_ip_chain(self):
+        es = FakeES([at(1, 0, "/products", "john-recon", ua="hmac:curl"),
+                     at(1, 1, "/products", "jane-recon", ua="hmac:browser"),
+                     at(1, 1, "/login", "jane-login", method="POST", body={"token": JANE}, ua="hmac:browser"),
+                     at(1, 2, "/login", "login", method="POST", body={"token": JOHN}, ua="hmac:curl"),
+                     at(1, 3, "/users/3", "bola", auth=JOHN, ua="hmac:curl")])
+        self.assertEqual([(e["request_id"], e["basis"]) for e in group_session(es, "bola")],
+                         [("john-recon", "ip"), ("login", "login"), ("bola", "token")])
+
+
+class AfterLoginTests(unittest.TestCase):
+    def test_recon_never_includes_requests_after_login_in_same_second(self):
+        """#224 시험: 로그인과 같은 초에 뒤이어 온 비로그인 요청(다음 사람의 정찰)이 붙었다. 파일 순서로 뒤면 뺀다."""
+        before, login, after = (at(1, 0, "/p", "before"), at(1, 0, "/login", "login", method="POST", body={"token": JOHN}),
+                                at(1, 0, "/p", "after"))
+        anchor = at(1, 1, "/users/3", "bola", auth=JOHN)
+        for n, item in enumerate((before, login, after, anchor)):
+            item["log"] = {"offset": n}
+        self.assertEqual([e["request_id"] for e in group_session(FakeES([before, login, after, anchor]), "bola")],
+                         ["before", "login", "bola"])
 
 
 class OrderTests(unittest.TestCase):

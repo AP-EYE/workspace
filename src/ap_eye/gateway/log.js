@@ -161,6 +161,9 @@ function line(r) {
         time: v.time_iso8601,
         request_id: v.request_id,
         client: origin.client(r, print),
+        // #224 같은 TCP 연결(keep-alive)로 온 요청은 같은 클라이언트다. IP가 같아도(NAT) 갈린다.
+        // 연결 번호는 nginx를 다시 켜면 1부터 다시 세서, 접속 주소·포트와 묶어 지문으로 남긴다. seq는 연결 안에서 몇 번째 요청인지
+        connection: {id: print(v.remote_addr + ' ' + v.remote_port + ' ' + v.connection) || '', seq: Number(v.connection_requests)},
         method: r.method,
         host: v.host,
         path: cut < 0 ? uri : uri.slice(0, cut),
