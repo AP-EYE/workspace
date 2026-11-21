@@ -1,5 +1,5 @@
 // 게이트웨이 로그(#69): 요청·응답 하나를 JSON 한 줄로 만든다.
-// 토큰·비밀번호·IP·User-Agent는 파일에 쓰기 전에 여기서 가린다. 설정은 nginx.conf.
+// 토큰·비밀번호·PIN·VIN·IP·User-Agent는 파일에 쓰기 전에 여기서 가린다. 설정은 nginx.conf.
 
 import origin from 'origin.js';  // IP·UA 지문과 종류(#188)
 
@@ -11,9 +11,9 @@ const FORM_TYPE = /x-www-form-urlencoded/i;
 const MASKABLE = /json|x-www-form-urlencoded/i;
 // 이름(소문자, -·_ 제거)이 이렇게 끝나는 헤더·키·쿼리의 값을 가린다
 // ponytail: 이름만 본다. "data" 같은 이름에 든 토큰은 못 가린다. 값 모양 검사는 필요해지면 추가
-const SECRET = /(password|passwd|pwd|secret|token|apikey|session|sessionid|cookie|authorization)$/;
+const SECRET = /(password|passwd|pwd|secret|token|apikey|session|sessionid|cookie|authorization|pin|pincode|vin)$/;
 // 비밀번호류는 지문도 남기지 않는다. 짧은 값은 지문을 대입해 거꾸로 찾을 수 있다
-const NO_PRINT = /(password|passwd|pwd|secret)$/;
+const NO_PRINT = /(password|passwd|pwd|secret|pin|pincode)$/;
 // 요청 출처 헤더(#188). IP·UA 원문이 담겨 값을 지문으로 바꾼다. 이름은 소문자, -·_ 제거
 const ORIGIN = /^(useragent|xforwardedfor|xrealip|forwarded|trueclientip|cfconnectingip)$/;
 
@@ -119,10 +119,14 @@ function body(text, type, bytes) {
 
 // js_body_filter: 응답을 그대로 넘기면서 JSON·폼 응답의 앞부분을 $ap_eye_res_body에 모은다
 function capture(r, data, flags) {
+    // body_bytes_sent에는 chunked 응답의 프레이밍 바이트도 포함될 수 있다.
+    // 필터가 실제로 본 payload 바이트를 별도로 세어 완전한 JSON을 잘못 보류하지 않는다.
+    r.variables.ap_eye_res_bytes = Number(r.variables.ap_eye_res_bytes || 0) + data.length;
     if (MASKABLE.test(r.headersOut['Content-Type'] || '')) {
         const kept = r.variables.ap_eye_res_body || '';
-        if (kept.length < BODY_LIMIT) {
-            r.variables.ap_eye_res_body = kept + data.toString().slice(0, BODY_LIMIT - kept.length);
+        const room = BODY_LIMIT - Buffer.from(kept).length;
+        if (room > 0) {
+            r.variables.ap_eye_res_body = kept + data.subarray(0, room).toString();
         }
     }
     r.sendBuffer(data, flags);
@@ -158,7 +162,7 @@ function line(r) {
                 ['content-type', r.headersOut['Content-Type']],
                 ['content-length', r.headersOut['Content-Length']],
             ]),
-            body: body(v.ap_eye_res_body, r.headersOut['Content-Type'], Number(v.body_bytes_sent)),
+            body: body(v.ap_eye_res_body, r.headersOut['Content-Type'], Number(v.ap_eye_res_bytes || 0)),
         },
     });
 }

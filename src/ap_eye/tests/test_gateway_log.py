@@ -148,6 +148,18 @@ console.log(JSON.stringify([
   ['172.29.0.1', '10.1.2.3', '127.0.0.1', '8.8.8.8', '::1', 'fd00::1', '2001:db8::1', '::ffff:10.0.0.1', 'unix:']
     .map(origin.ipKind),
   origin.client({variables: {remote_addr: '10.0.0.1'}, headersIn: {}}, function () { return null; }),
+  (function () {
+    const payload = Buffer.from('{"ok":true,"vin":"SYNTHETIC-VIN","pincode":"1234"}');
+    const r = {method: 'GET', headersIn: {}, rawHeadersIn: [],
+      headersOut: {'Content-Type': 'application/json'}, rawHeadersOut: [],
+      variables: {time_iso8601: '2026-11-22T00:00:00+00:00', request_id: 'synthetic',
+        remote_addr: '127.0.0.1', request_uri: '/synthetic', host: '127.0.0.1',
+        status: '200', upstream_status: '200', request_time: '0.001',
+        body_bytes_sent: String(payload.length + 12)}, sendBuffer: function () {}};
+    log.capture(r, payload.subarray(0, 17), {});
+    log.capture(r, payload.subarray(17), {});
+    return JSON.parse(log.line(r)).response.body;
+  })(),
 ]));
 """
 
@@ -161,7 +173,7 @@ class LogFunctionTests(unittest.TestCase):
             input=NJS_CASES, capture_output=True, text=True, timeout=30, cwd=os.path.join(os.path.dirname(__file__), "..", ".."),
         ).stdout
         (cls.truncated, cls.xml, cls.broken, cls.full, cls.form, cls.bad_key,
-         cls.ua_kinds, cls.ip_kinds, cls.no_key) = json.loads(output.strip().splitlines()[-1])
+         cls.ua_kinds, cls.ip_kinds, cls.no_key, cls.chunked) = json.loads(output.strip().splitlines()[-1])
 
     def test_truncated_and_unreadable_bodies_keep_no_content(self) -> None:
         self.assertEqual(self.truncated, {"bytes": 200, "logged": "withheld"})  # 잘린 응답
@@ -172,6 +184,14 @@ class LogFunctionTests(unittest.TestCase):
         self.assertEqual(self.full["content"], {"password": "***", "id": 1})
         self.assertEqual(self.form["content"], "pass%77ord=***")
         self.assertEqual(self.bad_key, "a=1&%E0%A4%A=***")
+
+    def test_chunked_json_uses_payload_bytes_and_masks_vehicle_secrets(self) -> None:
+        self.assertEqual(self.chunked["logged"], "full")
+        self.assertEqual(self.chunked["bytes"], len(b'{"ok":true,"vin":"SYNTHETIC-VIN","pincode":"1234"}'))
+        self.assertEqual(self.chunked["content"]["pincode"], "***")
+        self.assertTrue(self.chunked["content"]["vin"].startswith("hmac:"))
+        self.assertNotIn("SYNTHETIC-VIN", json.dumps(self.chunked))
+        self.assertNotIn('"1234"', json.dumps(self.chunked))
 
     def test_origin_kinds(self) -> None:
         self.assertEqual(self.ua_kinds, ["tool", "scanner", "app", "browser", "none", "other"])
