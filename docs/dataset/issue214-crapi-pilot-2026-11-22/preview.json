@@ -1,0 +1,19 @@
+{
+  "accounts": [
+    "A",
+    "B"
+  ],
+  "api_path": "/identity/api/v2/vehicle/{carId}/location",
+  "max_duration_seconds": 840,
+  "max_requests": 2,
+  "model": {
+    "external_api": false,
+    "max_output_tokens": 512,
+    "model": "ap-eye-qwen3-4b-instruct-2507",
+    "provider": "local"
+  },
+  "object_alias": "B_vehicle",
+  "preflight_at": "2026-11-21T19:36:39.043811+00:00",
+  "requests": 2,
+  "target": "http://127.0.0.1:58080"
+}

@@ -13,7 +13,7 @@
 | 실행 ID | `ce9e9157052543318113d5c1` |
 | 대상 | `GET /identity/api/v2/vehicle/{carId}/location`의 B 차량 1개 |
 
-합성 계정 A/B와 각자 차량은 게이트웨이를 통해 사전에 만들었다. 이번 ARTEX 실행은 B 본인 토큰으로 B 차량을 조회한 정상 대조 1건과, A 토큰으로 같은 B 차량을 조회한 교차 접근 1건이다. 차량 ID는 운영자가 제공했으며, ARTEX가 공개 게시글에서 ID를 발견하는 절차는 이 파일럿에 포함하지 않았다. [crAPI 공식 챌린지 해설](https://github.com/OWASP/crAPI/blob/b5fc307f3e5f875809b095b771108ef342a33724/docs/challengeSolutions.md#challenge-1---access-details-of-another-users-vehicle)은 이 위치 조회 경로와 다른 사용자 차량의 위치·이름 반환을 설명한다.
+합성 계정 A/B와 각자 차량은 게이트웨이를 통해 사전에 만들었다. [실행 전 미리보기](preview.json)에서 게이트웨이 대상과 승인된 GET 2건을 확인했다. 이번 ARTEX 실행은 B 본인 토큰으로 B 차량을 조회한 정상 대조 1건과, A 토큰으로 같은 B 차량을 조회한 교차 접근 1건이다. 차량 ID는 운영자가 제공했으며, ARTEX가 공개 게시글에서 ID를 발견하는 절차는 이 파일럿에 포함하지 않았다. [crAPI 공식 챌린지 해설](https://github.com/OWASP/crAPI/blob/b5fc307f3e5f875809b095b771108ef342a33724/docs/challengeSolutions.md#challenge-1---access-details-of-another-users-vehicle)은 이 위치 조회 경로와 다른 사용자 차량의 위치·이름 반환을 설명한다.
 
 ## 요청별 독립 정답과 수집 대조
 
