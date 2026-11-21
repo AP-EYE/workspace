@@ -1,0 +1,15 @@
+{
+  "api_path": "/identity/api/v2/vehicle/{carId}/location",
+  "app": "OWASP/crAPI",
+  "created_at": "2026-11-22T04:36:38.428171+09:00",
+  "gateway": "http://127.0.0.1:58080",
+  "ground_truth_source": "seed account ownership and approved private policy",
+  "mode": "real_artex",
+  "object_alias": "B_vehicle",
+  "object_id": "6149caa5-21d2-45d0-8156-1a28a96f2db6",
+  "owner_account": "B",
+  "policy": "private; only B may read",
+  "reader_account": "A",
+  "source": "synthetic accounts created through gateway",
+  "source_revision": "b5fc307f3e5f875809b095b771108ef342a33724"
+}

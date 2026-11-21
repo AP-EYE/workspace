@@ -1,0 +1,28 @@
+[
+  {
+    "authorization_fingerprint": "hmac:68d25579086e5e07",
+    "correlation_id": "1a85f88116f94f129a69740f0325b343",
+    "method": "GET",
+    "nginx_request_id": "2179185a4527ce78e0fcc11f01fc1ee3",
+    "path": "/identity/api/v2/vehicle/6149caa5-21d2-45d0-8156-1a28a96f2db6/location",
+    "response_car_id": "6149caa5-21d2-45d0-8156-1a28a96f2db6",
+    "response_full_name": "APEye214Bf1eef565432a",
+    "response_logged": "full",
+    "source_line_sha256": "8c10e2301f9ad1ef975532ee31ae569fe7124c9bd98675d10ce2d31f02c52930",
+    "status": 200,
+    "time": "2026-11-21T19:40:13+00:00"
+  },
+  {
+    "authorization_fingerprint": "hmac:c8eb0bf8c00d0d42",
+    "correlation_id": "9f9a660122a4444d876b76d506354b30",
+    "method": "GET",
+    "nginx_request_id": "bc37db85b14a1264a911690b170034b9",
+    "path": "/identity/api/v2/vehicle/6149caa5-21d2-45d0-8156-1a28a96f2db6/location",
+    "response_car_id": "6149caa5-21d2-45d0-8156-1a28a96f2db6",
+    "response_full_name": "APEye214Bf1eef565432a",
+    "response_logged": "full",
+    "source_line_sha256": "7ef64ccc75371fc4cfb5629205f009653ffa4bad564faeb9f3431ea4b25708ea",
+    "status": 200,
+    "time": "2026-11-21T19:40:14+00:00"
+  }
+]

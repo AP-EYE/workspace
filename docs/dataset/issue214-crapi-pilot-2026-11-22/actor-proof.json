@@ -1,0 +1,23 @@
+{
+  "all_actor_bindings_verified": true,
+  "fingerprints_distinct": true,
+  "requests": [
+    {
+      "account_alias": "A",
+      "correlation_id": "1a85f88116f94f129a69740f0325b343",
+      "es_fingerprint_matches_seed": true,
+      "gateway_and_es_fingerprint_match": true,
+      "gateway_fingerprint_matches_seed": true
+    },
+    {
+      "account_alias": "B",
+      "correlation_id": "9f9a660122a4444d876b76d506354b30",
+      "es_fingerprint_matches_seed": true,
+      "gateway_and_es_fingerprint_match": true,
+      "gateway_fingerprint_matches_seed": true
+    }
+  ],
+  "run_id": "ce9e9157052543318113d5c1",
+  "schema_version": "artex-actor-proof/1",
+  "verified_at": "2026-11-21T20:04:39.356835+00:00"
+}
