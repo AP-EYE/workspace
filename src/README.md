@@ -321,6 +321,19 @@ with open(".runtime/gateway/access.log", encoding="utf-8") as handle:
 - `status`는 100~599 정수, `path`는 `/`로 시작하는 문자열, `method`는 영문 대문자, `request`·`response`는 객체여야 한다. 틀리면 실패로 센다(#83 리뷰)
 - 테스트 샘플 `ap_eye/tests/data/gateway_access.jsonl`은 실제 게이트웨이를 거친 요청 10건이다
 
+### 세션 묶기 (#224)
+
+1차에서 잡힌 요청 하나로 ES에서 같은 사용자의 요청(정찰 → 로그인 → 이후 요청)을 시간순으로 모은다. 이벤트는 위 공통 이벤트에 `basis`(`token`, `cookie`, `login`, `ip`)와 `anchor`(기준 요청 여부)를 더한 것이다. 규칙과 근거는 [세션 묶기 근거](../docs/research/2026-11-22-세션-묶기-근거.md).
+
+```bash
+ES_PASSWORD=<elastic 비밀번호> python -m ap_eye.collector.session <request_id>
+```
+
+```python
+from ap_eye.collector.session import es_search, group_session
+events = group_session(es_search(), request_id)
+```
+
 ## 명세·트래픽 대조 (#71)
 
 `ap_eye/inventory/traffic.py`. 수집 이벤트의 경로를 템플릿으로 묶고 명세와 대조한다.
