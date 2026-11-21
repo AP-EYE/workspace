@@ -192,7 +192,7 @@ ECS 근거: [HTTP fields](https://www.elastic.co/docs/reference/ecs/ecs-http).
 
 ```sh
 # ES는 start-local로 먼저 띄운다. ES_PASSWORD는 elastic-start-local/.env의 ES_LOCAL_PASSWORD
-ES_PASSWORD=... docker compose --profile elastic up -d gateway test-api filebeat
+ES_PASSWORD=... docker compose --profile elastic up -d --wait gateway test-api filebeat
 ```
 
 ### 5번 결과 (2026-11-21)
