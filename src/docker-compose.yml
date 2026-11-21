@@ -32,13 +32,20 @@ services:
       - ./.runtime/gateway:/var/log/ap_eye
 
   # #210 게이트웨이 access.log를 Elasticsearch로 보낸다. ES는 start-local로 따로 띄운다.
-  # ES_PASSWORD=<elastic 비밀번호> docker compose --profile elastic up -d filebeat
+  # ES_PASSWORD=<elastic 비밀번호> docker compose --profile elastic up -d --wait filebeat
   filebeat:
     image: docker.elastic.co/beats/filebeat:9.5.6
     profiles: ["elastic"]
     depends_on:
       - gateway
     command: ["-e", "--strict.perms=false"]
+    healthcheck:  # ES에 실제로 붙는지 확인. 비밀번호가 없거나 틀리면 up --wait가 실패한다
+      test: ["CMD", "filebeat", "test", "output", "--strict.perms=false"]
+      interval: 10s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+      start_interval: 2s
     environment:
       ES_HOST: ${ES_HOST:-http://host.docker.internal:9200}
       ES_PASSWORD: ${ES_PASSWORD:-}  # Filebeat를 켤 때만 필요. 비밀번호가 없으면 Filebeat가 이유를 찍고 바로 종료한다
