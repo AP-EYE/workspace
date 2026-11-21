@@ -1,5 +1,5 @@
 // 게이트웨이 로그(#69): 요청·응답 하나를 JSON 한 줄로 만든다.
-// 토큰·비밀번호·PIN·VIN·IP·User-Agent는 파일에 쓰기 전에 여기서 가린다. 설정은 nginx.conf.
+// 토큰·비밀번호·PIN·VIN·카드번호·오류 비밀값·IP·User-Agent는 파일에 쓰기 전에 여기서 가린다. 설정은 nginx.conf.
 
 import origin from 'origin.js';  // IP·UA 지문과 종류(#188)
 
@@ -11,9 +11,9 @@ const FORM_TYPE = /x-www-form-urlencoded/i;
 const MASKABLE = /json|x-www-form-urlencoded/i;
 // 이름(소문자, -·_ 제거)이 이렇게 끝나는 헤더·키·쿼리의 값을 가린다
 // ponytail: 이름만 본다. "data" 같은 이름에 든 토큰은 못 가린다. 값 모양 검사는 필요해지면 추가
-const SECRET = /(password|passwd|pwd|secret|token|apikey|session|sessionid|cookie|authorization|pin|pincode|vin)$/;
+const SECRET = /(password|passwd|pwd|secret|token|apikey|session|sessionid|cookie|authorization|pin|pincode|vin|creditcard|flag|stack)$/;
 // 비밀번호류는 지문도 남기지 않는다. 짧은 값은 지문을 대입해 거꾸로 찾을 수 있다
-const NO_PRINT = /(password|passwd|pwd|secret|pin|pincode)$/;
+const NO_PRINT = /(password|passwd|pwd|secret|pin|pincode|creditcard|flag|stack)$/;
 // 요청 출처 헤더(#188). IP·UA 원문이 담겨 값을 지문으로 바꾼다. 이름은 소문자, -·_ 제거
 const ORIGIN = /^(useragent|xforwardedfor|xrealip|forwarded|trueclientip|cfconnectingip)$/;
 

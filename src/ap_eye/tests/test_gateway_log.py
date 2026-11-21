@@ -160,6 +160,10 @@ console.log(JSON.stringify([
     log.capture(r, payload.subarray(17), {});
     return JSON.parse(log.line(r)).response.body;
   })(),
+  (function () {
+    const payload = '{"credit_card":"4111111111111111","flag":"SYNTHETIC_FLAG","stack":"SYNTHETIC_TRACE"}';
+    return log.body(payload, 'application/json', Buffer.from(payload).length);
+  })(),
 ]));
 """
 
@@ -173,7 +177,8 @@ class LogFunctionTests(unittest.TestCase):
             input=NJS_CASES, capture_output=True, text=True, timeout=30, cwd=os.path.join(os.path.dirname(__file__), "..", ".."),
         ).stdout
         (cls.truncated, cls.xml, cls.broken, cls.full, cls.form, cls.bad_key,
-         cls.ua_kinds, cls.ip_kinds, cls.no_key, cls.chunked) = json.loads(output.strip().splitlines()[-1])
+         cls.ua_kinds, cls.ip_kinds, cls.no_key, cls.chunked,
+         cls.app_secrets) = json.loads(output.strip().splitlines()[-1])
 
     def test_truncated_and_unreadable_bodies_keep_no_content(self) -> None:
         self.assertEqual(self.truncated, {"bytes": 200, "logged": "withheld"})  # 잘린 응답
@@ -192,6 +197,13 @@ class LogFunctionTests(unittest.TestCase):
         self.assertTrue(self.chunked["content"]["vin"].startswith("hmac:"))
         self.assertNotIn("SYNTHETIC-VIN", json.dumps(self.chunked))
         self.assertNotIn('"1234"', json.dumps(self.chunked))
+
+    def test_app_specific_card_and_error_secrets_are_not_logged(self) -> None:
+        self.assertEqual(self.app_secrets["logged"], "full")
+        self.assertEqual(self.app_secrets["content"],
+                         {"credit_card": "***", "flag": "***", "stack": "***"})
+        for secret in ("4111111111111111", "SYNTHETIC_FLAG", "SYNTHETIC_TRACE"):
+            self.assertNotIn(secret, json.dumps(self.app_secrets))
 
     def test_origin_kinds(self) -> None:
         self.assertEqual(self.ua_kinds, ["tool", "scanner", "app", "browser", "none", "other"])
