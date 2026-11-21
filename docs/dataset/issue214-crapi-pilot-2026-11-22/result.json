@@ -1,0 +1,41 @@
+{
+  "findings": [
+    {
+      "api_id": "GET /identity/api/v2/vehicle/{carId}/location",
+      "evidence": [
+        {
+          "account": "B",
+          "error": null,
+          "owner": "APEye214Bf1eef565432a",
+          "record_id": "6149caa5-21d2-45d0-8156-1a28a96f2db6",
+          "status": 200
+        },
+        {
+          "account": "A",
+          "error": null,
+          "owner": "APEye214Bf1eef565432a",
+          "record_id": "6149caa5-21d2-45d0-8156-1a28a96f2db6",
+          "status": 200
+        }
+      ],
+      "reason": "비공개 B 소유 객체를 허용되지 않은 A도 조회함",
+      "verdict": "BOLA"
+    }
+  ],
+  "gateway_es_match": "pending_separate_verification",
+  "ledger_event_count": 4,
+  "model": {
+    "external_api": false,
+    "max_output_tokens": 512,
+    "model": "ap-eye-qwen3-4b-instruct-2507",
+    "provider": "local"
+  },
+  "request_count": 2,
+  "requests_sent_budget_counter": 2,
+  "run_id": "ce9e9157052543318113d5c1",
+  "runtime_version": "artex/2",
+  "status": "completed",
+  "stop_reason": "required_observations_collected",
+  "termination_confirmed": true,
+  "validation_problems": []
+}

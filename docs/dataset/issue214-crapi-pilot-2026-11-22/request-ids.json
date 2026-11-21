@@ -1,0 +1,22 @@
+[
+  {
+    "account": "A",
+    "correlation_id": "1a85f88116f94f129a69740f0325b343",
+    "expected_access": "deny",
+    "http_status": 200,
+    "object_alias": "B_vehicle",
+    "result_error": null,
+    "role": "attack_attempt",
+    "transport_outcome": "response_received"
+  },
+  {
+    "account": "B",
+    "correlation_id": "9f9a660122a4444d876b76d506354b30",
+    "expected_access": "allow",
+    "http_status": 200,
+    "object_alias": "B_vehicle",
+    "result_error": null,
+    "role": "normal_control",
+    "transport_outcome": "response_received"
+  }
+]

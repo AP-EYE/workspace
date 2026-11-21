@@ -1,0 +1,62 @@
+[
+  {
+    "account": "A",
+    "api_id": "GET /identity/api/v2/vehicle/{carId}/location",
+    "api_key": "crapi-location-b",
+    "at": "2026-11-21T19:40:13.915355+00:00",
+    "correlation_id": "1a85f88116f94f129a69740f0325b343",
+    "method": "GET",
+    "object_id": "6149caa5-21d2-45d0-8156-1a28a96f2db6",
+    "owner_account": "B",
+    "path": "/identity/api/v2/vehicle/6149caa5-21d2-45d0-8156-1a28a96f2db6/location",
+    "phase": "attempt_started",
+    "run_id": "ce9e9157052543318113d5c1",
+    "version": "artex-request-event/1"
+  },
+  {
+    "account": "A",
+    "api_id": "GET /identity/api/v2/vehicle/{carId}/location",
+    "api_key": "crapi-location-b",
+    "at": "2026-11-21T19:40:13.978972+00:00",
+    "correlation_id": "1a85f88116f94f129a69740f0325b343",
+    "http_status": 200,
+    "method": "GET",
+    "object_id": "6149caa5-21d2-45d0-8156-1a28a96f2db6",
+    "owner_account": "B",
+    "path": "/identity/api/v2/vehicle/6149caa5-21d2-45d0-8156-1a28a96f2db6/location",
+    "phase": "response_received",
+    "result_error": null,
+    "run_id": "ce9e9157052543318113d5c1",
+    "version": "artex-request-event/1"
+  },
+  {
+    "account": "B",
+    "api_id": "GET /identity/api/v2/vehicle/{carId}/location",
+    "api_key": "crapi-location-b",
+    "at": "2026-11-21T19:40:14.199956+00:00",
+    "correlation_id": "9f9a660122a4444d876b76d506354b30",
+    "method": "GET",
+    "object_id": "6149caa5-21d2-45d0-8156-1a28a96f2db6",
+    "owner_account": "B",
+    "path": "/identity/api/v2/vehicle/6149caa5-21d2-45d0-8156-1a28a96f2db6/location",
+    "phase": "attempt_started",
+    "run_id": "ce9e9157052543318113d5c1",
+    "version": "artex-request-event/1"
+  },
+  {
+    "account": "B",
+    "api_id": "GET /identity/api/v2/vehicle/{carId}/location",
+    "api_key": "crapi-location-b",
+    "at": "2026-11-21T19:40:14.274965+00:00",
+    "correlation_id": "9f9a660122a4444d876b76d506354b30",
+    "http_status": 200,
+    "method": "GET",
+    "object_id": "6149caa5-21d2-45d0-8156-1a28a96f2db6",
+    "owner_account": "B",
+    "path": "/identity/api/v2/vehicle/6149caa5-21d2-45d0-8156-1a28a96f2db6/location",
+    "phase": "response_received",
+    "result_error": null,
+    "run_id": "ce9e9157052543318113d5c1",
+    "version": "artex-request-event/1"
+  }
+]
