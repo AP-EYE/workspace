@@ -49,7 +49,9 @@ class FakeES:
 
     def __call__(self, body):
         found = [hit for hit in self.hits if _match(hit["_source"], body["query"])]
-        found.sort(key=lambda hit: hit["_source"]["@timestamp"])
+        desc = body.get("sort", [{}])[0].get("@timestamp") == "desc"
+        found.sort(key=lambda hit: (hit["_source"]["@timestamp"], (hit["_source"].get("log") or {}).get("offset", 0)),
+                   reverse=desc)
         return found[:body.get("size", 10)]
 
 
@@ -84,16 +86,17 @@ class TokenSessionTests(unittest.TestCase):
         cls.events = group_session(cls.es, "bola")
 
     def test_flow_in_time_order_with_basis(self):
+        # 같은 IP에서 jane이 john보다 먼저 로그인했으니, 그 앞의 비로그인 요청(recon)은 누구 것인지 모른다. 붙이지 않는다
         self.assertEqual([(e["request_id"], e["basis"]) for e in self.events],
-                         [("recon", "ip"), ("login", "login"), ("me", "token"), ("bola", "token")])
+                         [("login", "login"), ("me", "token"), ("bola", "token")])
 
     def test_anchor_is_marked(self):
         self.assertEqual([e["request_id"] for e in self.events if e["anchor"]], ["bola"])
 
     def test_events_use_common_format(self):
-        login = self.events[1]
+        login = self.events[0]
         self.assertEqual((login["method"], login["path"], login["status"], login["source"]), ("POST", "/api/auth/login", 200, "gateway"))
-        self.assertEqual(self.events[2]["actor"], JOHN)
+        self.assertEqual(self.events[1]["actor"], JOHN)
 
     def test_missing_request_fails(self):
         with self.assertRaises(LookupError):
@@ -133,6 +136,38 @@ class GapTests(unittest.TestCase):
                      at(1, 30, "/login", "login", method="POST", body={"token": JOHN}),
                      at(1, 31, "/me", "me", auth=JOHN)])
         self.assertEqual([e["request_id"] for e in group_session(es, "me")], ["r1", "r2", "r3", "login", "me"])
+
+
+class LimitTests(unittest.TestCase):
+    """#224 규모 시험: 요청이 limit보다 많아도 기준 요청과 그 근처, 토큰·로그인이 남는다."""
+
+    def test_anchor_and_strong_evidence_survive_limit(self):
+        docs = [at(1, 0, f"/noise{i}", f"n{i}") for i in range(8)]  # 같은 IP 비로그인 8건
+        docs.append(at(1, 1, "/login", "login", method="POST", body={"token": JOHN}))
+        docs += [at(1, 2, "/me", f"t{i}", auth=JOHN) for i in range(8)]
+        docs.append(at(1, 3, "/api/users/3", "bola", auth=JOHN))
+        for n, item in enumerate(docs):
+            item["log"] = {"offset": n}
+        events = group_session(FakeES(docs), "bola", limit=5)
+        self.assertEqual([e["request_id"] for e in events], ["login", "t5", "t6", "t7", "bola"])  # 로그인은 멀어도 남는다
+
+
+class BoundaryTests(unittest.TestCase):
+    def test_ip_chain_stops_at_someone_elses_login(self):
+        """#224 Memos 시험: 로그인에서 거슬러 올라가다 다른 사람의 로그인을 만나면 멈춘다. 건너뛰면 그 앞 요청이 섞인다."""
+        es = FakeES([at(1, 0, "/products", "other-recon"),
+                     at(1, 1, "/login", "other-login", method="POST", body={"token": JANE}),
+                     at(1, 3, "/status", "my-recon"),
+                     at(1, 4, "/signin", "login", method="POST", set_cookie={"memos_session": "hmac:bob"}),
+                     at(1, 5, "/memo/1", "anchor", cookie={"memos_session": "hmac:bob"})])
+        self.assertEqual([(e["request_id"], e["basis"]) for e in group_session(es, "anchor")],
+                         [("my-recon", "ip"), ("login", "login"), ("anchor", "cookie")])
+
+    def test_other_gateway_logs_are_not_mixed(self):
+        """같은 ES에 여러 PC가 보내도 기준 요청과 같은 Filebeat(agent.id)의 로그만 본다."""
+        mine, theirs = at(1, 0, "/a", "mine", auth=JOHN), at(1, 1, "/b", "theirs", auth=JOHN)
+        mine["agent"], theirs["agent"] = {"id": "pc-1"}, {"id": "pc-2"}
+        self.assertEqual([e["request_id"] for e in group_session(FakeES([mine, theirs]), "mine")], ["mine"])
 
 
 class OrderTests(unittest.TestCase):

@@ -39,8 +39,9 @@ Search = Callable[[dict], list]  # ES 검색 본문 -> hits
 
 
 def es_search(index: str = INDEX) -> Search:
-    """ES _search를 부르는 함수. ES_HOST(기본 localhost:9200)와 ES_API_KEY 또는 ES_PASSWORD(elastic)를 쓴다."""
-    host = os.environ.get("ES_HOST", "http://localhost:9200").rstrip("/")
+    """ES _search를 부르는 함수. ES_HOST(기본 127.0.0.1:9200)와 ES_API_KEY 또는 ES_PASSWORD(elastic)를 쓴다."""
+    # localhost는 Windows에서 IPv6를 먼저 시도해 호출마다 2초씩 늦다(#224 규모 시험)
+    host = os.environ.get("ES_HOST", "http://127.0.0.1:9200").rstrip("/")
     if os.environ.get("ES_API_KEY"):
         auth = "ApiKey " + os.environ["ES_API_KEY"]
     else:
@@ -114,12 +115,13 @@ def _range(start: datetime.datetime, end: datetime.datetime) -> dict:
     return {"range": {"@timestamp": {"gte": start.isoformat(), "lte": end.isoformat()}}}
 
 
-def _query(must: list, should: list | None = None, must_not: list | None = None, size: int = LIMIT) -> dict:
+def _query(must: list, should: list | None = None, must_not: list | None = None, size: int = LIMIT,
+           order: str = "asc") -> dict:
     query = {"filter": must, "must_not": must_not or []}
     if should:
         query.update(should=should, minimum_should_match=1)
     # 게이트웨이 시각은 초 단위라 같은 초 안의 순서는 파일에 쓴 순서(log.offset)로 정한다
-    return {"query": {"bool": query}, "sort": [{"@timestamp": "asc"}, {"log.offset": "asc"}], "size": size}
+    return {"query": {"bool": query}, "sort": [{"@timestamp": order}, {"log.offset": order}], "size": size}
 
 
 def _time(hit: dict) -> datetime.datetime:
@@ -131,23 +133,35 @@ def _order(hit: dict) -> tuple:
     return _time(hit), _get(hit["_source"], "log.offset") or 0, hit["_id"]
 
 
-def _chain(hits: list, start: dict, gap: datetime.timedelta) -> list:
-    """start 요청에서 앞뒤로, 이웃 요청과의 간격이 gap 이하인 동안 이어진 요청만 남긴다."""
+def _around(search: Search, must: list, at: datetime.datetime, until: datetime.datetime, limit: int,
+            should: list | None = None, must_not: list | None = None) -> list:
+    """at 앞은 가까운 것부터(내림차순), 뒤는 until까지 가까운 것부터 limit건씩. 오래된 것부터 가져오면
+    요청이 많을 때 기준 근처가 잘린다(#224 규모 시험)."""
+    hits = search(_query([_range(at - LOOKBACK, at), *must], should, must_not, limit, "desc"))
+    if until > at:
+        hits += search(_query([_range(at, until), *must], should, must_not, limit))
+    return hits
+
+
+def _chain(hits: list, start: dict, gap: datetime.timedelta, stop: Callable[[dict], bool] = lambda hit: False) -> list:
+    """start 요청에서 앞뒤로, 이웃 요청과의 간격이 gap 이하인 동안 이어진 요청만 남긴다.
+    stop에 걸리는 요청을 만나면 거기서 멈춘다(그 요청은 넣지 않는다)."""
     hits = sorted({hit["_id"]: hit for hit in hits + [start]}.values(), key=_order)
     i = j = next(n for n, hit in enumerate(hits) if hit["_id"] == start["_id"])
-    while i > 0 and _time(hits[i]) - _time(hits[i - 1]) <= gap:
+    while i > 0 and _time(hits[i]) - _time(hits[i - 1]) <= gap and not stop(hits[i - 1]):
         i -= 1
-    while j + 1 < len(hits) and _time(hits[j + 1]) - _time(hits[j]) <= gap:
+    while j + 1 < len(hits) and _time(hits[j + 1]) - _time(hits[j]) <= gap and not stop(hits[j + 1]):
         j += 1
     return hits[i:j + 1]
 
 
-def _anonymous(search: Search, ip: str, start: dict, until: datetime.datetime, limit: int) -> list:
-    """같은 IP 지문으로 토큰 없이 보낸 요청 중 start에서 IP_GAP 간격으로 이어진 것. 다른 사람 요청은 뺀다."""
-    at = _time(start)
-    hits = search(_query([_range(at - LOOKBACK, until), {"term": {"ap_eye.client.ip": ip}}],
-                         must_not=[{"exists": {"field": "ap_eye.request.headers.authorization"}}], size=limit))
-    return _chain([hit for hit in hits if not _someone_else(hit["_source"])], start, IP_GAP)
+def _anonymous(search: Search, source: list, ip: str, start: dict, until: datetime.datetime, limit: int) -> list:
+    """같은 IP 지문으로 토큰 없이 보낸 요청 중 start에서 IP_GAP 간격으로 이어진 것.
+    다른 사람의 요청(세션 쿠키, 로그인)을 만나면 멈춘다. 건너뛰고 이으면 그 너머의 요청은 누구 것인지 알 수 없다
+    (#224 시험: Memos 로그인에서 거슬러 올라가다 앞서 VulnShop을 쓴 다른 사람의 요청 490건이 붙었다)."""
+    hits = _around(search, [*source, {"term": {"ap_eye.client.ip": ip}}], _time(start), until, limit,
+                   must_not=[{"exists": {"field": "ap_eye.request.headers.authorization"}}])
+    return _chain(hits, start, IP_GAP, stop=lambda hit: _someone_else(hit["_source"]))
 
 
 def group_session(search: Search, request_id: str, limit: int = LIMIT) -> list[dict]:
@@ -159,6 +173,10 @@ def group_session(search: Search, request_id: str, limit: int = LIMIT) -> list[d
     headers = _get(anchor["_source"], "ap_eye.request.headers") or {}
     token, cookies = headers.get("authorization"), _session_cookies(headers)
     ip, at = _get(anchor["_source"], "ap_eye.client.ip"), _time(anchor)
+    # 같은 Filebeat(게이트웨이)가 보낸 로그만 본다. 팀이 ES 하나를 같이 쓰면 다른 PC의 사설 IP 지문이 같을 수 있다
+    # ponytail: agent.id는 Filebeat 데이터 볼륨을 지우면 바뀐다. 그 전후 로그는 이어지지 않는다
+    agent = _get(anchor["_source"], "agent.id")
+    source = [{"term": {"agent.id": agent}}] if agent else []
     found: dict[str, tuple[dict, str]] = {}  # _id -> (hit, basis). 먼저 정한 근거가 이긴다
 
     def add(hits: list, basis) -> None:
@@ -167,7 +185,7 @@ def group_session(search: Search, request_id: str, limit: int = LIMIT) -> list[d
 
     if token or cookies:
         keys = ([{"term": {"ap_eye.request.headers.authorization": token}}] if token else []) +                [{"term": {f"ap_eye.request.headers.cookie.{name}": value}} for name, value in cookies.items()]
-        session = _chain(search(_query([_range(at - LOOKBACK, at + LOOKBACK)], keys, size=limit)), anchor, IDLE)
+        session = _chain(_around(search, source, at, at + LOOKBACK, limit, should=keys), anchor, IDLE)
 
         def basis(hit: dict) -> str:
             return "token" if token and _get(hit["_source"], "ap_eye.request.headers.authorization") == token else "cookie"
@@ -175,19 +193,26 @@ def group_session(search: Search, request_id: str, limit: int = LIMIT) -> list[d
         # 로그인: 세션 첫 요청 전 IDLE 안에서 응답 본문(키 이름과 상관없이 flattened 전체)이나
         # Set-Cookie로 그 지문을 처음 준 요청
         issued = ([{"term": {"ap_eye.response.body.content": token}}] if token else []) +                  [{"term": {f"ap_eye.response.headers.set-cookie.{name}": value}} for name, value in cookies.items()]
-        login = search(_query([_range(_time(session[0]) - IDLE, _time(session[-1]))], issued, size=1))
+        login = search(_query([_range(_time(session[0]) - IDLE, _time(session[-1])), *source], issued, size=1))
         add(login, "login")
         # 정찰: 로그인 요청에서 거꾸로 IP_GAP 간격으로 이어진 비로그인 요청.
         # 로그인을 못 찾으면 붙이지 않는다. 같은 IP의 다른 사람 요청이 섞인다
         if login:
-            add(_anonymous(search, _get(login[0]["_source"], "ap_eye.client.ip"), login[0], _time(login[0]), limit), "ip")
+            add(_anonymous(search, source, _get(login[0]["_source"], "ap_eye.client.ip"), login[0], _time(login[0]), limit), "ip")
     elif ip:
-        add(_anonymous(search, ip, anchor, at + LOOKBACK, limit), "ip")
+        add(_anonymous(search, source, ip, anchor, at + LOOKBACK, limit), "ip")
     else:
         add([anchor], "ip")  # 지문 키가 없던 로그. 기준 요청만 넘긴다
 
     events = []
-    for hit, basis in sorted(found.values(), key=lambda item: _order(item[0]))[:limit]:
+    # limit을 넘으면 기준 요청·로그인, 토큰·쿠키, IP 순서로 남기고, 같은 순위에서는 기준 요청에 가까운 것부터
+    def rank(item: tuple) -> tuple:
+        hit, basis = item
+        first = hit["_id"] == anchor["_id"] or basis == "login"
+        offset = (_get(hit["_source"], "log.offset") or 0) - (_get(anchor["_source"], "log.offset") or 0)
+        return (0 if first else 2 if basis == "ip" else 1), abs(_time(hit) - at), abs(offset)
+    kept = sorted(found.values(), key=rank)[:limit]
+    for hit, basis in sorted(kept, key=lambda item: _order(item[0])):
         event = to_event(to_record(hit["_source"]))
         event.update(basis=basis, anchor=hit["_id"] == anchor["_id"])
         events.append(event)
