@@ -41,7 +41,7 @@ services:
     command: ["-e", "--strict.perms=false"]
     environment:
       ES_HOST: ${ES_HOST:-http://host.docker.internal:9200}
-      ES_PASSWORD: ${ES_PASSWORD:?ES_PASSWORD를 넣어 주세요}
+      ES_PASSWORD: ${ES_PASSWORD:-}  # Filebeat를 켤 때만 필요. 비밀번호가 없으면 Filebeat가 이유를 찍고 바로 종료한다
     volumes:
       - ./ap_eye/gateway/filebeat/filebeat.yml:/usr/share/filebeat/filebeat.yml:ro
       - ./.runtime/gateway:/var/log/ap_eye:ro
