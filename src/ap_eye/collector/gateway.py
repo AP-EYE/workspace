@@ -16,6 +16,7 @@ METHOD = re.compile(r"[A-Z]+")
 IP_KINDS = {"private", "public", "unknown"}
 UA_KINDS = {"browser", "app", "tool", "scanner", "other", "none"}
 UNKNOWN = "unknown"
+MERCHANT_FINGERPRINT = re.compile(r"hmac:[0-9a-f]{16}")
 
 
 class Invalid(ValueError):
@@ -79,6 +80,11 @@ def _client(client) -> dict:
             "user_agent": printed(client.get("ua")), "user_agent_kind": kind(client.get("ua_kind"), UA_KINDS)}
 
 
+def _merchant_actor(headers: dict) -> str | None:
+    value = _text(headers.get("x-merchant-api-key"), "request")
+    return value if value and MERCHANT_FINGERPRINT.fullmatch(value) else None
+
+
 def to_event(record: dict) -> dict:
     """게이트웨이 로그 한 줄(dict)을 공통 이벤트로 바꾼다. 형식이 틀리면 Invalid."""
     missing = [key for key in REQUIRED if record.get(key) in (None, "")]
@@ -102,8 +108,9 @@ def to_event(record: dict) -> dict:
         "path": path,
         "query": _text(record.get("query"), "query") or "",
         "status": status,
-        # 요청자: 게이트웨이가 남긴 인증 헤더 지문, 없으면 쿠키 지문. 둘 다 없으면 비로그인(None)
-        "actor": _text(headers.get("authorization") or headers.get("cookie"), "request"),
+        # 요청자: 게이트웨이가 남긴 인증 지문. Merchant API 키는 원문이 아니라
+        # log.js의 HMAC 지문일 때만 actor로 받아 데이터 누출을 막는다.
+        "actor": _text(headers.get("authorization") or headers.get("cookie") or _merchant_actor(headers), "request"),
         "duration_ms": record.get("duration_ms"),
         **_client(record.get("client")),
         "request": request,

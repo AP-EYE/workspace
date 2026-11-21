@@ -87,6 +87,8 @@ class ArtexOpsTests(unittest.TestCase):
         self.app.state.artex_runs.runtime_factory = RuntimeFixture
         self.calls = []
         calls = self.calls
+        self.merchant_keys = []
+        merchant_keys = self.merchant_keys
         self.request_ids = []
         request_ids = self.request_ids
         self.target_body = {'data': {'id': 9, 'creatorId': '42', 'visibility': 'PRIVATE',
@@ -96,6 +98,7 @@ class ArtexOpsTests(unittest.TestCase):
             def do_GET(self):
                 calls.append(self.path)
                 request_ids.append(self.headers.get('X-Request-ID'))
+                merchant_keys.append(self.headers.get('X-Merchant-Api-Key'))
                 raw = json.dumps(target_body).encode()
                 self.send_response(200)
                 self.send_header('Content-Length', str(len(raw)))
@@ -192,6 +195,19 @@ class ArtexOpsTests(unittest.TestCase):
         self.assertEqual(self.wait(run_id)['payload']['status'], 'completed')
         self.assertEqual(len(self.calls), 2)
         self.assertEqual(len(self.admin.get(f'/api/scans/{run_id}/requests').json()['events']), 4)
+
+    def test_merchant_api_key_auth_reaches_native_artex_boundary(self):
+        for account in self.config['accounts']:
+            account['auth']['type'] = 'merchant_api_key'
+        run_id = self.start()
+        self.assertEqual(self.wait(run_id)['payload']['status'], 'completed')
+        self.assertEqual(self.merchant_keys, ['owner-fixture-token', 'reader-fixture-token'])
+        self.assertEqual(len(set(self.request_ids)), 2)
+        ledger = self.admin.get(f'/api/scans/{run_id}/requests')
+        self.assertEqual(ledger.status_code, 200)
+        self.assertEqual(len(ledger.json()['events']), 4)
+        self.assertNotIn('owner-fixture-token', ledger.text)
+        self.assertNotIn('reader-fixture-token', ledger.text)
 
     def test_public_shared_and_missing_policy_survive_storage_and_readback(self):
         for visibility, readers, expected in (

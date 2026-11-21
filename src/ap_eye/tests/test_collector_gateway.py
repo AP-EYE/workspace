@@ -44,6 +44,18 @@ class GatewaySampleTests(unittest.TestCase):
     def test_cookie_is_actor_when_no_authorization(self) -> None:
         self.assertTrue(self.events[8]["actor"].startswith("hmac:"))
 
+    def test_merchant_api_key_fingerprint_is_actor_but_plain_key_is_not(self) -> None:
+        base = {"time": "2026-11-22T00:00:00+00:00", "method": "GET",
+                "path": "/api/v1/payments/merchant_id/17", "status": 200}
+        record = {**base, "request": {"headers": {"x-merchant-api-key": "hmac:aa11bb22cc33dd44"}}}
+        self.assertEqual(to_event(record)["actor"], "hmac:aa11bb22cc33dd44")
+        record["request"]["headers"]["x-merchant-api-key"] = "synthetic-plain-key"
+        self.assertIsNone(to_event(record)["actor"])
+        record["request"]["headers"]["x-merchant-api-key"] = "hmac:short"
+        self.assertIsNone(to_event(record)["actor"])
+        record["request"]["headers"]["authorization"] = "hmac:bearer"
+        self.assertEqual(to_event(record)["actor"], "hmac:bearer")
+
     def test_body_state_is_kept(self) -> None:
         login, big = self.events[8], self.events[9]
         self.assertEqual(login["request"]["content"], {"username": "alice", "password": "***"})

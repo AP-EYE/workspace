@@ -55,6 +55,8 @@ class ScanBoundary:
                 self._headers[account.name] = {"Cookie": secret}
                 self._secrets.extend(part.split("=", 1)[1].strip() for part in secret.split(";")
                                      if "=" in part and part.split("=", 1)[1].strip())
+            elif account.auth_type == "merchant_api_key":
+                self._headers[account.name] = {"X-Merchant-Api-Key": secret}
             else:
                 scheme = "Bearer" if account.auth_type == "bearer" else "Token"
                 self._headers[account.name] = {"Authorization": f"{scheme} {secret}"}

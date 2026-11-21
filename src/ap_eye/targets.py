@@ -215,8 +215,8 @@ def parse_config(data: dict) -> TargetConfig:
         if assertion_ref is not None:
             assertion_ref = _text(assertion_ref, "operator assertion reference", r"[A-Za-z0-9_.:@/-]{1,128}")
         auth = _keys(item["auth"], {"type", "env"}, set(), "auth")
-        if not isinstance(auth["type"], str) or auth["type"] not in {"bearer", "token", "cookie"}:
-            raise ValueError("Authentication type must be bearer, token or cookie")
+        if not isinstance(auth["type"], str) or auth["type"] not in {"bearer", "token", "cookie", "merchant_api_key"}:
+            raise ValueError("Authentication type must be bearer, token, cookie or merchant_api_key")
         accounts.append(Account(_text(item["name"], "account name"), identifier(item["principal"]),
                                 auth["type"], _text(auth["env"], "secret environment reference",
                                                       r"[A-Za-z_][A-Za-z0-9_]{0,127}"), role, tenant_id,

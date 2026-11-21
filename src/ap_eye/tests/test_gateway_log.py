@@ -148,6 +148,10 @@ console.log(JSON.stringify([
   ['172.29.0.1', '10.1.2.3', '127.0.0.1', '8.8.8.8', '::1', 'fd00::1', '2001:db8::1', '::ffff:10.0.0.1', 'unix:']
     .map(origin.ipKind),
   origin.client({variables: {remote_addr: '10.0.0.1'}, headersIn: {}}, function () { return null; }),
+  JSON.parse(log.line({method: 'GET', headersIn: {},
+    rawHeadersIn: [['X-Merchant-Api-Key', 'synthetic-merchant-key']],
+    headersOut: {}, rawHeadersOut: [], variables: {}}))
+    .request.headers['x-merchant-api-key'],
   (function () {
     const payload = Buffer.from('{"ok":true,"vin":"SYNTHETIC-VIN","pincode":"1234"}');
     const r = {method: 'GET', headersIn: {}, rawHeadersIn: [],
@@ -177,8 +181,8 @@ class LogFunctionTests(unittest.TestCase):
             input=NJS_CASES, capture_output=True, text=True, timeout=30, cwd=os.path.join(os.path.dirname(__file__), "..", ".."),
         ).stdout
         (cls.truncated, cls.xml, cls.broken, cls.full, cls.form, cls.bad_key,
-         cls.ua_kinds, cls.ip_kinds, cls.no_key, cls.chunked,
-         cls.app_secrets) = json.loads(output.strip().splitlines()[-1])
+         cls.ua_kinds, cls.ip_kinds, cls.no_key, cls.merchant_key,
+         cls.chunked, cls.app_secrets) = json.loads(output.strip().splitlines()[-1])
 
     def test_truncated_and_unreadable_bodies_keep_no_content(self) -> None:
         self.assertEqual(self.truncated, {"bytes": 200, "logged": "withheld"})  # 잘린 응답
@@ -204,6 +208,10 @@ class LogFunctionTests(unittest.TestCase):
                          {"credit_card": "***", "flag": "***", "stack": "***"})
         for secret in ("4111111111111111", "SYNTHETIC_FLAG", "SYNTHETIC_TRACE"):
             self.assertNotIn(secret, json.dumps(self.app_secrets))
+
+    def test_merchant_api_key_header_is_hmac_not_plaintext(self) -> None:
+        self.assertTrue(self.merchant_key.startswith("hmac:"))
+        self.assertNotIn("synthetic-merchant-key", self.merchant_key)
 
     def test_origin_kinds(self) -> None:
         self.assertEqual(self.ua_kinds, ["tool", "scanner", "app", "browser", "none", "other"])

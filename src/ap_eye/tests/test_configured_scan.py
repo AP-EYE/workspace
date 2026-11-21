@@ -41,6 +41,17 @@ def configuration(port=1):
 
 
 class ConfigTests(unittest.TestCase):
+    def test_merchant_api_key_is_fixed_header_not_arbitrary_header(self):
+        data = configuration()
+        data["accounts"][0]["auth"]["type"] = "merchant_api_key"
+        self.assertEqual(parse_config(data).accounts[0].auth_type, "merchant_api_key")
+        for auth in ({"type": "api_key", "env": "TEST_OWNER", "header": "X-Other"},
+                     {"type": "merchant_api_key", "env": "TEST_OWNER", "header": "X-Other"}):
+            changed = configuration()
+            changed["accounts"][0]["auth"] = auth
+            with self.subTest(auth=auth), self.assertRaises(ValueError):
+                parse_config(changed)
+
     def test_nonlocal_and_ambiguous_origins_rejected(self):
         for url in ("http://example.test", "http://192.0.2.1", "http://127.0.0.1.example.test", "http://2130706433",
                     "http://127.0.0.1@evil.test", "http://user:secret@127.0.0.1", "http://127.0.0.1/path",
@@ -204,6 +215,18 @@ class ScanHTTPTests(unittest.TestCase):
             env = {"TEST_OWNER": "session=owner-value", "TEST_READER": "session=reader-value"}
             self.scan(data, env)
             self.assertEqual(self.calls[0][1][header], prefix + env["TEST_OWNER"])
+
+    def test_merchant_api_key_stays_in_allowlisted_header_and_out_of_report(self):
+        for account in self.data["accounts"]:
+            account["auth"]["type"] = "merchant_api_key"
+        result = self.scan()
+        self.assertEqual(result["requests_sent"], 2)
+        self.assertEqual(self.calls[0][1]["X-Merchant-Api-Key"], SECRETS["TEST_OWNER"])
+        self.assertEqual(self.calls[1][1]["X-Merchant-Api-Key"], SECRETS["TEST_READER"])
+        self.assertNotIn("Authorization", self.calls[0][1])
+        self.assertNotIn("Cookie", self.calls[0][1])
+        self.assertNotIn(SECRETS["TEST_OWNER"], json.dumps(result))
+        self.assertNotIn(SECRETS["TEST_READER"], json.dumps(result))
 
     def test_public_evidence_is_redacted_once_with_short_cookie_values(self):
         for account in self.data["accounts"]:
