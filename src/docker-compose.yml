@@ -31,6 +31,22 @@ services:
       - ./ap_eye/gateway/origin.js:/etc/nginx/njs/origin.js:ro
       - ./.runtime/gateway:/var/log/ap_eye
 
+  # #210 게이트웨이 access.log를 Elasticsearch로 보낸다. ES는 start-local로 따로 띄운다.
+  # ES_PASSWORD=<elastic 비밀번호> docker compose --profile elastic up -d filebeat
+  filebeat:
+    image: docker.elastic.co/beats/filebeat:9.5.6
+    profiles: ["elastic"]
+    depends_on:
+      - gateway
+    command: ["-e", "--strict.perms=false"]
+    environment:
+      ES_HOST: ${ES_HOST:-http://host.docker.internal:9200}
+      ES_PASSWORD: ${ES_PASSWORD:?ES_PASSWORD를 넣어 주세요}
+    volumes:
+      - ./ap_eye/gateway/filebeat/filebeat.yml:/usr/share/filebeat/filebeat.yml:ro
+      - ./.runtime/gateway:/var/log/ap_eye:ro
+      - filebeat_data:/usr/share/filebeat/data  # 읽은 위치. 지우면 처음부터 다시 읽어 중복된다
+
   test-api:
     image: python:3.11-slim
     working_dir: /app
@@ -67,3 +83,4 @@ services:
 
 volumes:
   ap_eye_pg:
+  filebeat_data:

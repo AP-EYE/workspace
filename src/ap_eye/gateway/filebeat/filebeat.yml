@@ -1,0 +1,69 @@
+# 게이트웨이 access.log를 Elasticsearch로 보낸다(#210).
+# 게이트웨이 필드는 gw 아래로 읽은 뒤 ECS·ap_eye 이름으로 옮긴다.
+# 최상위로 바로 풀면 게이트웨이 host가 Filebeat host와 부딪혀 사라진다.
+filebeat.inputs:
+  - type: filestream
+    id: ap-eye-gateway
+    paths:
+      - /var/log/ap_eye/access.log
+    parsers:
+      - ndjson:
+          target: "gw"
+          add_error_key: true
+
+processors:
+  # @timestamp는 Filebeat가 읽은 시각이 아니라 게이트웨이가 남긴 요청 시각
+  - timestamp:
+      field: gw.time
+      layouts: ["2006-01-02T15:04:05Z07:00"]
+      test: ["2026-11-20T16:41:47+00:00"]
+  - copy_fields:
+      fields:
+        - {from: gw.request.body.bytes, to: http.request.body.bytes}
+        - {from: gw.response.body.bytes, to: http.response.body.bytes}
+      ignore_missing: true
+  - rename:
+      fields:
+        - {from: gw.request_id, to: http.request.id}
+        - {from: gw.method, to: http.request.method}
+        - {from: gw.status, to: http.response.status_code}
+        - {from: gw.host, to: url.domain}
+        - {from: gw.path, to: url.path}
+        - {from: gw.query, to: url.query}
+        # IP·UA는 지문이라 ECS client.ip(ip 타입)에 넣지 않는다
+        - {from: gw.client, to: ap_eye.client}
+        - {from: gw.duration_ms, to: ap_eye.duration_ms}
+        - {from: gw.upstream_status, to: ap_eye.upstream_status}
+        - {from: gw.request, to: ap_eye.request}
+        - {from: gw.response, to: ap_eye.response}
+      ignore_missing: true
+  - drop_fields:
+      fields: [gw]  # 옮기고 남은 빈 gw
+      ignore_missing: true
+  # 본문이 5, "ok", [1, 2]처럼 객체가 아니면 flattened가 거부한다. {"_value": 원래 값}으로 감싼다.
+  # 목록 응답([{...}])도 같이 감싸서 경로 규칙을 "객체가 아니면 _value 아래" 하나로 둔다
+  - script:
+      lang: javascript
+      source: >
+        function process(event) {
+          ["ap_eye.request.body.content", "ap_eye.response.body.content"].forEach(function (f) {
+            var v = event.Get(f);
+            if (v !== null && (typeof v !== "object" || Array.isArray(v))) { event.Delete(f); event.Put(f + "._value", v); }
+          });
+        }
+
+# 헤더·본문은 앱마다 키가 달라 필드를 계속 늘린다. flattened로 필드 하나로 묶는다.
+# 묶지 않으면 필드 상한(12500)을 넘거나 같은 키의 타입이 바뀔 때 로그가 버려진다(조사 문서 8절 5번)
+setup.template.overwrite: true  # 이미 올라간 템플릿에도 아래 매핑을 반영
+setup.template.settings:
+  index.mapping.ignore_above: 1024  # 긴 값(32KB 넘으면 거부)은 검색에서만 빼고 원문은 남긴다
+setup.template.append_fields:
+  - {name: ap_eye.request.headers, type: flattened}
+  - {name: ap_eye.response.headers, type: flattened}
+  - {name: ap_eye.request.body.content, type: flattened}
+  - {name: ap_eye.response.body.content, type: flattened}
+
+output.elasticsearch:
+  hosts: ["${ES_HOST}"]
+  username: "elastic"
+  password: "${ES_PASSWORD}"
