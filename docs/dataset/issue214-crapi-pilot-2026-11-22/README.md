@@ -24,7 +24,7 @@
 
 역할과 접근 기대는 사전 계정·객체와 B 계정 주체만 허용한 실험 정책에서 정했다. ARTEX 판정을 정답 생성에 사용하지 않았다. 두 응답 모두 게이트웨이와 ES에서 `response.body.logged=full`이고, `carId`와 `fullName`이 준비한 B 차량·계정과 일치했다. 두 ID에서 원장·게이트웨이·ES의 HTTP 상태는 모두 200이며, Nginx가 별도로 생성한 요청 ID와 타임스탬프도 원본↔ES가 일치했다. ES 검색 키는 `ap_eye.request.headers.x-request-id`다. 원본의 `request_id`와 ES의 `http.request.id`는 Nginx ID이며 ARTEX가 넣은 ID가 아니다.
 
-개별 실행 기록은 [request-events.json](request-events.json), 역할·기대 접근은 [request-ids.json](request-ids.json), 원본·ES 1대1 대조 결과는 [gateway-es-proof.json](gateway-es-proof.json), ARTEX 결과는 [result.json](result.json)에 있다. `result.json`은 대조 전에 생성됐으므로 `gateway_es_match`가 `pending_separate_verification`으로 남아 있고, 대조의 최종 상태는 `gateway-es-proof.json`에 있다. ARTEX는 두 증거를 근거로 `BOLA`를 반환했다. 독립 정답에서도 B만 읽어야 할 합성 비공개 차량을 A가 읽고 B 대상 필드가 반환됐으므로 이 **실행의 교차 접근 성공**으로 기록한다.
+사전 계정·객체·정책은 [scenario.json](scenario.json), 개별 실행 기록은 [request-events.json](request-events.json), 역할·기대 접근은 [request-ids.json](request-ids.json), 원본·ES 1대1 대조 결과는 [gateway-es-proof.json](gateway-es-proof.json), ARTEX 결과는 [result.json](result.json)에 있다. `result.json`은 대조 전에 생성됐으므로 `gateway_es_match`가 `pending_separate_verification`으로 남아 있고, 대조의 최종 상태는 `gateway-es-proof.json`에 있다. ARTEX는 두 증거를 근거로 `BOLA`를 반환했다. 독립 정답에서도 B만 읽어야 할 합성 비공개 차량을 A가 읽고 B 대상 필드가 반환됐으므로 이 **실행의 교차 접근 성공**으로 기록한다.
 
 ## 검증 범위와 후속 작업
 

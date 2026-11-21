@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "app": "OWASP/crAPI",
+  "source_revision": "b5fc307f3e5f875809b095b771108ef342a33724",
+  "api_id": "GET /identity/api/v2/vehicle/{carId}/location",
+  "target": "http://127.0.0.1:58080",
+  "accounts": {
+    "A": {
+      "principal": "APEye214Af1eef565432a",
+      "role": "attack_attempt",
+      "expected_access": "deny"
+    },
+    "B": {
+      "principal": "APEye214Bf1eef565432a",
+      "role": "normal_control",
+      "expected_access": "allow"
+    }
+  },
+  "object": {
+    "alias": "B_vehicle",
+    "id": "6149caa5-21d2-45d0-8156-1a28a96f2db6",
+    "owner_account": "B",
+    "policy": {
+      "owner": "APEye214Bf1eef565432a",
+      "visibility": "private",
+      "allowed_readers": [
+        "APEye214Bf1eef565432a"
+      ]
+    }
+  },
+  "ground_truth_source": "Operator-configured synthetic accounts, vehicle ownership, and private policy before the ARTEX run",
+  "scanner_verdict_used_for_labels": false
+}
