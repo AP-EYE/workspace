@@ -93,7 +93,8 @@ def to_record(source: dict) -> dict:
 
 def _session_cookies(headers: dict) -> dict:
     cookie = headers.get("cookie")
-    return {name: value for name, value in cookie.items() if SESSION_COOKIE.search(name)} if isinstance(cookie, dict) else {}
+    # 빈 값(로그아웃 뒤)은 게이트웨이가 빈 문자열로 남긴다. 누구나 같은 값이라 세션 키로 쓰지 않는다
+    return {name: value for name, value in cookie.items() if value and SESSION_COOKIE.search(name)} if isinstance(cookie, dict) else {}
 
 
 def _issued(node) -> bool:

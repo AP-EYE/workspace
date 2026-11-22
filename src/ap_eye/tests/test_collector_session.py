@@ -148,6 +148,14 @@ class ReviewTests(unittest.TestCase):
             item["log"] = {"offset": offset * 100}
         self.assertEqual([(e["request_id"], e["basis"]) for e in group_session(FakeES(docs), "a")], [("a", "cookie"), ("b", "cookie")])
 
+    def test_empty_session_cookie_does_not_link(self):
+        """#219 리뷰: 빈 쿠키(로그아웃 뒤)는 게이트웨이가 빈 문자열로 남긴다. 그걸로 남과 묶지 않는다."""
+        es = FakeES([
+            doc(10, "/a", "a", ip="hmac:ip-a", cookie={"sid": ""}),
+            doc(11, "/b", "b", ip="hmac:ip-b", cookie={"sid": ""}),
+        ])
+        self.assertEqual([e["request_id"] for e in group_session(es, "a")], ["a"])
+
 
 def at(hour, minute, *args, **kwargs):
     item = doc(0, *args, **kwargs)
