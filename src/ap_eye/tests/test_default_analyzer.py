@@ -82,18 +82,24 @@ class FixedRuleAnalyzerTests(unittest.TestCase):
 
 
 class DefaultObservationTests(unittest.TestCase):
-    def test_observation_only_default_is_not_reported_as_normal(self):
-        # Shipped defaults have no alert rules -> disabled -> unavailable, never "정상 범위".
+    def test_default_rules_flag_a_sweeping_denial_window(self):
+        # Shipped defaults now have three alert rules (many_objects/burst/denials);
+        # event_batch() sweeps 20 distinct objects with a 25% 404 rate, matching all three.
         anomaly, analyzers = analyze_behavior(event_batch())
-        self.assertEqual(anomaly["status"], "unavailable")
-        self.assertIsNone(anomaly["anomalous"])
+        self.assertEqual(anomaly["status"], "ok")
+        self.assertTrue(anomaly["anomalous"])
         with TemporaryDirectory() as folder:
             write_report({"generated_at": "2026-10-01T00:00:00Z", "anomaly": anomaly,
                           "inventory": [], "flow": [], "analyzers": analyzers,
                           "active_scan": {"authorized_scope": "local", "findings": []}}, Path(folder))
             report = (Path(folder) / "report.md").read_text(encoding="utf-8")
-        self.assertIn("유보", report)
+        self.assertIn("이상", report)
         self.assertNotIn("정상 범위", report)
+
+    def test_default_rules_do_not_alert_on_a_quiet_window(self):
+        anomaly, _ = analyze_behavior(event_batch(observed_count=2))
+        self.assertEqual(anomaly["status"], "ok")
+        self.assertFalse(anomaly["anomalous"])
 
     def test_vector_input_no_longer_has_1nn_fallback(self):
         with self.assertRaisesRegex(ValueError, "normalized HTTP events"):

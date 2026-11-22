@@ -243,7 +243,8 @@ class RuleConfigTests(unittest.TestCase):
         self.assertNotIn("window_seconds", config["event_variables"]["recent_errors"])
         self.assertNotIn("limits", config)
         self.assertNotIn("min_normal_windows", config)
-        self.assertEqual(config["rules"], {})
+        self.assertEqual(set(config["rules"]), {"many_objects", "burst", "denials"})
+        self.assertTrue(all(rule["enabled"] and rule["alert"] for rule in config["rules"].values()))
 
     def test_rejects_untrusted_expressions_and_unknown_metrics(self):
         for change in ({"op": "eval"}, {"metric": "__class__"}, {"metric": []}):

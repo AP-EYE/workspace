@@ -6,5 +6,33 @@
     "recent_errors": {"aggregate": "count_if", "field": "status", "compare": "gte", "value": 400}
   },
   "derived_metrics": {},
-  "rules": {}
+  "rules": {
+    "many_objects": {
+      "description": "5분 안에 서로 다른 객체를 6개 이상 조회하고, 조회 전체 중 40% 이상이 서로 다른 객체를 향함",
+      "enabled": true,
+      "alert": true,
+      "all": [
+        {"metric": "distinct_ids", "op": "gte", "value": 6},
+        {"metric": "distinct_ratio", "op": "gte", "value": 0.4}
+      ]
+    },
+    "burst": {
+      "description": "5분 안에 요청 5건 이상이면서 요청 사이 간격의 중앙값이 30초 이하",
+      "enabled": true,
+      "alert": true,
+      "all": [
+        {"metric": "requests", "op": "gte", "value": 5},
+        {"metric": "median_gap_seconds", "op": "lte", "value": 30}
+      ]
+    },
+    "denials": {
+      "description": "5분 안에 서로 다른 객체를 6개 이상 조회하면서 403/404 오류 응답 비율이 10% 이상",
+      "enabled": true,
+      "alert": true,
+      "all": [
+        {"metric": "distinct_ids", "op": "gte", "value": 6},
+        {"metric": "error_ratio", "op": "gte", "value": 0.1}
+      ]
+    }
+  }
 }

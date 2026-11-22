@@ -113,12 +113,14 @@ class RuleTests(unittest.TestCase):
         self.assertEqual(result['meaning'], 'traffic anomaly, not an authorization verdict')
         self.assertNotIn('limits', result['signals']['spike'])
 
-    def test_observation_only_default_is_disabled(self):
+    def test_default_rules_do_not_alert_on_a_small_window(self):
+        # Shipped defaults now ship many_objects/burst/denials (previously empty/disabled).
         config = load_rules()
         window = self.observed([event(1, 1), event(2, 2)], config)
         result = evaluate(window, config)
-        self.assertEqual((result['status'], result['alert']), ('disabled', None))
-        self.assertEqual(result['signals'], {})
+        self.assertEqual((result['status'], result['alert']), ('ok', False))
+        self.assertEqual(set(result['signals']), {'many_objects', 'burst', 'denials'})
+        self.assertFalse(any(signal['matched'] for signal in result['signals'].values()))
 
     def test_fixed_condition_evaluates_without_any_normal_windows(self):
         # Core #141 guarantee: a fixed-value rule is decided from the observed window alone.
@@ -318,10 +320,10 @@ class ReplayTests(unittest.TestCase):
         self.assertEqual(result['observed']['requests'], 6)
         self.assertIn('recent_requests', result['observed_variables'])
 
-    def test_replay_with_default_config_is_observation_only(self):
+    def test_replay_with_default_config_does_not_alert_on_a_small_window(self):
         result = run_replay([event(1, 1), event(2, 2)], api_id=API, actor='alice',
                             observed_start=START, config=load_rules())
-        self.assertEqual((result['status'], result['alert']), ('disabled', None))
+        self.assertEqual((result['status'], result['alert']), ('ok', False))
 
 
 if __name__ == "__main__":
