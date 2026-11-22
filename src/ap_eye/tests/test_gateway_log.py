@@ -149,7 +149,8 @@ console.log(JSON.stringify([
     .map(origin.ipKind),
   origin.client({variables: {remote_addr: '10.0.0.1'}, headersIn: {}}, function () { return null; }),
   [log.headers([['Cookie', 'sid=sess-4kd; _ga=1']], []), log.headers([['Cookie', '_ga=2;theme=dark; sid=sess-4kd']], []),
-   log.headers([['Set-Cookie', 'sid=sess-4kd; Path=/; HttpOnly'], ['Set-Cookie', 'theme=dark']], [])],
+   log.headers([['Set-Cookie', 'sid=sess-4kd; Path=/; HttpOnly'], ['Set-Cookie', 'theme=dark']], []),
+   log.headers([['Cookie', 'sid=; _ga=3']], []), log.headers([['Set-Cookie', 'sid=; Max-Age=0']], [])],
   [log.body('{"token":"tok-q7v"}', 'application/json', 19).content.token,
    log.headers([['Authorization', 'Bearer tok-q7v']], []).authorization,
    log.headers([['Authorization', 'bearer  tok-q7v']], []).authorization,
@@ -193,7 +194,7 @@ class LogFunctionTests(unittest.TestCase):
 
     def test_cookies_are_fingerprinted_by_name(self) -> None:
         """#213: 다른 쿠키·순서·공백이 바뀌어도 세션 쿠키 지문은 같고, 로그인 때 받은 Set-Cookie와도 같다."""
-        first, second, issued = self.cookies
+        first, second, issued = self.cookies[:3]
         self.assertEqual(sorted(first["cookie"]), ["_ga", "sid"])
         self.assertEqual(first["cookie"]["sid"], second["cookie"]["sid"])
         self.assertNotEqual(first["cookie"]["_ga"], second["cookie"]["_ga"])
@@ -207,6 +208,13 @@ class LogFunctionTests(unittest.TestCase):
         self.assertTrue(issued.startswith("hmac:"))
         self.assertEqual(same, [issued] * 5)  # Bearer, bearer(공백 2개), Token, JWT, 방식 이름 없음
         self.assertNotEqual(other, issued)  # 다른 토큰은 다른 지문
+
+    def test_empty_cookie_has_no_fingerprint(self) -> None:
+        # 빈 값의 지문은 누구나 같다. 남기면 로그아웃한 사람들이 한 세션으로 묶인다 (#219 리뷰)
+        sent, cleared = self.cookies[3:]
+        self.assertEqual(sent["cookie"]["sid"], "")
+        self.assertEqual(cleared["set-cookie"]["sid"], "")
+        self.assertTrue(sent["cookie"]["_ga"].startswith("hmac:"))
 
 
 if __name__ == "__main__":
