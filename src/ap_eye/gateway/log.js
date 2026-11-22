@@ -80,7 +80,9 @@ function cookies(out, text, setCookie) {
     (setCookie ? [text.split(';')[0]] : text.split(';')).forEach(function (part) {
         const cut = part.indexOf('=');
         const name = cut < 0 ? '' : part.slice(0, cut).trim();
-        out[name] = mask(name, (cut < 0 ? part : part.slice(cut + 1)).trim());
+        const value = (cut < 0 ? part : part.slice(cut + 1)).trim();
+        // 빈 값(로그아웃 등)은 지문이 누구나 같아 남이 한 세션으로 묶인다. 빈 문자열로 둔다 (#219 리뷰)
+        out[name] = value ? mask(name, value) : '';
     });
     return out;
 }
