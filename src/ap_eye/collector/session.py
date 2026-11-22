@@ -203,7 +203,10 @@ def group_session(search: Search, request_id: str, limit: int = LIMIT) -> list[d
     if token or cookies:
         keys = (([{"term": {"ap_eye.request.headers.authorization": token}}] if token else [])
                 + [{"term": {f"ap_eye.request.headers.cookie.{name}": value}} for name, value in cookies.items()])
-        session = _chain(_around(search, source, at, at + LOOKBACK, limit, should=keys), anchor, IDLE)
+        # 토큰이 서로 다르면 쿠키가 같아도 다른 사람이다 (#225 리뷰)
+        near = [hit for hit in _around(search, source, at, at + LOOKBACK, limit, should=keys)
+                if not (token and _get(hit["_source"], "ap_eye.request.headers.authorization") not in (None, token))]
+        session = _chain(near, anchor, IDLE)
 
         def basis(hit: dict) -> str:
             return "token" if token and _get(hit["_source"], "ap_eye.request.headers.authorization") == token else "cookie"
@@ -212,7 +215,10 @@ def group_session(search: Search, request_id: str, limit: int = LIMIT) -> list[d
         # Set-Cookie로 그 지문을 처음 준 요청
         issued = (([{"term": {"ap_eye.response.body.content": token}}] if token else [])
                   + [{"term": {f"ap_eye.response.headers.set-cookie.{name}": value}} for name, value in cookies.items()])
-        login = search(_query([_range(_time(session[0]) - IDLE, _time(session[-1])), *source], issued, size=1))
+        # 세션 첫 요청보다 앞선 응답만. 같은 초는 파일 순서로 가른다. 뒤에 같은 쿠키를 다시 준 응답은 로그인이 아니다 (#225 리뷰)
+        first = session[0]
+        login = [hit for hit in search(_query([_range(_time(first) - IDLE, _time(first)), *source], issued, size=limit, order="desc"))
+                 if _order(hit) < _order(first)][:1]
         add(login, "login")
         # 정찰 1: 로그인·세션 요청과 같은 연결로 온 비로그인 요청(강함)
         add(_same_connection(search, source, login + session, _time(session[0]) - LOOKBACK, limit), "connection")

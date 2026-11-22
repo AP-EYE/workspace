@@ -120,6 +120,35 @@ class CookieSessionTests(unittest.TestCase):
         self.assertEqual([(e["request_id"], e["basis"]) for e in events], [("login", "login"), ("a", "cookie"), ("b", "cookie")])
 
 
+class ReviewTests(unittest.TestCase):
+    """PR #225 리뷰 사례."""
+
+    def test_other_token_with_same_cookie_is_excluded(self):
+        es = FakeES([
+            doc(10, "/a", "a", auth=JOHN, cookie={"sid": "hmac:s1"}),
+            doc(11, "/b", "b", auth=JANE, cookie={"sid": "hmac:s1"}),  # 쿠키는 같아도 토큰이 다르다
+            doc(12, "/c", "c", cookie={"sid": "hmac:s1"}),  # 토큰 없이 쿠키만 같으면 붙인다
+        ])
+        self.assertEqual([(e["request_id"], e["basis"]) for e in group_session(es, "a")], [("a", "token"), ("c", "cookie")])
+
+    def test_login_must_come_before_session(self):
+        es = FakeES([
+            doc(9, "/x", "before"),  # 앞선 발급 응답이 없으니 IP로 붙이지 않는다
+            doc(10, "/a", "a", cookie={"sid": "hmac:s1"}),
+            doc(11, "/x", "anon"),
+            doc(12, "/b", "b", cookie={"sid": "hmac:s1"}, set_cookie={"sid": "hmac:s1"}),  # 같은 쿠키를 다시 내려줌
+        ])
+        self.assertEqual([(e["request_id"], e["basis"]) for e in group_session(es, "a")], [("a", "cookie"), ("b", "cookie")])
+
+    def test_same_second_login_after_first_request_is_not_login(self):
+        """같은 초면 파일 순서로 선후를 가린다. 첫 요청 뒤에 쓴 응답은 로그인이 아니다."""
+        docs = [doc(10, "/a", "a", cookie={"sid": "hmac:s1"}), doc(10, "/x", "anon"),
+                doc(10, "/b", "b", cookie={"sid": "hmac:s1"}, set_cookie={"sid": "hmac:s1"})]
+        for offset, item in enumerate(docs):
+            item["log"] = {"offset": offset * 100}
+        self.assertEqual([(e["request_id"], e["basis"]) for e in group_session(FakeES(docs), "a")], [("a", "cookie"), ("b", "cookie")])
+
+
 def at(hour, minute, *args, **kwargs):
     item = doc(0, *args, **kwargs)
     item["@timestamp"] = f"2026-11-22T{hour:02d}:{minute:02d}:00+00:00"
