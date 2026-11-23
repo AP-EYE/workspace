@@ -13,6 +13,19 @@ Content-Type: application/json; charset=utf-8
 {"error":"Access token required"}
 ```
 
+## (1-b) 잘못된 토큰 (J4EH00N 리뷰, G3 재확인)
+
+```
+curl -i "http://127.0.0.1:3001/api/users/6" \
+  -H "Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.wrong_payload...deadbeef..."
+
+HTTP/1.1 403 Forbidden
+Content-Type: application/json; charset=utf-8
+
+{"error":"Invalid token"}
+```
+무인증(401)과는 상태코드가 다르지만, 틀린 토큰도 거부된다(G3 PASS 유지).
+
 ## (2) alice 토큰 -> /api/users/5 (본인)
 
 alice 본인의 레코드가 정상적으로 반환됨.

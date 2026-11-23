@@ -19,7 +19,9 @@
 | **OWASP/crAPI** | `GET /identity/api/v2/vehicle/{carId}/location` (Challenge 1, BOLA) | PASS | PASS | PASS |
 | **Commando-X/vuln-bank** | `GET /api/v1/payments/merchant_id/{id}` (BOLA) | PASS | PASS | PASS |
 | **payatu/DVAPI** | `GET /api/getNote?username=` (BOLA) | PASS | PASS | PASS |
-| **sr33jih/vulnshop** | `GET /api/users/:id` (BOLA) | PASS | PASS | PASS |
+| **sr33jih/vulnshop** † | `GET /api/users/:id` (BOLA) | PASS | PASS | PASS |
+
+† G1/G2/G3는 이 저장소 자체로 PASS지만, Slack에서 PM이 말한 "VulnShop"과 동일 저장소인지는 **보류**(동명 저장소 8~10개 존재, PM 확인 필요) — 아래 "최종 정리" 참고.
 
 ## 직접 확인한 결과
 
@@ -38,16 +40,20 @@
 **주의:** #175 핸드오프 문서에 처음 적혀 있던 두 경로(`GET /transactions/{account_number}`, `GET /check_balance/{account_number}`)는 코드에 인증 데코레이터가 전혀 없어 **무인증으로 FAIL** 처리했다. 소스 전체를 다시 훑어 대체 경로를 찾았다.
 
 - 대체 경로는 `GET /api/v1/payments/merchant_id/{id}`다. `X-Merchant-Api-Key`로 인증하고, 쿼리한 merchant_id가 인증된 호출자와 일치하는지는 검사하지 않는다.
+  - **공개 명세(G1)**: `static/openapi.json:1539`에 `/api/v1/payments/merchant_id/{merchant_id}` 경로가 그대로 있다.
+  - **취약점 문서(G2)**: `README.md:118`("Object-level authorization gaps in merchant payment lookup")과 `README.md:453`("Request another merchant's payment history through `/api/v1/payments/merchant_id/<merchant_id>`")가 이 경로를 구체적으로 지목한다.
 - 가맹점 A, B를 가입시키고 각자 API 키를 받았다. 무인증·잘못된 키는 401이었다.
+  - **G3 재확인(J4EH00N 리뷰)**: 아래 SQL 인젝션 우회와 별개로, SQLi가 아닌 평범한 틀린 키(`wrong_key_not_sqli_12345`)로도 다시 호출해 401(`Missing or invalid merchant credentials`)을 재현했다. 코드(`merchant_payments.py`의 `get_merchant_from_request`)도 키가 DB에 없으면 그냥 `None`을 반환해 401로 떨어지는 경로라서, SQLi 우회는 "틀린 인증이 거부되지 않는다"는 뜻이 아니라 **특정 페이로드로 인증 자체를 통과하는 별도 결함**이다. G3("무인증·잘못된 인증은 거부")는 그대로 PASS로 본다.
 - **A의 키로 A 자신의 merchant_id를 조회하면 결제 내역이 비어 있었고, B의 merchant_id를 조회하면 B의 결제 내역이 그대로 나왔다**(카드번호 전체, 승인코드, 결제상태 포함).
 - 응답의 `debug_info.looked_up_by_merchant`는 호출자(A)의 정보이고, 최상위 `merchant_id`가 조회 대상(B)이라서 둘을 비교하면 BOLA가 바로 드러난다.
-- 덤으로 API 키 필드에 SQL 문자열 보간이 있어 `' OR '1'='1` 같은 값으로 인증 자체를 우회할 수 있다는 것도 확인했다(이번 선정 근거는 아니고 별도 보안 결함으로 기록만 남긴다).
+- 덤으로 API 키 필드에 SQL 문자열 보간이 있어 `' OR '1'='1` 같은 값으로 인증 자체를 우회할 수 있다는 것도 확인했다(`merchant_payments.py`의 `get_merchant_from_request`가 `api_key`를 그대로 SQL에 문자열 보간함, 이번 선정 근거는 아니고 별도 보안 결함으로 기록만 남긴다).
 
 ### payatu/DVAPI
 
 - 사용자 A, B를 가입·로그인시키고 각자 note를 게시했다.
 - `GET /api/getNote?username=`는 토큰만 검증하고, 토큰 안의 사용자와 쿼리의 `username`을 비교하지 않는다.
 - 무토큰은 401(`Authentication failed. No token supplied`)이었다.
+- **잘못된 토큰 재확인(J4EH00N 리뷰)**: 서명이 틀린 JWT(`invalid signature`)와 구조 자체가 깨진 토큰 둘 다 401로 거부됐다. 단, 이 경로가 토큰 검증 예외를 그대로 응답 본문에 흘려서 스택 트레이스와 별도 flag(`flag{St4cK_tR4c3_eRR0R}`)까지 노출된다 — 이번 선정 근거와는 무관한 별도 정보노출 결함으로 기록만 남긴다.
 - A 토큰으로 `username=A`를 조회하면 A의 note가, **`username=B`를 조회하면 B의 `SECRET-NOTE-OF-B`가 그대로 반환됐다.** `username=admin`으로 조회하면 flag까지 나왔다.
 - `Solution/dvapi-solution.md`에 이 흐름(로그인 → username을 타인/admin으로 변경 → 타인 note 획득)이 그대로 문서화돼 있다.
 
@@ -57,6 +63,7 @@
 - 사용자 alice(id 5), bob(id 6)을 가입·로그인시켰다.
 - `GET /api/users/:id`는 토큰만 확인하고 조회 대상 id가 로그인한 사용자와 같은지 검사하지 않는다.
 - 무인증은 401(`Access token required`)이었다.
+- **잘못된 토큰 재확인(J4EH00N 리뷰)**: 서명·구조가 깨진 토큰으로 호출하면 403(`Invalid token`)으로 거부됐다(무인증의 401과는 상태코드가 다르지만 둘 다 거부).
 - **alice 토큰으로 `/api/users/6`을 조회하면 bob의 전체 레코드가 그대로 나왔다**(비밀번호 bcrypt 해시, 신용카드 번호, 이메일, 역할, 전화번호, 주소 포함).
 - `VULNERABILITIES.md` §1(BOLA/IDOR)에 이 경로와 예시 요청(`GET /api/users/2`)이 적혀 있다.
 
