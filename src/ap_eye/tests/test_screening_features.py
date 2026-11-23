@@ -402,19 +402,42 @@ class SequentialObjectTests(unittest.TestCase):
         _, result = self.ratio([5, 6])
         self.assertEqual(result["values"]["sequential_object_ratio"], -1)
         self.assertEqual(result["missing"]["sequential_object_ratio"], "too_few_object_steps")
-        self.assertEqual(result["values"]["sequential_object_steps"], 1)  # denominator is always reported
+        self.assertEqual(result["support"]["sequential_object_ratio"], 1)  # denominator is always reported
 
     def test_denominator_is_reported_and_never_missing(self):
         """#191 review (h34hg0): how many flags the ratio used, 0 when there were none."""
         _, result = self.ratio([734101, 734102, 734103, 734104, 734105])
-        self.assertEqual(result["values"]["sequential_object_steps"], 4)
+        self.assertEqual(result["support"]["sequential_object_ratio"], 4)
         _, uuid_only = self.ratio(["3f2a9c1e-5b7d-4c1a-9e2f-1a2b3c4d5e6f"])
-        self.assertEqual(uuid_only["values"]["sequential_object_steps"], 0)
-        self.assertNotIn("sequential_object_steps", uuid_only["missing"])
+        self.assertEqual(uuid_only["support"]["sequential_object_ratio"], 0)
 
     def test_numbers_older_than_the_lookback_are_forgotten(self):
         rows = collector_events(self.at([(0, 100), (400, 101)]), pseudonym_key=b"test-key-1234567890")
         self.assertEqual([row["record_sequential"] for row in rows], [-1, -1])  # 100 was 400 s ago
+
+    def test_denominator_does_not_trip_the_numerical_guard(self):
+        """A user who read one memo per window, then two unrelated memos, must not look anomalous.
+
+        The denominator was first a feature; with 0 in every baseline window, Rules scored the
+        later window at about 1e9. It is now window support, outside the scored feature vector.
+        """
+        base = datetime(2026, 11, 20, tzinfo=timezone.utc)
+        def event(t, number):
+            return to_event({"time": (base + timedelta(seconds=t)).isoformat(), "method": "GET",
+                             "path": f"/api/memos/{number}", "status": 200, "duration_ms": 10,
+                             "request": {"headers": {"authorization": "hmac:alice"}},
+                             "response": {"headers": {"content-type": "application/json"},
+                                          "body": {"bytes": 50, "logged": "full", "content": {"id": 1}}}})
+        logs = [event(w * 600 + 10, w + 1) for w in range(12)] + [event(7210, 5), event(7220, 9)]
+        rows = collector_events(logs, pseudonym_key=b"test-key-1234567890")
+        cover = {"coverage_start": base.isoformat(), "coverage_end": (base + timedelta(seconds=7800)).isoformat()}
+        windows = [window(rows, api_id=rows[0]["api_id"], actor=rows[0]["actor"],
+                          start=(base + timedelta(seconds=start)).isoformat(), seconds=300, **cover)
+                   for start in [w * 600 for w in range(12)] + [7200]]
+        reference = Reference(windows[:8], windows[8:12])
+        frame = reference.frame(windows[12], case_id="two-memos")
+        self.assertEqual(frame["support"], {"sequential_object_ratio": 1})
+        self.assertEqual(Rules(reference).predict(frame)["decision"], "normal")
 
     def test_stride_chain_needs_twice_the_lookback_as_warm_up(self):
         """#191 review (h34hg0): B (window start) reuses A's stride, and A's step looked back to X.
@@ -441,11 +464,12 @@ class SequentialObjectTests(unittest.TestCase):
         later = collector_events(log[2:], pseudonym_key=b"test-key-1234567890")
         start, end = "2026-11-20T00:09:00+00:00", "2026-11-20T00:14:00+00:00"  # window [540 s, 840 s)
         values = [window(rows, api_id=rows[0]["api_id"], actor=rows[0]["actor"], start=start, seconds=300,
-                         coverage_start="2026-11-20T00:00:00+00:00", coverage_end=end)["values"]
+                         coverage_start="2026-11-20T00:00:00+00:00", coverage_end=end)
                   for rows in (whole, later)]
-        self.assertEqual(values[0]["sequential_object_ratio"], values[1]["sequential_object_ratio"])
-        self.assertEqual(values[0]["sequential_object_steps"], values[1]["sequential_object_steps"])
-        self.assertEqual((values[0]["sequential_object_ratio"], values[0]["sequential_object_steps"]), (2 / 3, 3))
+        self.assertEqual(values[0]["values"]["sequential_object_ratio"], values[1]["values"]["sequential_object_ratio"])
+        self.assertEqual(values[0]["support"], values[1]["support"])
+        self.assertEqual((values[0]["values"]["sequential_object_ratio"], values[0]["support"]["sequential_object_ratio"]),
+                         (2 / 3, 3))
 
     def test_enumeration_is_sequential(self):
         rows, result = self.ratio([734101, 734102, 734103, 734104, 734105])

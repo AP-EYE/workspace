@@ -29,7 +29,9 @@ MISSING = -1
 # is used for (#191 review). That is twice the lookback, not once: a flag may reuse the stride of a
 # request up to LOOKBACK_SECONDS earlier, and that request's own step looked back LOOKBACK_SECONDS
 # further (#191 review, h34hg0). A window needs MIN_SEQUENTIAL_STEPS known flags, or the ratio is -1
-# (one step 5 -> 6 must not read as 1.0); sequential_object_steps reports how many there were.
+# (one step 5 -> 6 must not read as 1.0). How many flags the ratio used is reported in the window's
+# "support", not as a feature: a count that is 0 in every baseline window would make the numerical
+# guard flag any later window with one step (#191 review follow-up).
 STRIDE_LIMIT = 10
 SEQUENTIAL_STEP = 1
 LOOKBACK_SECONDS = 300
@@ -41,7 +43,6 @@ FEATURES = {
     "requests_per_second": "requests/second",
     "distinct_object_count": "objects/window",
     "sequential_object_ratio": "fraction (new object number +-1 from one seen in 5 min, or a repeated stride)",
-    "sequential_object_steps": "requests/window with a known sequential flag (the ratio's denominator)",
     "median_gap_seconds": "seconds",
     "min_gap_seconds": "seconds",
     "auth_failure_ratio": "fraction (401 or 403)",
@@ -222,9 +223,9 @@ def window(events: list[dict], *, api_id: str, actor: str, start: str, seconds: 
     # Sequential object access (#189): share of requests that look like enumeration among those with a
     # known flag. Unlike sizes, unknown flags (-1) are skipped instead of failing the window: the first
     # request of every chain has none, and a ratio over known flags has no fixed bias. Too few known
-    # flags make the ratio -1; the count itself is always reported (0 when none).
+    # flags make the ratio -1; the count itself is always reported in "support" (0 when none).
     known = [event["record_sequential"] for _, event in rows if event.get("record_sequential") in (0, 1)]
-    values["sequential_object_steps"] = len(known)
+    support = {"sequential_object_ratio": len(known)}
     values["sequential_object_ratio"] = sum(known) / len(known) if len(known) >= MIN_SEQUENTIAL_STEPS else None
     if values["sequential_object_ratio"] is None:
         reasons["sequential_object_ratio"] = ("empty_window" if not count else
@@ -275,7 +276,7 @@ def window(events: list[dict], *, api_id: str, actor: str, start: str, seconds: 
     values = {name: MISSING if value is None else value for name, value in values.items()}
     return {"feature_version": VERSION, "api_id": api_id, "actor": actor,
             "start": begin.isoformat(), "end": end.isoformat(), "seconds": seconds,
-            "requests": count, "values": values, "missing": reasons,
+            "requests": count, "values": values, "missing": reasons, "support": support,
             "coverage_basis": "caller_declared_capture_interval"}
 
 
@@ -329,7 +330,8 @@ class Reference:
                 "case_id": case_id, "reference_id": self.id, "feature_version": VERSION,
                 "reference_end": last["end"], "observed_start": observed["start"],
                 "observed_end": observed["end"], "window_seconds": observed["seconds"],
-                "missing": dict(observed["missing"]), "excluded_features": dict(self.excluded)}
+                "missing": dict(observed["missing"]), "support": dict(observed.get("support", {})),
+                "excluded_features": dict(self.excluded)}
 
     def check_frame(self, frame: dict) -> None:
         if (frame.get("reference_id") != self.id or frame.get("features") != self.features
