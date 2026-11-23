@@ -967,7 +967,7 @@ function opsRuleEditForm(config, name, template = '') {
   const rule = config.rules[name];
   const tree = opsRuleConditionTree(config, rule);
   return `<form id="ops-rule-edit-form" class="ops-form rule-edit-form" data-name="${safe(name)}"${template ? ` data-new-rule="true" data-template="${safe(template)}"` : ''}><h3>${safe(name)} 규칙 ${template ? '새로 만들기' : '편집'}</h3>
-    <p class="rule-create-guide">1. 이름과 조건을 입력하세요　2. 사용할 규칙을 켜고 알림 방식을 선택하세요　3. 반영한 뒤 ‘규칙 적용’을 눌러 저장하세요</p>
+    <p class="rule-create-guide">1. 이름과 조건 입력　2. 사용 여부와 알림 방식 선택　3. 반영 후 ‘규칙 적용’으로 저장</p>
     <label>규칙 설명 · 어떤 상황을 찾나요?<input name="description" maxlength="200" required value="${safe(template ? '' : rule.description || opsRuleNames[name] || name)}" placeholder="예: 짧은 시간에 요청이 많을 때"></label>
     <div class="rule-choice-grid"><label><input name="enabled" type="checkbox"${rule.enabled ? ' checked' : ''}> 이 규칙 사용 <small>새 규칙은 확인 전까지 꺼져 있습니다.</small></label>
     <label>조건이 맞으면<select name="alert"><option value="true"${rule.alert ? ' selected' : ''}>이상 알림</option><option value="false"${!rule.alert ? ' selected' : ''}>관찰만 (알림 없음)</option></select></label></div>
@@ -1146,6 +1146,7 @@ function opsBindReplay(data, editRules, draft = null, activeRules = null) {
         return;
       }
       $('#ops-rule-list').querySelectorAll('[data-confirm-delete]').forEach((item) => { delete item.dataset.confirmDelete; item.textContent = '삭제'; });
+      if (editor.querySelector('form')) { status.textContent = '편집 중인 규칙을 먼저 반영하거나 취소해야 합니다'; return; }
       editor.innerHTML = opsRuleEditForm(current(), button.dataset.ruleEdit);
       editor.scrollIntoView({block: 'nearest'});
     });
@@ -1295,6 +1296,7 @@ function opsBindReplay(data, editRules, draft = null, activeRules = null) {
           scope: {type: editForm.elements.scope_type.value, value: Number(editForm.elements.scope_value.value)}
         });
         applyDraft(next); editor.innerHTML = '';
+        if (editForm.dataset.newRule === 'true') $('#ops-rule-name').value = '';
         status.textContent = '화면에 변경사항을 반영했습니다. 규칙 적용을 확인해야 저장됩니다.';
       } catch (error) { editForm.querySelector('[role=status]').textContent = error.message; }
     });

@@ -51,7 +51,7 @@ with sync_playwright() as playwright:
                  path:'<script>bad</script>'}]}});
     }''')
     expect(page.locator('#page')).to_contain_text('경로 탐색 시도 1건')
-    expect(page.locator('#page')).to_contain_text('취약점 확정 아님')
+    expect(page.locator('#page')).to_contain_text('취약점 확정이 아닙니다')
     expect(page.locator('#page script')).to_have_count(0)
     page.set_viewport_size({'width': 390, 'height': 844})
     assert page.evaluate('document.documentElement.scrollWidth <= window.innerWidth + 1'), 'security status mobile overflow'
@@ -239,7 +239,7 @@ with sync_playwright() as playwright:
     page.locator('[data-insert-metric="requests"]').click()
     expect(page.locator('#ops-variable-form [data-variable-preview]')).to_contain_text('404 응답 수 ÷ 요청 수')
     page.locator('#ops-variable-form [data-formula]').fill('requests + fake_metric')
-    expect(page.locator('#ops-variable-form [data-formula-feedback]')).to_contain_text('알 수 없는 지표')
+    expect(page.locator('#ops-variable-form [data-variable-preview]')).to_contain_text('계산식을 완성하면')
     assert_product_tone()
     page.locator('#ops-variable-form [data-formula]').fill(f'({event_name} + requests × 2) ÷ (requests + 1)')
     expect(page.locator('#ops-variable-form [data-formula-feedback]')).to_contain_text('완성')
@@ -261,7 +261,7 @@ with sync_playwright() as playwright:
     page.locator('#ops-add-derived-variable').click()
     page.locator('#ops-variable-form [name=variable_name]').fill(calc_name)
     page.locator('#ops-variable-form [data-formula]').fill('requests + 1')
-    expect(page.locator('#ops-variable-form [data-formula-feedback]')).to_contain_text('이미 사용 중')
+    expect(page.locator('#ops-variable-form [data-variable-preview]')).to_contain_text('계산식을 완성하면')
     page.locator('#ops-variable-form button[type=submit]').click()
     expect(page.locator('#ops-variable-form .rule-edit-actions + [role=status]')).to_contain_text('이미 사용 중')
     assert page.evaluate('(name) => JSON.parse(document.querySelector("[name=config]").value).derived_metrics[name]', calc_name) == expression
@@ -356,5 +356,93 @@ with sync_playwright() as playwright:
     assert saved_page.evaluate('applyRequests[1].rules_revision') == 'saved-revision-1'
     assert saved_page.evaluate('applyRequests[1].config.rules.burst.description') == '저장한 급증 규칙'
     assert not saved_errors, saved_errors
+
+    # Rule creation regressions: repeated blank IDs, draft preservation, nested new rule, failed saves.
+    create_page = browser.new_page(viewport={'width': 1280, 'height': 900})
+    create_errors = []
+    create_page.on('pageerror', lambda error: create_errors.append(str(error)))
+    create_page.set_content('<main id="page" class="page"></main>')
+    create_page.add_script_tag(content=r'''
+      const $ = (selector) => document.querySelector(selector);
+      const safe = (value) => String(value ?? '').replace(/[&<>"']/g, (char) =>
+        ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+      const card = (_title, content) => content;
+      const kst = String;
+      window.freshRules = {rules_revision: 'r0', rules: null, rule_history: []};
+      window.applyRequests = [];
+      window.nextFailure = null;
+      const failure = () => { const f = window.nextFailure; window.nextFailure = null; return f; };
+      const api = async () => window.freshRules;
+      window.mockPost = async (path, body) => {
+        window.applyRequests.push(body);
+        const fail = failure();
+        if (fail && fail.status) throw new Error(fail.message);
+        const id = fail && fail.mismatch ? 'other' : 'r' + window.applyRequests.length;
+        window.freshRules = {rules_revision: fail && fail.mismatch ? 'unexpected' : id, rules: body.config, rule_history: []};
+        return {id};
+      };
+    ''')
+    create_page.add_script_tag(path=str(JS))
+    create_page.evaluate('(() => { opsPost = window.mockPost; })()')
+    create_page.evaluate('''(rules) => {
+      freshRules.rules = rules;
+      window.ruleData = {rules, rules_revision: 'r0', groups: []};
+      document.querySelector('#page').innerHTML = opsReplayForm({role: 'admin'}, ruleData, true) + '<div id="ops-rule-history"></div>';
+      opsBindReplay(ruleData, true);
+    }''', RULES)
+    cfg = 'JSON.parse(document.querySelector("[name=config]").value)'
+    def make_blank(description, value='3'):
+        create_page.locator('#ops-rule-template').select_option('__blank__')
+        create_page.locator('#ops-add-rule').click()
+        expect(create_page.locator('#ops-rule-edit-form')).to_be_visible()
+        create_page.locator('#ops-rule-edit-form [name=description]').fill(description)
+        create_page.locator('#ops-rule-edit-form [data-rule-value]').fill(value)
+        create_page.locator('#ops-rule-edit-form button[type=submit]').click()
+    # (1) blank ID twice in a row must yield rule_1 then rule_2, with no duplicate error.
+    make_blank('첫 규칙')
+    expect(create_page.locator('#ops-rule-list .rule-row')).to_have_count(4)
+    make_blank('둘째 규칙')
+    expect(create_page.locator('#ops-rule-list .rule-row')).to_have_count(5)
+    names = create_page.evaluate(f'Object.keys({cfg}.rules)')
+    assert 'rule_1' in names and 'rule_2' in names, names
+    # (2) an edit click while a new-rule form is open must not discard that unsaved form.
+    create_page.locator('#ops-rule-template').select_option('__blank__')
+    create_page.locator('#ops-add-rule').click()
+    create_page.locator('#ops-rule-edit-form [name=description]').fill('보존할 초안')
+    create_page.locator('[data-rule-edit="burst"]').click()
+    expect(create_page.locator('#ops-rule-edit-form')).to_have_attribute('data-name', 'rule_3')
+    expect(create_page.locator('#ops-rule-edit-form [name=description]')).to_have_value('보존할 초안')
+    expect(create_page.locator('#ops-replay-status')).to_contain_text('먼저 반영')
+    # (3) nested group on a new blank rule serialises and validates.
+    create_page.locator('#ops-condition-list [data-add-group]').first.click()
+    group = create_page.locator('[data-rule-group]').nth(1)
+    group.locator('[data-add-condition]').click()
+    group.locator('[data-rule-link]').select_option('or')
+    group.locator('[data-condition]').first.locator('[data-rule-value]').fill('4')
+    group.locator('[data-condition]').nth(1).locator('[data-rule-value]').fill('5')
+    create_page.locator('#ops-rule-edit-form [data-rule-value]').first.fill('3')
+    create_page.locator('#ops-rule-edit-form button[type=submit]').click()
+    nested = create_page.evaluate(f'{cfg}')
+    assert nested['rules']['rule_3']['enabled'] is False
+    assert nested['rules']['rule_3']['when']['args'][1]['op'] == 'or', nested['rules']['rule_3']
+    validate_rules(nested)
+    # (4) failed saves keep the draft and show the error; no request is made before confirmation.
+    assert create_page.evaluate('applyRequests.length') == 0
+    for failure_case, text in (({'status': 400, 'message': '규칙 검증 실패'}, '규칙 검증 실패'),
+                               ({'status': 409, 'message': '규칙이 이미 변경됨'}, '이미 변경'),
+                               ({'mismatch': True}, '저장 후 버전')):
+        create_page.evaluate('(f) => { window.nextFailure = f; }', failure_case)
+        create_page.locator('#ops-save-rules').click()
+        create_page.locator('#ops-confirm-rule-apply').click()
+        expect(create_page.locator('#ops-replay-status')).to_contain_text(text)
+        expect(create_page.locator('#ops-rule-list .rule-row')).to_have_count(6)
+        assert create_page.evaluate(f'{cfg}.rules.rule_3') is not None
+        assert create_page.evaluate('ruleData.rules_revision') == 'r0'
+    assert create_page.evaluate('applyRequests.length') == 3
+    create_page.locator('#ops-save-rules').click()
+    create_page.locator('#ops-confirm-rule-apply').click()
+    expect(create_page.locator('#ops-replay-status')).to_contain_text('규칙을 적용')
+    assert create_page.evaluate('applyRequests[3].config.rules.rule_3.enabled') is False
+    assert not create_errors, create_errors
     browser.close()
 print('browser rule editor passed')
