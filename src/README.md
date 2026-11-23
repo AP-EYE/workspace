@@ -18,7 +18,7 @@ src/ap_eye/                   플랫폼 코드 (개발)
     store.py                  인벤토리 저장소 (PostgreSQL)
     openapi.py                명세 가져오기: OpenAPI 3.x, Swagger 2.0 (read_spec, import_spec)
     traffic.py                경로 정규화와 명세·트래픽 대조 (normalize_path, compare, record_traffic)
-  gateway/                    게이트웨이 설정: nginx.conf, 로그 한 줄을 만드는 log.js (njs)
+  gateway/                    게이트웨이 설정: nginx.conf(대상 앱은 AP_EYE_UPSTREAM), 로그 한 줄을 만드는 log.js (njs)
   collector/                  수집 어댑터: 수집원 로그 → 공통 이벤트
     gateway.py                게이트웨이 JSON 로그 (read_gateway_log)
   analyzers/                  분석기 연결부
@@ -287,8 +287,22 @@ python -B -m unittest -v ap_eye.tests.test_get_adapter ap_eye.tests.test_evidenc
 - 헤더 이름, JSON 키, 쿼리·폼 키(디코딩한 뒤)가 `password`, `passwd`, `pwd`, `secret`로 끝나면 값을 `***`로, `token`, `apikey`, `session`, `sessionid`, `cookie`, `authorization`으로 끝나면 `hmac:` 지문으로 바꾼다. 같은 토큰은 같은 지문이라 원문 없이 요청자를 묶을 수 있다. 지문 키는 `AP_EYE_LOG_KEY`
 - `User-Agent`, `X-Forwarded-For`, `X-Real-IP`, `Forwarded` 등 IP·UA가 담기는 헤더도 `hmac:` 지문으로 바꾼다. 클라이언트 IP는 nginx가 본 접속 주소(`remote_addr`)만 쓰고 `X-Forwarded-For`는 믿지 않는다. 종류 구분은 `ap_eye/gateway/origin.js`, 정의는 [피처 정의 10절](../docs/research/2026-11-15-api-request-features/README.md#10-구현-screening-features3-188-요청-출처)
 - 호스트에서 보내면 Docker NAT 때문에 IP가 모두 같다. 컨테이너별로 IP를 나눈 시험 트래픽은 `AP_EYE_TRAFFIC_RUN=<구분값> docker compose --profile traffic up client-a client-b client-c`(`platform_demo/origin_traffic.py`), 확인 테스트는 `ap_eye/tests/test_origin_traffic.py`
-- 설정을 바꾸면 `docker compose exec gateway nginx -s reload`
+- 설정을 바꾸면 `docker compose restart gateway` (`nginx.conf`는 시작할 때 `AP_EYE_UPSTREAM`을 채워 넣는 틀이라 reload로는 반영되지 않는다). `log.js`만 바꿨으면 `docker compose exec gateway nginx -s reload`
 - 확인 테스트(`ap_eye/tests/test_gateway_log.py`)는 게이트웨이가 떠 있을 때만 돈다
+
+### 취약 앱 뒤에 붙이기 (#220)
+
+교수님 11/20 피드백 4에 따라 취약 앱의 요청·응답을 모두 남긴다. `docker-compose.target.yml`(metadata.js)은 운영 앱용이라 본문을 남기지 않으니 이 게이트웨이를 쓴다.
+
+1. 취약 앱을 그 앱의 방법대로 띄우고 호스트 포트를 확인한다. 예: VulnShop이 `localhost:3000`
+2. `AP_EYE_UPSTREAM=host.docker.internal:3000 docker compose up -d gateway`
+3. 브라우저·ARTEX 등 모든 요청을 앱 대신 `http://127.0.0.1:58080`으로 보낸다. 앱 포트로 바로 보낸 요청은 로그에 남지 않는다
+4. `.runtime/gateway/access.log`에 한 줄씩 쌓이는지 본다. 테스트 API로 돌아가려면 `AP_EYE_UPSTREAM` 없이 다시 2번
+
+- 앱이 같은 Docker 네트워크에 있으면 `서비스이름:포트`도 된다
+- 앱이 `Host` 헤더를 검사해 403을 내면 앱의 허용 호스트에 `127.0.0.1:58080`을 넣는다
+- Windows는 일부 포트를 예약해 둔다. 앱 포트를 못 열면 `netsh interface ipv4 show excludedportrange protocol=tcp`로 확인한다
+- 본문은 JSON과 폼만 남긴다(위 `logged`). HTML 화면 위주의 앱은 응답 본문이 `skipped`로 남는다
 
 ## 수집 어댑터 (#70)
 

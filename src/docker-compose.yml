@@ -23,10 +23,15 @@ services:
       - test-api
     environment:
       AP_EYE_LOG_KEY: ap_eye_dev_log_key
+      AP_EYE_UPSTREAM: ${AP_EYE_UPSTREAM:-test-api:8080}  # #220 로그를 남길 대상 앱
+      NGINX_ENVSUBST_OUTPUT_DIR: /etc/nginx
+      NGINX_ENVSUBST_FILTER: '^AP_EYE_UPSTREAM$'  # $host 등 nginx 변수는 건드리지 않는다
+    extra_hosts:
+      - "host.docker.internal:host-gateway"  # 호스트에 포트를 연 취약 앱
     ports:
       - "127.0.0.1:58080:8080"
     volumes:
-      - ./ap_eye/gateway/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./ap_eye/gateway/nginx.conf:/etc/nginx/templates/nginx.conf.template:ro
       - ./ap_eye/gateway/log.js:/etc/nginx/njs/log.js:ro
       - ./ap_eye/gateway/origin.js:/etc/nginx/njs/origin.js:ro
       - ./.runtime/gateway:/var/log/ap_eye
