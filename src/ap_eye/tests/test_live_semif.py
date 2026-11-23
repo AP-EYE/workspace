@@ -91,5 +91,56 @@ class LiveSemIfTests(unittest.TestCase):
             first_stage_selector()
 
 
+def with_origin(rows, *, observed_start=None, ips=('ip-1',), ua_kind='browser'):
+    """#234: the operations path now stores the request origin (pseudonymized) on each event."""
+    out = []
+    for index, row in enumerate(rows):
+        late = observed_start is not None and row['timestamp'] >= observed_start
+        ip = ips[index % len(ips)] if late else ips[0]
+        out.append({**row, 'ip': ip, 'ip_kind': 'private', 'ua': 'ua-tool' if late else 'ua-browser',
+                    'ua_kind': ua_kind if late else 'browser'})
+    return out
+
+
+class LiveOriginTests(unittest.TestCase):
+    """#234: IP and User-Agent features reach the live semif judgment."""
+
+    def judge(self, rows, scorer=score(.99)):
+        observed = BASE + timedelta(seconds=SECONDS * 12)
+        return semif_result(rows, api_id=API, actor=ACTOR, start=stamp(observed), seconds=SECONDS,
+                            coverage_start=stamp(BASE), coverage_end=stamp(observed + timedelta(seconds=SECONDS)),
+                            case_id='case-origin', scorer=scorer)
+
+    def test_new_ips_and_tool_user_agent_trip_the_numeric_guard(self):
+        """Same three own-object reads per window; only the origin changes in the observed window."""
+        observed = stamp(BASE + timedelta(seconds=SECONDS * 12))
+        result, used = self.judge(with_origin(events(13), observed_start=observed, ips=('a', 'b', 'c'), ua_kind='tool'))
+        self.assertEqual((result['decision'], result['alert']), ('suspect', True))
+        self.assertTrue(result['detail']['numeric_guard_triggered'])
+        self.assertIn('reference_deviation_ua_automation_ratio', result['signals'])
+        self.assertIn('reference_deviation_ip_distinct_count', result['signals'])
+        self.assertTrue(all('ip' in event for event in used))
+
+    def test_unchanged_origin_stays_normal(self):
+        result, _ = self.judge(with_origin(events(13)))
+        self.assertEqual((result['decision'], result['alert']), ('normal', False))
+
+    def test_events_stored_before_234_still_work(self):
+        """Old stored events have no origin: those features are excluded, the rest still judge."""
+        result, _ = self.judge(events(13))
+        self.assertEqual((result['status'], result['decision']), ('ok', 'normal'))
+
+
+class RetainedInputTests(unittest.TestCase):
+    def test_adding_the_origin_does_not_look_like_lost_evidence(self):
+        """#234 upgrade: events stored without origin match the same requests read again with it."""
+        from ap_eye.ops.live_analysis import retained_input_start
+        old = events(2)
+        new = with_origin(old)
+        first = old[0]['timestamp']
+        self.assertEqual(retained_input_start(first, new, {'events': old}),
+                         retained_input_start(first, old, {'events': old}))
+
+
 if __name__ == '__main__':
     unittest.main()
