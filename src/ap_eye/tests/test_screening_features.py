@@ -2,11 +2,12 @@
 import copy
 import json
 import unittest
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from ap_eye.collector.gateway import to_event
-from ap_eye.screening.features import Reference, collector_events, response_object_count, window, stamp
+from ap_eye.screening.features import (Reference, WARMUP_SECONDS, collector_events, response_object_count,
+                                       window, stamp)
 from ap_eye.screening.analyzers import Rules, StandardizedDistance, IsolationForest, SemIf, run
 from ap_eye.research.screening_compare import fixture
 from ap_eye.screening.handoff import handoff
@@ -366,6 +367,181 @@ class OriginFeatureTests(SharedFixture, unittest.TestCase):
                         coverage_end="2026-10-30T06:05:00+00:00")
         for name in ("ip_distinct_count", "ua_distinct_count", "ua_automation_ratio"):
             self.assertEqual((result["values"][name], result["missing"][name]), (-1, "origin_not_collected"))
+
+
+class SequentialObjectTests(unittest.TestCase):
+    """#189: a 1/0/-1 enumeration flag per request, never the numbers or steps themselves."""
+
+    def events(self, ids, *, actor="hmac:alice", path="/api/memos/{}", start=0):
+        records = [to_event({"time": f"2026-11-20T00:00:{start + i:02d}Z", "method": "GET",
+                             "path": path.format(value), "status": 200,
+                             "request": {"headers": {"authorization": actor} if actor else {}}})
+                   for i, value in enumerate(ids)]
+        return records
+
+    def ratio(self, ids, **kwargs):
+        rows = collector_events(self.events(ids, **kwargs), pseudonym_key=b"test-key-1234567890")
+        result = window(rows, api_id=rows[0]["api_id"], actor=rows[0]["actor"], start="2026-11-20T00:00:00Z",
+                        seconds=60, coverage_start="2026-11-20T00:00:00Z", coverage_end="2026-11-20T00:01:00Z")
+        return rows, result
+
+    def at(self, pairs, actor="hmac:alice"):
+        """Events from (seconds after 00:00, object number) pairs, for tests that need real time gaps."""
+        base = datetime(2026, 11, 20, tzinfo=timezone.utc)
+        return [to_event({"time": (base + timedelta(seconds=t)).isoformat(), "method": "GET",
+                          "path": f"/api/memos/{n}", "status": 200,
+                          "request": {"headers": {"authorization": actor}}}) for t, n in pairs]
+
+    def test_revisit_in_the_middle_keeps_the_stride(self):
+        """#191 review (h34hg0 F1): revisiting 4 must not reset the stride of 2, so 8 still counts."""
+        rows, _ = self.ratio([2, 4, 6, 4, 8])
+        self.assertEqual([row["record_sequential"] for row in rows], [-1, 0, 1, 0, 1])
+
+    def test_too_few_steps_is_missing_not_one(self):
+        """#191 review (J4EH00N): a normal user opening memo 5 then 6 must not read as 1.0."""
+        _, result = self.ratio([5, 6])
+        self.assertEqual(result["values"]["sequential_object_ratio"], -1)
+        self.assertEqual(result["missing"]["sequential_object_ratio"], "too_few_object_steps")
+        self.assertEqual(result["support"]["sequential_object_ratio"], 1)  # denominator is always reported
+
+    def test_denominator_is_reported_and_never_missing(self):
+        """#191 review (h34hg0): how many flags the ratio used, 0 when there were none."""
+        _, result = self.ratio([734101, 734102, 734103, 734104, 734105])
+        self.assertEqual(result["support"]["sequential_object_ratio"], 4)
+        _, uuid_only = self.ratio(["3f2a9c1e-5b7d-4c1a-9e2f-1a2b3c4d5e6f"])
+        self.assertEqual(uuid_only["support"]["sequential_object_ratio"], 0)
+
+    def test_numbers_older_than_the_lookback_are_forgotten(self):
+        rows = collector_events(self.at([(0, 100), (400, 101)]), pseudonym_key=b"test-key-1234567890")
+        self.assertEqual([row["record_sequential"] for row in rows], [-1, -1])  # 100 was 400 s ago
+
+    def test_denominator_does_not_trip_the_numerical_guard(self):
+        """A user who read one memo per window, then two unrelated memos, must not look anomalous.
+
+        The denominator was first a feature; with 0 in every baseline window, Rules scored the
+        later window at about 1e9. It is now window support, outside the scored feature vector.
+        """
+        base = datetime(2026, 11, 20, tzinfo=timezone.utc)
+        def event(t, number):
+            return to_event({"time": (base + timedelta(seconds=t)).isoformat(), "method": "GET",
+                             "path": f"/api/memos/{number}", "status": 200, "duration_ms": 10,
+                             "request": {"headers": {"authorization": "hmac:alice"}},
+                             "response": {"headers": {"content-type": "application/json"},
+                                          "body": {"bytes": 50, "logged": "full", "content": {"id": 1}}}})
+        logs = [event(w * 600 + 10, w + 1) for w in range(12)] + [event(7210, 5), event(7220, 9)]
+        rows = collector_events(logs, pseudonym_key=b"test-key-1234567890")
+        cover = {"coverage_start": base.isoformat(), "coverage_end": (base + timedelta(seconds=7800)).isoformat()}
+        windows = [window(rows, api_id=rows[0]["api_id"], actor=rows[0]["actor"],
+                          start=(base + timedelta(seconds=start)).isoformat(), seconds=300, **cover)
+                   for start in [w * 600 for w in range(12)] + [7200]]
+        reference = Reference(windows[:8], windows[8:12])
+        frame = reference.frame(windows[12], case_id="two-memos")
+        self.assertEqual(frame["support"], {"sequential_object_ratio": 1})
+        self.assertEqual(Rules(reference).predict(frame)["decision"], "normal")
+
+    def test_stride_chain_needs_twice_the_lookback_as_warm_up(self):
+        """#191 review (h34hg0): B (window start) reuses A's stride, and A's step looked back to X.
+
+        X is 350 s before the window, so a batch that starts only LOOKBACK_SECONDS before the window
+        drops X and changes B. A batch that starts WARMUP_SECONDS (600 s) before gives the same flags.
+        """
+        log = self.at([(650, 2), (900, 4), (1000, 6)])  # X, A (warm-up), B (window starts at 1000 s)
+        flags = lambda events: [row["record_sequential"] for row in collector_events(
+            events, pseudonym_key=b"test-key-1234567890")]
+        whole = flags(log)
+        warmed = flags([event for event in self.at([(650, 2), (900, 4), (1000, 6)])
+                        if stamp(event["time"]).timestamp() - stamp("2026-11-20T00:00:00Z").timestamp()
+                        >= 1000 - WARMUP_SECONDS])
+        self.assertEqual(whole, [-1, 0, 1])  # B repeats the stride 2 -> 4 -> 6
+        self.assertEqual(warmed, whole)
+
+    def test_same_flags_however_the_log_is_split_into_batches(self):
+        """#191 review (J4EH00N): the value must not depend on where a batch was cut, given a warm-up."""
+        log = self.at([(0, 10), (100, 11), (250, 30), (420, 12), (500, 13), (560, 31), (700, 14), (760, 15)])
+        whole = collector_events(log, pseudonym_key=b"test-key-1234567890")
+        # A second batch that starts 290 s before the window. This input has no stride chain, so even
+        # less than WARMUP_SECONDS is enough here; the next test covers the case that needs all of it.
+        later = collector_events(log[2:], pseudonym_key=b"test-key-1234567890")
+        start, end = "2026-11-20T00:09:00+00:00", "2026-11-20T00:14:00+00:00"  # window [540 s, 840 s)
+        values = [window(rows, api_id=rows[0]["api_id"], actor=rows[0]["actor"], start=start, seconds=300,
+                         coverage_start="2026-11-20T00:00:00+00:00", coverage_end=end)
+                  for rows in (whole, later)]
+        self.assertEqual(values[0]["values"]["sequential_object_ratio"], values[1]["values"]["sequential_object_ratio"])
+        self.assertEqual(values[0]["support"], values[1]["support"])
+        self.assertEqual((values[0]["values"]["sequential_object_ratio"], values[0]["support"]["sequential_object_ratio"]),
+                         (2 / 3, 3))
+
+    def test_enumeration_is_sequential(self):
+        rows, result = self.ratio([734101, 734102, 734103, 734104, 734105])
+        self.assertEqual([row["record_sequential"] for row in rows], [-1, 1, 1, 1, 1])
+        self.assertNotIn(None, [row["record_sequential"] for row in rows])
+        self.assertNotIn("record_step", rows[0])  # steps are not kept
+        self.assertEqual(result["values"]["sequential_object_ratio"], 1.0)
+        self.assertNotIn("7341", json.dumps([{k: v for k, v in row.items() if k != "record_id"} for row in rows]))
+
+    def test_descending_enumeration_counts(self):
+        _, result = self.ratio([50, 49, 48, 47])
+        self.assertEqual(result["values"]["sequential_object_ratio"], 1.0)
+
+    def test_scattered_reads_are_not_sequential(self):
+        rows, result = self.ratio([2, 40, 7, 7, 300])
+        # steps to the nearest seen number: 38, 5, 0 (revisit), 260
+        self.assertEqual([row["record_sequential"] for row in rows], [-1, 0, 0, 0, 0])
+        self.assertEqual(result["values"]["sequential_object_ratio"], 0)
+
+    def test_back_and_forth_between_own_adjacent_objects_is_not_enumeration(self):
+        rows, result = self.ratio([105, 106, 105, 106, 105])
+        self.assertEqual([row["record_sequential"] for row in rows], [-1, 1, 0, 0, 0])  # revisits never count
+        self.assertEqual(result["values"]["sequential_object_ratio"], 1 / 4)  # only 105 -> 106 is new
+
+    def test_enumeration_with_normal_reads_in_between(self):
+        rows, result = self.ratio([101, 5, 102, 7, 103])
+        self.assertEqual([row["record_sequential"] for row in rows], [-1, 0, 1, 0, 1])
+        self.assertEqual(result["values"]["sequential_object_ratio"], 2 / 4)
+
+    def test_constant_stride_enumeration(self):
+        rows, result = self.ratio([2, 4, 6, 8, 10])
+        self.assertEqual([row["record_sequential"] for row in rows], [-1, 0, 1, 1, 1])
+        self.assertEqual(result["values"]["sequential_object_ratio"], 3 / 4)
+
+    def test_gaps_filled_in_random_order(self):
+        _, result = self.ratio([10, 14, 12, 11, 13])  # 11 and 13 sit next to seen numbers
+        self.assertEqual(result["values"]["sequential_object_ratio"], 2 / 4)
+
+    def test_limit_opening_own_consecutive_objects_looks_like_enumeration(self):
+        """Known limit (docs section 9): the feature cannot tell own objects from others' objects."""
+        _, result = self.ratio([201, 202, 203, 204, 205])  # e.g. five memos this user created in a row
+        self.assertEqual(result["values"]["sequential_object_ratio"], 1.0)
+
+    def test_non_numeric_or_single_ids_have_no_steps(self):
+        uuids = ["3f2a9c1e-5b7d-4c1a-9e2f-1a2b3c4d5e6f", "3f2a9c1e-5b7d-4c1a-9e2f-1a2b3c4d5e70"]
+        for ids in (uuids, [7]):
+            rows, result = self.ratio(ids)
+            self.assertTrue(all(row["record_id"] for row in rows))  # recognised as object IDs
+            self.assertEqual(result["values"]["sequential_object_ratio"], -1)
+            self.assertEqual(result["missing"]["sequential_object_ratio"], "no_numeric_object_steps")
+
+    def test_steps_follow_time_per_actor_and_api(self):
+        """Input order, other users and other APIs do not form a chain; anonymous requests have no step."""
+        mine = self.events([10, 11], start=0) + self.events([12], start=5)
+        other_user = self.events([13], actor="hmac:bob", start=6)
+        other_api = self.events([14], path="/api/notes/{}", start=7)
+        anonymous = self.events([15], actor=None, start=8)
+        rows = collector_events(list(reversed(mine)) + other_user + other_api + anonymous,
+                                pseudonym_key=b"test-key-1234567890")
+        self.assertEqual([row["record_sequential"] for row in rows], [1, 1, -1, -1, -1, -1])
+
+    def test_repository_gateway_sample(self):
+        """#174 sample log: one actor read objects 2, 3, 4, 9 (docs section 5)."""
+        lines = (Path(__file__).parent / "data" / "gateway_access.jsonl").read_text(encoding="utf-8").splitlines()
+        events = collector_events([to_event(json.loads(line)) for line in lines], pseudonym_key=b"test-key-1234567890")
+        target = next(e for e in events if e["api_id"] == "GET /api/records/{id}" and e["status"] == 403)
+        result = window(events, api_id=target["api_id"], actor=target["actor"], start="2026-10-30T06:00:00+00:00",
+                        seconds=300, coverage_start="2026-10-30T06:00:00+00:00",
+                        coverage_end="2026-10-30T06:05:00+00:00")
+        flags = [e["record_sequential"] for e in events if e["actor"] == target["actor"] and e["api_id"] == target["api_id"]]
+        self.assertEqual(flags, [-1, 1, 1, 0])  # 2 -> 3 -> 4 -> 9
+        self.assertEqual(result["values"]["sequential_object_ratio"], 2 / 3)
 
 
 if __name__ == "__main__":
