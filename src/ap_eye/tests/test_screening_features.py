@@ -6,7 +6,8 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from ap_eye.collector.gateway import to_event
-from ap_eye.screening.features import Reference, collector_events, response_object_count, window, stamp
+from ap_eye.screening.features import (Reference, WARMUP_SECONDS, collector_events, response_object_count,
+                                       window, stamp)
 from ap_eye.screening.analyzers import Rules, StandardizedDistance, IsolationForest, SemIf, run
 from ap_eye.research.screening_compare import fixture
 from ap_eye.screening.handoff import handoff
@@ -415,11 +416,28 @@ class SequentialObjectTests(unittest.TestCase):
         rows = collector_events(self.at([(0, 100), (400, 101)]), pseudonym_key=b"test-key-1234567890")
         self.assertEqual([row["record_sequential"] for row in rows], [-1, -1])  # 100 was 400 s ago
 
+    def test_stride_chain_needs_twice_the_lookback_as_warm_up(self):
+        """#191 review (h34hg0): B (window start) reuses A's stride, and A's step looked back to X.
+
+        X is 350 s before the window, so a batch that starts only LOOKBACK_SECONDS before the window
+        drops X and changes B. A batch that starts WARMUP_SECONDS (600 s) before gives the same flags.
+        """
+        log = self.at([(650, 2), (900, 4), (1000, 6)])  # X, A (warm-up), B (window starts at 1000 s)
+        flags = lambda events: [row["record_sequential"] for row in collector_events(
+            events, pseudonym_key=b"test-key-1234567890")]
+        whole = flags(log)
+        warmed = flags([event for event in self.at([(650, 2), (900, 4), (1000, 6)])
+                        if stamp(event["time"]).timestamp() - stamp("2026-11-20T00:00:00Z").timestamp()
+                        >= 1000 - WARMUP_SECONDS])
+        self.assertEqual(whole, [-1, 0, 1])  # B repeats the stride 2 -> 4 -> 6
+        self.assertEqual(warmed, whole)
+
     def test_same_flags_however_the_log_is_split_into_batches(self):
         """#191 review (J4EH00N): the value must not depend on where a batch was cut, given a warm-up."""
         log = self.at([(0, 10), (100, 11), (250, 30), (420, 12), (500, 13), (560, 31), (700, 14), (760, 15)])
         whole = collector_events(log, pseudonym_key=b"test-key-1234567890")
-        # A second batch that starts LOOKBACK_SECONDS (300 s) before the window being evaluated.
+        # A second batch that starts 290 s before the window. This input has no stride chain, so even
+        # less than WARMUP_SECONDS is enough here; the next test covers the case that needs all of it.
         later = collector_events(log[2:], pseudonym_key=b"test-key-1234567890")
         start, end = "2026-11-20T00:09:00+00:00", "2026-11-20T00:14:00+00:00"  # window [540 s, 840 s)
         values = [window(rows, api_id=rows[0]["api_id"], actor=rows[0]["actor"], start=start, seconds=300,

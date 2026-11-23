@@ -25,12 +25,15 @@ MISSING = -1
 # asked for in the last LOOKBACK_SECONDS, or repeats the previous step (a stride of 2..STRIDE_LIMIT).
 # Revisits (step 0) never count and leave the stride alone, so going back and forth between own
 # objects does not count. Looking back a fixed time (not "since the batch started") gives the same flag
-# however the log is split into batches, as long as a batch starts LOOKBACK_SECONDS before the windows
-# it is used for (#191 review). A window needs MIN_SEQUENTIAL_STEPS known flags, or the ratio is -1
+# however the log is split into batches, as long as a batch starts WARMUP_SECONDS before the windows it
+# is used for (#191 review). That is twice the lookback, not once: a flag may reuse the stride of a
+# request up to LOOKBACK_SECONDS earlier, and that request's own step looked back LOOKBACK_SECONDS
+# further (#191 review, h34hg0). A window needs MIN_SEQUENTIAL_STEPS known flags, or the ratio is -1
 # (one step 5 -> 6 must not read as 1.0); sequential_object_steps reports how many there were.
 STRIDE_LIMIT = 10
 SEQUENTIAL_STEP = 1
 LOOKBACK_SECONDS = 300
+WARMUP_SECONDS = 2 * LOOKBACK_SECONDS
 MIN_SEQUENTIAL_STEPS = 3
 NUMERIC_ID = re.compile(r"\d{1,18}")
 FEATURES = {
