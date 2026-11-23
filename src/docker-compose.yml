@@ -42,7 +42,7 @@ services:
     healthcheck:  # ES에 실제로 붙는지 확인. 비밀번호가 없거나 틀리면 up --wait가 실패한다
       test: ["CMD", "filebeat", "test", "output", "--strict.perms=false"]
       interval: 10s
-      timeout: 10s
+      timeout: 30s  # filebeat test output이 이 PC에서 9~12초 걸린다(ES 응답은 0.1초 미만)
       retries: 3
       start_period: 30s
       start_interval: 2s
