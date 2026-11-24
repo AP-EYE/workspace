@@ -14,7 +14,8 @@ from statistics import mean, median
 from ap_eye.analyzers.security_features import filter_event
 from ap_eye.inventory.traffic import normalize_path
 
-VERSION = "screening-features/4"  # /4: #189 sequential object access (record_sequential flag)
+VERSION = "screening-features/5"  # /5: #233 response owners (sequential owner count, other-owner ratio)
+# /4: #189 sequential object access (record_sequential flag)
 # /3: #188 request origin (IP·UA fingerprints and kinds)
 # /2: #174 names, 2xx-only response size, object sum, other errors
 # Keys are always present; a value that cannot be computed is -1 (never null). All features are >= 0.
@@ -43,6 +44,8 @@ FEATURES = {
     "requests_per_second": "requests/second",
     "distinct_object_count": "objects/window",
     "sequential_object_ratio": "fraction (new object number +-1 from one seen in 5 min, or a repeated stride)",
+    "sequential_owner_count": "owners/window among sequential (enumeration-like) 2xx responses (#233)",
+    "owner_other_ratio": "fraction of 2xx responses owned by someone other than the requester (#233)",
     "median_gap_seconds": "seconds",
     "min_gap_seconds": "seconds",
     "auth_failure_ratio": "fraction (401 or 403)",
@@ -105,8 +108,13 @@ def response_object_count(event: dict) -> int | None:
     return 1 if isinstance(content, dict) else None
 
 
-def collector_events(events: list[dict], *, pseudonym_key: bytes, templates=()) -> list[dict]:
+def collector_events(events: list[dict], *, pseudonym_key: bytes, templates=(), ownership=None) -> list[dict]:
     """Project #70 collector events; never copy bodies, queries, headers, IP or UA.
+
+    Response owners (#233): with an `ownership` configuration (ownership.Ownership or its dict form),
+    each row gets `owners` (pseudonymized owner IDs, [] when unknown), `owner_status`, and
+    `owner_is_other` (1/0/-1) from the login responses seen so far. Without one, the keys are still
+    present: [], "not_configured", -1.
 
     IP and User-Agent arrive as gateway fingerprints (#188) and are pseudonymized again here,
     like the actor. Only their kinds (private/public, browser/tool/...) are copied as-is.
@@ -143,6 +151,10 @@ def collector_events(events: list[dict], *, pseudonym_key: bytes, templates=()) 
                      **{key: filtered["features"][key] for key in
                         ("response_body_bytes", "request_body_bytes", "duration_ms")}})
     _sequential_flags(safe, raw_ids)
+    from ap_eye.screening.ownership import Ownership, mark_owners  # ownership imports this module
+    if not isinstance(ownership, Ownership):
+        ownership = Ownership(ownership)
+    mark_owners(events, safe, ownership, pseudonym)
     return safe
 
 
@@ -226,6 +238,25 @@ def window(events: list[dict], *, api_id: str, actor: str, start: str, seconds: 
     # flags make the ratio -1; the count itself is always reported in "support" (0 when none).
     known = [event["record_sequential"] for _, event in rows if event.get("record_sequential") in (0, 1)]
     support = {"sequential_object_ratio": len(known)}
+    # Response owners (#233). Counts go to "support", not to the scored features (see #191).
+    # Stage 1 (PR #191 review): how many owners do the enumeration-like requests touch? One owner
+    # looks like reading one's own objects; several look like enumerating other users' objects.
+    sequential_owned = [event for _, event in rows if event.get("record_sequential") == 1 and event.get("owners")]
+    support["sequential_owner_count"] = len(sequential_owned)
+    values["sequential_owner_count"] = (len({owner for event in sequential_owned for owner in event["owners"]})
+                                        if sequential_owned else None)
+    if values["sequential_owner_count"] is None:
+        reasons["sequential_owner_count"] = ("empty_window" if not count else
+                                             "not_computed" if not any("owners" in e for _, e in rows) else
+                                             "no_sequential_owner")
+    # Stage 2: share of responses owned by someone other than the requester (login-linked identity).
+    judged = [event["owner_is_other"] for _, event in rows if event.get("owner_is_other") in (0, 1)]
+    support["owner_other_ratio"] = len(judged)
+    values["owner_other_ratio"] = sum(judged) / len(judged) if judged else None
+    if values["owner_other_ratio"] is None:
+        reasons["owner_other_ratio"] = ("empty_window" if not count else
+                                        "not_computed" if not any("owner_is_other" in e for _, e in rows) else
+                                        "no_owner_identity")
     values["sequential_object_ratio"] = sum(known) / len(known) if len(known) >= MIN_SEQUENTIAL_STEPS else None
     if values["sequential_object_ratio"] is None:
         reasons["sequential_object_ratio"] = ("empty_window" if not count else

@@ -41,6 +41,24 @@ def first_stage_selector() -> str:
     return selected
 
 
+def owner_rule(observed: dict, history: list[dict]) -> dict | None:
+    """#233: a response owned by someone other than the (login-linked) requester is suspect on its own.
+
+    It does not wait for a baseline: one read of another user's object is the read-BOLA case and a new
+    user has no 12 earlier windows yet (11/13 feedback: missing an attack is worse than a false alarm).
+    A requester whose baseline windows already include other owners' objects (shared or public objects)
+    is left to the normal first stage, so routine sharing does not alert on every window.
+    """
+    ratio = observed['values'].get('owner_other_ratio', -1)
+    if not isinstance(ratio, (int, float)) or ratio <= 0:
+        return None
+    if any(window['values'].get('owner_other_ratio', -1) > 0 for window in history):
+        return None
+    return {'matched': True, 'observed': {'owner_other_ratio': ratio},
+            'limits': {'owner_other_ratio': 0},
+            'support': {'owner_other_ratio': observed.get('support', {}).get('owner_other_ratio', 0)}}
+
+
 def semif_result(scoped: list[dict], *, api_id: str, actor: str, start: str, seconds: int,
                  coverage_start: str, coverage_end: str, case_id: str, scorer=None) -> tuple[dict, list[dict]]:
     """GuardedSemIf on the common screening features for one completed window (#172, #176).
@@ -70,13 +88,25 @@ def semif_result(scoped: list[dict], *, api_id: str, actor: str, start: str, sec
             reference = Reference(history[:TRAINING_WINDOWS], history[TRAINING_WINDOWS:])
         except ValueError as error:
             reason = f'baseline unusable: {error}'
+    observed = at(begin)
+    owner = owner_rule(observed, history)
     if reason:
+        if owner:
+            # The owner rule needs no baseline, so a missing baseline does not hide it (#233).
+            return ({'analyzer': GuardedSemIf.name, 'api_id': api_id, 'status': 'ok', 'decision': 'suspect',
+                     'alert': True, 'score': owner['observed']['owner_other_ratio'], 'threshold': 0.0,
+                     'reason': 'response owned by someone other than the requester; ' + reason,
+                     'signals': {'owner_is_other': owner}, 'detail': {'owner_rule_triggered': True,
+                                                                      'baseline': 'insufficient'}}, used)
         return ({'analyzer': GuardedSemIf.name, 'api_id': api_id, 'status': 'insufficient_baseline',
                  'decision': 'insufficient', 'alert': None, 'reason': reason, 'signals': {}}, used)
-    stage = GuardedSemIf(reference, scorer=scorer).predict(reference.frame(at(begin), case_id=case_id))
+    stage = GuardedSemIf(reference, scorer=scorer).predict(reference.frame(observed, case_id=case_id))
     if stage.get('detail', {}).get('numeric_guard_triggered'):
         # The model answering "insufficient" must not hide a numeric alert.
         stage = {**stage, 'decision': 'suspect'}
+    if owner and stage.get('status') == 'ok':
+        stage = {**stage, 'decision': 'suspect', 'signals': {**stage.get('signals', {}), 'owner_is_other': owner},
+                 'detail': {**stage.get('detail', {}), 'owner_rule_triggered': True}}
     alert = {'suspect': True, 'normal': False}.get(stage['decision'])
     return {**stage, 'alert': alert, 'reason': stage.get('error')}, used
 

@@ -436,7 +436,7 @@ class SequentialObjectTests(unittest.TestCase):
                    for start in [w * 600 for w in range(12)] + [7200]]
         reference = Reference(windows[:8], windows[8:12])
         frame = reference.frame(windows[12], case_id="two-memos")
-        self.assertEqual(frame["support"], {"sequential_object_ratio": 1})
+        self.assertEqual(frame["support"]["sequential_object_ratio"], 1)
         self.assertEqual(Rules(reference).predict(frame)["decision"], "normal")
 
     def test_stride_chain_needs_twice_the_lookback_as_warm_up(self):
