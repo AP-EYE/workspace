@@ -163,6 +163,36 @@ class OwnerRuleTests(unittest.TestCase):
         self.assertEqual((result["status"], result["decision"], result["alert"]), ("ok", "suspect", True))
         self.assertIn("owner_is_other", result["signals"])
 
+    def test_capture_starting_mid_window_is_not_an_error(self):
+        """Operations coverage starts at the first event (e.g. 10:00:30), not on the window boundary."""
+        def judge_mid(result):
+            return semif_result(result, api_id=result[-1]["api_id"], actor=result[-1]["actor"],
+                                start=BASE.isoformat(), seconds=300,
+                                coverage_start=(BASE + timedelta(seconds=10)).isoformat(),
+                                coverage_end=(BASE + timedelta(seconds=300)).isoformat(), case_id="mid")[0]
+        own = judge_mid(rows([login(10, "hmac:t", 5), read_user(20, "hmac:t", 5)]))
+        self.assertEqual(own["status"], "insufficient_baseline")  # develop behaviour, no ValueError
+        foreign = judge_mid(rows([login(10, "hmac:t", 5), read_user(20, "hmac:t", 6)]))
+        self.assertEqual((foreign["decision"], foreign["alert"]), ("suspect", True))
+
+    def test_owner_rule_does_not_wait_for_an_installed_model(self):
+        """A server without SemIf ("unavailable") still flags the other-owner read."""
+        from ap_eye.analyzers.contract import AnalyzerUnavailable
+        def missing(_row):
+            raise AnalyzerUnavailable("SemIf not installed")
+        records = [login(0, "hmac:t", 5)]
+        for w in range(12):
+            records += [read_user(w * 300 + 10, "hmac:t", 5), read_user(w * 300 + 20, "hmac:t", 5)]
+        records += [read_user(12 * 300 + 10, "hmac:t", 6)]
+        result = rows(records)
+        begin = BASE + timedelta(seconds=12 * 300)
+        judged = semif_result(result, api_id=result[-1]["api_id"], actor=result[-1]["actor"], start=begin.isoformat(),
+                              seconds=300, coverage_start=BASE.isoformat(),
+                              coverage_end=(begin + timedelta(seconds=300)).isoformat(), case_id="no-model",
+                              scorer=missing)[0]
+        self.assertEqual((judged["status"], judged["decision"], judged["alert"]), ("ok", "suspect", True))
+        self.assertEqual(judged["detail"]["first_stage_status"], "unavailable")
+
     def test_new_user_reading_only_own_objects_stays_insufficient(self):
         result = self.judge(rows([login(0, "hmac:t", 5), read_user(10, "hmac:t", 5)]), 0)
         self.assertEqual(result["status"], "insufficient_baseline")
