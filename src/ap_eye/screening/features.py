@@ -228,7 +228,10 @@ def window(events: list[dict], *, api_id: str, actor: str, start: str, seconds: 
     support = {"sequential_object_ratio": len(known)}
     values["sequential_object_ratio"] = sum(known) / len(known) if len(known) >= MIN_SEQUENTIAL_STEPS else None
     if values["sequential_object_ratio"] is None:
-        reasons["sequential_object_ratio"] = ("empty_window" if not count else
+        # "not_computed": the events never went through collector_events (e.g. the operations path
+        # before #234 computes the flag), which is not the same as "no numeric object IDs" (#191 review).
+        computed = any("record_sequential" in event for _, event in rows)
+        reasons["sequential_object_ratio"] = ("empty_window" if not count else "not_computed" if not computed else
                                               "no_numeric_object_steps" if not known else "too_few_object_steps")
     for source, target in (("request_body_bytes", "request_bytes_mean"), ("duration_ms", "duration_ms_mean")):
         observed = [event.get(source) for _, event in rows]

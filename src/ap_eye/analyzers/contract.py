@@ -60,11 +60,17 @@ def build_input(traffic: dict) -> dict:
     }
 
 
+# The event keys http-events-v1 accepts. Stored operations events also carry the request origin
+# (ip, ua and their kinds, #234) for the common screening features; the adapter drops those.
+EVENT_KEYS = ("timestamp", "api_id", "actor", "record_id", "status")
+
+
 def build_event_input(events: list[dict], *, api_id: str, actor: str,
                       observed_start: str) -> dict:
-    """Adapt normalized collector events to the default rule analyzer input."""
+    """Adapt normalized collector events to the default rule analyzer input (contract keys only)."""
     return {"input_kind": "http-events-v1", "api_id": api_id, "actor": actor,
-            "events": list(events), "observed_start": observed_start}
+            "events": [{key: event[key] for key in EVENT_KEYS if key in event} for event in events],
+            "observed_start": observed_start}
 
 
 def _check_time(value: Any) -> None:

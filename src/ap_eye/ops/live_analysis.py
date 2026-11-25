@@ -22,7 +22,7 @@ from psycopg.types.json import Jsonb
 from .stage2_jobs import enqueue
 
 from ap_eye.analyzers.behavior_rules import evaluate_events, observed_variables
-from ap_eye.analyzers.contract import build_event_input, validate_input
+from ap_eye.analyzers.contract import EVENT_KEYS, build_event_input, validate_input
 from ap_eye.analyzers.ml_default_bundle import DEFAULT_API_ID, default_model_path, ensure_default_bundle
 from ap_eye.analyzers.ml_window_adapter import window_to_vector
 from ap_eye.analyzers.rule_config import rule_info, validate_rules
@@ -170,6 +170,12 @@ def build_ml_result(window: dict, model_path: Path | None = None, *, conn=None,
         return _with_provenance(failure, named) if named is not None else failure
 
 
+def _core(event: dict) -> dict:
+    """The keys the rule analyzer contract accepts (http-events-v1). Stored events also carry the
+    request origin for the common screening features (#234)."""
+    return {key: event[key] for key in EVENT_KEYS if key in event}
+
+
 def retained_input_start(first_time: str, events: list[dict], previous: dict | None) -> str:
     """Exclude the cut window and windows with lost evidence, not every prior window."""
     cutoff = _utc(first_time) + timedelta(microseconds=1)
@@ -177,9 +183,15 @@ def retained_input_start(first_time: str, events: list[dict], previous: dict | N
         # Keep a known loss boundary when an unchanged partial tail is read again.
         if previous.get('min_valid_start'):
             cutoff = max(cutoff, _utc(previous['min_valid_start']))
-        retained = Counter(_digest(event) for event in events)
+        # Events stored before #234 carry only the rule contract keys: compare on those, so the same
+        # requests read again with their origin still match after an upgrade. Events stored with the
+        # origin are compared whole, so a different request that shares the five contract keys and
+        # differs only in IP/UA cannot stand in for a lost one.
+        legacy = all(set(event) <= set(EVENT_KEYS) for event in previous['events'])
+        view = _core if legacy else (lambda event: event)
+        retained = Counter(_digest(view(event)) for event in events)
         for event in previous['events']:
-            key = _digest(event)
+            key = _digest(view(event))
             if retained[key]:
                 retained[key] -= 1
             else:
@@ -203,7 +215,10 @@ def evaluate_import(conn, batch_id: str, batch: dict, username: str, default_rul
     for event in events:
         groups.setdefault((event['api_id'], event['actor']), []).append(event)
     saved = 0
-    for (api_id, actor), scoped in groups.items():
+    for (api_id, actor), full in groups.items():
+        # Rules see the contract keys only; the common screening features (semif) also use the
+        # request origin (#234).
+        scoped = [_core(event) for event in full]
         starts = sorted({_stamp(datetime.fromtimestamp(int(_utc(event['timestamp']).timestamp()) // seconds * seconds,
                                                   timezone.utc)) for event in scoped})
         complete = [start for start in starts if _utc(start) + timedelta(seconds=seconds) <= now]
@@ -221,8 +236,8 @@ def evaluate_import(conn, batch_id: str, batch: dict, username: str, default_rul
             observed, decision, used = evaluate_events(scoped, api_id=api_id, actor=actor,
                 start=start, seconds=seconds, config=rules, min_valid_start=batch.get('min_valid_start'))
             if selector == 'semif':
-                coverage = batch.get('min_valid_start') or min(event['timestamp'] for event in scoped)
-                result, used = semif_result(scoped, api_id=api_id, actor=actor, start=start, seconds=seconds,
+                coverage = batch.get('min_valid_start') or min(event['timestamp'] for event in full)
+                result, used = semif_result(full, api_id=api_id, actor=actor, start=start, seconds=seconds,
                                             coverage_start=coverage, coverage_end=_stamp(now), case_id=key)
             else:
                 result = {**decision,

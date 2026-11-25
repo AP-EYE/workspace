@@ -175,6 +175,30 @@ class OpsIntegrationTests(unittest.TestCase):
         self.assertNotEqual(stage2['state'], 'skipped')
         self.assert_no_private_body(stage2)
 
+    def test_import_keeps_request_origin_for_screening_only(self):
+        """#234: IP·UA fingerprints reach the stored events (hashed again) without breaking the rule contract."""
+        admin = self.login('root')
+        self.assertEqual(admin.post('/api/inputs/spec', json={'text': json.dumps(SPEC)}).status_code, 200)
+        client = {"ip": "hmac:gateway-ip-print", "ip_kind": "private", "ua": "hmac:gateway-ua-print", "ua_kind": "tool"}
+        lines = [json.dumps({**json.loads(line), "client": client}) for line in gateway_log().splitlines()]
+        for selector in ('rules', 'semif'):
+            with patch.dict(os.environ, {'AP_EYE_FIRST_STAGE': selector}):
+                response = admin.post('/api/inputs/gateway', json=real_gateway_body('\n'.join(lines)))
+            self.assertEqual(response.status_code, 200, response.text)
+            self.assertEqual(response.json()['evaluations'], 1)
+            row = next(row for row in admin.get('/api/operations').json()['analyses']
+                       if row['payload']['batch_id'] == response.json()['id'])
+            self.assertEqual(row['payload']['first_stage_selector'], selector)
+            self.assertNotEqual(row['payload']['result']['status'], 'invalid')
+        with connect(DSN) as conn:
+            traffic = conn.execute("SELECT payload FROM ops_records WHERE kind='traffic' ORDER BY at DESC LIMIT 1").fetchone()['payload']
+            stored = json.dumps([row['payload'] for row in conn.execute('SELECT payload FROM ops_records')])
+        event = traffic['events'][0]
+        self.assertEqual((event['ip_kind'], event['ua_kind']), ('private', 'tool'))
+        self.assertEqual(len(event['ip']), 24)  # hashed again like the actor
+        for raw in ('gateway-ip-print', 'gateway-ua-print'):
+            self.assertNotIn(raw, stored)
+
     def assert_no_private_body(self, stage2):
         with connect(DSN) as conn:
             stored = json.dumps([row['payload'] for row in conn.execute('SELECT payload FROM ops_records')])
