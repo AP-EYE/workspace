@@ -19,11 +19,17 @@ from .connector import (ModelResponseError, ModelUnavailable, _model_identity,
 from .contract import (STAGE2_BASIS_STATES, STAGE2_ERROR_CODES, STAGE2_SCHEMA_VERSION,
                        Stage2ContractError, build_summary, make_stage2_result,
                        parse_stage2_analysis, _numbers_only)
+from .routing import ml_branch_state
 from .stage2_generation import REASONS, generation_schema, validate_conclusion
 
 CONFIG_PATH = Path(__file__).with_name('stage2-config.json')
 INPUT_VERSION = 'ap-eye.stage2-input/1'
-ANALYZER_VERSION = 'ap-eye.stage2-analyzer/2'
+ANALYZER_VERSION = 'ap-eye.stage2-analyzer/3'
+RULE_SOURCE_REF, ML_SOURCE_REF = 'first-stage-input', 'first-stage-ml'
+GENERATED_SOURCE_REFS = (RULE_SOURCE_REF, ML_SOURCE_REF)
+_SAFE_VERSION = re.compile(r'[A-Za-z0-9._-]{1,32}')
+_SAFE_ANALYZER = re.compile(r'[a-z0-9_]{1,40}')
+_SHA256 = re.compile(r'[0-9a-f]{64}')
 
 
 def load_stage2_config() -> dict:
@@ -66,7 +72,7 @@ def first_stage_state(first: object) -> str:
     return 'suspect' if alert is True else 'normal' if alert is False else 'insufficient'
 
 
-def prepare_input(first: dict, *, evidence: list | tuple = ()) -> dict:
+def prepare_input(first: dict, *, evidence: list | tuple = (), generated: list | tuple = ()) -> dict:
     """Create an input snapshot. Evidence must be independently sourced summaries.
 
     Each optional item has ref/kind/text/source_ref. Callers must bind it to this
@@ -82,8 +88,8 @@ def prepare_input(first: dict, *, evidence: list | tuple = ()) -> dict:
     # Insufficient windows may have no matched rule. Actual numeric observations
     # still explain what is present, without inventing an alert or a missing value.
     numeric['observed'] = _numbers_only(first.get('observed'))
-    items = []
-    if numeric['suspected_rules'] or numeric['observed']:
+    items = [deepcopy(item) for item in generated]  # server-built observations (routed input)
+    if not items and (numeric['suspected_rules'] or numeric['observed']):
         items.append({'ref': 'ev:observation:1', 'kind': 'observation',
                       'text': json.dumps(numeric, ensure_ascii=False, allow_nan=False),
                       'source_ref': 'first-stage-input'})
@@ -107,6 +113,61 @@ def prepare_input(first: dict, *, evidence: list | tuple = ()) -> dict:
     return result
 
 
+def ml_observation(ml: object) -> dict | None:
+    """Bounded ML evidence: finite numbers, a boolean and approved provenance only.
+
+    Never copies raw errors, model names/IDs, API IDs or arbitrary ``detail`` keys. An anomaly is a
+    screening signal, never an authorization fact.
+    """
+    state = ml_branch_state(ml)
+    if state in ('absent', 'invalid'):
+        return None
+    if state not in ('hit', 'clear'):
+        return {'source': 'ml', 'status': state}
+    from ap_eye.analyzers.ml_detectors import DETECTOR_NAMES  # light: PyOD itself stays lazy
+    detail = ml.get('detail') if isinstance(ml.get('detail'), dict) else {}
+    value = {'source': 'ml', 'status': 'ok', 'anomalous': ml['anomalous'],
+             'score': float(ml['score']), 'threshold': float(ml['threshold'])}
+    if detail.get('detector_name') in DETECTOR_NAMES:
+        value['detector'] = detail['detector_name']
+    if isinstance(ml.get('analyzer'), str) and _SAFE_ANALYZER.fullmatch(ml['analyzer']):
+        value['analyzer'] = ml['analyzer']
+    if isinstance(ml.get('version'), str) and _SAFE_VERSION.fullmatch(ml['version']):
+        value['analyzer_version'] = ml['version']
+    uploaded = detail.get('model_source') == 'uploaded'
+    value['model_source'] = 'uploaded' if uploaded else 'placeholder'
+    if uploaded and isinstance(detail.get('bundle_sha256'), str) and _SHA256.fullmatch(detail['bundle_sha256']):
+        value['bundle_sha256'] = detail['bundle_sha256']
+    return value
+
+
+def prepare_routed_input(rule: object, ml: object, route: dict, *, evidence: list | tuple = ()) -> dict:
+    """Input snapshot for a server-derived rule OR ML route (``routing.route_first_stage``).
+
+    The rule and ML branches become separate generated observations (source_ref ``first-stage-input``
+    and ``first-stage-ml``); the route's state decides the first-stage state. Reviewed ``evidence``
+    follows them unchanged.
+    """
+    state = {'suspect': 'suspect', 'no_signal': 'normal', 'insufficient': 'insufficient'}.get(route.get('state'))
+    # A rule branch with an uninterpretable status stays a registration failure unless ML found a signal.
+    if state is None or (route.get('rule_state') == 'invalid' and state != 'suspect'):
+        raise Stage2ContractError('invalid_first_stage_result')
+    generated = []
+    if isinstance(rule, dict):
+        numeric = build_summary(rule)
+        numeric['observed'] = _numbers_only(rule.get('observed'))
+        if numeric['suspected_rules'] or numeric['observed']:
+            generated.append({'ref': 'ev:observation:1', 'kind': 'observation', 'source_ref': RULE_SOURCE_REF,
+                              'text': json.dumps({'source': 'rule', **numeric}, ensure_ascii=False, allow_nan=False)})
+    observation = ml_observation(ml)
+    if observation is not None:
+        generated.append({'ref': 'ev:observation:2', 'kind': 'observation', 'source_ref': ML_SOURCE_REF,
+                          'text': json.dumps(observation, ensure_ascii=False, allow_nan=False)})
+    if not isinstance(evidence, (list, tuple)):
+        raise ValueError('invalid evidence summaries')
+    return prepare_input({'status': 'ok', 'decision': state}, evidence=evidence, generated=generated)
+
+
 def catalog(prepared: dict) -> dict:
     return {item['ref']: item['kind'] for item in prepared['evidence']}
 
@@ -125,6 +186,7 @@ def render_stage2_prompt(prepared: dict) -> tuple[str, str]:
   allowed + returned -> 정상; denied + blocked -> 정상; denied + returned -> BOLA.
 미확인/충돌/그 밖의 조합은 보류하고 context.limitations에 구체적인 부족 사유를 적는다.
 요청량, HTTP 200, 타인 소유, 높은 confidence만으로 위반을 확정하지 않는다.
+규칙 신호(source=rule)와 ML 신호(source=ml)는 선별 신호일 뿐 인가 근거가 아니다. 이상 신호만으로 denied나 BOLA를 확정하지 않는다.
 basis의 refs는 해당 kind만 인용하며 그 ref를 evidence에도 한 번씩 설명한다.
 없는 kind는 unknown/[]이다. unknown은 자료가 존재해도 불충분할 때 선택할 수 있다.
 reason은 conclusion_reasons에서 판정과 근거 상태에 맞는 문장을 그대로 선택한다.

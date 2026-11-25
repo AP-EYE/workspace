@@ -217,6 +217,34 @@ function opsMlSummary(ml, describedBy) {
   const metrics = measured ? `<dl class="ml-metrics"><div><dt>점수</dt><dd>${opsMlNumberHtml(ml.score)}</dd></div><div><dt>임계값</dt><dd>${opsMlNumberHtml(ml.threshold)}</dd></div></dl>` : '';
   return `<section class="ml-signal" data-ml-result data-ml-state="${state.key}" aria-label="ML 참고 신호"${describedBy ? ' aria-describedby="ml-screening-notice"' : ''}><div class="ml-signal-header"><span class="ml-badge ${state.color}">${state.label}</span>${measured && name ? `<span class="ml-analyzer">${safe(name)}</span>` : ''}${metrics}<span class="ml-note">${opsMlUploaded(ml) ? `업로드 모델 · ${safe(opsMlModelLabel(ml))} · 미검증` : '합성 모델 · 미검증'}</span></div></section>`;
 }
+// 규칙 OR ML 경로: 서버가 두 결과로 계산해 저장한 2차 분석 경로. 규칙 카드·ML 배지와 별개이며,
+// "신호 없음"은 선별에서 이상 신호가 없었다는 뜻일 뿐 안전이나 인가 준수를 입증하지 않는다.
+const opsRoutingNotice = '이 경로는 인가 위반 여부를 판정하지 않습니다.';
+const opsRoutingNotes = {
+  rule_hit: '규칙 신호가 있어 2차 분석 대상입니다.',
+  ml_hit: 'ML 이상 신호가 있어 2차 분석 대상입니다.',
+  rule_and_ml_hit: '규칙·ML 신호가 모두 있어 2차 분석 대상입니다.',
+  branch_unusable: 'ML 또는 규칙 결과를 사용할 수 없어 판단을 보류합니다.',
+  both_clear: '규칙과 ML 선별 결과 모두 이상 신호가 없어 2차 분석을 생략합니다.',
+};
+const opsRoutingUnverified = '구간 전체가 수집됐는지 확인되지 않았습니다.';
+function opsRoutingView(routing) {
+  if (!routing || typeof routing !== 'object' || Array.isArray(routing)) return {key: 'unknown', label: '경로 기록 없음', color: 'gray', note: ''};
+  const {state, reason, rule_state: ruleState, ml_state: mlState} = routing;
+  if (state === 'suspect' && (ruleState === 'hit' || mlState === 'hit') && ['rule_hit', 'ml_hit', 'rule_and_ml_hit'].includes(reason))
+    return {key: state, label: '2차 분석 대상', color: 'red', note: opsRoutingNotes[reason]};
+  // 신호 없음은 규칙·ML 두 결과가 모두 유효한 이상 없음일 때만 표시한다. 구간 완전성은 별도 사실로 덧붙인다.
+  if (state === 'no_signal' && ruleState === 'clear' && mlState === 'clear' && reason === 'both_clear')
+    return {key: state, label: '신호 없음', color: 'teal',
+            note: opsRoutingNotes.both_clear + (routing.window_verified === true ? '' : ' ' + opsRoutingUnverified)};
+  if (state === 'insufficient' && reason === 'branch_unusable')
+    return {key: state, label: '판단 보류', color: 'gray', note: opsRoutingNotes[reason]};
+  return {key: 'unknown', label: '경로 상태 확인 필요', color: 'gray', note: ''};
+}
+function opsRoutingSummary(routing) {
+  const view = opsRoutingView(routing);
+  return `<section class="routing-signal" data-routing-state="${view.key}" aria-label="2차 분석 경로"><span class="routing-badge ${view.color}">${view.label}</span>${view.note ? `<span class="routing-note">${safe(view.note)}</span>` : ''}<span class="routing-note">${opsRoutingNotice}</span></section>`;
+}
 function opsMlRaw(value) {
   if (value === undefined || value === null) return '기록 없음';
   return safe(typeof value === 'string' ? value : JSON.stringify(value));
@@ -386,7 +414,8 @@ function opsLineIcon(name) {
 
 function opsStage2(id, job, user, analysis) {
   const states = {pending:'분석 대기', running:'분석 중', completed:'', failed:'분석 실패',
-    interrupted:'분석 중단 · 재시도 필요', superseded:'입력 변경 · 이전 분석', skipped:'2차 분석 생략'};
+    interrupted:'분석 중단 · 재시도 필요', superseded:'입력 변경 · 이전 분석', skipped:'2차 분석 생략',
+    held:'판단 보류 · 2차 모델 호출 없음'};
   const disabled = analysis?.status === 'disabled' || job?.state === 'skipped';
   const busy = ['pending', 'running'].includes(job?.state);
   const button = user.role === 'viewer' || disabled ? ''
@@ -468,7 +497,7 @@ function opsResults(rows, kind, user, ruleHistory = [], explanations = {}, optio
       ? '<p class="hint">수집이 해당 구간 전체를 포함했는지 확인할 수 없어 정상 여부를 판단할 수 없습니다.</p>' : '';
     const metadata = `${kind === 'analysis' ? safe(origin) : '실행'}${data.source_name ? ' · 출처 ' + safe(data.source_name) : ''}${data.start ? ' · 구간 ' + safe(kst(data.start)) : ''} · 실행자 ${safe(row.username)}${data.batch_id ? ' · 입력 배치 ' + safe(data.batch_id) : ''}${kind === 'analysis' && data.rules_digest ? ' · 규칙 해시 ' + safe(data.rules_digest) : ''}${kind === 'analysis' && data.rules_revision ? ' · 평가 당시 적용본 ' + safe(data.rules_revision) : ''}`;
     const holdReason = kind === 'analysis' ? opsHoldReason(result) : '';
-    return `<article class="inventory-row result-row"><div class="inventory-heading"><strong class="result-icon-label">${kind === 'analysis' ? opsLineIcon('analysis') : ''}${safe(title)}</strong><span class="result-status">${safe(opsStatus[result?.status || data.status] || '')}</span>${control}<span class="save-status" role="status"></span></div><p class="result-time result-icon-label">${kind === 'analysis' ? opsLineIcon('clock') : ''}${safe(kst(row.at))}${data.revised ? ' · 새 입력으로 재평가됨(조치 상태 재확인 필요)' : ''}</p>${holdReason ? `<p class="result-hold-reason"><strong>확인할 내용</strong> ${safe(holdReason)}</p>` : ''}${coverage}${mlSummary}${execution}${kind === 'scan' ? opsScanLifecycle(row, user) : ''}<details><summary>${kind === 'analysis' ? opsLineIcon('evidence') : ''}근거 보기</summary>${kind === 'scan' && result ? `<p>${safe(result.authorized_scope || '')} · 실제 GET ${safe(result.requests_sent)}회</p>` : ''}${evidence}<details class="result-technical"><summary>기술 정보</summary><p class="hint result-metadata">${metadata}</p></details></details>${kind === 'analysis' ? opsStage2(row.id, stage2[row.id], user, result) + (explanations[row.id] ? `<details><summary>이전 평문 설명</summary>${opsExplain(row.id, explanations[row.id], user, result)}</details>` : '') : ''}</article>`;
+    return `<article class="inventory-row result-row"><div class="inventory-heading"><strong class="result-icon-label">${kind === 'analysis' ? opsLineIcon('analysis') : ''}${safe(title)}</strong><span class="result-status">${safe(opsStatus[result?.status || data.status] || '')}</span>${control}<span class="save-status" role="status"></span></div><p class="result-time result-icon-label">${kind === 'analysis' ? opsLineIcon('clock') : ''}${safe(kst(row.at))}${data.revised ? ' · 새 입력으로 재평가됨(조치 상태 재확인 필요)' : ''}</p>${holdReason ? `<p class="result-hold-reason"><strong>확인할 내용</strong> ${safe(holdReason)}</p>` : ''}${coverage}${mlSummary}${kind === 'analysis' ? opsRoutingSummary(data.routing) : ''}${execution}${kind === 'scan' ? opsScanLifecycle(row, user) : ''}<details><summary>${kind === 'analysis' ? opsLineIcon('evidence') : ''}근거 보기</summary>${kind === 'scan' && result ? `<p>${safe(result.authorized_scope || '')} · 실제 GET ${safe(result.requests_sent)}회</p>` : ''}${evidence}<details class="result-technical"><summary>기술 정보</summary><p class="hint result-metadata">${metadata}</p></details></details>${kind === 'analysis' ? opsStage2(row.id, stage2[row.id], user, result) + (explanations[row.id] ? `<details><summary>이전 평문 설명</summary>${opsExplain(row.id, explanations[row.id], user, result)}</details>` : '') : ''}</article>`;
   }).join('');
 }
 

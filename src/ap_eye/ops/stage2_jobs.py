@@ -14,23 +14,49 @@ from psycopg.types.json import Jsonb
 
 from ap_eye.inventory.store import connect
 from ap_eye.model.contract import STAGE2_RESULT_VERSION, Stage2ContractError
-from ap_eye.model.stage2 import ANALYZER_VERSION, analyze_stage2, first_stage_state, load_stage2_config, prepare_input
+from ap_eye.model.routing import ROUTING_VERSION, route_first_stage
+from ap_eye.model.stage2 import (ANALYZER_VERSION, GENERATED_SOURCE_REFS, analyze_stage2, first_stage_state,
+                                 load_stage2_config, prepare_routed_input)
 from . import auth
 
 LOG = logging.getLogger(__name__)
 KIND = 'stage2_job'
-TERMINAL = ('completed', 'failed', 'skipped', 'interrupted', 'superseded')
+TERMINAL = ('completed', 'failed', 'skipped', 'held', 'interrupted', 'superseded')
+
+
+def _canonical_numbers(value):
+    """JSONB stores -0.0 as 0.0; hash the same value before and after persistence."""
+    if isinstance(value, float) and value == 0.0:
+        return 0.0
+    if isinstance(value, dict):
+        return {key: _canonical_numbers(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_canonical_numbers(item) for item in value]
+    return value
 
 
 def digest(value) -> str:
-    return hashlib.sha256(json.dumps(value, sort_keys=True, ensure_ascii=False,
+    return hashlib.sha256(json.dumps(_canonical_numbers(value), sort_keys=True, ensure_ascii=False,
                                      separators=(',', ':'), allow_nan=False).encode('utf-8')).hexdigest()
 
 
 def source_signature(payload: dict) -> str:
-    # Includes original screening result and revisions, but not mutable triage state.
-    return digest({key: payload.get(key) for key in ('result', 'first_stage', 'input_digest', 'rules_digest',
-                   'rules_revision', 'environment', 'batch_id')})
+    # Includes original screening result, the ML result (so a changed score, verdict or model provenance
+    # is a new source revision), the selector, the routing inputs and revisions, but not mutable triage state.
+    value = {key: payload.get(key) for key in ('result', 'first_stage', 'rule_result', 'ml_result', 'first_stage_selector',
+                                               'window_verified', 'input_digest', 'rules_digest', 'rules_revision',
+                                               'environment', 'batch_id')}
+    return digest({**value, 'routing_version': ROUTING_VERSION})
+
+
+def routing_inputs(payload: dict) -> tuple[object, object, dict]:
+    """(rule branch, ML branch, route), derived only from stored results. A stored ``routing`` or a
+    client-looking ``first_stage`` can never lower the route; ``first_stage`` is only a legacy rule override."""
+    rule = payload.get('rule_result')
+    if rule is None:
+        rule = payload.get('first_stage') or payload.get('result')
+    ml = payload.get('ml_result')
+    return rule, ml, route_first_stage(rule, ml, window_verified=payload.get('window_verified') is True)
 
 
 def _rows(conn, analysis_id):
@@ -70,20 +96,26 @@ def enqueue(conn, analysis_id: str, payload: dict, username: str, *, retry=False
                              and r['payload'].get('input') is not None), None)
             # A retry keeps the same reviewed sources; a changed source revision
             # never inherits old case evidence implicitly.
-            evidence = [item for item in previous['input']['evidence'] if item['ref'] != 'ev:observation:1'] if previous else ()
-        first = payload.get('first_stage') or payload.get('result')
+            # Auto-generated rule/ML observations are rebuilt from the current source below.
+            evidence = [item for item in previous['input']['evidence']
+                        if item['source_ref'] not in GENERATED_SOURCE_REFS] if previous else ()
+        rule, ml, route = routing_inputs(payload)
         try:
-            prepared = prepare_input(first, evidence=evidence)
+            prepared = prepare_routed_input(rule, ml, route, evidence=evidence)
         except ValueError as error:
             # Persist a terminal attempt alongside the first-stage record.
             prepared = None
-            first_state = first_stage_state(first)
+            first_state = first_stage_state(rule)
             job_state = 'failed'
             reason = error.code if isinstance(error, Stage2ContractError) else 'invalid_input'
         else:
             first_state = prepared['first_stage_state']
-            if first_state in ('suspect', 'insufficient'):
+            if first_state == 'suspect':
                 job_state, reason = 'pending', None
+            elif first_state == 'insufficient':
+                # A missing, failed or malformed branch is not clear, but without a positive signal
+                # it must not schedule a speculative model call.
+                job_state, reason = 'held', route['reason']
             else:
                 job_state, reason = 'skipped', 'first_stage_' + first_state
         if config is None:

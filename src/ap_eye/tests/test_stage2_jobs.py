@@ -165,12 +165,19 @@ class Stage2JobTests(unittest.TestCase):
         with connect(DSN) as conn:
             self.assertEqual(jobs.current(conn, 'case-176', payload)['state'], 'completed')
 
-    def test_normal_and_disabled_do_not_call_model(self):
+    def test_only_a_rule_and_ml_clear_does_not_call_model(self):
+        # Rule/ML OR routing: two valid clears are skipped, even without a verified window; a missing or
+        # disabled branch is held without a model call.
+        clear = {'status': 'ok', 'analyzer': 'ml_screening', 'version': '1', 'anomalous': False, 'score': .1, 'threshold': .5}
         with connect(DSN) as conn:
-            for key, result in [('normal', {'status': 'ok', 'decision': 'normal'}), ('disabled', {'status': 'disabled'})]:
-                payload = self.seed(conn, key, result)
-                self.assertEqual(jobs.enqueue(conn, key, payload, 'ana', config=CONFIG)['state'], 'skipped')
+            payload = self.seed(conn, 'normal', {'status': 'ok', 'decision': 'normal'})
+            payload.update(ml_result=clear, window_verified=False)
+            self.assertEqual(jobs.enqueue(conn, 'normal', payload, 'ana', config=CONFIG)['state'], 'skipped')
             self.assertFalse(jobs.process_one(conn, 'observed', backend=Backend()))
+            for key, result in [('no-ml', {'status': 'ok', 'decision': 'normal'}), ('disabled', {'status': 'disabled'})]:
+                payload = self.seed(conn, key, result)
+                held = jobs.enqueue(conn, key, payload, 'ana', config=CONFIG)
+                self.assertEqual((held['state'], held['first_stage_state'], held['model_calls']), ('held', 'insufficient', 0))
 
     def test_api_roles_unknown_id_and_environment_boundary(self):
         with connect(DSN) as conn:

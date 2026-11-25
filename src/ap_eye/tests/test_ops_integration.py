@@ -26,6 +26,14 @@ SPEC = {"openapi": "3.0.0", "info": {"title": "test", "version": "1"},
         "paths": {"/api/records/{recordId}": {"get": {"responses": {"200": {"description": "ok"}}}}}}
 
 
+QUIET_RULES = {'not_reached': {'enabled': True, 'alert': True, 'scope': {'type': 'time_window', 'seconds': 600},
+                               'all': [{'metric': 'requests', 'op': 'gte', 'value': 1000}]}}
+
+
+def ml_state_name(ml):
+    return 'hit' if ml['anomalous'] else 'clear'
+
+
 def real_gateway_body(text):
     # Synthetic input is confined to the separate test database to exercise the operator contract.
     return {"text": text, "source_name": "integration-test-fixture", "confirmed_real": True}
@@ -139,6 +147,84 @@ class OpsIntegrationTests(unittest.TestCase):
         self.assertEqual(row['payload']['result'], replay['result'])
         self.assertEqual(row['payload']['result']['signals'], signals)
         self.assert_stage2_registration_failure(admin, replay['id'], 'stage2_input_too_large')
+
+    def saved_analysis(self, admin, analysis_id=None, batch_id=None):
+        return next(row['payload'] for row in admin.get('/api/operations').json()['analyses']
+                    if row['id'] == analysis_id or (batch_id and row['payload'].get('batch_id') == batch_id))
+
+    def test_replay_and_live_import_route_rule_or_ml_into_the_durable_queue(self):
+        from ap_eye.tests.test_first_stage_routing import ML_CLEAR, ML_HIT
+        admin, payload = self.prepare()
+        quiet = deepcopy(payload['config'])
+        quiet['rules'] = deepcopy(QUIET_RULES)
+        for label, ml, expected, job_state in (('ml hit', ML_HIT, 'suspect', 'pending'),
+                                               ('ml clear', ML_CLEAR, 'no_signal', 'skipped')):
+            with self.subTest(label), patch('ap_eye.ops.operations.build_ml_result', return_value=ml):
+                replay = admin.post('/api/analyzers/replay', json={**payload, 'config': quiet})
+                self.assertEqual(replay.status_code, 200, replay.text)
+                saved = self.saved_analysis(admin, replay.json()['id'])
+                self.assertEqual((saved['ml_result'], saved['rule_result']), (ml, saved['result']))
+                self.assertEqual((saved['result']['status'], saved['result']['alert']), ('ok', False))
+                self.assertIs(saved['window_verified'], False)  # a replay has no verified complete-window watermark
+                self.assertEqual((saved['routing']['state'], saved['routing']['ml_state']), (expected, ml_state_name(ml)))
+                self.assertIs(saved['routing']['window_verified'], False)
+                current = admin.get(f"/api/results/{replay.json()['id']}/stage2").json()['current']
+                self.assertEqual((current['state'], current['first_stage_state']),
+                                 (job_state, 'suspect' if expected == 'suspect' else 'normal'))
+                if expected != 'suspect':
+                    self.assertEqual(current['model_calls'], 0)
+        with patch('ap_eye.ops.live_analysis.build_ml_result', return_value=ML_HIT):
+            imported = admin.post('/api/inputs/gateway', json=real_gateway_body(gateway_log()))
+        self.assertEqual(imported.status_code, 200, imported.text)
+        saved = self.saved_analysis(admin, batch_id=imported.json()['id'])
+        self.assertEqual((saved['routing']['state'], saved['routing']['ml_state'], saved['ml_result']), ('suspect', 'hit', ML_HIT))
+
+    def test_real_producers_generate_a_both_clear_no_signal_route_without_any_model_call(self):
+        # No injected route or ML result: train an isolated four-feature fixture on the exact
+        # observed window, then exercise the real rule engine, ML analyzer, storage and queue.
+        # This tests routing reachability, not detection quality or a calibrated threshold.
+        from ap_eye.analyzers.behavior_rules import aggregate_window
+        from ap_eye.analyzers.ml_window_adapter import WINDOW_FEATURES, window_to_vector
+        from ap_eye.analyzers.ml_default_bundle import DEFAULT_API_ID
+        from ap_eye.analyzers.train_ml_screening import train_bundle
+        sample = event_batch()
+        observed = aggregate_window(sample['events'], sample['api_id'], sample['actor'],
+                                    sample['observed_start'])
+        vector = window_to_vector(observed)
+        self.assertIsNotNone(vector)
+        bundle_dir = tempfile.TemporaryDirectory()
+        self.addCleanup(bundle_dir.cleanup)
+        bundle_path = Path(bundle_dir.name) / 'default.joblib'
+        train_bundle(detector_name='iforest', features=list(WINDOW_FEATURES), api_id=DEFAULT_API_ID,
+                     baseline_windows=[list(vector['observed_window']) for _ in range(30)],
+                     params={'contamination': 0.1, 'random_state': 0}, output_path=bundle_path, overwrite=False)
+        env = patch.dict(os.environ, {'AP_EYE_ML_DEFAULT_MODEL_PATH': str(bundle_path)})
+        env.start()
+        self.addCleanup(env.stop)
+        admin, payload = self.prepare()
+        quiet = deepcopy(payload['config'])
+        quiet['rules'] = deepcopy(QUIET_RULES)
+        replay = admin.post('/api/analyzers/replay', json={**payload, 'config': quiet})
+        self.assertEqual(replay.status_code, 200, replay.text)
+        self.assertEqual(admin.post('/api/analyzers/rules', json={'verification_id': replay.json()['verification_id']}).status_code, 200)
+        imported = admin.post('/api/inputs/gateway', json={**real_gateway_body(gateway_log()),
+                                                            'source_name': 'routing-both-clear-fixture'})
+        self.assertEqual(imported.status_code, 200, imported.text)
+        for label, saved, key in (('replay', self.saved_analysis(admin, replay.json()['id']), replay.json()['id']),
+                                  ('live import', self.saved_analysis(admin, batch_id=imported.json()['id']), None)):
+            with self.subTest(label):
+                self.assertEqual((saved['rule_result']['status'], saved['rule_result']['alert']), ('ok', False))
+                self.assertEqual((saved['ml_result']['status'], saved['ml_result'].get('anomalous')), ('ok', False),
+                                 saved['ml_result'])
+                self.assertEqual((saved['routing']['state'], saved['routing']['reason']), ('no_signal', 'both_clear'))
+                self.assertIs(saved['window_verified'], False)
+                self.assertIs(saved['routing']['window_verified'], False)
+                key = key or next(row['id'] for row in admin.get('/api/operations').json()['analyses']
+                                  if row['payload'].get('batch_id') == imported.json()['id'])
+                stage2_response = admin.get(f'/api/results/{key}/stage2').json()
+                current = stage2_response['current']
+                self.assertIsNotNone(current, (label, key, stage2_response))
+                self.assertEqual((current['state'], current['reason'], current['model_calls']), ('skipped', 'first_stage_normal', 0))
 
     def test_live_import_keeps_first_stage_when_stage2_rejects_its_status(self):
         admin = self.login('root')
@@ -878,12 +964,15 @@ class OpsIntegrationTests(unittest.TestCase):
         self.assertEqual(len({(row['api_id'], row['actor'], row['start']) for row in results}), 3)
         observed = {row['result']['observed']['requests']: row['result'] for row in results}
         self.assertEqual((observed[20]['status'], observed[20]['alert']), ('ok', True))
-        undecided = [row['result'] for row in results if row['result']['observed']['requests'] == 1]
-        self.assertEqual(len(undecided), 2)
-        self.assertTrue(all(result['status'] == 'insufficient_data' and result['alert'] is None
-                            for result in undecided))
+        quiet = [row for row in results if row['result']['observed']['requests'] == 1]
+        self.assertEqual(len(quiet), 2)
+        # Preserve the detector's own status: one actor lacks enough data, the other is clear.
+        self.assertEqual(sorted(row['result']['status'] for row in quiet), ['insufficient_data', 'ok'])
+        self.assertTrue(all(row['window_verified'] is False and row['routing']['window_verified'] is False
+                            for row in quiet))
+        self.assertEqual(sorted(row['routing']['rule_state'] for row in quiet), ['clear', 'insufficient'])
 
-    def test_partial_import_never_claims_clear_without_window_coverage(self):
+    def test_partial_import_keeps_a_valid_clear_but_records_unverified_window_coverage(self):
         admin, replay = self.prepare()
         observed = [line for line in gateway_log().splitlines()
                     if json.loads(line)['time'] >= replay['observed_start']]
@@ -894,8 +983,10 @@ class OpsIntegrationTests(unittest.TestCase):
                      if row['payload'].get('origin') == 'import_window'
                      and row['payload']['batch_id'] == partial.json()['id']]
         self.assertEqual(len(automatic), 1)
-        self.assertEqual(automatic[0]['payload']['result']['status'], 'insufficient_data')
-        self.assertIsNone(automatic[0]['payload']['result']['alert'])
+        saved = automatic[0]['payload']
+        self.assertEqual((saved['result']['status'], saved['result']['alert']), ('ok', False))
+        self.assertIs(saved['window_verified'], False)  # never claimed complete
+        self.assertEqual((saved['routing']['rule_state'], saved['routing']['window_verified']), ('clear', False))
 
     def test_role_boundaries_and_unconfirmed_scan_never_sends(self):
         for client, status in ((self.client(),401),(self.login('view'),403)):

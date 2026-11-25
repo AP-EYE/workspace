@@ -254,7 +254,8 @@ class ReplayTests(unittest.TestCase):
             evaluate_import(conn, 'batch', batch, 'tester', config, None)
         self.assertNotEqual(first['input_digest'], conn.rows[-1]['input_digest'])
         self.assertEqual((conn.rows[-1]['result']['status'], conn.rows[-1]['result']['alert']),
-                         ('insufficient_data', None))
+                         ('ok', False))
+        self.assertIs(conn.rows[-1]['window_verified'], False)
 
     def test_time_window_scope_only_checks_the_trailing_seconds_at_bucket_end(self):
         # Known, documented limitation (see analyzers/README.md "규칙별 평가 범위"):
