@@ -170,6 +170,7 @@ const opsMlSuperscript = {'-': '⁻', '0': '⁰', '1': '¹', '2': '²', '3': '³
 const opsMlStates = {
   anomalous: {label: 'ML 이상 신호', color: 'red'},
   clear: {label: 'ML 이상 신호 없음', color: 'teal'},
+  not_run: {label: 'ML 미실행', color: 'gray'},
   insufficient_data: {label: 'ML 자료 부족', color: 'gray'},
   error: {label: 'ML 분석 오류', color: 'gray'},
   unavailable: {label: 'ML 사용 불가', color: 'gray'},
@@ -200,7 +201,7 @@ function opsMlState(ml) {
   let key = 'missing';
   if (ml && typeof ml === 'object' && !Array.isArray(ml)) {
     if (ml.status === 'ok') key = ml.anomalous === true ? 'anomalous' : ml.anomalous === false ? 'clear' : 'unknown';
-    else key = ['insufficient_data', 'error', 'unavailable'].includes(ml.status) ? ml.status : 'unknown';
+    else key = ['insufficient_data', 'error', 'unavailable', 'not_run'].includes(ml.status) ? ml.status : 'unknown';
   }
   return {key, ...opsMlStates[key]};
 }
@@ -210,34 +211,43 @@ function opsMlUploaded(ml) {
 function opsMlModelLabel(ml) {
   return String(ml?.detail?.model_name ?? ml?.model_name ?? ml?.detail?.model_id ?? ml?.model_id ?? '이름 없음');
 }
+const opsMlNotRunNotes = {
+  rule_hit: '규칙 신호가 있어 ML은 실행하지 않았습니다.',
+  rule_not_clear: '규칙 결과를 사용할 수 없어 ML은 실행하지 않았습니다.',
+};
+function opsMlNotRunNote(ml) {
+  return Object.hasOwn(opsMlNotRunNotes, ml?.reason) ? opsMlNotRunNotes[ml.reason] : 'ML은 실행하지 않았습니다.';
+}
 function opsMlSummary(ml, describedBy) {
   const state = opsMlState(ml);
   const name = ml?.detail?.detector_name || ml?.analyzer;
   const measured = state.key === 'anomalous' || state.key === 'clear';
   const metrics = measured ? `<dl class="ml-metrics"><div><dt>점수</dt><dd>${opsMlNumberHtml(ml.score)}</dd></div><div><dt>임계값</dt><dd>${opsMlNumberHtml(ml.threshold)}</dd></div></dl>` : '';
-  return `<section class="ml-signal" data-ml-result data-ml-state="${state.key}" aria-label="ML 참고 신호"${describedBy ? ' aria-describedby="ml-screening-notice"' : ''}><div class="ml-signal-header"><span class="ml-badge ${state.color}">${state.label}</span>${measured && name ? `<span class="ml-analyzer">${safe(name)}</span>` : ''}${metrics}<span class="ml-note">${opsMlUploaded(ml) ? `업로드 모델 · ${safe(opsMlModelLabel(ml))} · 미검증` : '합성 모델 · 미검증'}</span></div></section>`;
+  return `<section class="ml-signal" data-ml-result data-ml-state="${state.key}" aria-label="ML 참고 신호"${describedBy ? ' aria-describedby="ml-screening-notice"' : ''}><div class="ml-signal-header"><span class="ml-badge ${state.color}">${state.label}</span>${measured && name ? `<span class="ml-analyzer">${safe(name)}</span>` : ''}${metrics}<span class="ml-note">${state.key === 'not_run' ? opsMlNotRunNote(ml) : opsMlUploaded(ml) ? `업로드 모델 · ${safe(opsMlModelLabel(ml))} · 미검증` : '합성 모델 · 미검증'}</span></div></section>`;
 }
-// 규칙 OR ML 경로: 서버가 두 결과로 계산해 저장한 2차 분석 경로. 규칙 카드·ML 배지와 별개이며,
+// 규칙→ML 순차 경로: 규칙을 먼저 보고, 규칙 이상이면 ML 없이 2차 분석, 규칙 정상일 때만 ML을 본 서버 저장 경로. 규칙 카드·ML 배지와 별개이며,
 // "신호 없음"은 선별에서 이상 신호가 없었다는 뜻일 뿐 안전이나 인가 준수를 입증하지 않는다.
 const opsRoutingNotice = '이 경로는 인가 위반 여부를 판정하지 않습니다.';
 const opsRoutingNotes = {
-  rule_hit: '규칙 신호가 있어 2차 분석 대상입니다.',
-  ml_hit: 'ML 이상 신호가 있어 2차 분석 대상입니다.',
-  rule_and_ml_hit: '규칙·ML 신호가 모두 있어 2차 분석 대상입니다.',
-  branch_unusable: 'ML 또는 규칙 결과를 사용할 수 없어 판단을 보류합니다.',
+  rule_hit: '규칙 신호가 있어 2차 분석 대상입니다. ML은 실행하지 않았습니다.',
+  ml_hit: '규칙은 이상 없음, ML 이상 신호가 있어 2차 분석 대상입니다.',
+  rule_unusable: '규칙 결과를 사용할 수 없어 ML을 실행하지 않고 판단을 보류합니다.',
+  ml_unusable: '규칙은 이상 없었으나 ML 결과를 사용할 수 없어 판단을 보류합니다.',
   both_clear: '규칙과 ML 선별 결과 모두 이상 신호가 없어 2차 분석을 생략합니다.',
 };
 const opsRoutingUnverified = '구간 전체가 수집됐는지 확인되지 않았습니다.';
 function opsRoutingView(routing) {
   if (!routing || typeof routing !== 'object' || Array.isArray(routing)) return {key: 'unknown', label: '경로 기록 없음', color: 'gray', note: ''};
   const {state, reason, rule_state: ruleState, ml_state: mlState} = routing;
-  if (state === 'suspect' && (ruleState === 'hit' || mlState === 'hit') && ['rule_hit', 'ml_hit', 'rule_and_ml_hit'].includes(reason))
+  if (state === 'suspect' && ((reason === 'rule_hit' && ruleState === 'hit' && mlState === 'not_run')
+      || (reason === 'ml_hit' && ruleState === 'clear' && mlState === 'hit')))
     return {key: state, label: '2차 분석 대상', color: 'red', note: opsRoutingNotes[reason]};
   // 신호 없음은 규칙·ML 두 결과가 모두 유효한 이상 없음일 때만 표시한다. 구간 완전성은 별도 사실로 덧붙인다.
   if (state === 'no_signal' && ruleState === 'clear' && mlState === 'clear' && reason === 'both_clear')
     return {key: state, label: '신호 없음', color: 'teal',
             note: opsRoutingNotes.both_clear + (routing.window_verified === true ? '' : ' ' + opsRoutingUnverified)};
-  if (state === 'insufficient' && reason === 'branch_unusable')
+  if (state === 'insufficient' && ((reason === 'rule_unusable' && mlState === 'not_run' && !['hit', 'clear'].includes(ruleState))
+      || (reason === 'ml_unusable' && ruleState === 'clear' && !['hit', 'clear'].includes(mlState))))
     return {key: state, label: '판단 보류', color: 'gray', note: opsRoutingNotes[reason]};
   return {key: 'unknown', label: '경로 상태 확인 필요', color: 'gray', note: ''};
 }
@@ -253,6 +263,8 @@ function opsMlEvidence(ml, actualApiId) {
   const title = '<strong>ML 참고 신호 근거</strong>';
   if (!ml || typeof ml !== 'object' || Array.isArray(ml))
     return `<section class="ml-evidence">${title}<p class="hint">ML 결과가 기록되지 않았습니다.</p></section>`;
+  if (ml.status === 'not_run')
+    return `<section class="ml-evidence">${title}<p class="hint">${safe(opsMlNotRunNote(ml))} 이상 없음 판정이 아닙니다.</p></section>`;
   const detail = ml.detail && typeof ml.detail === 'object' && !Array.isArray(ml.detail) ? ml.detail : {};
   const state = opsMlState(ml);
   const validated = detail.threshold_validated === false ? '미검증' : detail.threshold_validated === true
@@ -1748,7 +1760,7 @@ async function renderOps(user, path) {
   if (path === '/traffic') {
     $('#page-title').textContent = '트래픽 분석';
     const apis = [...new Set(data.analyses.map((row) => row.payload.result?.api_id).filter(Boolean))];
-    const filters = `<div class="analysis-toolbar"><div class="analysis-filters"><label>API <select id="analysis-api"><option value="all">모든 API</option>${apis.map((name) => `<option value="${safe(name)}">${safe(name)}</option>`).join('')}</select></label><label>결과 <select id="analysis-outcome"><option value="all">모든 결과</option><option value="alert">알림 조건 충족</option><option value="clear">알림 조건 미충족</option><option value="observed">관측 전용</option><option value="preparing">분석 준비 중</option><option value="hold">추가 확인 필요</option></select></label><label>ML 신호<select id="analysis-ml">${[['all', '전체'], ['anomalous', 'ML 이상 신호만'], ['clear', 'ML 이상 신호 없음'], ['insufficient_data', 'ML 자료 부족'], ['error', 'ML 분석 오류'], ['unavailable', 'ML 사용 불가'], ['missing', 'ML 기록 없음'], ['unknown', 'ML 상태 확인 필요']].map(([value, name]) => `<option value="${value}">${name}</option>`).join('')}</select></label></div><span id="analysis-count" role="status"></span></div>`;
+    const filters = `<div class="analysis-toolbar"><div class="analysis-filters"><label>API <select id="analysis-api"><option value="all">모든 API</option>${apis.map((name) => `<option value="${safe(name)}">${safe(name)}</option>`).join('')}</select></label><label>결과 <select id="analysis-outcome"><option value="all">모든 결과</option><option value="alert">알림 조건 충족</option><option value="clear">알림 조건 미충족</option><option value="observed">관측 전용</option><option value="preparing">분석 준비 중</option><option value="hold">추가 확인 필요</option></select></label><label>ML 신호<select id="analysis-ml">${[['all', '전체'], ['anomalous', 'ML 이상 신호만'], ['clear', 'ML 이상 신호 없음'], ['not_run', 'ML 미실행'], ['insufficient_data', 'ML 자료 부족'], ['error', 'ML 분석 오류'], ['unavailable', 'ML 사용 불가'], ['missing', 'ML 기록 없음'], ['unknown', 'ML 상태 확인 필요']].map(([value, name]) => `<option value="${value}">${name}</option>`).join('')}</select></label></div><span id="analysis-count" role="status"></span></div>`;
     const ingest = data.ingest?.state === 'running' ? ['자동 수집 중', 'teal'] : ['자동 수집 꺼짐', 'gray'];
     $('#page').innerHTML = `<p class="page-status"><span class="dot dot-${ingest[1]}"></span>${ingest[0]} <span class="hint-inline">이상 징후는 BOLA 확정 판정이 아닙니다 · 요청 추이는 <a href="/">대시보드</a></span></p>`
       + card('요청별 보안 징후', `<div id="traffic-security" role="status">${opsSecurityStatus(data.input.traffic?.payload, data.input.traffic?.security_stale)}</div>`)

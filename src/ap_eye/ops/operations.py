@@ -34,7 +34,7 @@ from ap_eye.scanner.candidates import discover, build_plan
 from ap_eye.targets import parse_config
 from ap_eye.query_evidence import QueryKeys
 from . import auth, ml_models
-from ap_eye.model.routing import route_first_stage
+from ap_eye.model.routing import sequential_first_stage
 from .live_analysis import build_ml_result, evaluate_import, retained_input_start
 from .traffic_chart import read_local, summarize
 from . import stage2_jobs
@@ -498,14 +498,15 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
                 sort_keys=True, separators=(',', ':')).encode()).hexdigest()
         except (ValueError, TypeError, KeyError, OverflowError, RecursionError):
             raise HTTPException(400, "규칙·구간을 확인해야 합니다") from None
-        # Same additive ML branch as a live import (parity). A replay has no verified complete-window
-        # watermark; two explicit valid clears still pass screening without claiming completeness.
-        ml_result = build_ml_result(observed, conn=conn, environment=batch["payload"].get("environment", "observed"),
-                                    source_name=batch["payload"].get("source_name"))
+        # Same sequential policy as a live import: ML runs only after a valid rule clear. A replay has no
+        # verified complete-window watermark; a rule clear plus ML clear still passes without claiming completeness.
+        ml_result, routing = sequential_first_stage(
+            result, lambda: build_ml_result(observed, conn=conn, environment=batch["payload"].get("environment", "observed"),
+                                            source_name=batch["payload"].get("source_name")), window_verified=False)
         with conn.transaction():
             key = save(conn, "analysis", user, {"origin": "manual_replay", "result": result,
                                                 "rule_result": result, "ml_result": ml_result, "window_verified": False,
-                                                "routing": route_first_stage(result, ml_result, window_verified=False),
+                                                "routing": routing,
                                                 "batch_id": batch["id"], "state": "open",
                                                 "input_digest": input_digest,
                                                 "rule_info": rule_info(config),

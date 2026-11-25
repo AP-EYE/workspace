@@ -2,7 +2,8 @@
 
 Only sanitized collector events enter this module. Rule baselines are explicitly chosen by
 an operator, and a saved rule snapshot is used for each evaluation. Each saved record also
-carries an additive ``ml_result`` from a shared synthetic placeholder IForest bundle (pipeline
+carries an additive ``ml_result``, computed only after a valid rule clear (a rule hit records an explicit
+``not_run``), from a shared synthetic placeholder IForest bundle (pipeline
 wiring only, not measured normal traffic, not an operator-chosen baseline); it never changes
 ``result``. This is not a background scheduler or a BOLA authorization verdict.
 """
@@ -19,7 +20,7 @@ from pathlib import Path
 
 from psycopg.types.json import Jsonb
 
-from ap_eye.model.routing import route_first_stage
+from ap_eye.model.routing import sequential_first_stage
 from .stage2_jobs import enqueue
 
 from ap_eye.analyzers.behavior_rules import evaluate_events, observed_variables
@@ -243,11 +244,12 @@ def evaluate_import(conn, batch_id: str, batch: dict, username: str, default_rul
                        'rules_digest': _digest(rules), 'rule_info': rule_info(rules),
                        'rules_revision': active_revision, 'first_stage_selector': selector,
                        'input_digest': input_digest, 'result': result, 'state': 'open', 'revised': False}
-            payload['ml_result'] = build_ml_result(observed, conn=conn, environment=batch['environment'],
-                                                   source_name=batch['source_name'])
+            # Sequential: ML runs only after a valid rule clear; a rule hit is routed with ML recorded as not_run.
+            payload['ml_result'], payload['routing'] = sequential_first_stage(
+                rule_result, lambda: build_ml_result(observed, conn=conn, environment=batch['environment'],
+                                                     source_name=batch['source_name']), window_verified=False)
             payload['rule_result'] = rule_result
             payload['window_verified'] = False
-            payload['routing'] = route_first_stage(rule_result, payload['ml_result'], window_verified=False)
             with conn.transaction():
                 created = conn.execute("INSERT INTO ops_records(id,kind,username,payload) VALUES (%s,'analysis',%s,%s) "
                                        "ON CONFLICT (id) DO UPDATE SET payload = "

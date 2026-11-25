@@ -30,6 +30,10 @@ QUIET_RULES = {'not_reached': {'enabled': True, 'alert': True, 'scope': {'type':
                                'all': [{'metric': 'requests', 'op': 'gte', 'value': 1000}]}}
 
 
+HIT_RULES = {'always_hit': {'enabled': True, 'alert': True, 'scope': {'type': 'time_window', 'seconds': 600},
+                             'all': [{'metric': 'requests', 'op': 'gte', 'value': 1}]}}
+
+
 def ml_state_name(ml):
     return 'hit' if ml['anomalous'] else 'clear'
 
@@ -159,9 +163,10 @@ class OpsIntegrationTests(unittest.TestCase):
         quiet['rules'] = deepcopy(QUIET_RULES)
         for label, ml, expected, job_state in (('ml hit', ML_HIT, 'suspect', 'pending'),
                                                ('ml clear', ML_CLEAR, 'no_signal', 'skipped')):
-            with self.subTest(label), patch('ap_eye.ops.operations.build_ml_result', return_value=ml):
+            with self.subTest(label), patch('ap_eye.ops.operations.build_ml_result', return_value=ml) as producer:
                 replay = admin.post('/api/analyzers/replay', json={**payload, 'config': quiet})
                 self.assertEqual(replay.status_code, 200, replay.text)
+                self.assertEqual(producer.call_count, 1)  # a valid rule clear is the only case that runs ML
                 saved = self.saved_analysis(admin, replay.json()['id'])
                 self.assertEqual((saved['ml_result'], saved['rule_result']), (ml, saved['result']))
                 self.assertEqual((saved['result']['status'], saved['result']['alert']), ('ok', False))
@@ -173,11 +178,56 @@ class OpsIntegrationTests(unittest.TestCase):
                                  (job_state, 'suspect' if expected == 'suspect' else 'normal'))
                 if expected != 'suspect':
                     self.assertEqual(current['model_calls'], 0)
-        with patch('ap_eye.ops.live_analysis.build_ml_result', return_value=ML_HIT):
-            imported = admin.post('/api/inputs/gateway', json=real_gateway_body(gateway_log()))
+        # The live import's rule branch is clear under the saved quiet rules, so ML runs once and its hit routes.
+        self.assertEqual(admin.post('/api/analyzers/rules', json={'verification_id': replay.json()['verification_id']}).status_code, 200)
+        with patch('ap_eye.ops.live_analysis.build_ml_result', return_value=ML_HIT) as producer:
+            imported = admin.post('/api/inputs/gateway', json={**real_gateway_body(gateway_log()), 'source_name': 'seq-ml-hit'})
         self.assertEqual(imported.status_code, 200, imported.text)
+        self.assertEqual(producer.call_count, 1)
         saved = self.saved_analysis(admin, batch_id=imported.json()['id'])
         self.assertEqual((saved['routing']['state'], saved['routing']['ml_state'], saved['ml_result']), ('suspect', 'hit', ML_HIT))
+
+    def test_rule_hit_replay_and_import_go_pending_without_running_ml_and_unusable_ml_after_clear_holds(self):
+        from ap_eye.tests.test_first_stage_routing import ML_CLEAR
+        not_run = {'status': 'not_run', 'reason': 'rule_hit'}
+        admin, payload = self.prepare()
+        hit = deepcopy(payload['config'])
+        hit['rules'] = deepcopy(HIT_RULES)
+        with patch('ap_eye.ops.operations.build_ml_result', return_value=ML_CLEAR) as producer:
+            replay = admin.post('/api/analyzers/replay', json={**payload, 'config': hit})
+        self.assertEqual(replay.status_code, 200, replay.text)
+        self.assertEqual(producer.call_count, 0)
+        saved = self.saved_analysis(admin, replay.json()['id'])
+        self.assertIs(saved['rule_result']['alert'], True)
+        self.assertEqual(saved['ml_result'], not_run)
+        self.assertEqual((saved['routing']['state'], saved['routing']['reason'], saved['routing']['ml_state']),
+                         ('suspect', 'rule_hit', 'not_run'))
+        current = admin.get(f"/api/results/{replay.json()['id']}/stage2").json()['current']
+        self.assertEqual((current['state'], current['first_stage_state'], current['model_calls']), ('pending', 'suspect', 0))
+        # same for a live import under the saved hit rules (read back through the stored analysis)
+        self.assertEqual(admin.post('/api/analyzers/rules', json={'verification_id': replay.json()['verification_id']}).status_code, 200)
+        with patch('ap_eye.ops.live_analysis.build_ml_result', return_value=ML_CLEAR) as producer:
+            imported = admin.post('/api/inputs/gateway', json={**real_gateway_body(gateway_log()), 'source_name': 'seq-rule-hit'})
+        self.assertEqual(imported.status_code, 200, imported.text)
+        self.assertEqual(producer.call_count, 0)
+        saved = self.saved_analysis(admin, batch_id=imported.json()['id'])
+        self.assertEqual((saved['ml_result'], saved['routing']['state'], saved['routing']['reason']), (not_run, 'suspect', 'rule_hit'))
+        key = next(row['id'] for row in admin.get('/api/operations').json()['analyses']
+                   if row['payload'].get('batch_id') == imported.json()['id'])
+        current = admin.get(f'/api/results/{key}/stage2').json()['current']
+        self.assertEqual((current['state'], current['first_stage_state'], current['model_calls']), ('pending', 'suspect', 0))
+        # a clear rule followed by a missing / failed ML is held, not cleared and not sent to the model
+        quiet = deepcopy(payload['config'])
+        quiet['rules'] = deepcopy(QUIET_RULES)
+        for ml in ({'status': 'error', 'error': 'boom'}, None):
+            with self.subTest(ml=ml), patch('ap_eye.ops.operations.build_ml_result', return_value=ml) as producer:
+                replay = admin.post('/api/analyzers/replay', json={**payload, 'config': quiet})
+                self.assertEqual(replay.status_code, 200, replay.text)
+                self.assertEqual(producer.call_count, 1)
+                saved = self.saved_analysis(admin, replay.json()['id'])
+                self.assertEqual((saved['routing']['state'], saved['routing']['reason']), ('insufficient', 'ml_unusable'))
+                current = admin.get(f"/api/results/{replay.json()['id']}/stage2").json()['current']
+                self.assertEqual((current['state'], current['first_stage_state'], current['model_calls']), ('held', 'insufficient', 0))
 
     def test_real_producers_generate_a_both_clear_no_signal_route_without_any_model_call(self):
         # No injected route or ML result: train an isolated four-feature fixture on the exact

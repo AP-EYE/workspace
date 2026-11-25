@@ -1,9 +1,10 @@
-"""Rule OR ML routing of one analysis window into the 2nd-stage LLM.
+"""Sequential rule-then-ML routing of one analysis window into the 2nd-stage LLM.
 
-Pure and server-derived: the route is computed from the stored rule result and ML result, never
-accepted from a client. A hit on either branch is a suspect; "no signal" needs BOTH branches to be
-valid, explicit clears. Anything else (missing, errored, disabled, unsupported, insufficient or
-malformed branch) is held as insufficient: never clear.
+Pure and server-derived: the route is computed from the stored rule result and ML result, never accepted
+from a client. The rule is judged first. A valid rule hit goes straight to the 2nd stage and ML is not run
+(stored as an explicit ``not_run`` marker, never as a clear). Only a valid rule clear lets ML run: an ML hit
+is a suspect, a valid ML clear is "no signal". A rule that is missing, errored, insufficient, disabled or
+malformed holds the window without running ML; so does ML that is unusable after a rule clear. Never clear.
 
 ``window_verified`` is recorded metadata only: an ingestion-completeness watermark is not required for
 two valid clears, and it is never invented. "No signal" means screening found nothing; it is not proof
@@ -13,9 +14,9 @@ from __future__ import annotations
 
 from math import isfinite
 
-ROUTING_VERSION = 'ap-eye.first-stage-routing/1'
+ROUTING_VERSION = 'ap-eye.first-stage-routing/2'
 ML_STATUS_STATES = {'insufficient_data': 'insufficient', 'error': 'error', 'unavailable': 'unavailable',
-                    'disabled': 'disabled'}
+                    'disabled': 'disabled', 'not_run': 'not_run'}
 
 
 def _number(value) -> bool:
@@ -62,21 +63,50 @@ def ml_branch_state(ml) -> str:
     return 'hit' if ml['anomalous'] else 'clear'
 
 
+def not_run_ml(reason: str) -> dict:
+    """Explicit stored marker that the ML branch was deliberately skipped: never a clear, never a hit."""
+    return {'status': 'not_run', 'reason': reason}
+
+
 def route_first_stage(rule, ml, *, window_verified: bool = False) -> dict:
     """Return {version, state, reason, rule_state, ml_state, window_verified}.
 
-    state: ``suspect`` (any hit) | ``no_signal`` (both explicit clears, whatever the window
-    completeness) | ``insufficient`` (hold). ``window_verified`` only reports whether completeness was
-    literally verified (True); it never changes the state.
+    Sequential, short-circuiting policy (the rule is judged first, ML only after a valid rule clear):
+
+    * valid rule hit -> ``suspect``/``rule_hit``; ML is not consulted (``ml_state`` is ``not_run``).
+    * valid rule clear, then ML hit -> ``suspect``/``ml_hit``; ML clear -> ``no_signal``/``both_clear``;
+      ML missing, errored, insufficient, disabled, malformed or marked not_run -> ``insufficient``/``ml_unusable``.
+    * rule missing, errored, insufficient, disabled or malformed -> ``insufficient``/``rule_unusable``; an ML
+      result is never used to rescue it (``ml_state`` is ``not_run``).
+
+    ``window_verified`` only reports whether completeness was literally verified (True); it never changes
+    the state.
     """
     verified = window_verified is True
-    rule_state, ml_state = rule_branch_state(rule), ml_branch_state(ml)
-    if rule_state == 'hit' or ml_state == 'hit':
-        state = 'suspect'
-        reason = 'rule_and_ml_hit' if rule_state == ml_state else 'rule_hit' if rule_state == 'hit' else 'ml_hit'
-    elif rule_state == 'clear' and ml_state == 'clear':
-        state, reason = 'no_signal', 'both_clear'
+    rule_state = rule_branch_state(rule)
+    if rule_state == 'hit':
+        state, reason, ml_state = 'suspect', 'rule_hit', 'not_run'
+    elif rule_state == 'clear':
+        ml_state = ml_branch_state(ml)
+        if ml_state == 'hit':
+            state, reason = 'suspect', 'ml_hit'
+        elif ml_state == 'clear':
+            state, reason = 'no_signal', 'both_clear'
+        else:
+            state, reason = 'insufficient', 'ml_unusable'
     else:
-        state, reason = 'insufficient', 'branch_unusable'
+        state, reason, ml_state = 'insufficient', 'rule_unusable', 'not_run'
     return {'version': ROUTING_VERSION, 'state': state, 'reason': reason, 'rule_state': rule_state,
             'ml_state': ml_state, 'window_verified': verified}
+
+
+def sequential_first_stage(rule, run_ml, *, window_verified: bool = False) -> tuple[object, dict]:
+    """Producer entry point: return ``(ml_result, route)``, calling ``run_ml()`` only after a valid rule clear."""
+    rule_state = rule_branch_state(rule)
+    if rule_state == 'hit':
+        ml = not_run_ml('rule_hit')
+    elif rule_state == 'clear':
+        ml = run_ml()
+    else:
+        ml = not_run_ml('rule_not_clear')
+    return ml, route_first_stage(rule, ml, window_verified=window_verified)

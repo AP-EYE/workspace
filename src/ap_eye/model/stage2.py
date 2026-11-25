@@ -120,7 +120,7 @@ def ml_observation(ml: object) -> dict | None:
     screening signal, never an authorization fact.
     """
     state = ml_branch_state(ml)
-    if state in ('absent', 'invalid'):
+    if state in ('absent', 'invalid', 'not_run'):
         return None
     if state not in ('hit', 'clear'):
         return {'source': 'ml', 'status': state}
@@ -142,7 +142,7 @@ def ml_observation(ml: object) -> dict | None:
 
 
 def prepare_routed_input(rule: object, ml: object, route: dict, *, evidence: list | tuple = ()) -> dict:
-    """Input snapshot for a server-derived rule OR ML route (``routing.route_first_stage``).
+    """Input snapshot for a server-derived sequential rule-then-ML route (``routing.route_first_stage``).
 
     The rule and ML branches become separate generated observations (source_ref ``first-stage-input``
     and ``first-stage-ml``); the route's state decides the first-stage state. Reviewed ``evidence``
@@ -159,7 +159,9 @@ def prepare_routed_input(rule: object, ml: object, route: dict, *, evidence: lis
         if numeric['suspected_rules'] or numeric['observed']:
             generated.append({'ref': 'ev:observation:1', 'kind': 'observation', 'source_ref': RULE_SOURCE_REF,
                               'text': json.dumps({'source': 'rule', **numeric}, ensure_ascii=False, allow_nan=False)})
-    observation = ml_observation(ml)
+    # ML evidence exists only when ML was consulted (after a valid rule clear). A rule hit or an unusable rule
+    # short-circuits it (route ml_state not_run), so a stored ML result is never copied in.
+    observation = ml_observation(ml) if route.get('ml_state') != 'not_run' else None
     if observation is not None:
         generated.append({'ref': 'ev:observation:2', 'kind': 'observation', 'source_ref': ML_SOURCE_REF,
                           'text': json.dumps(observation, ensure_ascii=False, allow_nan=False)})

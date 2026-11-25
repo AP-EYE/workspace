@@ -12,7 +12,7 @@ RULE = {'api_id': 'GET /notes', 'status': 'ok', 'alert': False, 'signals': {}}
 ML_HIT = {'status': 'ok', 'analyzer': 'ml_screening', 'anomalous': True, 'score': 0.9, 'threshold': 0.5, 'detail': {}}
 ROUTES = {
     'suspect': {'state': 'suspect', 'reason': 'ml_hit', 'rule_state': 'clear', 'ml_state': 'hit', 'window_verified': False},
-    'insufficient': {'state': 'insufficient', 'reason': 'branch_unusable', 'rule_state': 'clear', 'ml_state': 'error',
+    'insufficient': {'state': 'insufficient', 'reason': 'ml_unusable', 'rule_state': 'clear', 'ml_state': 'error',
                      'window_verified': False},
     'no_signal': {'state': 'no_signal', 'reason': 'both_clear', 'rule_state': 'clear', 'ml_state': 'clear',
                   'window_verified': False},

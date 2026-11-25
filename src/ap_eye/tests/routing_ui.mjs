@@ -8,7 +8,8 @@ const context = vm.createContext({safe, kst: String, opsTime: () => '방금', ca
 vm.runInContext(code, context);
 
 const route = (state, reason, rule_state, ml_state, window_verified = false) =>
-  ({version: 'ap-eye.first-stage-routing/1', state, reason, rule_state, ml_state, window_verified});
+  ({version: 'ap-eye.first-stage-routing/2', state, reason, rule_state, ml_state, window_verified});
+const notRun = (reason = 'rule_hit') => ({status: 'not_run', reason});
 const ml = (anomalous) => ({status: 'ok', analyzer: 'ml_screening', anomalous, score: 0.2, threshold: 0.5, detail: {}});
 const rule = {api_id: 'GET /notes', status: 'ok', alert: false, signals: {}};
 const row = (routing, extra = {}) => ({id: 'r', at: '2026-11-01T00:00:00Z', username: 'u',
@@ -18,6 +19,7 @@ const section = (value) => /<section class="routing-signal"[\s\S]*?<\/section>/.
 
 // the route is its own element: the rule title/status and the ML badge are not rewritten by it
 const hit = html(route('suspect', 'ml_hit', 'clear', 'hit'));
+assert.match(section(hit), /규칙은 이상 없음[\s\S]*ML/);
 assert.match(section(hit), /data-routing-state="suspect"/);
 assert.match(section(hit), /2차 분석 대상/);
 assert.match(section(hit), /ML 이상 신호/);
@@ -26,15 +28,31 @@ assert.equal((hit.match(/data-ml-result/g) || []).length, 1);            // ML b
 assert.match(hit, /알림 없음/);                                            // rule title unchanged by the ML branch
 assert.doesNotMatch(section(hit), /ml-signal|data-ml-result/);
 
-for (const [r, text] of [[route('suspect', 'rule_hit', 'hit', 'clear'), /규칙 신호/],
-                         [route('suspect', 'rule_and_ml_hit', 'hit', 'hit'), /규칙·ML 신호/]])
-  assert.match(section(html(r)), text);
+// a rule hit goes straight to the 2nd stage: ML is explicitly not run, and the note says so
+const ruleHit = html(route('suspect', 'rule_hit', 'hit', 'not_run'), {ml_result: notRun()});
+assert.match(section(ruleHit), /data-routing-state="suspect"/);
+assert.match(section(ruleHit), /규칙 신호가 있어[\s\S]*ML은 실행하지 않았습니다/);
+assert.match(ruleHit, /data-ml-state="not_run"/);                          // not a clear: its own state
+assert.match(ruleHit, /ML 미실행/);
+assert.doesNotMatch(ruleHit, /ML 이상 신호 없음|합성 모델/);
+assert.doesNotMatch(ruleHit, /data-ml-state="clear"/);
+// the removed OR reason and a rule_hit with the wrong branch states are not trusted
+for (const forged of [route('suspect', 'rule_and_ml_hit', 'hit', 'hit'), route('suspect', 'rule_hit', 'clear', 'hit'),
+                      route('suspect', 'ml_hit', 'hit', 'hit'), route('suspect', 'ml_hit', 'error', 'hit'),
+                      route('suspect', 'rule_hit', 'hit', 'clear')])
+  assert.match(section(html(forged)), /data-routing-state="unknown"/, JSON.stringify(forged));
 
 // a held route is only for an unusable branch; both valid clears are a screening "no signal"
-const held = section(html(route('insufficient', 'branch_unusable', 'clear', 'error')));
+const held = section(html(route('insufficient', 'ml_unusable', 'clear', 'error')));
 assert.match(held, /data-routing-state="insufficient"/);
 assert.match(held, /판단 보류/);
-assert.match(held, /ML 또는 규칙 결과를 사용할 수 없/);
+assert.match(held, /규칙은 이상 없었으나 ML 결과를 사용할 수 없/);
+const heldRule = section(html(route('insufficient', 'rule_unusable', 'error', 'not_run'), {ml_result: notRun('rule_not_clear')}));
+assert.match(heldRule, /data-routing-state="insufficient"/);
+assert.match(heldRule, /규칙 결과를 사용할 수 없어 ML을 실행하지 않고 판단을 보류/);
+for (const forged of [route('insufficient', 'rule_unusable', 'clear', 'not_run'), route('insufficient', 'rule_unusable', 'hit', 'not_run'),
+                      route('insufficient', 'ml_unusable', 'error', 'error'), route('insufficient', 'branch_unusable', 'clear', 'error')])
+  assert.match(section(html(forged)), /data-routing-state="unknown"/, JSON.stringify(forged));
 // the old unverified-window hold no longer exists, so a stored one is not trusted
 assert.match(section(html(route('insufficient', 'window_unverified', 'clear', 'clear'))), /data-routing-state="unknown"/);
 // both clears: no signal even without a verified complete window, and that fact stays visible
@@ -56,7 +74,8 @@ for (const forged of [route('no_signal', 'both_clear', 'clear', 'hit', true),
 }
 
 // never a clean or confirmed vocabulary, in any state
-const labels = [route('suspect', 'ml_hit', 'clear', 'hit'), route('insufficient', 'branch_unusable', 'clear', 'error'),
+const labels = [route('suspect', 'ml_hit', 'clear', 'hit'), route('suspect', 'rule_hit', 'hit', 'not_run'),
+  route('insufficient', 'ml_unusable', 'clear', 'error'), route('insufficient', 'rule_unusable', 'error', 'not_run'),
   route('no_signal', 'both_clear', 'clear', 'clear', true), route('no_signal', 'both_clear', 'clear', 'clear', false), undefined].map((r) => section(html(r))).join('|');
 assert.doesNotMatch(labels, /정상|안전|BOLA|확정되었|확인됨|위반입니다/);
 assert.match(labels, /인가 위반 여부를 판정하지 않습니다/);
