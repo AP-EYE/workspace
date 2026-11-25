@@ -7,6 +7,31 @@ ARTEX 운영 연동(#164)은 기존 `python -m ap_eye.ops`로 실행합니다. �
 - akto 기여용 코드는 여기가 아니라 fork 레포(예정, `AP-EYE/akto`)에서 작업한다. fork는 기여 지점이 정해지면 만든다.
 - 예전 킥오프 데모는 2026-11-03 사용 종료로 제거했다. [삭제 전 코드·실험 기록](https://github.com/AP-EYE/workspace/tree/2eb35c49a5d803a28ddb1da28f0dae502e71207a/notes/%EC%96%91%EC%9C%A0%EC%83%81/%EB%8D%B0%EB%AA%A8%EC%BD%94%EB%93%9C)은 Git 이력에서 확인할 수 있다.
 
+## 한 줄로 로컬 데모 실행
+
+Docker Compose 2.24.4 이상이 필요합니다. 저장소 루트에서 실행하면 운영 화면, PostgreSQL, 테스트 API, 게이트웨이, Filebeat, Elasticsearch가 함께 뜹니다.
+
+```sh
+docker compose -f src/docker-compose.yml -f src/docker-compose.demo.yml up -d --build --wait --wait-timeout 150
+```
+
+- 운영 화면은 [http://127.0.0.1:52183](http://127.0.0.1:52183)에서 열 수 있습니다. 처음 로그인하려면 아래 명령으로 데모 계정을 만듭니다.
+- 게이트웨이는 [http://127.0.0.1:58083/catalog.json](http://127.0.0.1:58083/catalog.json)에서 합성 상품 목록을 제공합니다. DB와 Elasticsearch는 Compose 네트워크 안에서 사용하고, 데이터는 데모 전용 볼륨에 저장합니다.
+
+```sh
+docker compose -f src/docker-compose.yml -f src/docker-compose.demo.yml exec ops python -m ap_eye.ops create-user demo admin
+```
+
+정상 요청 하나가 게이트웨이를 거쳐 Elasticsearch에 적재되는지 확인할 때는 다음 명령을 실행합니다.
+
+```sh
+docker compose -f src/docker-compose.yml -f src/docker-compose.demo.yml exec -T ops python -m ap_eye.tests.run_demo_smoke
+```
+
+종료할 때는 같은 Compose 파일로 `down`을 실행합니다. 계정과 로그 볼륨은 다음 실행에 다시 사용됩니다.
+
+`develop` 대상 PR과 `develop`의 새 커밋에서는 GitHub Actions가 Python·화면 테스트, 별도 PostgreSQL 통합 테스트, 위 데모 기동과 로그 적재 검사를 실행합니다.
+
 ## 폴더 구조 (#55)
 
 플랫폼 코드와 데모를 나눈다. 데모는 플랫폼 코드를 합성 입력으로 실행하는 예시 설정이다.
