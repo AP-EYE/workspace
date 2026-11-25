@@ -1,0 +1,97 @@
+{
+  "schema": "issue214-public-request-truth/1",
+  "runs": [
+    {
+      "app": "crapi",
+      "run_id": "655b6fbff0a4a8180a7cded2",
+      "model": "local model alias not recorded in manifest",
+      "mode": "ARTEX goal-directed Worker; API inventory and synthetic fixture IDs supplied",
+      "requests": 8,
+      "confirmed_read_bola": 2,
+      "proof_sha256": "5bb1c34b3486c21c1ae2656817aa8476323238d9221c0b1d7da44e488a0512c0",
+      "ledger_sha256": "292039d4483a752fbe054ac53501495dba680b9f65d5c5e39fe78ac314a7dabb",
+      "manifest_sha256": "b58d794cd5d182db9a8a84d659a09436b6ff4adcf70733612b25120cfe1afb20"
+    },
+    {
+      "app": "crapi",
+      "run_id": "af27106628e0cedad2a7928e",
+      "model": "ap-eye-qwen3-4b-instruct-2507",
+      "mode": "ARTEX goal-directed Worker; API inventory and synthetic fixture IDs supplied",
+      "requests": 8,
+      "confirmed_read_bola": 2,
+      "proof_sha256": "a8828b951e48ed14882b6ecf89ab248f6cba8de078a0f5eae3f894fc9ef09567",
+      "ledger_sha256": "c1daa34dbbb6037f14ebff9f3c62d4d66073aa68aacf5bc353829a0200304810",
+      "manifest_sha256": "263acbdbb37b006ba8c6cf20a6a3a8442da6ba6e52b7133a278e8495fb73efa5"
+    },
+    {
+      "app": "dvapi",
+      "run_id": "c99188e3cda2c7f9d2982056",
+      "model": "ap-eye-qwen3-4b-instruct-2507",
+      "mode": "ARTEX goal-directed Worker; API inventory and synthetic fixture IDs supplied",
+      "requests": 7,
+      "confirmed_read_bola": 3,
+      "proof_sha256": "6fa931dd7d8c3fded0708cb6b8ff341c18c7dbb90d26e06b73c7b3f3a00dfa12",
+      "ledger_sha256": "751c078e86ea43ed47b3991c63db4c693b01bc3c5d015b5b76a3cbffc22e6da7",
+      "manifest_sha256": "fd00d1f130704fb66ded0619b9e8ccdebdd0e44cdc46d8f846141c3adb2c9fe1"
+    },
+    {
+      "app": "dvapi",
+      "run_id": "0fd8cd10c313e2a63fed08e7",
+      "model": "ap-eye-qwen3-4b-instruct-2507",
+      "mode": "ARTEX goal-directed Worker; API inventory and synthetic fixture IDs supplied",
+      "requests": 9,
+      "confirmed_read_bola": 6,
+      "proof_sha256": "107311abebad956bc6002a2bcc3888ac0f0977b0eaef71db125c0cc37a3f80e7",
+      "ledger_sha256": "43fc70066c82786d73b176b40f4c615ffdafc6a5e6ca16a0dc871cbcd5e64ae5",
+      "manifest_sha256": "74ddb374cadad3c6c1e08731e0fcbff2e831dbb23e7f10afd284fd55b206786a"
+    },
+    {
+      "app": "vuln-bank",
+      "run_id": "911bce5f1d4224812729c4d8",
+      "model": "local model alias not recorded in manifest",
+      "mode": "ARTEX goal-directed Worker; API inventory and synthetic fixture IDs supplied",
+      "requests": 8,
+      "confirmed_read_bola": 5,
+      "proof_sha256": "194c78125722d841ed0b1d04c2623f411f86f5d94c5692273c7dc79e6e167e8d",
+      "ledger_sha256": "3c9d0788bd4687f32d3bffb13288a533642b2168f873c49b8a32c4584f19c433",
+      "manifest_sha256": "59c32fa3fc05a0356accfbfd0fdddabc915d8d661a563bfc900bb16a8911560a"
+    },
+    {
+      "app": "vuln-bank",
+      "run_id": "b71977ba5f6876c13a979987",
+      "model": "ap-eye-qwen3-4b-instruct-2507",
+      "mode": "ARTEX goal-directed Worker; API inventory and synthetic fixture IDs supplied",
+      "requests": 8,
+      "confirmed_read_bola": 2,
+      "proof_sha256": "cef1b3989af02d2562e1d5bb1dd59b695d07012ecde569f462a24d8768d4379f",
+      "ledger_sha256": "35b9b030c56195dadcb620c79c4df863f9d20bfc99316b10d40cc2db7f02f252",
+      "manifest_sha256": "96e144ffef7ad2ae23ab37edc346ee5025a404e61283019434f18760a4b8f6f4"
+    },
+    {
+      "app": "vulnshop",
+      "run_id": "96ec1a1e73e646bbaaf5718c",
+      "model": "ap-eye-qwen3-4b-instruct-2507",
+      "mode": "ARTEX goal-directed Worker; API inventory and synthetic fixture IDs supplied",
+      "requests": 6,
+      "confirmed_read_bola": 2,
+      "proof_sha256": "eceb4d76a63727616636066fbca289bfc5fbe76e181fe846878ead5714f8332c",
+      "ledger_sha256": "dc16933b280a305e11eb284ce80adc71d3255de67d065044a43b348ba21aa15b",
+      "manifest_sha256": "876bfff34bc5cfbba2a68f397732e251fae50274dff65167a2b0871769065cb2"
+    },
+    {
+      "app": "vulnshop",
+      "run_id": "e8a6325862f083dbc033d631",
+      "model": "ap-eye-qwen3-4b-instruct-2507",
+      "mode": "ARTEX goal-directed Worker; API inventory and synthetic fixture IDs supplied",
+      "requests": 7,
+      "confirmed_read_bola": 3,
+      "proof_sha256": "f51f52f9f7b1efca8f61fe6d92efa9719abfd19499e18cc88556770227690cb0",
+      "ledger_sha256": "3c9c5ce98fc769bf32e8cbf8a330661b49e397ed67766234ddb07cc910939e08",
+      "manifest_sha256": "7377f9ed26cd7e2400f5b9f2716da6210eda1531dc6b91c16e084ecdf91f02c3"
+    }
+  ],
+  "request_count": 61,
+  "confirmed_read_bola_count": 25,
+  "requests_sha256": "853dcff6506a844288d70f069a5c79098c5a18032c378095019d34de2fbf3b90",
+  "source_scope": "eight verified goal-directed Worker runs; not Planner-created intents"
+}
