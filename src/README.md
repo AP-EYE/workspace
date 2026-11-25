@@ -342,11 +342,14 @@ with open(".runtime/gateway/access.log", encoding="utf-8") as handle:
 
 ```bash
 ES_PASSWORD=<elastic 비밀번호> python -m ap_eye.collector.session <request_id>
+ES_PASSWORD=<elastic 비밀번호> python -m ap_eye.collector.session_summary <request_id>
 ```
 
 ```python
 from ap_eye.collector.session import es_search, group_session
+from ap_eye.collector.session_summary import summarize_session
 events = group_session(es_search(), request_id)
+summary = summarize_session(events)  # 32KB 이내 세션 요약 (#215)
 ```
 
 ## 명세·트래픽 대조 (#71)
