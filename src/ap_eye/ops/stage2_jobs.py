@@ -55,7 +55,7 @@ def current(conn, analysis_id: str, payload: dict) -> dict | None:
 
 
 def enqueue(conn, analysis_id: str, payload: dict, username: str, *, retry=False,
-            evidence=None, config=None) -> dict:
+            evidence=None, session=None, config=None) -> dict:
     """Idempotent per input/config; retry creates history without replacing results.
 
     Optional reviewed evidence is supplied only by a server-side adapter. The
@@ -65,15 +65,19 @@ def enqueue(conn, analysis_id: str, payload: dict, username: str, *, retry=False
         conn.execute('SELECT pg_advisory_xact_lock(hashtext(%s))', ('stage2:' + analysis_id,))
         signature = source_signature(payload)
         rows = _rows(conn, analysis_id)
-        if evidence is None:
+        previous = None
+        if evidence is None or session is None:
             previous = next((r['payload'] for r in rows if r['payload']['source_signature'] == signature
                              and r['payload'].get('input') is not None), None)
+        if evidence is None:
             # A retry keeps the same reviewed sources; a changed source revision
             # never inherits old case evidence implicitly.
             evidence = [item for item in previous['input']['evidence'] if item['ref'] != 'ev:observation:1'] if previous else ()
+        if session is None and previous is not None:
+            session = previous['input'].get('session')
         first = payload.get('first_stage') or payload.get('result')
         try:
-            prepared = prepare_input(first, evidence=evidence)
+            prepared = prepare_input(first, evidence=evidence, session=session)
         except ValueError as error:
             # Persist a terminal attempt alongside the first-stage record.
             prepared = None
