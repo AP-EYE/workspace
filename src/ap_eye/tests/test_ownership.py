@@ -223,6 +223,18 @@ class OwnerRuleTests(unittest.TestCase):
         self.assertNotIn("owner_is_other", result.get("signals", {}))
         self.assertEqual(result["decision"], "normal")
 
+    def test_consecutive_foreign_windows_stay_suspect_before_a_full_baseline(self):
+        """PR #237 review: one earlier window with someone else's object is not "routine sharing" yet.
+        Reading others' objects in two windows in a row must flag both, not fall to insufficient baseline."""
+        records = [login(0, "hmac:t", 5), read_user(10, "hmac:t", 6), read_user(310, "hmac:t", 7)]
+        for start in (0, 300):
+            result = self.judge(rows(records), start)
+            self.assertEqual((result["decision"], result["alert"]), ("suspect", True), start)
+        records = [login(0, "hmac:t", 5)]
+        for w in range(6):  # half a baseline, every window with someone else's object
+            records += [read_user(w * 300 + 10, "hmac:t", 5), read_user(w * 300 + 20, "hmac:t", 6)]
+        self.assertEqual(self.judge(rows(records), 5 * 300)["decision"], "suspect")
+
     def test_first_foreign_read_after_a_clean_baseline_is_suspect(self):
         records = [login(0, "hmac:t", 5)]
         for w in range(12):

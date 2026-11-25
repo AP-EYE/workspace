@@ -50,12 +50,16 @@ def owner_rule(observed: dict, history: list[dict]) -> dict | None:
     It does not wait for a baseline: one read of another user's object is the read-BOLA case and a new
     user has no 12 earlier windows yet (11/13 feedback: missing an attack is worse than a false alarm).
     A requester whose baseline windows already include other owners' objects (shared or public objects)
-    is left to the normal first stage, so routine sharing does not alert on every window.
+    is left to the normal first stage, so routine sharing does not alert on every window. That exception
+    needs a full baseline (12 windows): before it, earlier other-owner reads are not "routine" yet, and
+    excusing them would let a second window of reading others' objects fall to "insufficient baseline"
+    (PR #237 review).
     """
     ratio = observed['values'].get('owner_other_ratio', -1)
     if not isinstance(ratio, (int, float)) or ratio <= 0:
         return None
-    if any(window['values'].get('owner_other_ratio', -1) > 0 for window in history):
+    baseline = len(history) >= TRAINING_WINDOWS + CALIBRATION_WINDOWS
+    if baseline and any(window['values'].get('owner_other_ratio', -1) > 0 for window in history):
         return None
     return {'matched': True, 'observed': {'owner_other_ratio': ratio},
             'limits': {'owner_other_ratio': 0},
