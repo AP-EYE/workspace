@@ -41,6 +41,31 @@ def first_stage_selector() -> str:
     return selected
 
 
+OWNER_REASON = 'response owned by someone other than the requester'
+
+
+def owner_rule(observed: dict, history: list[dict]) -> dict | None:
+    """#233: a response owned by someone other than the (login-linked) requester is suspect on its own.
+
+    It does not wait for a baseline: one read of another user's object is the read-BOLA case and a new
+    user has no 12 earlier windows yet (11/13 feedback: missing an attack is worse than a false alarm).
+    A requester whose baseline windows already include other owners' objects (shared or public objects)
+    is left to the normal first stage, so routine sharing does not alert on every window. That exception
+    needs a full baseline (12 windows): before it, earlier other-owner reads are not "routine" yet, and
+    excusing them would let a second window of reading others' objects fall to "insufficient baseline"
+    (PR #237 review).
+    """
+    ratio = observed['values'].get('owner_other_ratio', -1)
+    if not isinstance(ratio, (int, float)) or ratio <= 0:
+        return None
+    baseline = len(history) >= TRAINING_WINDOWS + CALIBRATION_WINDOWS
+    if baseline and any(window['values'].get('owner_other_ratio', -1) > 0 for window in history):
+        return None
+    return {'matched': True, 'observed': {'owner_other_ratio': ratio},
+            'limits': {'owner_other_ratio': 0},
+            'support': {'owner_other_ratio': observed.get('support', {}).get('owner_other_ratio', 0)}}
+
+
 def semif_result(scoped: list[dict], *, api_id: str, actor: str, start: str, seconds: int,
                  coverage_start: str, coverage_end: str, case_id: str, scorer=None) -> tuple[dict, list[dict]]:
     """GuardedSemIf on the common screening features for one completed window (#172, #176).
@@ -51,9 +76,9 @@ def semif_result(scoped: list[dict], *, api_id: str, actor: str, start: str, sec
     """
     begin, floor = _utc(start), _utc(coverage_start)
 
-    def at(moment: datetime) -> dict:
+    def at(moment: datetime, coverage: str = coverage_start) -> dict:
         return feature_window(scoped, api_id=api_id, actor=actor, start=_stamp(moment), seconds=seconds,
-                              coverage_start=coverage_start, coverage_end=coverage_end)
+                              coverage_start=coverage, coverage_end=coverage_end)
 
     earlier = sorted({datetime.fromtimestamp(int(_utc(event['timestamp']).timestamp()) // seconds * seconds, timezone.utc)
                       for event in scoped} - {begin})
@@ -70,15 +95,36 @@ def semif_result(scoped: list[dict], *, api_id: str, actor: str, start: str, sec
             reference = Reference(history[:TRAINING_WINDOWS], history[TRAINING_WINDOWS:])
         except ValueError as error:
             reason = f'baseline unusable: {error}'
+    # The owner rule needs only positive evidence (a response owned by someone else), so a window the
+    # capture started in the middle of is usable for it; the general judgment below keeps the declared
+    # coverage. Without this, the first window of a new session (the demo case) would raise or be skipped.
+    owner = owner_rule(at(begin, _stamp(min(floor, begin))), history)
     if reason:
+        if owner:
+            # The owner rule needs no baseline, so a missing baseline does not hide it (#233).
+            return ({'analyzer': GuardedSemIf.name, 'api_id': api_id, 'status': 'ok', 'decision': 'suspect',
+                     'alert': True, 'score': owner['observed']['owner_other_ratio'], 'threshold': 0.0,
+                     'reason': f'{OWNER_REASON}; {reason}',
+                     'signals': {'owner_is_other': owner}, 'detail': {'owner_rule_triggered': True,
+                                                                      'baseline': 'insufficient'}}, used)
         return ({'analyzer': GuardedSemIf.name, 'api_id': api_id, 'status': 'insufficient_baseline',
                  'decision': 'insufficient', 'alert': None, 'reason': reason, 'signals': {}}, used)
     stage = GuardedSemIf(reference, scorer=scorer).predict(reference.frame(at(begin), case_id=case_id))
     if stage.get('detail', {}).get('numeric_guard_triggered'):
         # The model answering "insufficient" must not hide a numeric alert.
         stage = {**stage, 'decision': 'suspect'}
+    reason = stage.get('error')
+    if owner:
+        # Independent of the model: a missing SemIf ("unavailable") must not hide an other-owner read.
+        # The reason names the owner rule and keeps what the first stage said (PR #237 review).
+        before = stage.get('status') if stage.get('status') != 'ok' else stage.get('decision')
+        reason = f'{OWNER_REASON}; first stage {before}' + (f': {reason}' if reason else '')
+        stage = {**stage, 'status': 'ok', 'decision': 'suspect',
+                 'signals': {**(stage.get('signals') or {}), 'owner_is_other': owner},
+                 'detail': {**(stage.get('detail') or {}), 'owner_rule_triggered': True,
+                            'first_stage_status': stage.get('status')}}
     alert = {'suspect': True, 'normal': False}.get(stage['decision'])
-    return {**stage, 'alert': alert, 'reason': stage.get('error')}, used
+    return {**stage, 'alert': alert, 'reason': reason}, used
 
 from . import ml_models
 
