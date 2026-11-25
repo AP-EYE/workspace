@@ -41,6 +41,9 @@ def first_stage_selector() -> str:
     return selected
 
 
+OWNER_REASON = 'response owned by someone other than the requester'
+
+
 def owner_rule(observed: dict, history: list[dict]) -> dict | None:
     """#233: a response owned by someone other than the (login-linked) requester is suspect on its own.
 
@@ -97,7 +100,7 @@ def semif_result(scoped: list[dict], *, api_id: str, actor: str, start: str, sec
             # The owner rule needs no baseline, so a missing baseline does not hide it (#233).
             return ({'analyzer': GuardedSemIf.name, 'api_id': api_id, 'status': 'ok', 'decision': 'suspect',
                      'alert': True, 'score': owner['observed']['owner_other_ratio'], 'threshold': 0.0,
-                     'reason': 'response owned by someone other than the requester; ' + reason,
+                     'reason': f'{OWNER_REASON}; {reason}',
                      'signals': {'owner_is_other': owner}, 'detail': {'owner_rule_triggered': True,
                                                                       'baseline': 'insufficient'}}, used)
         return ({'analyzer': GuardedSemIf.name, 'api_id': api_id, 'status': 'insufficient_baseline',
@@ -106,14 +109,18 @@ def semif_result(scoped: list[dict], *, api_id: str, actor: str, start: str, sec
     if stage.get('detail', {}).get('numeric_guard_triggered'):
         # The model answering "insufficient" must not hide a numeric alert.
         stage = {**stage, 'decision': 'suspect'}
+    reason = stage.get('error')
     if owner:
         # Independent of the model: a missing SemIf ("unavailable") must not hide an other-owner read.
+        # The reason names the owner rule and keeps what the first stage said (PR #237 review).
+        before = stage.get('status') if stage.get('status') != 'ok' else stage.get('decision')
+        reason = f'{OWNER_REASON}; first stage {before}' + (f': {reason}' if reason else '')
         stage = {**stage, 'status': 'ok', 'decision': 'suspect',
                  'signals': {**(stage.get('signals') or {}), 'owner_is_other': owner},
                  'detail': {**(stage.get('detail') or {}), 'owner_rule_triggered': True,
                             'first_stage_status': stage.get('status')}}
     alert = {'suspect': True, 'normal': False}.get(stage['decision'])
-    return {**stage, 'alert': alert, 'reason': stage.get('error')}, used
+    return {**stage, 'alert': alert, 'reason': reason}, used
 
 from . import ml_models
 

@@ -4,7 +4,7 @@ import unittest
 from datetime import datetime, timedelta, timezone
 
 from ap_eye.collector.gateway import to_event
-from ap_eye.ops.live_analysis import semif_result
+from ap_eye.ops.live_analysis import OWNER_REASON, semif_result
 from ap_eye.screening.features import collector_events, window
 from ap_eye.screening.ownership import Ownership, pointer_value
 
@@ -162,6 +162,7 @@ class OwnerRuleTests(unittest.TestCase):
         result = self.judge(rows([login(0, "hmac:t", 5), read_user(10, "hmac:t", 5), read_user(20, "hmac:t", 6)]), 0)
         self.assertEqual((result["status"], result["decision"], result["alert"]), ("ok", "suspect", True))
         self.assertIn("owner_is_other", result["signals"])
+        self.assertTrue(result["reason"].startswith(OWNER_REASON + "; needs 12"), result["reason"])
 
     def test_capture_starting_mid_window_is_not_an_error(self):
         """Operations coverage starts at the first event (e.g. 10:00:30), not on the window boundary."""
@@ -175,23 +176,40 @@ class OwnerRuleTests(unittest.TestCase):
         foreign = judge_mid(rows([login(10, "hmac:t", 5), read_user(20, "hmac:t", 6)]))
         self.assertEqual((foreign["decision"], foreign["alert"]), ("suspect", True))
 
+    @staticmethod
+    def after_baseline(scorer, per=2, own=0):
+        """12 windows of `per` own reads, then `own` own reads and one read of someone else's profile."""
+        records = [login(0, "hmac:t", 5)]
+        for w in range(12):
+            records += [read_user(w * 300 + 10 + i * 20, "hmac:t", 5) for i in range(per)]
+        records += [read_user(12 * 300 + 10 + i * 20, "hmac:t", 5) for i in range(own)]
+        records += [read_user(12 * 300 + 250, "hmac:t", 6)]
+        result = rows(records)
+        begin = BASE + timedelta(seconds=12 * 300)
+        return semif_result(result, api_id=result[-1]["api_id"], actor=result[-1]["actor"], start=begin.isoformat(),
+                            seconds=300, coverage_start=BASE.isoformat(),
+                            coverage_end=(begin + timedelta(seconds=300)).isoformat(), case_id="baseline",
+                            scorer=scorer)[0]
+
     def test_owner_rule_does_not_wait_for_an_installed_model(self):
         """A server without SemIf ("unavailable") still flags the other-owner read."""
         from ap_eye.analyzers.contract import AnalyzerUnavailable
         def missing(_row):
             raise AnalyzerUnavailable("SemIf not installed")
-        records = [login(0, "hmac:t", 5)]
-        for w in range(12):
-            records += [read_user(w * 300 + 10, "hmac:t", 5), read_user(w * 300 + 20, "hmac:t", 5)]
-        records += [read_user(12 * 300 + 10, "hmac:t", 6)]
-        result = rows(records)
-        begin = BASE + timedelta(seconds=12 * 300)
-        judged = semif_result(result, api_id=result[-1]["api_id"], actor=result[-1]["actor"], start=begin.isoformat(),
-                              seconds=300, coverage_start=BASE.isoformat(),
-                              coverage_end=(begin + timedelta(seconds=300)).isoformat(), case_id="no-model",
-                              scorer=missing)[0]
+        judged = self.after_baseline(missing)
         self.assertEqual((judged["status"], judged["decision"], judged["alert"]), ("ok", "suspect", True))
         self.assertEqual(judged["detail"]["first_stage_status"], "unavailable")
+        # PR #237 review: the reason names the owner rule, not only the model's failure
+        self.assertTrue(judged["reason"].startswith(OWNER_REASON + "; first stage unavailable"), judged["reason"])
+
+    def test_owner_rule_over_a_normal_model_says_why(self):
+        """PR #237 review: overriding a model "normal" must not leave the reason empty.
+        1 of 6 reads is someone else's (ratio under the 0.2 numeric guard), so only the owner rule fires."""
+        normal = lambda _row: {"option_ids": ["normal", "suspect", "insufficient"], "probabilities": [.98, .01, .01]}
+        judged = self.after_baseline(normal, per=6, own=5)
+        self.assertEqual((judged["decision"], judged["alert"]), ("suspect", True))
+        self.assertFalse(judged["detail"].get("numeric_guard_triggered"))
+        self.assertEqual(judged["reason"], OWNER_REASON + "; first stage normal")
 
     def test_new_user_reading_only_own_objects_stays_insufficient(self):
         result = self.judge(rows([login(0, "hmac:t", 5), read_user(10, "hmac:t", 5)]), 0)

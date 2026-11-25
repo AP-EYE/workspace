@@ -547,6 +547,7 @@ IP·UA는 원문을 남기지 않으면서도 "같은 값인지"는 알아야 �
 - 기준이 있으면 기존 판정에 이 신호를 더해 의심으로 올린다.
 - **예외:** 기준 창에서도 남의 객체를 보던 사람(공유·공개 객체를 자주 봄)은 이 규칙을 쓰지 않고 기존 판정에 맡긴다.
 - SemIf 모델이 없어 1차 판정이 `unavailable`이어도 이 규칙은 적용한다. 원래 상태는 `detail.first_stage_status`에 남긴다.
+- 이 규칙으로 의심이 되면 `reason`은 항상 `response owned by someone other than the requester`로 시작하고, 뒤에 기준 부족 이유나 원래 1차 판정을 붙인다(예: `…; first stage unavailable: required observation features are missing`, `…; first stage normal`). 모델 오류 문구만 남거나 빈 값이 되지 않게 한다(PR #237 리뷰).
 - 수집이 창 중간부터 시작됐어도(운영에서는 첫 요청 시각부터 수집 범위가 시작된다) 그 창으로 이 규칙을 본다. "남의 소유자 응답이 있었다"는 존재 증거라 일부만 봐도 된다. 일반 판정은 지금처럼 정해진 수집 범위만 쓴다.
   - 처음 구현에서는 관찰 창을 기준 창 확인보다 먼저 계산해서, 첫 창이 수집 범위 밖이면 오류(`window is outside declared capture coverage`)가 났다. PR 전 검토에서 찾아 고쳤다(`test_capture_starting_mid_window_is_not_an_error`).
 
