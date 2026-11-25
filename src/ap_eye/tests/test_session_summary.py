@@ -1,4 +1,4 @@
-"""세션 요약(#215): 32KB 이내 요약 포맷, 흐름·행위자·연결·축약 규칙을 확인한다."""
+"""세션 요약(#215): 32KB 이내 요약 포맷, 가명화, 같은 종류 객체 연결, 축약 규칙을 확인한다."""
 
 import io
 import json
@@ -15,20 +15,22 @@ def _size(summary: dict) -> int:
 
 
 class VulnShopSummaryTests(unittest.TestCase):
-    """VulnShop 흐름: ip 정찰 2건 → login(token=JOHN, user.id=2) → 본인 조회 → 타인 조회(anchor), jane 섞임."""
+    """VulnShop 흐름: 정찰 2건 → login(token=JOHN, user.id=2) → 본인 조회 → 타인 조회(anchor), jane 섞임."""
 
     @classmethod
     def setUpClass(cls):
         cls.es = FakeES([
-            doc(10, "/api/products", "r1", body=[{"id": 1, "name": "pen"}, {"id": 3, "owner_id": 3}], conn="hmac:c1"),
+            doc(10, "/api/users", "r1", body=[{"id": 1, "name": "alice"}, {"id": 3, "name": "jane"}], conn="hmac:c1"),
             doc(11, "/api/products/2", "r2", body={"id": 2, "owner": "john"}, conn="hmac:c1"),
             doc(12, "/api/users/2", "jane-1", auth=JANE, ip="hmac:ip-jane", body={"id": 2}),
             doc(13, "/api/auth/login", "login", method="POST",
-                body={"message": "ok", "data": {"access_token": JOHN}, "user": {"id": 2, "role": "user"}},
+                body={"message": "ok", "data": {"access_token": JOHN},
+                      "user": {"id": 2, "role": "user", "email": "john@example.com"}},
                 conn="hmac:c1"),
             doc(14, "/api/users/2", "me", auth=JOHN, body={"id": 2, "owner": "john", "email": "john@example.com"}),
             doc(14, "/api/users/3", "jane-2", auth=JANE, ip="hmac:ip-jane", body={"id": 3}),
-            doc(15, "/api/users/3", "anchor", auth=JOHN, body={"id": 3, "owner": "jane", "visibility": "private"}),
+            doc(15, "/api/users/3", "anchor", auth=JOHN,
+                body={"id": 3, "owner": "jane", "email": "jane@example.com", "visibility": "private"}),
         ])
         cls.events = group_session(cls.es, "anchor")
         cls.summary = summarize_session(cls.events)
@@ -41,27 +43,104 @@ class VulnShopSummaryTests(unittest.TestCase):
         self.assertEqual(self.summary["counts"],
                          {"total": 5, "kept": 5, "phases": {"recon": 2, "auth": 1, "object": 2}})
 
-    def test_actor_login_and_ids(self):
-        self.assertEqual(self.summary["actors"], {"A1": {"login_seq": 3, "ids": {"user.id": 2, "user.role": "user"}}})
+    def test_actor_login_ids_are_pseudonymized_and_comparable(self):
+        a1 = self.summary["actors"]["A1"]
+        self.assertEqual(a1["login_seq"], 3)
+        self.assertEqual(a1["ids"]["user.role"], "user")
+        self.assertTrue(a1["ids"]["user.id"].startswith("V"))
+        self.assertNotIn("user.email", a1["ids"])
         self.assertEqual(self.summary["events"][2]["resp"]["issues"], "A1")
+        me = self.summary["events"][3]
+        anchor = self.summary["events"][4]
+        # 본인 객체는 로그인 user.id와 같은 가명, 타인 객체와 소유자는 다른 가명이다
+        self.assertEqual(me["object"], a1["ids"]["user.id"])
+        self.assertNotEqual(anchor["object"], a1["ids"]["user.id"])
+        self.assertNotEqual(me["resp"]["fields"]["owner"], anchor["resp"]["fields"]["owner"])
 
-    def test_anchor_object_and_from_link(self):
-        anchor = next(e for e in self.summary["events"] if e.get("anchor"))
+    def test_anchor_object_and_same_kind_from_link(self):
+        me = self.summary["events"][3]
+        anchor = self.summary["events"][4]
         self.assertEqual(anchor["seq"], self.summary["anchor_seq"])
-        self.assertEqual(anchor["object"], "3")
+        self.assertEqual(anchor["path"], "/api/users/{id}")
+        self.assertEqual(me["from"], {"seq": 3, "field": "user.id"})
         self.assertEqual(anchor["from"], {"seq": 1, "field": "[]"})
-        self.assertEqual(anchor["resp"]["fields"]["owner"], "jane")
+        self.assertEqual(anchor["resp"]["fields"]["visibility"], "private")
 
-    def test_no_raw_hmac_in_summary_and_deterministic(self):
+    def test_no_raw_pii_or_hmac_in_summary_and_deterministic(self):
         raw = json.dumps(self.summary, ensure_ascii=False)
-        self.assertNotIn("hmac:", raw)
+        for forbidden in ("hmac:", "john@example.com", "jane@example.com", "john", "jane", "alice"):
+            self.assertNotIn(forbidden, raw)
         self.assertEqual(self.summary, summarize_session(self.events))
+
+
+class ReviewRegressionTests(unittest.TestCase):
+    """PR #247 리뷰 반영: 쿼리 원문·이메일·원시 값 제거 및 소유자/타 리소스 오연결 방지."""
+
+    def test_query_raw_and_email_and_raw_owner_are_excluded_or_pseudonymized(self):
+        es = FakeES([
+            doc(10, "/signin", "login", method="POST", set_cookie={"memos_session": "hmac:bob"},
+                body={"user": {"id": 7, "email": "bob@example.com"}}),
+            doc(11, "/api/memo", "anchor", method="POST", cookie={"memos_session": "hmac:bob"},
+                body={"id": 9, "creatorId": 8, "email": "alice@example.com", "visibility": "PRIVATE"}),
+        ])
+        es.hits[1]["_source"]["url"]["query"] = "memoId=9&email=secret@example.com&q=private_note"
+        es.hits[1]["_source"]["ap_eye"]["request"]["body"] = {
+            "logged": "full", "content": {"creatorId": 8, "email": "req@example.com", "visibility": "PRIVATE"}
+        }
+        events = group_session(es, "anchor")
+        summary = summarize_session(events)
+        raw = json.dumps(summary, ensure_ascii=False)
+        for leaked in ("secret@example.com", "private_note", "bob@example.com", "alice@example.com", "req@example.com"):
+            self.assertNotIn(leaked, raw)
+        anchor = summary["events"][1]
+        self.assertNotIn("query", anchor)
+        self.assertEqual(anchor["object"], anchor["resp"]["fields"]["id"])
+        self.assertEqual(anchor["resp"]["fields"]["visibility"], "private")
+        self.assertEqual(anchor["req"]["fields"]["creatorId"], anchor["resp"]["fields"]["creatorId"])
+        self.assertEqual(anchor["req"]["fields"]["visibility"], "private")
+
+    def test_from_excludes_owner_ids_and_different_resource_kinds(self):
+        events = [
+            {
+                "time": "2026-11-22T01:00:00Z", "method": "GET", "path": "/api/memos/10",
+                "status": 200, "actor": JOHN, "basis": "token",
+                "response": {"logged": "full", "content": {"id": 10, "ownerId": 7, "creatorId": 7}},
+            },
+            {
+                "time": "2026-11-22T01:00:10Z", "method": "GET", "path": "/api/products",
+                "status": 200, "basis": "ip",
+                "response": {"logged": "full", "content": [{"id": 7}]},
+            },
+            {
+                "time": "2026-11-22T01:00:20Z", "method": "GET", "path": "/api/orders/7",
+                "status": 200, "actor": JOHN, "basis": "token",
+                "response": {"logged": "full", "content": {"id": 7, "productId": 8}},
+            },
+            {
+                "time": "2026-11-22T01:00:30Z", "method": "GET", "path": "/api/products/7",
+                "status": 200, "actor": JOHN, "basis": "token",
+                "response": {"logged": "full", "content": {"id": 7}},
+            },
+            {
+                "time": "2026-11-22T01:00:40Z", "method": "GET", "path": "/api/products/8",
+                "status": 200, "actor": JOHN, "basis": "token", "anchor": True,
+                "response": {"logged": "full", "content": {"id": 8}},
+            },
+        ]
+        summary = summarize_session(events)
+        by_seq = {e["seq"]: e for e in summary["events"]}
+        # seq 3 (/api/orders/7): ownerId=7(소유자 번호)과 /api/products의 id=7(다른 리소스) 모두 연결하면 안 된다
+        self.assertNotIn("from", by_seq[3])
+        # seq 4 (/api/products/7): 같은 리소스 /api/products 목록(seq 2)과 연결된다
+        self.assertEqual(by_seq[4]["from"], {"seq": 2, "field": "[]"})
+        # seq 5 (/api/products/8): seq 3의 productId=8(같은 종류 객체 ID)과 연결된다
+        self.assertEqual(by_seq[5]["from"], {"seq": 3, "field": "productId"})
 
 
 class BudgetAndCompactionTests(unittest.TestCase):
     def _big_session(self, n_recon=260, n_object=260):
         docs = [
-            at(1, 0, "/api/items", "recon-0", conn="hmac:c1",
+            at(1, 0, "/api/orders", "recon-0", conn="hmac:c1",
                body=[{"id": i, "note": "x" * 200} for i in range(1, 15)]),
         ]
         for i in range(1, n_recon):
@@ -78,7 +157,6 @@ class BudgetAndCompactionTests(unittest.TestCase):
                        body={"id": 12, "owner_id": 9, "visibility": "private", "detail": "secret " * 100}))
         for offset, d in enumerate(docs):
             d["log"] = {"offset": offset}
-        # FakeES 기본 size와 무관하게 520건을 직접 만든 뒤 to_event 형식으로 변환
         from ap_eye.collector.gateway import to_event
         from ap_eye.collector.session import to_record
         events = []
@@ -114,7 +192,6 @@ class BudgetAndCompactionTests(unittest.TestCase):
             summarize_session(events, max_bytes=200)
 
     def test_distinct_paths_trigger_step3_priority_compaction(self):
-        # 패턴이 모두 달라 2단계(연속 동일 패턴 축약)로 줄지 않아 3단계 우선순위 생략이 동작해야 한다
         events = []
         for i in range(150):
             events.append({
@@ -150,7 +227,6 @@ class BudgetAndCompactionTests(unittest.TestCase):
                          summary["counts"]["total"])
 
     def test_must_heavy_session_triggers_step4_strip_and_must_drop(self):
-        # phase가 매번 바뀌어 모두 must가 되어도 4단계(상세 제거·auth 우선 보존)로 한도 안에 들어간다
         events = []
         for i in range(60):
             events.append({
@@ -180,24 +256,6 @@ class EdgeCaseTests(unittest.TestCase):
                     [{"time": "2026-11-22T01:00:00Z", "method": "GET", "path": "/"}]):
             with self.assertRaises(ValueError):
                 summarize_session(bad)
-
-    def test_cookie_login_without_body_token_and_query_object_and_post_req(self):
-        es = FakeES([
-            doc(10, "/signin", "login", method="POST", set_cookie={"memos_session": "hmac:bob"},
-                body={"user": {"id": 7}}),
-            doc(11, "/api/memo", "anchor", method="POST", cookie={"memos_session": "hmac:bob"},
-                body={"id": 9, "creatorId": 8, "visibility": "PRIVATE"}),
-        ])
-        es.hits[1]["_source"]["url"]["query"] = "memoId=9"
-        es.hits[1]["_source"]["ap_eye"]["request"]["body"] = {
-            "logged": "full", "content": {"creatorId": 8, "visibility": "PRIVATE"}
-        }
-        events = group_session(es, "anchor")
-        summary = summarize_session(events)
-        self.assertEqual(summary["actors"], {"A1": {"login_seq": 1, "ids": {"user.id": 7}}})
-        anchor = summary["events"][1]
-        self.assertEqual(anchor["object"], "9")
-        self.assertEqual(anchor["req"]["fields"], {"creatorId": 8, "visibility": "PRIVATE"})
 
     def test_flow_truncated_and_cli_main(self):
         events = []

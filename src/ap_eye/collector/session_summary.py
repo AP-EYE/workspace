@@ -1,7 +1,8 @@
 """세션 요약(#215): collector.session 이벤트를 32KB 이내 요약 포맷으로 정리·축약한다.
 
 2차 LLM이 "정찰 → 인증 → 객체 조회 → 응답"의 순서와 연결 관계를 읽을 수 있도록
-흐름(flow), 로그인 기반 행위자 식별자(actors), 객체 연결(from)을 남긴다.
+흐름(flow), 로그인 기반 행위자 식별자(actors), 같은 종류 객체 연결(from)을 남긴다.
+쿼리 원문·이메일·원시 식별자/소유자 값은 요약에 남기지 않고 세션 내부 가명(A1, C1, V1)으로 치환한다.
 """
 
 from __future__ import annotations
@@ -20,7 +21,6 @@ SCHEMA = "ap-eye.session-summary/1"
 MAX_BYTES = 32 * 1024
 MAX_FLOW_RUNS = 32
 MAX_PATH_LEN = 200
-MAX_QUERY_LEN = 200
 MAX_STR_LEN = 64
 MAX_FIELDS = 8
 MAX_LIST_IDS = 10
@@ -35,12 +35,27 @@ ID_SEGMENT = re.compile(
 AUTH_PATH = re.compile(
     r"(?i)(^|/)(login|logout|signin|sign-in|signup|register|auth|oauth2?|token|session)s?(/|$)"
 )
-CAMEL_ID = re.compile(r"[a-z0-9]Id$")
+CAMEL_ID = re.compile(r"([A-Za-z0-9]+)Id$")
 HMAC_RE = re.compile(r"hmac:[A-Za-z0-9_.:-]+")
+
+# 비교에 필요한 식별자·소유자·가시성/권한 상태 키만 남긴다(이메일 등 개인정보 제외)
 FIELD_KEYWORDS = (
-    "owner", "user", "creator", "author", "account", "email",
+    "owner", "user", "creator", "author", "account",
     "role", "admin", "visib", "public", "private", "shared",
 )
+FLAG_KEYWORDS = ("role", "admin", "visib", "public", "private", "shared")
+SAFE_FLAG_VALUES = frozenset({
+    "public", "private", "protected", "internal", "shared", "workspace", "team", "org",
+    "admin", "user", "member", "guest", "viewer", "analyst", "owner", "moderator", "staff",
+    "true", "false",
+})
+# 소유자·작성자 번호는 객체 ID와 뜻이 달라 from 객체 연결에서 제외한다
+OWNER_LINK_EXCLUDED = ("owner", "creator", "author")
+GENERIC_SEGMENTS = frozenset({
+    "api", "v1", "v2", "v3", "v4", "data", "item", "items", "result", "results",
+    "list", "record", "records", "object", "objects", "response", "payload",
+    "body", "content", "meta", "auth", "login", "signin", "sign-in", "me",
+})
 # ponytail: 키 이름 휴리스틱으로 비밀번호류 원문(***)만 필드 요약에서 뺀다
 SECRET_LEAF = re.compile(r"(password|passwd|pwd|secret)$")
 PHASE_DROP_RANK = {"recon": 0, "other": 1, "object": 2, "auth": 3}
@@ -79,6 +94,11 @@ def _is_target_key(key: str) -> bool:
             or any(word in lower for word in FIELD_KEYWORDS))
 
 
+def _is_flag_key(key: str) -> bool:
+    lower = key.lower()
+    return not _is_id_key(key) and any(word in lower for word in FLAG_KEYWORDS)
+
+
 def _is_scalar(value) -> bool:
     if value is None or isinstance(value, (dict, list)):
         return False
@@ -87,13 +107,68 @@ def _is_scalar(value) -> bool:
     return isinstance(value, (str, int, float, bool))
 
 
-def _sanitize_value(value, actor_aliases: dict[str, str], *, limit: int | None = MAX_STR_LEN):
-    if isinstance(value, str):
-        if value.startswith("hmac:"):
-            return actor_aliases.get(value, "hmac")
-        cleaned = HMAC_RE.sub(lambda m: actor_aliases.get(m.group(0), "hmac"), value)
-        return _truncate(cleaned, limit) if limit is not None else cleaned
-    return value
+def _singularize(name: str) -> str | None:
+    cleaned = re.sub(r"[^a-z0-9]+", "", name.lower())
+    if not cleaned or cleaned in GENERIC_SEGMENTS:
+        return None
+    if len(cleaned) > 3 and cleaned.endswith("ies"):
+        cleaned = cleaned[:-3] + "y"
+    elif len(cleaned) > 3 and cleaned.endswith(("ses", "xes", "ches", "shes")):
+        cleaned = cleaned[:-2]
+    elif len(cleaned) > 2 and cleaned.endswith("s") and not cleaned.endswith(("ss", "us", "is")):
+        cleaned = cleaned[:-1]
+    return None if cleaned in GENERIC_SEGMENTS else cleaned
+
+
+def _id_key_kind(key: str) -> str | None:
+    """키 이름에서 객체 종류를 뽑는다(예: user_id/userId -> 'user'). 소유자 키는 None."""
+    lower = key.lower()
+    if any(word in lower for word in OWNER_LINK_EXCLUDED):
+        return None
+    if lower.endswith("_id") and len(lower) > 3:
+        return _singularize(lower[:-3].split("_")[-1])
+    match = CAMEL_ID.search(key)
+    if match:
+        prefix = match.group(1)
+        # camelCase 끝 단어만 취한다(예: targetOrderId -> Order)
+        parts = re.findall(r"[A-Z]?[a-z0-9]+|[A-Z]+(?=[A-Z]|$)", prefix)
+        return _singularize(parts[-1]) if parts else None
+    return None
+
+
+def _is_owner_key(key: str) -> bool:
+    lower = key.lower()
+    return any(word in lower for word in OWNER_LINK_EXCLUDED)
+
+
+def _field_object_kind(dot_key: str, endpoint_kind: str | None) -> str | None:
+    """응답 필드가 가리키는 객체 종류를 정한다. 소유자/비-ID 필드는 None을 돌려 연결에서 뺀다."""
+    parts = dot_key.split(".")
+    leaf = parts[-1]
+    if _is_owner_key(leaf) or not (_is_id_key(leaf) or leaf.lower() == "uid"):
+        return None
+    explicit = _id_key_kind(leaf)
+    if explicit is not None:
+        return explicit
+    # bare 'id' / 'uid': 부모 키에서 종류를 찾고, 일반 래퍼(data 등)면 엔드포인트 종류를 쓴다
+    for parent in reversed(parts[:-1]):
+        if _is_owner_key(parent):
+            return None
+        kind = _singularize(parent)
+        if kind is not None:
+            return kind
+    return endpoint_kind
+
+
+def _list_object_kind(list_key: str, endpoint_kind: str | None) -> str | None:
+    if list_key:
+        for part in reversed(list_key.split(".")):
+            if _is_owner_key(part):
+                return None
+            kind = _singularize(part)
+            if kind is not None:
+                return kind
+    return endpoint_kind
 
 
 def _sanitize_text(text: str, actor_aliases: dict[str, str], limit: int) -> str:
@@ -101,23 +176,46 @@ def _sanitize_text(text: str, actor_aliases: dict[str, str], limit: int) -> str:
     return _truncate(cleaned, limit)
 
 
-def _extract_object_and_template(path: str, query: str) -> tuple[str | None, str]:
+def _extract_object_template_and_kind(path: str, query: str) -> tuple[str | None, str, str | None, str | None]:
+    """(raw_object_id, normalized_template_path, target_object_kind, endpoint_resource_kind)."""
     segments = path.split("/")
     obj_id = None
+    obj_idx = None
     tpl_segments = []
-    for seg in segments:
+    for idx, seg in enumerate(segments):
         if seg and ID_SEGMENT.fullmatch(seg):
             obj_id = seg
+            obj_idx = idx
             tpl_segments.append("{id}")
         else:
             tpl_segments.append(seg)
     template = "/".join(tpl_segments)
-    if obj_id is None and query:
+
+    # 엔드포인트 리소스 종류: 경로의 마지막 비-ID 리소스 조각
+    endpoint_kind = None
+    for seg in reversed(segments):
+        if seg and not ID_SEGMENT.fullmatch(seg):
+            kind = _singularize(seg)
+            if kind is not None:
+                endpoint_kind = kind
+                break
+
+    target_kind = None
+    if obj_id is not None and obj_idx is not None:
+        for seg in reversed(segments[:obj_idx]):
+            if seg and not ID_SEGMENT.fullmatch(seg):
+                kind = _singularize(seg)
+                if kind is not None:
+                    target_kind = kind
+                    break
+    elif query:
         for key, value in parse_qsl(query.lstrip("?"), keep_blank_values=False):
             if _is_id_key(key) and value and not value.startswith("hmac:") and value != "***":
                 obj_id = value
+                target_kind = _id_key_kind(key) or endpoint_kind
                 break
-    return obj_id, template
+
+    return obj_id, template, target_kind, endpoint_kind
 
 
 def _issued_actor(node, actor_aliases: dict[str, str]) -> str | None:
@@ -149,8 +247,8 @@ def _has_issued_token(node) -> bool:
     return isinstance(node, list) and any(_has_issued_token(item) for item in node)
 
 
-def _extract_fields(content, actor_aliases: dict[str, str]) -> dict[str, object]:
-    """dict를 깊이 3까지 돌며 식별자·권한 관련 스칼라를 모두 뽑는다(아직 8개/64자로 자르지 않음)."""
+def _extract_fields(content) -> dict[str, object]:
+    """dict를 깊이 3까지 돌며 비교에 필요한 스칼라 원시값을 모두 뽑는다(아직 가명화·자르기 전)."""
     if not isinstance(content, dict):
         return {}
     found: dict[str, object] = {}
@@ -162,7 +260,7 @@ def _extract_fields(content, actor_aliases: dict[str, str]) -> dict[str, object]
             dot = f"{prefix}.{key}" if prefix else key
             if _is_scalar(value):
                 if _is_target_key(key) and value != "***":
-                    found[dot] = _sanitize_value(value, actor_aliases, limit=None)
+                    found[dot] = value
             elif isinstance(value, dict) and depth < MAX_FIELD_DEPTH:
                 walk(value, dot, depth + 1)
 
@@ -170,29 +268,23 @@ def _extract_fields(content, actor_aliases: dict[str, str]) -> dict[str, object]
     return found
 
 
-def _clip_fields(fields: dict[str, object], actor_aliases: dict[str, str]) -> dict[str, object]:
-    clipped = {}
-    for key, value in list(fields.items())[:MAX_FIELDS]:
-        clipped[key] = _sanitize_value(value, actor_aliases, limit=MAX_STR_LEN)
-    return clipped
-
-
-def _item_id(item: dict, actor_aliases: dict[str, str]):
-    """목록 항목(dict)에서 'id'(없으면 첫 식별자 키) 값을 뽑는다."""
+def _item_id(item: dict):
+    """목록 항목(dict)에서 'id'(없으면 소유자가 아닌 첫 식별자 키) 원시값을 뽑는다."""
     for key in item:
         if isinstance(key, str) and key == "id" and _is_scalar(item[key]) and not isinstance(item[key], bool):
-            return _sanitize_value(item[key], actor_aliases, limit=None)
+            return item[key]
     for key in item:
         if isinstance(key, str) and key.lower() == "id" and _is_scalar(item[key]) and not isinstance(item[key], bool):
-            return _sanitize_value(item[key], actor_aliases, limit=None)
+            return item[key]
     for key, value in item.items():
-        if isinstance(key, str) and _is_id_key(key) and _is_scalar(value) and not isinstance(value, bool):
-            return _sanitize_value(value, actor_aliases, limit=None)
+        if (isinstance(key, str) and _is_id_key(key) and not _is_owner_key(key)
+                and _is_scalar(value) and not isinstance(value, bool)):
+            return value
     return None
 
 
-def _extract_list(content, actor_aliases: dict[str, str]) -> tuple[dict | None, list]:
-    """content 또는 깊이 2 안의 첫 dict 리스트에서 (요약 list 정보, 전체 ids)를 뽑는다."""
+def _extract_list(content) -> tuple[str | None, int, list]:
+    """content 또는 깊이 2 안의 첫 dict 리스트에서 (key, count, 전체 raw ids)를 뽑는다."""
     target_key = None
     target_list = None
 
@@ -200,7 +292,6 @@ def _extract_list(content, actor_aliases: dict[str, str]) -> tuple[dict | None, 
         target_key = ""
         target_list = content
     elif isinstance(content, dict):
-        # 깊이 순서(1 → 2)로 dict의 list를 찾는다
         queue: list[tuple[dict, str, int]] = [(content, "", 1)]
         while queue and target_list is None:
             node, prefix, depth = queue.pop(0)
@@ -216,16 +307,43 @@ def _extract_list(content, actor_aliases: dict[str, str]) -> tuple[dict | None, 
                     queue.append((value, dot, depth + 1))
 
     if target_list is None:
-        return None, []
+        return None, 0, []
 
     all_ids = []
     for elem in target_list:
         if isinstance(elem, dict):
-            val = _item_id(elem, actor_aliases)
+            val = _item_id(elem)
             if val is not None:
                 all_ids.append(val)
-    clipped_ids = [_sanitize_value(v, actor_aliases, limit=MAX_STR_LEN) for v in all_ids[:MAX_LIST_IDS]]
-    return {"key": target_key, "count": len(target_list), "ids": clipped_ids}, all_ids
+    return target_key, len(target_list), all_ids
+
+
+class _ValuePseudonyms:
+    """세션 안에서 같은 비교 값(객체 ID·소유자·사용자)에 같은 가명(V1, V2, …)을 붙인다."""
+
+    def __init__(self, actor_aliases: dict[str, str]) -> None:
+        self._actor_aliases = actor_aliases
+        self._values: dict[str, str] = {}
+
+    def alias(self, value) -> str:
+        text = str(value)
+        if text.startswith("hmac:"):
+            return self._actor_aliases.get(text, "hmac")
+        if text not in self._values:
+            self._values[text] = f"V{len(self._values) + 1}"
+        return self._values[text]
+
+    def field_value(self, dot_key: str, value):
+        leaf = dot_key.rsplit(".", 1)[-1]
+        if isinstance(value, bool):
+            return value
+        if isinstance(value, str) and value.startswith("hmac:"):
+            return self._actor_aliases.get(value, "hmac")
+        if _is_flag_key(leaf) and isinstance(value, str):
+            norm = value.strip().lower()
+            if norm in SAFE_FLAG_VALUES:
+                return norm
+        return self.alias(value)
 
 
 def _validate_events(events: list[dict]) -> list[datetime.datetime]:
@@ -248,14 +366,19 @@ def _validate_events(events: list[dict]) -> list[datetime.datetime]:
     return times
 
 
-def _find_from(index: int, obj_id: str, raw_resp_records: list[tuple[dict, str | None, list]]) -> dict | None:
-    """앞선 이벤트를 가까운 순서로 거슬러 보며 obj_id와 일치하는 응답 필드/목록을 찾는다."""
+def _find_from(index: int, obj_id: str, target_kind: str | None,
+               raw_resp_records: list[tuple[dict, str | None, list, str | None]]) -> dict | None:
+    """앞선 응답에서 같은 종류(target_kind)의 객체 ID가 확인될 때만 가장 가까운 이벤트를 연결한다."""
+    if not target_kind:
+        return None
     for prev_idx in range(index - 1, -1, -1):
-        fields, list_key, list_ids = raw_resp_records[prev_idx]
+        fields, list_key, list_ids, prev_endpoint_kind = raw_resp_records[prev_idx]
         for key, value in fields.items():
-            if not isinstance(value, bool) and str(value) == obj_id:
+            if isinstance(value, bool) or str(value) != obj_id:
+                continue
+            if _field_object_kind(key, prev_endpoint_kind) == target_kind:
                 return {"seq": prev_idx + 1, "field": key}
-        if list_key is not None:
+        if list_key is not None and _list_object_kind(list_key, prev_endpoint_kind) == target_kind:
             for value in list_ids:
                 if not isinstance(value, bool) and str(value) == obj_id:
                     return {"seq": prev_idx + 1, "field": f"{list_key}[]" if list_key else "[]"}
@@ -346,11 +469,12 @@ def summarize_session(events: list[dict], *, max_bytes: int = MAX_BYTES) -> dict
         if (cip or cua) and (cip, cua) not in client_aliases:
             client_aliases[(cip, cua)] = f"C{len(client_aliases) + 1}"
 
+    pseudonyms = _ValuePseudonyms(actor_aliases)
     start_dt = times[0]
     start_str = events[0]["time"]
     anchor_seqs: list[int] = []
 
-    raw_resp_records: list[tuple[dict, str | None, list]] = []
+    raw_resp_records: list[tuple[dict, str | None, list, str | None]] = []
     meta: list[dict] = []
     full_items: list[dict] = []
 
@@ -374,11 +498,9 @@ def summarize_session(events: list[dict], *, max_bytes: int = MAX_BYTES) -> dict
         cua = event.get("user_agent") or ""
         client_alias = client_aliases.get((cip, cua)) if (cip or cua) else None
 
-        obj_id, template = _extract_object_and_template(raw_path, raw_query)
-        safe_path = _sanitize_text(raw_path, actor_aliases, MAX_PATH_LEN)
-        safe_query = _sanitize_text(raw_query, actor_aliases, MAX_QUERY_LEN) if raw_query else ""
+        obj_id, template, target_kind, endpoint_kind = _extract_object_template_and_kind(raw_path, raw_query)
         safe_template = _sanitize_text(template, actor_aliases, MAX_PATH_LEN)
-        safe_obj = _sanitize_value(obj_id, actor_aliases, limit=MAX_STR_LEN) if obj_id is not None else None
+        safe_obj = pseudonyms.alias(obj_id) if obj_id is not None else None
 
         resp_part = event.get("response") if isinstance(event.get("response"), dict) else {}
         resp_content = resp_part.get("content")
@@ -394,22 +516,29 @@ def summarize_session(events: list[dict], *, max_bytes: int = MAX_BYTES) -> dict
         else:
             phase = "other"
 
-        raw_resp_fields = _extract_fields(resp_content, actor_aliases)
-        list_summary, all_list_ids = _extract_list(resp_content, actor_aliases)
-        raw_resp_records.append((raw_resp_fields, list_summary["key"] if list_summary else None, all_list_ids))
+        raw_resp_fields = _extract_fields(resp_content)
+        list_key, list_count, all_list_ids = _extract_list(resp_content)
+        raw_resp_records.append((raw_resp_fields, list_key, all_list_ids, endpoint_kind))
 
-        from_link = _find_from(idx, obj_id, raw_resp_records) if obj_id is not None else None
+        from_link = _find_from(idx, obj_id, target_kind, raw_resp_records) if obj_id is not None else None
 
         resp_dict: dict = {}
         if resp_part.get("bytes") is not None:
             resp_dict["bytes"] = resp_part["bytes"]
         if resp_part.get("logged"):
             resp_dict["logged"] = resp_part["logged"]
-        clipped_resp_fields = _clip_fields(raw_resp_fields, actor_aliases)
+        clipped_resp_fields = {
+            key: pseudonyms.field_value(key, val)
+            for key, val in list(raw_resp_fields.items())[:MAX_FIELDS]
+        }
         if clipped_resp_fields:
             resp_dict["fields"] = clipped_resp_fields
-        if list_summary is not None:
-            resp_dict["list"] = list_summary
+        if list_key is not None:
+            resp_dict["list"] = {
+                "key": list_key,
+                "count": list_count,
+                "ids": [pseudonyms.alias(v) for v in all_list_ids[:MAX_LIST_IDS]],
+            }
         if issues:
             resp_dict["issues"] = issues
 
@@ -418,7 +547,11 @@ def summarize_session(events: list[dict], *, max_bytes: int = MAX_BYTES) -> dict
             req_part = event.get("request") if isinstance(event.get("request"), dict) else {}
             req_content = req_part.get("content")
             if isinstance(req_content, dict):
-                clipped_req_fields = _clip_fields(_extract_fields(req_content, actor_aliases), actor_aliases)
+                raw_req_fields = _extract_fields(req_content)
+                clipped_req_fields = {
+                    key: pseudonyms.field_value(key, val)
+                    for key, val in list(raw_req_fields.items())[:MAX_FIELDS]
+                }
                 if clipped_req_fields:
                     req_dict = {"fields": clipped_req_fields}
 
@@ -432,9 +565,8 @@ def summarize_session(events: list[dict], *, max_bytes: int = MAX_BYTES) -> dict
         if client_alias:
             item["client"] = client_alias
         item["method"] = method
-        item["path"] = safe_path
-        if safe_query:
-            item["query"] = safe_query
+        # 경로는 원시 객체 ID가 남지 않도록 정규화 템플릿을 쓰고, 쿼리 원문은 요약에 넣지 않는다
+        item["path"] = safe_template
         if safe_obj is not None:
             item["object"] = safe_obj
         if from_link is not None:
@@ -551,7 +683,6 @@ def summarize_session(events: list[dict], *, max_bytes: int = MAX_BYTES) -> dict
         cur_bytes = _byte_size(summary)
         excess = cur_bytes - max_bytes
         if excess > 0:
-            # 이벤트별 크기를 어림해 먼저 한꺼번에 줄인다(여유분 512B를 남겨 과잉 생략을 피한다)
             target_cut = max(0, excess - 512)
             est_cut = 0
             batch_pos = 0
