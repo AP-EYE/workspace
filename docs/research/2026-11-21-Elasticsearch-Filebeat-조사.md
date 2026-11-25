@@ -1,6 +1,6 @@
 # Elasticsearch·Filebeat 조사: 공통 로그 포맷을 어떻게 만들까
 
-- 작성: 2026-11-21. 근거: 11/20 교수 피드백 3·4 ([피드백](../../review/2026-11-20-피드백.md))
+- 작성: 2026-11-21. 근거: 11/20 교수 피드백 3·4 ([피드백](../../review/2026-11-20-최한림.md))
 - 읽는 사람: ES와 Filebeat를 처음 보는 팀원. 용어부터 설명한다.
 - 상태: 문서 조사만 했다. 직접 띄워서 확인하지 않은 항목은 "확인 필요"로 표시했다.
 
@@ -49,7 +49,7 @@
 
 ## 3. Filebeat 설정 모양
 
-공식 문서 기준 예시다. 경로와 호스트는 아직 정하지 않았다(확인 필요).
+아래는 공식 문서 기준 예시다. 실제 설정은 JSON 필드를 `target: "gw"` 아래에 두고, Docker Compose의 `ES_HOST` 기본값인 `http://host.docker.internal:9200`을 사용한다. [filebeat.yml](../../src/ap_eye/gateway/filebeat/filebeat.yml) · [docker-compose.yml](../../src/docker-compose.yml)
 
 ```yaml
 filebeat.inputs:
@@ -89,7 +89,7 @@ output.elasticsearch:
 
 | 게이트웨이 필드 | ES 필드 | 근거·메모 |
 |---|---|---|
-| `time` | `@timestamp` | 확인 필요: rename 대신 `timestamp` 프로세서가 필요할 수 있음 |
+| `time` | `@timestamp` | `timestamp` 프로세서가 `gw.time`을 읽어 `@timestamp`에 넣고, `drop_fields`가 `gw`와 함께 `gw.time`을 제거한다. |
 | `request_id` | `http.request.id` | ECS가 "X-Request-ID 같은 헤더의 요청 ID"로 정의. 11/20 회의 때 `event.id`로 적었던 것을 이걸로 바꾼다 |
 | `method` | `http.request.method` | ECS |
 | `host` | `url.domain` | ECS |
