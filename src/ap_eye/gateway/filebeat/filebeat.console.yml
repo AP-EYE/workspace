@@ -1,0 +1,13 @@
+# 시험용(#210): 게이트웨이 access.log를 읽어 ES로 보내지 않고 화면에 찍는다
+filebeat.inputs:
+  - type: filestream
+    id: ap-eye-gateway
+    paths:
+      - /var/log/ap_eye/access.log
+    parsers:
+      - ndjson:
+          target: ""
+          add_error_key: true
+
+output.console:
+  pretty: true
