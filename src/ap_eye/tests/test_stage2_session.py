@@ -22,6 +22,7 @@ from ap_eye.model.stage2 import (
 from ap_eye.model.stage2_generation import REASONS
 from ap_eye.model.stage2_session import main
 from ap_eye.screening.stage2 import handoff_stage2
+from ap_eye.tests.test_collector_session import JOHN
 from ap_eye.tests.test_session_summary import BudgetAndCompactionTests, VulnShopSummaryTests
 from ap_eye.tests.test_stage2_connector import Backend, CONFIG, FIRST
 
@@ -36,16 +37,16 @@ def _session_hold_response() -> str:
             "access": {"state": "returned", "refs": ["ev:session:access"]},
         },
         "evidence": [
-            {"ref": "ev:session:identity", "reason": "로그인(seq 3)에서 A1(user.id=2)로 확인됨"},
-            {"ref": "ev:session:object", "reason": "정찰(seq 1) 목록에서 얻은 객체 3을 anchor(seq 5)에서 조회함"},
-            {"ref": "ev:session:access", "reason": "anchor(seq 5)가 200으로 owner=jane 객체를 반환함"},
+            {"ref": "ev:session:identity", "reason": "로그인(seq 3)에서 A1(user.id=V3)로 확인됨"},
+            {"ref": "ev:session:object", "reason": "정찰(seq 1) 목록에서 얻은 객체 V2를 anchor(seq 5)에서 조회함"},
+            {"ref": "ev:session:access", "reason": "anchor(seq 5)가 200으로 owner=V5 객체를 반환함"},
         ],
         "decision": "보류",
         "reason": REASONS["hold"],
         "confidence": -1,
         "context": {
             "refs": [],
-            "limitations": ["정찰(seq 1)→로그인(seq 3)→객체 3 조회(seq 5) 흐름과 타인 소유(owner=jane)는 확인되나 공개·공유 허용 여부를 판단할 독립 정책 근거가 없다."],
+            "limitations": ["정찰(seq 1)→로그인(seq 3)→객체 V2 조회(seq 5) 흐름과 다른 소유자(owner=V5)는 확인되나 공개·공유 허용 여부를 판단할 독립 정책 근거가 없다."],
             "suggested_checks": ["GET /api/users/{id} 정책이 소유자 전용인지 확인"],
         },
     }
@@ -119,6 +120,66 @@ class Stage2SessionTests(unittest.TestCase):
         mismatch["session"] = self.summary  # /1에 session을 몰래 끼워 넣은 경우
         run2 = analyze_stage2(mismatch, config=CONFIG, backend=backend)
         self.assertEqual((run2["model_calls"], run2["result"]["error_code"]), (0, "invalid_input"))
+
+    def test_no_login_and_no_body_omits_identity_and_access_refs(self):
+        """PR #248 리뷰: 로그인 기록 없고 응답 본문도 미수집이면 identity·access 근거를 주지 않는다."""
+        events = [{
+            "time": "2026-11-22T01:15:00Z", "method": "GET", "path": "/api/users/3",
+            "status": 200, "actor": JOHN, "basis": "token", "anchor": True,
+            "response": {"logged": "skipped", "bytes": 120},
+        }]
+        prepared = prepare_session_input(FIRST, events=events)
+        cat = catalog(prepared)
+        self.assertIn("ev:session:flow", cat)
+        self.assertIn("ev:session:object", cat)
+        self.assertNotIn("ev:session:identity", cat)
+        self.assertNotIn("ev:session:access", cat)
+
+        # 모델이 없는 identity/access 근거를 인용해 확정하려 하면 검증에서 거절된다
+        bad = analyze_stage2(prepared, config=CONFIG, backend=Backend(text=_session_hold_response()))
+        self.assertEqual((bad["result"]["status"], bad["result"]["error_code"]), ("error", "unknown_stage2_reference"))
+
+        # identity·access를 unknown으로 둔 보류 응답만 통과한다
+        ok_body = {
+            "schema_version": "ap-eye.stage2-analysis/4",
+            "basis": {
+                "identity": {"state": "unknown", "refs": []},
+                "object": {"state": "confirmed", "refs": ["ev:session:object"]},
+                "authorization": {"state": "unknown", "refs": []},
+                "access": {"state": "unknown", "refs": []},
+            },
+            "evidence": [{"ref": "ev:session:object", "reason": "anchor(seq 1)가 객체 V1을 조회함"}],
+            "decision": "보류",
+            "reason": REASONS["hold"],
+            "confidence": -1,
+            "context": {
+                "refs": [],
+                "limitations": ["로그인 기록이 없어 요청자 신원이 미확인이고, 응답 본문이 수집되지 않아 반환 여부도 미확인이다."],
+                "suggested_checks": ["로그인 이벤트와 응답 본문 수집 여부 확인"],
+            },
+        }
+        good = analyze_stage2(prepared, config=CONFIG, backend=Backend(text=json.dumps(ok_body, ensure_ascii=False)))
+        self.assertEqual(good["result"]["status"], "ok")
+        self.assertEqual(good["result"]["analysis"]["basis"]["identity"]["state"], "unknown")
+        self.assertEqual(good["result"]["analysis"]["basis"]["access"]["state"], "unknown")
+
+    def test_blocked_403_provides_access_and_role_only_login_omits_identity(self):
+        events = [
+            {
+                "time": "2026-11-22T01:10:00Z", "method": "POST", "path": "/api/auth/login",
+                "status": 200, "basis": "login",
+                "response": {"logged": "full", "content": {"token": JOHN, "role": "user"}},
+            },
+            {
+                "time": "2026-11-22T01:11:00Z", "method": "GET", "path": "/api/users/3",
+                "status": 403, "actor": JOHN, "basis": "token", "anchor": True,
+                "response": {"logged": "skipped", "bytes": 90},
+            },
+        ]
+        prepared = prepare_session_input(FIRST, events=events)
+        cat = catalog(prepared)
+        self.assertNotIn("ev:session:identity", cat)  # role만 있고 사용자 식별자가 없다
+        self.assertEqual(cat["ev:session:access"], "access")  # 403 차단 근거
 
     def test_cli_dry_run_and_handoff(self):
         with tempfile.TemporaryDirectory() as tmp:

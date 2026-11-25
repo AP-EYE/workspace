@@ -68,8 +68,16 @@ def first_stage_state(first: object) -> str:
     return 'suspect' if alert is True else 'normal' if alert is False else 'insufficient'
 
 
+_SESSION_FLAG_LEAVES = frozenset({'role', 'admin', 'visibility', 'public', 'private', 'shared'})
+
+
 def session_refs(session: dict | None) -> dict[str, str]:
-    """세션 요약에서 계약 근거 카탈로그를 고정 순서로 만든다. authorization은 만들지 않는다."""
+    """세션 요약에서 계약 근거 카탈로그를 고정 순서로 만든다. authorization은 만들지 않는다.
+
+    - identity: anchor.actor에 로그인 기록(login_seq)과 식별자(ids)가 확인된 경우에만 제공.
+    - object: anchor.object가 있을 때 제공.
+    - access: 응답 본문이 수집돼 객체 내용(fields/list)이 확인됐거나 401/403 차단일 때만 제공.
+    """
     if not isinstance(session, dict):
         return {}
     events = session.get('events')
@@ -78,11 +86,22 @@ def session_refs(session: dict | None) -> dict[str, str]:
     refs = {'ev:session:flow': 'observation'}
     anchor = next((item for item in events if isinstance(item, dict) and item.get('anchor')), None)
     if anchor:
-        if anchor.get('actor'):
+        actor = anchor.get('actor')
+        actors = session.get('actors') if isinstance(session.get('actors'), dict) else {}
+        actor_info = actors.get(actor) if isinstance(actor, str) and actor else None
+        if (isinstance(actor_info, dict)
+                and isinstance(actor_info.get('login_seq'), int)
+                and not isinstance(actor_info.get('login_seq'), bool)
+                and isinstance(actor_info.get('ids'), dict)
+                and any(k.rsplit('.', 1)[-1].lower() not in _SESSION_FLAG_LEAVES for k in actor_info['ids'])):
             refs['ev:session:identity'] = 'identity'
         if anchor.get('object'):
             refs['ev:session:object'] = 'object'
-        refs['ev:session:access'] = 'access'
+        resp = anchor.get('resp') if isinstance(anchor.get('resp'), dict) else {}
+        has_body_evidence = resp.get('logged') == 'full' and bool(resp.get('fields') or resp.get('list'))
+        is_blocked_status = anchor.get('status') in (401, 403) and not (resp.get('fields') or resp.get('list'))
+        if has_body_evidence or is_blocked_status:
+            refs['ev:session:access'] = 'access'
     return refs
 
 
@@ -187,10 +206,11 @@ confidence는 0~1 숫자, 미확인은 -1. context.refs는 []이다.
 - events는 시간순(seq 오름차순)이며 생략된 seq 구간은 omitted에 건수·단계·패턴으로 요약돼 있다.
 - phase는 recon(인증 전 정찰), auth(로그인·인증), object(객체 조회), other(기타)다.
 - 반드시 "정찰 → 인증 → 객체 조회 → 응답" 순서와 요청·응답 연결 관계를 따라 읽는다.
-- actors.login_seq·ids는 로그인 응답으로 확인된 자기 식별자이고, events[].from은 요청한 object 번호가 앞서 나온 응답(seq·field)과의 연결이다.
-- anchor의 object가 자기 식별자인지, 정찰이나 타인 응답에서 얻은 번호인지, anchor 응답(status·resp.fields 예: owner)이 누구 객체를 반환했는지를 순서대로 확인한다.
-- 세션 근거 참조: ev:session:flow는 전체 흐름·생략 구간(observation), ev:session:identity는 로그인·actor 주체(identity), ev:session:object는 anchor.object와 from 연결(object), ev:session:access는 anchor 응답 상태·반환 여부(access)를 가리킨다.
-- 세션 흐름이 있을 때 evidence[].reason에는 seq를 들어 흐름을 적는다(예: "정찰(seq 1-2) → 로그인(seq 3, A1 id=2) → 객체 3 조회(seq 5) → 200 owner=jane").
+- actors.login_seq·ids는 로그인 응답으로 확인된 자기 가명 식별자이고, events[].from은 요청한 object가 앞서 나온 같은 종류 객체 응답(seq·field)과의 연결이다.
+- anchor의 object가 자기 식별자와 같은 가명인지, 정찰이나 앞선 응답에서 얻은 객체인지, anchor 응답(status·resp.fields 예: owner 가명)이 누구 객체를 반환했는지를 순서대로 확인한다.
+- 세션 근거 참조: ev:session:flow는 전체 흐름·생략 구간(observation), ev:session:identity는 로그인 응답으로 식별자가 확인된 요청 주체(identity), ev:session:object는 anchor.object와 from 연결(object), ev:session:access는 수집된 응답 본문(logged=="full" 및 fields/list) 또는 401/403 차단 근거(access)를 가리킨다.
+- 로그인 기록 없이 actor 별칭만 있으면 identity는 unknown, 응답 본문이 수집되지 않은 HTTP 200만 있으면 access는 unknown으로 둔다.
+- 세션 흐름이 있을 때 evidence[].reason에는 seq를 들어 흐름을 적는다(예: "정찰(seq 1) → 로그인(seq 3, A1 user.id=V3) → 객체 V2 조회(seq 5) → 200 owner=V5").
 - 세션 흐름만으로 authorization을 추정하지 않는다. 타인 객체가 반환됐더라도 공개·공유 여부를 알려주는 독립 정책·소유자 권한 근거가 없으면 authorization은 unknown으로 두고, context.limitations에 관측된 흐름과 부족한 권한 근거를 구체적으로 적는다.
 - input.session이 없으면 기존 근거만 사용한다.
 추가 키, 마크다운, 생각 과정 없이 Schema에 맞는 JSON 객체 하나만 출력하라. /no_think'''
