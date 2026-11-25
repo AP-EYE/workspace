@@ -669,9 +669,10 @@ const opsScreeningNames = {anomaly_score: '1차 선별 점수', request_count: '
   response_bytes_mean: '응답 크기 평균', response_bytes_max: '응답 크기 최대', response_bytes_sum: '응답 크기 합',
   request_bytes_mean: '요청 크기 평균', duration_ms_mean: '응답 시간 평균', response_object_sum: '응답 객체 수 합',
   ip_distinct_count: '사용한 IP 수', ua_distinct_count: '사용한 UA 수', ua_automation_ratio: '자동화 UA 비율',
-  ip_reputation: 'IP 평판'};
+  ip_reputation: 'IP 평판', owner_other_ratio: '남의 소유 객체 비율', sequential_owner_count: '연속 조회 객체의 소유자 수'};
 function opsScreeningSignalName(id) {
   if (id === 'first_stage_selection') return '1차 선별 점수';
+  if (id === 'owner_is_other') return '응답 소유자가 요청자가 아님';  // #233 소유자 규칙
   const feature = id.startsWith('reference_deviation_') ? id.slice('reference_deviation_'.length) : null;
   return feature ? `평소 범위 벗어남: ${opsScreeningNames[feature] || feature}` : null;
 }

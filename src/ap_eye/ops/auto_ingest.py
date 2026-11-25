@@ -19,7 +19,7 @@ from ap_eye.analyzers.security_features import summarize_security
 from ap_eye.inventory.store import connect
 from ap_eye.inventory.store import list_apis
 from ap_eye.inventory.traffic import record_traffic, spec_templates
-from .operations import (chart_events, inventory_signature, normalize_events, put,
+from .operations import (chart_events, inventory_signature, normalize_events, ownership_config, put,
                          rule_snapshot)
 from .live_analysis import evaluate_import
 
@@ -184,7 +184,11 @@ def ingest_once(dsn: str, path: Path, source_id: str, *, test_source: str | None
             safe_events = [event if any(method == event['method'] and pattern.fullmatch(event['path'])
                                         for pattern, _, method in templates)
                            else {**event, 'path': '/unmapped'} for event in events]
-            normalized, anonymous = normalize_events(conn, safe_events)
+            # #233: logins seen in earlier reads link later reads; original paths only match owner rules.
+            # Not `identity`: that name is the log file's device:inode below.
+            owner_logins = dict(previous.get('owner_logins') or {})
+            normalized, anonymous = normalize_events(conn, safe_events, ownership=ownership_config(),
+                                                     identity=owner_logins, rule_paths=[event['path'] for event in events])
             for event in normalized:
                 if event['record_id'] is not None:
                     event['record_id'] = hashlib.sha256(
@@ -228,6 +232,7 @@ def ingest_once(dsn: str, path: Path, source_id: str, *, test_source: str | None
                      'file_id': identity, 'offset': offset + complete,
                      'tail_digest': tail_digest,
                      'events': retained, 'chart_events': retained_chart, 'security': security,
+                     'owner_logins': owner_logins,  # #233 token fingerprint -> user fingerprint, pseudonyms only
                      'min_valid_start': cutoff,
                      'last_seen': payload['last_seen'], 'state': 'running',
                      'checked_at': datetime.now(timezone.utc).isoformat(),

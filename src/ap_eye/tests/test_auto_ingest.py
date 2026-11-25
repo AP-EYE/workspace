@@ -77,6 +77,40 @@ class AutomaticIngestTests(unittest.TestCase):
             self.assertEqual((event['ip_kind'], event['ua_kind']), ('private', 'tool'))
             self.assertEqual((len(event['ip']), len(event['ua'])), (24, 24))
 
+    def test_owner_link_survives_between_reads(self):
+        """#233: the login is in one read, someone else's object in the next. Stored rows carry only
+        fingerprinted owners, and the token -> user link is kept in the cursor between reads."""
+        from ap_eye.ops.auto_ingest import ingest_once
+        config = {"owners": {"GET /api/users/{id}": {"owner": "/user/id"}},
+                  "logins": {"POST /api/auth/login": {"token": "/token", "user": "/user/id"}}}
+
+        def gateway(at, method, path, body, token=None):
+            headers = {'authorization': token} if token else {}
+            return (json.dumps({'time': at, 'method': method, 'path': path, 'status': 200,
+                                'request': {'headers': headers},
+                                'response': {'headers': {'content-type': 'application/json'},
+                                             'body': {'bytes': 60, 'logged': 'full', 'content': body}}}) + '\n').encode()
+        with tempfile.TemporaryDirectory() as directory:
+            path, settings = Path(directory) / 'access.log', Path(directory) / 'ownership.json'
+            settings.write_text(json.dumps(config), encoding='utf-8')
+            path.write_bytes(gateway('2026-11-03T01:00:00Z', 'POST', '/api/auth/login',
+                                     {'token': 'hmac:alice-token', 'user': {'id': 5}}))
+            with patch.dict('os.environ', {'AP_EYE_OWNERSHIP': str(settings)}):
+                ingest_once(DSN, path, 'trusted-gateway', test_source='auto-test')
+                with path.open('ab') as output:
+                    output.write(gateway('2026-11-03T01:00:10Z', 'GET', '/api/users/6',
+                                         {'user': {'id': 6, 'email': 'bob@x.test'}}, 'hmac:alice-token'))
+                ingest_once(DSN, path, 'trusted-gateway', test_source='auto-test')
+            with connect(DSN) as conn:
+                payload = conn.execute("SELECT payload FROM ops_records WHERE kind='traffic' ORDER BY at DESC LIMIT 1").fetchone()['payload']
+                cursor = conn.execute("SELECT payload FROM ops_records WHERE kind='ingest_cursor' ORDER BY at DESC LIMIT 1").fetchone()['payload']
+            (event,) = payload['events']
+            self.assertEqual((event['owner_status'], event['owner_is_other'], len(event['owners'][0])), ('ok', 1, 24))
+            self.assertEqual(len(cursor['owner_logins']), 1)
+            self.assertIn(':', cursor['file_id'])  # the file identity is untouched
+            for raw in ('alice-token', 'bob@x.test'):
+                self.assertNotIn(raw, str(payload) + str(cursor))
+
     def test_unknown_origin_kind_does_not_stop_ingest(self):
         """#190 리뷰: origin.js에 종류를 더하고 수집기 목록을 못 고쳐도 자동 수집은 계속된다."""
         from ap_eye.ops.auto_ingest import ingest_once
