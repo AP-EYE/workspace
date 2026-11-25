@@ -50,6 +50,13 @@ class Issue214EsHandoffTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "masked actor fingerprint"):
                     handoff.export_es_bulk(Path(directory), [self.row], "http://localhost:9200", "private")
 
+    def test_source_es_password_cannot_be_sent_to_remote_host(self):
+        self.assertEqual(handoff.local_es_url("http://127.0.0.1:19200/"), "http://127.0.0.1:19200")
+        for url in ("https://127.0.0.1:19200", "http://example.com:9200",
+                    "http://127.0.0.1:19200/other"):
+            with self.subTest(url=url), self.assertRaisesRegex(ValueError, "local loopback"):
+                handoff.local_es_url(url)
+
 
 if __name__ == "__main__":
     unittest.main()

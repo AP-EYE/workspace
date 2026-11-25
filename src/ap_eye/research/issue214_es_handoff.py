@@ -36,6 +36,15 @@ def nested(value, *keys):
     return value
 
 
+def local_es_url(value):
+    parsed = urlsplit(value)
+    if (parsed.scheme != "http" or parsed.hostname not in {"127.0.0.1", "localhost", "::1"}
+            or parsed.port is None or parsed.username or parsed.password
+            or parsed.path not in {"", "/"} or parsed.query or parsed.fragment):
+        raise ValueError("Source Elasticsearch URL must be local loopback HTTP")
+    return value.rstrip("/")
+
+
 def es_source(es_url, password, request_id):
     query = {"size": 2, "track_total_hits": True,
              "query": {"term": {"ap_eye.request.headers.x-request-id": request_id}},
@@ -47,7 +56,7 @@ def es_source(es_url, password, request_id):
                          "ap_eye.request.headers.authorization"]}
     credential = base64.b64encode(("elastic:" + password).encode()).decode("ascii")
     request = urllib.request.Request(
-        es_url.rstrip("/") + "/filebeat-*/_search", data=json.dumps(query).encode(),
+        local_es_url(es_url) + "/filebeat-*/_search", data=json.dumps(query).encode(),
         headers={"Authorization": "Basic " + credential,
                  "Content-Type": "application/json"}, method="POST")
     with urllib.request.urlopen(request, timeout=20) as response:
