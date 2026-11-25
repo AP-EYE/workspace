@@ -183,11 +183,15 @@ def retained_input_start(first_time: str, events: list[dict], previous: dict | N
         # Keep a known loss boundary when an unchanged partial tail is read again.
         if previous.get('min_valid_start'):
             cutoff = max(cutoff, _utc(previous['min_valid_start']))
-        # Compare on the rule contract keys only, so events stored before #234 (without the
-        # request origin) still match the same requests read again after an upgrade.
-        retained = Counter(_digest(_core(event)) for event in events)
+        # Events stored before #234 carry only the rule contract keys: compare on those, so the same
+        # requests read again with their origin still match after an upgrade. Events stored with the
+        # origin are compared whole, so a different request that shares the five contract keys and
+        # differs only in IP/UA cannot stand in for a lost one.
+        legacy = all(set(event) <= set(EVENT_KEYS) for event in previous['events'])
+        view = _core if legacy else (lambda event: event)
+        retained = Counter(_digest(view(event)) for event in events)
         for event in previous['events']:
-            key = _digest(_core(event))
+            key = _digest(view(event))
             if retained[key]:
                 retained[key] -= 1
             else:

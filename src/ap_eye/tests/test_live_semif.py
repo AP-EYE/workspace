@@ -141,6 +141,19 @@ class RetainedInputTests(unittest.TestCase):
         self.assertEqual(retained_input_start(first, new, {'events': old}),
                          retained_input_start(first, old, {'events': old}))
 
+    def test_request_differing_only_in_origin_does_not_hide_a_lost_one(self):
+        """PR #236 review: stored with the origin, a lost request is not replaced by another request
+        that has the same five contract keys but a different IP/UA."""
+        from ap_eye.ops.live_analysis import retained_input_start
+        stored = with_origin(events(2))
+        lost = stored[2]
+        swapped = stored[:2] + [{**lost, 'ip': 'ip-other', 'ua': 'ua-other'}] + stored[3:]
+        first = stored[0]['timestamp']
+        unchanged = retained_input_start(first, stored, {'events': stored})
+        self.assertGreater(retained_input_start(first, swapped, {'events': stored}), unchanged)
+        self.assertEqual(retained_input_start(first, swapped, {'events': stored}),
+                         retained_input_start(first, stored[:2] + stored[3:], {'events': stored}))
+
 
 if __name__ == '__main__':
     unittest.main()
