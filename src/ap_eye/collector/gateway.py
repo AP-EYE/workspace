@@ -39,16 +39,17 @@ def _text(value, field: str) -> str | None:
     return value
 
 
-# 세션 쿠키로 보는 이름. memos_session, JSESSIONID, PHPSESSID, connect.sid, sessionid 등
-# ponytail: 이름으로만 고른다. 앱별 세션 쿠키 이름이 이 규칙에 안 맞으면 앱 설정으로 받는다
-SESSION_COOKIE = re.compile(r"sess|sid", re.IGNORECASE)
+# 표준 이름(JSESSIONID, PHPSESSID)이나 구분자로 나뉜 세션 접미사(memos_session, connect.sid 등).
+SESSION_COOKIE = re.compile(r"(?:^(?:jsessionid|phpsessid)|(?:^|[._-])(?:session(?:id)?|sess(?:id)?|sid))\Z",
+                            re.IGNORECASE)
 
 
 def _actor(headers: dict) -> str | None:
     """요청자: 인증 헤더 지문, 없으면 세션 쿠키 지문. 둘 다 없으면 비로그인(None).
 
     #213부터 게이트웨이는 쿠키를 {이름: 지문}으로 남긴다. 세션 쿠키만 쓰므로 분석 쿠키 등이 바뀌어도 요청자가 유지된다.
-    세션 쿠키로 볼 이름이 없으면 모든 쿠키를 쓴다. 문자열 쿠키(#213 이전 로그)는 그대로 쓴다.
+    세션 쿠키 이름이 없는 로그는 전체 쿠키에서 빈 값을 제외하고 쓴다.
+    세션 쿠키 이름이 있어도 값이 모두 비어 있으면 비로그인으로 본다. 이전 문자열 로그는 그대로 읽는다.
     """
     authorization = _text(headers.get("authorization"), "request")
     cookie = headers.get("cookie")
@@ -56,7 +57,8 @@ def _actor(headers: dict) -> str | None:
         return authorization or cookie
     if not isinstance(cookie, dict) or not all(isinstance(value, str) for value in cookie.values()):
         raise Invalid("invalid request")
-    names = sorted(name for name in cookie if SESSION_COOKIE.search(name)) or sorted(cookie)
+    session_names = [name for name in cookie if SESSION_COOKIE.search(name)]
+    names = sorted(name for name in (session_names or cookie) if cookie[name])
     return "; ".join(f"{name}={cookie[name]}" for name in names) or None
 
 

@@ -262,7 +262,7 @@ ES_PASSWORD=... docker compose --profile elastic up -d --wait gateway test-api f
 
 ES에서 `ap_eye.request.headers.cookie.sid`를 term으로 찾으면 `sid=AAA` 세션 5건이 모두 나온다. `Set-Cookie`와 `Cookie` 지문이 같은지는 시험 API가 쿠키를 주지 않아 단위 테스트(`test_gateway_log.py`)로 확인했다.
 
-collector(`collector/gateway.py`)의 요청자(`actor`)도 바꿨다. 인증 헤더가 없으면 이름에 `sess`나 `sid`가 든 쿠키만 쓰고, 그런 이름이 없으면 모든 쿠키를 쓴다. #213 이전의 문자열 쿠키 로그도 그대로 읽는다. 세션 쿠키 이름이 이 규칙에 안 맞는 앱이 나오면 앱별 설정으로 받는다. 실제 운영 앱용 `metadata.js`는 쿠키를 아직 통째로 지문 처리한다(이번 범위 밖).
+collector(`collector/gateway.py`)의 요청자(`actor`)도 바꿨다. 인증 헤더가 없으면 `JSESSIONID`, `PHPSESSID` 또는 `session`, `sessionid`, `sess`, `sessid`, `sid`로 끝나는 세션 쿠키를 쓴다. 접미사는 이름 전체이거나 `.`, `_`, `-`로 앞부분과 구분돼야 한다. 빈 값은 건너뛰고, 세션 쿠키가 모두 비어 있으면 비로그인으로 처리한다. 세션 쿠키 이름이 없는 로그는 비어 있지 않은 쿠키를 모두 사용한다. #213 이전의 문자열 쿠키 로그도 그대로 읽는다. 세션 쿠키 이름이 이 규칙에 안 맞는 앱이 나오면 앱별 설정으로 받는다. 실제 운영 앱용 `metadata.js`는 쿠키를 아직 통째로 지문 처리한다(이번 범위 밖).
 
 토큰 앱(#222): 로그인 응답 본문의 `{"token": "xxx"}`는 `hmac("xxx")`인데 이후 요청의 `Authorization: Bearer xxx`는 `hmac("Bearer xxx")`라서 로그인과 이후 요청이 이어지지 않았다. VulnShop(#220)에서 응답 토큰 `7778...`, 헤더 `0d71...`로 확인했다. 게이트웨이가 `Authorization` 앞의 방식 이름(`Bearer`, Django REST Framework 기본값인 `Token`, `JWT` 등 첫 단어)을 떼고 지문을 만들게 바꿨다.
 

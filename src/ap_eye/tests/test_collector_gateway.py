@@ -68,8 +68,21 @@ class GatewayCookieActorTests(unittest.TestCase):
         self.assertEqual(self.actor({"_ga": "hmac:222", "sid": "hmac:aaa", "theme": "hmac:dark"}), first)
         self.assertNotEqual(self.actor({"sid": "hmac:bbb", "_ga": "hmac:111"}), first)
 
+    def test_session_cookie_names_ignore_unrelated_substrings(self) -> None:
+        for name in ("memos_session", "JSESSIONID", "PHPSESSID", "connect.sid", "sessionid"):
+            with self.subTest(name=name):
+                first = self.actor({name: "hmac:session", "sidebar_state": "hmac:open"})
+                self.assertEqual(first, f"{name}=hmac:session")
+                self.assertEqual(self.actor({name: "hmac:session", "sidebar_state": "hmac:closed"}), first)
+
+    def test_empty_session_cookies_do_not_identify_an_actor(self) -> None:
+        self.assertIsNone(self.actor({"sid": ""}))
+        self.assertIsNone(self.actor({"sid": "", "_ga": "hmac:analytics"}))
+        self.assertEqual(self.actor({"sid": "", "connect.sid": "hmac:session"}), "connect.sid=hmac:session")
+
     def test_all_cookies_when_no_session_name(self) -> None:
-        self.assertEqual(self.actor({"b": "hmac:2", "a": "hmac:1"}), "a=hmac:1; b=hmac:2")
+        self.assertEqual(self.actor({"b": "hmac:2", "empty": "", "a": "hmac:1"}), "a=hmac:1; b=hmac:2")
+        self.assertIsNone(self.actor({"empty": ""}))
 
     def test_authorization_wins_and_old_string_cookie_still_works(self) -> None:
         self.assertEqual(self.actor({"sid": "hmac:aaa"}, "hmac:tok"), "hmac:tok")
