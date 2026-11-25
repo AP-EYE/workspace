@@ -343,6 +343,7 @@ with open(".runtime/gateway/access.log", encoding="utf-8") as handle:
 ```bash
 ES_PASSWORD=<elastic 비밀번호> python -m ap_eye.collector.session <request_id>
 ES_PASSWORD=<elastic 비밀번호> python -m ap_eye.collector.session_summary <request_id>
+ES_PASSWORD=<elastic 비밀번호> python -m ap_eye.model.stage2_session <request_id> [--first-stage file.json] [--dry-run]
 ```
 
 ```python
