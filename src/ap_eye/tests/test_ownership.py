@@ -192,11 +192,13 @@ class OwnerRuleTests(unittest.TestCase):
                             scorer=scorer)[0]
 
     def test_owner_rule_does_not_wait_for_an_installed_model(self):
-        """A server without SemIf ("unavailable") still flags the other-owner read."""
+        """A server without SemIf ("unavailable") still flags the other-owner read.
+        1 of 6 reads is someone else's (under the 0.2 numeric guard) and every observation feature is
+        computable, so the first stage really is "unavailable" and only the owner rule can flag it."""
         from ap_eye.analyzers.contract import AnalyzerUnavailable
         def missing(_row):
             raise AnalyzerUnavailable("SemIf not installed")
-        judged = self.after_baseline(missing)
+        judged = self.after_baseline(missing, per=6, own=5)
         self.assertEqual((judged["status"], judged["decision"], judged["alert"]), ("ok", "suspect", True))
         self.assertEqual(judged["detail"]["first_stage_status"], "unavailable")
         # PR #237 review: the reason names the owner rule, not only the model's failure
