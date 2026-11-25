@@ -349,6 +349,27 @@ from ap_eye.collector.session import es_search, group_session
 events = group_session(es_search(), request_id)
 ```
 
+### ES에서 피처 추출 (#242)
+
+게이트웨이 파일 대신 ES(#212 공통 포맷)에서 기간 `[start, end)`의 로그를 읽는다. 문서는 `session.to_record()`로 게이트웨이 로그 한 줄 모양으로 되돌린 뒤 `to_event()`로 바꾸므로, 결과는 `read_gateway_log()`와 같은 `(이벤트, 집계)`다. 피처 추출(`collector_events`, `window`)은 그대로 쓴다.
+
+- 정렬은 `@timestamp`(게이트웨이 시각) → `log.offset` → `http.request.id`이고, 페이지는 `search_after`로 넘긴다. 같은 초의 요청도 빠지거나 겹치지 않는다.
+- 같은 로그를 파일로 읽은 이벤트·피처와 ES에서 읽은 것이 같은지 `tests/test_collector_es.py`가 Filebeat 변환을 흉내 내 확인한다. 실제 ES로는 아직 돌려보지 않았다.
+
+```python
+from ap_eye.collector.es import read_es_events
+from ap_eye.collector.session import es_search
+events, stats = read_es_events(es_search(), start, end)  # start, end: 시간대가 있는 datetime
+```
+
+```bash
+ES_PASSWORD=<elastic 비밀번호> python -m ap_eye.screening.es_features --start 2026-11-25T00:00:00Z --end 2026-11-25T01:00:00Z --windows-only
+```
+
+- 창은 `--start`부터 `--seconds`(기본 300) 간격으로 자른다. `--end`를 넘는 마지막 창은 계산하지 않고 `incomplete_tail_requests`로 센다.
+- `--ownership <설정 JSON>`을 주면 응답 소유자 피처(#233)도 계산한다.
+- 가명 키는 `AP_EYE_PSEUDONYM_KEY`(16바이트 이상). 없으면 실행마다 새 키라 실행끼리 가명을 비교할 수 없다. 출력에는 가명과 숫자만 있다.
+
 ## 명세·트래픽 대조 (#71)
 
 `ap_eye/inventory/traffic.py`. 수집 이벤트의 경로를 템플릿으로 묶고 명세와 대조한다.
