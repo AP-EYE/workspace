@@ -24,6 +24,9 @@ from .operations import (chart_events, inventory_signature, normalize_events, ow
 from .live_analysis import evaluate_import
 
 MAX_READ = 1_000_000
+# #234: raw object numbers of the last 600 seconds per log, for the sequential flag. In memory only, by
+# design never stored (feature definition, operations rule): after a restart the first requests are -1.
+_SEQUENCES: dict[str, list] = {}
 MAX_EVENTS = 5000
 
 
@@ -188,7 +191,8 @@ def ingest_once(dsn: str, path: Path, source_id: str, *, test_source: str | None
             # Not `identity`: that name is the log file's device:inode below.
             owner_logins = dict(previous.get('owner_logins') or {})
             normalized, anonymous = normalize_events(conn, safe_events, ownership=ownership_config(),
-                                                     identity=owner_logins, rule_paths=[event['path'] for event in events])
+                                                     identity=owner_logins, rule_paths=[event['path'] for event in events],
+                                                     sequence=_SEQUENCES.setdefault(key, []))
             for event in normalized:
                 if event['record_id'] is not None:
                     event['record_id'] = hashlib.sha256(

@@ -233,8 +233,9 @@ def retained_input_start(first_time: str, events: list[dict], previous: dict | N
         # contract keys and before the #233 operations link no owner keys, so the same requests read
         # again after an upgrade still match. Stored keys are compared whole, so a different request
         # that shares the five contract keys and differs only in IP/UA cannot stand in for a lost one.
-        # owner_is_other is left out: it depends on which logins the read saw, not on the request.
-        stored = set().union(*map(set, previous['events'])) - {'owner_is_other'}
+        # owner_is_other and record_sequential are left out: they depend on which logins and earlier
+        # requests the read saw (#233, #234), not on the request itself.
+        stored = set().union(*map(set, previous['events'])) - {'owner_is_other', 'record_sequential'}
 
         def view(event: dict) -> dict:
             return {key: event[key] for key in stored if key in event}

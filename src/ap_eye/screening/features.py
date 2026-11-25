@@ -196,6 +196,15 @@ def _sequential_flags(safe: list[dict], raw_ids: list) -> None:
         insort(numbers, number)
 
 
+def sequential_flags(rows: list[dict], raw_ids: list) -> None:
+    """record_sequential for rows outside collector_events, e.g. the operations path (#234).
+
+    Same rule as collector_events. `rows` need timestamp, actor and api_id; `raw_ids` are the raw object
+    IDs in the same order. Callers own the raw IDs and must not store them.
+    """
+    _sequential_flags(rows, raw_ids)
+
+
 def window(events: list[dict], *, api_id: str, actor: str, start: str, seconds: int,
            coverage_start: str, coverage_end: str) -> dict:
     """Use half-open windows only inside an explicitly declared capture interval."""

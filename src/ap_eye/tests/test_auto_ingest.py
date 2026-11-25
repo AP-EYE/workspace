@@ -111,6 +111,41 @@ class AutomaticIngestTests(unittest.TestCase):
             for raw in ('alice-token', 'bob@x.test'):
                 self.assertNotIn(raw, str(payload) + str(cursor))
 
+    def test_sequential_flag_spans_reads_without_storing_numbers(self):
+        """#234: users 3 then 4, 5 in the next read are an enumeration. Stored rows keep only the flag and
+        hashed IDs; the raw numbers carried between reads live in memory, so a restart starts at -1."""
+        from ap_eye.ops import auto_ingest
+        from ap_eye.ops.auto_ingest import ingest_once
+        from ap_eye.tests.test_ops import PASSWORD
+        from fastapi.testclient import TestClient
+        client = TestClient(create_app(DSN, test_source='auto-test'), base_url='http://127.0.0.1')
+        self.assertEqual(client.post('/api/login', json={'username': 'root', 'password': PASSWORD}).status_code, 200)
+        spec = {'openapi': '3.0.0', 'info': {'title': 'users', 'version': '1'},
+                'paths': {'/api/users/{id}': {'get': {'responses': {'200': {'description': 'ok'}}}}}}
+        self.assertEqual(client.post('/api/inputs/spec', json={'text': json.dumps(spec)}).status_code, 200)
+
+        def read(at, user):
+            return (json.dumps({'time': at, 'method': 'GET', 'path': f'/api/users/{user}', 'status': 200,
+                                'request': {'headers': {'authorization': 'hmac:john'}}}) + '\n').encode()
+        with tempfile.TemporaryDirectory() as directory, patch.dict(auto_ingest._SEQUENCES, clear=True):
+            path = Path(directory) / 'access.log'
+            path.write_bytes(read('2026-11-03T01:00:00Z', 3))
+            ingest_once(DSN, path, 'trusted-gateway', test_source='auto-test')
+            with path.open('ab') as output:
+                output.write(read('2026-11-03T01:00:10Z', 4) + read('2026-11-03T01:00:20Z', 5))
+            ingest_once(DSN, path, 'trusted-gateway', test_source='auto-test')
+            auto_ingest._SEQUENCES.clear()  # a restarted worker remembers nothing
+            with path.open('ab') as output:
+                output.write(read('2026-11-03T01:00:30Z', 6))
+            ingest_once(DSN, path, 'trusted-gateway', test_source='auto-test')
+        with connect(DSN) as conn:
+            payload = conn.execute("SELECT payload FROM ops_records WHERE kind='traffic' ORDER BY at DESC LIMIT 1").fetchone()['payload']
+            cursor = conn.execute("SELECT payload FROM ops_records WHERE kind='ingest_cursor' ORDER BY at DESC LIMIT 1").fetchone()['payload']
+        self.assertEqual([event['record_sequential'] for event in payload['events']], [-1, 1, 1, -1])
+        self.assertTrue(all(len(event['record_id']) == 64 for event in payload['events']))  # hashed
+        for raw in ('"3"', '"4"', '"5"', '"6"'):
+            self.assertNotIn(raw, json.dumps(payload) + json.dumps(cursor))
+
     def test_unknown_origin_kind_does_not_stop_ingest(self):
         """#190 리뷰: origin.js에 종류를 더하고 수집기 목록을 못 고쳐도 자동 수집은 계속된다."""
         from ap_eye.ops.auto_ingest import ingest_once
