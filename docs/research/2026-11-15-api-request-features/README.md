@@ -588,11 +588,17 @@ IP·UA는 원문을 남기지 않으면서도 "같은 값인지"는 알아야 �
 - **손실 비교:** `retained_input_start`는 저장된 이벤트가 가진 키로만 비교한다. 소유자 키가 없던 이벤트도 다시 읽은 같은 요청과 맞는다. `owner_is_other`는 그 읽기가 본 로그인에 따라 달라서 비교에서 뺀다.
 - **화면:** `owner_is_other` 신호는 "응답 소유자가 요청자가 아님", `owner_other_ratio`는 "남의 소유 객체 비율"로 표시한다.
 - 확인: `src/ap_eye/tests/test_ops_owner.py`(10개), `test_auto_ingest.py`의 `test_owner_link_survives_between_reads`.
+- **실제 VulnShop 확인 (2026-11-25, kkaturi14 PC).** VulnShop(`sr33jih/vulnshop`, API를 127.0.0.1에만 열고 DB 포트는 열지 않은 로컬 compose)을 `log.js` 게이트웨이 뒤에 붙이고 시나리오 요청 23건을 직접 보냈다. **직접 만든 시험 트래픽이고 실제 사용자 트래픽은 아니다.** 시나리오: 비로그인 정찰 3 → john·jane 로그인 → 각자 내 정보 4번·내 주문 목록 2번 → john이 jane·bob·admin 정보(3건)와 주문 1~3 조회.
+  - 로그인 응답 토큰과 이후 요청자가 실제로 이어졌다(#223 지문 수정이 실제로 동작).
+  - `normalize_events()` 저장값: john의 남의 정보 3건·남의 주문 2건만 `owner_is_other` 1, 나머지 13건은 0. 주문 1은 실제로 john 것이라 0이다.
+  - 실시간 판정: john의 `GET /api/users/{id}` 창은 의심(`owner_other_ratio` 0.43, 사유 `response owned by someone other than the requester; …`), jane은 기준 부족(의심 아님).
+  - 저장값에 이름·이메일·카드번호·비밀번호·토큰이 없다.
+  - 같은 로그를 ES(#242)로 읽어 계산해도 값이 같다.
 
 ### 남은 것
 
 - **요청 단위 피처 `owner_is_other`:** #232 브랜치 머지 후 넣는다.
-- **실제 VulnShop 로그로 확인:** #222(PR #223)가 머지돼 지문은 맞춰졌다. VulnShop을 게이트웨이 뒤에 띄워 로그인 → 내 정보 → 남의 정보 흐름으로 확인한다.
+- **대시보드 화면 확인:** 위 VulnShop 확인은 로그·저장값·판정 함수까지다. 운영 서버를 `AP_EYE_OWNERSHIP`과 `semif`로 띄워 화면에 "응답 소유자가 요청자가 아님"이 뜨는지는 아직 브라우저로 보지 않았다.
 - 쿠키 세션 앱(Memos)은 로그인 응답 본문에 토큰이 없어 요청자를 연결하지 못한다(-1). #219로 Set-Cookie가 이름별 지문으로 남으니, 로그인 응답의 Set-Cookie로 잇는 방법을 후속으로 본다.
 - 같은 토큰을 여러 사용자가 공유하거나 토큰이 갱신되면 짝이 바뀐다(정할 것 5). 지금은 가장 최근 로그인을 쓴다.
 - 소유자 필드 위치는 사람이 설정한다. 자동 추천은 #235.
