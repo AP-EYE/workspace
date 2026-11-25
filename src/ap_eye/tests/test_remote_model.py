@@ -103,6 +103,7 @@ class RemoteModelTests(unittest.TestCase):
         self.assertLess(time.monotonic()-started,2)
         self.assertTrue(released.is_set())
         self.assertEqual(self.model.summary()['upstream_request_state'],'unknown')
+        self.assertEqual(self.model.summary()['transport_exception_class'], 'RuntimeError')
 
 
 if __name__ == '__main__':

@@ -30,6 +30,7 @@ class RemoteModel:
         self.lock = threading.RLock()
         self.receipts = []
         self.error = None
+        self.transport_exception_class = None
 
     def closed(self):
         return self.stopped.is_set() or self.docker.cancelled.is_set() or time.time() >= self.docker.deadline
@@ -42,7 +43,8 @@ class RemoteModel:
 
     def summary(self):
         with self.lock:
-            return accounting(self.settings.public(), self.receipts, error=self.error)
+            return {**accounting(self.settings.public(), self.receipts, error=self.error),
+                    'transport_exception_class': self.transport_exception_class}
 
     async def request(self, payload):
         async with httpx.AsyncClient(timeout=90, follow_redirects=False, trust_env=False) as client:
@@ -98,9 +100,10 @@ class RemoteModel:
                 receipt.update(input_tokens=usage.get('prompt_tokens'), output_tokens=usage.get('completion_tokens'),
                                cost_usd=usage.get('cost'))
             return {'status': 200, 'body': body}
-        except Exception:
+        except Exception as error:
             with self.lock:
                 self.error = 'model_request_interrupted' if self.closed() else 'model_transport_failed'
+                self.transport_exception_class = type(error).__name__
             return reject(502, self.error)
         finally:
             self.persist()
