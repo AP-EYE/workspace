@@ -121,6 +121,27 @@ class LiveOriginTests(unittest.TestCase):
         self.assertIn('reference_deviation_ip_distinct_count', result['signals'])
         self.assertTrue(all('ip' in event for event in used))
 
+    def test_unknown_ua_kind_does_not_hide_the_numeric_guard(self):
+        """PR #236 review: one observed request with an unknown UA kind makes ua_automation_ratio -1.
+        The burst (40 requests vs 3) must still be suspect through the computable features."""
+        observed = stamp(BASE + timedelta(seconds=SECONDS * 12))
+        rows = with_origin(events(13, burst=True))
+        first_late = next(i for i, row in enumerate(rows) if row['timestamp'] >= observed)
+        rows[first_late] = {**rows[first_late], 'ua_kind': 'unknown'}
+        result, _ = self.judge(rows)
+        self.assertEqual((result['status'], result['decision'], result['alert']), ('ok', 'suspect', True))
+        self.assertTrue(result['detail']['numeric_guard_triggered'])
+        self.assertIn('ua_automation_ratio', result['detail']['missing_features'])
+        self.assertNotIn('ua_automation_ratio', result['signals']['first_stage_selection']['observed'])
+
+    def test_unknown_ua_kind_without_a_numeric_alert_is_not_normal(self):
+        observed = stamp(BASE + timedelta(seconds=SECONDS * 12))
+        rows = with_origin(events(13))
+        first_late = next(i for i, row in enumerate(rows) if row['timestamp'] >= observed)
+        rows[first_late] = {**rows[first_late], 'ua_kind': 'unknown'}
+        result, _ = self.judge(rows)
+        self.assertEqual((result['status'], result['decision'], result['alert']), ('unavailable', 'insufficient', None))
+
     def test_unchanged_origin_stays_normal(self):
         result, _ = self.judge(with_origin(events(13)))
         self.assertEqual((result['decision'], result['alert']), ('normal', False))
