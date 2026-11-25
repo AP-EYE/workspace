@@ -45,7 +45,7 @@ class RemoteModel:
             return accounting(self.settings.public(), self.receipts, error=self.error)
 
     async def request(self, payload):
-        async with httpx.AsyncClient(timeout=15, follow_redirects=False, trust_env=False) as client:
+        async with httpx.AsyncClient(timeout=90, follow_redirects=False, trust_env=False) as client:
             async def send():
                 async with client.stream('POST', 'https://openrouter.ai/api/v1/chat/completions', json=payload,
                     headers={'Authorization': 'Bearer ' + self.settings.api_key, 'X-Title': 'AP-EYE'}) as response:
@@ -57,7 +57,7 @@ class RemoteModel:
                     return response.status_code, json.loads(raw)
             task = asyncio.create_task(send())
             try:
-                async with asyncio.timeout(min(30, max(.1, self.docker.deadline - time.time()))):
+                async with asyncio.timeout(min(100, max(.1, self.docker.deadline - time.time()))):
                     while not task.done():
                         if self.closed():
                             raise RuntimeError('Model admission closed')
