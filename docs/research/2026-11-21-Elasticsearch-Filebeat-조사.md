@@ -253,7 +253,25 @@ ES_PASSWORD=... docker compose --profile elastic up -d --wait gateway test-api f
 3. 로그인 순간도 못 잇는다. 응답 `Set-Cookie`(`sid=AAA; Path=/; HttpOnly`)도 문자열 전체로 지문을 만들어서, 다음 요청의 `Cookie`(`sid=AAA`) 지문과 절대 같아지지 않는다(코드로 확인, 시험 API가 쿠키를 주지 않아 실측은 안 함).
 4. IP 지문은 보조 정보로만 쓴다.
 
-해결안(미적용): 게이트웨이가 쿠키를 이름별로 나눠 값마다 지문을 남긴다. 예: `cookie: {"sid": "hmac:...", "_ga": "hmac:..."}`. `Set-Cookie`도 이름=값 부분만 지문을 만들면 로그인 때 받은 쿠키와 다음 요청을 이을 수 있다. 헤더가 `flattened`라서 ES 쪽은 바꿀 것이 없다. 세션 쿠키 이름(`session`, `sid`, `JSESSIONID` 등)은 앱마다 달라서 취약 앱별로 확인해야 한다.
+해결(#213): 게이트웨이가 쿠키를 이름별로 나눠 값마다 지문을 남긴다. 예: `cookie: {"sid": "hmac:...", "_ga": "hmac:..."}`. `Set-Cookie`는 이름=값 부분만 지문을 만들어 로그인 때 받은 쿠키와 다음 요청의 지문이 같다. 헤더가 `flattened`라서 ES 쪽은 바꿀 것이 없다.
+
+| 보낸 쿠키 | `cookie.sid` 지문 |
+|---|---|
+| `sid=AAA` / `sid=AAA; _ga=1` / `sid=AAA; _ga=2` / `theme=dark; sid=AAA` / `sid=AAA;theme=dark` | 5건 모두 `4a56...` |
+| `sid=BBB; _ga=1` | `7cbc...` |
+
+ES에서 `ap_eye.request.headers.cookie.sid`를 term으로 찾으면 `sid=AAA` 세션 5건이 모두 나온다. `Set-Cookie`와 `Cookie` 지문이 같은지는 시험 API가 쿠키를 주지 않아 단위 테스트(`test_gateway_log.py`)로 확인했다.
+
+collector(`collector/gateway.py`)의 요청자(`actor`)도 바꿨다. 인증 헤더가 없으면 `JSESSIONID`, `PHPSESSID` 또는 `session`, `sessionid`, `sess`, `sessid`, `sid`로 끝나는 세션 쿠키를 쓴다. 접미사는 이름 전체이거나 `.`, `_`, `-`로 앞부분과 구분돼야 한다. 빈 값은 건너뛰고, 세션 쿠키가 모두 비어 있으면 비로그인으로 처리한다. 세션 쿠키 이름이 없는 로그는 비어 있지 않은 쿠키를 모두 사용한다. #213 이전의 문자열 쿠키 로그도 그대로 읽는다. 세션 쿠키 이름이 이 규칙에 안 맞는 앱이 나오면 앱별 설정으로 받는다. 실제 운영 앱용 `metadata.js`는 쿠키를 아직 통째로 지문 처리한다(이번 범위 밖).
+
+토큰 앱(#222): 로그인 응답 본문의 `{"token": "xxx"}`는 `hmac("xxx")`인데 이후 요청의 `Authorization: Bearer xxx`는 `hmac("Bearer xxx")`라서 로그인과 이후 요청이 이어지지 않았다. VulnShop(#220)에서 응답 토큰 `7778...`, 헤더 `0d71...`로 확인했다. 게이트웨이가 `Authorization` 앞의 방식 이름(`Bearer`, Django REST Framework 기본값인 `Token`, `JWT` 등 첫 단어)을 떼고 지문을 만들게 바꿨다.
+
+| VulnShop 요청 (john_doe) | 로그인 응답 `token` | `Authorization` 지문 |
+|---|---|---|
+| `POST /api/auth/login` | `dfa5...` | - |
+| `GET /api/users/2`, `/api/users/3`, `/api/orders/1` | - | 3건 모두 `dfa5...` |
+
+이 변경 전 로그와 후 로그는 같은 토큰이라도 헤더 지문이 다르다. 데모 데이터는 변경 후에 새로 쌓는다.
 
 ## 조사 범위 밖
 

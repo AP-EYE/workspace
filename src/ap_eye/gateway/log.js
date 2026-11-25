@@ -73,6 +73,20 @@ function maskPairs(text) {
     }).join('&');
 }
 
+// 쿠키는 이름별로 지문을 남긴다(#213). 통째로 지문을 만들면 세션 쿠키가 그대로여도
+// 다른 쿠키 하나나 순서만 바뀌어도 지문이 달라져 세션이 갈린다.
+// Set-Cookie는 첫 이름=값만 본다(Path·HttpOnly 등 속성 제외). 그래야 다음 요청의 Cookie 지문과 같다
+function cookies(out, text, setCookie) {
+    (setCookie ? [text.split(';')[0]] : text.split(';')).forEach(function (part) {
+        const cut = part.indexOf('=');
+        const name = cut < 0 ? '' : part.slice(0, cut).trim();
+        const value = (cut < 0 ? part : part.slice(cut + 1)).trim();
+        // 빈 값(로그아웃 등)은 지문이 누구나 같아 남이 한 세션으로 묶인다. 빈 문자열로 둔다 (#219 리뷰)
+        out[name] = value ? mask(name, value) : '';
+    });
+    return out;
+}
+
 // nginx는 Content-Type, Content-Length를 헤더 목록 밖에 따로 두므로 special로 받아 넣는다
 function headers(raw, special) {
     const out = {};
@@ -81,8 +95,15 @@ function headers(raw, special) {
             return;
         }
         const name = pair[0].toLowerCase();
+        if (name === 'cookie' || name === 'set-cookie') {
+            out[name] = cookies(out[name] || {}, pair[1], name === 'set-cookie');
+            return;
+        }
         const plain = !secretName(name) && !ORIGIN.test(name.replace(/[-_]/g, ''));
-        const value = plain ? pair[1] : mask(name, pair[1]);
+        // #222 방식 이름(Bearer, Token, JWT 등)은 떼고 토큰만 지문 낸다.
+        // 로그인 응답 본문의 {"token": "xxx"} 지문과 같아야 한 세션으로 이어진다
+        const secret = name === 'authorization' ? pair[1].replace(/^[A-Za-z][\w-]*\s+/, '') : pair[1];
+        const value = plain ? pair[1] : mask(name, secret);
         out[name] = name in out ? out[name] + ', ' + value : value;
     });
     return out;
@@ -163,4 +184,4 @@ function line(r) {
     });
 }
 
-export default {capture: capture, line: line, body: body, maskPairs: maskPairs};  // body, maskPairs는 단위 테스트용
+export default {capture: capture, line: line, body: body, maskPairs: maskPairs, headers: headers};  // body, maskPairs, headers는 단위 테스트용
