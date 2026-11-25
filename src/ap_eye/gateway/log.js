@@ -100,7 +100,10 @@ function headers(raw, special) {
             return;
         }
         const plain = !secretName(name) && !ORIGIN.test(name.replace(/[-_]/g, ''));
-        const value = plain ? pair[1] : mask(name, pair[1]);
+        // #222 방식 이름(Bearer, Token, JWT 등)은 떼고 토큰만 지문 낸다.
+        // 로그인 응답 본문의 {"token": "xxx"} 지문과 같아야 한 세션으로 이어진다
+        const secret = name === 'authorization' ? pair[1].replace(/^[A-Za-z][\w-]*\s+/, '') : pair[1];
+        const value = plain ? pair[1] : mask(name, secret);
         out[name] = name in out ? out[name] + ', ' + value : value;
     });
     return out;

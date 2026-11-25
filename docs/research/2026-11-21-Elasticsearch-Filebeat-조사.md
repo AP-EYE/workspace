@@ -264,6 +264,15 @@ ES에서 `ap_eye.request.headers.cookie.sid`를 term으로 찾으면 `sid=AAA` �
 
 collector(`collector/gateway.py`)의 요청자(`actor`)도 바꿨다. 인증 헤더가 없으면 이름에 `sess`나 `sid`가 든 쿠키만 쓰고, 그런 이름이 없으면 모든 쿠키를 쓴다. #213 이전의 문자열 쿠키 로그도 그대로 읽는다. 세션 쿠키 이름이 이 규칙에 안 맞는 앱이 나오면 앱별 설정으로 받는다. 실제 운영 앱용 `metadata.js`는 쿠키를 아직 통째로 지문 처리한다(이번 범위 밖).
 
+토큰 앱(#222): 로그인 응답 본문의 `{"token": "xxx"}`는 `hmac("xxx")`인데 이후 요청의 `Authorization: Bearer xxx`는 `hmac("Bearer xxx")`라서 로그인과 이후 요청이 이어지지 않았다. VulnShop(#220)에서 응답 토큰 `7778...`, 헤더 `0d71...`로 확인했다. 게이트웨이가 `Authorization` 앞의 방식 이름(`Bearer`, Django REST Framework 기본값인 `Token`, `JWT` 등 첫 단어)을 떼고 지문을 만들게 바꿨다.
+
+| VulnShop 요청 (john_doe) | 로그인 응답 `token` | `Authorization` 지문 |
+|---|---|---|
+| `POST /api/auth/login` | `dfa5...` | - |
+| `GET /api/users/2`, `/api/users/3`, `/api/orders/1` | - | 3건 모두 `dfa5...` |
+
+이 변경 전 로그와 후 로그는 같은 토큰이라도 헤더 지문이 다르다. 데모 데이터는 변경 후에 새로 쌓는다.
+
 ## 조사 범위 밖
 
 - 취약 앱별 Device·User ID 위치: 앱을 띄운 뒤 각자 확인
