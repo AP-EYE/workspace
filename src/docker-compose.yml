@@ -23,13 +23,41 @@ services:
       - test-api
     environment:
       AP_EYE_LOG_KEY: ap_eye_dev_log_key
+      AP_EYE_UPSTREAM: ${AP_EYE_UPSTREAM:-test-api:8080}  # #220 로그를 남길 대상 앱
+      NGINX_ENVSUBST_OUTPUT_DIR: /etc/nginx
+      NGINX_ENVSUBST_FILTER: '^AP_EYE_UPSTREAM$'  # $host 등 nginx 변수는 건드리지 않는다
+    extra_hosts:
+      - "host.docker.internal:host-gateway"  # 호스트에 포트를 연 취약 앱
     ports:
       - "127.0.0.1:58080:8080"
     volumes:
-      - ./ap_eye/gateway/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./ap_eye/gateway/nginx.conf:/etc/nginx/templates/nginx.conf.template:ro
       - ./ap_eye/gateway/log.js:/etc/nginx/njs/log.js:ro
       - ./ap_eye/gateway/origin.js:/etc/nginx/njs/origin.js:ro
       - ./.runtime/gateway:/var/log/ap_eye
+
+  # #210 게이트웨이 access.log를 Elasticsearch로 보낸다. ES는 start-local로 따로 띄운다.
+  # ES_PASSWORD=<elastic 비밀번호> docker compose --profile elastic up -d --wait filebeat
+  filebeat:
+    image: docker.elastic.co/beats/filebeat:9.5.6
+    profiles: ["elastic"]
+    depends_on:
+      - gateway
+    command: ["-e", "--strict.perms=false"]
+    healthcheck:  # ES에 실제로 붙는지 확인. 비밀번호가 없거나 틀리면 up --wait가 실패한다
+      test: ["CMD", "filebeat", "test", "output", "--strict.perms=false"]
+      interval: 10s
+      timeout: 30s  # filebeat test output이 이 PC에서 9~12초 걸린다(ES 응답은 0.1초 미만)
+      retries: 3
+      start_period: 30s
+      start_interval: 2s
+    environment:
+      ES_HOST: ${ES_HOST:-http://host.docker.internal:9200}
+      ES_PASSWORD: ${ES_PASSWORD:-}  # Filebeat를 켤 때만 필요. 비밀번호가 없으면 Filebeat가 이유를 찍고 바로 종료한다
+    volumes:
+      - ./ap_eye/gateway/filebeat/filebeat.yml:/usr/share/filebeat/filebeat.yml:ro
+      - ./.runtime/gateway:/var/log/ap_eye:ro
+      - filebeat_data:/usr/share/filebeat/data  # 읽은 위치. 지우면 처음부터 다시 읽어 중복된다
 
   test-api:
     image: python:3.11-slim
@@ -67,3 +95,4 @@ services:
 
 volumes:
   ap_eye_pg:
+  filebeat_data:

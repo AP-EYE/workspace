@@ -6,20 +6,46 @@ import hmac
 import json
 import math
 import re
+from bisect import bisect_left, insort
+from collections import deque
 from datetime import datetime, timedelta, timezone
 from statistics import mean, median
 
 from ap_eye.analyzers.security_features import filter_event
 from ap_eye.inventory.traffic import normalize_path
 
-VERSION = "screening-features/3"  # /3: #188 request origin (IP·UA fingerprints and kinds)
+VERSION = "screening-features/5"  # /5: #233 response owners (sequential owner count, other-owner ratio)
+# /4: #189 sequential object access (record_sequential flag)
+# /3: #188 request origin (IP·UA fingerprints and kinds)
 # /2: #174 names, 2xx-only response size, object sum, other errors
 # Keys are always present; a value that cannot be computed is -1 (never null). All features are >= 0.
 MISSING = -1
+# Sequential object access (#189). Only a flag is kept per request, never the number or the step:
+# record_sequential is 1 (looks like enumeration), 0 (does not) or -1 (cannot tell); no null (11/16).
+# A new number looks like enumeration when it is +-SEQUENTIAL_STEP from the nearest number this actor
+# asked for in the last LOOKBACK_SECONDS, or repeats the previous step (a stride of 2..STRIDE_LIMIT).
+# Revisits (step 0) never count and leave the stride alone, so going back and forth between own
+# objects does not count. Looking back a fixed time (not "since the batch started") gives the same flag
+# however the log is split into batches, as long as a batch starts WARMUP_SECONDS before the windows it
+# is used for (#191 review). That is twice the lookback, not once: a flag may reuse the stride of a
+# request up to LOOKBACK_SECONDS earlier, and that request's own step looked back LOOKBACK_SECONDS
+# further (#191 review, h34hg0). A window needs MIN_SEQUENTIAL_STEPS known flags, or the ratio is -1
+# (one step 5 -> 6 must not read as 1.0). How many flags the ratio used is reported in the window's
+# "support", not as a feature: a count that is 0 in every baseline window would make the numerical
+# guard flag any later window with one step (#191 review follow-up).
+STRIDE_LIMIT = 10
+SEQUENTIAL_STEP = 1
+LOOKBACK_SECONDS = 300
+WARMUP_SECONDS = 2 * LOOKBACK_SECONDS
+MIN_SEQUENTIAL_STEPS = 3
+NUMERIC_ID = re.compile(r"\d{1,18}")
 FEATURES = {
     "request_count": "requests/window",
     "requests_per_second": "requests/second",
     "distinct_object_count": "objects/window",
+    "sequential_object_ratio": "fraction (new object number +-1 from one seen in 5 min, or a repeated stride)",
+    "sequential_owner_count": "owners/window among sequential (enumeration-like) 2xx responses (#233)",
+    "owner_other_ratio": "fraction of 2xx responses owned by someone other than the requester (#233)",
     "median_gap_seconds": "seconds",
     "min_gap_seconds": "seconds",
     "auth_failure_ratio": "fraction (401 or 403)",
@@ -82,8 +108,13 @@ def response_object_count(event: dict) -> int | None:
     return 1 if isinstance(content, dict) else None
 
 
-def collector_events(events: list[dict], *, pseudonym_key: bytes, templates=()) -> list[dict]:
+def collector_events(events: list[dict], *, pseudonym_key: bytes, templates=(), ownership=None) -> list[dict]:
     """Project #70 collector events; never copy bodies, queries, headers, IP or UA.
+
+    Response owners (#233): with an `ownership` configuration (ownership.Ownership or its dict form),
+    each row gets `owners` (pseudonymized owner IDs, [] when unknown), `owner_status`, and
+    `owner_is_other` (1/0/-1) from the login responses seen so far. Without one, the keys are still
+    present: [], "not_configured", -1.
 
     IP and User-Agent arrive as gateway fingerprints (#188) and are pseudonymized again here,
     like the actor. Only their kinds (private/public, browser/tool/...) are copied as-is.
@@ -97,7 +128,7 @@ def collector_events(events: list[dict], *, pseudonym_key: bytes, templates=()) 
     def pseudonym(value):
         return hmac.new(pseudonym_key, str(value).encode(), hashlib.sha256).hexdigest()
 
-    safe = []
+    safe, raw_ids = [], []
     for event in events:
         filtered = filter_event(event)
         stamp(event["time"])
@@ -107,6 +138,7 @@ def collector_events(events: list[dict], *, pseudonym_key: bytes, templates=()) 
         segments, actual = path.split("/"), event["path"].split("/")
         variables = [i for i, segment in enumerate(segments) if re.fullmatch(r"\{[^{}]+\}", segment)]
         object_id = actual[variables[0]] if len(variables) == 1 and len(segments) == len(actual) else None
+        raw_ids.append(object_id)
         safe.append({"timestamp": event["time"], "api_id": f"{event['method']} {path}",
                      "actor": pseudonym(event["actor"]) if event.get("actor") else None,
                      "record_id": pseudonym(object_id) if object_id is not None else None,
@@ -118,7 +150,50 @@ def collector_events(events: list[dict], *, pseudonym_key: bytes, templates=()) 
                      "response_object_count": response_object_count(event),
                      **{key: filtered["features"][key] for key in
                         ("response_body_bytes", "request_body_bytes", "duration_ms")}})
+    _sequential_flags(safe, raw_ids)
+    from ap_eye.screening.ownership import Ownership, mark_owners  # ownership imports this module
+    if not isinstance(ownership, Ownership):
+        ownership = Ownership(ownership)
+    mark_owners(events, safe, ownership, pseudonym)
     return safe
+
+
+def _sequential_flags(safe: list[dict], raw_ids: list) -> None:
+    """Add record_sequential (1, 0 or -1), per actor and API in time order (#189).
+
+    The step is the object number minus the nearest number this actor asked for on this API in the
+    last LOOKBACK_SECONDS (0 for a revisit). Using the nearest seen number rather than the previous
+    request keeps enumeration visible when normal reads are interleaved (101, 5, 102, 7, 103) or when
+    gaps are filled in random order. The flag is -1 when nothing was seen in the lookback, for
+    non-numeric IDs (UUIDs) and for anonymous requests (no stable user to follow).
+    Raw numbers, steps and the seen lists stay in memory inside this function; only the flag leaves.
+    """
+    recent: dict = {}   # key -> deque of (time, number) inside the lookback
+    sorted_numbers: dict = {}  # key -> sorted list of those numbers (duplicates allowed)
+    last_step: dict = {}  # key -> (time, step) of the latest non-zero step
+    order = sorted(range(len(safe)), key=lambda i: (stamp(safe[i]["timestamp"]), i))
+    for i in order:
+        safe[i]["record_sequential"] = MISSING
+        current = raw_ids[i]
+        if current is None or not safe[i]["actor"] or not NUMERIC_ID.fullmatch(current):
+            continue
+        key, number, when = (safe[i]["actor"], safe[i]["api_id"]), int(current), stamp(safe[i]["timestamp"])
+        window_start = when - timedelta(seconds=LOOKBACK_SECONDS)
+        queue, numbers = recent.setdefault(key, deque()), sorted_numbers.setdefault(key, [])
+        while queue and queue[0][0] <= window_start:  # forget what is older than the lookback
+            numbers.pop(bisect_left(numbers, queue.popleft()[1]))
+        if numbers:
+            at = bisect_left(numbers, number)
+            near = [numbers[j] for j in (at - 1, at) if 0 <= j < len(numbers)]
+            diff = number - min(near, key=lambda value: (abs(number - value), value))  # tie: lower number
+            previous = last_step.get(key)
+            stride = previous[1] if previous and previous[0] > window_start else None
+            safe[i]["record_sequential"] = int(abs(diff) == SEQUENTIAL_STEP or
+                                               (SEQUENTIAL_STEP < abs(diff) <= STRIDE_LIMIT and diff == stride))
+            if diff:  # a revisit keeps the stride that was in progress (#191 review)
+                last_step[key] = (when, diff)
+        queue.append((when, number))
+        insort(numbers, number)
 
 
 def window(events: list[dict], *, api_id: str, actor: str, start: str, seconds: int,
@@ -157,6 +232,38 @@ def window(events: list[dict], *, api_id: str, actor: str, start: str, seconds: 
     reasons = {name: "needs_two_requests" if name in ("median_gap_seconds", "min_gap_seconds") else
                "incomplete_object_ids" if name == "distinct_object_count" and count else "empty_window"
                for name, value in values.items() if value is None}
+    # Sequential object access (#189): share of requests that look like enumeration among those with a
+    # known flag. Unlike sizes, unknown flags (-1) are skipped instead of failing the window: the first
+    # request of every chain has none, and a ratio over known flags has no fixed bias. Too few known
+    # flags make the ratio -1; the count itself is always reported in "support" (0 when none).
+    known = [event["record_sequential"] for _, event in rows if event.get("record_sequential") in (0, 1)]
+    support = {"sequential_object_ratio": len(known)}
+    # Response owners (#233). Counts go to "support", not to the scored features (see #191).
+    # Stage 1 (PR #191 review): how many owners do the enumeration-like requests touch? One owner
+    # looks like reading one's own objects; several look like enumerating other users' objects.
+    sequential_owned = [event for _, event in rows if event.get("record_sequential") == 1 and event.get("owners")]
+    support["sequential_owner_count"] = len(sequential_owned)
+    values["sequential_owner_count"] = (len({owner for event in sequential_owned for owner in event["owners"]})
+                                        if sequential_owned else None)
+    if values["sequential_owner_count"] is None:
+        reasons["sequential_owner_count"] = ("empty_window" if not count else
+                                             "not_computed" if not any("owners" in e for _, e in rows) else
+                                             "no_sequential_owner")
+    # Stage 2: share of responses owned by someone other than the requester (login-linked identity).
+    judged = [event["owner_is_other"] for _, event in rows if event.get("owner_is_other") in (0, 1)]
+    support["owner_other_ratio"] = len(judged)
+    values["owner_other_ratio"] = sum(judged) / len(judged) if judged else None
+    if values["owner_other_ratio"] is None:
+        reasons["owner_other_ratio"] = ("empty_window" if not count else
+                                        "not_computed" if not any("owner_is_other" in e for _, e in rows) else
+                                        "no_owner_identity")
+    values["sequential_object_ratio"] = sum(known) / len(known) if len(known) >= MIN_SEQUENTIAL_STEPS else None
+    if values["sequential_object_ratio"] is None:
+        # "not_computed": the events never went through collector_events (e.g. the operations path
+        # before #234 computes the flag), which is not the same as "no numeric object IDs" (#191 review).
+        computed = any("record_sequential" in event for _, event in rows)
+        reasons["sequential_object_ratio"] = ("empty_window" if not count else "not_computed" if not computed else
+                                              "no_numeric_object_steps" if not known else "too_few_object_steps")
     for source, target in (("request_body_bytes", "request_bytes_mean"), ("duration_ms", "duration_ms_mean")):
         observed = [event.get(source) for _, event in rows]
         maximum = 86_400_000 if source == "duration_ms" else 1_000_000_000
@@ -203,7 +310,7 @@ def window(events: list[dict], *, api_id: str, actor: str, start: str, seconds: 
     values = {name: MISSING if value is None else value for name, value in values.items()}
     return {"feature_version": VERSION, "api_id": api_id, "actor": actor,
             "start": begin.isoformat(), "end": end.isoformat(), "seconds": seconds,
-            "requests": count, "values": values, "missing": reasons,
+            "requests": count, "values": values, "missing": reasons, "support": support,
             "coverage_basis": "caller_declared_capture_interval"}
 
 
@@ -257,7 +364,8 @@ class Reference:
                 "case_id": case_id, "reference_id": self.id, "feature_version": VERSION,
                 "reference_end": last["end"], "observed_start": observed["start"],
                 "observed_end": observed["end"], "window_seconds": observed["seconds"],
-                "missing": dict(observed["missing"]), "excluded_features": dict(self.excluded)}
+                "missing": dict(observed["missing"]), "support": dict(observed.get("support", {})),
+                "excluded_features": dict(self.excluded)}
 
     def check_frame(self, frame: dict) -> None:
         if (frame.get("reference_id") != self.id or frame.get("features") != self.features

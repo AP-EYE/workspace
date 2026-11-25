@@ -253,7 +253,7 @@ function opsMlEvidence(ml, actualApiId) {
 }
 function opsEvidenceValue(metric, value) {
   if (value === null || !Number.isFinite(value)) return '값 없음';
-  if (metric === 'distinct_ratio' || metric === 'error_ratio')
+  if (metric === 'distinct_ratio' || metric === 'error_ratio' || (Object.hasOwn(opsScreeningNames, metric) && /_ratio$/.test(metric)))
     return `${Number((value * 100).toPrecision(12))}%`;
   const unit = metric === 'distinct_ids' || metric === 'fixed_distinct_status_count' ? '개'
     : metric === 'requests' || /^fixed_(status_\d+|status_5xx|missing_object_id)_count$/.test(metric) ? '건'
@@ -309,11 +309,12 @@ function opsAnalysisEvidence(result, ruleInfo = {}) {
   if (!ids.length) return observed || (opsHoldReason(result) ? '' : '<p class="hint">평가 당시 규칙 정보나 규칙별 판정이 기록되지 않았습니다.</p>');
   return observed + ids.map((id) => {
     const info = ruleInfo[id] || {};
-    const name = info.name || info.description || (Object.hasOwn(ruleInfo, id) ? opsRuleNames[id] : null) || '이름 기록 없음';
+    const name = info.name || info.description || (Object.hasOwn(ruleInfo, id) ? opsRuleNames[id] : null)
+      || opsScreeningSignalName(id) || '이름 기록 없음';
     const signal = signals[id];
     const verdict = !signal || signal.matched === null ? '확인 필요' : signal.matched ? '조건 일치' : '조건 미일치';
     const measures = (values) => Object.entries(values || {}).map(([key, value]) =>
-      `${opsMetricNames[key] || key} ${opsEvidenceValue(key, value)}`).join(' · ');
+      `${opsMetricNames[key] || opsScreeningNames[key] || key} ${opsEvidenceValue(key, value)}`).join(' · ');
     const comparisonsIn = (node) => {
       if (['and', 'or'].includes(node?.op) && Array.isArray(node.args))
         return node.args.flatMap(comparisonsIn);
@@ -338,7 +339,8 @@ function opsAnalysisEvidence(result, ruleInfo = {}) {
         return `${opsMetricNames[metric] || metric} ${observed} ${opsComparisons[condition.op]} 고정 기준 ${opsEvidenceValue(metric, condition.value)}`;
       }).join(' · ') : '';
     const detail = !signal ? ['규칙별 평가 자료가 부족합니다.', pendingConditions].filter(Boolean).join(' · ')
-      : comparisons || pendingConditions || [measures(signal.observed) && `관측 ${measures(signal.observed)}`]
+      : comparisons || pendingConditions || [measures(signal.observed) && `관측 ${measures(signal.observed)}`,
+        measures(signal.limits) && `기준 ${measures(signal.limits)}`]
         .filter(Boolean).join(' · ') || '관측값이 없어 비교하지 못했습니다.';
     return `<div class="variable-row"><strong>${safe(name)}</strong> <code>${safe(id)}</code><span>${verdict}${info.alert === false ? ' · 관찰 전용' : ''}${detail ? ' · ' + safe(detail) : ''}</span></div>`;
   }).join('');
@@ -658,6 +660,21 @@ const opsMetricNames = {requests: '요청 수', distinct_ids: '서로 다른 객
   fixed_min_status: '최소 상태 코드', fixed_max_status: '최대 상태 코드'};
 const opsMetricLabel = (name) => opsMetricNames[name] || ({recent_requests:'최근 요청 수', recent_errors:'최근 오류 응답 수'}[name]) || name;
 const opsRuleNames = {many_objects: '여러 객체 조회', burst: '요청 급증', denials: '거부 응답 증가'};
+// Common screening features used by the semif first stage (#174, #188, #189, #234). Kept apart from
+// opsMetricNames, which also lists the metrics the rule editor can choose from.
+const opsScreeningNames = {anomaly_score: '1차 선별 점수', request_count: '요청 수', requests_per_second: '초당 요청 수',
+  distinct_object_count: '서로 다른 객체 수', sequential_object_ratio: '순차 탐색 비율',
+  median_gap_seconds: '요청 간격 중앙값', min_gap_seconds: '요청 간격 최솟값',
+  auth_failure_ratio: '401·403 비율', not_found_ratio: '404 비율', other_error_ratio: '기타 오류 비율',
+  response_bytes_mean: '응답 크기 평균', response_bytes_max: '응답 크기 최대', response_bytes_sum: '응답 크기 합',
+  request_bytes_mean: '요청 크기 평균', duration_ms_mean: '응답 시간 평균', response_object_sum: '응답 객체 수 합',
+  ip_distinct_count: '사용한 IP 수', ua_distinct_count: '사용한 UA 수', ua_automation_ratio: '자동화 UA 비율',
+  ip_reputation: 'IP 평판'};
+function opsScreeningSignalName(id) {
+  if (id === 'first_stage_selection') return '1차 선별 점수';
+  const feature = id.startsWith('reference_deviation_') ? id.slice('reference_deviation_'.length) : null;
+  return feature ? `평소 범위 벗어남: ${opsScreeningNames[feature] || feature}` : null;
+}
 const opsComparisons = {lt: '<', lte: '≤', eq: '=', gte: '≥', gt: '>'};
 const opsMetrics = (config) => [...Object.keys(opsMetricNames), ...Object.keys(config.event_variables), ...Object.keys(config.derived_metrics)];
 const opsEventFields = {status: '응답 상태 코드', record_id: '객체 ID', actor: '요청자 ID', api_id: 'API ID', timestamp: '요청 시각'};
@@ -967,7 +984,7 @@ function opsRuleEditForm(config, name, template = '') {
   const rule = config.rules[name];
   const tree = opsRuleConditionTree(config, rule);
   return `<form id="ops-rule-edit-form" class="ops-form rule-edit-form" data-name="${safe(name)}"${template ? ` data-new-rule="true" data-template="${safe(template)}"` : ''}><h3>${safe(name)} 규칙 ${template ? '새로 만들기' : '편집'}</h3>
-    <p class="rule-create-guide">1. 이름과 조건을 입력하세요　2. 사용할 규칙을 켜고 알림 방식을 선택하세요　3. 반영한 뒤 ‘규칙 적용’을 눌러 저장하세요</p>
+    <p class="rule-create-guide">1. 이름과 조건 입력　2. 사용 여부와 알림 방식 선택　3. 반영 후 ‘규칙 적용’으로 저장</p>
     <label>규칙 설명 · 어떤 상황을 찾나요?<input name="description" maxlength="200" required value="${safe(template ? '' : rule.description || opsRuleNames[name] || name)}" placeholder="예: 짧은 시간에 요청이 많을 때"></label>
     <div class="rule-choice-grid"><label><input name="enabled" type="checkbox"${rule.enabled ? ' checked' : ''}> 이 규칙 사용 <small>새 규칙은 확인 전까지 꺼져 있습니다.</small></label>
     <label>조건이 맞으면<select name="alert"><option value="true"${rule.alert ? ' selected' : ''}>이상 알림</option><option value="false"${!rule.alert ? ' selected' : ''}>관찰만 (알림 없음)</option></select></label></div>
@@ -1146,6 +1163,7 @@ function opsBindReplay(data, editRules, draft = null, activeRules = null) {
         return;
       }
       $('#ops-rule-list').querySelectorAll('[data-confirm-delete]').forEach((item) => { delete item.dataset.confirmDelete; item.textContent = '삭제'; });
+      if (editor.querySelector('form')) { status.textContent = '편집 중인 규칙을 먼저 반영하거나 취소해야 합니다'; return; }
       editor.innerHTML = opsRuleEditForm(current(), button.dataset.ruleEdit);
       editor.scrollIntoView({block: 'nearest'});
     });
@@ -1295,6 +1313,7 @@ function opsBindReplay(data, editRules, draft = null, activeRules = null) {
           scope: {type: editForm.elements.scope_type.value, value: Number(editForm.elements.scope_value.value)}
         });
         applyDraft(next); editor.innerHTML = '';
+        if (editForm.dataset.newRule === 'true') $('#ops-rule-name').value = '';
         status.textContent = '화면에 변경사항을 반영했습니다. 규칙 적용을 확인해야 저장됩니다.';
       } catch (error) { editForm.querySelector('[role=status]').textContent = error.message; }
     });

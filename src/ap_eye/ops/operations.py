@@ -217,7 +217,13 @@ def inventory_signature(conn) -> str:
 
 
 def normalize_events(conn, events: list[dict]) -> tuple[list[dict], int]:
-    """Discard headers/bodies/query; ambiguous or absent object IDs remain null."""
+    """Discard headers/bodies/query; ambiguous or absent object IDs remain null.
+
+    Request origin (#188, #234): the gateway's IP and User-Agent fingerprints are hashed again like
+    the actor, and only their kinds are copied. Unknown values are "" and "unknown", never null.
+    The rule analyzer contract accepts only its own keys; build_event_input and live_analysis drop
+    the origin for rules and keep it for the common screening features.
+    """
     templates = spec_templates([row for row in list_apis(conn) if "openapi" in row["sources"]])
     safe, anonymous = [], 0
     for event in events:
@@ -229,7 +235,11 @@ def normalize_events(conn, events: list[dict]) -> tuple[list[dict], int]:
         variables = [i for i, segment in enumerate(segments) if re.fullmatch(r"\{[^{}]+\}", segment)]
         object_id = actual[variables[0]] if len(variables) == 1 and len(segments) == len(actual) else None
         safe.append({"timestamp": event["time"], "api_id": f"{event['method']} {path}",
-                     "actor": fingerprint(event["actor"]), "record_id": object_id, "status": event["status"]})
+                     "actor": fingerprint(event["actor"]), "record_id": object_id, "status": event["status"],
+                     "ip": fingerprint(event["client_ip"]) if event.get("client_ip") else "",
+                     "ip_kind": event.get("client_ip_kind") or "unknown",
+                     "ua": fingerprint(event["user_agent"]) if event.get("user_agent") else "",
+                     "ua_kind": event.get("user_agent_kind") or "unknown"})
     return safe, anonymous
 
 

@@ -40,6 +40,29 @@ def _text(value, field: str) -> str | None:
     return value
 
 
+# 표준 이름(JSESSIONID, PHPSESSID)이나 구분자로 나뉜 세션 접미사(memos_session, connect.sid 등).
+SESSION_COOKIE = re.compile(r"(?:^(?:jsessionid|phpsessid)|(?:^|[._-])(?:session(?:id)?|sess(?:id)?|sid))\Z",
+                            re.IGNORECASE)
+
+
+def _actor(headers: dict) -> str | None:
+    """요청자: 인증 헤더 지문, 없으면 세션 쿠키 지문. 둘 다 없으면 비로그인(None).
+
+    #213부터 게이트웨이는 쿠키를 {이름: 지문}으로 남긴다. 세션 쿠키만 쓰므로 분석 쿠키 등이 바뀌어도 요청자가 유지된다.
+    세션 쿠키 이름이 없는 로그는 전체 쿠키에서 빈 값을 제외하고 쓴다.
+    세션 쿠키 이름이 있어도 값이 모두 비어 있으면 비로그인으로 본다. 이전 문자열 로그는 그대로 읽는다.
+    """
+    authorization = _text(headers.get("authorization"), "request")
+    cookie = headers.get("cookie")
+    if authorization or cookie is None or isinstance(cookie, str):
+        return authorization or cookie
+    if not isinstance(cookie, dict) or not all(isinstance(value, str) for value in cookie.values()):
+        raise Invalid("invalid request")
+    session_names = [name for name in cookie if SESSION_COOKIE.search(name)]
+    names = sorted(name for name in (session_names or cookie) if cookie[name])
+    return "; ".join(f"{name}={cookie[name]}" for name in names) or None
+
+
 def _part(part, field: str) -> dict:
     part = {} if part is None else part
     if not isinstance(part, dict):
@@ -108,9 +131,9 @@ def to_event(record: dict) -> dict:
         "path": path,
         "query": _text(record.get("query"), "query") or "",
         "status": status,
-        # 요청자: 게이트웨이가 남긴 인증 지문. Merchant API 키는 원문이 아니라
-        # log.js의 HMAC 지문일 때만 actor로 받아 데이터 누출을 막는다.
-        "actor": _text(headers.get("authorization") or headers.get("cookie") or _merchant_actor(headers), "request"),
+        # 기존 Authorization/세션 쿠키 우선순위를 유지한다. Merchant API 키는
+        # log.js가 남긴 HMAC 지문일 때만 대체 actor로 받는다.
+        "actor": _actor(headers) or _merchant_actor(headers),
         "duration_ms": record.get("duration_ms"),
         **_client(record.get("client")),
         "request": request,
