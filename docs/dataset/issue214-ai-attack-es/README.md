@@ -22,6 +22,7 @@
 | --- | --- |
 | `manifest.json` | 앱별 실행 ID, AI가 작성한 가설, 요청 수, Planner·게이트웨이·ES 감사 해시 |
 | `es-request-index.jsonl` | 실제 게이트웨이 요청과 ES 문서를 조인할 `X-Request-ID`, 상태, AI intent ID, 검토 상태 |
+| `request-evidence.jsonl` | 요청별 합성 계정·객체 소유자 별칭, 게이트웨이/ES 문서 수, 비공개 표식 확인, 독립 판정 근거 |
 | `confirmed-attack-requests.jsonl` | 합성 객체의 소유권과 실제 응답을 독립 대조해 확정된 비인가 조회 요청만 추출 |
 | `es-bulk.ndjson` | 본문·쿠키·토큰 원문을 제외한 ES Bulk 적재용 투영본. 반복 적재해도 같은 문서 ID를 갱신한다. |
 

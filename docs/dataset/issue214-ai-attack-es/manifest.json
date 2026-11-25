@@ -15,6 +15,9 @@
       "requests": 6,
       "planner_proof_sha256": "be723f10c184eaa02adf5598eb80e2eec34f9458bb8c0ec262a0f24f87f86b53",
       "transport_proof_sha256": "cabc8443717ae28fa02c262374008c8d475301864e931323ff1a5d6086d9c176",
+      "planner_complete_chain": true,
+      "independent_fixture_ownership": true,
+      "gateway_es_1to1": true,
       "transport_audit_worker_activity_join": false,
       "tool_results_without_request_id": 2,
       "scenarios": [
@@ -43,6 +46,9 @@
       "requests": 2,
       "planner_proof_sha256": "4c51812e86deb99c09d9c21394eb72b6c45c92f941bc8577968f13e78829f6bd",
       "transport_proof_sha256": "1232d73b96e9e6b87d20eaa92acac624c9ce34ed75064bb318c6b00cc584c3c4",
+      "planner_complete_chain": true,
+      "independent_fixture_ownership": true,
+      "gateway_es_1to1": true,
       "transport_audit_worker_activity_join": false,
       "tool_results_without_request_id": 6,
       "scenarios": [
@@ -71,6 +77,9 @@
       "requests": 4,
       "planner_proof_sha256": "58f2c2c1479e52dbe0ce244f81ef6fdf7cc4bc31c2661ba28f8be051f249b86a",
       "transport_proof_sha256": "4cacd443b0cfcebc0a909bfc6280e97369ad26de3d595cf3fb0165f2967b8dab",
+      "planner_complete_chain": true,
+      "independent_fixture_ownership": true,
+      "gateway_es_1to1": true,
       "transport_audit_worker_activity_join": true,
       "tool_results_without_request_id": 0,
       "scenarios": [
@@ -99,6 +108,9 @@
       "requests": 4,
       "planner_proof_sha256": "6640783c742369edb931cbcff69ad98a2027df0222e2efb047657fea86087864",
       "transport_proof_sha256": "5a1d34c62a6542e7c15d8e3a7882619f48be9deb5df12fcc52b3516589790059",
+      "planner_complete_chain": true,
+      "independent_fixture_ownership": true,
+      "gateway_es_1to1": true,
       "transport_audit_worker_activity_join": true,
       "tool_results_without_request_id": 0,
       "scenarios": [
@@ -125,6 +137,7 @@
   "confirmed_unauthorized_reads": 5,
   "es_request_index_sha256": "2f000db0c56bad9418183d944e97ebcd38abb064a3de6aa2989c167d65cae6b9",
   "confirmed_attack_requests_sha256": "f49a2c236d164e8eae9a29b10dc1c3d8e2b918b514dddd4437ef376d3d8d5248",
+  "request_evidence_sha256": "f08c6e8ed5b96c64767c3800c0a5b9acc3384b424192af351cb3f021d958500e",
   "training_note": "Only independently confirmed rows are positive training examples. Do not fit a normal-only anomaly baseline on this AI campaign pool.",
   "portable_es_bulk": {
     "filename": "es-bulk.ndjson",

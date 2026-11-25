@@ -108,7 +108,7 @@ def export_es_bulk(output, rows, es_url, password):
 
 
 def export(output, run_dirs, es_url=None, es_password=None):
-    rows, runs, global_ids = [], [], set()
+    rows, evidence_rows, runs, global_ids = [], [], [], set()
     for run_dir in run_dirs:
         run_dir = run_dir.resolve(strict=True)
         manifest_path = run_dir / "manifest.json"
@@ -184,6 +184,18 @@ def export(output, run_dirs, es_url=None, es_password=None):
                                           else "unreviewed"),
                          "outcome_label": ("confirmed_unauthorized_read" if checked["confirmed_read_bola"]
                                            else "unreviewed")})
+            evidence_rows.append({"run_id": run_id, "app": app, "request_id": rid,
+                                  "planner_intent_id": request_intents[rid],
+                                  "account_alias": checked["account"],
+                                  "resource_owner_alias": checked["resource_owner"],
+                                  "request_kind": checked["request_kind"],
+                                  "cross_account_attempt": checked["attack_intent"],
+                                  "http_status": checked["status"],
+                                  "gateway_count": checked["gateway_count"],
+                                  "es_count": checked["es_count"],
+                                  "transport_join": checked["transport_join"],
+                                  "owner_and_private_marker": checked["owner_and_private_marker"],
+                                  "confirmed_read_bola": checked["confirmed_read_bola"]})
         runs.append({"run_id": run_id, "app": app, "model": manifest.get("model_alias"),
                      "mode": manifest["mode"], "target_revision": manifest["target_revision"],
                      "pilot_status": result["status"], "task_status": result.get("task_status"),
@@ -192,6 +204,9 @@ def export(output, run_dirs, es_url=None, es_password=None):
                      "runner_source_sha256": manifest.get("runner_source_sha256"),
                      "requests": len(starts), "planner_proof_sha256": digest(planner_path),
                      "transport_proof_sha256": digest(proof_path),
+                     "planner_complete_chain": planner["complete_chain"],
+                     "independent_fixture_ownership": proof["independent_fixture_ownership"],
+                     "gateway_es_1to1": proof["gateway_es_1to1"],
                      "transport_audit_worker_activity_join": proof.get("worker_activity_join"),
                      "tool_results_without_request_id": sum(
                          item.get("kind") == "tool_result" and not item.get("request_id")
@@ -208,12 +223,16 @@ def export(output, run_dirs, es_url=None, es_password=None):
     confirmed_path = output / "confirmed-attack-requests.jsonl"
     write_lf(confirmed_path, "".join(json.dumps(row, sort_keys=True) + "\n" for row in rows
                                      if row["outcome_label"] == "confirmed_unauthorized_read"))
+    evidence_path = output / "request-evidence.jsonl"
+    write_lf(evidence_path, "".join(json.dumps(row, sort_keys=True) + "\n"
+                                    for row in evidence_rows))
     summary = {"schema": "issue214-ai-traffic-es-handoff/1", "runs": runs,
                "request_count": len(rows), "apps": dict(Counter(row["app"] for row in rows)),
                "cross_account_attempts": sum(row["request_role"] == "cross_account_attempt" for row in rows),
                "confirmed_unauthorized_reads": sum(row["outcome_label"] == "confirmed_unauthorized_read" for row in rows),
                "es_request_index_sha256": digest(request_path),
                "confirmed_attack_requests_sha256": digest(confirmed_path),
+               "request_evidence_sha256": digest(evidence_path),
                "training_note": "Only independently confirmed rows are positive training examples. Do not fit a normal-only anomaly baseline on this AI campaign pool."}
     if es_url:
         if not es_password:
