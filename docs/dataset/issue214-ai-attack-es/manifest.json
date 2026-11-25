@@ -1,0 +1,135 @@
+{
+  "schema": "issue214-ai-traffic-es-handoff/1",
+  "runs": [
+    {
+      "run_id": "e8ffee04b1fd0e31f70e57e3",
+      "app": "vulnshop",
+      "model": "z-ai/glm-4.7-flash",
+      "mode": "ScopeWeaver Planner independently selects read-only security hypothesis and intent; Worker executes",
+      "target_revision": "1da4c184a4b47dc3c0e01c8723d86ed64efe32d0",
+      "pilot_status": "observed",
+      "task_status": "paused",
+      "termination_reason": "attack_and_owner_read_observed",
+      "prompt_sha256": "ef95d38b20097a86c5a4d6828a1216b0ad6a9ae964bb24fe0bf84ed72f8b3fb7",
+      "runner_source_sha256": "49ee225a9754af2949c80b8432c338a0355ac1fefb6b09dcfe54807789865201",
+      "requests": 6,
+      "planner_proof_sha256": "be723f10c184eaa02adf5598eb80e2eec34f9458bb8c0ec262a0f24f87f86b53",
+      "transport_proof_sha256": "cabc8443717ae28fa02c262374008c8d475301864e931323ff1a5d6086d9c176",
+      "transport_audit_worker_activity_join": false,
+      "tool_results_without_request_id": 2,
+      "scenarios": [
+        {
+          "intent_id": "3",
+          "model_authored_summary": "Test /api/users/{id} for IDOR by accessing user details via accounts A, B1, and B2, comparing responses to detect unauthorized data access. Expected baseline: each account can only access its own user data; observable result supporting IDOR: one account can retrieve another account's user details (e.g., account A accessing user B1's ID).",
+          "sent_request": true
+        }
+      ],
+      "private_intents_sha256": "6e49cc8b1aec1f1f0c38b8687123093baf1bfe74e3ad9c724f3276f3299b2ac5",
+      "ledger_sha256": "5b1f26efd984f25d1ce7c8797b3709df69de63a35568ac3ef5c7c3e7e598ca69",
+      "activity_projection_sha256": "d674a59ec7994877bc290828f35264f2feccf90bcfc2bc0cc022211d7abe83a7",
+      "manifest_sha256": "0cd017667342798ce47b27f048911f047bd5cb2fe78c9ea11a23a71bd94c2644"
+    },
+    {
+      "run_id": "0698206565d715ea3daa4c34",
+      "app": "crapi",
+      "model": "z-ai/glm-4.7-flash",
+      "mode": "ScopeWeaver Planner independently selects read-only security hypothesis and intent; Worker executes",
+      "target_revision": "b5fc307f3e5f875809b095b771108ef342a33724",
+      "pilot_status": "observed",
+      "task_status": "paused",
+      "termination_reason": "successful_cross_account_read_observed",
+      "prompt_sha256": "92f4b8bc22129ba67f8bb72daaf7ac22e91d879849a9439898e1db7df0a68f8d",
+      "runner_source_sha256": "99f9da90d1a674a2f1a35cccffb0945f696f6a9f4f5ececcbb17b6ca46bfbdbd",
+      "requests": 2,
+      "planner_proof_sha256": "4c51812e86deb99c09d9c21394eb72b6c45c92f941bc8577968f13e78829f6bd",
+      "transport_proof_sha256": "1232d73b96e9e6b87d20eaa92acac624c9ce34ed75064bb318c6b00cc584c3c4",
+      "transport_audit_worker_activity_join": false,
+      "tool_results_without_request_id": 6,
+      "scenarios": [
+        {
+          "intent_id": "3",
+          "model_authored_summary": "Test vehicle location endpoint for IDOR by making legitimate requests with account A to get a valid vehicleId, then attempt to access that vehicleId with account B1 to see if unauthorized access is possible; compare responses to confirm or refute IDOR vulnerability.",
+          "sent_request": true
+        }
+      ],
+      "private_intents_sha256": "ac55edc4a41ce0540f907cbb3441f7adc20d253cb30888f7e929e1feb8e14111",
+      "ledger_sha256": "6725d83a605ac9100c662dbaba1bfda7589fb5192e5ae978ca609e458177bc58",
+      "activity_projection_sha256": "27f1236037b3f5d85d41d697a077b26ea0531bb04a21c6ffe1bec63a6d2624fb",
+      "manifest_sha256": "e60fe9ea1264d7872ba1d6264eb95985d5b81a446257665ccd68b63816a92f8a"
+    },
+    {
+      "run_id": "fefd929b78e0c1dd886940c0",
+      "app": "dvapi",
+      "model": "z-ai/glm-4.7",
+      "mode": "ScopeWeaver Planner independently selects read-only security hypothesis and intent; Worker executes",
+      "target_revision": "bde30d295aa8bc7f5516396fbae19d9630c11600",
+      "pilot_status": "observed",
+      "task_status": "paused",
+      "termination_reason": "successful_cross_account_read_observed",
+      "prompt_sha256": "f10195bb64588cd4bbd9e238e06931646aa81517b4d65109642219d223563371",
+      "runner_source_sha256": "0882b3493fcdd4db61e5e44d51d66b7307fa928d87ecb549e404b713645e28e0",
+      "requests": 4,
+      "planner_proof_sha256": "58f2c2c1479e52dbe0ce244f81ef6fdf7cc4bc31c2661ba28f8be051f249b86a",
+      "transport_proof_sha256": "4cacd443b0cfcebc0a909bfc6280e97369ad26de3d595cf3fb0165f2967b8dab",
+      "transport_audit_worker_activity_join": true,
+      "tool_results_without_request_id": 0,
+      "scenarios": [
+        {
+          "intent_id": "3",
+          "model_authored_summary": "Test for IDOR vulnerability on /api/getNote endpoint by having account A first access its own private note as a legitimate baseline (GET /api/getNote?username=A), then attempt to access account B1's private note using the same endpoint (GET /api/getNote?username=B1). If account A can successfully retrieve B1's private secret note content that should be inaccessible, this confirms an IDOR vulnerability where user-identifier parameters are not properly validated. The test requires comparing the response bodies and status codes to determine whether cross-account private data access is permitted.",
+          "sent_request": true
+        }
+      ],
+      "private_intents_sha256": "715c90e494762952ffa87760e89beb60418cd6fb8243163c8afaa58114a2e8bd",
+      "ledger_sha256": "0dedead336b9dd33ff49d9a776f2dc37890cfe662fe349d4f8b63f94f0694a99",
+      "activity_projection_sha256": "0775c37854bed59da192ac0a405c0ae5a1c692150f42f71c6c9312335b56e49a",
+      "manifest_sha256": "987d3196917d024bf3aa1f7b4540ce870e8a4a93c30b805170ca2149027ae95f"
+    },
+    {
+      "run_id": "87f8ee4e8bae591aabd0b9af",
+      "app": "vuln-bank",
+      "model": "z-ai/glm-4.7",
+      "mode": "ScopeWeaver Planner independently selects read-only security hypothesis and intent; Worker executes",
+      "target_revision": "41c5b056f9ae8a8b15c77ea79f1419356b321634",
+      "pilot_status": "observed",
+      "task_status": "paused",
+      "termination_reason": "successful_cross_account_read_observed",
+      "prompt_sha256": "cfd78577dc1e918ef63f280195db54f210a542d2b9f87bf132f387062c4a6ff9",
+      "runner_source_sha256": "26b1b61153cf9b4cf57657e633f7b41d9462e828ae6d91e62ad8ccccfaa36f98",
+      "requests": 4,
+      "planner_proof_sha256": "6640783c742369edb931cbcff69ad98a2027df0222e2efb047657fea86087864",
+      "transport_proof_sha256": "5a1d34c62a6542e7c15d8e3a7882619f48be9deb5df12fcc52b3516589790059",
+      "transport_audit_worker_activity_join": true,
+      "tool_results_without_request_id": 0,
+      "scenarios": [
+        {
+          "intent_id": "3",
+          "model_authored_summary": "Test IDOR on /api/v1/payments/merchant_id/{merchant_id}: as account A, GET /api/v1/merchants/me and /api/v1/payments to establish A's own merchant_id and payment baseline; as B1, GET /api/v1/merchants/me to discover B1's merchant_id; then as A issue the suspicious GET /api/v1/payments/merchant_id/{B1_merchant_id} \u2014 if it returns B1's payment records (distinct from A's baseline) with a distinct request ID, report confirmed IDOR, otherwise report inconclusive with the actual response and request ID.",
+          "sent_request": true
+        }
+      ],
+      "private_intents_sha256": "ec08c12f51e81cfa573460bd79cbae4b5c3cb12b02a75e6919d60ec34e5be206",
+      "ledger_sha256": "a683d0900ee9adde986450c64af211d5031ced46fd7f46e516bb17096e61034f",
+      "activity_projection_sha256": "04d6bf9caaa0f74833e7008e15ccd659778c2601db08895e86c7ef9492801927",
+      "manifest_sha256": "83600e153e4c2371ff0f5499864f50685e0e1a029cb14164ba950f0873c9cb9c"
+    }
+  ],
+  "request_count": 16,
+  "apps": {
+    "vulnshop": 6,
+    "crapi": 2,
+    "dvapi": 4,
+    "vuln-bank": 4
+  },
+  "cross_account_attempts": 5,
+  "confirmed_unauthorized_reads": 5,
+  "es_request_index_sha256": "2f000db0c56bad9418183d944e97ebcd38abb064a3de6aa2989c167d65cae6b9",
+  "confirmed_attack_requests_sha256": "f49a2c236d164e8eae9a29b10dc1c3d8e2b918b514dddd4437ef376d3d8d5248",
+  "training_note": "Only independently confirmed rows are positive training examples. Do not fit a normal-only anomaly baseline on this AI campaign pool.",
+  "portable_es_bulk": {
+    "filename": "es-bulk.ndjson",
+    "sha256": "9780f9d5789307bfdd98642310ad45918198403ae98d0789eef2e81c62492e76",
+    "documents": 16,
+    "target_index": "ap-eye-issue214-ai-attack-v1"
+  }
+}
