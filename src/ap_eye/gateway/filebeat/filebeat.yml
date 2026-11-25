@@ -32,6 +32,7 @@ processors:
         - {from: gw.query, to: url.query}
         # IP·UA는 지문이라 ECS client.ip(ip 타입)에 넣지 않는다
         - {from: gw.client, to: ap_eye.client}
+        - {from: gw.connection, to: ap_eye.connection}  # #224 같은 TCP 연결 지문
         - {from: gw.duration_ms, to: ap_eye.duration_ms}
         - {from: gw.upstream_status, to: ap_eye.upstream_status}
         - {from: gw.request, to: ap_eye.request}

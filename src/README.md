@@ -274,6 +274,7 @@ python -B -m unittest -v ap_eye.tests.test_get_adapter ap_eye.tests.test_evidenc
 | `time` | 시각 (ISO 8601, 시간대 포함) |
 | `request_id` | nginx가 붙인 요청 ID |
 | `client` | 보낸 쪽 IP·User-Agent의 지문(`ip`, `ua`)과 종류(`ip_kind`, `ua_kind`). 원문은 남기지 않는다(#188) |
+| `connection` | 같은 TCP 연결 지문(`id`, 접속 주소·포트·nginx 연결 번호의 지문)과 연결 안 순번(`seq`). 같은 연결이면 같은 클라이언트다(#224) |
 | `method`, `host`, `path` | `path`는 쿼리를 뺀 원래 경로 (디코딩하지 않음) |
 | `query` | 쿼리 문자열 |
 | `status`, `upstream_status` | 게이트웨이 응답 상태, API 응답 상태 |
@@ -334,6 +335,19 @@ with open(".runtime/gateway/access.log", encoding="utf-8") as handle:
 - 실패한 줄은 버리지 않고 센다. 이유는 `invalid status` 같은 고정 문구라 줄 내용(민감 값이 섞였을 수 있음)이 집계에 남지 않는다
 - `status`는 100~599 정수, `path`는 `/`로 시작하는 문자열, `method`는 영문 대문자, `request`·`response`는 객체여야 한다. 틀리면 실패로 센다(#83 리뷰)
 - 테스트 샘플 `ap_eye/tests/data/gateway_access.jsonl`은 실제 게이트웨이를 거친 요청 10건이다
+
+### 세션 묶기 (#224)
+
+1차에서 잡힌 요청 하나로 ES에서 같은 사용자의 요청(정찰 → 로그인 → 이후 요청)을 시간순으로 모은다. 이벤트는 위 공통 이벤트에 `basis`(`token`, `cookie`, `login`, `connection`, `ip`)와 `anchor`(기준 요청 여부)를 더한 것이다. 규칙과 근거는 [세션 묶기 근거](../docs/research/2026-11-22-세션-묶기-근거.md).
+
+```bash
+ES_PASSWORD=<elastic 비밀번호> python -m ap_eye.collector.session <request_id>
+```
+
+```python
+from ap_eye.collector.session import es_search, group_session
+events = group_session(es_search(), request_id)
+```
 
 ## 명세·트래픽 대조 (#71)
 
