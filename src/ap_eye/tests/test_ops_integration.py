@@ -415,22 +415,20 @@ class OpsIntegrationTests(unittest.TestCase):
             rows = [row['payload'] for row in admin.get('/api/operations').json()['analyses']
                     if row['payload'].get('batch_id') == imported.json()['id']]
         self.assertEqual(len(rows), 1)
-        return rows[0]['result']
+        return rows[0]
 
     def test_shipped_default_alerts_on_multi_object_403_import(self):
-        result = self._import_shipped_default(403, 6)
+        result = self._import_shipped_default(403, 6)['result']
         self.assertEqual((result['status'], result['alert']), ('ok', True))
         self.assertTrue(result['signals']['denied_multi_object_403']['matched'])
 
     def test_shipped_default_ignores_normal_200_bulk_import(self):
-        result = self._import_shipped_default(200, 30)
-        # Rule-level signal is clear (no multi-object 403), but the pipeline did NOT
-        # produce a verified normal result: the import lacks a complete-window
-        # watermark, so overall status is insufficient_data (alert None, not False/ok).
-        # Do not read this as a normal pass; routing/producer watermark is out of scope.
-        self.assertEqual(result['status'], 'insufficient_data')
-        self.assertEqual(result['reason'], 'import has no verified complete-window watermark')
-        self.assertIsNone(result['alert'])
+        saved = self._import_shipped_default(200, 30)
+        result = saved['result']
+        # #239: the detector's own clear status is preserved as-is (no faked insufficient_data);
+        # the import's lack of a complete-window watermark is recorded separately via
+        # window_verified/routing, not by rewriting the rule-level result.
+        self.assertEqual((result['status'], result['alert']), ('ok', False))
         self.assertIsNone(result.get('decision'))  # absent or None: no decision made
         denied = result['signals']['denied_multi_object_403']
         self.assertIs(denied['matched'], False)
@@ -438,6 +436,8 @@ class OpsIntegrationTests(unittest.TestCase):
         self.assertEqual(result['observed_variables'], {
             name: {'value': value, 'window_seconds': 300} for name, value in
             (('recent_errors', 0), ('recent_requests', 30), ('denied_distinct_objects', 0))})
+        self.assertIs(saved['window_verified'], False)  # never claimed complete
+        self.assertEqual((saved['routing']['rule_state'], saved['routing']['window_verified']), ('clear', False))
 
     def test_import_applies_named_window_threshold_without_saved_baseline(self):
         admin, replay = self.prepare()
