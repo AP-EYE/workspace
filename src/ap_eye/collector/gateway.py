@@ -123,7 +123,7 @@ def to_event(record: dict) -> dict:
         "host": _text(record.get("host"), "host"),
         "method": method.upper(),
         "path": path,
-        "query": _text(record.get("query"), "query") or "",
+        "query": _text(record.get("query"), "query"),  # None = not captured (unknown), "" = no query string
         "status": status,
         "actor": _actor(headers),
         "duration_ms": record.get("duration_ms"),

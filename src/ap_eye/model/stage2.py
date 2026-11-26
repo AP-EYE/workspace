@@ -14,16 +14,24 @@ from pathlib import Path
 import re
 from time import perf_counter
 
+from ap_eye.collector.session_summary import SCHEMA as SESSION_SCHEMA, summarize_session
 from .connector import (ModelResponseError, ModelUnavailable, _model_identity,
                         validate_config)
 from .contract import (STAGE2_BASIS_STATES, STAGE2_ERROR_CODES, STAGE2_SCHEMA_VERSION,
                        Stage2ContractError, build_summary, make_stage2_result,
                        parse_stage2_analysis, _numbers_only)
+from .routing import ml_branch_state
 from .stage2_generation import REASONS, generation_schema, validate_conclusion
 
 CONFIG_PATH = Path(__file__).with_name('stage2-config.json')
 INPUT_VERSION = 'ap-eye.stage2-input/1'
-ANALYZER_VERSION = 'ap-eye.stage2-analyzer/2'
+SESSION_INPUT_VERSION = 'ap-eye.stage2-input/2'
+ANALYZER_VERSION = 'ap-eye.stage2-analyzer/3'
+RULE_SOURCE_REF, ML_SOURCE_REF = 'first-stage-input', 'first-stage-ml'
+GENERATED_SOURCE_REFS = (RULE_SOURCE_REF, ML_SOURCE_REF)
+_SAFE_VERSION = re.compile(r'[A-Za-z0-9._-]{1,32}')
+_SAFE_ANALYZER = re.compile(r'[a-z0-9_]{1,40}')
+_SHA256 = re.compile(r'[0-9a-f]{64}')
 
 
 def load_stage2_config() -> dict:
@@ -66,7 +74,55 @@ def first_stage_state(first: object) -> str:
     return 'suspect' if alert is True else 'normal' if alert is False else 'insufficient'
 
 
-def prepare_input(first: dict, *, evidence: list | tuple = ()) -> dict:
+_SESSION_FLAG_LEAVES = frozenset({'role', 'admin', 'visibility', 'public', 'private', 'shared'})
+
+
+def session_refs(session: dict | None) -> dict[str, str]:
+    """세션 요약에서 계약 근거 카탈로그를 고정 순서로 만든다. authorization은 만들지 않는다.
+
+    - identity: anchor.actor에 로그인 기록(login_seq)과 식별자(ids)가 확인된 경우에만 제공.
+    - object: anchor.object가 있을 때 제공.
+    - access: 응답 본문이 수집돼 객체 내용(fields/list)이 확인됐거나 401/403 차단일 때만 제공.
+    """
+    if not isinstance(session, dict):
+        return {}
+    events = session.get('events')
+    if not isinstance(events, list) or not events:
+        return {}
+    refs = {'ev:session:flow': 'observation'}
+    anchor = next((item for item in events if isinstance(item, dict) and item.get('anchor')), None)
+    if anchor:
+        actor = anchor.get('actor')
+        actors = session.get('actors') if isinstance(session.get('actors'), dict) else {}
+        actor_info = actors.get(actor) if isinstance(actor, str) and actor else None
+        if (isinstance(actor_info, dict)
+                and isinstance(actor_info.get('login_seq'), int)
+                and not isinstance(actor_info.get('login_seq'), bool)
+                and isinstance(actor_info.get('ids'), dict)
+                and any(k.rsplit('.', 1)[-1].lower() not in _SESSION_FLAG_LEAVES for k in actor_info['ids'])):
+            refs['ev:session:identity'] = 'identity'
+        if anchor.get('object'):
+            refs['ev:session:object'] = 'object'
+        resp = anchor.get('resp') if isinstance(anchor.get('resp'), dict) else {}
+        has_body_evidence = resp.get('logged') == 'full' and bool(resp.get('fields') or resp.get('list'))
+        is_blocked_status = anchor.get('status') in (401, 403) and not (resp.get('fields') or resp.get('list'))
+        if has_body_evidence or is_blocked_status:
+            refs['ev:session:access'] = 'access'
+    return refs
+
+
+def _validate_session_summary(session: object) -> None:
+    if not isinstance(session, dict):
+        raise ValueError('invalid session summary')
+    if session.get('schema_version') != SESSION_SCHEMA:
+        raise ValueError('invalid session summary version')
+    events = session.get('events')
+    if not isinstance(events, list) or not all(isinstance(item, dict) for item in events):
+        raise ValueError('invalid session summary events')
+
+
+def prepare_input(first: dict, *, evidence: list | tuple = (), generated: list | tuple = (),
+                  session: dict | None = None) -> dict:
     """Create an input snapshot. Evidence must be independently sourced summaries.
 
     Each optional item has ref/kind/text/source_ref. Callers must bind it to this
@@ -78,12 +134,14 @@ def prepare_input(first: dict, *, evidence: list | tuple = ()) -> dict:
         raise Stage2ContractError('invalid_first_stage_result')
     if not isinstance(evidence, (list, tuple)) or len(evidence) > 16:
         raise ValueError('invalid evidence summaries')
+    if session is not None:
+        _validate_session_summary(session)
     numeric = build_summary(first)
     # Insufficient windows may have no matched rule. Actual numeric observations
     # still explain what is present, without inventing an alert or a missing value.
     numeric['observed'] = _numbers_only(first.get('observed'))
-    items = []
-    if numeric['suspected_rules'] or numeric['observed']:
+    items = [deepcopy(item) for item in generated]  # server-built observations (routed input)
+    if not items and (numeric['suspected_rules'] or numeric['observed']):
         items.append({'ref': 'ev:observation:1', 'kind': 'observation',
                       'text': json.dumps(numeric, ensure_ascii=False, allow_nan=False),
                       'source_ref': 'first-stage-input'})
@@ -99,16 +157,94 @@ def prepare_input(first: dict, *, evidence: list | tuple = ()) -> dict:
                 raise ValueError('invalid evidence text')
             value.encode('utf-8')
         items.append(deepcopy(item))
-    if len(items) > 16 or len({i['ref'] for i in items}) != len(items):
+    srefs = session_refs(session) if session is not None else {}
+    all_refs = [i['ref'] for i in items] + list(srefs)
+    if len(all_refs) > 16 or len(set(all_refs)) != len(all_refs):
         raise ValueError('duplicate evidence reference')
-    result = {'schema_version': INPUT_VERSION, 'first_stage_state': state, 'evidence': items}
+    if session is not None:
+        result = {'schema_version': SESSION_INPUT_VERSION, 'first_stage_state': state,
+                  'evidence': items, 'session': deepcopy(session)}
+    else:
+        result = {'schema_version': INPUT_VERSION, 'first_stage_state': state, 'evidence': items}
     if len(json.dumps(result, ensure_ascii=False).encode('utf-8')) > 32768:
         raise Stage2ContractError('stage2_input_too_large')
     return result
 
 
+def session_budget(first: dict, evidence: list | tuple = ()) -> int:
+    base_bytes = len(json.dumps(prepare_input(first, evidence=evidence), ensure_ascii=False).encode('utf-8'))
+    return 32768 - base_bytes - len(', "session": ') - 16
+
+
+def prepare_session_input(first: dict, *, evidence: list | tuple = (), events: list[dict]) -> dict:
+    budget = session_budget(first, evidence=evidence)
+    summary = summarize_session(events, max_bytes=budget)
+    return prepare_input(first, evidence=evidence, session=summary)
+
+
+def ml_observation(ml: object) -> dict | None:
+    """Bounded ML evidence: finite numbers, a boolean and approved provenance only.
+
+    Never copies raw errors, model names/IDs, API IDs or arbitrary ``detail`` keys. An anomaly is a
+    screening signal, never an authorization fact.
+    """
+    state = ml_branch_state(ml)
+    if state in ('absent', 'invalid', 'not_run'):
+        return None
+    if state not in ('hit', 'clear'):
+        return {'source': 'ml', 'status': state}
+    from ap_eye.analyzers.ml_detectors import DETECTOR_NAMES  # light: PyOD itself stays lazy
+    detail = ml.get('detail') if isinstance(ml.get('detail'), dict) else {}
+    value = {'source': 'ml', 'status': 'ok', 'anomalous': ml['anomalous'],
+             'score': float(ml['score']), 'threshold': float(ml['threshold'])}
+    if detail.get('detector_name') in DETECTOR_NAMES:
+        value['detector'] = detail['detector_name']
+    if isinstance(ml.get('analyzer'), str) and _SAFE_ANALYZER.fullmatch(ml['analyzer']):
+        value['analyzer'] = ml['analyzer']
+    if isinstance(ml.get('version'), str) and _SAFE_VERSION.fullmatch(ml['version']):
+        value['analyzer_version'] = ml['version']
+    uploaded = detail.get('model_source') == 'uploaded'
+    value['model_source'] = 'uploaded' if uploaded else 'placeholder'
+    if uploaded and isinstance(detail.get('bundle_sha256'), str) and _SHA256.fullmatch(detail['bundle_sha256']):
+        value['bundle_sha256'] = detail['bundle_sha256']
+    return value
+
+
+def prepare_routed_input(rule: object, ml: object, route: dict, *, evidence: list | tuple = (),
+                         session: dict | None = None) -> dict:
+    """Input snapshot for a server-derived sequential rule-then-ML route (``routing.route_first_stage``).
+
+    The rule and ML branches become separate generated observations (source_ref ``first-stage-input``
+    and ``first-stage-ml``); the route's state decides the first-stage state. Reviewed ``evidence``
+    follows them unchanged.
+    """
+    state = {'suspect': 'suspect', 'no_signal': 'normal', 'insufficient': 'insufficient'}.get(route.get('state'))
+    # A rule branch with an uninterpretable status stays a registration failure unless ML found a signal.
+    if state is None or (route.get('rule_state') == 'invalid' and state != 'suspect'):
+        raise Stage2ContractError('invalid_first_stage_result')
+    generated = []
+    if isinstance(rule, dict):
+        numeric = build_summary(rule)
+        numeric['observed'] = _numbers_only(rule.get('observed'))
+        if numeric['suspected_rules'] or numeric['observed']:
+            generated.append({'ref': 'ev:observation:1', 'kind': 'observation', 'source_ref': RULE_SOURCE_REF,
+                              'text': json.dumps({'source': 'rule', **numeric}, ensure_ascii=False, allow_nan=False)})
+    # ML evidence exists only when ML was consulted (after a valid rule clear). A rule hit or an unusable rule
+    # short-circuits it (route ml_state not_run), so a stored ML result is never copied in.
+    observation = ml_observation(ml) if route.get('ml_state') != 'not_run' else None
+    if observation is not None:
+        generated.append({'ref': 'ev:observation:2', 'kind': 'observation', 'source_ref': ML_SOURCE_REF,
+                          'text': json.dumps(observation, ensure_ascii=False, allow_nan=False)})
+    if not isinstance(evidence, (list, tuple)):
+        raise ValueError('invalid evidence summaries')
+    return prepare_input({'status': 'ok', 'decision': state}, evidence=evidence, generated=generated, session=session)
+
+
 def catalog(prepared: dict) -> dict:
-    return {item['ref']: item['kind'] for item in prepared['evidence']}
+    out = {item['ref']: item['kind'] for item in prepared['evidence']}
+    if 'session' in prepared:
+        out.update(session_refs(prepared['session']))
+    return out
 
 
 def render_stage2_prompt(prepared: dict) -> tuple[str, str]:
@@ -125,11 +261,24 @@ def render_stage2_prompt(prepared: dict) -> tuple[str, str]:
   allowed + returned -> 정상; denied + blocked -> 정상; denied + returned -> BOLA.
 미확인/충돌/그 밖의 조합은 보류하고 context.limitations에 구체적인 부족 사유를 적는다.
 요청량, HTTP 200, 타인 소유, 높은 confidence만으로 위반을 확정하지 않는다.
+규칙 신호(source=rule)와 ML 신호(source=ml)는 선별 신호일 뿐 인가 근거가 아니다. 이상 신호만으로 denied나 BOLA를 확정하지 않는다.
 basis의 refs는 해당 kind만 인용하며 그 ref를 evidence에도 한 번씩 설명한다.
 없는 kind는 unknown/[]이다. unknown은 자료가 존재해도 불충분할 때 선택할 수 있다.
 reason은 conclusion_reasons에서 판정과 근거 상태에 맞는 문장을 그대로 선택한다.
 사례별 설명은 evidence[].reason에 한국어로 간결하게 쓴다. 허용된 반환을 위반이라고 설명하지 않는다.
 confidence는 0~1 숫자, 미확인은 -1. context.refs는 []이다.
+세션 흐름 분석 규칙:
+- input.session이 있으면 anchor 한 건만 보지 않고 세션 전체 흐름을 근거로 판단한다.
+- events는 시간순(seq 오름차순)이며 생략된 seq 구간은 omitted에 건수·단계·패턴으로 요약돼 있다.
+- phase는 recon(인증 전 정찰), auth(로그인·인증), object(객체 조회), other(기타)다.
+- 반드시 "정찰 → 인증 → 객체 조회 → 응답" 순서와 요청·응답 연결 관계를 따라 읽는다.
+- actors.login_seq·ids는 로그인 응답으로 확인된 자기 가명 식별자이고, events[].from은 요청한 object가 앞서 나온 같은 종류 객체 응답(seq·field)과의 연결이다.
+- anchor의 object가 자기 식별자와 같은 가명인지, 정찰이나 앞선 응답에서 얻은 객체인지, anchor 응답(status·resp.fields 예: owner 가명)이 누구 객체를 반환했는지를 순서대로 확인한다.
+- 세션 근거 참조: ev:session:flow는 전체 흐름·생략 구간(observation), ev:session:identity는 로그인 응답으로 식별자가 확인된 요청 주체(identity), ev:session:object는 anchor.object와 from 연결(object), ev:session:access는 수집된 응답 본문(logged=="full" 및 fields/list) 또는 401/403 차단 근거(access)를 가리킨다.
+- 로그인 기록 없이 actor 별칭만 있으면 identity는 unknown, 응답 본문이 수집되지 않은 HTTP 200만 있으면 access는 unknown으로 둔다.
+- 세션 흐름이 있을 때 evidence[].reason에는 seq를 들어 흐름을 적는다(예: "정찰(seq 1) → 로그인(seq 3, A1 user.id=V3) → 객체 V2 조회(seq 5) → 200 owner=V5").
+- 세션 흐름만으로 authorization을 추정하지 않는다. 타인 객체가 반환됐더라도 공개·공유 여부를 알려주는 독립 정책·소유자 권한 근거가 없으면 authorization은 unknown으로 두고, context.limitations에 관측된 흐름과 부족한 권한 근거를 구체적으로 적는다.
+- input.session이 없으면 기존 근거만 사용한다.
 추가 키, 마크다운, 생각 과정 없이 Schema에 맞는 JSON 객체 하나만 출력하라. /no_think'''
     return system, json.dumps({'input': prepared, 'conclusion_reasons': REASONS,
                                'output_schema': generation_schema(catalog(prepared))}, ensure_ascii=False)
@@ -160,13 +309,18 @@ def analyze_stage2(prepared: dict, *, analysis_id=None, backend=None, config=Non
     context['transfer_policy'] = config['data_scope']
     try:
         # Rebuild the snapshot to validate even stored/caller-supplied input.
-        if prepared['schema_version'] != INPUT_VERSION:
+        if prepared['schema_version'] not in (INPUT_VERSION, SESSION_INPUT_VERSION):
             raise ValueError('invalid input version')
+        session = prepared.get('session')
+        if prepared['schema_version'] == INPUT_VERSION and session is not None:
+            raise ValueError('unexpected session for input version')
+        if prepared['schema_version'] == SESSION_INPUT_VERSION and session is None:
+            raise ValueError('missing session for input version')
         state = prepared['first_stage_state']
         if state not in ('suspect', 'insufficient'):
             return finish('skipped', 'skipped_disabled' if state == 'disabled' else 'skipped_no_alert')
         items = prepared['evidence']
-        rebuilt = prepare_input({'status': 'ok', 'decision': state}, evidence=items)
+        rebuilt = prepare_input({'status': 'ok', 'decision': state}, evidence=items, session=session)
         if rebuilt != prepared:
             raise ValueError('invalid input')
         system, user = render_stage2_prompt(prepared)

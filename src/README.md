@@ -367,12 +367,43 @@ with open(".runtime/gateway/access.log", encoding="utf-8") as handle:
 
 ```bash
 ES_PASSWORD=<elastic 비밀번호> python -m ap_eye.collector.session <request_id>
+ES_PASSWORD=<elastic 비밀번호> python -m ap_eye.collector.session_summary <request_id>
+ES_PASSWORD=<elastic 비밀번호> python -m ap_eye.model.stage2_session <request_id> [--first-stage file.json] [--dry-run]
 ```
 
 ```python
 from ap_eye.collector.session import es_search, group_session
+from ap_eye.collector.session_summary import summarize_session
 events = group_session(es_search(), request_id)
+summary = summarize_session(events)  # 32KB 이내 세션 요약 (#215)
 ```
+
+### ES에서 피처 추출 (#242)
+
+게이트웨이 파일 대신 ES(#212 공통 포맷)에서 기간 `[start, end)`의 로그를 읽는다. 문서는 `session.to_record()`로 게이트웨이 로그 한 줄 모양으로 되돌린 뒤 `to_event()`로 바꾸므로, 결과는 `read_gateway_log()`와 같은 `(이벤트, 집계)`다. 피처 추출(`collector_events`, `window`)은 그대로 쓴다.
+
+- 정렬은 `@timestamp`(게이트웨이 시각) → `log.offset` → `http.request.id`이고, 페이지는 `search_after`로 넘긴다. 같은 초의 요청도 빠지거나 겹치지 않는다.
+- 같은 로그를 파일로 읽은 이벤트·피처와 ES에서 읽은 것이 같은지 `tests/test_collector_es.py`가 Filebeat 변환을 흉내 내 확인한다.
+- **실제 ES 확인 (2026-11-25, kkaturi14 PC).** start-local ES 9.5.7 + 위 compose의 Filebeat(`elastic` 프로필). 데이터는 실제 사용자 트래픽이 아니라 **직접 만든 시험 트래픽**이다.
+  - test-api 로그: 그날 게이트웨이에 쌓인 187건(전체 테스트가 보낸 요청 157건, 직접 보낸 요청 30건)이 ES에서 모두 변환됐다(실패 0). 같은 기간 게이트웨이 파일도 187건이다. 직접 보낸 요청(alice·bob 각 12건, 서로 다른 기록 3개, alice의 403 3건)이 창 피처에 그대로 나왔다(`auth_failure_ratio` 0.25).
+  - VulnShop 로그(`--ownership`으로 소유자 피처 포함): 시나리오 23건(비로그인 정찰 3, 로그인 2, 각자 내 정보 8·주문 목록 4, john이 남의 정보 3·주문 3). john의 `GET /api/users/{id}` 창은 `owner_other_ratio` 0.43(3/7), `GET /api/orders/{id}`는 0.67(2/3), jane은 0이다. 로그 파일로 계산한 값과 같다.
+  - 두 경우 모두 출력에 토큰·지문·이름·이메일·카드번호가 없었다.
+  - 정렬 키 매핑을 직접 조회했다(2026-11-26, 같은 PC, `GET filebeat-*/_mapping/field/http.request.id,log.offset,@timestamp`): `http.request.id` keyword, `log.offset` long, `@timestamp` date. `text` 필드였다면 정렬이 오류로 끝났을 것이다(#243 리뷰).
+
+```python
+from ap_eye.collector.es import read_es_events
+from ap_eye.collector.session import es_search
+events, stats = read_es_events(es_search(), start, end)  # start, end: 시간대가 있는 datetime
+```
+
+```bash
+ES_PASSWORD=<elastic 비밀번호> python -m ap_eye.screening.es_features --start 2026-11-25T00:00:00Z --end 2026-11-25T01:00:00Z --spec openapi.yaml --windows-only
+```
+
+- 창은 `--start`부터 `--seconds`(기본 300) 간격으로 자른다. `--end`를 넘는 마지막 창은 계산하지 않고 `incomplete_tail_requests`로 센다.
+- **`--spec <OpenAPI 파일>`을 준다(#243 리뷰).** 경로를 명세 템플릿으로 묶어 `/api/users/alice` 같은 숫자 아닌 값을 가린다. 명세에 없는 경로는 운영 자동 수집처럼 `GET /unmapped`로 바꾸고 객체(`record_id`)를 지운다(순차 표시 -1). 여러 번 줄 수 있고 JSON·YAML 모두 된다. 출력의 `spec_templates`, `unmapped_requests`로 몇 건이 바뀌었는지 본다. 명세 없이 돌리면 숫자·UUID 조각만 가려져서 이름이 남을 수 있어 경고를 낸다.
+- `--ownership <설정 JSON>`을 주면 응답 소유자 피처(#233)도 계산한다. 소유자 규칙은 `/unmapped`로 바꾸기 전 원래 경로로 맞춘다.
+- 가명 키는 `AP_EYE_PSEUDONYM_KEY`(16바이트 이상, 짧으면 CLI가 바로 오류를 낸다). 없으면 실행마다 새 키라 실행끼리 가명을 비교할 수 없다. 출력에는 가명과 숫자만 있다.
 
 ## 명세·트래픽 대조 (#71)
 
@@ -504,8 +535,8 @@ python -m ap_eye.ops.local                          # 운영 화면: http://127.
 - 인벤토리 화면에서 OpenAPI/Swagger JSON·YAML과 실제 API의 게이트웨이 JSONL을 반영한다. 기존 명세는 전체 교체하며, 해석 실패가 있는 명세는 저장하지 않는다. 로그 반영 시 출처 이름과 실제 로그 확인이 필요하다. 실제 여부는 운영자 확인을 신뢰하며 자동으로 증명하지 않는다. `AP_EYE_GATEWAY_LOG`로 실제 로그 경로를 명시한 경우 최근 5000줄·2MB를 버튼으로 읽을 수도 있다. 기본 경로는 없고, 내장 test-api의 `.runtime/gateway/access.log`는 운영 입력으로 받지 않는다
 - 입력 연결 상태에서 최근 성공 반영의 API 수, 받은 로그 줄 수·해석 성공·실패·분석용 입력 수와 마지막 요청·반영 시각을 구분해 본다. 입력 전·과거 집계 누락은 0 대신 미집계로 표시하고, 거부된 입력은 이전 성공 배치를 바꾸지 않는다. 반영에 성공하면 상태가 즉시 갱신되며, 건수는 누적 수집량이나 수집기 정상 동작을 보증하지 않는다
 - 트래픽 분석은 마지막으로 반영한 최대 5000건의 입력 배치를 사용한다. API 경로를 명세와 대조하고, 경로의 객체 자리 하나를 ID로 추출한다(불명확하면 null). 요청자는 가명 해시로 보관하고 비로그인 요청은 사용자별 분석에서 제외한다. 요청·응답 본문·헤더·쿼리는 분석 입력으로 저장하지 않는다. 명세 경로가 바뀌면 로그를 다시 반영해야 한다. 공통 300초 창에서 `recent_requests`는 요청 수, `recent_errors`는 HTTP **400~599** 응답 수를 관측 전용으로 보여준다. 별도 고정 지표 `error_ratio`는 **403·404** 응답의 비율이므로 `recent_errors / recent_requests`와 뜻이 다르다
-- 트래픽 규칙(`/analyzers`)에서 관리자는 규칙마다 기본 300초 창(설정 가능)·별도 시간 창(1~86400초)·최근 N건(1~5000건, 1건은 단일 요청)을 선택해 고정 숫자 조건을 편집하고 로그 선택 없이 적용한다. 평가 시점은 기본 구간의 끝이며 요청마다 실시간 실행하는 기능은 아니다. 출고 기본값은 관측 전용 변수 2개와 `rules: {}`로 경보가 없다. 서버는 설정 구조와 현재 적용본 버전을 검사하고 새 규칙 버전·감사 이력을 저장한다. analyst·viewer는 조회만 한다. 수동 `/api/analyzers/replay`도 평소 기준 선택 없이 현재 입력의 관측값을 평가하며, 자료가 불충분하면 정상으로 확정하지 않는다. 규칙 적용만으로 능동 검사를 시작하지 않는다
-- 규칙 편집(#108): 관리자는 이름·설명·사용/알림 여부와 조건(요청 수·상태 코드 등 지표를 고정 숫자와 비교), 규칙별 평가 범위를 편집하고, AND/OR 묶음과 계산 지표를 구성할 수 있다. 평소 기준 선택·보정, 백분위, 변수별 관측 기간 UI는 없다. 기본 경보 규칙은 없으며 새 규칙은 꺼진 상태로 추가한다. 서버는 설정 검증과 적용본 revision 일치를 요구하고, 잘못된 설정·권한 없는 저장은 거부한다. 변경 요약과 적용 확인을 거쳐 새 규칙 레코드·감사 이력을 남긴다. 설정 변경은 파일 `analyzers/rules.json`을 수정하지 않고, 관측값과 이상 징후를 BOLA 확정으로 표시하지 않는다
+- 트래픽 규칙(`/analyzers`)에서 관리자는 규칙마다 기본 300초 창(설정 가능)·별도 시간 창(1~86400초)·최근 N건(1~5000건, 1건은 단일 요청)을 선택해 고정 숫자 조건을 편집하고 로그 선택 없이 적용한다. 평가 시점은 기본 구간의 끝이며 요청마다 실시간 실행하는 기능은 아니다. 출고 기본값은 관측 변수 3개와 미보정 규칙 1개(`denied_multi_object_403`: 같은 사용자·API의 300초 안에 HTTP 403을 받은 서로 다른 객체 ID 5개 이상)다. 임계값은 보정되지 않은 고정값이며 403은 인가 판정이 아닌 트래픽 근거다. 서버는 설정 구조와 현재 적용본 버전을 검사하고 새 규칙 버전·감사 이력을 저장한다. analyst·viewer는 조회만 한다. 수동 `/api/analyzers/replay`도 평소 기준 선택 없이 현재 입력의 관측값을 평가하며, 자료가 불충분하면 정상으로 확정하지 않는다. 규칙 적용만으로 능동 검사를 시작하지 않는다
+- 규칙 편집(#108): 관리자는 이름·설명·사용/알림 여부와 조건(요청 수·상태 코드 등 지표를 고정 숫자와 비교), 규칙별 평가 범위를 편집하고, AND/OR 묶음과 계산 지표를 구성할 수 있다. 평소 기준 선택·보정, 백분위, 변수별 관측 기간 UI는 없다. 출고 기본 경보 규칙은 `denied_multi_object_403` 하나뿐이며(꺼진 후보 `path_query_object_conflict`는 `analyzers/README.md` 참고, 출고 기본값에 없음) 새 규칙은 꺼진 상태로 추가한다. 서버는 설정 검증과 적용본 revision 일치를 요구하고, 잘못된 설정·권한 없는 저장은 거부한다. 변경 요약과 적용 확인을 거쳐 새 규칙 레코드·감사 이력을 남긴다. 설정 변경은 파일 `analyzers/rules.json`을 수정하지 않고, 관측값과 이상 징후를 BOLA 확정으로 표시하지 않는다
 - 규칙 백업 관리(`/analyzers/backups`): 전역 메뉴가 아닌 트래픽 규칙(`/analyzers`) 화면 안의 관리자 전용 링크로 진입한다. 관리자만 현재 **적용된** 규칙 설정을 시점별로 PostgreSQL에 보관하고 `rules_YYYY-MM-DD_HHMMSS_<식별자>.json` 파일로 내려받을 수 있다. 파일명의 날짜·시각은 한국 시간이며 같은 초의 백업도 서로 다른 파일명으로 저장된다. 백업 화면은 `백업 하기`(현재 적용본을 DB에 저장)와 `백업 불러오기`(서버 보관 목록·내 파일)로 나뉜다. 목록에서 `백업 불러오기` 또는 `파일 다운로드`를 누를 수 있고, 내 파일은 `파일 선택하기` 또는 드래그 앤 드롭으로 지정한다. 불러오기 전에 선택한 백업명을 경고 카드에서 다시 확인하고 확인·취소를 선택한다. 로컬 백업 파일(최대 1MB)도 같은 경고와 서버 설정 검증을 거쳐 임시 규칙으로 불러온다. 규칙 화면 상단에 불러온 파일명과 현재 적용본과의 변경 여부를 표시한다. 불러오기는 현재 적용본을 즉시 덮어쓰지 않으며, 트래픽 규칙 화면에서 변경 요약을 확인하고 revision 보호된 ‘규칙 적용’의 경고를 확정해야 적용된다. 가져오는 동안 적용본이 바뀌면 초안을 버리고 재선택을 요청한다. 백업은 규칙 설정만 포함하며 로그·검증 결과·DB 전체의 백업은 아니다
 - 트래픽 분석(`/traffic`)은 요청 추이, 수동 반영/설정된 자동 수집의 구간 평가 결과·근거·조치 상태를 조회한다. API·결과별로 거를 수 있다. 명세·로그 입력은 인벤토리로, 규칙 설정은 트래픽 규칙으로 모았다. 수동 재생은 API에서 별도로 수행할 수 있다. 자동 수집이 실행 중이 아니면 화면에 이를 명시한다. 대시보드도 수동 검증 건수를 실시간 알림으로 표시하지 않는다
 ### 수집 구간 평가 저장 형식 (#97)
@@ -520,6 +551,8 @@ python -m ap_eye.ops.local                          # 운영 화면: http://127.
 ### 게이트웨이 자동 수집 (#117, #97 PR 기반)
 
 기본값은 **꺼짐**이다. 운영자가 신뢰하는 실제 게이트웨이의 기존 로그 파일을 설정한 뒤 `AP_EYE_AUTO_INGEST=1`, `AP_EYE_GATEWAY_LOG=<실제 절대 경로>`, `AP_EYE_TRAFFIC_SOURCE=<표시 이름>`을 서버 프로세스 환경에 전달해 기존 개발 서버(`python -m ap_eye.ops.local`)를 재시작한다. 내장 `test-api` 데모 로그 경로는 운영 입력으로 거부한다. 서버 로그인 계정과 DB는 기존 것을 사용한다. 시험 출처는 별도 `_test` DB에서만 허용하며 운영 DB로 옮기지 않는다. 자동 수집을 끄려면 `AP_EYE_AUTO_INGEST`를 제거한 뒤 서버를 재시작한다. 설정하지 않은 상태로 화면만 새로고침해도 수집·평가는 시작되지 않는다.
+
+응답 소유자(#233): `AP_EYE_OWNERSHIP=<소유자 설정 JSON 경로>`를 함께 주면 수동 가져오기와 자동 수집 모두 저장 이벤트에 응답 소유자(가명)와 "남의 소유 객체" 표시를 넣는다. 1차 선별을 `AP_EYE_FIRST_STAGE=semif`로 띄우면 남의 객체를 읽은 창이 기준이 부족해도 의심으로 올라간다. 설정 파일은 서버가 뜰 때 한 번만 읽으므로, 바꾸면 서버를 다시 띄운다. VulnShop 예: `src/examples/ownership-vulnshop.json`. 형식과 동작은 [`docs/research/2026-11-15-api-request-features/README.md`](../docs/research/2026-11-15-api-request-features/README.md) 11절.
 
 워커는 응답 요청 경로 밖에서 로그의 **완전한 새 줄만** 읽고, 정규화한 최대 5,000개 이벤트와 커서(파일 경로 해시·파일 세대·바이트 위치·마지막 256바이트 확인값)를 같은 트랜잭션에 저장한다. 한 번 읽은 요청이 보존 한도를 넘어도 그 읽기 안의 전체 요청을 처리한 뒤 최근 5,000건만 보존하며, 잘려 나간 구간은 완전하다고 간주하지 않는다. 화면의 받은 로그·해석 성공·해석 실패는 커서의 누적 건수이고 ‘보존된 분석용 입력’은 현재 스냅샷의 건수다. 출처 표시 이름을 바꿔도 같은 파일이면 처음부터 재수집하지 않는다. 여러 번 읽어도 같은 출처·구간의 분석 ID/조치 상태를 유지하고, 자동 평가 결과는 `analysis.payload.origin='auto_window'`로 구분한다. `GET /api/traffic/ingest-status` 및 `GET /api/operations`의 `ingest`에 `waiting`/`running`/`stalled`/`error`/`gap`/`stopped`와 누적 줄 수·최근 요청 시각을 표시한다. 화면과 API 조회는 읽기 전용이다. 원본 인증 헤더·본문은 평가 스냅샷에 저장하지 않는다. 자동 수집은 등록된 명세와 일치하는 경로만 템플릿 API로 보관하고 경로 변수의 실제 값은 출처별 해시로 가명화한다. 명세에 없는 경로는 비밀이 어느 세그먼트에 있을지 알 수 없으므로 `/unmapped`로 묶으며, 이 상태에서는 해당 API의 상세 인벤토리·객체별 규칙 평가가 불가능하다. 가명 해시는 원문을 평문 저장하지 않기 위한 것으로, 추측 가능한 짧은 식별자의 기밀성을 보장하지 않는다. 명세에 등록한 고정 경로 자체에도 비밀을 적지 않아야 하며, 기존 수동 반영(#97)의 보존 경로는 별도 점검이 필요하다.
 
