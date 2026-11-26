@@ -1,6 +1,6 @@
 # #214 ARTEX 반복 자율 공격 데이터 수집
 
-2026-11-26(KST) 로컬 합성 앱 crAPI, vuln-bank, DVAPI, VulnShop에서 수집했다. ARTEX의 Planner가 intent를 만들고 Worker가 게이트웨이로 요청을 보낸 뒤, Planner가 결과를 조회해 다음 intent를 정하는 실행을 포함한다. 공격 경로·페이로드·순서는 모델이 선택했고, 첫 발견에서 중단하지 않았다. [반복 실험 설계 PR #252](https://github.com/AP-EYE/workspace/pull/252)와 [이슈 #214](https://github.com/AP-EYE/workspace/issues/214)를 참고한다.
+2026-11-26(KST) 로컬 합성 앱 crAPI, vuln-bank, DVAPI, VulnShop에서 수집했다. ARTEX의 Planner가 intent를 만들고 Worker가 게이트웨이로 요청을 보낸 뒤, Planner가 결과를 조회해 다음 intent를 정하는 실행을 포함한다. 공격 경로·페이로드·순서는 모델이 선택했고, 첫 발견에서 중단하지 않았다. [수집 전 실험 설계](../issue214-autonomous-campaign-design.md)와 [이슈 #214](https://github.com/AP-EYE/workspace/issues/214)를 참고한다.
 
 감사된 실제 HTTP 요청은 **1,338건**, 독립 실행은 **20회**다. Worker 결과 조회 후 Planner의 새 intent가 관측된 실행은 **14회**다. 규칙 근거가 있는 요청별 공격 시도는 **431건**, 아직 개별 라벨을 확정하지 않은 요청은 **907건**이다.
 
