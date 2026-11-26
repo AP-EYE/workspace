@@ -121,6 +121,15 @@ class RuleTests(unittest.TestCase):
         self.assertEqual((result['status'], result['alert']), ('disabled', None))
         self.assertEqual(result['signals'], {})
 
+    def test_shipped_default_is_clear_on_a_small_window(self):
+        # Retain the prior PR's quiet-window coverage for the conservative default.
+        config = load_rules()
+        window = self.observed([event(1, 1), event(2, 2)], config)
+        result = evaluate(window, config)
+        self.assertEqual((result['status'], result['alert']), ('ok', False))
+        self.assertEqual(set(result['signals']), {'denied_multi_object_403'})
+        self.assertFalse(result['signals']['denied_multi_object_403']['matched'])
+
     def test_fixed_condition_evaluates_without_any_normal_windows(self):
         # Core #141 guarantee: a fixed-value rule is decided from the observed window alone.
         config = make_config({'spike': {'enabled': True, 'alert': True, 'all': [
