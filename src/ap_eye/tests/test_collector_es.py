@@ -169,13 +169,69 @@ class FeatureTests(unittest.TestCase):
     def test_cli_prints_no_raw_values(self):
         _, docs = sample()
         out = io.StringIO()
-        with patch.dict(os.environ, {"AP_EYE_PSEUDONYM_KEY": "k" * 16}), contextlib.redirect_stdout(out):
+        with patch.dict(os.environ, {"AP_EYE_PSEUDONYM_KEY": "k" * 16}), contextlib.redirect_stdout(out),                 contextlib.redirect_stderr(io.StringIO()):
             es_features.main(["--start", "2026-10-30T00:00:00Z", "--end", "2026-10-31T00:00:00Z"], search=FakeES(docs))
         text = out.getvalue()
         result = json.loads(text)
         self.assertEqual(result["source"], "elasticsearch")
         for raw in ("hmac:93d6ba1bc963bf5e", "synthetic-only", "172.29.0.1", "/api/records/2"):
             self.assertNotIn(raw, text)
+
+
+SPEC = {"openapi": "3.0.0", "info": {"title": "t", "version": "1"},
+        "paths": {"/api/users/{username}": {"get": {"responses": {"200": {"description": "ok"}}}}}}
+
+
+def named(second, path):
+    return filebeat({"time": (START + datetime.timedelta(seconds=second)).isoformat(), "method": "GET",
+                     "path": path, "status": 200, "request_id": f"r{second}",
+                     "request": {"headers": {"authorization": "hmac:a"}}}, second)
+
+
+class SpecTemplateTests(unittest.TestCase):
+    """#243 리뷰: 숫자가 아닌 경로 값(사용자 이름)이 api_id로 나가지 않게 명세 템플릿을 받는다."""
+
+    def run_cli(self, argv, key="k" * 16):
+        docs = [named(10, "/api/users/alice"), named(20, "/api/users/bob"), named(30, "/api/notes/carol/7")]
+        out, err = io.StringIO(), io.StringIO()
+        with patch.dict(os.environ, {"AP_EYE_PSEUDONYM_KEY": key}), contextlib.redirect_stdout(out), \
+                contextlib.redirect_stderr(err):
+            es_features.main(["--start", "2026-10-30T00:00:00Z", "--end", "2026-10-31T00:00:00Z", *argv],
+                             search=FakeES(docs))
+        return out.getvalue(), err.getvalue()
+
+    def test_spec_hides_names_and_unmaps_routes_outside_it(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "openapi.json")
+            with open(path, "w", encoding="utf-8") as handle:
+                json.dump(SPEC, handle)
+            text, err = self.run_cli(["--spec", path])
+        result = json.loads(text)
+        self.assertEqual([e["api_id"] for e in result["events"]],
+                         ["GET /api/users/{username}", "GET /api/users/{username}", "GET /unmapped"])
+        self.assertEqual((result["spec_templates"], result["unmapped_requests"]), (1, 1))
+        self.assertEqual((result["events"][2]["record_id"], result["events"][2]["record_sequential"]), (None, -1))
+        self.assertTrue(result["events"][0]["record_id"])  # 명세 경로의 객체는 가명으로 남는다
+        for raw in ("alice", "bob", "carol", "/api/notes"):
+            self.assertNotIn(raw, text)
+        self.assertEqual(err, "")
+
+    def test_without_spec_names_can_remain_and_a_warning_says_so(self):
+        text, err = self.run_cli([])
+        self.assertIn("GET /api/users/alice", text)  # 명세가 없으면 숫자·UUID만 가린다(이전과 같음)
+        self.assertIn("--spec", err)
+        self.assertEqual(json.loads(text)["spec_templates"], 0)
+
+    def test_short_pseudonym_key_is_a_cli_error(self):
+        with self.assertRaises(SystemExit) as raised:
+            self.run_cli([], key="short")
+        self.assertEqual(raised.exception.code, 2)
+
+    def test_unreadable_spec_is_a_cli_error(self):
+        with self.assertRaises(SystemExit) as raised:
+            self.run_cli(["--spec", os.path.join(os.path.dirname(__file__), "no-such-spec.json")])
+        self.assertEqual(raised.exception.code, 2)
 
 
 if __name__ == "__main__":
