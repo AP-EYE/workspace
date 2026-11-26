@@ -113,8 +113,9 @@ class RuleTests(unittest.TestCase):
         self.assertEqual(result['meaning'], 'traffic anomaly, not an authorization verdict')
         self.assertNotIn('limits', result['signals']['spike'])
 
-    def test_observation_only_default_is_disabled(self):
-        config = load_rules()
+    def test_observation_only_no_rule_config_is_disabled(self):
+        # Explicit no-rule fixture; independent of whatever rules the package ships.
+        config = make_config({})
         window = self.observed([event(1, 1), event(2, 2)], config)
         result = evaluate(window, config)
         self.assertEqual((result['status'], result['alert']), ('disabled', None))
@@ -318,9 +319,9 @@ class ReplayTests(unittest.TestCase):
         self.assertEqual(result['observed']['requests'], 6)
         self.assertIn('recent_requests', result['observed_variables'])
 
-    def test_replay_with_default_config_is_observation_only(self):
+    def test_replay_with_no_rule_config_is_observation_only(self):
         result = run_replay([event(1, 1), event(2, 2)], api_id=API, actor='alice',
-                            observed_start=START, config=load_rules())
+                            observed_start=START, config=make_config({}))
         self.assertEqual((result['status'], result['alert']), ('disabled', None))
 
 

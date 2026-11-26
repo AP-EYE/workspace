@@ -3,8 +3,16 @@
   "window_seconds": 300,
   "event_variables": {
     "recent_requests": {"aggregate": "count"},
-    "recent_errors": {"aggregate": "count_if", "field": "status", "compare": "gte", "value": 400}
+    "recent_errors": {"aggregate": "count_if", "field": "status", "compare": "gte", "value": 400},
+    "denied_distinct_objects": {"aggregate": "distinct", "field": "record_id", "status": 403}
   },
   "derived_metrics": {},
-  "rules": {}
+  "rules": {
+    "denied_multi_object_403": {
+      "description": "BOLA/IDOR exploration signal (uncalibrated): one actor was denied (HTTP 403) on 5+ distinct object IDs of one API within 300s. Traffic anomaly, not an authorization verdict.",
+      "enabled": true,
+      "alert": true,
+      "all": [{"metric": "denied_distinct_objects", "op": "gte", "value": 5}]
+    }
+  }
 }

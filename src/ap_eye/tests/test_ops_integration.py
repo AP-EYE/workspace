@@ -14,7 +14,7 @@ from ap_eye.inventory.store import connect
 from ap_eye.ops import auth
 from ap_eye.ops.server import create_app
 from ap_eye.analyzers.behavior_rules import evaluate_events
-from ap_eye.analyzers.rule_config import load_rules
+from ap_eye.analyzers.rule_config import load_rules, validate_rules
 from ap_eye.tests.test_inventory_store import DSN, database_up
 from ap_eye.tests import test_ops
 from ap_eye.tests.sample_rules import fixed_rules as legacy_rules
@@ -237,9 +237,16 @@ class OpsIntegrationTests(unittest.TestCase):
         self.assertNotEqual(stage2['state'], 'skipped')
         self.assert_no_private_body(stage2)
 
-    def test_shipped_five_minute_variables_are_recorded_without_alert_or_baseline(self):
-        # An isolated test DB: neither the legacy fixture nor a saved revision is used.
-        with patch('ap_eye.ops.operations.load_rules', load_rules):
+    def test_no_rule_config_records_five_minute_variables_without_alert_or_baseline(self):
+        # Explicit validated no-rule fixture (independent of the shipped default rules).
+        no_rules = validate_rules({
+            'version': 1, 'window_seconds': 300,
+            'event_variables': {
+                'recent_requests': {'aggregate': 'count'},
+                'recent_errors': {'aggregate': 'count_if', 'field': 'status',
+                                  'compare': 'gte', 'value': 400}},
+            'derived_metrics': {}, 'rules': {}})
+        with patch('ap_eye.ops.operations.load_rules', lambda *a, **k: deepcopy(no_rules)):
             admin = self.login('root')
             overview = admin.get('/api/operations').json()
             self.assertEqual(overview['rules_revision'], None)
@@ -255,6 +262,46 @@ class OpsIntegrationTests(unittest.TestCase):
         self.assertEqual(result['observed_variables'], {
             'recent_requests': {'value': 20, 'window_seconds': 300},
             'recent_errors': {'value': 5, 'window_seconds': 300}})
+
+    def _import_shipped_default(self, status, count):
+        base = datetime(2026, 10, 1, tzinfo=timezone.utc)
+        text = '\n'.join(json.dumps({
+            "time": (base + timedelta(seconds=i)).isoformat(), "method": "GET",
+            "path": f"/api/records/{i}", "status": status,
+            "request": {"headers": {"authorization": "source-fingerprint"},
+                        "body": {"content": "private-body-never-store"}}}) for i in range(count))
+        with patch('ap_eye.ops.operations.load_rules', load_rules):  # genuine shipped rules.json
+            admin = self.login('root')
+            self.assertIn('denied_multi_object_403', admin.get('/api/operations').json()['rules']['rules'])
+            self.assertEqual(admin.post('/api/inputs/spec', json={'text': json.dumps(SPEC)}).status_code, 200)
+            imported = admin.post('/api/inputs/gateway', json=real_gateway_body(text))
+            self.assertEqual(imported.status_code, 200, imported.text)
+            rows = [row['payload'] for row in admin.get('/api/operations').json()['analyses']
+                    if row['payload'].get('batch_id') == imported.json()['id']]
+        self.assertEqual(len(rows), 1)
+        return rows[0]['result']
+
+    def test_shipped_default_alerts_on_multi_object_403_import(self):
+        result = self._import_shipped_default(403, 6)
+        self.assertEqual((result['status'], result['alert']), ('ok', True))
+        self.assertTrue(result['signals']['denied_multi_object_403']['matched'])
+
+    def test_shipped_default_ignores_normal_200_bulk_import(self):
+        result = self._import_shipped_default(200, 30)
+        # Rule-level signal is clear (no multi-object 403), but the pipeline did NOT
+        # produce a verified normal result: the import lacks a complete-window
+        # watermark, so overall status is insufficient_data (alert None, not False/ok).
+        # Do not read this as a normal pass; routing/producer watermark is out of scope.
+        self.assertEqual(result['status'], 'insufficient_data')
+        self.assertEqual(result['reason'], 'import has no verified complete-window watermark')
+        self.assertIsNone(result['alert'])
+        self.assertIsNone(result.get('decision'))  # absent or None: no decision made
+        denied = result['signals']['denied_multi_object_403']
+        self.assertIs(denied['matched'], False)
+        self.assertEqual(denied['observed'], {'denied_distinct_objects': 0})
+        self.assertEqual(result['observed_variables'], {
+            name: {'value': value, 'window_seconds': 300} for name, value in
+            (('recent_errors', 0), ('recent_requests', 30), ('denied_distinct_objects', 0))})
 
     def test_import_applies_named_window_threshold_without_saved_baseline(self):
         admin, replay = self.prepare()
