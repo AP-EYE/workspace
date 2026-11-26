@@ -146,6 +146,52 @@ class AutomaticIngestTests(unittest.TestCase):
         for raw in ('"3"', '"4"', '"5"', '"6"'):
             self.assertNotIn(raw, json.dumps(payload) + json.dumps(cursor))
 
+    def test_failed_read_does_not_change_sequential_flags_when_read_again(self):
+        """#246 리뷰: 트랜잭션이 롤백된 읽기는 메모리 번호도 남기지 않는다. 같은 줄을 다시 읽어도
+        4, 5가 직전 시도의 자기 자신(차이 0)을 만나 0이 되지 않고 1로 남는다."""
+        from ap_eye.ops import auto_ingest
+        from ap_eye.ops.auto_ingest import ingest_once
+        from ap_eye.tests.test_ops import PASSWORD
+        from fastapi.testclient import TestClient
+        client = TestClient(create_app(DSN, test_source='auto-test'), base_url='http://127.0.0.1')
+        self.assertEqual(client.post('/api/login', json={'username': 'root', 'password': PASSWORD}).status_code, 200)
+        spec = {'openapi': '3.0.0', 'info': {'title': 'users', 'version': '1'},
+                'paths': {'/api/users/{id}': {'get': {'responses': {'200': {'description': 'ok'}}}}}}
+        self.assertEqual(client.post('/api/inputs/spec', json={'text': json.dumps(spec)}).status_code, 200)
+
+        def read(at, user):
+            return (json.dumps({'time': at, 'method': 'GET', 'path': f'/api/users/{user}', 'status': 200,
+                                'request': {'headers': {'authorization': 'hmac:john'}}}) + '\n').encode()
+        with tempfile.TemporaryDirectory() as directory, patch.dict(auto_ingest._SEQUENCES, clear=True):
+            path = Path(directory) / 'access.log'
+            path.write_bytes(read('2026-11-03T01:00:00Z', 3))
+            ingest_once(DSN, path, 'trusted-gateway', test_source='auto-test')
+            with path.open('ab') as output:
+                output.write(read('2026-11-03T01:00:10Z', 4) + read('2026-11-03T01:00:20Z', 5))
+            with patch.object(auto_ingest, 'evaluate_import', side_effect=RuntimeError('db down')):
+                with self.assertRaises(RuntimeError):
+                    ingest_once(DSN, path, 'trusted-gateway', test_source='auto-test')
+            self.assertEqual(ingest_once(DSN, path, 'trusted-gateway', test_source='auto-test')['parsed'], 2)
+        with connect(DSN) as conn:
+            payload = conn.execute("SELECT payload FROM ops_records WHERE kind='traffic' ORDER BY at DESC LIMIT 1").fetchone()['payload']
+        self.assertEqual([event['record_sequential'] for event in payload['events']], [-1, 1, 1])
+
+    def test_gap_recovery_forgets_numbers_from_before_the_gap(self):
+        """#246 리뷰: 손실 구간 앞의 번호가 새 generation의 순차 표시에 쓰이지 않는다."""
+        from ap_eye.ops import auto_ingest
+        from ap_eye.ops.auto_ingest import ingest_once, recover_gap, recovery_token, _cursor_id
+        with tempfile.TemporaryDirectory() as directory, patch.dict(auto_ingest._SEQUENCES, clear=True):
+            path = Path(directory) / 'access.log'
+            path.write_bytes(line('2026-11-03T01:00:00Z', 1))
+            ingest_once(DSN, path, 'trusted-gateway', test_source='auto-test')
+            self.assertIn(_cursor_id(path, 'test'), auto_ingest._SEQUENCES)
+            path.write_bytes(line('2026-11-03T01:01:00Z', 2))  # truncated and rewritten: a gap
+            self.assertEqual(ingest_once(DSN, path, 'trusted-gateway', test_source='auto-test')['state'], 'gap')
+            with connect(DSN) as conn:
+                with conn.transaction():
+                    recover_gap(conn, path, 'test', recovery_token(path))
+            self.assertNotIn(_cursor_id(path, 'test'), auto_ingest._SEQUENCES)
+
     def test_unknown_origin_kind_does_not_stop_ingest(self):
         """#190 리뷰: origin.js에 종류를 더하고 수집기 목록을 못 고쳐도 자동 수집은 계속된다."""
         from ap_eye.ops.auto_ingest import ingest_once

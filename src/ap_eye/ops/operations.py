@@ -289,16 +289,16 @@ def normalize_events(conn, events: list[dict], *, ownership=None, identity: dict
     if ownership is not None:
         for stale in list(identity)[:-IDENTITY_LIMIT]:
             del identity[stale]
-    from ap_eye.screening.features import WARMUP_SECONDS, sequential_flags, stamp
+    from ap_eye.screening.features import NUMERIC_ID, WARMUP_SECONDS, sequential_flags, stamp
     earlier = [dict(item) for item in (sequence or [])]  # copies: their flags were set in an earlier read
     sequential_flags(earlier + safe, [item["record_id"] for item in earlier] + [row["record_id"] for row in safe])
     if sequence is not None and safe:
         horizon = max(stamp(row["timestamp"]) for row in safe) - timedelta(seconds=WARMUP_SECONDS)
         recent = [item for item in sequence if stamp(item["timestamp"]) > horizon]
+        # Only numbers the flag can use (#246 review): UUIDs would only push numbers out of the limit.
         recent += [{key: row[key] for key in ("timestamp", "actor", "api_id", "record_id")}
-                   for row in safe if row["record_id"] is not None and stamp(row["timestamp"]) > horizon]
-        # A read whose transaction failed is read again; keep each request once.
-        recent = list({tuple(item.values()): item for item in recent}.values())
+                   for row in safe if row["record_id"] is not None and NUMERIC_ID.fullmatch(row["record_id"])
+                   and stamp(row["timestamp"]) > horizon]
         sequence[:] = recent[-SEQUENCE_LIMIT:]
     return safe, anonymous
 

@@ -39,11 +39,10 @@ class FlagTests(unittest.TestCase):
         self.assertEqual(rows[0]["record_sequential"], 1)
         self.assertEqual(normalize([read(10, 4)])[0]["record_sequential"], -1)  # restart: nothing in memory
 
-    def test_memory_keeps_only_the_warm_up_and_each_request_once(self):
+    def test_memory_keeps_only_the_warm_up_and_numeric_ids(self):
         sequence = []
-        normalize([read(0, 3), read(10, 9)], sequence=sequence)
-        normalize([read(10, 9)], sequence=sequence)  # a read whose transaction failed, read again
-        self.assertEqual([item["record_id"] for item in sequence], ["3", "9"])
+        normalize([read(0, 3), read(5, "0b9c2f1e-uuid"), read(10, 9)], sequence=sequence)
+        self.assertEqual([item["record_id"] for item in sequence], ["3", "9"])  # #246 review: no UUIDs
         normalize([read(700, 20)], sequence=sequence)  # more than 600 s later
         self.assertEqual([item["record_id"] for item in sequence], ["20"])
         self.assertEqual(set(sequence[0]), {"timestamp", "actor", "api_id", "record_id"})
