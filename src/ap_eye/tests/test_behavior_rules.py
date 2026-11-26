@@ -113,12 +113,22 @@ class RuleTests(unittest.TestCase):
         self.assertEqual(result['meaning'], 'traffic anomaly, not an authorization verdict')
         self.assertNotIn('limits', result['signals']['spike'])
 
-    def test_observation_only_default_is_disabled(self):
-        config = load_rules()
+    def test_observation_only_no_rule_config_is_disabled(self):
+        # Explicit no-rule fixture; independent of whatever rules the package ships.
+        config = make_config({})
         window = self.observed([event(1, 1), event(2, 2)], config)
         result = evaluate(window, config)
         self.assertEqual((result['status'], result['alert']), ('disabled', None))
         self.assertEqual(result['signals'], {})
+
+    def test_shipped_default_is_clear_on_a_small_window(self):
+        # Retain the prior PR's quiet-window coverage for the conservative default.
+        config = load_rules()
+        window = self.observed([event(1, 1), event(2, 2)], config)
+        result = evaluate(window, config)
+        self.assertEqual((result['status'], result['alert']), ('ok', False))
+        self.assertEqual(set(result['signals']), {'denied_multi_object_403'})
+        self.assertFalse(result['signals']['denied_multi_object_403']['matched'])
 
     def test_fixed_condition_evaluates_without_any_normal_windows(self):
         # Core #141 guarantee: a fixed-value rule is decided from the observed window alone.
@@ -318,9 +328,9 @@ class ReplayTests(unittest.TestCase):
         self.assertEqual(result['observed']['requests'], 6)
         self.assertIn('recent_requests', result['observed_variables'])
 
-    def test_replay_with_default_config_is_observation_only(self):
+    def test_replay_with_no_rule_config_is_observation_only(self):
         result = run_replay([event(1, 1), event(2, 2)], api_id=API, actor='alice',
-                            observed_start=START, config=load_rules())
+                            observed_start=START, config=make_config({}))
         self.assertEqual((result['status'], result['alert']), ('disabled', None))
 
 

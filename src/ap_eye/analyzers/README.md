@@ -1,6 +1,6 @@
 # 기본 분석기 JSON 규칙 설정
 
-정규화된 HTTP 이벤트가 들어오면 `pipeline.analyze_behavior`의 기본 분석기 `baseline-rules`가 같은 `api_id`·`actor`·시간 구간을 묶는다. 기본 설정은 최근 5분 요청·오류 건수를 **관측만** 한다. 임계값·알림 규칙이 없으므로 이를 이상 징후나 BOLA 인가 판정으로 표시하지 않는다. 별도 설정한 규칙이 있을 때만 해당 조건을 평가한다. 규칙은 지표·계산 지표를 **고정 숫자(fixed value)와만** 비교한다. 정상 기준·백분위 경계(calibrated baseline)는 더 이상 쓰지 않는다. 운영 화면의 로그 반영과 선택적 자동 수집은 `ops/live_analysis.py`에서 이 결과의 계산·저장을 연결한다. 실제 탐지율·오경보율은 측정되지 않았다.
+정규화된 HTTP 이벤트가 들어오면 `pipeline.analyze_behavior`의 기본 분석기 `baseline-rules`가 같은 `api_id`·`actor`·시간 구간을 묶는다. 기본 설정은 최근 5분 요청·오류 건수를 관측 변수로 기록하고, 알림 규칙은 미보정 `denied_multi_object_403` 하나만 활성이다(아래 "출고 기본 규칙"). 이 규칙은 BOLA/IDOR 탐색 의심 신호일 뿐 인가 판정이 아니며, 관측 변수만으로는 이상 징후나 BOLA 판정으로 표시하지 않는다. 규칙을 비운 설정(명시적 빈 규칙 fixture 등)에서는 관측만 한다. 규칙은 지표·계산 지표를 **고정 숫자(fixed value)와만** 비교한다. 정상 기준·백분위 경계(calibrated baseline)는 더 이상 쓰지 않는다. 운영 화면의 로그 반영과 선택적 자동 수집은 `ops/live_analysis.py`에서 이 결과의 계산·저장을 연결한다. 실제 탐지율·오경보율은 측정되지 않았다.
 
 ## 코드 구조
 
@@ -17,6 +17,14 @@
 | `../pipeline.py` | 정규화된 이벤트 입력을 기본 규칙 분석기에 전달한다. 벡터 입력에는 자동 대체 분석기가 없다. |
 
 흐름은 **이벤트 → `contract.py` 입력 검증 → `baseline.py` 분석기 선택 → `behavior_rules.py` 집계·규칙 평가 → 공통 결과 계약** 순서다. 설정은 `rule_config.py`가 불러와 평가 전에 검증한다. 회귀 테스트는 `../tests/test_analyzers.py`(공통 계약), `../tests/test_behavior_rules.py`(집계·규칙), `../tests/test_default_analyzer.py`(기본 분석기와 파이프라인 연결)에 나뉘어 있다.
+
+## 출고 기본 규칙: `denied_multi_object_403` (미보정)
+
+- 뜻: 같은 사용자·API·300초 창에서 HTTP **403**을 받은 **서로 다른 객체 ID가 5개 이상**이면 BOLA/IDOR 탐색 의심 신호를 낸다. 인가 판정이 아니며 거짓 양성이 없다는 주장도 하지 않는다.
+- 임계값 5는 보정하지 않은 고정값이다. 실제 트래픽으로 조정해야 한다.
+- 변수 `denied_distinct_objects`는 `{"aggregate": "distinct", "field": "record_id", "status": 403}`이다. `status`는 `record_id`의 `distinct`에만 붙일 수 있는 선택 키이며 100~599 정수(bool·문자열 불가)만 허용한다. 키가 없으면 기존과 동일하다. 결과에는 개수만 담기고 원본 ID는 담기지 않는다.
+- 해당 상태 코드 요청 중 객체 ID가 없는 것이 있으면 값은 불확정이며 `insufficient_data`로 남는다(다른 상태의 ID 누락은 영향 없음).
+- 의도적으로 기본값에서 제외: 404 다객체(삭제·정합성 점검과 겹침), 성공 응답만의 다객체(페이지 순회와 겹침), 세 번째 신호(요청 순서·소유권 데이터 없이는 임계값 변형밖에 안 됨).
 
 ## `rules.json` 설정 따라하기
 
@@ -84,7 +92,7 @@
 | `rules`의 `all` | 조건 1~16개를 **모두** 만족해야 발동. 각 조건은 지표와 유한한 고정 숫자 `value`를 비교한다. 연산자는 `lt`/`lte`/`eq`/`gte`/`gt` (`<`/`≤`/`=`/`≥`/`>`). 고정 숫자는 절댓값 1조 이하 |
 | `rules`의 `when` | `all` 대신 사용. 수식(지표·`const`·산술) 간 `gt`/`gte`/`lt`/`lte`/`eq`/`ne` 비교와 `and`/`or`/`not` 조합 가능. 피연산자는 지표·상수·산술식뿐이다 |
 
-집계에 허용된 이벤트 필드는 `timestamp`(시간), `api_id`·`actor`(문자열), `record_id`(문자열/정수 ID), `status`(숫자)뿐이다. `count`에는 `field`를 쓰지 않는다. `distinct`는 이들 필드에 쓸 수 있고, `span_seconds`는 `timestamp`에만, `sum`/`avg`/`min`/`max`는 `status`에만 쓸 수 있다. `count_if`는 `field`·`compare`·`value`가 모두 필요하다. 변수·규칙 이름은 영문 소문자로 시작하고 영문 소문자·숫자·밑줄만 허용한다(최대 64자). JSON은 주석·후행 쉼표를 허용하지 않는다.
+집계에 허용된 이벤트 필드는 `timestamp`(시간), `api_id`·`actor`(문자열), `record_id`(문자열/정수 ID), `status`(숫자)뿐이다. 예외로 선택 필드 `path_query_conflict`(1/0/−1)가 있으나 지정한 경로의 이벤트에만 붙으며, 해당 후보 규칙(아래 "후보 규칙")에서만 쓴다. `count`에는 `field`를 쓰지 않는다. `distinct`는 이들 필드에 쓸 수 있고, `span_seconds`는 `timestamp`에만, `sum`/`avg`/`min`/`max`는 `status`에만 쓸 수 있다. `count_if`는 `field`·`compare`·`value`가 모두 필요하다. 변수·규칙 이름은 영문 소문자로 시작하고 영문 소문자·숫자·밑줄만 허용한다(최대 64자). JSON은 주석·후행 쉼표를 허용하지 않는다.
 
 운영 화면에서 이름을 지정한 **계산 변수**를 만들어 규칙의 관찰 지표로 선택하고 **고정 숫자**와 비교한다. 기존 이벤트 집계 변수는 참조를 유지하되 이 화면에서는 표시 전용이며 편집하지 않는다. 규칙별로 범위를 선택할 수 있고, 변수 자체에는 범위가 없다. 규칙 적용은 설정만 저장하고 과거 자료를 자동 재분석하지 않는다. **고정 숫자 조건은 정상 구간 없이 바로 평가한다.**
 
@@ -107,7 +115,7 @@ python -m unittest ap_eye.tests.test_rule_config -v
 
 ## 기본 규칙과 결과 읽기
 
-현재 `rules.json`에는 5분짜리 `recent_requests`·`recent_errors` 변수만 있다. `rules`는 비어 있으므로 `status: disabled`, `alert: null`이고, `observed_variables`에 값과 각각의 `window_seconds: 300`을 기록한다. 트래픽 화면에서는 **관측 전용**으로 표시하며 알림·정상 판정으로 취급하지 않는다. 이전의 정상 기준 규칙은 새 기본값에는 없지만 이미 저장된 규칙 적용본과 과거 결과는 삭제하지 않는다. `/traffic`의 정상 기준 선택 UI는 제거됐다.
+현재 출고 `rules.json`에는 5분짜리 `recent_requests`·`recent_errors` 관측 변수와 활성 규칙 `denied_multi_object_403`이 있다. 이 규칙이 판정 가능하면 `status: ok`와 `alert: true/false`, 확정 못 하면 `insufficient_data`·`alert: null`이다. `observed_variables`에는 값과 각각의 `window_seconds: 300`을 기록한다. 반면 `rules`를 비운 설정(명시적 빈 규칙 fixture, 사용자가 규칙을 모두 제거한 경우)은 `status: disabled`, `alert: null`로 **관측 전용**이며 트래픽 화면에서 알림·정상 판정으로 취급하지 않는다. 이전의 정상 기준 규칙은 새 기본값에는 없지만 이미 저장된 규칙 적용본과 과거 결과는 삭제하지 않는다. `/traffic`의 정상 기준 선택 UI는 제거됐다.
 
 `evaluate(observed, rules_config)`는 집계된 관측 구간에서 고정 숫자 조건만 평가한다. 결과의 `signals`에는 규칙별 관측값·일치 여부가 담긴다. 관측값을 계산할 수 없는 규칙은 `matched: null`로 유보하지만 다른 규칙의 확정 알림은 남는다. `status: ok`에서 `alert: true`면 주 알림 규칙이 하나 이상 발동했다는 뜻이다. `alert: false`는 모든 활성 규칙이 판정 가능하고 발동하지 않았다는 뜻이며, 자동 수집의 완결성 증명이 없다면 다시 `insufficient_data`로 유보한다. 관측값이 없으면 `insufficient_data`, 주 알림 규칙이 전혀 없으면 `disabled`다. 유보의 `alert`는 `null`이며 정상 판정이 아니다. 결과 상태는 `ok`·`insufficient_data`·`disabled` 셋뿐이다.
 
@@ -146,11 +154,11 @@ python -m unittest ap_eye.tests.test_behavior_rules -v  # 집계·고정 숫자 
 
 `run_replay(events, api_id=..., actor=..., observed_start=..., config=...)`는 하나의 관측 구간을 집계해 고정 숫자 규칙으로 평가한다. 정상 구간 입력은 필요 없다. **합성 사례 1건의 통과는 실환경 탐지율·오경보율이 아니다.** 실제 비교에는 독립적인 정상·이상 트래픽과 수집·구간 입력 경로가 필요하다.
 
-기본값에는 알림 규칙이 없어 모든 사례가 `status=disabled`, `alert=null`이다. 이를 실환경 탐지율·오경보율이나 BOLA 탐지 실적으로 해석하지 않는다.
+출고 기본값의 활성 규칙은 `denied_multi_object_403` 하나뿐이며 합성 사례의 결과는 이 규칙에 대한 것이다(규칙을 비운 fixture에서는 `status=disabled`, `alert=null`). 이를 실환경 탐지율·오경보율이나 BOLA 탐지 실적으로 해석하지 않는다.
 
 ## 플랫폼 연결
 
-수집·마스킹된 이벤트를 `build_event_input(events, api_id=..., actor=..., observed_start=...)`로 묶어 `pipeline.analyze_behavior(input)`에 넘기면 `DEFAULT_ANALYZER`가 `rules.json`을 읽고 결과 계약의 `status`·`score`·`anomalous`·`detail.signals`를 반환한다. 기본 파일은 알림 규칙이 없어 `unavailable`/`anomalous=null`이다. 명시적으로 알림 규칙을 설정해 평가가 확정된 경우에만 `score`는 주 알림 여부를 뜻하는 0/1이다. 관측값 부족·객체 ID 누락도 `unavailable`/`anomalous=null`로 남겨 정상으로 오해하지 않는다. 원시 객체 ID는 근거 결과에 포함하지 않는다.
+수집·마스킹된 이벤트를 `build_event_input(events, api_id=..., actor=..., observed_start=...)`로 묶어 `pipeline.analyze_behavior(input)`에 넘기면 `DEFAULT_ANALYZER`가 `rules.json`을 읽고 결과 계약의 `status`·`score`·`anomalous`·`detail.signals`를 반환한다. 출고 기본 파일은 `denied_multi_object_403`이 활성이라 평가가 확정되면 `score`는 주 알림 여부를 뜻하는 0/1이다. 규칙을 비운 설정이면 `unavailable`/`anomalous=null`이다. 관측값 부족·객체 ID 누락도 `unavailable`/`anomalous=null`로 남겨 정상으로 오해하지 않는다. 원시 객체 ID는 근거 결과에 포함하지 않는다.
 
 관측 구간은 수집/저장 경로에서 하나의 완료된 공통 5분 창으로 집계된다. 데모의 `pipeline.run()`은 합성 이벤트를 재생하며, 운영의 로그 반영·자동 수집은 별도 경로다. 데모의 `mock-iforest`는 `platform_demo/mock_analyzer.py`에서 이벤트를 벡터로 바꿔 실행한다. 다른 벡터 기반 조직 ML에도 같은 유형의 어댑터가 필요하다. 관리자 웹에서는 규칙 적용·이력·권한을 관리한다.
 
@@ -240,7 +248,7 @@ result = run_analyzer(analyzer, vector_input)   # score = PyOD decision_function
 
 `ops/live_analysis.py`의 `evaluate_import()`는 규칙 엔진 결과(`payload['result']`)는 그대로 두고, 같은 5분 창에 대해 `iforest` ML 결과 전체(분석기 계약 딕셔너리)를 `payload['ml_result']`로 **추가** 저장한다. 규칙 판정·알림 의미는 바뀌지 않는다.
 
-**지금 유일하게 활성인 신호다.** `rules.json`의 `rules`가 비어 있어(`"rules": {}`) 규칙 엔진은 현재 develop에서 `status=disabled`만 내므로, 운영자가 별도로 규칙을 설정하기 전까지는 이 자리표시자 ML 신호가 이 가져오기 경로에서 **유일하게 값(score/anomalous)을 내는** screening 계산이다. 그렇다고 이 신호가 "검증된 기본 탐지"라는 뜻은 아니다.
+**규칙 신호와 별개로 활성인 신호다.** 출고 `rules.json`에는 미보정 규칙 `denied_multi_object_403`이 활성이므로 규칙 엔진도 값을 낸다. 이 ML 신호는 그와 별개로 이 가져오기 경로에서 값(score/anomalous)을 내는 자리표시자 screening 계산이다. 그렇다고 이 신호가 "검증된 기본 탐지"라는 뜻은 아니다.
 
 - `ml_window_adapter.window_to_vector(window)`: 특징 순서는 `requests, distinct_ratio, median_gap_seconds, error_ratio`. 이 프로젝트의 `error_ratio`는 일반적인 오류율이 아니라 `aggregate_window`의 **403+404 비율**이다. `distinct_ratio`·`median_gap_seconds`·`error_ratio` 중 하나라도 `None`이면 0으로 대체하지 않고 벡터를 만들지 않아 `ml_result`는 `{"status": "insufficient_data"}`가 된다.
 - `ml_default_bundle.py`: 모델 파일이 **없을 때만** 합성 기준 창으로 자리표시자 번들을 만든다(`AP_EYE_ML_DEFAULT_MODEL_PATH` 환경변수, 없으면 임시 디렉터리의 `ap-eye/ml/ops-default-iforest.joblib`; 이름은 그대로지만 새로 만드는 내용은 skops 바이트다). 이미 있는 파일은 내용과 상관없이 그대로 둔다.
@@ -273,3 +281,22 @@ result = run_analyzer(analyzer, vector_input)   # score = PyOD decision_function
 4. 학습 데이터가 없는 신뢰된 pickle은 배포 밖의 격리된 신뢰 환경에서 운영자가 승인한 경우에만 변환한다. 웹 API나 일반 `load_bundle`에는 구형 pickle 지원을 추가하지 않는다.
 
 테스트: `ap_eye/tests/test_ml_bundle_security.py`(코덱·허용 목록·제한), `test_ops_ml_models.py`(저장·API·권한·범위·감사), `test_live_analysis_ml.py`(활성 모델 연결과 기본 경로 회귀).
+
+## 후보 규칙: 경로·쿼리 객체 ID 충돌 `path_query_object_conflict` (기본 꺼짐, 출고 기본값에 없음)
+
+[Cloudflare API Shield의 BOLA 취약점 탐지](https://developers.cloudflare.com/api-shield/security/bola-vulnerability-detection/)에서 착안했다. 같은 객체 식별자가 경로 변수(예상 위치)와 **같은 이름의 쿼리 파라미터**(예상 밖 위치)에 **서로 다른 값**으로 나타나고 응답이 400 미만인 요청을 센다. 일부 앱은 같은 이름의 쿼리가 경로 ID를 정상적으로 덮어쓰므로 **자동으로 켜지 않는다**. 이 신호는 트래픽 근거일 뿐 BOLA 판정이 아니다. 403·404 규칙(`denied_multi_object_403`)은 바뀌지 않았고 이 후보는 403·404를 독립 규칙으로 다루지 않는다(응답 400 이상은 집계하지 않는다).
+
+켜는 방법(둘 다 필요하다)
+1. **적용 경로 지정** — `analyzers/path_query_routes.json`(또는 환경변수 `AP_EYE_PATH_QUERY_ROUTES`가 가리키는 파일)에 경로를 명시한다. 기본값은 빈 목록이다.
+   `{"version": 1, "routes": [{"api_id": "GET /users/{userId}", "param": "userId"}]}`
+   `api_id`는 명세(OpenAPI) 템플릿 `METHOD /경로`와 정확히 같아야 하고, `param`은 그 템플릿의 변수 이름 **하나**와 대소문자까지 같아야 한다. 일반 이름 `id`, 같은 이름의 변수가 둘 이상, 조각 일부만 변수인 경우(`{name}.json`), 중복·알 수 없는 키는 거부한다. 파일이 잘못되면 경고 로그만 남기고 후보 전체를 끈다(수집은 멈추지 않는다). 파일을 바꾸면 이후 반영하는 로그부터 적용된다.
+2. **규칙 켜기** — `analyzers/candidates/path_query_object_conflict.rules.json`은 출고 기본값에 변수 `path_query_conflict_requests`와 꺼진 규칙 하나만 더한 전체 설정이다. `/analyzers/backups`의 "내 파일에서 불러오기"로 불러온 뒤 규칙을 켜고 "규칙 적용"을 확인한다(규칙 편집 화면은 이벤트 변수를 새로 만들지 않으므로 이 파일을 쓴다). 임계값 1은 보정되지 않은 값이다.
+
+저장·판정 방식
+- 원문 경로·쿼리 값은 저장하지 않는다. 수집 단계(`collector_events`, `normalize_events`)가 원문을 잠깐 비교한 뒤 버리고, 지정한 경로의 이벤트에만 파생 플래그 `path_query_conflict`를 붙인다: **1** 충돌, **0** 충돌 없음(응답 400 이상 포함), **−1** 판단 불가. 지정하지 않은 경로에는 키 자체가 없다(해당 없음). 분석기 입력·결과에는 개수만 남는다.
+- −1: 쿼리가 수집되지 않음(`query` 키 없음 — 빈 문자열은 "쿼리 없음"), 상태 코드 없음·범위 밖, 같은 키 반복(값이 일부만 다르거나 읽을 수 없음; 전부 다르면 충돌), 값이 비어 있거나 `userId`만 있음, 잘못된 퍼센트 인코딩·UTF-8, 이름이 디코딩되지 않는 쌍, `;` 구분자로 이름이 가려질 수 있음, 게이트웨이가 가린 값(`***`, `hmac:…`), 숫자 표기가 달라 같은 값인지 알 수 없음(`007`/`7`, `7e0`, `0x7`, 부호·소수점·공백·전각 숫자·이중 인코딩), 대소문자만 다른 토큰(UUID), 경로 조각을 맞출 수 없음.
+- 켠 규칙이 −1을 하나라도 보고 충돌을 하나도 못 찾으면 그 구간은 `insufficient_data`(정상 확정 아님)이고, 충돌이 하나라도 있으면 −1이 가리지 못한다. 규칙을 켜지 않았거나 변수가 없으면 구간을 보류시키지 않는다.
+- **현재 지정 경로가 기준이다(재평가·재생 포함).** 평가는 그 시점의 지정 경로 표(검증된 `{api_id: param}`)를 한 번 읽어 구간 전체에 쓴다(`aggregate_window`/`evaluate_events`/`run_replay`의 `path_query_routes`로 직접 넘길 수도 있다). 지정된 경로의 이벤트에 플래그 키가 없으면(지정 전에 저장된 배치) **−1(판단 불가)** 로 본다 — 켠 규칙은 충돌이 없으면 `insufficient_data`이며 "정상"이 아니다. 지정되지 않은(또는 지정이 해제된) 경로는 저장된 플래그(1·0·−1)를 **무시**하고 해당 없음으로 본다. 경로를 새로 지정한 뒤 옛 배치를 정상 확정하려면 그 로그를 다시 반영(재수집)해야 한다.
+- 경로 끝 `/`는 정규화하지 않는다. `api_id`와 요청 경로의 조각 수가 다르면(예: 끝 슬래시) −1이다(거짓 충돌·거짓 정상 대신 판단 불가).
+- 게이트웨이 로그에 `query` 키가 없으면 `has_query`(보안 특징)도 이제 `false`가 아니라 `null`(미수집)이다. 빈 문자열은 `false`(쿼리 없음)다. 이전 저장분은 `false`일 수 있어 두 값을 같은 뜻으로 비교하지 않는다.
+- 후속 로그 재반영 시 경로 지정 여부만 바뀐 같은 요청은 손실 증거로 보지 않는다(지정·해제 모두).

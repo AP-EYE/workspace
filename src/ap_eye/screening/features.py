@@ -12,6 +12,7 @@ from datetime import datetime, timedelta, timezone
 from statistics import mean, median
 
 from ap_eye.analyzers.security_features import filter_event
+from ap_eye.analyzers.path_query_conflict import FIELD as CONFLICT_FIELD, event_flag, load_routes
 from ap_eye.inventory.traffic import normalize_path
 
 VERSION = "screening-features/5"  # /5: #233 response owners (sequential owner count, other-owner ratio)
@@ -108,7 +109,8 @@ def response_object_count(event: dict) -> int | None:
     return 1 if isinstance(content, dict) else None
 
 
-def collector_events(events: list[dict], *, pseudonym_key: bytes, templates=(), ownership=None) -> list[dict]:
+def collector_events(events: list[dict], *, pseudonym_key: bytes, templates=(), ownership=None,
+                     path_query_routes=None) -> list[dict]:
     """Project #70 collector events; never copy bodies, queries, headers, IP or UA.
 
     Response owners (#233): with an `ownership` configuration (ownership.Ownership or its dict form),
@@ -119,6 +121,10 @@ def collector_events(events: list[dict], *, pseudonym_key: bytes, templates=(), 
     IP and User-Agent arrive as gateway fingerprints (#188) and are pseudonymized again here,
     like the actor. Only their kinds (private/public, browser/tool/...) are copied as-is.
 
+    Opted-in routes (`path_query_routes`, default: the analyzers/path_query_routes.json file) get one more
+    derived key, `path_query_conflict` (1/0/-1, see analyzers/path_query_conflict.py). The raw query and
+    path values are compared transiently and never copied; other routes get no such key.
+
     Anonymous requests have no stable per-user identity and are not silently
     combined into an authenticated user's baseline. Callers report them separately.
     """
@@ -128,6 +134,7 @@ def collector_events(events: list[dict], *, pseudonym_key: bytes, templates=(), 
     def pseudonym(value):
         return hmac.new(pseudonym_key, str(value).encode(), hashlib.sha256).hexdigest()
 
+    routes = load_routes() if path_query_routes is None else path_query_routes
     safe, raw_ids = [], []
     for event in events:
         filtered = filter_event(event)
@@ -150,6 +157,9 @@ def collector_events(events: list[dict], *, pseudonym_key: bytes, templates=(), 
                      "response_object_count": response_object_count(event),
                      **{key: filtered["features"][key] for key in
                         ("response_body_bytes", "request_body_bytes", "duration_ms")}})
+        conflict = event_flag(f"{event['method']} {path}", event, routes)
+        if conflict is not None:
+            safe[-1][CONFLICT_FIELD] = conflict
     _sequential_flags(safe, raw_ids)
     from ap_eye.screening.ownership import Ownership, mark_owners  # ownership imports this module
     if not isinstance(ownership, Ownership):

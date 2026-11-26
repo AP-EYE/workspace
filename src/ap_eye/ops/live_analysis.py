@@ -23,6 +23,7 @@ from .stage2_jobs import enqueue
 
 from ap_eye.analyzers.behavior_rules import evaluate_events, observed_variables
 from ap_eye.analyzers.contract import EVENT_KEYS, build_event_input, validate_input
+from ap_eye.analyzers.path_query_conflict import FIELD as CONFLICT_FIELD, load_routes
 from ap_eye.analyzers.ml_default_bundle import DEFAULT_API_ID, default_model_path, ensure_default_bundle
 from ap_eye.analyzers.ml_window_adapter import window_to_vector
 from ap_eye.analyzers.rule_config import rule_info, validate_rules
@@ -234,7 +235,14 @@ def retained_input_start(first_time: str, events: list[dict], previous: dict | N
         # origin are compared whole, so a different request that shares the five contract keys and
         # differs only in IP/UA cannot stand in for a lost one.
         legacy = all(set(event) <= set(EVENT_KEYS) for event in previous['events'])
-        view = _core if legacy else (lambda event: event)
+        base = _core if legacy else (lambda event: event)
+        # A route opted in or out between two reads of the same log changes whether events carry the
+        # path/query flag at all; the same request read again must still match, not look like lost
+        # evidence. Compare without the flag only when its presence differs between the two sides.
+        stored_has = any(CONFLICT_FIELD in event for event in previous['events'])
+        read_has = any(CONFLICT_FIELD in event for event in events)
+        view = base if stored_has == read_has else (
+            lambda event: {key: value for key, value in base(event).items() if key != CONFLICT_FIELD})
         retained = Counter(_digest(view(event)) for event in events)
         for event in previous['events']:
             key = _digest(view(event))
@@ -254,6 +262,7 @@ def evaluate_import(conn, batch_id: str, batch: dict, username: str, default_rul
     events = batch['events']
     rules = validate_rules(default_rules)
     seconds = rules['window_seconds']
+    path_routes = load_routes()  # one opt-in snapshot for every window of this evaluation
     active_revision = rules_revision
     selector = first_stage_selector()
     now = datetime.now(timezone.utc)
@@ -280,7 +289,8 @@ def evaluate_import(conn, batch_id: str, batch: dict, username: str, default_rul
             key = _digest(scope)
             # The rule window also feeds the additive ml_result, whichever first stage is selected.
             observed, decision, used = evaluate_events(scoped, api_id=api_id, actor=actor,
-                start=start, seconds=seconds, config=rules, min_valid_start=batch.get('min_valid_start'))
+                start=start, seconds=seconds, config=rules, min_valid_start=batch.get('min_valid_start'),
+                path_query_routes=path_routes)
             if selector == 'semif':
                 coverage = batch.get('min_valid_start') or min(event['timestamp'] for event in full)
                 result, used = semif_result(full, api_id=api_id, actor=actor, start=start, seconds=seconds,
