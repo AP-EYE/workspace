@@ -1,0 +1,20 @@
+{
+  "schema": "issue214-private-raw-handoff-manifest/1",
+  "contains_synthetic_credentials_and_unredacted_payloads": true,
+  "source_export_sha256": "105266fa22c3a38ab69c19a1ce0a99c4e43092ee3a4038d824a6e3978fc13ba4",
+  "documents": 1338,
+  "apps": {
+    "crapi": 303,
+    "dvapi": 333,
+    "vuln-bank": 364,
+    "vulnshop": 338
+  },
+  "body_counts": {
+    "request_body_present": 610,
+    "response_body_present": 1201
+  },
+  "bulk_sha256": "409d057a5af2f1af864d6455d0d52f7f4628df189776a124a16de8dbef84cf4a",
+  "bulk_lines": 2676,
+  "import_endpoint": "/<private-index>/_bulk",
+  "note": "Private local evidence only; do not commit or share without reviewing raw synthetic credentials and response bodies."
+}
