@@ -8,7 +8,7 @@ import re
 import secrets
 import threading
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Literal
@@ -217,7 +217,23 @@ def inventory_signature(conn) -> str:
     return fingerprint(sorted((row['method'], row['path']) for row in list_apis(conn) if 'openapi' in row['sources']))
 
 
-def normalize_events(conn, events: list[dict]) -> tuple[list[dict], int]:
+def ownership_config():
+    """#233: AP_EYE_OWNERSHIP names a JSON file with the response owner and login pointers
+    (format in screening/ownership.py). None when unset: events then carry no owner keys."""
+    path = os.environ.get('AP_EYE_OWNERSHIP', '').strip()
+    if not path:
+        return None
+    from ap_eye.screening.ownership import Ownership
+    with open(path, encoding='utf-8') as handle:
+        return Ownership(json.load(handle))
+
+
+IDENTITY_LIMIT = 1000  # requester -> user links kept between auto-ingest reads (pseudonyms only)
+SEQUENCE_LIMIT = 5000  # raw object numbers kept in memory for the sequential flag (#234), never stored
+
+
+def normalize_events(conn, events: list[dict], *, ownership=None, identity: dict | None = None,
+                     rule_paths: list[str] | None = None, sequence: list | None = None) -> tuple[list[dict], int]:
     """Discard headers/bodies/query; ambiguous or absent object IDs remain null.
 
     Routes listed in analyzers/path_query_routes.json (none by default) get a derived `path_query_conflict`
@@ -227,11 +243,33 @@ def normalize_events(conn, events: list[dict]) -> tuple[list[dict], int]:
     the actor, and only their kinds are copied. Unknown values are "" and "unknown", never null.
     The rule analyzer contract accepts only its own keys; build_event_input and live_analysis drop
     the origin for rules and keep it for the common screening features.
+
+    Response owners (#233): with an `ownership` configuration, the response body is read here, before
+    it is discarded, and each event gets `owners` (fingerprinted owner IDs, [] when unknown),
+    `owner_status` and `owner_is_other` (1/0/-1). A login response (even an anonymous request) links
+    its token fingerprint to the user ID in `identity`, which callers keep between reads; only reads
+    after the login use it. `rule_paths` are the original paths for matching the configured routes
+    when `events` had unregistered paths masked; they are never stored.
+
+    Sequential object access (#189, #234): every event gets `record_sequential` (1/0/-1), computed here
+    from the raw object numbers before the auto-ingest path hashes record_id. The rule looks at the
+    previous 300 seconds, so `sequence` carries the raw numbers of the last WARMUP_SECONDS between
+    reads. It lives only in the caller's memory and is never stored: after a restart the first
+    requests are -1 (unknown), as the feature definition decided.
     """
     templates = spec_templates([row for row in list_apis(conn) if "openapi" in row["sources"]])
     routes = load_path_query_routes()
+    if ownership is not None:
+        from ap_eye.screening.ownership import login_identity, response_owners
+        identity = {} if identity is None else identity
     safe, anonymous = [], 0
-    for event in events:
+    for index, event in enumerate(events):
+        if ownership is not None:
+            route = rule_paths[index] if rule_paths is not None else event["path"]
+            login = login_identity(event, ownership.login_rule(event["method"], route))
+            if login is not None:
+                identity.pop(fingerprint(login[0]), None)  # newest login last, so trimming keeps it
+                identity[fingerprint(login[0])] = fingerprint(login[1])
         if not event["actor"]:
             anonymous += 1
             continue
@@ -239,15 +277,38 @@ def normalize_events(conn, events: list[dict]) -> tuple[list[dict], int]:
         segments, actual = path.split("/"), event["path"].split("/")
         variables = [i for i, segment in enumerate(segments) if re.fullmatch(r"\{[^{}]+\}", segment)]
         object_id = actual[variables[0]] if len(variables) == 1 and len(segments) == len(actual) else None
-        safe.append({"timestamp": event["time"], "api_id": f"{event['method']} {path}",
-                     "actor": fingerprint(event["actor"]), "record_id": object_id, "status": event["status"],
-                     "ip": fingerprint(event["client_ip"]) if event.get("client_ip") else "",
-                     "ip_kind": event.get("client_ip_kind") or "unknown",
-                     "ua": fingerprint(event["user_agent"]) if event.get("user_agent") else "",
-                     "ua_kind": event.get("user_agent_kind") or "unknown"})
-        conflict = event_flag(safe[-1]["api_id"], event, routes)  # opted-in routes only; a flag, never the query
+        actor = fingerprint(event["actor"])
+        row = {"timestamp": event["time"], "api_id": f"{event['method']} {path}",
+               "actor": actor, "record_id": object_id, "status": event["status"],
+               "ip": fingerprint(event["client_ip"]) if event.get("client_ip") else "",
+               "ip_kind": event.get("client_ip_kind") or "unknown",
+               "ua": fingerprint(event["user_agent"]) if event.get("user_agent") else "",
+               "ua_kind": event.get("user_agent_kind") or "unknown"}
+        conflict = event_flag(row["api_id"], event, routes)  # opted-in routes only; a flag, never the query
         if conflict is not None:
-            safe[-1][CONFLICT_FIELD] = conflict
+            row[CONFLICT_FIELD] = conflict
+        if ownership is not None:
+            owners, status = response_owners(event, ownership.owner_rule(event["method"], route))
+            row["owners"] = sorted({fingerprint(owner) for owner in owners})
+            row["owner_status"] = status
+            own = identity.get(actor)
+            row["owner_is_other"] = (int(any(owner != own for owner in row["owners"]))
+                                     if row["owners"] and own is not None else -1)
+        safe.append(row)
+    if ownership is not None:
+        for stale in list(identity)[:-IDENTITY_LIMIT]:
+            del identity[stale]
+    from ap_eye.screening.features import NUMERIC_ID, WARMUP_SECONDS, sequential_flags, stamp
+    earlier = [dict(item) for item in (sequence or [])]  # copies: their flags were set in an earlier read
+    sequential_flags(earlier + safe, [item["record_id"] for item in earlier] + [row["record_id"] for row in safe])
+    if sequence is not None and safe:
+        horizon = max(stamp(row["timestamp"]) for row in safe) - timedelta(seconds=WARMUP_SECONDS)
+        recent = [item for item in sequence if stamp(item["timestamp"]) > horizon]
+        # Only numbers the flag can use (#246 review): UUIDs would only push numbers out of the limit.
+        recent += [{key: row[key] for key in ("timestamp", "actor", "api_id", "record_id")}
+                   for row in safe if row["record_id"] is not None and NUMERIC_ID.fullmatch(row["record_id"])
+                   and stamp(row["timestamp"]) > horizon]
+        sequence[:] = recent[-SEQUENCE_LIMIT:]
     return safe, anonymous
 
 
@@ -289,6 +350,11 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
     gateway_path = Path(configured_path).resolve() if configured_path else None
     if gateway_path == demo_path.resolve():
         gateway_path = None  # This known log belongs to compose's built-in test-api.
+    # #233: read once here, so a wrong AP_EYE_OWNERSHIP file fails at startup, not on the first import.
+    # The manual import and the auto-ingest worker (server.py) use this object for the server's life
+    # (#244 review): editing or moving the file later does not stop ingestion; restart to apply a change.
+    ownership = ownership_config()
+    app.state.ownership = ownership
     auto_enabled = os.environ.get('AP_EYE_AUTO_INGEST') == '1'
     auto_source = os.environ.get('AP_EYE_TRAFFIC_SOURCE', '').strip() if auto_enabled else ''
 
@@ -447,7 +513,7 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
         if len(events) > 5000 or not events:
             raise HTTPException(400, "1~5000개의 해석 가능한 요청이 필요합니다")
         with conn.transaction():
-            normalized, anonymous = normalize_events(conn, events)
+            normalized, anonymous = normalize_events(conn, events, ownership=ownership)
             record_traffic(conn, events)
             payload = {**counts, "anonymous": anonymous, "analyzable": len(normalized), "events": normalized,
                        "security": summarize_security(events),

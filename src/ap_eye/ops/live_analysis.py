@@ -232,19 +232,23 @@ def retained_input_start(first_time: str, events: list[dict], previous: dict | N
         # Keep a known loss boundary when an unchanged partial tail is read again.
         if previous.get('min_valid_start'):
             cutoff = max(cutoff, _utc(previous['min_valid_start']))
-        # Events stored before #234 carry only the rule contract keys: compare on those, so the same
-        # requests read again with their origin still match after an upgrade. Events stored with the
-        # origin are compared whole, so a different request that shares the five contract keys and
-        # differs only in IP/UA cannot stand in for a lost one.
-        legacy = all(set(event) <= set(EVENT_KEYS) for event in previous['events'])
-        base = _core if legacy else (lambda event: event)
+        # Compare on the keys the stored events have. Events stored before #234 carry only the rule
+        # contract keys and before the #233 operations link no owner keys, so the same requests read
+        # again after an upgrade still match. Stored keys are compared whole, so a different request
+        # that shares the five contract keys and differs only in IP/UA cannot stand in for a lost one.
+        # owner_is_other and record_sequential are left out: they depend on which logins and earlier
+        # requests the read saw (#233, #234), not on the request itself.
+        stored = set().union(*map(set, previous['events'])) - {'owner_is_other', 'record_sequential'}
         # A route opted in or out between two reads of the same log changes whether events carry the
         # path/query flag at all; the same request read again must still match, not look like lost
         # evidence. Compare without the flag only when its presence differs between the two sides.
         stored_has = any(CONFLICT_FIELD in event for event in previous['events'])
         read_has = any(CONFLICT_FIELD in event for event in events)
-        view = base if stored_has == read_has else (
-            lambda event: {key: value for key, value in base(event).items() if key != CONFLICT_FIELD})
+        if stored_has != read_has:
+            stored.discard(CONFLICT_FIELD)
+
+        def view(event: dict) -> dict:
+            return {key: event[key] for key in stored if key in event}
         retained = Counter(_digest(view(event)) for event in events)
         for event in previous['events']:
             key = _digest(view(event))
