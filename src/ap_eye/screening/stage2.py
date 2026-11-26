@@ -5,15 +5,17 @@ and preserve the original first-stage output and the actual LLM call count.
 """
 from copy import deepcopy
 
-from ap_eye.model.stage2 import analyze_stage2, first_stage_state, prepare_input
+from ap_eye.model.stage2 import analyze_stage2, first_stage_state, prepare_input, prepare_session_input
 
 
-def handoff_stage2(first_stage, *, analysis_id=None, evidence=(), backend=None, config=None):
+def handoff_stage2(first_stage, *, analysis_id=None, evidence=(), session_events=None, backend=None, config=None):
     state = first_stage_state(first_stage)
     run = None
     if state in ('suspect', 'insufficient'):
-        run = analyze_stage2(prepare_input(first_stage, evidence=evidence), analysis_id=analysis_id,
-                             backend=backend, config=config)
+        prepared = (prepare_session_input(first_stage, evidence=evidence, events=session_events)
+                    if session_events is not None
+                    else prepare_input(first_stage, evidence=evidence))
+        run = analyze_stage2(prepared, analysis_id=analysis_id, backend=backend, config=config)
     result = run['result'] if run else None
     body = result['analysis'] if result and result['status'] == 'ok' else None
     return {'schema_version': 'screening-handoff/1', 'analysis_id': analysis_id,

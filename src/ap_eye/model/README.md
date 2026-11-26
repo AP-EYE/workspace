@@ -2,6 +2,8 @@
 
 #176의 [2차 LLM 읽기 BOLA 판단 JSON v4](../../../docs/integration/176-stage2-json/README.md)는 `stage2.py`에서 실제 로컬 모델을 호출하고, 근거 참조와 판단을 검증한다. 신뢰도는 0~1 또는 미확인 -1이다. 운영 화면은 1차 후보를 자동 분석하여 저장·표시하며 실패는 수동 재시도할 수 있다. 아래는 호환성을 유지하는 기존 평문 설명 경로의 문서다.
 
+세션 흐름 분석(#215, #216)을 사용할 때는 `stage2.py`가 입력 버전 `ap-eye.stage2-input/2`에 32KB 이내 세션 요약(`collector/session_summary.py`)을 함께 담아 프롬프트가 "정찰 → 인증 → 객체 조회 → 응답" 순서와 `actors`·`from` 연결 관계를 근거로 판단하게 한다. 이때 세션에서 추출되는 카탈로그 참조는 `ev:session:flow`, `ev:session:identity`, `ev:session:object`, `ev:session:access`이며, 독립 정책 근거 없이 `authorization`을 추정하지 않는다. ES에서 세션을 묶어 바로 실행·점검하려면 `python -m ap_eye.model.stage2_session <request_id> [--first-stage file.json] [--dry-run]`을 쓴다([세션 요약 형식](../../../docs/research/2026-11-25-세션-요약-형식.md)).
+
 이상 징후가 뜬 트래픽 구간을 모델에게 **말로 설명**하게 한다. 아키텍처 5장(AI 보조 분석과 결과 관리)의 "공통 모델 연결부 → 2차 LLM 상세 분석"에 해당한다. **설명은 보조 자료이고 BOLA 판정이 아니다.** 판정은 `../verdict/read_bola.py`가 요청 근거로 따로 한다.
 
 두 가지를 관례가 아니라 **코드로 강제**한다.

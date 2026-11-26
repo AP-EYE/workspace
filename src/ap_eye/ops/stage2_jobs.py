@@ -114,7 +114,7 @@ def _ref(item):
 
 
 def enqueue(conn, analysis_id: str, payload: dict, username: str, *, retry=False,
-            evidence=None, config=None) -> dict:
+            evidence=None, session=None, config=None) -> dict:
     """Idempotent per input/config; retry creates history without replacing results.
 
     Optional reviewed evidence is supplied only by a server-side adapter. The
@@ -124,14 +124,18 @@ def enqueue(conn, analysis_id: str, payload: dict, username: str, *, retry=False
         conn.execute('SELECT pg_advisory_xact_lock(hashtext(%s))', ('stage2:' + analysis_id,))
         signature = source_signature(payload)
         rows = _rows(conn, analysis_id)
-        if evidence is None:
+        previous = None
+        if evidence is None or session is None:
             previous = next((r['payload'] for r in rows if matches_source(r['payload'], payload)
                              and r['payload'].get('input') is not None), None)
+        if evidence is None:
             # A retry keeps the same reviewed sources; a changed source revision
             # never inherits old case evidence implicitly.
             # Auto-generated rule/ML observations are rebuilt from the current source below.
             evidence = [item for item in previous['input']['evidence']
                         if item['source_ref'] not in GENERATED_SOURCE_REFS] if previous else ()
+        if session is None and previous is not None:
+            session = previous['input'].get('session')
         if config is None:
             try:
                 config = load_stage2_config()
@@ -144,14 +148,16 @@ def enqueue(conn, analysis_id: str, payload: dict, username: str, *, retry=False
             reviewed = [item for item in evidence if _ref(item) not in GENERATED_SOURCE_REFS]
             legacy = next((r for r in rows if 'signature_version' not in r['payload']
                            and matches_source(r['payload'], payload) and r['payload'].get('config') == config
-                           and (r['payload'].get('input') is None or reviewed == [
-                               item for item in r['payload']['input']['evidence']
-                               if _ref(item) not in GENERATED_SOURCE_REFS])), None)
+                           and (r['payload'].get('input') is None
+                                or (r['payload']['input'].get('session') == session
+                                    and reviewed == [
+                                        item for item in r['payload']['input']['evidence']
+                                        if _ref(item) not in GENERATED_SOURCE_REFS]))), None)
             if legacy:
                 return public(legacy)
         rule, ml, route = routing_inputs(payload)
         try:
-            prepared = prepare_routed_input(rule, ml, route, evidence=evidence)
+            prepared = prepare_routed_input(rule, ml, route, evidence=evidence, session=session)
         except ValueError as error:
             # Persist a terminal attempt alongside the first-stage record.
             prepared = None
