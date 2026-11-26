@@ -81,8 +81,17 @@ class ScanBoundary:
             if self._cancelled.is_set():
                 deny("run_cancelled")
             wait = max(0, self._next_request - time.monotonic())
-            if self._cancelled.wait(min(wait, self.remaining_seconds)):
+            budget = self.remaining_seconds
+            # Decide before waiting whether the next allowed slot is at or past the
+            # deadline: timed waits can wake early (coarse timers), so re-reading the
+            # clock afterwards may still show a sliver of budget.
+            out_of_time = wait >= budget
+            if self._cancelled.wait(min(wait, budget)):
                 deny("run_cancelled")
+            # The same early wake can cut the request interval short; finish it by this clock.
+            while not out_of_time and (wait := self._next_request - time.monotonic()) > 0:
+                if self._cancelled.wait(wait):
+                    deny("run_cancelled")
             api = next((a for a in self.config.apis if a.key == api_key), None)
             if method != "GET":
                 deny("method_not_allowed")
@@ -98,7 +107,7 @@ class ScanBoundary:
             if self._requests >= self.config.max_requests:
                 deny("request_budget_exceeded")
             remaining = self._deadline - time.monotonic()
-            if remaining <= 0:
+            if out_of_time or remaining <= 0:
                 deny("time_budget_exceeded")
             self._next_request = time.monotonic() + self.config.request_interval_ms / 1000
             self._requests += 1  # Failed attempts consume the budget too.

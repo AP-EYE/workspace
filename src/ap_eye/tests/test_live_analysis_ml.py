@@ -190,7 +190,14 @@ class EvaluateImportPayloadTest(unittest.TestCase):
 
         batch = {**event_batch(), "environment": "test", "source_id": "s", "source_name": "fixture"}
         conn = Connection()
+        real_evaluate = live_analysis.evaluate_events
+
+        def clear_rule(*args, **kwargs):  # ML only runs after a valid rule clear
+            observed, _decision, used = real_evaluate(*args, **kwargs)
+            return observed, {"status": "ok", "alert": False, "decision": "normal", "signals": {}}, used
+
         with tempfile.TemporaryDirectory() as tmp, \
+                patch.object(live_analysis, "evaluate_events", side_effect=clear_rule), \
                 patch.object(ml_models, "read_active_snapshot", return_value=None) as snapshot, \
                 patch.object(live_analysis, "enqueue") as enqueued, \
                 patch.dict("os.environ", {"AP_EYE_ML_DEFAULT_MODEL_PATH": str(Path(tmp) / "m.joblib")}):
@@ -217,6 +224,13 @@ class NamedModelDatabaseTest(unittest.TestCase):
         legacy = patch("ap_eye.ops.operations.load_rules", legacy_rules)
         legacy.start()
         self.addCleanup(legacy.stop)
+        evaluate = live_analysis.evaluate_events
+        def force_rule_clear(*args, **kwargs):
+            observed, _decision, used = evaluate(*args, **kwargs)
+            return observed, {'status': 'ok', 'alert': False, 'decision': 'normal', 'signals': {}}, used
+        clear = patch.object(live_analysis, 'evaluate_events', side_effect=force_rule_clear)
+        clear.start()
+        self.addCleanup(clear.stop)
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         env = patch.dict("os.environ", {"AP_EYE_ML_DEFAULT_MODEL_PATH": str(Path(self.tmp.name) / "default.skops")})

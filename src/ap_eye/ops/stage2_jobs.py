@@ -8,29 +8,86 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import re
 from time import perf_counter
 
 from psycopg.types.json import Jsonb
 
 from ap_eye.inventory.store import connect
 from ap_eye.model.contract import STAGE2_RESULT_VERSION, Stage2ContractError
-from ap_eye.model.stage2 import ANALYZER_VERSION, analyze_stage2, first_stage_state, load_stage2_config, prepare_input
+from ap_eye.model.routing import ROUTING_VERSION, route_first_stage
+from ap_eye.model.stage2 import (ANALYZER_VERSION, GENERATED_SOURCE_REFS, analyze_stage2, first_stage_state,
+                                 load_stage2_config, prepare_routed_input)
 from . import auth
 
 LOG = logging.getLogger(__name__)
 KIND = 'stage2_job'
-TERMINAL = ('completed', 'failed', 'skipped', 'interrupted', 'superseded')
+# Jobs written by this routing generation carry this tag. Rows without it were queued before #238 and are
+# matched only by the exact legacy signature below; they are never rewritten.
+SIGNATURE_VERSION = 2
+LEGACY_SIGNATURE_KEYS = ('result', 'first_stage', 'input_digest', 'rules_digest', 'rules_revision', 'environment', 'batch_id')
+# Fields that only the sequential routing writes. If any is present the routing content is not what a legacy job saw.
+ROUTING_FIELDS = ('rule_result', 'ml_result', 'first_stage_selector', 'window_verified')
+_HEX64 = re.compile(r'[0-9a-f]{64}')
+TERMINAL = ('completed', 'failed', 'skipped', 'held', 'interrupted', 'superseded')
+
+
+def _canonical_numbers(value):
+    """JSONB stores -0.0 as 0.0; hash the same value before and after persistence."""
+    if isinstance(value, float) and value == 0.0:
+        return 0.0
+    if isinstance(value, dict):
+        return {key: _canonical_numbers(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_canonical_numbers(item) for item in value]
+    return value
 
 
 def digest(value) -> str:
-    return hashlib.sha256(json.dumps(value, sort_keys=True, ensure_ascii=False,
+    return hashlib.sha256(json.dumps(_canonical_numbers(value), sort_keys=True, ensure_ascii=False,
                                      separators=(',', ':'), allow_nan=False).encode('utf-8')).hexdigest()
 
 
 def source_signature(payload: dict) -> str:
-    # Includes original screening result and revisions, but not mutable triage state.
-    return digest({key: payload.get(key) for key in ('result', 'first_stage', 'input_digest', 'rules_digest',
-                   'rules_revision', 'environment', 'batch_id')})
+    # Includes original screening result, the ML result (so a changed score, verdict or model provenance
+    # is a new source revision), the selector, the routing inputs and revisions, but not mutable triage state.
+    value = {key: payload.get(key) for key in ('result', 'first_stage', 'rule_result', 'ml_result', 'first_stage_selector',
+                                               'window_verified', 'input_digest', 'rules_digest', 'rules_revision',
+                                               'environment', 'batch_id')}
+    return digest({**value, 'routing_version': ROUTING_VERSION})
+
+
+def legacy_source_signature(payload: dict) -> str:
+    """The exact pre-#238 signature (no routing fields, no -0.0 canonicalization), for matching old jobs only."""
+    value = {key: payload.get(key) for key in LEGACY_SIGNATURE_KEYS}
+    return hashlib.sha256(json.dumps(value, sort_keys=True, ensure_ascii=False, separators=(',', ':'),
+                                     allow_nan=False).encode('utf-8')).hexdigest()
+
+
+def _legacy_shaped(payload: dict) -> bool:
+    # Key ABSENCE, not None: the pre-#238 writer never emitted these keys, so an explicit null is new-shaped.
+    return not any(key in payload for key in ROUTING_FIELDS)
+
+
+def matches_source(job: dict, payload: dict) -> bool:
+    """True when a stored job belongs to this analysis revision: by the current signature, or, for a job queued
+    before version tagging, by the strictly recognized legacy signature of an analysis whose routing fields
+    are still absent (so nothing the legacy job did not see has changed)."""
+    signature = job.get('source_signature')
+    if job.get('signature_version') == SIGNATURE_VERSION:
+        return signature == source_signature(payload)
+    if 'signature_version' in job or not isinstance(signature, str) or not _HEX64.fullmatch(signature):
+        return False
+    return _legacy_shaped(payload) and signature == legacy_source_signature(payload)
+
+
+def routing_inputs(payload: dict) -> tuple[object, object, dict]:
+    """(rule branch, ML branch, route), derived only from stored results. The rule branch is the stored
+    ``rule_result`` and nothing else: ``result`` may be a SemIf (or historical) display result and a client-looking
+    ``first_stage`` is ignored, so a missing rule branch is insufficient rather than a rule hit."""
+    rule = payload.get('rule_result')
+    ml = payload.get('ml_result')
+    return rule, ml, route_first_stage(rule, ml, window_verified=payload.get('window_verified') is True)
 
 
 def _rows(conn, analysis_id):
@@ -48,10 +105,12 @@ def public(row) -> dict:
 
 
 def current(conn, analysis_id: str, payload: dict) -> dict | None:
-    signature = source_signature(payload)
-    row = next((row for row in _rows(conn, analysis_id)
-                if row['payload']['source_signature'] == signature), None)
+    row = next((row for row in _rows(conn, analysis_id) if matches_source(row['payload'], payload)), None)
     return public(row) if row else None
+
+
+def _ref(item):
+    return item.get('source_ref') if isinstance(item, dict) else None
 
 
 def enqueue(conn, analysis_id: str, payload: dict, username: str, *, retry=False,
@@ -67,34 +126,54 @@ def enqueue(conn, analysis_id: str, payload: dict, username: str, *, retry=False
         rows = _rows(conn, analysis_id)
         previous = None
         if evidence is None or session is None:
-            previous = next((r['payload'] for r in rows if r['payload']['source_signature'] == signature
+            previous = next((r['payload'] for r in rows if matches_source(r['payload'], payload)
                              and r['payload'].get('input') is not None), None)
         if evidence is None:
             # A retry keeps the same reviewed sources; a changed source revision
             # never inherits old case evidence implicitly.
-            evidence = [item for item in previous['input']['evidence'] if item['ref'] != 'ev:observation:1'] if previous else ()
+            # Auto-generated rule/ML observations are rebuilt from the current source below.
+            evidence = [item for item in previous['input']['evidence']
+                        if item['source_ref'] not in GENERATED_SOURCE_REFS] if previous else ()
         if session is None and previous is not None:
             session = previous['input'].get('session')
-        first = payload.get('first_stage') or payload.get('result')
-        try:
-            prepared = prepare_input(first, evidence=evidence, session=session)
-        except ValueError as error:
-            # Persist a terminal attempt alongside the first-stage record.
-            prepared = None
-            first_state = first_stage_state(first)
-            job_state = 'failed'
-            reason = error.code if isinstance(error, Stage2ContractError) else 'invalid_input'
-        else:
-            first_state = prepared['first_stage_state']
-            if first_state in ('suspect', 'insufficient'):
-                job_state, reason = 'pending', None
-            else:
-                job_state, reason = 'skipped', 'first_stage_' + first_state
         if config is None:
             try:
                 config = load_stage2_config()
             except Exception:
                 config = {'invalid': True}
+        if not retry:
+            # A job queued before #238 for this unchanged analysis is the current attempt only if it also ran
+            # with this stage2 config and these reviewed sources; otherwise a new attempt is created and the
+            # legacy row is left untouched. Its stored result and input are never rewritten.
+            reviewed = [item for item in evidence if _ref(item) not in GENERATED_SOURCE_REFS]
+            legacy = next((r for r in rows if 'signature_version' not in r['payload']
+                           and matches_source(r['payload'], payload) and r['payload'].get('config') == config
+                           and (r['payload'].get('input') is None
+                                or (r['payload']['input'].get('session') == session
+                                    and reviewed == [
+                                        item for item in r['payload']['input']['evidence']
+                                        if _ref(item) not in GENERATED_SOURCE_REFS]))), None)
+            if legacy:
+                return public(legacy)
+        rule, ml, route = routing_inputs(payload)
+        try:
+            prepared = prepare_routed_input(rule, ml, route, evidence=evidence, session=session)
+        except ValueError as error:
+            # Persist a terminal attempt alongside the first-stage record.
+            prepared = None
+            first_state = first_stage_state(rule)
+            job_state = 'failed'
+            reason = error.code if isinstance(error, Stage2ContractError) else 'invalid_input'
+        else:
+            first_state = prepared['first_stage_state']
+            if first_state == 'suspect':
+                job_state, reason = 'pending', None
+            elif first_state == 'insufficient':
+                # A missing, failed or malformed branch is not clear, but without a positive signal
+                # it must not schedule a speculative model call.
+                job_state, reason = 'held', route['reason']
+            else:
+                job_state, reason = 'skipped', 'first_stage_' + first_state
         input_key = prepared if prepared is not None else {'error': reason}
         fingerprint = digest({'source': signature, 'input': input_key, 'config': config,
                               'result_version': STAGE2_RESULT_VERSION, 'analyzer_version': ANALYZER_VERSION})
@@ -103,7 +182,8 @@ def enqueue(conn, analysis_id: str, payload: dict, username: str, *, retry=False
             return public(matching[0])
         attempt = max((r['payload'].get('attempt', 0) for r in rows), default=0) + 1
         key = 'stage2:' + digest([analysis_id, fingerprint, attempt])
-        value = {'analysis_id': analysis_id, 'source_signature': signature, 'fingerprint': fingerprint,
+        value = {'analysis_id': analysis_id, 'source_signature': signature, 'signature_version': SIGNATURE_VERSION,
+                 'fingerprint': fingerprint,
                  'environment': payload.get('environment', 'observed'), 'input': prepared,
                  'input_digest': digest(prepared) if prepared is not None else None, 'config': config, 'attempt': attempt,
                  'first_stage_state': first_state, 'state': job_state, 'reason': reason,
@@ -118,7 +198,7 @@ def enqueue(conn, analysis_id: str, payload: dict, username: str, *, retry=False
 def _source(conn, job):
     row = conn.execute("SELECT payload FROM ops_records WHERE kind='analysis' AND id=%s",
                        (job['analysis_id'],)).fetchone()
-    return row and source_signature(row['payload']) == job['source_signature']
+    return bool(row) and matches_source(job, row['payload'])
 
 
 def process_one(conn, environment: str, *, backend=None) -> bool:

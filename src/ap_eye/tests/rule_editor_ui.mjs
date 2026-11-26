@@ -639,7 +639,7 @@ assert.equal(traffic.count(), '평가 8건 · ML 이상 2건');
 assert.equal((traffic.el('#analysis-results').innerHTML.match(/ML은 합성 기준 구간으로 만든/g) || []).length, 0);
 assert.equal((traffic.el('#analysis-results').innerHTML.match(/aria-describedby="ml-screening-notice"/g) || []).length, 8);
 assert.deepEqual([...traffic.page().matchAll(/<select id="analysis-api">(.*?)<\/select>/g)][0][1].match(/value="[^"]*"/g), ['value="all"', 'value="GET /notes"', 'value="GET /other"']);
-assert.match(traffic.page(), /<select id="analysis-ml">(<option value="[a-z_]+">[^<]+<\/option>){8}<\/select>/);
+assert.match(traffic.page(), /<select id="analysis-ml">(<option value="[a-z_]+">[^<]+<\/option>){9}<\/select>/);
 // 관측 전용 + ML 이상만 -> 이상 행만 (a1)
 traffic.apply('#analysis-outcome', 'observed'); traffic.apply('#analysis-ml', 'anomalous');
 assert.equal(traffic.rows(), 1);
@@ -673,4 +673,29 @@ assert.match(emptyTraffic.el('#analysis-results').innerHTML, /아직 분석한 �
 assert.equal(emptyTraffic.count(), '평가 0건 · ML 이상 0건');
 // ML 필터링은 입력 데이터를 바꾸지 않는다
 assert.equal(JSON.stringify(trafficRows), trafficSnapshot);
+// 필터가 있는 distinct(403 거부 객체 수) 설명
+const deniedCfg = {version: 1, window_seconds: 300, derived_metrics: {}, rules: {},
+  event_variables: {denied_distinct_objects: {aggregate: 'distinct', field: 'record_id', status: 403},
+    all_distinct: {aggregate: 'distinct', field: 'record_id'}}};
+const deniedPreview = context.opsEventVariablePreview('denied_distinct_objects', deniedCfg.event_variables.denied_distinct_objects);
+assert.match(deniedPreview, /응답 상태 코드가 403인 요청/);
+assert.match(deniedPreview, /객체 ID/);
+const deniedHelp = context.opsMetricHelp(deniedCfg, 'denied_distinct_objects');
+assert.match(deniedHelp, /응답 상태 코드가 403인 요청/);
+assert.match(deniedHelp, /403 응답 중 객체 ID를 식별하지 못한 요청이 있으면/);
+assert.doesNotMatch(deniedHelp, /자료 부족<\/strong> 객체 ID를 식별하지 못한/);
+assert.match(deniedHelp, /거부된 서로 다른 객체 수/);
+assert.doesNotMatch(context.opsEventVariablePreview('all_distinct', deniedCfg.event_variables.all_distinct), /403/);
+assert.match(context.opsMetricHelp(deniedCfg, 'all_distinct'), /자료 부족<\/strong> 객체 ID를 식별하지 못한 요청이 있으면/);
+// 경로·쿼리 객체 ID 충돌 후보(기본 꺼짐): 원문 값 없이 파생 플래그만 센다
+const pathQueryCfg = {version: 1, window_seconds: 300, derived_metrics: {}, rules: {},
+  event_variables: {path_query_conflict_requests: {aggregate: 'count_if', field: 'path_query_conflict', compare: 'eq', value: 1}}};
+const pathQueryHelp = context.opsMetricHelp(pathQueryCfg, 'path_query_conflict_requests');
+assert.match(pathQueryHelp, /경로·쿼리 객체 ID 충돌 요청 수/);
+assert.match(pathQueryHelp, /같은 이름의 쿼리 파라미터/);
+assert.match(pathQueryHelp, /400 미만/);
+assert.match(pathQueryHelp, /path_query_routes\.json/);
+assert.match(pathQueryHelp, /판단할 수 없는 요청/);
+assert.match(pathQueryHelp, /BOLA 판정이 아닙니다/);
+assert.match(context.opsEventVariablePreview('path_query_conflict_requests', pathQueryCfg.event_variables.path_query_conflict_requests), /경로·쿼리 객체 ID 충돌/);
 console.log('rule editor ui passed');

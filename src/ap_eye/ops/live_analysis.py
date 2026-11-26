@@ -2,7 +2,8 @@
 
 Only sanitized collector events enter this module. Rule baselines are explicitly chosen by
 an operator, and a saved rule snapshot is used for each evaluation. Each saved record also
-carries an additive ``ml_result`` from a shared synthetic placeholder IForest bundle (pipeline
+carries an additive ``ml_result``, computed only after a valid rule clear (a rule hit records an explicit
+``not_run``), from a shared synthetic placeholder IForest bundle (pipeline
 wiring only, not measured normal traffic, not an operator-chosen baseline); it never changes
 ``result``. This is not a background scheduler or a BOLA authorization verdict.
 """
@@ -19,10 +20,12 @@ from pathlib import Path
 
 from psycopg.types.json import Jsonb
 
+from ap_eye.model.routing import sequential_first_stage
 from .stage2_jobs import enqueue
 
 from ap_eye.analyzers.behavior_rules import evaluate_events, observed_variables
 from ap_eye.analyzers.contract import EVENT_KEYS, build_event_input, validate_input
+from ap_eye.analyzers.path_query_conflict import FIELD as CONFLICT_FIELD, load_routes
 from ap_eye.analyzers.ml_default_bundle import DEFAULT_API_ID, default_model_path, ensure_default_bundle
 from ap_eye.analyzers.ml_window_adapter import window_to_vector
 from ap_eye.analyzers.rule_config import rule_info, validate_rules
@@ -229,12 +232,23 @@ def retained_input_start(first_time: str, events: list[dict], previous: dict | N
         # Keep a known loss boundary when an unchanged partial tail is read again.
         if previous.get('min_valid_start'):
             cutoff = max(cutoff, _utc(previous['min_valid_start']))
-        # Events stored before #234 carry only the rule contract keys: compare on those, so the same
-        # requests read again with their origin still match after an upgrade. Events stored with the
-        # origin are compared whole, so a different request that shares the five contract keys and
-        # differs only in IP/UA cannot stand in for a lost one.
-        legacy = all(set(event) <= set(EVENT_KEYS) for event in previous['events'])
-        view = _core if legacy else (lambda event: event)
+        # Compare on the keys the stored events have. Events stored before #234 carry only the rule
+        # contract keys and before the #233 operations link no owner keys, so the same requests read
+        # again after an upgrade still match. Stored keys are compared whole, so a different request
+        # that shares the five contract keys and differs only in IP/UA cannot stand in for a lost one.
+        # owner_is_other and record_sequential are left out: they depend on which logins and earlier
+        # requests the read saw (#233, #234), not on the request itself.
+        stored = set().union(*map(set, previous['events'])) - {'owner_is_other', 'record_sequential'}
+        # A route opted in or out between two reads of the same log changes whether events carry the
+        # path/query flag at all; the same request read again must still match, not look like lost
+        # evidence. Compare without the flag only when its presence differs between the two sides.
+        stored_has = any(CONFLICT_FIELD in event for event in previous['events'])
+        read_has = any(CONFLICT_FIELD in event for event in events)
+        if stored_has != read_has:
+            stored.discard(CONFLICT_FIELD)
+
+        def view(event: dict) -> dict:
+            return {key: event[key] for key in stored if key in event}
         retained = Counter(_digest(view(event)) for event in events)
         for event in previous['events']:
             key = _digest(view(event))
@@ -254,6 +268,7 @@ def evaluate_import(conn, batch_id: str, batch: dict, username: str, default_rul
     events = batch['events']
     rules = validate_rules(default_rules)
     seconds = rules['window_seconds']
+    path_routes = load_routes()  # one opt-in snapshot for every window of this evaluation
     active_revision = rules_revision
     selector = first_stage_selector()
     now = datetime.now(timezone.utc)
@@ -280,21 +295,23 @@ def evaluate_import(conn, batch_id: str, batch: dict, username: str, default_rul
             key = _digest(scope)
             # The rule window also feeds the additive ml_result, whichever first stage is selected.
             observed, decision, used = evaluate_events(scoped, api_id=api_id, actor=actor,
-                start=start, seconds=seconds, config=rules, min_valid_start=batch.get('min_valid_start'))
+                start=start, seconds=seconds, config=rules, min_valid_start=batch.get('min_valid_start'),
+                path_query_routes=path_routes)
+            # The rule branch is always the rule engine's own result; a selected SemIf first stage replaces
+            # only the displayed ``result`` and never stands in for the rule branch of the OR route.
+            rule_result = {**decision,
+                           'observed': {'requests': observed['requests'], 'distinct_ids': observed['distinct_ids']}}
+            rule_result['observed_variables'] = observed_variables(observed, rules)
             if selector == 'semif':
                 coverage = batch.get('min_valid_start') or min(event['timestamp'] for event in full)
                 result, used = semif_result(full, api_id=api_id, actor=actor, start=start, seconds=seconds,
                                             coverage_start=coverage, coverage_end=_stamp(now), case_id=key)
             else:
-                result = {**decision,
-                          'observed': {'requests': observed['requests'], 'distinct_ids': observed['distinct_ids']}}
-                result['observed_variables'] = observed_variables(observed, rules)
+                result = rule_result
             input_digest = _digest({'events': sorted(used, key=lambda event: json.dumps(event, sort_keys=True)),
                                     'min_valid_start': batch.get('min_valid_start')})
-            if result['status'] == 'ok' and result['alert'] is False:
-                # A past timestamp is not proof that every request in that window arrived.
-                result = {**result, 'status': 'insufficient_data', 'alert': None,
-                          'reason': 'import has no verified complete-window watermark'}
+            # A valid rule clear stays a clear. Without an external completeness watermark the window is not
+            # known to be complete, so that fact is recorded (window_verified=False) rather than faked.
             payload = {'origin': origin, 'environment': batch['environment'],
                        'source_name': batch['source_name'], 'source_id': batch['source_id'],
                        'api_id': api_id, 'actor': actor,
@@ -302,8 +319,12 @@ def evaluate_import(conn, batch_id: str, batch: dict, username: str, default_rul
                        'rules_digest': _digest(rules), 'rule_info': rule_info(rules),
                        'rules_revision': active_revision, 'first_stage_selector': selector,
                        'input_digest': input_digest, 'result': result, 'state': 'open', 'revised': False}
-            payload['ml_result'] = build_ml_result(observed, conn=conn, environment=batch['environment'],
-                                                   source_name=batch['source_name'])
+            # Sequential: ML runs only after a valid rule clear; a rule hit is routed with ML recorded as not_run.
+            payload['ml_result'], payload['routing'] = sequential_first_stage(
+                rule_result, lambda: build_ml_result(observed, conn=conn, environment=batch['environment'],
+                                                     source_name=batch['source_name']), window_verified=False)
+            payload['rule_result'] = rule_result
+            payload['window_verified'] = False
             with conn.transaction():
                 created = conn.execute("INSERT INTO ops_records(id,kind,username,payload) VALUES (%s,'analysis',%s,%s) "
                                        "ON CONFLICT (id) DO UPDATE SET payload = "
@@ -315,6 +336,9 @@ def evaluate_import(conn, batch_id: str, batch: dict, username: str, default_rul
                                        "OR ops_records.payload->'result' IS DISTINCT FROM EXCLUDED.payload->'result' "
                                        "OR ops_records.payload->>'first_stage_selector' IS DISTINCT FROM EXCLUDED.payload->>'first_stage_selector' "
                                        "OR ops_records.payload->'ml_result' IS DISTINCT FROM EXCLUDED.payload->'ml_result' "
+                                       "OR ops_records.payload->'rule_result' IS DISTINCT FROM EXCLUDED.payload->'rule_result' "
+                                       "OR ops_records.payload->'routing' IS DISTINCT FROM EXCLUDED.payload->'routing' "
+                                       "OR ops_records.payload->'window_verified' IS DISTINCT FROM EXCLUDED.payload->'window_verified' "
                                        "RETURNING id",
                                        (key, username, Jsonb(payload))).fetchone()
                 if created is not None:
