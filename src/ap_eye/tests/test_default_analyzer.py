@@ -82,8 +82,16 @@ class FixedRuleAnalyzerTests(unittest.TestCase):
 
 
 class DefaultObservationTests(unittest.TestCase):
+    def setUp(self):
+        # Explicit no-rule fixture: this class tests the no-alert-rule path, not shipped defaults.
+        no_rules = lambda: validate_rules({"version": 1, "window_seconds": 300,
+                                           "event_variables": {}, "derived_metrics": {}, "rules": {}})
+        patcher = patch('ap_eye.analyzers.behavior_rules.load_rules', no_rules)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
     def test_observation_only_default_is_not_reported_as_normal(self):
-        # Shipped defaults have no alert rules -> disabled -> unavailable, never "정상 범위".
+        # No alert rules -> disabled -> unavailable, never "정상 범위".
         anomaly, analyzers = analyze_behavior(event_batch())
         self.assertEqual(anomaly["status"], "unavailable")
         self.assertIsNone(anomaly["anomalous"])

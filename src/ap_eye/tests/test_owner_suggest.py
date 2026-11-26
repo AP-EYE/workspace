@@ -1,0 +1,190 @@
+"""#235: owner field suggestions rank the real owner first and never print values."""
+import contextlib
+import io
+import json
+import os
+import tempfile
+import unittest
+from datetime import datetime, timedelta, timezone
+from unittest.mock import patch
+
+from ap_eye.collector.gateway import to_event
+from ap_eye.screening.owner_suggest import main, suggest
+
+BASE = datetime(2026, 11, 25, tzinfo=timezone.utc)
+LOGINS = {"logins": {"POST /api/auth/login": {"token": "/token", "user": "/user/id"}}}
+USERS = {5: "hmac:alice-token", 6: "hmac:bob-token", 7: "hmac:carol-token"}
+
+
+def line(t, method, path, *, token=None, body=None, status=200):
+    """A raw gateway log record (what log.js writes, one JSON object per line)."""
+    response = {"headers": {"content-type": "application/json"}, "body": {"bytes": 80, "logged": "full"}}
+    if body is not None:
+        response["body"]["content"] = body
+    return {"time": (BASE + timedelta(seconds=t)).isoformat(), "method": method, "path": path,
+            "status": status, "request": {"headers": {"authorization": token} if token else {}},
+            "response": response}
+
+
+def profile(user):  # VulnShop GET /api/users/:id
+    return {"user": {"id": user, "email": f"user{user}@x.test", "role": "user", "workspaceId": 1}}
+
+
+def vulnshop(logins=True):
+    """Each user logs in and mostly reads their own profile; alice once reads bob's."""
+    records, t = [], 0
+    for user, token in USERS.items():
+        if logins:
+            records.append(line(t, "POST", "/api/auth/login",
+                                body={"message": "ok", "token": token, "user": {"id": user}}))
+        for _ in range(4):
+            t += 1
+            records.append(line(t, "GET", f"/api/users/{user}", token=token, body=profile(user)))
+    records.append(line(t + 1, "GET", "/api/users/6", token=USERS[5], body=profile(6)))
+    return records
+
+
+def memos():
+    """Memos GET /api/memo lists the requester's memos: {"data": [{id, creatorId, ...}]}."""
+    records, memo = [], 100
+    for t in range(4):
+        for user, token in USERS.items():
+            data = []
+            for _ in range(2):
+                memo += 1
+                data.append({"id": memo, "creatorId": user, "visibility": "PRIVATE",
+                             "workspaceId": 1, "createdTs": 1700000000 + memo})
+            records.append(line(10 * t + user, "GET", "/api/memo", token=token, body={"data": data}))
+    return records
+
+
+def run(records, config=LOGINS):
+    return {api["api_id"]: api for api in suggest([to_event(r) for r in records], ownership=config)}
+
+
+def suggest_all(records, config=None):
+    """Every candidate of the only API, not just the top ones."""
+    with patch("ap_eye.screening.owner_suggest.TOP", 99):
+        (api,) = suggest([to_event(r) for r in records], ownership=config)
+    return api["candidates"]
+
+
+class RankingTests(unittest.TestCase):
+    def test_vulnshop_owner_is_first_with_login_match(self):
+        api = run(vulnshop())["GET /api/users/{id}"]
+        self.assertEqual(api["status"], "ok")
+        first = api["candidates"][0]
+        self.assertEqual(first["rule"], {"owner": "/user/id"})
+        self.assertGreater(first["signals"]["login_match"], 0.9)  # 12 of 13 reads are the own profile
+        self.assertIn("equals_path_id", first["notes"])  # a user object: the object ID is the owner
+
+    def test_vulnshop_without_logins_still_ranks_owner_first(self):
+        api = run(vulnshop(logins=False), config=None)["GET /api/users/{id}"]
+        first = api["candidates"][0]
+        self.assertEqual(first["rule"], {"owner": "/user/id"})
+        self.assertEqual(first["signals"]["login_match"], -1)
+        self.assertIn("no_login_link", first["notes"])
+        # email follows every user just as well; only the ID shape puts it second
+        self.assertEqual(api["candidates"][1]["rule"], {"owner": "/user/email"})
+
+    def test_memos_list_owner_is_first(self):
+        api = run(memos(), config=None)["GET /api/memo"]
+        first, second = api["candidates"][:2]
+        self.assertEqual(first["rule"], {"owner": "/creatorId", "items": "/data"})
+        self.assertGreaterEqual(first["score"] - second["score"], 0.3)
+
+    def test_values_that_change_every_item_are_not_distinct_owners(self):
+        """Memo IDs and timestamps differ between requesters too, but only because they always differ."""
+        api = run(memos(), config=None)["GET /api/memo"]
+        ranked = {c["rule"]["owner"]: c for c in suggest_all(memos())}
+        for unique in ("/id", "/createdTs"):
+            self.assertLess(ranked[unique]["signals"]["distinctness"], 0.2)
+            self.assertNotIn(unique, [c["rule"]["owner"] for c in api["candidates"]])
+
+    def test_shared_workspace_field_is_flagged_and_not_first(self):
+        api = run(memos(), config=None)["GET /api/memo"]
+        rules = {c["rule"]["owner"]: c for c in api["candidates"]}
+        self.assertNotEqual(api["candidates"][0]["rule"]["owner"], "/workspaceId")
+        for shared in ("/workspaceId", "/visibility"):
+            if shared in rules:
+                self.assertIn("same_for_all_requesters", rules[shared]["notes"])
+                self.assertEqual(rules[shared]["signals"]["distinctness"], 0)
+
+    def test_own_workspace_per_user_needs_the_login_signal(self):
+        """When every user has their own workspace, patterns alone cannot tell it from the owner;
+        both stay on the list for a person, and the login match separates them."""
+        def body(u):
+            return {"user": {"id": u, "workspaceId": 50 + u}}
+        records = [line(0, "POST", "/api/auth/login", body={"token": t, "user": {"id": u}}) for u, t in USERS.items()]
+        records += [line(1 + i, "GET", f"/api/users/{u}", token=USERS[u], body=body(u)) for i in range(4) for u in USERS]
+        blind = {c["rule"]["owner"]: c for c in run(records, config=None)["GET /api/users/{id}"]["candidates"]}
+        self.assertEqual(blind["/user/id"]["score"], blind["/user/workspaceId"]["score"])
+        self.assertIn("close_to_next", blind["/user/workspaceId"]["notes"])
+        linked = run(records)["GET /api/users/{id}"]["candidates"]
+        self.assertEqual(linked[0]["rule"], {"owner": "/user/id"})
+        self.assertEqual(linked[1]["signals"]["login_match"], 0)
+
+    def test_only_earlier_logins_link_a_requester(self):
+        records = [r for r in vulnshop() if r["method"] == "GET"]
+        late = [line(999, "POST", "/api/auth/login", body={"token": t, "user": {"id": u}}) for u, t in USERS.items()]
+        first = run(records + late)["GET /api/users/{id}"]["candidates"][0]
+        self.assertEqual(first["signals"]["login_match"], -1)
+
+
+class TrafficAndInputTests(unittest.TestCase):
+    def test_reads_of_others_objects_are_low_confidence(self):
+        """Like platform_demo/local_target.py: everyone reads bob's records, so no pattern fits an owner."""
+        records = [line(10 * i + u, "GET", f"/api/records/{r}", token=USERS[u],
+                        body={"id": r, "owner": "bob", "value": "synthetic-only"})
+                   for i in range(2) for u in (5, 6) for r in (2, 3, 4)]
+        api = run(records)["GET /api/records/{id}"]
+        self.assertEqual(api["status"], "low_confidence")
+        self.assertLess(api["candidates"][0]["score"], 0.8)
+
+    def test_too_few_requesters_or_reads_is_not_suggested(self):
+        one = [line(t, "GET", "/api/users/5", token=USERS[5], body=profile(5)) for t in range(12)]
+        api = run(one)["GET /api/users/{id}"]
+        self.assertEqual((api["status"], api["actors"], api["reads"], api["candidates"]),
+                         ("insufficient_traffic", 1, 12, []))
+        few = [line(t, "GET", f"/api/users/{u}", token=USERS[u], body=profile(u)) for t in range(3) for u in (5, 6)]
+        self.assertEqual(run(few)["GET /api/users/{id}"]["status"], "insufficient_traffic")  # 6 < 10 reads
+
+    def test_ignored_reads(self):
+        records = vulnshop()
+        noise = [line(500, "GET", "/api/users/5", body=profile(5)),  # anonymous
+                 line(501, "GET", "/api/users/6", token=USERS[5], body={"error": "no"}, status=403),
+                 line(502, "PUT", "/api/users/5", token=USERS[5], body=profile(5))]
+        self.assertEqual(run(records + noise)["GET /api/users/{id}"]["reads"], 13)
+        self.assertNotIn("PUT /api/users/{id}", run(records + noise))
+
+    def test_masked_secrets_are_never_candidates(self):
+        body = lambda u: {"user": {"id": u, "session": "hmac:0123456789abcdef", "apiKey": "***"}}
+        records = [line(t, "GET", f"/api/users/{u}", token=USERS[u], body=body(u)) for t in range(4) for u in USERS]
+        owners = [c["rule"]["owner"] for c in run(records)["GET /api/users/{id}"]["candidates"]]
+        self.assertEqual(owners, ["/user/id"])
+
+    def test_output_has_no_values_and_no_null(self):
+        result = suggest([to_event(r) for r in vulnshop() + memos()], ownership=LOGINS)
+        text = json.dumps(result)
+        for secret in ("alice-token", "user5@x.test", "1700000101", "PRIVATE"):
+            self.assertNotIn(secret, text)
+        self.assertNotIn("null", text)
+
+
+class CliTests(unittest.TestCase):
+    def test_cli_reads_a_gateway_log(self):
+        with tempfile.TemporaryDirectory() as folder:
+            log, config = os.path.join(folder, "access.log"), os.path.join(folder, "ownership.json")
+            with open(log, "w", encoding="utf-8") as handle:
+                handle.write("\n".join(json.dumps(r) for r in vulnshop()) + "\nnot json\n")
+            with open(config, "w", encoding="utf-8") as handle:
+                json.dump(LOGINS, handle)
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                self.assertEqual(main([log, "--config", config]), 0)
+        result = {api["api_id"]: api for api in json.loads(out.getvalue())}
+        self.assertEqual(result["GET /api/users/{id}"]["candidates"][0]["rule"], {"owner": "/user/id"})
+
+
+if __name__ == "__main__":
+    unittest.main()

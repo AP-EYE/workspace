@@ -26,7 +26,7 @@ RESERVED_WINDOW_FIELDS = METRICS | {"api_id", "actor", "start", "end", "duration
 IDENTIFIER = re.compile(r"[a-z][a-z0-9_]{0,63}\Z")
 ARITHMETIC = {"add", "sub", "mul", "div"}
 EVENT_FIELDS = {"timestamp": "time", "api_id": "text", "actor": "text",
-                "record_id": "identifier", "status": "number"}
+                "record_id": "identifier", "status": "number", "path_query_conflict": "number"}
 
 
 def rule_info(config: dict) -> dict:
@@ -59,6 +59,10 @@ def _validate_event_variables(definitions: dict) -> None:
         kind = EVENT_FIELDS[field]
         if aggregate == "distinct" and fields == {"aggregate", "field"}:
             continue
+        if (aggregate == "distinct" and fields == {"aggregate", "field", "status"}
+                and field == "record_id" and type(spec["status"]) is int
+                and 100 <= spec["status"] <= 599):
+            continue  # distinct object IDs among requests with exactly this HTTP status
         if (aggregate == "span_seconds" and kind == "time"
                 and fields == {"aggregate", "field"}):
             continue

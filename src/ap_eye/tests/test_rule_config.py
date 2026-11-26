@@ -236,14 +236,14 @@ class RuleConfigTests(unittest.TestCase):
         self.assertEqual(result["observed_variables"],
                          {"recent_requests": {"value": 1, "window_seconds": 300}})
 
-    def test_shipped_defaults_observe_five_minutes_without_an_alert_threshold(self):
+    def test_shipped_defaults_observe_five_minutes_with_one_uncalibrated_bola_rule(self):
         config = load_rules()
         self.assertEqual(config["window_seconds"], 300)
         self.assertEqual(config["event_variables"]["recent_requests"], {"aggregate": "count"})
         self.assertNotIn("window_seconds", config["event_variables"]["recent_errors"])
         self.assertNotIn("limits", config)
         self.assertNotIn("min_normal_windows", config)
-        self.assertEqual(config["rules"], {})
+        self.assertEqual(list(config["rules"]), ["denied_multi_object_403"])
 
     def test_rejects_untrusted_expressions_and_unknown_metrics(self):
         for change in ({"op": "eval"}, {"metric": "__class__"}, {"metric": []}):

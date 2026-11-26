@@ -8,6 +8,7 @@ from math import isfinite
 from operator import add, mul, sub, truediv
 from statistics import median
 
+from .path_query_conflict import FIELD as PATH_QUERY_FIELD, load_routes as load_path_query_routes
 from .rule_config import FIXED_EVENT_METRICS, METRICS, load_rules, validate_rules
 
 
@@ -32,7 +33,8 @@ def _needs_complete_record_ids(config: dict, used_metrics: set[str]) -> bool:
     if {"distinct_ids", "distinct_ratio"} & used_metrics:
         return True
     return any(
-        name in used_metrics and spec.get("field") == "record_id" and
+        name in used_metrics and spec.get("field") == "record_id" and \
+        "status" not in spec and  # status-conditional distinct checks only its own events
         (spec["aggregate"] == "distinct" or
          (spec["aggregate"] == "count_if" and
           not (spec["compare"] == "eq" and spec["value"] is None)))
@@ -124,7 +126,12 @@ def _event_variable(matching: list[tuple[datetime, dict]], spec: dict) -> float:
         values = [stamp for stamp, _ in matching]
     else:
         values = [item.get(field) for _, item in matching]
+    if field == PATH_QUERY_FIELD:  # absent = route not opted in: not a measurement
+        values = [value for value in values if value is not None]
     if aggregate == "distinct":
+        if "status" in spec:
+            return len({str(item["record_id"]) for _, item in matching
+                        if item["status"] == spec["status"] and item.get("record_id") is not None})
         return len({str(value) if field == "record_id" else value
                     for value in values if value is not None})
     if aggregate == "count_if":
@@ -142,8 +149,15 @@ def _event_variable(matching: list[tuple[datetime, dict]], spec: dict) -> float:
 def aggregate_window(events: list[dict], api_id: str, actor: str, start: str,
                      duration_seconds: int = 300, *, config: dict | None = None,
                      min_valid_start: str | None = None, last_requests: int | None = None,
-                     lookback_start: str | None = None) -> dict:
-    """Summarize *one* API/actor/time window from replayed events; do not store raw IDs."""
+                     lookback_start: str | None = None,
+                     path_query_routes: dict | None = None) -> dict:
+    """Summarize *one* API/actor/time window from replayed events; do not store raw IDs.
+
+    ``path_query_routes`` is the validated {api_id: param} opt-in table in force for this evaluation
+    (None: read the current file once). It decides what a missing ``path_query_conflict`` means:
+    opted-in API -> unknown (-1), never clear; any other API -> not applicable, and a stored flag
+    from an earlier opt-in is ignored, so only the current configuration counts.
+    """
     if not api_id or not actor or duration_seconds <= 0:
         raise ValueError("api_id, actor and a positive duration are required")
     begin = _time(start)
@@ -160,6 +174,15 @@ def aggregate_window(events: list[dict], api_id: str, actor: str, start: str,
                 raise ValueError("status must be an HTTP status code")
             matching.append((stamp, item))
     matching.sort(key=lambda pair: pair[0])
+    if rules_config is not None and any(spec.get("field") == PATH_QUERY_FIELD
+                                        for spec in rules_config["event_variables"].values()):
+        routes = load_path_query_routes() if path_query_routes is None else path_query_routes
+        if api_id in routes:
+            matching = [(stamp, item if item.get(PATH_QUERY_FIELD) is not None
+                         else {**item, PATH_QUERY_FIELD: -1}) for stamp, item in matching]
+        else:
+            matching = [(stamp, {key: value for key, value in item.items() if key != PATH_QUERY_FIELD})
+                        for stamp, item in matching]
     if last_requests is not None:
         matching = matching[-last_requests:]
     ids = [str(item["record_id"]) for _, item in matching if item.get("record_id") is not None]
@@ -180,7 +203,18 @@ def aggregate_window(events: list[dict], api_id: str, actor: str, start: str,
             if (_needs_complete_record_ids(rules_config, {name}) and
                     any(item.get("record_id") is None for _, item in matching)):
                 return None
-            return _event_variable(matching, spec)
+            if "status" in spec and any(item.get("record_id") is None and item["status"] == spec["status"]
+                                        for _, item in matching):
+                return None  # an unidentified denied request could be another object: uncertain
+            value = _event_variable(matching, spec)
+            if spec.get("field") == PATH_QUERY_FIELD and any(
+                    item.get(PATH_QUERY_FIELD) == -1 for _, item in matching):
+                # An undecidable request on an opted-in route is not a clear one. A counted
+                # conflict stays positive evidence; any other result needs every request decided.
+                if not (spec["aggregate"] == "count_if" and spec["compare"] == "eq"
+                        and spec["value"] == 1 and value):
+                    return None
+            return value
         window.update({name: custom_value(name, spec)
                        for name, spec in rules_config["event_variables"].items()})
     return window
@@ -258,21 +292,32 @@ def evaluate(observed: dict, rules_config: dict, *, scoped: dict | None = None) 
 
 
 def evaluate_events(events: list[dict], *, api_id: str, actor: str, start: str,
-                    seconds: int, config: dict, min_valid_start: str | None = None) -> tuple[dict, dict, list[dict]]:
+                    seconds: int, config: dict, min_valid_start: str | None = None,
+                    path_query_routes: dict | None = None) -> tuple[dict, dict, list[dict]]:
     """Evaluate independent rule scopes at a fixed bucket end and return consumed events."""
+    if path_query_routes is None and any(spec.get("field") == PATH_QUERY_FIELD
+                                         for spec in config["event_variables"].values()):
+        path_query_routes = load_path_query_routes()  # one snapshot for every scope below
     observed = aggregate_window(events, api_id, actor, start, seconds, config=config,
-                                min_valid_start=min_valid_start)
+                                min_valid_start=min_valid_start, path_query_routes=path_query_routes)
     end = _time(start) + timedelta(seconds=seconds)
     scoped = {}
     used = [item for item in events if item['api_id'] == api_id and item['actor'] == actor
             and _time(start) <= _time(item['timestamp']) < end]
     for name, rule in config['rules'].items():
-        if not rule['enabled'] or 'scope' not in rule:
+        if not rule['enabled']:
+            continue
+        if 'scope' not in rule:
+            # Unscoped rules read the observed bucket. A bucket that begins before the stored retention boundary
+            # may be missing its oldest events, so no fixed metric (count, ratio, gap) can be trusted: hold it.
+            if min_valid_start and _time(start) < _time(min_valid_start):
+                scoped[name] = [(observed, True)]
             continue
         scope = rule['scope']
         if scope['type'] == 'time_window':
             begin = end - timedelta(seconds=scope['seconds'])
-            window = aggregate_window(events, api_id, actor, begin.isoformat(), scope['seconds'], config=config)
+            window = aggregate_window(events, api_id, actor, begin.isoformat(), scope['seconds'], config=config,
+                                      path_query_routes=path_query_routes)
             scoped[name] = [(window, bool(min_valid_start and begin < _time(min_valid_start)))]
             used.extend(item for item in events if item['api_id'] == api_id and item['actor'] == actor
                         and begin <= _time(item['timestamp']) < end)
@@ -289,7 +334,8 @@ def evaluate_events(events: list[dict], *, api_id: str, actor: str, start: str,
                     continue
                 selected = ordered[max(0, index + 1 - scope['count']):index + 1]
                 window = aggregate_window(selected, api_id, actor, start, seconds, config=config,
-                                          last_requests=scope['count'], lookback_start='0001-01-01T00:00:00+00:00')
+                                          last_requests=scope['count'], lookback_start='0001-01-01T00:00:00+00:00',
+                                          path_query_routes=path_query_routes)
                 window['selected_start'] = selected[0]['timestamp']
                 window['selected_end'] = selected[-1]['timestamp']
                 scoped[name].append((window, len(selected) < scope['count']))
@@ -301,13 +347,15 @@ def evaluate_events(events: list[dict], *, api_id: str, actor: str, start: str,
 
 
 def run_replay(events: list[dict], *, api_id: str, actor: str,
-               observed_start: str, duration_seconds: int | None = None, config: dict | None = None) -> dict:
+               observed_start: str, duration_seconds: int | None = None, config: dict | None = None,
+               path_query_routes: dict | None = None) -> dict:
     """Evaluate one observed window against fixed rules; no network requests, no baseline."""
     rules_config = deepcopy(validate_rules(config)) if config is not None else load_rules()
     if duration_seconds is None:
         duration_seconds = rules_config["window_seconds"]
     observed, result, _ = evaluate_events(events, api_id=api_id, actor=actor, start=observed_start,
-                                          seconds=duration_seconds, config=rules_config)
+                                          seconds=duration_seconds, config=rules_config,
+                                          path_query_routes=path_query_routes)
     return {**result,
             "observed": {"requests": observed["requests"], "distinct_ids": observed["distinct_ids"]},
             "observed_variables": observed_variables(observed, rules_config)}

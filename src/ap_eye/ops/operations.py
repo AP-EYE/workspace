@@ -26,6 +26,7 @@ from ap_eye.analyzers.security_features import summarize_security
 from ap_eye.collector.gateway import read_gateway_log
 from ap_eye.inventory.openapi import import_spec, parse_spec, read_spec
 from ap_eye.inventory.store import list_apis
+from ap_eye.analyzers.path_query_conflict import FIELD as CONFLICT_FIELD, event_flag, load_routes as load_path_query_routes
 from ap_eye.inventory.traffic import normalize_path, record_traffic, spec_templates
 from ap_eye.model import analyze_anomaly
 from ap_eye.scan import scan_target
@@ -34,7 +35,8 @@ from ap_eye.scanner.candidates import discover, build_plan
 from ap_eye.targets import parse_config
 from ap_eye.query_evidence import QueryKeys
 from . import auth, ml_models
-from .live_analysis import evaluate_import, retained_input_start
+from ap_eye.model.routing import sequential_first_stage
+from .live_analysis import build_ml_result, evaluate_import, retained_input_start
 from .traffic_chart import read_local, summarize
 from . import stage2_jobs
 
@@ -234,6 +236,9 @@ def normalize_events(conn, events: list[dict], *, ownership=None, identity: dict
                      rule_paths: list[str] | None = None, sequence: list | None = None) -> tuple[list[dict], int]:
     """Discard headers/bodies/query; ambiguous or absent object IDs remain null.
 
+    Routes listed in analyzers/path_query_routes.json (none by default) get a derived `path_query_conflict`
+    flag (1/0/-1) computed from the raw path/query here and then discarded with them.
+
     Request origin (#188, #234): the gateway's IP and User-Agent fingerprints are hashed again like
     the actor, and only their kinds are copied. Unknown values are "" and "unknown", never null.
     The rule analyzer contract accepts only its own keys; build_event_input and live_analysis drop
@@ -253,6 +258,7 @@ def normalize_events(conn, events: list[dict], *, ownership=None, identity: dict
     requests are -1 (unknown), as the feature definition decided.
     """
     templates = spec_templates([row for row in list_apis(conn) if "openapi" in row["sources"]])
+    routes = load_path_query_routes()
     if ownership is not None:
         from ap_eye.screening.ownership import login_identity, response_owners
         identity = {} if identity is None else identity
@@ -278,6 +284,9 @@ def normalize_events(conn, events: list[dict], *, ownership=None, identity: dict
                "ip_kind": event.get("client_ip_kind") or "unknown",
                "ua": fingerprint(event["user_agent"]) if event.get("user_agent") else "",
                "ua_kind": event.get("user_agent_kind") or "unknown"}
+        conflict = event_flag(row["api_id"], event, routes)  # opted-in routes only; a flag, never the query
+        if conflict is not None:
+            row[CONFLICT_FIELD] = conflict
         if ownership is not None:
             owners, status = response_owners(event, ownership.owner_rule(event["method"], route))
             row["owners"] = sorted({fingerprint(owner) for owner in owners})
@@ -561,16 +570,26 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
                                      observed_start=body.observed_start)
             validate_input(data)
             observed, decision, consumed = evaluate_events(data["events"], api_id=body.api_id, actor=body.actor,
-                start=body.observed_start, seconds=config["window_seconds"], config=config)
+                start=body.observed_start, seconds=config["window_seconds"], config=config,
+                min_valid_start=batch["payload"].get("min_valid_start"))
             result = {**decision, "observed": {"requests": observed["requests"], "distinct_ids": observed["distinct_ids"]},
                       "observed_variables": observed_variables(observed, config)}
-            input_digest = hashlib.sha256(json.dumps(
-                sorted(consumed, key=lambda event: json.dumps(event, sort_keys=True)),
-                sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+            ordered = sorted(consumed, key=lambda event: json.dumps(event, sort_keys=True))
+            # A stored retention boundary is part of the input: the same events under another boundary differ.
+            digest_input = ordered if not batch["payload"].get("min_valid_start") else {
+                "events": ordered, "min_valid_start": batch["payload"]["min_valid_start"]}
+            input_digest = hashlib.sha256(json.dumps(digest_input, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
         except (ValueError, TypeError, KeyError, OverflowError, RecursionError):
             raise HTTPException(400, "규칙·구간을 확인해야 합니다") from None
+        # Same sequential policy as a live import: ML runs only after a valid rule clear. A replay has no
+        # verified complete-window watermark; a rule clear plus ML clear still passes without claiming completeness.
+        ml_result, routing = sequential_first_stage(
+            result, lambda: build_ml_result(observed, conn=conn, environment=batch["payload"].get("environment", "observed"),
+                                            source_name=batch["payload"].get("source_name")), window_verified=False)
         with conn.transaction():
             key = save(conn, "analysis", user, {"origin": "manual_replay", "result": result,
+                                                "rule_result": result, "ml_result": ml_result, "window_verified": False,
+                                                "routing": routing,
                                                 "batch_id": batch["id"], "state": "open",
                                                 "input_digest": input_digest,
                                                 "rule_info": rule_info(config),
