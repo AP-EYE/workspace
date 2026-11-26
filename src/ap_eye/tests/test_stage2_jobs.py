@@ -23,7 +23,7 @@ class Stage2JobTests(unittest.TestCase):
         batch = 'traffic-' + key
         conn.execute("INSERT INTO ops_records(id,kind,username,payload) VALUES (%s,'traffic','ana',%s) ON CONFLICT DO NOTHING",
                      (batch, Jsonb({'confirmed_real': True, 'source_name': 'queue-fixture', 'environment': environment})))
-        payload = {'result': deepcopy(result or FIRST), 'input_digest': 'input1', 'rules_digest': 'rules1',
+        payload = {'result': deepcopy(result or FIRST), 'rule_result': deepcopy(result or FIRST), 'input_digest': 'input1', 'rules_digest': 'rules1',
                    'batch_id': batch, 'environment': environment, 'state': 'open'}
         conn.execute("INSERT INTO ops_records(id,kind,username,payload) VALUES (%s,'analysis','ana',%s)", (key, Jsonb(payload)))
         return payload

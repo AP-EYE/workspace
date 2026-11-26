@@ -4,6 +4,7 @@ The LLM backend is always the injected fake; no local model is contacted. DB tes
 ``*_test`` database only (see test_inventory_store.DSN).
 """
 from copy import deepcopy
+import hashlib
 import json
 import unittest
 
@@ -205,6 +206,154 @@ class RoutedQueueTests(unittest.TestCase):
             jobs.process_one(conn, 'observed', backend=backend)
         for secret in ('SECRET', 'Traceback', 'token=abc'):
             self.assertNotIn(secret, backend.calls[0][1])
+
+
+def legacy_signature(payload):
+    """Independent copy of the pre-#238 (base b86ba2b) signature; no -0.0 canonicalization."""
+    keys = ('result', 'first_stage', 'input_digest', 'rules_digest', 'rules_revision', 'environment', 'batch_id')
+    return hashlib.sha256(json.dumps({key: payload.get(key) for key in keys}, sort_keys=True, ensure_ascii=False,
+                                     separators=(',', ':'), allow_nan=False).encode('utf-8')).hexdigest()
+
+
+@unittest.skipUnless(database_up(), 'separate PostgreSQL test DB required')
+class LegacyQueueCompatibilityTests(unittest.TestCase):
+    """Rows are inserted directly in the shape written before #238; the new enqueue never creates them."""
+    setUp = test_ops.OpsServerTests.setUp
+
+    def legacy(self, conn, key='old-1', state='completed', result=RULE_HIT, **change):
+        batch = 'traffic-' + key
+        conn.execute("INSERT INTO ops_records(id,kind,username,payload) VALUES (%s,'traffic','ana',%s) ON CONFLICT DO NOTHING",
+                     (batch, Jsonb({'confirmed_real': True, 'source_name': 'legacy', 'environment': 'observed'})))
+        payload = {'result': deepcopy(result), 'input_digest': 'i1', 'rules_digest': 'r1', 'rules_revision': 'rev1',
+                   'batch_id': batch, 'environment': 'observed', 'state': 'open', **change}
+        conn.execute("INSERT INTO ops_records(id,kind,username,payload) VALUES (%s,'analysis','ana',%s)", (key, Jsonb(payload)))
+        stored = prepared(result, None)
+        job = {'analysis_id': key, 'source_signature': legacy_signature(payload), 'fingerprint': 'f' * 64,
+               'environment': 'observed', 'input': stored, 'input_digest': jobs.digest(stored), 'config': CONFIG,
+               'attempt': 1, 'first_stage_state': 'suspect', 'state': state, 'reason': None, 'result': None,
+               'model_calls': 0, 'elapsed_seconds': 0, 'analyzer_version': jobs.ANALYZER_VERSION, 'validation_error': None}
+        if state == 'completed':
+            job.update(model_calls=1, result={'status': 'ok', 'error_code': None, 'analysis': {'decision': '보류'}})
+        conn.execute("INSERT INTO ops_records(id,kind,username,payload) VALUES (%s,'stage2_job','ana',%s)",
+                     ('stage2:legacy-' + key, Jsonb(job)))
+        return payload
+
+    def count(self, conn):
+        return conn.execute("SELECT count(*) AS n FROM ops_records WHERE kind='stage2_job'").fetchone()['n']
+
+    def stored(self, conn):
+        return conn.execute("SELECT payload FROM ops_records WHERE id='stage2:legacy-old-1'").fetchone()['payload']
+
+    def test_legacy_completed_job_stays_current_and_is_not_rewritten_or_duplicated(self):
+        with connect(DSN) as conn:
+            payload = self.legacy(conn)
+            before = self.stored(conn)
+            current = jobs.current(conn, 'old-1', payload)
+            self.assertEqual((current['state'], current['model_calls']), ('completed', 1))
+            again = jobs.enqueue(conn, 'old-1', payload, 'ana', config=CONFIG)
+            self.assertEqual(again['id'], 'stage2:legacy-old-1')
+            backend = Backend()
+            self.assertFalse(jobs.process_one(conn, 'observed', backend=backend))
+            self.assertEqual((backend.calls, self.count(conn), self.stored(conn)), ([], 1, before))
+
+    def test_legacy_pending_job_runs_exactly_once_from_its_stored_input(self):
+        with connect(DSN) as conn:
+            payload = self.legacy(conn, state='pending')
+            self.assertEqual(jobs.enqueue(conn, 'old-1', payload, 'ana', config=CONFIG)['id'], 'stage2:legacy-old-1')
+            backend = Backend()
+            self.assertTrue(jobs.process_one(conn, 'observed', backend=backend))
+            self.assertFalse(jobs.process_one(conn, 'observed', backend=backend))
+            self.assertEqual((len(backend.calls), self.count(conn), self.stored(conn)['state']), (1, 1, 'completed'))
+            self.assertEqual(jobs.current(conn, 'old-1', payload)['state'], 'completed')
+
+    def test_legacy_job_is_not_reused_when_routing_fields_or_old_inputs_change(self):
+        changes = {'rule branch added': {'rule_result': RULE_HIT}, 'ml added': {'ml_result': ML_CLEAR},
+                   'selector added': {'first_stage_selector': 'rules'}, 'window flag added': {'window_verified': False},
+                   'source changed': {'input_digest': 'i2'}, 'revision changed': {'rules_revision': 'rev2'}}
+        for name, change in changes.items():
+            with self.subTest(name), connect(DSN) as conn:
+                payload = self.legacy(conn, state='pending')
+                changed = {**payload, **change}
+                conn.execute("UPDATE ops_records SET payload=%s WHERE id='old-1'", (Jsonb(changed),))
+                self.assertIsNone(jobs.current(conn, 'old-1', changed))
+                backend = Backend()
+                self.assertTrue(jobs.process_one(conn, 'observed', backend=backend))  # stale: superseded, not run
+                self.assertEqual((backend.calls, self.stored(conn)['state']), ([], 'superseded'))
+                new = jobs.enqueue(conn, 'old-1', changed, 'ana', config=CONFIG)
+                self.assertNotEqual(new['id'], 'stage2:legacy-old-1')
+                self.assertEqual(self.count(conn), 2)
+            self.setUp()
+
+    def test_legacy_job_is_not_reused_for_changed_config_or_reviewed_evidence_but_identical_content_reuses(self):
+        other = {**CONFIG, 'timeout_seconds': CONFIG.get('timeout_seconds', 30) + 1}
+        note = {'ref': 'ev:authorization:1', 'kind': 'authorization', 'text': 'Independent intended-read specification.',
+                'source_ref': 'reviewed:revision1'}
+        with connect(DSN) as conn:
+            payload = self.legacy(conn)
+            before = self.stored(conn)
+            self.assertEqual(jobs.enqueue(conn, 'old-1', payload, 'ana', config=CONFIG)['id'], 'stage2:legacy-old-1')
+            changed = jobs.enqueue(conn, 'old-1', payload, 'ana', config=other)
+            self.assertNotEqual(changed['id'], 'stage2:legacy-old-1')
+            self.assertEqual((changed['attempt'], changed['state']), (2, 'held'))  # SemIf-only source: no rule branch
+            self.assertEqual(jobs.enqueue(conn, 'old-1', payload, 'ana', config=other)['id'], changed['id'])
+            reviewed = jobs.enqueue(conn, 'old-1', payload, 'ana', config=CONFIG, evidence=[note])
+            self.assertNotIn(reviewed['id'], ('stage2:legacy-old-1', changed['id']))
+            self.assertEqual(jobs.enqueue(conn, 'old-1', payload, 'ana', config=CONFIG, evidence=[note])['id'], reviewed['id'])
+            self.assertEqual((self.stored(conn), self.count(conn)), (before, 3))
+            # Evidence of the new attempt is not silently inherited by a config-only change or dropped on retry.
+            self.assertEqual(jobs.enqueue(conn, 'old-1', payload, 'ana', config=CONFIG)['id'], reviewed['id'])
+
+    def test_legacy_job_uses_default_stage2_config_when_none_is_passed(self):
+        from unittest.mock import patch
+        with connect(DSN) as conn:
+            payload = self.legacy(conn)
+            with patch.object(jobs, 'load_stage2_config', return_value=CONFIG):
+                self.assertEqual(jobs.enqueue(conn, 'old-1', payload, 'ana')['id'], 'stage2:legacy-old-1')
+            with patch.object(jobs, 'load_stage2_config', return_value={**CONFIG, 'timeout_seconds': 299}):
+                self.assertNotEqual(jobs.enqueue(conn, 'old-1', payload, 'ana')['id'], 'stage2:legacy-old-1')
+
+    def test_explicit_null_routing_fields_are_new_shaped_and_never_reuse_a_legacy_job(self):
+        for field in jobs.ROUTING_FIELDS:
+            with self.subTest(field), connect(DSN) as conn:
+                payload = self.legacy(conn, **{field: None})
+                self.assertIsNone(jobs.current(conn, 'old-1', payload))
+                self.assertNotEqual(jobs.enqueue(conn, 'old-1', payload, 'ana', config=CONFIG)['id'], 'stage2:legacy-old-1')
+            self.setUp()
+
+    def test_unrecognized_signature_without_version_is_not_treated_as_legacy(self):
+        with connect(DSN) as conn:
+            payload = self.legacy(conn)
+            conn.execute("UPDATE ops_records SET payload=payload || %s WHERE id='stage2:legacy-old-1'",
+                         (Jsonb({'source_signature': 'not-a-signature'}),))
+            self.assertIsNone(jobs.current(conn, 'old-1', payload))
+
+    def test_new_jobs_are_version_tagged_and_current_across_the_worker(self):
+        with connect(DSN) as conn:
+            payload = RoutedQueueTests.seed(self, conn, rule=RULE_HIT, ml=None)
+            jobs.enqueue(conn, 'route-1', payload, 'ana', config=CONFIG)
+            self.assertEqual(jobs._rows(conn, 'route-1')[0]['payload']['signature_version'], jobs.SIGNATURE_VERSION)
+            backend = Backend()
+            jobs.process_one(conn, 'observed', backend=backend)
+            self.assertEqual((len(backend.calls), jobs.current(conn, 'route-1', payload)['state']), (1, 'completed'))
+
+    def test_historical_semif_only_payload_is_held_with_no_rule_evidence_or_model_call(self):
+        with connect(DSN) as conn:
+            payload = self.legacy(conn, key='semif-1')
+            conn.execute("DELETE FROM ops_records WHERE kind='stage2_job'")
+            # No actual rule branch and no ML: the displayed SemIf-style result must not stand in for the rule.
+            job = jobs.enqueue(conn, 'semif-1', payload, 'ana', config=CONFIG)
+            self.assertEqual((job['state'], job['first_stage_state']), ('held', 'insufficient'))
+            stored = jobs._rows(conn, 'semif-1')[0]['payload']
+            self.assertEqual([item['source_ref'] for item in (stored['input'] or {}).get('evidence', [])], [])
+            backend = Backend()
+            self.assertFalse(jobs.process_one(conn, 'observed', backend=backend))
+            self.assertEqual(backend.calls, [])
+
+    def test_routing_inputs_never_borrow_first_stage_or_result_for_the_rule_branch(self):
+        for extra in ({'result': RULE_HIT}, {'first_stage': RULE_HIT}, {'result': RULE_HIT, 'first_stage': RULE_HIT}):
+            rule, ml, route = jobs.routing_inputs(extra)
+            self.assertIsNone(rule)
+            self.assertNotEqual(route['state'], 'suspect')
 
 
 if __name__ == '__main__':

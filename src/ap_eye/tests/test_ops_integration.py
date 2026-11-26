@@ -996,6 +996,75 @@ class OpsIntegrationTests(unittest.TestCase):
     def test_local_2mb_retention_allows_retained_window_reevaluation(self):
         self._assert_retained_windows_can_be_reevaluated('bytes')
 
+    def test_replay_of_a_window_before_the_retention_boundary_is_held_and_never_runs_ml_or_stage2(self):
+        def custom(quiet):
+            # Custom event variables defer before the boundary.
+            quiet['event_variables'] = {**quiet.get('event_variables', {}), 'reads': {'aggregate': 'count'}}
+            quiet['rules'] = {'reads_over_9999': {'enabled': True, 'alert': True,
+                                                  'all': [{'metric': 'reads', 'op': 'gt', 'value': 9999}]}}
+        self._assert_truncated_replay_is_held(custom)
+
+    def test_builtin_fixed_metric_rules_before_the_retention_boundary_are_held_not_clear(self):
+        for metric, op, value in (('requests', 'gt', 9999), ('error_ratio', 'gt', 2)):
+            with self.subTest(metric=metric):
+                def builtin(quiet, metric=metric, op=op, value=value):
+                    quiet['rules'] = {'builtin_quiet': {'enabled': True, 'alert': True,
+                                                        'all': [{'metric': metric, 'op': op, 'value': value}]}}
+                self._assert_truncated_replay_is_held(builtin)
+                self.setUp()
+
+    def _assert_truncated_replay_is_held(self, configure):
+        from fastapi.testclient import TestClient
+        from ap_eye.tests.test_first_stage_routing import ML_CLEAR
+        admin = self.login('root')
+        self.assertEqual(admin.post('/api/inputs/spec', json={'text': json.dumps(SPEC)}).status_code, 200)
+        overview = admin.get('/api/operations').json()
+        quiet = deepcopy(overview['rules'])
+        configure(quiet)
+        self.assertEqual(admin.post('/api/analyzers/rules/apply', json={
+            'config': quiet, 'rules_revision': overview['rules_revision']}).status_code, 200)
+        # Same API and actor as the wide log, so 4960 older lines are truncated away by the 5000-line cap.
+        filler = json.dumps({'time': '2026-09-30T23:55:00Z', 'method': 'GET', 'path': '/api/records/0', 'status': 200,
+                             'request': {'headers': {'authorization': 'source-fingerprint'}}})
+        with tempfile.TemporaryDirectory() as folder:
+            log = Path(folder) / 'gateway.jsonl'
+            log.write_bytes(('\n'.join([filler] * 4960) + '\n' + wide_gateway_log()).encode('utf-8'))
+            with patch.dict(os.environ, {'AP_EYE_GATEWAY_LOG': str(log)}):
+                local = TestClient(create_app(DSN), base_url='http://127.0.0.1')
+            local.cookies.update(admin.cookies)
+            self.assertEqual(local.post('/api/inputs/gateway-local', json={}).status_code, 200)
+            overview = local.get('/api/operations').json()
+            boundary = overview['input']['traffic']['payload']['min_valid_start']
+            group = overview['groups'][0]
+            body = {'api_id': group['api_id'], 'actor': group['actor'], 'config': quiet,
+                    'observed_start': '2026-09-30T23:55:00Z'}
+            utc = lambda value: datetime.fromisoformat(value.replace('Z', '+00:00'))
+            self.assertLess(utc(body['observed_start']), utc(boundary))
+            with patch('ap_eye.ops.operations.build_ml_result', return_value=ML_CLEAR) as producer, \
+                    patch('ap_eye.ops.stage2_jobs.analyze_stage2') as stage2:
+                replay = local.post('/api/analyzers/replay', json=body)
+                self.assertEqual(replay.status_code, 200, replay.text)
+                self.assertEqual(replay.json()['result']['status'], 'insufficient_data')
+                saved = self.saved_analysis(local, replay.json()['id'])
+                self.assertEqual((saved['routing']['state'], producer.call_count), ('insufficient', 0))
+                self.assertEqual((saved['ml_result'], saved['result']['alert']),
+                                 ({'status': 'not_run', 'reason': 'rule_not_clear'}, None))
+                current = local.get(f"/api/results/{replay.json()['id']}/stage2").json()['current']
+                self.assertEqual((current['state'], current['model_calls']), ('held', 0))
+                self.assertEqual(stage2.call_count, 0)
+                digest = saved['input_digest']
+                # A complete window after the boundary still takes the normal sequential path.
+                after = {**body, 'observed_start': '2026-10-01T00:40:00Z'}
+                self.assertGreater(utc(after['observed_start']), utc(boundary))
+                ok = local.post('/api/analyzers/replay', json=after)
+                self.assertEqual(ok.status_code, 200, ok.text)
+                self.assertEqual((ok.json()['result']['status'], ok.json()['result']['alert']), ('ok', False))
+                self.assertEqual(producer.call_count, 1)
+                self.assertNotEqual(self.saved_analysis(local, ok.json()['id'])['input_digest'], digest)
+                current = local.get(f"/api/results/{ok.json()['id']}/stage2").json()['current']
+                self.assertEqual((current['state'], current['first_stage_state']), ('skipped', 'normal'))
+                self.assertEqual(stage2.call_count, 0)
+
     def test_collected_events_are_scoped_by_both_api_and_actor(self):
         admin, replay = self.prepare()
         last = json.loads(gateway_log().splitlines()[-1])

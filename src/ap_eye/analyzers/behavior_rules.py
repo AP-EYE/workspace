@@ -267,7 +267,13 @@ def evaluate_events(events: list[dict], *, api_id: str, actor: str, start: str,
     used = [item for item in events if item['api_id'] == api_id and item['actor'] == actor
             and _time(start) <= _time(item['timestamp']) < end]
     for name, rule in config['rules'].items():
-        if not rule['enabled'] or 'scope' not in rule:
+        if not rule['enabled']:
+            continue
+        if 'scope' not in rule:
+            # Unscoped rules read the observed bucket. A bucket that begins before the stored retention boundary
+            # may be missing its oldest events, so no fixed metric (count, ratio, gap) can be trusted: hold it.
+            if min_valid_start and _time(start) < _time(min_valid_start):
+                scoped[name] = [(observed, True)]
             continue
         scope = rule['scope']
         if scope['type'] == 'time_window':
