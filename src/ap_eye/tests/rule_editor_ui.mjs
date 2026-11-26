@@ -639,7 +639,7 @@ assert.equal(traffic.count(), '평가 8건 · ML 이상 2건');
 assert.equal((traffic.el('#analysis-results').innerHTML.match(/ML은 합성 기준 구간으로 만든/g) || []).length, 0);
 assert.equal((traffic.el('#analysis-results').innerHTML.match(/aria-describedby="ml-screening-notice"/g) || []).length, 8);
 assert.deepEqual([...traffic.page().matchAll(/<select id="analysis-api">(.*?)<\/select>/g)][0][1].match(/value="[^"]*"/g), ['value="all"', 'value="GET /notes"', 'value="GET /other"']);
-assert.match(traffic.page(), /<select id="analysis-ml">(<option value="[a-z_]+">[^<]+<\/option>){8}<\/select>/);
+assert.match(traffic.page(), /<select id="analysis-ml">(<option value="[a-z_]+">[^<]+<\/option>){9}<\/select>/);
 // 관측 전용 + ML 이상만 -> 이상 행만 (a1)
 traffic.apply('#analysis-outcome', 'observed'); traffic.apply('#analysis-ml', 'anomalous');
 assert.equal(traffic.rows(), 1);

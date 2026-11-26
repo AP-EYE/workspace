@@ -2,7 +2,8 @@
 
 Only sanitized collector events enter this module. Rule baselines are explicitly chosen by
 an operator, and a saved rule snapshot is used for each evaluation. Each saved record also
-carries an additive ``ml_result`` from a shared synthetic placeholder IForest bundle (pipeline
+carries an additive ``ml_result``, computed only after a valid rule clear (a rule hit records an explicit
+``not_run``), from a shared synthetic placeholder IForest bundle (pipeline
 wiring only, not measured normal traffic, not an operator-chosen baseline); it never changes
 ``result``. This is not a background scheduler or a BOLA authorization verdict.
 """
@@ -19,6 +20,7 @@ from pathlib import Path
 
 from psycopg.types.json import Jsonb
 
+from ap_eye.model.routing import sequential_first_stage
 from .stage2_jobs import enqueue
 
 from ap_eye.analyzers.behavior_rules import evaluate_events, observed_variables
@@ -291,20 +293,21 @@ def evaluate_import(conn, batch_id: str, batch: dict, username: str, default_rul
             observed, decision, used = evaluate_events(scoped, api_id=api_id, actor=actor,
                 start=start, seconds=seconds, config=rules, min_valid_start=batch.get('min_valid_start'),
                 path_query_routes=path_routes)
+            # The rule branch is always the rule engine's own result; a selected SemIf first stage replaces
+            # only the displayed ``result`` and never stands in for the rule branch of the OR route.
+            rule_result = {**decision,
+                           'observed': {'requests': observed['requests'], 'distinct_ids': observed['distinct_ids']}}
+            rule_result['observed_variables'] = observed_variables(observed, rules)
             if selector == 'semif':
                 coverage = batch.get('min_valid_start') or min(event['timestamp'] for event in full)
                 result, used = semif_result(full, api_id=api_id, actor=actor, start=start, seconds=seconds,
                                             coverage_start=coverage, coverage_end=_stamp(now), case_id=key)
             else:
-                result = {**decision,
-                          'observed': {'requests': observed['requests'], 'distinct_ids': observed['distinct_ids']}}
-                result['observed_variables'] = observed_variables(observed, rules)
+                result = rule_result
             input_digest = _digest({'events': sorted(used, key=lambda event: json.dumps(event, sort_keys=True)),
                                     'min_valid_start': batch.get('min_valid_start')})
-            if result['status'] == 'ok' and result['alert'] is False:
-                # A past timestamp is not proof that every request in that window arrived.
-                result = {**result, 'status': 'insufficient_data', 'alert': None,
-                          'reason': 'import has no verified complete-window watermark'}
+            # A valid rule clear stays a clear. Without an external completeness watermark the window is not
+            # known to be complete, so that fact is recorded (window_verified=False) rather than faked.
             payload = {'origin': origin, 'environment': batch['environment'],
                        'source_name': batch['source_name'], 'source_id': batch['source_id'],
                        'api_id': api_id, 'actor': actor,
@@ -312,8 +315,12 @@ def evaluate_import(conn, batch_id: str, batch: dict, username: str, default_rul
                        'rules_digest': _digest(rules), 'rule_info': rule_info(rules),
                        'rules_revision': active_revision, 'first_stage_selector': selector,
                        'input_digest': input_digest, 'result': result, 'state': 'open', 'revised': False}
-            payload['ml_result'] = build_ml_result(observed, conn=conn, environment=batch['environment'],
-                                                   source_name=batch['source_name'])
+            # Sequential: ML runs only after a valid rule clear; a rule hit is routed with ML recorded as not_run.
+            payload['ml_result'], payload['routing'] = sequential_first_stage(
+                rule_result, lambda: build_ml_result(observed, conn=conn, environment=batch['environment'],
+                                                     source_name=batch['source_name']), window_verified=False)
+            payload['rule_result'] = rule_result
+            payload['window_verified'] = False
             with conn.transaction():
                 created = conn.execute("INSERT INTO ops_records(id,kind,username,payload) VALUES (%s,'analysis',%s,%s) "
                                        "ON CONFLICT (id) DO UPDATE SET payload = "
@@ -325,6 +332,9 @@ def evaluate_import(conn, batch_id: str, batch: dict, username: str, default_rul
                                        "OR ops_records.payload->'result' IS DISTINCT FROM EXCLUDED.payload->'result' "
                                        "OR ops_records.payload->>'first_stage_selector' IS DISTINCT FROM EXCLUDED.payload->>'first_stage_selector' "
                                        "OR ops_records.payload->'ml_result' IS DISTINCT FROM EXCLUDED.payload->'ml_result' "
+                                       "OR ops_records.payload->'rule_result' IS DISTINCT FROM EXCLUDED.payload->'rule_result' "
+                                       "OR ops_records.payload->'routing' IS DISTINCT FROM EXCLUDED.payload->'routing' "
+                                       "OR ops_records.payload->'window_verified' IS DISTINCT FROM EXCLUDED.payload->'window_verified' "
                                        "RETURNING id",
                                        (key, username, Jsonb(payload))).fetchone()
                 if created is not None:
