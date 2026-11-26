@@ -293,7 +293,7 @@ function opsMlEvidence(ml, actualApiId) {
 }
 function opsEvidenceValue(metric, value) {
   if (value === null || !Number.isFinite(value)) return '값 없음';
-  if (metric === 'distinct_ratio' || metric === 'error_ratio')
+  if (metric === 'distinct_ratio' || metric === 'error_ratio' || (Object.hasOwn(opsScreeningNames, metric) && /_ratio$/.test(metric)))
     return `${Number((value * 100).toPrecision(12))}%`;
   const unit = metric === 'distinct_ids' || metric === 'fixed_distinct_status_count' ? '개'
     : metric === 'requests' || /^fixed_(status_\d+|status_5xx|missing_object_id)_count$/.test(metric) ? '건'
@@ -349,11 +349,12 @@ function opsAnalysisEvidence(result, ruleInfo = {}) {
   if (!ids.length) return observed || (opsHoldReason(result) ? '' : '<p class="hint">평가 당시 규칙 정보나 규칙별 판정이 기록되지 않았습니다.</p>');
   return observed + ids.map((id) => {
     const info = ruleInfo[id] || {};
-    const name = info.name || info.description || (Object.hasOwn(ruleInfo, id) ? opsRuleNames[id] : null) || '이름 기록 없음';
+    const name = info.name || info.description || (Object.hasOwn(ruleInfo, id) ? opsRuleNames[id] : null)
+      || opsScreeningSignalName(id) || '이름 기록 없음';
     const signal = signals[id];
     const verdict = !signal || signal.matched === null ? '확인 필요' : signal.matched ? '조건 일치' : '조건 미일치';
     const measures = (values) => Object.entries(values || {}).map(([key, value]) =>
-      `${opsMetricNames[key] || key} ${opsEvidenceValue(key, value)}`).join(' · ');
+      `${opsMetricNames[key] || opsScreeningNames[key] || key} ${opsEvidenceValue(key, value)}`).join(' · ');
     const comparisonsIn = (node) => {
       if (['and', 'or'].includes(node?.op) && Array.isArray(node.args))
         return node.args.flatMap(comparisonsIn);
@@ -378,7 +379,8 @@ function opsAnalysisEvidence(result, ruleInfo = {}) {
         return `${opsMetricNames[metric] || metric} ${observed} ${opsComparisons[condition.op]} 고정 기준 ${opsEvidenceValue(metric, condition.value)}`;
       }).join(' · ') : '';
     const detail = !signal ? ['규칙별 평가 자료가 부족합니다.', pendingConditions].filter(Boolean).join(' · ')
-      : comparisons || pendingConditions || [measures(signal.observed) && `관측 ${measures(signal.observed)}`]
+      : comparisons || pendingConditions || [measures(signal.observed) && `관측 ${measures(signal.observed)}`,
+        measures(signal.limits) && `기준 ${measures(signal.limits)}`]
         .filter(Boolean).join(' · ') || '관측값이 없어 비교하지 못했습니다.';
     return `<div class="variable-row"><strong>${safe(name)}</strong> <code>${safe(id)}</code><span>${verdict}${info.alert === false ? ' · 관찰 전용' : ''}${detail ? ' · ' + safe(detail) : ''}</span></div>`;
   }).join('');
@@ -699,9 +701,27 @@ const opsMetricNames = {requests: '요청 수', distinct_ids: '서로 다른 객
   fixed_min_status: '최소 상태 코드', fixed_max_status: '최대 상태 코드'};
 const opsMetricLabel = (name) => opsMetricNames[name] || ({recent_requests:'최근 요청 수', recent_errors:'최근 오류 응답 수'}[name]) || name;
 const opsRuleNames = {many_objects: '여러 객체 조회', burst: '요청 급증', denials: '거부 응답 증가'};
+// Common screening features used by the semif first stage (#174, #188, #189, #234). Kept apart from
+// opsMetricNames, which also lists the metrics the rule editor can choose from.
+const opsScreeningNames = {anomaly_score: '1차 선별 점수', request_count: '요청 수', requests_per_second: '초당 요청 수',
+  distinct_object_count: '서로 다른 객체 수', sequential_object_ratio: '순차 탐색 비율',
+  median_gap_seconds: '요청 간격 중앙값', min_gap_seconds: '요청 간격 최솟값',
+  auth_failure_ratio: '401·403 비율', not_found_ratio: '404 비율', other_error_ratio: '기타 오류 비율',
+  response_bytes_mean: '응답 크기 평균', response_bytes_max: '응답 크기 최대', response_bytes_sum: '응답 크기 합',
+  request_bytes_mean: '요청 크기 평균', duration_ms_mean: '응답 시간 평균', response_object_sum: '응답 객체 수 합',
+  ip_distinct_count: '사용한 IP 수', ua_distinct_count: '사용한 UA 수', ua_automation_ratio: '자동화 UA 비율',
+  ip_reputation: 'IP 평판'};
+function opsScreeningSignalName(id) {
+  if (id === 'first_stage_selection') return '1차 선별 점수';
+  const feature = id.startsWith('reference_deviation_') ? id.slice('reference_deviation_'.length) : null;
+  return feature ? `평소 범위 벗어남: ${opsScreeningNames[feature] || feature}` : null;
+}
 const opsComparisons = {lt: '<', lte: '≤', eq: '=', gte: '≥', gt: '>'};
 const opsMetrics = (config) => [...Object.keys(opsMetricNames), ...Object.keys(config.event_variables), ...Object.keys(config.derived_metrics)];
-const opsEventFields = {status: '응답 상태 코드', record_id: '객체 ID', actor: '요청자 ID', api_id: 'API ID', timestamp: '요청 시각'};
+const opsShippedEventNames = {denied_distinct_objects: '거부된 서로 다른 객체 수',
+  path_query_conflict_requests: '경로·쿼리 객체 ID 충돌 요청 수'};
+const opsEventFields = {status: '응답 상태 코드', record_id: '객체 ID', actor: '요청자 ID', api_id: 'API ID', timestamp: '요청 시각',
+  path_query_conflict: '경로·쿼리 객체 ID 충돌 플래그'};
 // Keep the definitions aligned with aggregate_window and FIXED_EVENT_METRICS.
 const opsBuiltinHelp = {
   requests: ['구간에 포함된 요청 건수를 셉니다.', '건', '요청이 0건이면 규칙을 평가할 수 없습니다.'],
@@ -731,15 +751,21 @@ function opsMetricHelp(config, name) {
     else if (spec.aggregate === 'count_if') calculation = spec.field === 'record_id' && spec.value === null
       ? `객체 ID가 ${spec.compare === 'eq' ? '없는' : '있는'} 요청을 셉니다.`
       : `${field} ${compare} ${String(spec.value)} 조건을 만족하는 요청을 셉니다.`;
-    else if (spec.aggregate === 'distinct') { calculation = `${field}에서 빈 값(null)을 제외한 서로 다른 값의 개수를 셉니다.`; unit = '개'; }
+    else if (spec.aggregate === 'distinct') { calculation = Number.isInteger(spec.status)
+      ? `응답 상태 코드가 ${spec.status}인 요청에서 ${field}의 빈 값(null)을 제외한 서로 다른 값의 개수를 셉니다.`
+      : `${field}에서 빈 값(null)을 제외한 서로 다른 값의 개수를 셉니다.`; unit = '개'; }
     else if (spec.aggregate === 'span_seconds') { calculation = '마지막 요청 시각 − 첫 요청 시각입니다.'; unit = '초'; }
     else { calculation = `${field}의 ${{sum:'합계',avg:'산술평균',min:'최솟값',max:'최댓값'}[spec.aggregate]}을 계산합니다.`; unit = '상태 코드 값'; }
     const needsIds = spec.field === 'record_id' && (spec.aggregate === 'distinct' ||
       spec.aggregate === 'count_if' && !(spec.compare === 'eq' && spec.value === null));
-    const missing = needsIds ? '객체 ID를 식별하지 못한 요청이 있으면 이 지표를 사용하는 조건은 평가할 수 없습니다.'
+    const missing = needsIds ? (spec.aggregate === 'distinct' && Number.isInteger(spec.status)
+        ? `${spec.status} 응답 중 객체 ID를 식별하지 못한 요청이 있으면 이 지표를 사용하는 조건은 평가할 수 없습니다. 다른 상태 코드 요청의 객체 ID 누락은 영향을 주지 않습니다.`
+        : '객체 ID를 식별하지 못한 요청이 있으면 이 지표를 사용하는 조건은 평가할 수 없습니다.')
       : ['span_seconds', 'avg', 'min', 'max'].includes(spec.aggregate) ? `요청이 ${spec.aggregate === 'span_seconds' ? '1건 이하' : '0건'}이면 계산할 수 없어 평가할 수 없습니다.`
       : '요청이 0건이면 평가할 수 없습니다. 조건에 맞는 요청이 없으면 0입니다.';
     info = [calculation, unit, missing];
+    if (spec.field === 'path_query_conflict') info = ['응답이 400 미만이고 같은 이름의 쿼리 파라미터가 경로의 객체 ID와 다른 값을 가진 요청을 셉니다. 원문 값은 저장하지 않고 수집 단계에서 만든 1·0·−1 플래그만 씁니다. BOLA 판정이 아닙니다.',
+      '건', 'analyzers/path_query_routes.json에 명시한 경로에만 적용됩니다. 그 경로에서 쿼리 수집 누락·중복·잘못된 인코딩·숫자 표기 모호 등으로 판단할 수 없는 요청이 있고 충돌이 하나도 없으면 이 지표를 사용하는 조건은 평가할 수 없습니다. 명시하지 않은 경로는 해당 없음으로 0입니다.'];
   }
   if (!info && Object.hasOwn(config.derived_metrics, name)) {
     info = [`설정한 계산식: ${opsFormulaText(config.derived_metrics[name])}. 같은 구간의 지표와 숫자로 계산합니다.`,
@@ -747,7 +773,7 @@ function opsMetricHelp(config, name) {
       '참조한 지표가 없거나 나누는 값이 0 또는 결과가 유한하지 않으면 이 지표를 사용하는 조건은 평가할 수 없습니다.'];
   }
   if (!info) return '';
-  return `<h3>${safe(opsMetricNames[name] || name)} <small>${safe(name)}</small></h3>
+  return `<h3>${safe(opsMetricNames[name] || opsShippedEventNames[name] || name)} <small>${safe(name)}</small></h3>
     <p><strong>계산·집계</strong> ${safe(info[0])}</p><p><strong>단위</strong> ${safe(info[1])}</p>
     <p><strong>집계 범위</strong> 선택한 API·가명 요청자의 평가 구간에 포함된 요청을 집계합니다. 시작 포함·끝 제외입니다. 규칙은 지표를 고정 숫자와 비교합니다.</p>
     <p><strong>자료 부족</strong> ${safe(info[2])}</p>`;
@@ -876,10 +902,13 @@ function opsEventVariablePreview(name, spec) {
   if (spec.aggregate === 'count') meaning = '모든 요청을 세어';
   else if (spec.aggregate === 'count_if') {
     const suffix = {eq:'인', ne:'이 아닌', gt:'보다 큰', gte:' 이상인', lt:'보다 작은', lte:' 이하인'}[spec.compare] || '과 비교한';
-    meaning = spec.field === 'record_id' && spec.value === null
+    meaning = spec.field === 'path_query_conflict' ? '경로·쿼리 객체 ID 충돌(같은 이름의 쿼리 값이 경로 객체 ID와 다름) 플래그가 1인 요청을 세어'
+      : spec.field === 'record_id' && spec.value === null
       ? `객체 ID가 ${spec.compare === 'ne' ? '있는' : '없는'} 요청을 세어`
       : `${field}가 ${spec.value === '' || spec.value === undefined ? '입력한 값' : spec.value}${suffix} 요청을 세어`;
-  } else if (spec.aggregate === 'distinct') meaning = `${field}의 서로 다른 값 개수를 세어`;
+  } else if (spec.aggregate === 'distinct') meaning = Number.isInteger(spec.status)
+    ? `응답 상태 코드가 ${spec.status}인 요청의 ${field} 서로 다른 값 개수를 세어`
+    : `${field}의 서로 다른 값 개수를 세어`;
   else if (spec.aggregate === 'span_seconds') meaning = '첫 요청부터 마지막 요청까지 걸린 시간을 초 단위로 계산해';
   else meaning = `${field}의 ${{sum:'합계',avg:'평균',min:'최솟값',max:'최댓값'}[spec.aggregate] || '집계값'}을 계산해`;
   return `${safe(meaning)} <strong>${safe(name || '변수 이름')}</strong>(으)로 사용합니다.`;

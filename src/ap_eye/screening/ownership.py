@@ -1,0 +1,187 @@
+"""Response owners and the requester's own user ID (#233).
+
+Sequential access (#189) and per-request features (#232) cannot tell the requester's own objects from
+someone else's. The owner is the target app's value (e.g. Memos `creatorId`, VulnShop `user.id`);
+this module reads it from the logged JSON response at a configured JSON Pointer and keeps only a
+pseudonym. It also learns which user a requester is from login responses, so a later read can be
+marked as "owner is someone else".
+
+Configuration (a dict, e.g. loaded from JSON):
+
+    {"owners": {"GET /api/users/{id}": {"owner": "/user/id"},
+                "GET /api/memo": {"items": "/data", "owner": "/creatorId",
+                                  "visibility": "/visibility", "public": ["PUBLIC"]}},
+     "logins": {"POST /api/auth/login": {"token": "/token", "user": "/user/id"}}}
+
+Keys are "METHOD /path" where a `{name}` segment matches any one path segment.
+
+Requester ID (#233, stage 2): a login response holds the issued token (the gateway turns the `token`
+key into an `hmac:` fingerprint) and the user's ID. Once the Authorization header fingerprint equals
+that token fingerprint (#222), the requester is linked to that user. Tokens that never appeared in a
+login response (for example forged JWTs) stay unknown (-1); they are never taken as "own". JWT claims
+are not read: with a weak signing key (VulnShop) they can be forged and a foreign read would look like
+the requester's own.
+
+Nothing here keeps raw owner values, user IDs, tokens or bodies; values are never null (11/16).
+"""
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+
+from ap_eye.screening.features import MISSING, stamp
+
+OWNER_STATUSES = ("ok", "not_configured", "no_success", "no_body", "no_owner", "public")
+
+
+def pointer_value(document: object, pointer: str) -> object:
+    """RFC 6901 JSON Pointer (same rules as evidence._select). Raises LookupError when absent."""
+    value = document
+    for token in pointer.split("/")[1:] if pointer else []:
+        token = token.replace("~1", "/").replace("~0", "~")
+        if isinstance(value, dict) and token in value:
+            value = value[token]
+        elif isinstance(value, list) and token.isdigit() and str(int(token)) == token and int(token) < len(value):
+            value = value[int(token)]
+        else:
+            raise LookupError(pointer)
+    return value
+
+
+def _scalar(value: object) -> str | None:
+    """An ID value as text; bools, nulls, objects and lists are not IDs."""
+    if isinstance(value, bool) or not isinstance(value, (int, str)) or value == "":
+        return None
+    return str(value)
+
+
+def _route(key: str) -> tuple[str, re.Pattern]:
+    method, _, path = key.partition(" ")
+    if not method or not path.startswith("/"):
+        raise ValueError(f"ownership route must be 'METHOD /path': {key!r}")
+    pattern = "".join("[^/]+" if re.fullmatch(r"\{[^{}/]+\}", part) else re.escape(part)
+                      for part in re.split(r"(\{[^{}/]+\})", path))
+    return method.upper(), re.compile(f"^{pattern}$")
+
+
+@dataclass(frozen=True)
+class OwnerRule:
+    owner: str
+    items: str | None = None
+    visibility: str | None = None
+    public: frozenset = field(default_factory=frozenset)
+
+
+@dataclass(frozen=True)
+class LoginRule:
+    token: str
+    user: str
+
+
+class Ownership:
+    """Parsed ownership configuration; see the module docstring for the format."""
+
+    def __init__(self, config: dict | None = None):
+        config = config or {}
+        self.owners, self.logins = [], []
+        for key, rule in (config.get("owners") or {}).items():
+            if not isinstance(rule, dict) or not isinstance(rule.get("owner"), str):
+                raise ValueError(f"owner rule for {key!r} needs an 'owner' pointer")
+            self.owners.append((*_route(key), OwnerRule(rule["owner"], rule.get("items"), rule.get("visibility"),
+                                                        frozenset(rule.get("public") or ()))))
+        for key, rule in (config.get("logins") or {}).items():
+            if not isinstance(rule, dict) or not isinstance(rule.get("token"), str) or not isinstance(rule.get("user"), str):
+                raise ValueError(f"login rule for {key!r} needs 'token' and 'user' pointers")
+            self.logins.append((*_route(key), LoginRule(rule["token"], rule["user"])))
+
+    @staticmethod
+    def _find(rules: list, method: str, path: str):
+        return next((rule for verb, pattern, rule in rules if verb == method and pattern.match(path)), None)
+
+    def owner_rule(self, method: str, path: str) -> OwnerRule | None:
+        return self._find(self.owners, method.upper(), path)
+
+    def login_rule(self, method: str, path: str) -> LoginRule | None:
+        return self._find(self.logins, method.upper(), path)
+
+
+def _body(event: dict) -> object:
+    response = event.get("response")
+    if not isinstance(response, dict) or response.get("logged") != "full":
+        return None
+    return response.get("content")
+
+
+def response_owners(event: dict, rule: OwnerRule | None) -> tuple[list[str], str]:
+    """Raw owner IDs of a collector event's 2xx JSON response, and a status from OWNER_STATUSES."""
+    if rule is None:
+        return [], "not_configured"
+    if not 200 <= event["status"] <= 299:
+        return [], "no_success"
+    body = _body(event)
+    if not isinstance(body, (dict, list)):
+        return [], "no_body"
+    try:
+        items = pointer_value(body, rule.items) if rule.items else [body]
+    except LookupError:
+        return [], "no_owner"
+    if not isinstance(items, list):
+        return [], "no_owner"
+    owners, public = [], 0
+    for item in items:
+        if rule.visibility and rule.public:
+            try:
+                if _scalar(pointer_value(item, rule.visibility)) in rule.public:
+                    public += 1
+                    continue
+            except LookupError:
+                pass
+        try:
+            owner = _scalar(pointer_value(item, rule.owner))
+        except LookupError:
+            owner = None
+        if owner is not None:
+            owners.append(owner)
+    if owners:
+        return owners, "ok"
+    return [], "public" if public else "no_owner"
+
+
+def login_identity(event: dict, rule: LoginRule | None) -> tuple[str, str] | None:
+    """(token fingerprint, raw user ID) from a successful login response, or None."""
+    if rule is None or not 200 <= event["status"] <= 299:
+        return None
+    body = _body(event)
+    if not isinstance(body, dict):
+        return None
+    try:
+        token, user = pointer_value(body, rule.token), _scalar(pointer_value(body, rule.user))
+    except LookupError:
+        return None
+    if not isinstance(token, str) or not token.startswith("hmac:") or user is None:
+        return None  # "***" means the gateway had no key: not a usable fingerprint
+    return token, user
+
+
+def mark_owners(events: list[dict], safe: list[dict], ownership: Ownership, pseudonym) -> None:
+    """Add owners / owner_status / owner_is_other to each collector_events() row, in time order.
+
+    `events` are the raw collector events (with bodies) and `safe` the projected rows, same order.
+    A requester is linked to a user only by a login response seen before or at that request, so a
+    row never uses information from later in the log.
+    """
+    identity: dict = {}  # pseudonymized token fingerprint -> pseudonymized user ID
+    order = sorted(range(len(events)), key=lambda i: (stamp(events[i]["time"]), i))
+    for i in order:
+        event, row = events[i], safe[i]
+        login = login_identity(event, ownership.login_rule(event["method"], event["path"]))
+        if login is not None:
+            identity[pseudonym(login[0])] = pseudonym(login[1])
+        owners, status = response_owners(event, ownership.owner_rule(event["method"], event["path"]))
+        row["owners"] = sorted({pseudonym(owner) for owner in owners})
+        row["owner_status"] = status
+        own = identity.get(row["actor"]) if row["actor"] else None
+        if not row["owners"] or own is None:
+            row["owner_is_other"] = MISSING
+        else:
+            row["owner_is_other"] = int(any(owner != own for owner in row["owners"]))

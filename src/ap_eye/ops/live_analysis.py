@@ -24,7 +24,8 @@ from ap_eye.model.routing import sequential_first_stage
 from .stage2_jobs import enqueue
 
 from ap_eye.analyzers.behavior_rules import evaluate_events, observed_variables
-from ap_eye.analyzers.contract import build_event_input, validate_input
+from ap_eye.analyzers.contract import EVENT_KEYS, build_event_input, validate_input
+from ap_eye.analyzers.path_query_conflict import FIELD as CONFLICT_FIELD, load_routes
 from ap_eye.analyzers.ml_default_bundle import DEFAULT_API_ID, default_model_path, ensure_default_bundle
 from ap_eye.analyzers.ml_window_adapter import window_to_vector
 from ap_eye.analyzers.rule_config import rule_info, validate_rules
@@ -43,6 +44,31 @@ def first_stage_selector() -> str:
     return selected
 
 
+OWNER_REASON = 'response owned by someone other than the requester'
+
+
+def owner_rule(observed: dict, history: list[dict]) -> dict | None:
+    """#233: a response owned by someone other than the (login-linked) requester is suspect on its own.
+
+    It does not wait for a baseline: one read of another user's object is the read-BOLA case and a new
+    user has no 12 earlier windows yet (11/13 feedback: missing an attack is worse than a false alarm).
+    A requester whose baseline windows already include other owners' objects (shared or public objects)
+    is left to the normal first stage, so routine sharing does not alert on every window. That exception
+    needs a full baseline (12 windows): before it, earlier other-owner reads are not "routine" yet, and
+    excusing them would let a second window of reading others' objects fall to "insufficient baseline"
+    (PR #237 review).
+    """
+    ratio = observed['values'].get('owner_other_ratio', -1)
+    if not isinstance(ratio, (int, float)) or ratio <= 0:
+        return None
+    baseline = len(history) >= TRAINING_WINDOWS + CALIBRATION_WINDOWS
+    if baseline and any(window['values'].get('owner_other_ratio', -1) > 0 for window in history):
+        return None
+    return {'matched': True, 'observed': {'owner_other_ratio': ratio},
+            'limits': {'owner_other_ratio': 0},
+            'support': {'owner_other_ratio': observed.get('support', {}).get('owner_other_ratio', 0)}}
+
+
 def semif_result(scoped: list[dict], *, api_id: str, actor: str, start: str, seconds: int,
                  coverage_start: str, coverage_end: str, case_id: str, scorer=None) -> tuple[dict, list[dict]]:
     """GuardedSemIf on the common screening features for one completed window (#172, #176).
@@ -53,9 +79,9 @@ def semif_result(scoped: list[dict], *, api_id: str, actor: str, start: str, sec
     """
     begin, floor = _utc(start), _utc(coverage_start)
 
-    def at(moment: datetime) -> dict:
+    def at(moment: datetime, coverage: str = coverage_start) -> dict:
         return feature_window(scoped, api_id=api_id, actor=actor, start=_stamp(moment), seconds=seconds,
-                              coverage_start=coverage_start, coverage_end=coverage_end)
+                              coverage_start=coverage, coverage_end=coverage_end)
 
     earlier = sorted({datetime.fromtimestamp(int(_utc(event['timestamp']).timestamp()) // seconds * seconds, timezone.utc)
                       for event in scoped} - {begin})
@@ -72,15 +98,36 @@ def semif_result(scoped: list[dict], *, api_id: str, actor: str, start: str, sec
             reference = Reference(history[:TRAINING_WINDOWS], history[TRAINING_WINDOWS:])
         except ValueError as error:
             reason = f'baseline unusable: {error}'
+    # The owner rule needs only positive evidence (a response owned by someone else), so a window the
+    # capture started in the middle of is usable for it; the general judgment below keeps the declared
+    # coverage. Without this, the first window of a new session (the demo case) would raise or be skipped.
+    owner = owner_rule(at(begin, _stamp(min(floor, begin))), history)
     if reason:
+        if owner:
+            # The owner rule needs no baseline, so a missing baseline does not hide it (#233).
+            return ({'analyzer': GuardedSemIf.name, 'api_id': api_id, 'status': 'ok', 'decision': 'suspect',
+                     'alert': True, 'score': owner['observed']['owner_other_ratio'], 'threshold': 0.0,
+                     'reason': f'{OWNER_REASON}; {reason}',
+                     'signals': {'owner_is_other': owner}, 'detail': {'owner_rule_triggered': True,
+                                                                      'baseline': 'insufficient'}}, used)
         return ({'analyzer': GuardedSemIf.name, 'api_id': api_id, 'status': 'insufficient_baseline',
                  'decision': 'insufficient', 'alert': None, 'reason': reason, 'signals': {}}, used)
     stage = GuardedSemIf(reference, scorer=scorer).predict(reference.frame(at(begin), case_id=case_id))
     if stage.get('detail', {}).get('numeric_guard_triggered'):
         # The model answering "insufficient" must not hide a numeric alert.
         stage = {**stage, 'decision': 'suspect'}
+    reason = stage.get('error')
+    if owner:
+        # Independent of the model: a missing SemIf ("unavailable") must not hide an other-owner read.
+        # The reason names the owner rule and keeps what the first stage said (PR #237 review).
+        before = stage.get('status') if stage.get('status') != 'ok' else stage.get('decision')
+        reason = f'{OWNER_REASON}; first stage {before}' + (f': {reason}' if reason else '')
+        stage = {**stage, 'status': 'ok', 'decision': 'suspect',
+                 'signals': {**(stage.get('signals') or {}), 'owner_is_other': owner},
+                 'detail': {**(stage.get('detail') or {}), 'owner_rule_triggered': True,
+                            'first_stage_status': stage.get('status')}}
     alert = {'suspect': True, 'normal': False}.get(stage['decision'])
-    return {**stage, 'alert': alert, 'reason': stage.get('error')}, used
+    return {**stage, 'alert': alert, 'reason': reason}, used
 
 from . import ml_models
 
@@ -172,6 +219,12 @@ def build_ml_result(window: dict, model_path: Path | None = None, *, conn=None,
         return _with_provenance(failure, named) if named is not None else failure
 
 
+def _core(event: dict) -> dict:
+    """The keys the rule analyzer contract accepts (http-events-v1). Stored events also carry the
+    request origin for the common screening features (#234)."""
+    return {key: event[key] for key in EVENT_KEYS if key in event}
+
+
 def retained_input_start(first_time: str, events: list[dict], previous: dict | None) -> str:
     """Exclude the cut window and windows with lost evidence, not every prior window."""
     cutoff = _utc(first_time) + timedelta(microseconds=1)
@@ -179,9 +232,22 @@ def retained_input_start(first_time: str, events: list[dict], previous: dict | N
         # Keep a known loss boundary when an unchanged partial tail is read again.
         if previous.get('min_valid_start'):
             cutoff = max(cutoff, _utc(previous['min_valid_start']))
-        retained = Counter(_digest(event) for event in events)
+        # Events stored before #234 carry only the rule contract keys: compare on those, so the same
+        # requests read again with their origin still match after an upgrade. Events stored with the
+        # origin are compared whole, so a different request that shares the five contract keys and
+        # differs only in IP/UA cannot stand in for a lost one.
+        legacy = all(set(event) <= set(EVENT_KEYS) for event in previous['events'])
+        base = _core if legacy else (lambda event: event)
+        # A route opted in or out between two reads of the same log changes whether events carry the
+        # path/query flag at all; the same request read again must still match, not look like lost
+        # evidence. Compare without the flag only when its presence differs between the two sides.
+        stored_has = any(CONFLICT_FIELD in event for event in previous['events'])
+        read_has = any(CONFLICT_FIELD in event for event in events)
+        view = base if stored_has == read_has else (
+            lambda event: {key: value for key, value in base(event).items() if key != CONFLICT_FIELD})
+        retained = Counter(_digest(view(event)) for event in events)
         for event in previous['events']:
-            key = _digest(event)
+            key = _digest(view(event))
             if retained[key]:
                 retained[key] -= 1
             else:
@@ -198,6 +264,7 @@ def evaluate_import(conn, batch_id: str, batch: dict, username: str, default_rul
     events = batch['events']
     rules = validate_rules(default_rules)
     seconds = rules['window_seconds']
+    path_routes = load_routes()  # one opt-in snapshot for every window of this evaluation
     active_revision = rules_revision
     selector = first_stage_selector()
     now = datetime.now(timezone.utc)
@@ -205,7 +272,10 @@ def evaluate_import(conn, batch_id: str, batch: dict, username: str, default_rul
     for event in events:
         groups.setdefault((event['api_id'], event['actor']), []).append(event)
     saved = 0
-    for (api_id, actor), scoped in groups.items():
+    for (api_id, actor), full in groups.items():
+        # Rules see the contract keys only; the common screening features (semif) also use the
+        # request origin (#234).
+        scoped = [_core(event) for event in full]
         starts = sorted({_stamp(datetime.fromtimestamp(int(_utc(event['timestamp']).timestamp()) // seconds * seconds,
                                                   timezone.utc)) for event in scoped})
         complete = [start for start in starts if _utc(start) + timedelta(seconds=seconds) <= now]
@@ -221,15 +291,16 @@ def evaluate_import(conn, batch_id: str, batch: dict, username: str, default_rul
             key = _digest(scope)
             # The rule window also feeds the additive ml_result, whichever first stage is selected.
             observed, decision, used = evaluate_events(scoped, api_id=api_id, actor=actor,
-                start=start, seconds=seconds, config=rules, min_valid_start=batch.get('min_valid_start'))
+                start=start, seconds=seconds, config=rules, min_valid_start=batch.get('min_valid_start'),
+                path_query_routes=path_routes)
             # The rule branch is always the rule engine's own result; a selected SemIf first stage replaces
             # only the displayed ``result`` and never stands in for the rule branch of the OR route.
             rule_result = {**decision,
                            'observed': {'requests': observed['requests'], 'distinct_ids': observed['distinct_ids']}}
             rule_result['observed_variables'] = observed_variables(observed, rules)
             if selector == 'semif':
-                coverage = batch.get('min_valid_start') or min(event['timestamp'] for event in scoped)
-                result, used = semif_result(scoped, api_id=api_id, actor=actor, start=start, seconds=seconds,
+                coverage = batch.get('min_valid_start') or min(event['timestamp'] for event in full)
+                result, used = semif_result(full, api_id=api_id, actor=actor, start=start, seconds=seconds,
                                             coverage_start=coverage, coverage_end=_stamp(now), case_id=key)
             else:
                 result = rule_result

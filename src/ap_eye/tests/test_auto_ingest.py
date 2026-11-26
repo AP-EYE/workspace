@@ -55,8 +55,12 @@ class AutomaticIngestTests(unittest.TestCase):
                 self.assertEqual(latest['environment'], 'test')
                 self.assertNotIn('hmac:person', str(latest))
 
-    def test_origin_fingerprints_are_ingested_but_not_stored(self):
-        """#188: 새 client 형식도 반영되고, IP·UA 지문은 운영 저장에 들어가지 않는다."""
+    def test_origin_is_stored_only_as_rehashed_fingerprints(self):
+        """#188·#234: 새 client 형식도 반영되고, 운영 저장에는 다시 해시한 지문과 종류만 남는다.
+
+        #234부터 운영 1차 선별(semif)이 IP·UA 피처를 쓰므로 저장 이벤트에 출처를 남긴다.
+        게이트웨이 지문 원문은 남기지 않는다(요청자처럼 다시 해시).
+        """
         from ap_eye.ops.auto_ingest import ingest_once
         client = {'ip': 'hmac:ip-fingerprint', 'ip_kind': 'private', 'ua': 'hmac:ua-fingerprint', 'ua_kind': 'tool'}
         record = json.loads(line('2026-11-03T01:00:00Z', 1))
@@ -66,9 +70,12 @@ class AutomaticIngestTests(unittest.TestCase):
             result = ingest_once(DSN, path, 'trusted-gateway', test_source='auto-test')
             self.assertEqual((result['parsed'], result['failed']), (1, 0))
             with connect(DSN) as conn:
-                stored = str(conn.execute("SELECT payload FROM ops_records WHERE kind='traffic' ORDER BY at DESC LIMIT 1").fetchone())
-            for value in ('ip-fingerprint', 'ua-fingerprint', 'private', 'tool'):
-                self.assertNotIn(value, stored)
+                payload = conn.execute("SELECT payload FROM ops_records WHERE kind='traffic' ORDER BY at DESC LIMIT 1").fetchone()['payload']
+            for value in ('ip-fingerprint', 'ua-fingerprint'):
+                self.assertNotIn(value, str(payload))
+            event = payload['events'][0]
+            self.assertEqual((event['ip_kind'], event['ua_kind']), ('private', 'tool'))
+            self.assertEqual((len(event['ip']), len(event['ua'])), (24, 24))
 
     def test_unknown_origin_kind_does_not_stop_ingest(self):
         """#190 리뷰: origin.js에 종류를 더하고 수집기 목록을 못 고쳐도 자동 수집은 계속된다."""

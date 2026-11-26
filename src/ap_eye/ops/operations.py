@@ -26,6 +26,7 @@ from ap_eye.analyzers.security_features import summarize_security
 from ap_eye.collector.gateway import read_gateway_log
 from ap_eye.inventory.openapi import import_spec, parse_spec, read_spec
 from ap_eye.inventory.store import list_apis
+from ap_eye.analyzers.path_query_conflict import FIELD as CONFLICT_FIELD, event_flag, load_routes as load_path_query_routes
 from ap_eye.inventory.traffic import normalize_path, record_traffic, spec_templates
 from ap_eye.model import analyze_anomaly
 from ap_eye.scan import scan_target
@@ -217,8 +218,18 @@ def inventory_signature(conn) -> str:
 
 
 def normalize_events(conn, events: list[dict]) -> tuple[list[dict], int]:
-    """Discard headers/bodies/query; ambiguous or absent object IDs remain null."""
+    """Discard headers/bodies/query; ambiguous or absent object IDs remain null.
+
+    Routes listed in analyzers/path_query_routes.json (none by default) get a derived `path_query_conflict`
+    flag (1/0/-1) computed from the raw path/query here and then discarded with them.
+
+    Request origin (#188, #234): the gateway's IP and User-Agent fingerprints are hashed again like
+    the actor, and only their kinds are copied. Unknown values are "" and "unknown", never null.
+    The rule analyzer contract accepts only its own keys; build_event_input and live_analysis drop
+    the origin for rules and keep it for the common screening features.
+    """
     templates = spec_templates([row for row in list_apis(conn) if "openapi" in row["sources"]])
+    routes = load_path_query_routes()
     safe, anonymous = [], 0
     for event in events:
         if not event["actor"]:
@@ -229,7 +240,14 @@ def normalize_events(conn, events: list[dict]) -> tuple[list[dict], int]:
         variables = [i for i, segment in enumerate(segments) if re.fullmatch(r"\{[^{}]+\}", segment)]
         object_id = actual[variables[0]] if len(variables) == 1 and len(segments) == len(actual) else None
         safe.append({"timestamp": event["time"], "api_id": f"{event['method']} {path}",
-                     "actor": fingerprint(event["actor"]), "record_id": object_id, "status": event["status"]})
+                     "actor": fingerprint(event["actor"]), "record_id": object_id, "status": event["status"],
+                     "ip": fingerprint(event["client_ip"]) if event.get("client_ip") else "",
+                     "ip_kind": event.get("client_ip_kind") or "unknown",
+                     "ua": fingerprint(event["user_agent"]) if event.get("user_agent") else "",
+                     "ua_kind": event.get("user_agent_kind") or "unknown"})
+        conflict = event_flag(safe[-1]["api_id"], event, routes)  # opted-in routes only; a flag, never the query
+        if conflict is not None:
+            safe[-1][CONFLICT_FIELD] = conflict
     return safe, anonymous
 
 
