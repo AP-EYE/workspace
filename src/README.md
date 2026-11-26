@@ -349,6 +349,33 @@ from ap_eye.collector.session import es_search, group_session
 events = group_session(es_search(), request_id)
 ```
 
+### ES에서 피처 추출 (#242)
+
+게이트웨이 파일 대신 ES(#212 공통 포맷)에서 기간 `[start, end)`의 로그를 읽는다. 문서는 `session.to_record()`로 게이트웨이 로그 한 줄 모양으로 되돌린 뒤 `to_event()`로 바꾸므로, 결과는 `read_gateway_log()`와 같은 `(이벤트, 집계)`다. 피처 추출(`collector_events`, `window`)은 그대로 쓴다.
+
+- 정렬은 `@timestamp`(게이트웨이 시각) → `log.offset` → `http.request.id`이고, 페이지는 `search_after`로 넘긴다. 같은 초의 요청도 빠지거나 겹치지 않는다.
+- 같은 로그를 파일로 읽은 이벤트·피처와 ES에서 읽은 것이 같은지 `tests/test_collector_es.py`가 Filebeat 변환을 흉내 내 확인한다.
+- **실제 ES 확인 (2026-11-25, kkaturi14 PC).** start-local ES 9.5.7 + 위 compose의 Filebeat(`elastic` 프로필). 데이터는 실제 사용자 트래픽이 아니라 **직접 만든 시험 트래픽**이다.
+  - test-api 로그: 그날 게이트웨이에 쌓인 187건(전체 테스트가 보낸 요청 157건, 직접 보낸 요청 30건)이 ES에서 모두 변환됐다(실패 0). 같은 기간 게이트웨이 파일도 187건이다. 직접 보낸 요청(alice·bob 각 12건, 서로 다른 기록 3개, alice의 403 3건)이 창 피처에 그대로 나왔다(`auth_failure_ratio` 0.25).
+  - VulnShop 로그(`--ownership`으로 소유자 피처 포함): 시나리오 23건(비로그인 정찰 3, 로그인 2, 각자 내 정보 8·주문 목록 4, john이 남의 정보 3·주문 3). john의 `GET /api/users/{id}` 창은 `owner_other_ratio` 0.43(3/7), `GET /api/orders/{id}`는 0.67(2/3), jane은 0이다. 로그 파일로 계산한 값과 같다.
+  - 두 경우 모두 출력에 토큰·지문·이름·이메일·카드번호가 없었다.
+  - 정렬 키 매핑을 직접 조회했다(2026-11-26, 같은 PC, `GET filebeat-*/_mapping/field/http.request.id,log.offset,@timestamp`): `http.request.id` keyword, `log.offset` long, `@timestamp` date. `text` 필드였다면 정렬이 오류로 끝났을 것이다(#243 리뷰).
+
+```python
+from ap_eye.collector.es import read_es_events
+from ap_eye.collector.session import es_search
+events, stats = read_es_events(es_search(), start, end)  # start, end: 시간대가 있는 datetime
+```
+
+```bash
+ES_PASSWORD=<elastic 비밀번호> python -m ap_eye.screening.es_features --start 2026-11-25T00:00:00Z --end 2026-11-25T01:00:00Z --spec openapi.yaml --windows-only
+```
+
+- 창은 `--start`부터 `--seconds`(기본 300) 간격으로 자른다. `--end`를 넘는 마지막 창은 계산하지 않고 `incomplete_tail_requests`로 센다.
+- **`--spec <OpenAPI 파일>`을 준다(#243 리뷰).** 경로를 명세 템플릿으로 묶어 `/api/users/alice` 같은 숫자 아닌 값을 가린다. 명세에 없는 경로는 운영 자동 수집처럼 `GET /unmapped`로 바꾸고 객체(`record_id`)를 지운다(순차 표시 -1). 여러 번 줄 수 있고 JSON·YAML 모두 된다. 출력의 `spec_templates`, `unmapped_requests`로 몇 건이 바뀌었는지 본다. 명세 없이 돌리면 숫자·UUID 조각만 가려져서 이름이 남을 수 있어 경고를 낸다.
+- `--ownership <설정 JSON>`을 주면 응답 소유자 피처(#233)도 계산한다. 소유자 규칙은 `/unmapped`로 바꾸기 전 원래 경로로 맞춘다.
+- 가명 키는 `AP_EYE_PSEUDONYM_KEY`(16바이트 이상, 짧으면 CLI가 바로 오류를 낸다). 없으면 실행마다 새 키라 실행끼리 가명을 비교할 수 없다. 출력에는 가명과 숫자만 있다.
+
 ## 명세·트래픽 대조 (#71)
 
 `ap_eye/inventory/traffic.py`. 수집 이벤트의 경로를 템플릿으로 묶고 명세와 대조한다.
