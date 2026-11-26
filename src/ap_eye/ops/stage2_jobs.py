@@ -8,8 +8,11 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import os
 import re
-from time import perf_counter
+from time import perf_counter, time
+from urllib.error import URLError
+from http.client import HTTPException
 
 from psycopg.types.json import Jsonb
 
@@ -54,6 +57,8 @@ def source_signature(payload: dict) -> str:
     value = {key: payload.get(key) for key in ('result', 'first_stage', 'rule_result', 'ml_result', 'first_stage_selector',
                                                'window_verified', 'input_digest', 'rules_digest', 'rules_revision',
                                                'environment', 'batch_id')}
+    if payload.get('anchor_request_id'):
+        value['anchor_request_id'] = payload['anchor_request_id']
     return digest({**value, 'routing_version': ROUTING_VERSION})
 
 
@@ -101,7 +106,8 @@ def public(row) -> dict:
         'analysis_id', 'state', 'first_stage_state', 'attempt', 'reason', 'result',
         'model_calls', 'elapsed_seconds', 'source_signature', 'input_digest',
         'analyzer_version', 'validation_error')},
-        'saved_at': row['at'].isoformat()}
+        'saved_at': row['at'].isoformat(),
+        **({'session': value['input']['session']} if (value.get('input') or {}).get('session') else {})}
 
 
 def current(conn, analysis_id: str, payload: dict) -> dict | None:
@@ -189,6 +195,10 @@ def enqueue(conn, analysis_id: str, payload: dict, username: str, *, retry=False
                  'first_stage_state': first_state, 'state': job_state, 'reason': reason,
                  'result': None, 'model_calls': 0, 'elapsed_seconds': 0,
                  'analyzer_version': ANALYZER_VERSION, 'validation_error': None}
+        if job_state == 'pending' and os.environ.get('AP_EYE_SESSION_ENRICHMENT') == '1':
+            value['session_request_id'] = payload.get('anchor_request_id')
+            value['session_required'] = True
+            value['session_deadline'] = time() + 120
         row = conn.execute("INSERT INTO ops_records(id,kind,username,payload) VALUES (%s,%s,%s,%s) RETURNING id,payload,at",
                            (key, KIND, username, Jsonb(value))).fetchone()
         auth.audit(conn, username, 'analysis.stage2.enqueue', value['state'], analysis_id, {'job_id': key})
@@ -206,7 +216,8 @@ def process_one(conn, environment: str, *, backend=None) -> bool:
     with conn.transaction():
         row = conn.execute("SELECT id,username,payload FROM ops_records WHERE kind=%s "
                            "AND payload->>'environment'=%s AND payload->>'state'='pending' "
-                           "ORDER BY at,id FOR UPDATE SKIP LOCKED LIMIT 1", (KIND, environment)).fetchone()
+                           "AND COALESCE((payload->>'retry_after')::double precision,0)<=%s "
+                           "ORDER BY at,id FOR UPDATE SKIP LOCKED LIMIT 1", (KIND, environment, time())).fetchone()
         if not row:
             return False
         job, key = row['payload'], row['id']
@@ -214,6 +225,32 @@ def process_one(conn, environment: str, *, backend=None) -> bool:
         conn.execute('UPDATE ops_records SET payload=%s WHERE id=%s', (Jsonb(job), key))
     if job['state'] == 'superseded':
         return True
+    if job.get('session_required') and not job['input'].get('session'):
+        from .session_context import enrich
+        try:
+            if not job.get('session_request_id'):
+                raise ValueError('analysis has no gateway request ID')
+            job['input'] = enrich(job['input'], job['session_request_id'])
+            job['input_digest'] = digest(job['input'])
+            job['fingerprint'] = digest({'source': job['source_signature'], 'input': job['input'], 'config': job['config'],
+                                         'result_version': STAGE2_RESULT_VERSION, 'analyzer_version': ANALYZER_VERSION})
+            job['reason'] = None
+        except (LookupError, OSError, URLError, HTTPException):
+            job['state'] = 'pending' if time() < job['session_deadline'] else 'failed'
+            job['reason'] = 'session_waiting' if job['state'] == 'pending' else 'session_unavailable'
+            job['retry_after'] = time() + 5
+            with conn.transaction():
+                if not _source(conn, job):
+                    job['state'] = 'superseded'
+                conn.execute('UPDATE ops_records SET payload=%s WHERE id=%s', (Jsonb(job), key))
+            return True
+        except (ValueError, KeyError):
+            job.update(state='failed', reason='session_invalid')
+            with conn.transaction():
+                if not _source(conn, job):
+                    job['state'] = 'superseded'
+                conn.execute('UPDATE ops_records SET payload=%s WHERE id=%s', (Jsonb(job), key))
+            return True
     started = perf_counter()
     outcome = analyze_stage2(job['input'], analysis_id=job['analysis_id'], backend=backend, config=job['config'])
     with conn.transaction():

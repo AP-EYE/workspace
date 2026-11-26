@@ -7,7 +7,11 @@ ARTEX 운영 연동(#164)은 기존 `python -m ap_eye.ops`로 실행합니다. �
 - akto 기여용 코드는 여기가 아니라 fork 레포(예정, `AP-EYE/akto`)에서 작업한다. fork는 기여 지점이 정해지면 만든다.
 - 예전 킥오프 데모는 2026-11-03 사용 종료로 제거했다. [삭제 전 코드·실험 기록](https://github.com/AP-EYE/workspace/tree/2eb35c49a5d803a28ddb1da28f0dae502e71207a/notes/%EC%96%91%EC%9C%A0%EC%83%81/%EB%8D%B0%EB%AA%A8%EC%BD%94%EB%93%9C)은 Git 이력에서 확인할 수 있다.
 
-## 한 줄로 로컬 데모 실행
+## 실제 요청으로 통합 서비스 실행
+
+레포 루트에서 `python scripts/service.py up`을 실행해요. VulnShop, 수집 경로, 운영 화면과 로컬 LLM을 함께 띄우고 최초 계정을 준비해요. 실제 정찰, 로그인, 본인·타인 객체 조회가 1차 의심과 ES 세션을 거쳐 2차 결과로 저장되는지 확인해요. [계정 확인과 종료 방법](../docs/service-guide.md)을 참고해요.
+
+## 기본 수집 데모만 실행
 
 Docker Compose 2.24.4 이상이 필요합니다. 저장소 루트에서 실행하면 운영 화면, PostgreSQL, 테스트 API, 게이트웨이, Filebeat, Elasticsearch가 함께 뜹니다.
 

@@ -40,6 +40,8 @@ jobs:
           python -m unittest
           ap_eye.tests.test_collector_gateway
           ap_eye.tests.test_collector_session
+          ap_eye.tests.test_session_summary
+          ap_eye.tests.test_session_context
           ap_eye.tests.test_screening_features
           ap_eye.tests.test_ownership
           ap_eye.tests.test_live_semif
@@ -93,6 +95,7 @@ jobs:
           ap_eye.tests.test_inventory_store
           ap_eye.tests.test_auto_ingest
           ap_eye.tests.test_stage2_jobs
+          ap_eye.tests.test_live_analysis_routing
 
   demo-smoke:
     name: Demo startup and log ingestion
@@ -116,3 +119,28 @@ jobs:
       - name: Stop the demo
         if: always()
         run: docker compose down
+
+  integrated-service:
+    name: Real target and local model (manual)
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Start and verify the complete service
+        run: python scripts/service.py up
+      - name: Restart and verify another actual request
+        run: |
+          python scripts/service.py restart
+          python scripts/service.py verify
+      - name: Show service logs on failure
+        if: failure()
+        run: python scripts/service.py logs
+      - name: Stop the service
+        if: always()
+        run: python scripts/service.py stop
