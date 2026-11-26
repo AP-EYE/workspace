@@ -350,7 +350,11 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
     gateway_path = Path(configured_path).resolve() if configured_path else None
     if gateway_path == demo_path.resolve():
         gateway_path = None  # This known log belongs to compose's built-in test-api.
-    ownership_config()  # a wrong AP_EYE_OWNERSHIP file fails at startup, not on the first import (#233)
+    # #233: read once here, so a wrong AP_EYE_OWNERSHIP file fails at startup, not on the first import.
+    # The manual import and the auto-ingest worker (server.py) use this object for the server's life
+    # (#244 review): editing or moving the file later does not stop ingestion; restart to apply a change.
+    ownership = ownership_config()
+    app.state.ownership = ownership
     auto_enabled = os.environ.get('AP_EYE_AUTO_INGEST') == '1'
     auto_source = os.environ.get('AP_EYE_TRAFFIC_SOURCE', '').strip() if auto_enabled else ''
 
@@ -509,7 +513,7 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
         if len(events) > 5000 or not events:
             raise HTTPException(400, "1~5000개의 해석 가능한 요청이 필요합니다")
         with conn.transaction():
-            normalized, anonymous = normalize_events(conn, events, ownership=ownership_config())
+            normalized, anonymous = normalize_events(conn, events, ownership=ownership)
             record_traffic(conn, events)
             payload = {**counts, "anonymous": anonymous, "analyzable": len(normalized), "events": normalized,
                        "security": summarize_security(events),

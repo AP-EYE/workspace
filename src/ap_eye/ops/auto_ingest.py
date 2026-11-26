@@ -28,6 +28,7 @@ MAX_READ = 1_000_000
 # design never stored (feature definition, operations rule): after a restart the first requests are -1.
 _SEQUENCES: dict[str, list] = {}
 MAX_EVENTS = 5000
+_FROM_ENV = object()  # ingest_once/run_worker callers that pass no ownership read AP_EYE_OWNERSHIP
 
 
 def _cursor_id(path: Path, environment: str) -> str:
@@ -103,8 +104,15 @@ def recover_gap(conn, path: Path, environment: str, token: str) -> dict:
     return {'state': 'waiting', 'min_valid_start': state['min_valid_start']}
 
 
-def ingest_once(dsn: str, path: Path, source_id: str, *, test_source: str | None = None) -> dict:
-    """Read new whole lines once; persist a sanitized bounded snapshot and cursor atomically."""
+def ingest_once(dsn: str, path: Path, source_id: str, *, test_source: str | None = None,
+                ownership=_FROM_ENV) -> dict:
+    """Read new whole lines once; persist a sanitized bounded snapshot and cursor atomically.
+
+    `ownership` is the response owner configuration loaded at startup (#244 review). Without it this
+    one call reads AP_EYE_OWNERSHIP itself; the worker never does that per tick.
+    """
+    if ownership is _FROM_ENV:
+        ownership = ownership_config()
     if not source_id.strip() or len(source_id) > 200 or not path.is_file():
         raise ValueError('A configured real gateway source and readable log are required')
     environment = 'test' if test_source else 'observed'
@@ -196,7 +204,7 @@ def ingest_once(dsn: str, path: Path, source_id: str, *, test_source: str | None
             # #246 review: a copy, kept only after the commit below. A rolled-back read is read again and
             # must not meet its own numbers (step 0) in memory.
             sequence = list(_SEQUENCES.get(key, []))
-            normalized, anonymous = normalize_events(conn, safe_events, ownership=ownership_config(),
+            normalized, anonymous = normalize_events(conn, safe_events, ownership=ownership,
                                                      identity=owner_logins, rule_paths=[event['path'] for event in events],
                                                      sequence=sequence)
             for event in normalized:
@@ -274,13 +282,19 @@ def _record_failure(dsn: str, path: Path, source_id: str, environment: str, reas
 
 
 def run_worker(dsn: str, path: Path, source_id: str, stopped: threading.Event, *,
-               test_source: str | None = None, interval: float = 2.0) -> None:
-    """Dedicated loop; chart requests never drive this worker or mutate the DB."""
+               test_source: str | None = None, interval: float = 2.0, ownership=_FROM_ENV) -> None:
+    """Dedicated loop; chart requests never drive this worker or mutate the DB.
+
+    The server passes the ownership configuration it loaded at startup. The file is never read again
+    per tick (#244 review), so editing or moving it later does not stop ingestion.
+    """
     environment = 'test' if test_source else 'observed'
+    if ownership is _FROM_ENV:
+        ownership = ownership_config()
     try:
         while not stopped.is_set():
             try:
-                ingest_once(dsn, path, source_id, test_source=test_source)
+                ingest_once(dsn, path, source_id, test_source=test_source, ownership=ownership)
             except (OSError, UnicodeError, ValueError) as error:
                 reason = 'source_unavailable' if isinstance(error, OSError) else 'processing_failed'
                 try:

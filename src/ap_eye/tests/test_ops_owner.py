@@ -103,6 +103,34 @@ class NormalizeTests(unittest.TestCase):
                 operations.ownership_config()
 
 
+    def test_worker_reads_the_configuration_once_not_every_tick(self):
+        """#244 리뷰: 워커는 기동 때 받은 설정을 틱마다 그대로 쓴다. 그 뒤에 파일을 옮기거나 깨도
+        다시 읽지 않으므로 수집이 멈추지 않고, DB 잠금 안에서 파일을 열지도 않는다."""
+        import threading
+        from pathlib import Path
+        from ap_eye.ops import auto_ingest
+        startup = Ownership(CONFIG)
+        stopped, seen = threading.Event(), []
+
+        def tick(*_args, **kwargs):
+            seen.append(kwargs["ownership"])
+            if len(seen) == 3:
+                stopped.set()
+        with patch.object(auto_ingest, "ingest_once", side_effect=tick),                 patch.object(auto_ingest, "_record_failure"),                 patch.object(auto_ingest, "ownership_config", side_effect=AssertionError("read again")):
+            auto_ingest.run_worker("dsn", Path("access.log"), "gateway", stopped, interval=0, ownership=startup)
+        self.assertEqual(seen, [startup] * 3)
+
+    def test_server_keeps_the_startup_configuration_for_the_worker(self):
+        from ap_eye.ops.server import create_app
+        from ap_eye.tests.test_inventory_store import DSN
+        with tempfile.TemporaryDirectory() as folder:
+            good = os.path.join(folder, "good.json")
+            with open(good, "w", encoding="utf-8") as handle:
+                json.dump(CONFIG, handle)
+            with patch.dict(os.environ, {"AP_EYE_OWNERSHIP": good}):
+                app = create_app(DSN, test_source="owner-test")
+        self.assertIsNotNone(app.state.ownership.owner_rule("GET", "/api/users/6"))  # file gone, object kept
+
 class LiveJudgmentTests(unittest.TestCase):
     def test_stored_rows_drive_the_owner_rule(self):
         """A new user reading someone else's profile: suspect without a baseline, named in the reason."""
