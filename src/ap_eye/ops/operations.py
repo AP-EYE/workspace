@@ -8,7 +8,7 @@ import re
 import secrets
 import threading
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Literal
@@ -227,10 +227,11 @@ def ownership_config():
 
 
 IDENTITY_LIMIT = 1000  # requester -> user links kept between auto-ingest reads (pseudonyms only)
+SEQUENCE_LIMIT = 5000  # raw object numbers kept in memory for the sequential flag (#234), never stored
 
 
 def normalize_events(conn, events: list[dict], *, ownership=None, identity: dict | None = None,
-                     rule_paths: list[str] | None = None) -> tuple[list[dict], int]:
+                     rule_paths: list[str] | None = None, sequence: list | None = None) -> tuple[list[dict], int]:
     """Discard headers/bodies/query; ambiguous or absent object IDs remain null.
 
     Request origin (#188, #234): the gateway's IP and User-Agent fingerprints are hashed again like
@@ -244,6 +245,12 @@ def normalize_events(conn, events: list[dict], *, ownership=None, identity: dict
     its token fingerprint to the user ID in `identity`, which callers keep between reads; only reads
     after the login use it. `rule_paths` are the original paths for matching the configured routes
     when `events` had unregistered paths masked; they are never stored.
+
+    Sequential object access (#189, #234): every event gets `record_sequential` (1/0/-1), computed here
+    from the raw object numbers before the auto-ingest path hashes record_id. The rule looks at the
+    previous 300 seconds, so `sequence` carries the raw numbers of the last WARMUP_SECONDS between
+    reads. It lives only in the caller's memory and is never stored: after a restart the first
+    requests are -1 (unknown), as the feature definition decided.
     """
     templates = spec_templates([row for row in list_apis(conn) if "openapi" in row["sources"]])
     if ownership is not None:
@@ -282,6 +289,17 @@ def normalize_events(conn, events: list[dict], *, ownership=None, identity: dict
     if ownership is not None:
         for stale in list(identity)[:-IDENTITY_LIMIT]:
             del identity[stale]
+    from ap_eye.screening.features import NUMERIC_ID, WARMUP_SECONDS, sequential_flags, stamp
+    earlier = [dict(item) for item in (sequence or [])]  # copies: their flags were set in an earlier read
+    sequential_flags(earlier + safe, [item["record_id"] for item in earlier] + [row["record_id"] for row in safe])
+    if sequence is not None and safe:
+        horizon = max(stamp(row["timestamp"]) for row in safe) - timedelta(seconds=WARMUP_SECONDS)
+        recent = [item for item in sequence if stamp(item["timestamp"]) > horizon]
+        # Only numbers the flag can use (#246 review): UUIDs would only push numbers out of the limit.
+        recent += [{key: row[key] for key in ("timestamp", "actor", "api_id", "record_id")}
+                   for row in safe if row["record_id"] is not None and NUMERIC_ID.fullmatch(row["record_id"])
+                   and stamp(row["timestamp"]) > horizon]
+        sequence[:] = recent[-SEQUENCE_LIMIT:]
     return safe, anonymous
 
 

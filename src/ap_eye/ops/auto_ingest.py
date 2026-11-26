@@ -24,6 +24,9 @@ from .operations import (chart_events, inventory_signature, normalize_events, ow
 from .live_analysis import evaluate_import
 
 MAX_READ = 1_000_000
+# #234: raw object numbers of the last 600 seconds per log, for the sequential flag. In memory only, by
+# design never stored (feature definition, operations rule): after a restart the first requests are -1.
+_SEQUENCES: dict[str, list] = {}
 MAX_EVENTS = 5000
 
 
@@ -94,6 +97,9 @@ def recover_gap(conn, path: Path, environment: str, token: str) -> dict:
                  'checked_at': now.isoformat()}
         state['source_id'] = _file_source_id(path, stat) + ':' + state['generation']
         conn.execute('UPDATE ops_records SET payload=%s WHERE id=%s', (Jsonb(state), key))
+    # #246 review: requests were lost in the gap, so numbers from before it must not set flags in the new
+    # generation. Dropping them even if this transaction rolls back only makes the first flags -1.
+    _SEQUENCES.pop(key, None)
     return {'state': 'waiting', 'min_valid_start': state['min_valid_start']}
 
 
@@ -187,8 +193,12 @@ def ingest_once(dsn: str, path: Path, source_id: str, *, test_source: str | None
             # #233: logins seen in earlier reads link later reads; original paths only match owner rules.
             # Not `identity`: that name is the log file's device:inode below.
             owner_logins = dict(previous.get('owner_logins') or {})
+            # #246 review: a copy, kept only after the commit below. A rolled-back read is read again and
+            # must not meet its own numbers (step 0) in memory.
+            sequence = list(_SEQUENCES.get(key, []))
             normalized, anonymous = normalize_events(conn, safe_events, ownership=ownership_config(),
-                                                     identity=owner_logins, rule_paths=[event['path'] for event in events])
+                                                     identity=owner_logins, rule_paths=[event['path'] for event in events],
+                                                     sequence=sequence)
             for event in normalized:
                 if event['record_id'] is not None:
                     event['record_id'] = hashlib.sha256(
@@ -241,8 +251,9 @@ def ingest_once(dsn: str, path: Path, source_id: str, *, test_source: str | None
                      'failed': previous.get('failed', 0) + counts['failed']}
             conn.execute("INSERT INTO ops_records (id, kind, username, payload) VALUES (%s,'ingest_cursor','gateway-worker',%s) "
                          'ON CONFLICT (id) DO UPDATE SET payload=EXCLUDED.payload', (key, Jsonb(state)))
-            return {'state': 'running', 'parsed': counts['parsed'], 'failed': counts['failed'],
-                    'pending_bytes': pending, 'evaluations_changed': changed}
+        _SEQUENCES[key] = sequence  # committed: the cursor moved past these lines
+        return {'state': 'running', 'parsed': counts['parsed'], 'failed': counts['failed'],
+                'pending_bytes': pending, 'evaluations_changed': changed}
 
 
 def _record_failure(dsn: str, path: Path, source_id: str, environment: str, reason: str) -> None:
