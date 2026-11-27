@@ -39,7 +39,7 @@ LIMIT = 500  # 한 번에 가져올 최대 요청 수. #215 요약이 32KB로 �
 Search = Callable[[dict], list]  # ES 검색 본문 -> hits
 
 
-def es_search(index: str = INDEX) -> Search:
+def es_search(index: str = INDEX, *, strict: bool = False) -> Search:
     """ES _search를 부르는 함수. ES_HOST(기본 127.0.0.1:9200)와 ES_API_KEY 또는 ES_PASSWORD(elastic)를 쓴다."""
     # localhost는 Windows에서 IPv6를 먼저 시도해 호출마다 2초씩 늦다(#224 규모 시험)
     host = os.environ.get("ES_HOST", "http://127.0.0.1:9200").rstrip("/")
@@ -52,7 +52,10 @@ def es_search(index: str = INDEX) -> Search:
         request = urllib.request.Request(f"{host}/{index}/_search", data=json.dumps(body).encode(),
                                          headers={"Content-Type": "application/json", "Authorization": auth})
         with urllib.request.urlopen(request, timeout=30) as response:
-            return json.load(response)["hits"]["hits"]
+            result = json.load(response)
+            if strict and (result.get('timed_out') or result.get('_shards', {}).get('failed', 0)):
+                raise OSError('incomplete ES search')
+            return result["hits"]["hits"]
     return search
 
 

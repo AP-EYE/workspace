@@ -156,6 +156,7 @@ class OpsIntegrationTests(unittest.TestCase):
         return next(row['payload'] for row in admin.get('/api/operations').json()['analyses']
                     if row['id'] == analysis_id or (batch_id and row['payload'].get('batch_id') == batch_id))
 
+    @patch.dict(os.environ, {'AP_EYE_ML_MODE': 'request'})  # request-specific: the default mode is window
     def test_replay_and_live_import_route_rule_or_ml_into_the_durable_queue(self):
         from ap_eye.tests.test_first_stage_routing import ML_CLEAR, ML_HIT
         admin, payload = self.prepare()
@@ -187,6 +188,7 @@ class OpsIntegrationTests(unittest.TestCase):
         saved = self.saved_analysis(admin, batch_id=imported.json()['id'])
         self.assertEqual((saved['routing']['state'], saved['routing']['ml_state'], saved['ml_result']), ('suspect', 'hit', ML_HIT))
 
+    @patch.dict(os.environ, {'AP_EYE_ML_MODE': 'request'})  # request-specific: the default mode is window
     def test_rule_hit_replay_and_import_go_pending_without_running_ml_and_unusable_ml_after_clear_holds(self):
         from ap_eye.tests.test_first_stage_routing import ML_CLEAR
         not_run = {'status': 'not_run', 'reason': 'rule_hit'}
@@ -229,6 +231,7 @@ class OpsIntegrationTests(unittest.TestCase):
                 current = admin.get(f"/api/results/{replay.json()['id']}/stage2").json()['current']
                 self.assertEqual((current['state'], current['first_stage_state'], current['model_calls']), ('held', 'insufficient', 0))
 
+    @patch.dict(os.environ, {'AP_EYE_ML_MODE': 'request'})  # request-specific: the default mode is window
     def test_real_producers_generate_a_both_clear_no_signal_route_without_any_model_call(self):
         # No injected route or ML result: train an isolated per-request fixture, upload and activate it through
         # the real API, then exercise the real rule engine, request projection, scorer, storage and queue.
@@ -1069,6 +1072,7 @@ class OpsIntegrationTests(unittest.TestCase):
     def test_local_2mb_retention_allows_retained_window_reevaluation(self):
         self._assert_retained_windows_can_be_reevaluated('bytes')
 
+    @patch.dict(os.environ, {'AP_EYE_ML_MODE': 'request'})  # request-specific: the default mode is window
     def test_replay_of_a_window_before_the_retention_boundary_is_held_and_never_runs_ml_or_stage2(self):
         def custom(quiet):
             # Custom event variables defer before the boundary.
@@ -1077,6 +1081,7 @@ class OpsIntegrationTests(unittest.TestCase):
                                                   'all': [{'metric': 'reads', 'op': 'gt', 'value': 9999}]}}
         self._assert_truncated_replay_is_held(custom)
 
+    @patch.dict(os.environ, {'AP_EYE_ML_MODE': 'request'})  # request-specific: the default mode is window
     def test_builtin_fixed_metric_rules_before_the_retention_boundary_are_held_not_clear(self):
         for metric, op, value in (('requests', 'gt', 9999), ('error_ratio', 'gt', 2)):
             with self.subTest(metric=metric):

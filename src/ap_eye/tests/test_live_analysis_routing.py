@@ -1,5 +1,6 @@
 """Import evaluation persists the rule branch, ML branch and the server-derived route separately."""
 from contextlib import nullcontext
+import os
 import unittest
 from unittest.mock import patch
 
@@ -7,6 +8,23 @@ from ap_eye.ops import live_analysis
 from ap_eye.tests.sample_rules import fixed_rules
 from ap_eye.tests.test_default_analyzer import event_batch
 from ap_eye.tests.test_first_stage_routing import ML_CLEAR, ML_HIT
+
+
+_ML_MODE_PATCH = None
+
+
+def setUpModule():
+    # These tests exercise the explicit per-request mode (window compatibility is the default; see test_ml_mode_policy).
+    # Restored in tearDownModule (not addModuleCleanup: pytest does not run module cleanups), so no other module sees it.
+    global _ML_MODE_PATCH
+    from unittest.mock import patch as _patch
+    _ML_MODE_PATCH = _patch.dict(os.environ, {'AP_EYE_ML_MODE': 'request'})
+    _ML_MODE_PATCH.start()
+
+
+def tearDownModule():
+    _ML_MODE_PATCH.stop()
+
 
 SEMIF = {'status': 'ok', 'decision': 'suspect', 'alert': True, 'detail': {'numeric_guard_triggered': True}}
 

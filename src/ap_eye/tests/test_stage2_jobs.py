@@ -19,6 +19,86 @@ class Stage2JobTests(unittest.TestCase):
     client = test_ops.OpsServerTests.client
     login = test_ops.OpsServerTests.login
 
+    def test_mcp_failure_is_visible_without_direct_query_or_final_model_fallback(self):
+        from ap_eye.ops.mcp_context import MCPContextError
+        with connect(DSN) as conn, patch.dict('os.environ', AP_EYE_SESSION_ENRICHMENT='1', AP_EYE_ES_MCP='1'):
+            payload = self.seed(conn)
+            payload['anchor_request_id'] = 'a' * 32
+            conn.execute('UPDATE ops_records SET payload=%s WHERE id=%s', (Jsonb(payload), 'case-176'))
+            jobs.enqueue(conn, 'case-176', payload, 'ana', config=CONFIG)
+            def missing(prepared, anchor, config, trace):
+                trace.update(status='mcp_empty', context_model_calls=1)
+                raise MCPContextError('mcp_empty')
+            backend = Backend()
+            with patch('ap_eye.ops.mcp_context.enrich', side_effect=missing), patch('ap_eye.ops.session_context.enrich') as direct:
+                jobs.process_one(conn, 'observed', backend=backend)
+                direct.assert_not_called()
+            saved = jobs.current(conn, 'case-176', payload)
+            self.assertEqual((saved['state'], saved['reason']), ('failed', 'mcp_empty'))
+            self.assertEqual(saved['mcp']['context_model_calls'], 1)
+            self.assertEqual(backend.calls, [])
+
+    def test_mcp_trace_is_saved_before_final_generation_and_retried_on_new_attempt(self):
+        with connect(DSN) as conn, patch.dict('os.environ', AP_EYE_SESSION_ENRICHMENT='1', AP_EYE_ES_MCP='1'):
+            payload = self.seed(conn)
+            payload['anchor_request_id'] = 'a' * 32
+            conn.execute('UPDATE ops_records SET payload=%s WHERE id=%s', (Jsonb(payload), 'case-176'))
+            jobs.enqueue(conn, 'case-176', payload, 'ana', config=CONFIG)
+            def enriched(prepared, anchor, config, trace):
+                trace.update(status='ok', context_model_calls=1)
+                return {**prepared, 'schema_version': 'ap-eye.stage2-input/2',
+                        'session': {'schema_version': 'ap-eye.session-summary/1', 'events': []}}
+            class Observing(Backend):
+                def generate(inner, system, user):
+                    with connect(DSN) as other:
+                        saved = jobs.current(other, 'case-176', payload)
+                        self.assertEqual(saved['mcp']['status'], 'ok')
+                        self.assertEqual(saved['state'], 'running')
+                    return super().generate(system, user)
+            with patch('ap_eye.ops.mcp_context.enrich', side_effect=enriched) as read:
+                jobs.process_one(conn, 'observed', backend=Observing())
+                self.assertEqual(jobs.current(conn, 'case-176', payload)['state'], 'completed')
+                jobs.enqueue(conn, 'case-176', payload, 'ana', config=CONFIG, retry=True)
+                jobs.process_one(conn, 'observed', backend=Backend())
+                self.assertEqual(read.call_count, 2)
+
+    def test_es_lag_requeues_without_model_call_then_enriches_once(self):
+        with connect(DSN) as conn, patch.dict('os.environ', AP_EYE_SESSION_ENRICHMENT='1'):
+            payload = self.seed(conn)
+            payload['anchor_request_id'] = 'a' * 32
+            conn.execute('UPDATE ops_records SET payload=%s WHERE id=%s', (Jsonb(payload), 'case-176'))
+            initial = jobs.enqueue(conn, 'case-176', payload, 'ana', config=CONFIG)
+            backend = Backend()
+            with patch('ap_eye.ops.session_context.enrich', side_effect=LookupError):
+                self.assertTrue(jobs.process_one(conn, 'observed', backend=backend))
+                self.assertFalse(jobs.process_one(conn, 'observed', backend=backend))
+            self.assertEqual(backend.calls, [])
+            self.assertEqual(jobs.current(conn, 'case-176', payload)['reason'], 'session_waiting')
+            conn.execute("UPDATE ops_records SET payload=payload || %s WHERE id=%s", (Jsonb({'retry_after': 0}), initial['id']))
+            def enriched(prepared, request_id):
+                self.assertEqual(request_id, 'a' * 32)
+                return {**prepared, 'schema_version': 'ap-eye.stage2-input/2',
+                        'session': {'schema_version': 'ap-eye.session-summary/1', 'events': []}}
+            with patch('ap_eye.ops.session_context.enrich', side_effect=enriched):
+                jobs.process_one(conn, 'observed', backend=backend)
+            saved = jobs.current(conn, 'case-176', payload)
+            self.assertEqual((saved['state'], len(backend.calls)), ('completed', 1))
+            self.assertIn('session', saved)
+            self.assertEqual(jobs.enqueue(conn, 'case-176', payload, 'ana', config=CONFIG)['id'], initial['id'])
+
+    def test_es_deadline_fails_without_model_fallback(self):
+        with connect(DSN) as conn, patch.dict('os.environ', AP_EYE_SESSION_ENRICHMENT='1'):
+            payload = self.seed(conn)
+            payload['anchor_request_id'] = 'b' * 32
+            conn.execute('UPDATE ops_records SET payload=%s WHERE id=%s', (Jsonb(payload), 'case-176'))
+            job = jobs.enqueue(conn, 'case-176', payload, 'ana', config=CONFIG)
+            conn.execute("UPDATE ops_records SET payload=payload || %s WHERE id=%s", (Jsonb({'session_deadline': 0}), job['id']))
+            backend = Backend()
+            with patch('ap_eye.ops.session_context.enrich', side_effect=OSError):
+                jobs.process_one(conn, 'observed', backend=backend)
+            self.assertEqual(jobs.current(conn, 'case-176', payload)['reason'], 'session_unavailable')
+            self.assertEqual(backend.calls, [])
+
     def seed(self, conn, key='case-176', result=None, environment='observed'):
         batch = 'traffic-' + key
         conn.execute("INSERT INTO ops_records(id,kind,username,payload) VALUES (%s,'traffic','ana',%s) ON CONFLICT DO NOTHING",

@@ -2,6 +2,7 @@ import ast
 import json
 import math
 import tempfile
+import os
 import unittest
 from contextlib import nullcontext
 from pathlib import Path
@@ -18,6 +19,23 @@ from ap_eye.tests.sample_rules import fixed_rules as legacy_rules
 from ap_eye.tests.test_inventory_store import DSN, database_up
 from ap_eye.tests.test_ops_integration import SPEC, gateway_log, real_gateway_body
 from ap_eye.tests.test_ops_ml_models import BASE as MODELS, b64, make_bundle, upload_body
+
+
+_ML_MODE_PATCH = None
+
+
+def setUpModule():
+    # These tests exercise the explicit per-request mode (window compatibility is the default; see test_ml_mode_policy).
+    # Restored in tearDownModule (not addModuleCleanup: pytest does not run module cleanups), so no other module sees it.
+    global _ML_MODE_PATCH
+    from unittest.mock import patch as _patch
+    _ML_MODE_PATCH = _patch.dict(os.environ, {'AP_EYE_ML_MODE': 'request'})
+    _ML_MODE_PATCH.start()
+
+
+def tearDownModule():
+    _ML_MODE_PATCH.stop()
+
 
 API = "GET /api/users/{id}"
 

@@ -87,3 +87,44 @@ requires a producer watermark or a tested lateness policy; neither is implemente
 - DB integration (evaluate_import / replay endpoint / stage2 enqueue, auto-ingest, model upload/activation) ran against a
   disposable PostgreSQL `*_test` database. This is a contract/integration check only: thresholds stay
   `threshold_validated=false` and no detection-quality or BOLA-recall claim is made.
+
+## ML mode switch: window compatibility (default) vs explicit request mode
+`AP_EYE_ML_MODE` selects the ONE ML route used after a valid rule clear. It is read on every evaluation (no cache), by
+`evaluate_import` and by manual replay through the same `route_window`, and the resolved value is stored as `ml_mode` on
+every saved analysis (changing it revises the saved record; `input_digest` stays mode-independent).
+
+| value | route after a valid rule clear | notes |
+|---|---|---|
+| `window` (default / unset) | pre-existing aggregate-window route (shared placeholder IForest, or a legacy active window model) | pipeline-wiring placeholder only; no request projection or /2 model is read. An active /2 model is not a window model: it yields `error` -> held |
+| `request` | per-request `/2` scoring with the active compatible model only | no model / legacy or incompatible model / missing projection -> `unavailable` -> held (`ml_unusable`) |
+| anything else | none | `error` -> held; `ml_mode` is stored as `invalid` |
+
+Invariants: a rule hit never runs ML in either mode (`not_run/rule_hit`); a missing or unusable ML result is held,
+never clear; there is no automatic window->request or request->window fallback and no default request model.
+The UI "ML 모드" row shows the stored mode of that record (window = `구간 호환 모드`, request = `요청 단위 모드`).
+
+Reproducible activation (no DB is touched by this change):
+1. Keep `AP_EYE_ML_MODE` unset (or `window`): behaviour is unchanged from before the per-request PR.
+2. Train and upload a `/2` request bundle (`train_ml_screening --input` with `requests` + `split_manifest`), validate it
+   out of band, then activate it in the model registry (activation re-verifies the `/2` contract).
+3. Set `AP_EYE_ML_MODE=request` in the service environment and restart; new imports/replays are scored per request.
+4. Roll back: set `AP_EYE_ML_MODE=window` (or unset) and restart. Records saved under `request` keep their stored `ml_mode`.
+
+### Isolated integrated service (`scripts/service.py`)
+Only `src/docker-compose.service.yml` wires this in; the shared `docker-compose.yml`, `docker-compose.demo.yml` and
+`nginx.conf` keep the `window` default and the `log.js` gateway.
+- `ops` runs with `AP_EYE_ML_MODE=request`. No request model is active by default: without one, windows are held
+  (`unavailable`), never cleared.
+- `gateway` mounts `nginx.evidence.conf` (as the nginx template), `evidence.js` and `origin.js`, keeps the reputation
+  includes/mounts, and answers with the same ID on `X-Request-ID` and the older `X-AP-EYE-Request-ID`; the access-log
+  line carries that ID as `request_id`. Upstream headers of those names are hidden.
+- The gateway reads ownership as a JSON **string** in `AP_EYE_OWNERSHIP`; `ops` reads the same repo file
+  (`examples/ownership-vulnshop.json`) by path. The launcher validates the file, compacts it and passes it through the
+  environment variable `AP_EYE_SERVICE_GATEWAY_OWNERSHIP` (never printed; it holds no secrets, only JSON Pointers).
+- `python scripts/service.py verify-ml` (also run by `up` and `verify`) runs `ap_eye.tests.run_service_ml_smoke` in the
+  ops container: it trains a tiny fixture `/2` model on synthetic data, uploads and activates it in the service's own test
+  scope (`ap_eye_demo_test`, source `AP_EYE_OPS_TEST_SOURCE`), sends one login + one own-profile read through the real
+  gateway (rule-clear: the service rule needs two objects), and reads back the persisted analysis: score, threshold, model
+  id/digest, coverage counts and the request ID (header = log line = analysis anchor). It then restores the previous
+  active-model selection and deletes the fixture. The report is `.runtime/service/last-ml-check.json`.
+  This proves plumbing only: the fixture's score is not a detection-quality result and the fixture is never a default.

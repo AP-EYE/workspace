@@ -34,8 +34,11 @@ def validate_conclusion(value: dict) -> dict:
 def generation_schema(evidence_catalog: dict[str, str]) -> dict:
     """Use direct enums/alternatives, not decoder-unsupported if/then constraints.
 
-    Reference membership and category are bound to this input. The final Python
-    validator still enforces uniqueness, decision consistency and all v4 limits.
+    Reference membership and category are bound to this input. Every supplied
+    source gets one model-written explanation before basis refs can cite it.
+    Draft-07 tuple items are supported by the local decoder (prefixItems is not).
+    The final Python validator still enforces uniqueness, decision consistency
+    and all v4 limits.
     Having a source never forces the model to accept its claim as established.
     """
     def obj(properties):
@@ -58,14 +61,18 @@ def generation_schema(evidence_catalog: dict[str, str]) -> dict:
                                                    minimum, len(refs))}))
         basis[kind] = {'anyOf': variants}
     refs = list(evidence_catalog)
-    return obj({
+    explanations = array([obj({'ref': {'const': ref}, 'reason': text}) for ref in refs]
+                         if refs else {'type': 'string'}, minimum=len(refs), maximum=len(refs))
+    if refs:
+        explanations['additionalItems'] = False
+    complete_kinds = set(STAGE2_BASIS_STATES) <= set(evidence_catalog.values())
+    return {'$schema': 'http://json-schema.org/draft-07/schema#', **obj({
         'schema_version': {'const': STAGE2_SCHEMA_VERSION},
+        'evidence': explanations,
         'basis': obj(basis),
-        'evidence': array(obj({'ref': {'enum': refs} if refs else {'type': 'string'}, 'reason': text}),
-                          maximum=len(refs)),
-        'decision': {'enum': ['정상', '보류', 'BOLA']},
-        'reason': {'enum': list(REASONS.values())},
-        'confidence': {'type': 'number'},
+        'decision': {'enum': ['정상', '보류', 'BOLA'] if complete_kinds else ['보류']},
+        'reason': {'enum': list(REASONS.values()) if complete_kinds else [REASONS['hold']]},
+        'confidence': {'anyOf': [{'const': -1}, {'type': 'number', 'minimum': 0, 'maximum': 1}]},
         'context': obj({'refs': array({'type': 'string'}, maximum=0),
                         'limitations': array(text), 'suggested_checks': array(text)}),
-    })
+    })}

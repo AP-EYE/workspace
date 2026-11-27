@@ -45,6 +45,30 @@ def first_stage_selector() -> str:
     return selected
 
 
+ML_MODES = ('window', 'request')
+
+
+def ml_mode_selector() -> str:
+    """AP_EYE_ML_MODE picks the ONE ML route for a rule-cleared window; read on every call (no cache).
+
+    ``window`` (default, compatibility): the pre-existing aggregate-window route (shared placeholder bundle, or
+    a legacy active window model). ``request`` is deliberate opt-in: per-request /2 scoring with the active
+    compatible model only. The two never fall back into each other; an unknown value is rejected (held).
+    """
+    selected = os.environ.get('AP_EYE_ML_MODE', 'window').strip() or 'window'
+    if selected not in ML_MODES:
+        raise ValueError('AP_EYE_ML_MODE must be window or request')
+    return selected
+
+
+def resolve_ml_mode() -> str:
+    """The mode to record on a saved analysis: the selected one, or ``invalid`` (route_window then holds)."""
+    try:
+        return ml_mode_selector()
+    except ValueError:
+        return 'invalid'
+
+
 OWNER_REASON = 'response owned by someone other than the requester'
 
 
@@ -259,13 +283,25 @@ def build_request_ml_result(requests: list[dict] | None, reason: str | None = No
 
 def route_window(rule_result, ml_requests, events: list[dict], *, api_id: str, actor: str, start: str,
                  seconds: int, conn, environment: str, source_name: str | None,
-                 window_verified: bool = False) -> tuple[dict, dict]:
-    """Rule -> per-request ML for ONE window; shared by import and manual replay.
+                 window_verified: bool = False, window: dict | None = None,
+                 ml_mode: str | None = None) -> tuple[dict, dict]:
+    """Rule -> ML for ONE window; the single selector shared by import and manual replay.
 
-    Request selection and scoring are lazy: they run only after a valid rule clear, so a rule hit or a held
-    rule never touches the projection or the model. A selection failure is an ``error`` result (held), not a clear.
+    ``ml_mode`` (default: ``ml_mode_selector()``) chooses ``window`` (``window`` = the rule observation, scored by
+    the compatibility window route) or ``request`` (per-request /2 scoring). There is no automatic fallback between
+    modes. ML runs lazily, only after a valid rule clear: a rule hit or a held rule never touches the projection,
+    the model or the placeholder. A selection failure or invalid mode is an ``error`` result (held), not a clear.
+    Callers store the resolved mode as ``ml_mode`` beside ``ml_result`` (see ``resolve_ml_mode``).
     """
+    mode = ml_mode if ml_mode is not None else resolve_ml_mode()
+    if mode not in ML_MODES:
+        mode = None
+
     def run() -> dict:
+        if mode is None:
+            return {"status": "error", "error": "invalid ML mode"}
+        if mode == 'window':
+            return build_ml_result(window, conn=conn, environment=environment, source_name=source_name)                 if isinstance(window, dict) else {"status": "insufficient_data"}
         try:
             requests, reason = window_requests(ml_requests, events, api_id=api_id, actor=actor, start=start,
                                                seconds=seconds)
@@ -323,6 +359,7 @@ def evaluate_import(conn, batch_id: str, batch: dict, username: str, default_rul
     path_routes = load_routes()  # one opt-in snapshot for every window of this evaluation
     active_revision = rules_revision
     selector = first_stage_selector()
+    ml_mode = resolve_ml_mode()  # one read per evaluation; recorded on every saved window
     now = datetime.now(timezone.utc)
     groups: dict[tuple[str, str], list[dict]] = {}
     for event in events:
@@ -380,15 +417,24 @@ def evaluate_import(conn, batch_id: str, batch: dict, username: str, default_rul
                        'rules_digest': _digest(rules), 'rule_info': rule_info(rules),
                        'rules_revision': active_revision, 'first_stage_selector': selector,
                        'input_digest': input_digest, 'result': result, 'state': 'open', 'revised': False}
+            from ap_eye.collector.ip_reputation import summarize
+            payload['ip_reputation'] = summarize(event.get('ip_reputation') for event in full
+                if _utc(start) <= _utc(event['timestamp']) < _utc(start) + timedelta(seconds=seconds))
             # Sequential: ML runs only after a valid rule clear; a rule hit is routed with ML recorded as not_run.
             verified = False  # No producer-provided completeness watermark exists for this source.
+            payload['ml_mode'] = ml_mode
             payload['ml_result'], payload['routing'] = route_window(
                 rule_result, batch.get('ml_requests'), scoped, api_id=api_id, actor=actor, start=start,
                 seconds=seconds, conn=conn, environment=batch['environment'], source_name=batch['source_name'],
-                window_verified=verified)
+                window_verified=verified, window=observed, ml_mode=ml_mode)
             payload['rule_result'] = rule_result
             payload['window_verified'] = verified
             payload['request_coverage'] = coverage
+            anchors = [event for event in full if event.get('request_id')
+                       and _utc(start) <= _utc(event['timestamp']) < _utc(start) + timedelta(seconds=seconds)]
+            if anchors:
+                preferred = [event for event in anchors if event.get('owner_is_other') == 1]
+                payload['anchor_request_id'] = max(preferred or anchors, key=lambda event: event['timestamp'])['request_id']
             with conn.transaction():
                 created = conn.execute("INSERT INTO ops_records(id,kind,username,payload) VALUES (%s,'analysis',%s,%s) "
                                        "ON CONFLICT (id) DO UPDATE SET payload = "
@@ -399,10 +445,12 @@ def evaluate_import(conn, batch_id: str, batch: dict, username: str, default_rul
                                        "OR ops_records.payload->>'rules_revision' IS DISTINCT FROM EXCLUDED.payload->>'rules_revision' "
                                        "OR ops_records.payload->'result' IS DISTINCT FROM EXCLUDED.payload->'result' "
                                        "OR ops_records.payload->>'first_stage_selector' IS DISTINCT FROM EXCLUDED.payload->>'first_stage_selector' "
+                                       "OR ops_records.payload->>'ml_mode' IS DISTINCT FROM EXCLUDED.payload->>'ml_mode' "
                                        "OR ops_records.payload->'ml_result' IS DISTINCT FROM EXCLUDED.payload->'ml_result' "
                                        "OR ops_records.payload->'rule_result' IS DISTINCT FROM EXCLUDED.payload->'rule_result' "
                                        "OR ops_records.payload->'routing' IS DISTINCT FROM EXCLUDED.payload->'routing' "
                                        "OR ops_records.payload->'window_verified' IS DISTINCT FROM EXCLUDED.payload->'window_verified' "
+                                       "OR ops_records.payload->>'anchor_request_id' IS DISTINCT FROM EXCLUDED.payload->>'anchor_request_id' "
                                        "RETURNING id",
                                        (key, username, Jsonb(payload))).fetchone()
                 if created is not None:

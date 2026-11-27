@@ -23,7 +23,7 @@ from ap_eye.analyzers.behavior_rules import evaluate_events, observed_variables
 from ap_eye.analyzers.contract import build_event_input, validate_input
 from ap_eye.analyzers.rule_config import load_rules, rule_info, validate_rules
 from ap_eye.analyzers.security_features import summarize_security
-from ap_eye.collector.gateway import read_gateway_log
+from ap_eye.collector.gateway import OPAQUE_REQUEST_ID, read_gateway_log
 from ap_eye.inventory.openapi import import_spec, parse_spec, read_spec
 from ap_eye.inventory.store import list_apis
 from ap_eye.analyzers.path_query_conflict import FIELD as CONFLICT_FIELD, event_flag, load_routes as load_path_query_routes
@@ -36,7 +36,7 @@ from ap_eye.targets import parse_config
 from ap_eye.query_evidence import QueryKeys
 from . import auth, ml_models
 from ap_eye.model.routing import sequential_first_stage
-from .live_analysis import evaluate_import, retained_input_start, route_window
+from .live_analysis import evaluate_import, resolve_ml_mode, retained_input_start, route_window
 from .traffic_chart import read_local, summarize
 from . import stage2_jobs
 
@@ -289,8 +289,12 @@ def normalize_events(conn, events: list[dict], *, ownership=None, identity: dict
                "actor": actor, "record_id": object_id, "status": event["status"],
                "ip": fingerprint(event["client_ip"]) if event.get("client_ip") else "",
                "ip_kind": event.get("client_ip_kind") or "unknown",
+               "ip_reputation": event.get("ip_reputation", {}),
                "ua": fingerprint(event["user_agent"]) if event.get("user_agent") else "",
                "ua_kind": event.get("user_agent_kind") or "unknown"}
+        # Only gateway-generated opaque IDs are persisted for the ES session handoff.
+        if isinstance(event.get("request_id"), str) and OPAQUE_REQUEST_ID.fullmatch(event["request_id"]):
+            row["request_id"] = event["request_id"]
         conflict = event_flag(row["api_id"], event, routes)  # opted-in routes only; a flag, never the query
         if conflict is not None:
             row[CONFLICT_FIELD] = conflict
@@ -618,14 +622,15 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
             raise HTTPException(400, "규칙·구간을 확인해야 합니다") from None
         # Same sequential policy as a live import: request selection and ML run only after a valid rule clear.
         # Replay has no completeness watermark; keep that metadata false without changing the clear route.
+        ml_mode = resolve_ml_mode()
         ml_result, routing = route_window(
             result, batch["payload"].get("ml_requests"), batch["payload"]["events"], api_id=body.api_id,
             actor=body.actor, start=body.observed_start, seconds=config["window_seconds"], conn=conn,
             environment=batch["payload"].get("environment", "observed"),
-            source_name=batch["payload"].get("source_name"), window_verified=False)
+            source_name=batch["payload"].get("source_name"), window_verified=False, window=observed, ml_mode=ml_mode)
         with conn.transaction():
             key = save(conn, "analysis", user, {"origin": "manual_replay", "result": result,
-                                                "rule_result": result, "ml_result": ml_result, "window_verified": False,
+                                                "rule_result": result, "ml_result": ml_result, "ml_mode": ml_mode, "window_verified": False,
                                                 "routing": routing,
                                                 "batch_id": batch["id"], "state": "open",
                                                 "input_digest": input_digest,

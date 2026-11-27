@@ -1,0 +1,190 @@
+{
+  "checked_at": "2026-11-27T04:36:21.745607+00:00",
+  "before_restart": {
+    "analysis_id": "5092a9ea6e3ab32f19347d6458f00854e06f576724d891ecc5a395cfb75ea7a6",
+    "job_id": "stage2:17250f1d1169da8c03d1c98415c8242857fda485eb3feea5bf383f3a74d6b035",
+    "model_calls": 1,
+    "session_events": 4,
+    "decision": "보류",
+    "dashboard_result": "completed",
+    "checked_at": "2026-11-27T04:31:24.364281+00:00",
+    "mcp": {
+      "tool": "read_session",
+      "events": 4,
+      "limits": {
+        "index": "filebeat-*",
+        "lookback_hours": 6,
+        "hits_per_search": 500
+      },
+      "status": "ok",
+      "protocol": "2025-11-25",
+      "transport": "stdio",
+      "search_calls": 7,
+      "result_sha256": "25c86313354469f27b4a30595565b8bc93025ae116927afa089e67f6573a3da8",
+      "elapsed_seconds": 14.575,
+      "context_model_calls": 1
+    },
+    "ip_reputation": {
+      "listed_example": {
+        "provider": "Spamhaus DROP",
+        "checked_at": "2026-11-27T04:31:24.462840+00:00",
+        "listed": 1,
+        "feed_at": "2026-11-26T08:56:44+00:00",
+        "fetched_at": "2026-11-27T04:28:38.553980+00:00",
+        "status": "listed",
+        "cache": "hit"
+      },
+      "not_listed_example": {
+        "provider": "Spamhaus DROP",
+        "checked_at": "2026-11-27T04:31:24.470791+00:00",
+        "listed": 0,
+        "feed_at": "2026-11-26T08:56:44+00:00",
+        "fetched_at": "2026-11-27T04:28:38.553980+00:00",
+        "status": "not_listed",
+        "cache": "hit"
+      },
+      "private_example": {
+        "provider": "Spamhaus DROP",
+        "checked_at": "2026-11-27T04:31:24.475542+00:00",
+        "listed": -1,
+        "status": "not_applicable",
+        "cache": "missing"
+      },
+      "empty_cache_example": {
+        "provider": "Spamhaus DROP",
+        "checked_at": "2026-11-27T04:31:24.480993+00:00",
+        "listed": -1,
+        "status": "unavailable",
+        "cache": "missing"
+      },
+      "query_scope": "local service only; no requests to listed hosts"
+    }
+  },
+  "after_restart": {
+    "analysis_id": "309f11fcf00e85413300cb57195cc8e2e01662369aa608ff757c53d427b1cf16",
+    "job_id": "stage2:331992d95a7abea6c29af1608ad2d28dabf32a1489895aabac5519089d74f185",
+    "model_calls": 1,
+    "session_events": 4,
+    "decision": "보류",
+    "dashboard_result": "completed",
+    "checked_at": "2026-11-27T04:35:49.141860+00:00",
+    "mcp": {
+      "tool": "read_session",
+      "events": 4,
+      "limits": {
+        "index": "filebeat-*",
+        "lookback_hours": 6,
+        "hits_per_search": 500
+      },
+      "status": "ok",
+      "protocol": "2025-11-25",
+      "transport": "stdio",
+      "search_calls": 7,
+      "result_sha256": "f50e4530739f81aecea99e5a042acc6a7c32e686247ecce69890491ec1cf5133",
+      "elapsed_seconds": 10.906,
+      "context_model_calls": 1
+    },
+    "ip_reputation": {
+      "listed_example": {
+        "provider": "Spamhaus DROP",
+        "checked_at": "2026-11-27T04:35:49.246503+00:00",
+        "listed": 1,
+        "feed_at": "2026-11-26T08:56:44+00:00",
+        "fetched_at": "2026-11-27T04:28:38.553980+00:00",
+        "status": "listed",
+        "cache": "hit"
+      },
+      "not_listed_example": {
+        "provider": "Spamhaus DROP",
+        "checked_at": "2026-11-27T04:35:49.254702+00:00",
+        "listed": 0,
+        "feed_at": "2026-11-26T08:56:44+00:00",
+        "fetched_at": "2026-11-27T04:28:38.553980+00:00",
+        "status": "not_listed",
+        "cache": "hit"
+      },
+      "private_example": {
+        "provider": "Spamhaus DROP",
+        "checked_at": "2026-11-27T04:35:49.258574+00:00",
+        "listed": -1,
+        "status": "not_applicable",
+        "cache": "missing"
+      },
+      "listed_ipv6_example": {
+        "provider": "Spamhaus DROP",
+        "checked_at": "2026-11-27T04:35:49.265057+00:00",
+        "listed": 1,
+        "feed_at": "2026-11-26T09:26:44+00:00",
+        "fetched_at": "2026-11-27T04:28:38.676971+00:00",
+        "status": "listed",
+        "cache": "hit"
+      },
+      "empty_cache_example": {
+        "provider": "Spamhaus DROP",
+        "checked_at": "2026-11-27T04:35:49.278654+00:00",
+        "listed": -1,
+        "status": "unavailable",
+        "cache": "missing"
+      },
+      "query_scope": "local service only; no requests to listed hosts"
+    }
+  },
+  "outage_probe": {
+    "checked_at": "2026-11-27T04:29:38.493862+00:00",
+    "target_http_status": 200,
+    "reputation_during_outage": {
+      "provider": "Spamhaus DROP",
+      "status": "unavailable",
+      "listed": -1
+    },
+    "cache_preserved": true
+  },
+  "mcp_failure_checks": {
+    "model_transport": "injected tool selector for failure checks; not a live model sample",
+    "cases": {
+      "empty": {
+        "status": "mcp_empty",
+        "transport": "stdio",
+        "context_model_calls": 1,
+        "protocol": "2025-11-25",
+        "tool": "read_session",
+        "search_calls": 1,
+        "elapsed_seconds": 1.546
+      },
+      "unavailable": {
+        "status": "mcp_unavailable",
+        "transport": "stdio",
+        "context_model_calls": 1,
+        "protocol": "2025-11-25",
+        "tool": "read_session",
+        "search_calls": 0,
+        "elapsed_seconds": 1.288
+      }
+    }
+  },
+  "tests": {
+    "selected_python_suite": {
+      "run": 257,
+      "passed": 254,
+      "skipped": 3,
+      "skipped_reason": "legacy three-client gateway tests need a separate Docker gateway fixture"
+    },
+    "after_absolute_time_cap_change": {
+      "run": 8,
+      "passed": 8
+    },
+    "ui_suites": [
+      "rule_editor_ui",
+      "security_ui",
+      "stage2_ui"
+    ]
+  },
+  "post_restart_api": {
+    "dashboard_api_ip_counts": {
+      "not_applicable": 2
+    },
+    "dashboard_api_mcp": "ok",
+    "earlier_completed_jobs_retained": 5
+  },
+  "cache_fetch_time_preserved_across_restart": true
+}

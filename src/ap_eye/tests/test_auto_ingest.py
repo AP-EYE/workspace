@@ -154,8 +154,48 @@ class AutomaticIngestTests(unittest.TestCase):
         # no OpenAPI spec is registered here, so auto-ingest masks the path ('/unmapped') and the object id is unknown: -1,
         # never a guess (test_sequential_flag_spans_reads_without_storing_numbers covers the registered-route case)
         self.assertEqual([-1, -1], [item['features']['record_sequential'] for item in projected])
-        for raw in (alice, bob, '00000000000000cc', 'a' * 32, 'b' * 32):  # gateway pseudonyms, token fp and request ids
+        for raw in (alice, bob, '00000000000000cc'):  # gateway pseudonyms and token fingerprint
             self.assertNotIn(raw, str(payload))
+        # Gateway-issued opaque request IDs (32 hex) are deliberately kept: they are random, carry no user data and are the
+        # ES/session correlation anchor (anchor_request_id). They may appear ONLY as the request_id field, nowhere else.
+        self.assertEqual(['a' * 32, 'b' * 32], [event['request_id'] for event in payload['events']])
+        self.assertEqual(2, str(payload).count('a' * 32) + str(payload).count('b' * 32))
+
+    def test_only_opaque_request_ids_are_persisted_hostile_ones_are_dropped(self):
+        """Adversarial: request_id is user-influenced text on the wire. Only gateway-style opaque IDs (32 hex or lowercase
+        UUID) may reach the stored traffic payload as request_id; tokens, emails, header text, case/length/newline
+        variants and non-strings are dropped without leaving the raw text anywhere in the payload."""
+        from ap_eye.ops.auto_ingest import ingest_once
+        good = ['c' * 32, '3f2b8c1e-5a7d-4e0f-9b6a-1c2d3e4f5a6b']
+        hostile = ['Bearer eyJhbGciOi.secretpayload.sig', 'alice@x.test', 'hmac:00000000000000cc', 'A' * 32, 'a' * 31,
+                   'a' * 33, 'd' * 32 + chr(10), 'e' * 31 + 'g', '../../etc/passwd', 'X' * 5000,
+                   '3F2B8C1E-5A7D-4E0F-9B6A-1C2D3E4F5A6B']
+        lines = []
+        for index, rid in enumerate(good + hostile):
+            lines.append(json.dumps({'time': f'2026-11-03T01:00:{index:02d}Z', 'method': 'GET', 'path': '/api/users/5',
+                                     'status': 200, 'request_id': rid,
+                                     'request': {'headers': {'authorization': 'hmac:00000000000000cc'}}}) + chr(10))
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'access.log'
+            path.write_text(''.join(lines), encoding='utf-8')
+            ingest_once(DSN, path, 'trusted-gateway', test_source='auto-test')
+            with connect(DSN) as conn:
+                payload = conn.execute("SELECT payload FROM ops_records WHERE kind='traffic' ORDER BY at DESC LIMIT 1").fetchone()['payload']
+        events = payload['events']
+        self.assertEqual(len(good) + len(hostile), len(events))
+        self.assertEqual(good, [event['request_id'] for event in events if 'request_id' in event])
+        text = str(payload)
+        for raw in ('secretpayload', 'alice@x.test', 'passwd', 'X' * 50, 'A' * 32, 'a' * 31, 'e' * 31, 'd' * 32,
+                    '3F2B8C1E'):
+            self.assertNotIn(raw, text)
+        # non-string IDs are malformed gateway lines: the whole line is rejected (counted failed), never coerced
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'odd.log'
+            path.write_text(''.join(json.dumps({'time': '2026-11-03T02:00:00Z', 'method': 'GET', 'path': '/api/users/5', 'status': 200,
+                                                 'request_id': odd}) + chr(10) for odd in (123, ['f' * 32], {'id': '1' * 32})),
+                            encoding='utf-8')
+            result = ingest_once(DSN, path, 'trusted-gateway-odd', test_source='auto-test')
+        self.assertEqual((0, 3), (result['parsed'], result['failed']))
 
     def test_sequential_flag_spans_reads_without_storing_numbers(self):
         """#234: users 3 then 4, 5 in the next read are an enumeration. Stored rows keep only the flag and

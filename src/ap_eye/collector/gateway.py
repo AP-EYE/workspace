@@ -11,6 +11,7 @@ SOURCE = "gateway"
 REQUIRED = ("time", "method", "path", "status")
 MAX_FAILURES = 100  # 줄 번호와 이유를 남기는 실패 수. failed는 끝까지 센다
 METHOD = re.compile(r"[A-Z]+")
+OPAQUE_REQUEST_ID = re.compile(r"[0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")  # 영속화 경계(ops.operations)에서만 통과: 게이트웨이가 발급한 불투명 ID(32 hex/소문자 UUID). session.py 등 읽기 전용 경로는 그대로 둔다
 # 요청 출처(#188). 게이트웨이(origin.js)가 원문 대신 남긴 종류. origin.js의 목록과 같아야 한다
 # (test_collector_gateway의 OriginKindListTests가 확인). 모르면 "unknown"이고 null은 쓰지 않는다.
 IP_KINDS = {"private", "public", "unknown"}
@@ -103,7 +104,9 @@ def _client(client) -> dict:
     def kind(value, known):
         return value if isinstance(value, str) and value in known else UNKNOWN
 
-    return {"client_ip": printed(client.get("ip")), "client_ip_kind": kind(client.get("ip_kind"), IP_KINDS),
+    from .ip_reputation import sanitize
+    return {"ip_reputation": sanitize(client.get("reputation")),
+            "client_ip": printed(client.get("ip")), "client_ip_kind": kind(client.get("ip_kind"), IP_KINDS),
             "user_agent": printed(client.get("ua")), "user_agent_kind": kind(client.get("ua_kind"), UA_KINDS)}
 
 

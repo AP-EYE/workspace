@@ -5,6 +5,7 @@ quality or accuracy claim. DB-backed integration (evaluate_import / replay / sta
 """
 import json
 import math
+import os
 import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -24,6 +25,23 @@ from ap_eye.model.routing import route_first_stage, sequential_first_stage
 from ap_eye.model.stage2 import ml_observation
 from ap_eye.ops import ml_models
 from ap_eye.ops.live_analysis import build_request_ml_result
+
+
+_ML_MODE_PATCH = None
+
+
+def setUpModule():
+    # These tests exercise the explicit per-request mode (window compatibility is the default; see test_ml_mode_policy).
+    # Restored in tearDownModule (not addModuleCleanup: pytest does not run module cleanups), so no other module sees it.
+    global _ML_MODE_PATCH
+    from unittest.mock import patch as _patch
+    _ML_MODE_PATCH = _patch.dict(os.environ, {'AP_EYE_ML_MODE': 'request'})
+    _ML_MODE_PATCH.start()
+
+
+def tearDownModule():
+    _ML_MODE_PATCH.stop()
+
 
 API = 'GET /notes/{id}'
 ACTOR = 'actor-1'

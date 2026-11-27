@@ -4,6 +4,7 @@ DB-backed integration is NOT exercised here; ``evaluate_import`` runs against a 
 """
 import json
 import math
+import os
 import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -21,6 +22,23 @@ from ap_eye.tests.sample_rules import fixed_rules
 from ap_eye.tests.test_first_stage_routing import ML_CLEAR, ML_HIT
 from ap_eye.tests.test_live_analysis_routing import CLEAR_RULE, Connection, clear_rule_engine, REAL_EVALUATE
 from ap_eye.tests.test_ml_request_unit import API, ACTOR, T0, project, raw
+
+
+_ML_MODE_PATCH = None
+
+
+def setUpModule():
+    # These tests exercise the explicit per-request mode (window compatibility is the default; see test_ml_mode_policy).
+    # Restored in tearDownModule (not addModuleCleanup: pytest does not run module cleanups), so no other module sees it.
+    global _ML_MODE_PATCH
+    from unittest.mock import patch as _patch
+    _ML_MODE_PATCH = _patch.dict(os.environ, {'AP_EYE_ML_MODE': 'request'})
+    _ML_MODE_PATCH.start()
+
+
+def tearDownModule():
+    _ML_MODE_PATCH.stop()
+
 
 GOOD = {'response_bytes': 20, 'response_object_count': 1, 'status_class': 2, 'duration_ms': 5.0, 'request_bytes': 10,
         'query_param_count': 0, 'record_sequential': 0, 'owner_is_other': 0}
