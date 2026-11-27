@@ -15,7 +15,7 @@ from ap_eye.analyzers.security_features import filter_event
 from ap_eye.analyzers.path_query_conflict import FIELD as CONFLICT_FIELD, event_flag, load_routes
 from ap_eye.inventory.traffic import normalize_path
 
-VERSION = "screening-features/5"  # /5: #233 response owners (sequential owner count, other-owner ratio)
+VERSION = "screening-features/5"  # /5 (unchanged by request evidence: same values, new source): #233 response owners (sequential owner count, other-owner ratio)
 # /4: #189 sequential object access (record_sequential flag)
 # /3: #188 request origin (IP·UA fingerprints and kinds)
 # /2: #174 names, 2xx-only response size, object sum, other errors
@@ -98,8 +98,13 @@ def response_object_count(event: dict) -> int | None:
     """Count objects in a fully logged JSON response body without copying the body (#174).
 
     A top-level array counts its items and a top-level object counts as one. Anything not
-    fully logged (non-JSON, over the gateway limit, absent) is unknown, not zero.
+    fully logged (non-JSON, over the gateway limit, absent) is unknown, not zero. A gateway evidence extension
+    (evidence.js) carries the count measured on the ORIGINAL body; it is never recomputed from anything sanitized.
     """
+    evidence = event.get("evidence")
+    if isinstance(evidence, dict) and evidence.get("schema") == "ap-eye.request-evidence/1":
+        count = evidence.get("response", {}).get("objects")
+        return count if type(count) is int and count >= 0 else None
     response = event.get("response")
     if not isinstance(response, dict) or response.get("logged") != "full":
         return None

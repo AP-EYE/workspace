@@ -203,6 +203,11 @@ def ml_observation(ml: object) -> dict | None:
         value['analyzer'] = ml['analyzer']
     if isinstance(ml.get('version'), str) and _SAFE_VERSION.fullmatch(ml['version']):
         value['analyzer_version'] = ml['version']
+    if ml.get('unit') == 'request':  # per-request screening: bounded counts only, never request keys or raw values
+        value['unit'] = 'request'
+        for name in ('request_count', 'scored_count', 'anomalous_count'):
+            if type(ml.get(name)) is int and ml[name] >= 0:
+                value[name] = ml[name]
     uploaded = detail.get('model_source') == 'uploaded'
     value['model_source'] = 'uploaded' if uploaded else 'placeholder'
     if uploaded and isinstance(detail.get('bundle_sha256'), str) and _SHA256.fullmatch(detail['bundle_sha256']):

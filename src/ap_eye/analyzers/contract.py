@@ -10,7 +10,14 @@ Vector input (``AnalyzerInput``), for explicit organization ML adapters
     baseline_windows  list[list[n]]  normal-period windows (one row per window)
     observed_window   list[n]        current window to judge
 
-Event input (``http-events-v1``), for the built-in rules analyzer
+    unit              "window" | "request" (optional; absent = window). A request-unit vector is ONE completed HTTP
+                      request: ``features`` is exactly ``ml_request_adapter.ESTIMATOR_FEATURES`` (the 8 persisted
+                      ``ap-eye.ml-request-features/2`` values with -1 -> 0, then the 8 ``*_was_missing`` indicators),
+                      ``baseline_windows`` is empty and ``observed_window`` has 16 finite values. Request vectors never
+                      carry actor/owner/record/token/path/timestamp values.
+
+Event input (``http-events-v1``), for the built-in rules analyzer. It is deliberately NOT widened: it accepts
+no bodies, owner identifiers or request-unit features (those travel only as the derived /2 projection).
     api_id, actor      str            API and stable pseudonymous user ID
     events             list[dict]     normalized request events (timestamp, api_id, actor, record_id, status)
     observed_start     str            window to judge (timezone-aware ISO)
@@ -126,10 +133,22 @@ def validate_input(data: dict) -> None:
     observed = data.get("observed_window")
     if not isinstance(features, list) or not features or not all(isinstance(name, str) for name in features):
         raise ValueError("features must be a non-empty list of names")
+    if len(set(features)) != len(features):
+        raise ValueError("features must not contain duplicates")
     if not isinstance(baseline, list) or not all(isinstance(row, list) and len(row) == len(features) for row in baseline):
         raise ValueError("every baseline window must have one value per feature")
     if not isinstance(observed, list) or len(observed) != len(features):
         raise ValueError("observed_window must have one value per feature")
+    for row in [*baseline, observed]:  # finite real numbers only: no bool, NaN/Inf, text or null
+        if not all(type(value) in (int, float) and math.isfinite(value) for value in row):
+            raise ValueError("vector values must be finite real numbers")
+    unit = data.get("unit", "window")
+    if unit not in ("window", "request"):
+        raise ValueError("unit must be window or request")
+    if unit == "request":
+        from .ml_request_adapter import ESTIMATOR_FEATURES
+        if features != list(ESTIMATOR_FEATURES) or baseline:
+            raise ValueError("a request-unit vector needs the /2 estimator features and no baseline windows")
 
 
 def make_result(name: str, version: str, api_id: str, status: str, *, score: float | None = None,

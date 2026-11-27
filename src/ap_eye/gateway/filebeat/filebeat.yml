@@ -37,6 +37,7 @@ processors:
         - {from: gw.upstream_status, to: ap_eye.upstream_status}
         - {from: gw.request, to: ap_eye.request}
         - {from: gw.response, to: ap_eye.response}
+        - {from: gw.evidence, to: ap_eye.evidence}  # evidence.js: 수치·지문·가명만 (session.to_record가 다시 검증)
       ignore_missing: true
   - drop_fields:
       fields: [gw]  # 옮기고 남은 빈 gw

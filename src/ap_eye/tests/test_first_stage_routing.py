@@ -31,15 +31,18 @@ class RoutingTests(unittest.TestCase):
         self.assertEqual((route['state'], route['reason'], route['rule_state'], route['ml_state']),
                          ('suspect', 'ml_hit', 'clear', 'hit'))
 
-    def test_rule_clear_and_ml_clear_is_no_signal_with_or_without_a_verified_window(self):
+    def test_rule_clear_and_ml_clear_is_no_signal_regardless_of_verification(self):
         for rule in (RULE_CLEAR, RULE_CLEAR_ALERT_ONLY):
-            for kwargs in ({}, {'window_verified': True}, {'window_verified': False}):
+            route = state(rule, ML_CLEAR, window_verified=True)
+            self.assertEqual((route['state'], route['reason']), ('no_signal', 'both_clear'))
+            for kwargs in ({}, {'window_verified': False}, {'window_verified': 1}):
                 route = state(rule, ML_CLEAR, **kwargs)
                 self.assertEqual((route['state'], route['reason']), ('no_signal', 'both_clear'), kwargs)
 
     def test_missing_complete_window_watermark_is_preserved_never_faked(self):
         route = state(RULE_CLEAR, ML_CLEAR)
-        self.assertEqual((route['state'], route['reason'], route['window_verified']), ('no_signal', 'both_clear', False))
+        self.assertEqual((route['state'], route['reason'], route['window_verified']),
+                         ('no_signal', 'both_clear', False))
         self.assertIs(state(RULE_CLEAR, ML_CLEAR, window_verified=True)['window_verified'], True)
         self.assertIs(state(RULE_CLEAR, ML_CLEAR, window_verified=1)['window_verified'], False)  # only literal True
         self.assertIs(state(RULE_HIT, None)['window_verified'], False)
@@ -111,6 +114,31 @@ class SequentialProducerTests(unittest.TestCase):
             self.assertEqual(calls, 1)
             self.assertEqual(ml, ml_in)
             self.assertEqual((route['state'], route['reason']), expected)
+
+
+class RequestUnitV2PolicyTests(unittest.TestCase):
+    """Mixed /2 request-unit aggregate through the routing table: any anomaly -> HIT, else any unscorable -> HELD,
+    else CLEAR (unknown ownership alone never changes a valid clear and is never promoted to "verified")."""
+
+    BASE = {'analyzer': 'pyod-request-screening', 'unit': 'request', 'request_count': 3,
+            'detail': {'feature_schema': 'ap-eye.ml-request-features/2'}}
+
+    def route(self, **fields):
+        return route_first_stage(RULE_CLEAR, {**self.BASE, **fields})
+
+    def test_any_anomaly_is_a_hit_even_beside_unscorable_requests(self):
+        route = self.route(status='ok', anomalous=True, score=0.9, threshold=0.5, scored_count=2, unscorable_count=1)
+        self.assertEqual((route['state'], route['reason']), ('suspect', 'ml_hit'))
+
+    def test_unscorable_without_an_anomaly_is_held_never_clear(self):
+        route = self.route(status='insufficient_data', reason='unscorable_requests', scored_count=2, unscorable_count=1,
+                           held_reasons={'missing_feature': 1})
+        self.assertEqual((route['state'], route['reason']), ('insufficient', 'ml_unusable'))
+
+    def test_all_scored_clear_is_no_signal_even_when_every_owner_is_unknown(self):
+        route = self.route(status='ok', anomalous=False, score=0.1, threshold=0.5, scored_count=3, unscorable_count=0,
+                           coverage={'owner_unknown': 3, 'owner_known': 0, 'owner_other': 0})
+        self.assertEqual((route['state'], route['reason']), ('no_signal', 'both_clear'))  # "no signal", not "owner verified"
 
 
 if __name__ == '__main__':

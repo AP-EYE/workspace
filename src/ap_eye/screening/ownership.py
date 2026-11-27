@@ -29,6 +29,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
+from ap_eye.collector.gateway import EVIDENCE_SCHEMA
 from ap_eye.screening.features import MISSING, stamp
 
 OWNER_STATUSES = ("ok", "not_configured", "no_success", "no_body", "no_owner", "public")
@@ -112,12 +113,27 @@ def _body(event: dict) -> object:
     return response.get("content")
 
 
+def _evidence(event: dict) -> dict | None:
+    """The gateway's versioned safe-evidence extension (collector.gateway._evidence output), if the event has one."""
+    value = event.get("evidence")
+    return value if isinstance(value, dict) and value.get("schema") == EVIDENCE_SCHEMA else None
+
+
 def response_owners(event: dict, rule: OwnerRule | None) -> tuple[list[str], str]:
-    """Raw owner IDs of a collector event's 2xx JSON response, and a status from OWNER_STATUSES."""
+    """Raw owner IDs of a collector event's 2xx JSON response, and a status from OWNER_STATUSES.
+
+    With gateway evidence the body is already gone: the owners are the gateway's pseudonyms (same domain as the
+    login user pseudonym, so they compare equal when and only when the raw IDs did). This process's own
+    ownership configuration still decides whether the route counts at all.
+    """
     if rule is None:
         return [], "not_configured"
     if not 200 <= event["status"] <= 299:
         return [], "no_success"
+    evidence = _evidence(event)
+    if evidence is not None:
+        owners = evidence["owners"]
+        return list(owners["ids"]), owners["status"]
     body = _body(event)
     if not isinstance(body, (dict, list)):
         return [], "no_body"
@@ -151,6 +167,10 @@ def login_identity(event: dict, rule: LoginRule | None) -> tuple[str, str] | Non
     """(token fingerprint, raw user ID) from a successful login response, or None."""
     if rule is None or not 200 <= event["status"] <= 299:
         return None
+    evidence = _evidence(event)
+    if evidence is not None:  # gateway already linked token and user (pseudonyms, same domain as response owners)
+        login = evidence["login"]
+        return (login["token"], login["user"]) if login else None
     body = _body(event)
     if not isinstance(body, dict):
         return None

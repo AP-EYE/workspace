@@ -88,6 +88,8 @@ def to_record(source: dict) -> dict:
         "upstream_status": gw.get("upstream_status"),
         "request": _unwrap(gw.get("request")),
         "response": _unwrap(gw.get("response")),
+        # versioned safe-evidence extension (evidence.js); to_event re-validates it, never trusts the shape
+        "evidence": gw.get("evidence"),
     }
 
 
@@ -105,12 +107,17 @@ def _issued(node) -> bool:
     return isinstance(node, list) and any(_issued(value) for value in node)
 
 
+def _issued_evidence(source: dict) -> bool:
+    """The derived-evidence gateway keeps no response body: the issued login token is evidence.login.token."""
+    return isinstance(_get(source, "ap_eye.evidence.login.token"), str)
+
+
 def _someone_else(source: dict) -> bool:
     """정찰에 붙이면 안 되는 요청: 다른 세션 쿠키를 달았거나, 응답으로 토큰·세션 쿠키를 받은(=다른 사람의 로그인) 요청."""
     response = _get(source, "ap_eye.response") or {}
     return bool(_session_cookies(_get(source, "ap_eye.request.headers") or {})
                 or _session_cookies({"cookie": _get(response, "headers.set-cookie")})
-                or _issued(_get(response, "body.content")))
+                or _issued(_get(response, "body.content")) or _issued_evidence(source))
 
 
 def _range(start: datetime.datetime, end: datetime.datetime) -> dict:
@@ -214,7 +221,8 @@ def group_session(search: Search, request_id: str, limit: int = LIMIT) -> list[d
         add(session, basis)
         # 로그인: 세션 첫 요청 전 IDLE 안에서 응답 본문(키 이름과 상관없이 flattened 전체)이나
         # Set-Cookie로 그 지문을 처음 준 요청
-        issued = (([{"term": {"ap_eye.response.body.content": token}}] if token else [])
+        issued = (([{"term": {"ap_eye.response.body.content": token}},
+                    {"term": {"ap_eye.evidence.login.token": token}}] if token else [])
                   + [{"term": {f"ap_eye.response.headers.set-cookie.{name}": value}} for name, value in cookies.items()])
         # 세션 첫 요청보다 앞선 응답만. 같은 초는 파일 순서로 가른다. 뒤에 같은 쿠키를 다시 준 응답은 로그인이 아니다 (#225 리뷰)
         first = session[0]

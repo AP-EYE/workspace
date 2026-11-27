@@ -317,7 +317,7 @@ class TamperedBundleTest(BundleSecurityBase):
             "missing key": lambda r: r.pop("api_id"),
             "missing model": lambda r: r.pop("model"),
             "schema bool": lambda r: r.update(schema_version=True),
-            "schema version 2": lambda r: r.update(schema_version=2),
+            "schema version 3": lambda r: r.update(schema_version=3),
             "schema string": lambda r: r.update(schema_version="1"),
             "schema float": lambda r: r.update(schema_version=1.0),
             "api_id int": lambda r: r.update(api_id=5),
@@ -612,7 +612,7 @@ class ExtendedDetectorsTest(BundleSecurityBase):
                 "threshold shifted": lambda r: r.update(threshold=r["threshold"] + 1.0),
                 "threshold nan": lambda r: r.update(threshold=float("nan")),
                 "features count vs model": lambda r: r.update(features=r["features"] + ["extra"]),
-                "schema version 2": lambda r: r.update(schema_version=2),
+                "schema version 3": lambda r: r.update(schema_version=3),
                 "detector label mismatch": lambda r: r.update(detector_name="hbos" if name != "hbos" else "ocsvm"),
                 "detector unknown": lambda r: r.update(detector_name="knn"),
                 "model threshold mismatch": lambda r: setattr(r["model"], "threshold_", r["threshold"] + 0.5),
@@ -943,6 +943,47 @@ class KnnExclusionTest(unittest.TestCase):
         self.assertGreater(types(60, 3), {"pyod.models.lof.LOF"})  # adds EuclideanDistance64 + KDTree
         self.assertNotIn("lof", DETECTOR_NAMES)
         self.assertNotIn("lof", TRUSTED_TYPES_BY_DETECTOR)
+
+
+class RequestFeatureSchemaBundleTests(unittest.TestCase):
+    """Bundle format ``schema_version=2`` and feature schema ``ap-eye.ml-request-features/2`` are different concepts."""
+
+    def request_training(self):
+        from ap_eye.tests.test_ml_request_unit import API, synthetic_training
+        return API, synthetic_training()
+
+    def test_format_version_and_feature_schema_are_independent_and_dimension_is_the_real_one(self):
+        from ap_eye.analyzers.ml_request_adapter import ESTIMATOR_FEATURES, REQUEST_FEATURE_SCHEMA
+        from ap_eye.analyzers.train_ml_screening import train_request_bundle
+        api, training = self.request_training()
+        with TemporaryDirectory() as tmp:
+            window = train_bundle(detector_name="iforest", features=["a", "b"], api_id=api, params={"random_state": 0},
+                                  baseline_windows=[[i, i % 3] for i in range(20)], output_path=Path(tmp) / "w.skops")
+            request, _ = train_request_bundle(detector_name="iforest", api_id=api, requests=training,
+                                              params={"random_state": 0}, output_path=Path(tmp) / "r.skops")
+            self.assertEqual((2, 2), (window.schema_version, request.schema_version))      # one bundle format...
+            self.assertNotEqual(window.feature_schema, request.feature_schema)               # ...two feature contracts
+            loaded = load_bundle(Path(tmp) / "r.skops")
+            self.assertEqual((REQUEST_FEATURE_SCHEMA, list(ESTIMATOR_FEATURES), 16),
+                             (loaded.feature_schema, loaded.features, loaded.model.n_features_in_))
+
+    def test_a_forged_v2_claim_is_rejected_whatever_the_model_really_was_trained_on(self):
+        from ap_eye.analyzers.ml_request_adapter import ESTIMATOR_FEATURES, REQUEST_FEATURE_SCHEMA
+        from ap_eye.analyzers.train_ml_screening import train_request_bundle
+        api, training = self.request_training()
+        with TemporaryDirectory() as tmp:
+            ablation, _ = train_request_bundle(detector_name="iforest", api_id=api, requests=training,
+                                               params={"random_state": 0}, output_path=Path(tmp) / "a.skops",
+                                               ablation_exclude=("owner_is_other",))
+            forged = ablation.to_dict()  # a 14-column model relabelled as the 16-column production contract
+            forged.update(features=list(ESTIMATOR_FEATURES), feature_schema=REQUEST_FEATURE_SCHEMA)
+            with self.assertRaisesRegex(BundleError, "feature"):
+                load_bundle_bytes(skops_io.dumps(forged), detector_name="iforest")
+            for key, value in (("feature_schema", ""), ("unit", ""), ("feature_schema", 7)):
+                broken = ablation.to_dict()
+                broken[key] = value
+                with self.assertRaises(BundleError):
+                    load_bundle_bytes(skops_io.dumps(broken), detector_name="iforest")
 
 
 if __name__ == "__main__":
