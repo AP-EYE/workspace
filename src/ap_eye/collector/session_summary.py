@@ -49,6 +49,8 @@ SAFE_FLAG_VALUES = frozenset({
     "admin", "user", "member", "guest", "viewer", "analyst", "owner", "moderator", "staff",
     "true", "false",
 })
+# #271: 쿼리에서 사용자를 가리켜 대상 객체를 고르는 키(예: DVAPI getNote?username=)
+USER_REF_QUERY_KEYS = frozenset({"username", "user", "owner", "email"})
 # 소유자·작성자 번호는 객체 ID와 뜻이 달라 from 객체 연결에서 제외한다
 OWNER_LINK_EXCLUDED = ("owner", "creator", "author")
 GENERIC_SEGMENTS = frozenset({
@@ -210,9 +212,10 @@ def _extract_object_template_and_kind(path: str, query: str) -> tuple[str | None
                     break
     elif query:
         for key, value in parse_qsl(query.lstrip("?"), keep_blank_values=False):
-            if _is_id_key(key) and value and not value.startswith("hmac:") and value != "***":
+            user_ref = key.lower() in USER_REF_QUERY_KEYS
+            if (_is_id_key(key) or user_ref) and value and not value.startswith("hmac:") and value != "***":
                 obj_id = value
-                target_kind = _id_key_kind(key) or endpoint_kind
+                target_kind = "user" if user_ref else _id_key_kind(key) or endpoint_kind
                 break
 
     return obj_id, template, target_kind, endpoint_kind
@@ -564,6 +567,8 @@ def summarize_session(events: list[dict], *, max_bytes: int = MAX_BYTES) -> dict
             item["actor"] = actor_alias
         if client_alias:
             item["client"] = client_alias
+        # #271: 인증 헤더·세션 쿠키가 있었는지만 남긴다(값은 남기지 않음). gateway._actor가 None이면 비로그인.
+        item["auth"] = "present" if isinstance(actor_raw, str) and actor_raw else "none"
         item["method"] = method
         # 경로는 원시 객체 ID가 남지 않도록 정규화 템플릿을 쓰고, 쿼리 원문은 요약에 넣지 않는다
         item["path"] = safe_template

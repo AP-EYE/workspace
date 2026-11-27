@@ -29,7 +29,7 @@ from ap_eye.tests.test_stage2_connector import Backend, CONFIG, FIRST
 
 def _session_hold_response() -> str:
     body = {
-        "schema_version": "ap-eye.stage2-analysis/4",
+        "schema_version": "ap-eye.stage2-analysis/5",
         "basis": {
             "identity": {"state": "confirmed", "refs": ["ev:session:identity"]},
             "object": {"state": "confirmed", "refs": ["ev:session:object"]},
@@ -141,7 +141,7 @@ class Stage2SessionTests(unittest.TestCase):
 
         # identity·access를 unknown으로 둔 보류 응답만 통과한다
         ok_body = {
-            "schema_version": "ap-eye.stage2-analysis/4",
+            "schema_version": "ap-eye.stage2-analysis/5",
             "basis": {
                 "identity": {"state": "unknown", "refs": []},
                 "object": {"state": "confirmed", "refs": ["ev:session:object"]},
