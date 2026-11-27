@@ -103,6 +103,36 @@ class CandidateBoundaryTests(unittest.TestCase):
             boundary.read('notes', 9, 'reader')
         self.assertEqual(len(self.calls), 3)
 
+    def test_deadline_holds_even_if_rate_wait_wakes_early(self):
+        # Coarse OS timers (Windows ~15.6ms) can end the rate-limit wait while the
+        # clock still shows budget left; the request after it must still be refused.
+        class EarlyWake(threading.Event):
+            def wait(self, timeout=None):
+                return self.is_set()
+        data = {**copy.deepcopy(self.data), 'request_interval_ms': 5000}
+        boundary = ScanBoundary(parse_config(data), approved=True, environ=SECRETS)
+        boundary.read('notes', 9, 'writer')
+        boundary._cancelled = EarlyWake()
+        boundary._deadline = time.monotonic() + 1  # next slot (5s) is past the deadline
+        with self.assertRaises(ScopeDenied) as denied:
+            boundary.read('notes', 9, 'reader')
+        self.assertEqual(denied.exception.reason, 'time_budget_exceeded')
+        self.assertEqual(len(self.calls), 1)
+
+    def test_request_interval_holds_even_if_rate_wait_wakes_early(self):
+        class HalfWake(threading.Event):  # wakes after half the requested time
+            def wait(self, timeout=None):
+                time.sleep(timeout / 2)
+                return self.is_set()
+        data = {**copy.deepcopy(self.data), 'request_interval_ms': 200}
+        boundary = ScanBoundary(parse_config(data), approved=True, environ=SECRETS)
+        boundary.read('notes', 9, 'writer')
+        slot = boundary._next_request
+        boundary._cancelled = HalfWake()
+        boundary.read('notes', 9, 'reader')
+        self.assertGreaterEqual(time.monotonic(), slot)
+        self.assertEqual(len(self.calls), 2)
+
     def test_receiver_sees_only_approved_requests(self):
         boundary = ScanBoundary(parse_config(self.data), approved=True, environ=SECRETS)
         for args, kwargs in [(('notes', 9, 'reader'), {'method': 'POST'}),

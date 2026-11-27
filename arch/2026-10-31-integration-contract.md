@@ -10,7 +10,7 @@
 |---|---|---|---|
 | 게이트웨이 → 수집기 | JSONL의 `time, method, path, status`, 선택 `host, request_id, request.headers, client` | `source, request_id, time, host, method, path, query, status, actor, duration_ms, client_ip, client_ip_kind, user_agent, user_agent_kind, request, response`; 별도 `received, parsed, failed, failures` 집계 | 심재훈, 현재 `collector/gateway.py`. `client_*`·`user_agent*`는 #188 |
 | 수집기 → 인벤토리 | 수집 이벤트와 OpenAPI 경로 템플릿 | `api_id, host, method, path, sources, first_seen, last_seen, status`; `spec_only/traffic_only/both` 대조와 변경 이력 | 심재훈, 현재 `inventory/` |
-| 수집기 → 분석 입력 | 시각·메서드·경로·가명 요청자·HTTP 상태, 명세 템플릿 | 이벤트는 `timestamp, api_id, actor, record_id, status`만 전달. API·요청자별 `normal_starts, observed_start`와 규칙 스냅샷을 별도로 전달 | 임성빈 #97, 운영 화면의 수동 변환만 현재 `develop`(#102)에 있음 |
+| 수집기 → 분석 입력 | 시각·메서드·경로·가명 요청자·HTTP 상태, 명세 템플릿 | 규칙 분석기에는 이벤트의 `timestamp, api_id, actor, record_id, status`만 전달(`build_event_input`이 나머지를 뺀다). 운영 저장 이벤트에는 공통 피처용 `ip, ip_kind, ua, ua_kind`(다시 해시한 지문과 종류, #234)도 있다. API·요청자별 `normal_starts, observed_start`와 규칙 스냅샷을 별도로 전달 | 임성빈 #97, 운영 화면의 수동 변환만 현재 `develop`(#102)에 있음 |
 | 구간 → 규칙 분석기 | `input_kind=http-events-v1`, `api_id, actor, events, normal_starts, observed_start` | `run_replay()`의 `status, alert, reason, signals, observed, normal_request_counts`와 API·요청자·시작 시각·구간 길이 | 임성빈, 분석 함수 현재 구현, 자동 호출·저장은 #97 |
 | 규칙 분석 → 저장·화면 | 위 결과와 입력·규칙·정상 기준의 식별 정보 | 3.의 평가 레코드. `alert=true` 의심 구간뿐 아니라 평가 불가도 저장 | 임성빈 #97 → 심재훈 #99, 제안 |
 | 의심 구간 → LLM | 평가 ID, 규칙별 관측값·기준값, 의심 사유 | 4.의 설명 레코드. BOLA 판정은 포함하지 않음 | 곽민경 #95 → 심재훈 #99, 제안 |

@@ -121,8 +121,13 @@ class MockAnalyzerTests(unittest.TestCase):
             self.assertTrue(anomaly["anomalous"])
             self.assertEqual(results[0]["detail"]["method"], "synthetic fixed-number demo rule")
 
-    def test_shipped_default_does_not_alert_on_demo_input(self) -> None:
-        result = run_analyzer(DEFAULT_ANALYZER, EVENTS)
+    def test_no_rule_default_does_not_alert_on_demo_input(self) -> None:
+        # Explicit no-rule fixture: demo traffic must not alert without any enabled alert rule.
+        from ap_eye.analyzers.rule_config import validate_rules
+        no_rules = lambda: validate_rules({"version": 1, "window_seconds": 300,
+                                           "event_variables": {}, "derived_metrics": {}, "rules": {}})
+        with mock.patch("ap_eye.analyzers.behavior_rules.load_rules", no_rules):
+            result = run_analyzer(DEFAULT_ANALYZER, EVENTS)
         self.assertEqual(result["status"], "unavailable")
         self.assertIsNone(result["anomalous"])
 

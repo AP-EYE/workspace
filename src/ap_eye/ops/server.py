@@ -107,7 +107,8 @@ def create_app(dsn: str, *, test_source: str | None = None, stage2_backend=None)
             from .auto_ingest import run_worker
             worker = threading.Thread(target=run_worker,
                                       args=(dsn, gateway_log, source_id, stopped),
-                                      kwargs={'test_source': test_source}, name='ap-eye-gateway-ingest', daemon=True)
+                                      kwargs={'test_source': test_source, 'ownership': _app.state.ownership},
+                                      name='ap-eye-gateway-ingest', daemon=True)
             worker.start()
         try:
             yield

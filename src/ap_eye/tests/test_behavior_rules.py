@@ -5,7 +5,7 @@
 
 import unittest
 
-from ap_eye.analyzers.behavior_rules import aggregate_window, evaluate, run_replay
+from ap_eye.analyzers.behavior_rules import aggregate_window, evaluate, evaluate_events, run_replay
 from ap_eye.analyzers.rule_config import load_rules, validate_rules
 
 API = "GET /api/records/{recordId}"
@@ -113,12 +113,22 @@ class RuleTests(unittest.TestCase):
         self.assertEqual(result['meaning'], 'traffic anomaly, not an authorization verdict')
         self.assertNotIn('limits', result['signals']['spike'])
 
-    def test_observation_only_default_is_disabled(self):
-        config = load_rules()
+    def test_observation_only_no_rule_config_is_disabled(self):
+        # Explicit no-rule fixture; independent of whatever rules the package ships.
+        config = make_config({})
         window = self.observed([event(1, 1), event(2, 2)], config)
         result = evaluate(window, config)
         self.assertEqual((result['status'], result['alert']), ('disabled', None))
         self.assertEqual(result['signals'], {})
+
+    def test_shipped_default_is_clear_on_a_small_window(self):
+        # Retain the prior PR's quiet-window coverage for the conservative default.
+        config = load_rules()
+        window = self.observed([event(1, 1), event(2, 2)], config)
+        result = evaluate(window, config)
+        self.assertEqual((result['status'], result['alert']), ('ok', False))
+        self.assertEqual(set(result['signals']), {'denied_multi_object_403'})
+        self.assertFalse(result['signals']['denied_multi_object_403']['matched'])
 
     def test_fixed_condition_evaluates_without_any_normal_windows(self):
         # Core #141 guarantee: a fixed-value rule is decided from the observed window alone.
@@ -254,7 +264,8 @@ class ReplayTests(unittest.TestCase):
             evaluate_import(conn, 'batch', batch, 'tester', config, None)
         self.assertNotEqual(first['input_digest'], conn.rows[-1]['input_digest'])
         self.assertEqual((conn.rows[-1]['result']['status'], conn.rows[-1]['result']['alert']),
-                         ('insufficient_data', None))
+                         ('ok', False))
+        self.assertIs(conn.rows[-1]['window_verified'], False)
 
     def test_time_window_scope_only_checks_the_trailing_seconds_at_bucket_end(self):
         # Known, documented limitation (see analyzers/README.md "규칙별 평가 범위"):
@@ -318,11 +329,53 @@ class ReplayTests(unittest.TestCase):
         self.assertEqual(result['observed']['requests'], 6)
         self.assertIn('recent_requests', result['observed_variables'])
 
-    def test_replay_with_default_config_is_observation_only(self):
+    def test_replay_with_no_rule_config_is_observation_only(self):
         result = run_replay([event(1, 1), event(2, 2)], api_id=API, actor='alice',
-                            observed_start=START, config=load_rules())
+                            observed_start=START, config=make_config({}))
         self.assertEqual((result['status'], result['alert']), ('disabled', None))
 
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class IncompleteUnscopedWindowTests(unittest.TestCase):
+    """A bucket starting before the stored retention boundary may lack its oldest events for any fixed metric."""
+    BOUNDARY = '2026-10-01T00:01:00+00:00'
+
+    def run_rule(self, condition, events, *, boundary=BOUNDARY, start=START):
+        config = make_config({'r': {'enabled': True, 'alert': True, 'all': [condition]}})
+        _, result, _ = evaluate_events(events, api_id=API, actor='alice', start=start, seconds=300,
+                                       config=config, min_valid_start=boundary)
+        return result
+
+    def test_builtin_count_rule_before_boundary_is_held_not_clear(self):
+        result = self.run_rule({'metric': 'requests', 'op': 'gte', 'value': 5}, [event(120, 1)])
+        self.assertEqual((result['status'], result['alert'], result['signals']['r']['matched']),
+                         ('insufficient_data', None, None))
+
+    def test_builtin_ratio_rules_before_boundary_are_held_even_when_they_look_hit_or_clear(self):
+        for status, op, value in ((404, 'gte', 0.5), (200, 'lt', 0.5)):
+            with self.subTest(status=status):
+                result = self.run_rule({'metric': 'error_ratio', 'op': op, 'value': value}, [event(120, 1, status=status)])
+                self.assertEqual((result['status'], result['alert']), ('insufficient_data', None))
+
+    def test_apparent_hit_in_incomplete_window_is_held_for_consistency(self):
+        result = self.run_rule({'metric': 'requests', 'op': 'gte', 'value': 1}, [event(120, 1)])
+        self.assertEqual((result['status'], result['alert']), ('insufficient_data', None))
+
+    def test_window_at_or_after_boundary_is_evaluated_normally(self):
+        for boundary in (START, '2026-09-30T23:59:00+00:00', None):
+            with self.subTest(boundary=boundary):
+                result = self.run_rule({'metric': 'requests', 'op': 'gte', 'value': 5}, [event(120, 1)], boundary=boundary)
+                self.assertEqual((result['status'], result['alert']), ('ok', False))
+        result = self.run_rule({'metric': 'requests', 'op': 'gte', 'value': 1}, [event(420, 1)],
+                               start='2026-10-01T00:05:00+00:00')
+        self.assertEqual((result['status'], result['alert']), ('ok', True))
+
+    def test_scoped_rules_keep_their_own_completeness(self):
+        config = make_config({'last': {'enabled': True, 'alert': True, 'scope': {'type': 'last_requests', 'count': 1},
+                                       'all': [{'metric': 'requests', 'op': 'gte', 'value': 1}]}})
+        _, result, _ = evaluate_events([event(120, 1)], api_id=API, actor='alice', start=START, seconds=300,
+                                       config=config, min_valid_start=self.BOUNDARY)
+        self.assertEqual((result['status'], result['alert']), ('ok', True))

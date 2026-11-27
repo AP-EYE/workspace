@@ -60,11 +60,19 @@ def build_input(traffic: dict) -> dict:
     }
 
 
+# The event keys http-events-v1 accepts. Stored operations events also carry the request origin
+# (ip, ua and their kinds, #234) for the common screening features; the adapter drops those.
+# path_query_conflict (1/0/-1, absent when the route is not opted in) is a derived flag only; the
+# raw query and path never enter an event (see path_query_conflict.py).
+EVENT_KEYS = ("timestamp", "api_id", "actor", "record_id", "status", "path_query_conflict")
+
+
 def build_event_input(events: list[dict], *, api_id: str, actor: str,
                       observed_start: str) -> dict:
-    """Adapt normalized collector events to the default rule analyzer input."""
+    """Adapt normalized collector events to the default rule analyzer input (contract keys only)."""
     return {"input_kind": "http-events-v1", "api_id": api_id, "actor": actor,
-            "events": list(events), "observed_start": observed_start}
+            "events": [{key: event[key] for key in EVENT_KEYS if key in event} for event in events],
+            "observed_start": observed_start}
 
 
 def _check_time(value: Any) -> None:
@@ -86,7 +94,7 @@ def _validate_event_input(data: dict) -> None:
     if not isinstance(events, list):
         raise ValueError("events must be a list")
     for event in events:
-        if isinstance(event, dict) and set(event) - {"timestamp", "api_id", "actor", "record_id", "status"}:
+        if isinstance(event, dict) and set(event) - set(EVENT_KEYS):
             raise ValueError("event contains unsupported fields")
         if not isinstance(event, dict) or not all(isinstance(event.get(k), str) and event[k]
                                                    for k in ("api_id", "actor")):
@@ -98,6 +106,9 @@ def _validate_event_input(data: dict) -> None:
         record_id = event.get("record_id")
         if record_id is not None and type(record_id) not in (int, str):
             raise ValueError("record_id must be a string, integer or null")
+        conflict = event.get("path_query_conflict")
+        if conflict is not None and (type(conflict) is not int or conflict not in (-1, 0, 1)):
+            raise ValueError("path_query_conflict must be 1, 0, -1 or absent")
 
 
 def validate_input(data: dict) -> None:

@@ -151,6 +151,9 @@ td { border-bottom: 1px solid #f0f2f5; padding: 7px 8px; white-space: nowrap; }
 .ml-metrics > div { gap: 4px 6px; }
 .ml-badge { display: inline-block; padding: 2px 8px; border: 1px solid currentColor; border-radius: 10px; font-weight: 700; font-size: 12px; }
 .ml-badge.red { color: #a31d1d; } .ml-badge.teal { color: #0b6b5d; } .ml-badge.gray { color: #4d5666; }
+.routing-signal { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; min-width: 0; margin: 8px 0 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; font-size: 13px; }
+.routing-badge { display: inline-block; padding: 2px 8px; border: 1px solid currentColor; border-radius: 10px; font-weight: 700; font-size: 12px; }
+.routing-badge.red { color: #a31d1d; } .routing-badge.teal { color: #0b6b5d; } .routing-badge.gray { color: #4d5666; }
 .ml-analyzer, .ml-note { color: var(--sub); overflow-wrap: anywhere; }
 .ml-evidence { min-width: 0; margin-top: 14px; padding-top: 10px; border-top: 1px dashed var(--line); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .ml-evidence dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 16px; margin: 8px 0; font-size: 13px; }

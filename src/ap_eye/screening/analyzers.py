@@ -63,6 +63,9 @@ class Stage:
             # Fixed message: arbitrary upstream text may contain prompt or model paths.
             raw = make_result(self.name, VERSION, frame.get("api_id", ""), "error",
                               error=type(error).__name__ + ": screening analysis failed")
+        return self._finish(frame, raw, started)
+
+    def _finish(self, frame: dict, raw: dict, started: float) -> dict:
         decision = "insufficient" if raw["status"] != "ok" else (
             "insufficient" if raw["detail"].get("decision") == "insufficient" else
             "suspect" if raw["anomalous"] else "normal")
@@ -205,6 +208,40 @@ class GuardedSemIf(Stage):
         super().__init__(reference)
         self.model_stage = SemIf(reference, scorer=scorer)
         self.guard_stage = Rules(reference)
+
+    def predict(self, frame: dict) -> dict:
+        result = super().predict(frame)
+        if result["status"] != "unavailable":
+            return result
+        # Some observation features cannot be computed (e.g. one request with an unknown UA kind makes
+        # ua_automation_ratio -1). SemIf needs them all, but the numerical guard still checks the ones
+        # that are computable, so a burst is not hidden behind one missing value (PR #236 review).
+        # Without a numerical alert the result stays "unavailable": missing evidence is not "normal".
+        started = perf_counter()
+        try:
+            self.reference.check_frame(frame)
+            keep = [i for i, value in enumerate(frame["observed_window"]) if value != MISSING]
+            if not keep or len(keep) == len(frame["observed_window"]):
+                return result
+            partial = {**frame, "features": [frame["features"][i] for i in keep],
+                       "observed_window": [frame["observed_window"][i] for i in keep],
+                       "baseline_windows": [[row[i] for i in keep] for row in frame["baseline_windows"]]}
+            if not all(finite(value) and value >= 0 for value in partial["observed_window"]):
+                return result
+            numerical = self.guard_stage.evaluate(partial)
+        except Exception:  # the full check above already reported why; keep that result
+            return result
+        if not numerical["anomalous"]:
+            return result
+        missing = [name for name, value in zip(frame["features"], frame["observed_window"]) if value == MISSING]
+        raw = make_result(self.name, VERSION, frame["api_id"], "ok", score=numerical["score"] / numerical["threshold"],
+                          threshold=1.0, anomalous=True,
+                          detail={"method": "explicit numerical guard on the computable features; SemIf not run",
+                                  "score_meaning": "numerical score/1; not probability",
+                                  "model_result": {"status": result["status"], "error": result.get("error")},
+                                  "numeric_guard_result": numerical, "numeric_guard_triggered": True,
+                                  "model_failed": True, "missing_features": missing, "decision": "suspect"})
+        return self._finish(partial, raw, started)
 
     def evaluate(self, frame: dict) -> dict:
         numerical = self.guard_stage.predict(frame)
