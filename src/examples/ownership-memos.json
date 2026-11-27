@@ -1,0 +1,9 @@
+{
+  "owners": {
+    "GET /api/memo": {"items": "/data", "owner": "/creatorId", "visibility": "/visibility", "public": ["PUBLIC"]},
+    "GET /api/memo/{id}": {"owner": "/data/creatorId", "visibility": "/data/visibility", "public": ["PUBLIC"]}
+  },
+  "logins": {
+    "POST /api/auth/signin": {"cookie": "memos_session", "user": "/data/id"}
+  }
+}
