@@ -131,6 +131,45 @@ class RankingTests(unittest.TestCase):
         self.assertEqual(first["signals"]["login_match"], -1)
 
 
+class DraftTests(unittest.TestCase):
+    """#235: --draft writes only confident APIs as a configuration for a person to check, never overwriting."""
+
+    def test_confident_apis_go_into_the_draft_and_the_rest_are_listed(self):
+        records = vulnshop() + memos()
+        with tempfile.TemporaryDirectory() as folder:
+            log, out = os.path.join(folder, "access.log"), os.path.join(folder, "draft.json")
+            with open(log, "w", encoding="utf-8") as handle:
+                handle.write("".join(json.dumps(r) + "\n" for r in records))
+            config = os.path.join(folder, "logins.json")
+            with open(config, "w", encoding="utf-8") as handle:
+                json.dump(LOGINS, handle)
+            err = io.StringIO()
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+                self.assertEqual(main([log, "--config", config, "--draft", out]), 0)
+            with open(out, encoding="utf-8") as handle:
+                written = json.load(handle)
+            self.assertEqual(written["logins"], LOGINS["logins"])  # a complete configuration
+            for api_id, rule in written["owners"].items():
+                self.assertIn(api_id, ("GET /api/users/{id}", "GET /api/memo"))
+            self.assertEqual(written["owners"].get("GET /api/memo"), {"owner": "/creatorId", "items": "/data"})
+            self.assertIn("check before use", err.getvalue())
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(main([log, "--draft", out]), 2)  # an existing file is never overwritten
+            with open(out, encoding="utf-8") as handle:
+                self.assertEqual(json.load(handle), written)
+
+    def test_low_confidence_and_ties_are_left_for_review(self):
+        from ap_eye.screening.owner_suggest import draft
+        results = [{"api_id": "GET /a", "status": "ok", "candidates": [{"rule": {"owner": "/x"}, "notes": []}]},
+                   {"api_id": "GET /b", "status": "ok", "candidates": [{"rule": {"owner": "/y"}, "notes": ["close_to_next"]}]},
+                   {"api_id": "GET /c", "status": "low_confidence", "candidates": [{"rule": {"owner": "/z"}, "notes": []}]},
+                   {"api_id": "GET /d", "status": "insufficient_traffic", "candidates": []}]
+        configuration, review = draft(results)
+        self.assertEqual(configuration, {"owners": {"GET /a": {"owner": "/x"}}, "logins": {}})
+        self.assertEqual([(r["api_id"], r["reason"]) for r in review],
+                         [("GET /b", "close_to_next"), ("GET /c", "low_confidence"), ("GET /d", "insufficient_traffic")])
+
+
 class TrafficAndInputTests(unittest.TestCase):
     def test_reads_of_others_objects_are_low_confidence(self):
         """Like platform_demo/local_target.py: everyone reads bob's records, so no pattern fits an owner."""

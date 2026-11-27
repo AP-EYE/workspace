@@ -211,11 +211,33 @@ def _rank(api_id: str, api: _Api) -> dict:
     return result
 
 
+def draft(results: list[dict], config: dict | None = None) -> tuple[dict, list[dict]]:
+    """An ownership configuration draft from confident suggestions, and the APIs a person must decide.
+
+    Only an API whose status is "ok" (first score at least CONFIDENT) and whose first candidate is not
+    "close_to_next" goes into the draft; every other API is listed for review with its status. The
+    draft is a file for a person to check and copy into AP_EYE_OWNERSHIP, never applied by itself: a
+    wrong field silently swaps "mine" and "someone else's" (#235). The login rules given with --config
+    are kept so the draft is a complete configuration.
+    """
+    owners, review = {}, []
+    for api in results:
+        top = api["candidates"][0] if api["candidates"] else None
+        if api["status"] == "ok" and top and "close_to_next" not in top["notes"]:
+            owners[api["api_id"]] = top["rule"]
+        else:
+            review.append({"api_id": api["api_id"], "status": api["status"],
+                           "reason": "close_to_next" if api["status"] == "ok" else api["status"]})
+    return {"owners": owners, "logins": dict((config or {}).get("logins") or {})}, review
+
+
 def main(argv: list[str] | None = None) -> int:
     from ap_eye.collector.gateway import read_gateway_log
     parser = argparse.ArgumentParser(description="Suggest response owner fields from a gateway log (#235).")
     parser.add_argument("log", help="gateway access.log (JSON lines)")
     parser.add_argument("--config", help="ownership JSON with 'logins' rules, for the login-match signal")
+    parser.add_argument("--draft", help="also write an ownership configuration draft of the confident APIs "
+                                        "to this new file, for a person to check (never overwrites)")
     args = parser.parse_args(argv)
     config = None
     if args.config:
@@ -223,8 +245,22 @@ def main(argv: list[str] | None = None) -> int:
             config = json.load(handle)
     with open(args.log, encoding="utf-8") as handle:
         events, _ = read_gateway_log(handle)
-    json.dump(suggest(events, ownership=config), sys.stdout, ensure_ascii=False, indent=2)
+    results = suggest(events, ownership=config)
+    json.dump(results, sys.stdout, ensure_ascii=False, indent=2)
     sys.stdout.write("\n")
+    if args.draft:
+        configuration, review = draft(results, config)
+        try:
+            with open(args.draft, "x", encoding="utf-8") as handle:  # "x": an existing file is kept
+                json.dump(configuration, handle, ensure_ascii=False, indent=2)
+                handle.write("\n")
+        except FileExistsError:
+            print(f"error: {args.draft} exists; choose a new file", file=sys.stderr)
+            return 2
+        print(f"draft: {len(configuration['owners'])} API(s) written to {args.draft}; check before use",
+              file=sys.stderr)
+        for item in review:
+            print(f"review: {item['api_id']} ({item['reason']})", file=sys.stderr)
     return 0
 
 
