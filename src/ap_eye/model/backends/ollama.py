@@ -38,6 +38,19 @@ class OllamaBackend:
     def generate_structured(self, system: str, user: str, schema: dict) -> str:
         return self._generate(system, user, schema=schema)
 
+    def select_tool(self, tool: dict) -> dict:
+        """One bounded native tool-selection call. Never execute model-provided commands."""
+        endpoint = validate_local_endpoint(self.endpoint)
+        payload = {'model': self.model, 'stream': False, 'think': False, 'tools': [tool],
+            'messages': [{'role': 'system', 'content': 'Retrieve the current analysis session using the provided read-only tool. Call it exactly once with no arguments. Do not judge authorization yet.'},
+                         {'role': 'user', 'content': 'Read the ES session for this analysis.'}],
+            'options': {'temperature': 0, 'num_predict': 256, 'num_ctx': 2048}}
+        request = urllib.request.Request(f'{endpoint}/api/chat', data=json.dumps(payload).encode(),
+            headers={'Content-Type': 'application/json'}, method='POST')
+        body = self._open(request, self.timeout_seconds)
+        self._content(body)  # Reject transport errors and truncation, even for tool calls.
+        return body.get('message', {})
+
     def _generate(self, system: str, user: str, *, schema: dict | None = None) -> str:
         # Validate at the network boundary too, including directly supplied configs.
         endpoint = validate_local_endpoint(self.endpoint)

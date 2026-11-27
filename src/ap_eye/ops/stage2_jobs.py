@@ -105,7 +105,7 @@ def public(row) -> dict:
     return {'id': row['id'], **{key: value.get(key) for key in (
         'analysis_id', 'state', 'first_stage_state', 'attempt', 'reason', 'result',
         'model_calls', 'elapsed_seconds', 'source_signature', 'input_digest',
-        'analyzer_version', 'validation_error')},
+        'analyzer_version', 'validation_error', 'mcp', 'context_model_calls')},
         'saved_at': row['at'].isoformat(),
         **({'session': value['input']['session']} if (value.get('input') or {}).get('session') else {})}
 
@@ -140,7 +140,7 @@ def enqueue(conn, analysis_id: str, payload: dict, username: str, *, retry=False
             # Auto-generated rule/ML observations are rebuilt from the current source below.
             evidence = [item for item in previous['input']['evidence']
                         if item['source_ref'] not in GENERATED_SOURCE_REFS] if previous else ()
-        if session is None and previous is not None:
+        if session is None and previous is not None and os.environ.get('AP_EYE_ES_MCP') != '1':
             session = previous['input'].get('session')
         if config is None:
             try:
@@ -230,11 +230,24 @@ def process_one(conn, environment: str, *, backend=None) -> bool:
         try:
             if not job.get('session_request_id'):
                 raise ValueError('analysis has no gateway request ID')
-            job['input'] = enrich(job['input'], job['session_request_id'])
+            if os.environ.get('AP_EYE_ES_MCP') == '1':
+                from .mcp_context import enrich as mcp_enrich
+                job['mcp'] = {}
+                job['input'] = mcp_enrich(job['input'], job['session_request_id'], job['config'], job['mcp'])
+                job['context_model_calls'] = job['mcp']['context_model_calls']
+            else:
+                job['input'] = enrich(job['input'], job['session_request_id'])
             job['input_digest'] = digest(job['input'])
             job['fingerprint'] = digest({'source': job['source_signature'], 'input': job['input'], 'config': job['config'],
                                          'result_version': STAGE2_RESULT_VERSION, 'analyzer_version': ANALYZER_VERSION})
             job['reason'] = None
+            # Keep the successful tool audit even if the final model call is interrupted.
+            with conn.transaction():
+                if not _source(conn, job):
+                    job['state'] = 'superseded'
+                conn.execute('UPDATE ops_records SET payload=%s WHERE id=%s', (Jsonb(job), key))
+            if job['state'] == 'superseded':
+                return True
         except (LookupError, OSError, URLError, HTTPException):
             job['state'] = 'pending' if time() < job['session_deadline'] else 'failed'
             job['reason'] = 'session_waiting' if job['state'] == 'pending' else 'session_unavailable'
@@ -244,8 +257,10 @@ def process_one(conn, environment: str, *, backend=None) -> bool:
                     job['state'] = 'superseded'
                 conn.execute('UPDATE ops_records SET payload=%s WHERE id=%s', (Jsonb(job), key))
             return True
-        except (ValueError, KeyError):
-            job.update(state='failed', reason='session_invalid')
+        except (ValueError, KeyError) as error:
+            from .mcp_context import MCPContextError
+            job.update(state='failed', reason=error.code if isinstance(error, MCPContextError) else 'session_invalid')
+            job['context_model_calls'] = job.get('mcp', {}).get('context_model_calls', 0)
             with conn.transaction():
                 if not _source(conn, job):
                     job['state'] = 'superseded'

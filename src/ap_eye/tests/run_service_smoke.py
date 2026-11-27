@@ -20,6 +20,11 @@ def main():
     from psycopg.conninfo import conninfo_to_dict
     dsn = os.environ['AP_EYE_DATABASE_URL']
     assert conninfo_to_dict(dsn)['dbname'] == 'ap_eye_demo_test', 'isolated service DB required'
+    with connect(dsn) as conn:
+        gap = conn.execute("SELECT 1 FROM ops_records WHERE kind='ingest_cursor' "
+                           "AND payload->>'environment'='test' AND payload->>'state'='gap' LIMIT 1").fetchone()
+    if gap:
+        raise RuntimeError('Gateway ingestion gap: inspect the preserved log and recover it in the dashboard before verification.')
     opener = build_opener(HTTPCookieProcessor(http.cookiejar.CookieJar()))
     request_ids = {}
 
@@ -73,6 +78,16 @@ def main():
                 'model_calls': job['model_calls'], 'session_events': len(session['events']),
                 'decision': job['result']['analysis']['decision'], 'dashboard_result': shown['state'],
                 'checked_at': datetime.now(timezone.utc).isoformat()}
+            if os.environ.get('AP_EYE_ES_MCP') == '1':
+                assert job['mcp']['status'] == 'ok' and job['mcp']['tool'] == 'read_session'
+                assert job['context_model_calls'] == 1 and shown['mcp'] == job['mcp']
+                report['mcp'] = job['mcp']
+            assert any(row['payload'].get('ip_reputation', {}).get('counts', {}).get('not_applicable', 0) > 0 for row in rows)
+            # Raw IP never reaches the access log or ES; the internal service returns metadata only.
+            reputation = hits[0]['_source']['ap_eye']['client']['reputation']
+            assert reputation['status'] == 'not_applicable' and reputation['listed'] == -1
+            from ap_eye.tests.run_service_reputation import verify_reputation
+            report['ip_reputation'] = verify_reputation()
             Path('/tmp/ap-eye-service-check.json').write_text(json.dumps(report, ensure_ascii=False, indent=2))
             print(json.dumps(report, ensure_ascii=False), flush=True)
             return

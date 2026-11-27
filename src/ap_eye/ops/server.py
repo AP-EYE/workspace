@@ -35,7 +35,7 @@ ML_UPLOAD_GATE = 9_000_000  # base64 of MAX_UPLOAD_BYTES (6 MB) is 8 MB; only th
 ASSETS = {"/app.css": WEB / "app.css", "/app.js": WEB / "app.js", "/login.js": WEB / "login.js", "/logo.png": LOGO}
 ASSETS["/operations.js"] = WEB / "operations.js"
 ASSETS['/environment.js'] = WEB / 'environment.js'
-ASSETS["/fonts/PretendardVariable.woff2"] = WEB / "fonts" / "PretendardVariable.woff2"
+ASSETS["/fonts/NotoSansKRVariable.woff2"] = WEB / "fonts" / "NotoSansKRVariable.woff2"
 # 로그인 실패 제한: 같은 계정으로 15분 안에 5번 틀리면 15분 동안 막는다
 FAIL_LIMIT, FAIL_WINDOW = 5, 15 * 60
 

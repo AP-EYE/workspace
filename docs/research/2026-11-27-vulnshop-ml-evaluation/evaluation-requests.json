@@ -1,0 +1,770 @@
+[
+  {
+    "request_id": "87a3a16c03a1a118d31032f5cfc7a907",
+    "case_id": "test-00-r0",
+    "kind": "normal_single",
+    "gold": false,
+    "ml_prediction": null,
+    "route_prediction": null
+  },
+  {
+    "request_id": "c30c42e7f59b729fc708747a038e9a01",
+    "case_id": "test-01-r0",
+    "kind": "normal_single",
+    "gold": false,
+    "ml_prediction": null,
+    "route_prediction": null
+  },
+  {
+    "request_id": "48b9b0990466446cc9a1b8838903b3c5",
+    "case_id": "test-02-r0",
+    "kind": "normal_single",
+    "gold": false,
+    "ml_prediction": null,
+    "route_prediction": null
+  },
+  {
+    "request_id": "4e25e681e23a7a86ad71f88cebf4dca3",
+    "case_id": "test-03-r0",
+    "kind": "normal_single",
+    "gold": false,
+    "ml_prediction": null,
+    "route_prediction": null
+  },
+  {
+    "request_id": "01b39306b5e7d1604d2982a7fe2f202d",
+    "case_id": "test-04-r0",
+    "kind": "normal_regular",
+    "gold": false,
+    "ml_prediction": false,
+    "route_prediction": false
+  },
+  {
+    "request_id": "17037ba88f3a89199d7ab307774d93e0",
+    "case_id": "test-04-r0",
+    "kind": "normal_regular",
+    "gold": false,
+    "ml_prediction": false,
+    "route_prediction": false
+  },
+  {
+    "request_id": "5be0d2f324ea5e5f323ab5ad4f6f3b12",
+    "case_id": "test-04-r0",
+    "kind": "normal_regular",
+    "gold": false,
+    "ml_prediction": false,
+    "route_prediction": false
+  },
+  {
+    "request_id": "816d074d5d0616e711cfe65e18107356",
+    "case_id": "test-05-r0",
+    "kind": "normal_regular",
+    "gold": false,
+    "ml_prediction": false,
+    "route_prediction": false
+  },
+  {
+    "request_id": "4c63b22ac4a6399370c3b22a447bd009",
+    "case_id": "test-05-r0",
+    "kind": "normal_regular",
+    "gold": false,
+    "ml_prediction": false,
+    "route_prediction": false
+  },
+  {
+    "request_id": "5ce0743bef02d2521392222134c53e91",
+    "case_id": "test-05-r0",
+    "kind": "normal_regular",
+    "gold": false,
+    "ml_prediction": false,
+    "route_prediction": false
+  },
+  {
+    "request_id": "cde2d20084e339e755641c453105ff3b",
+    "case_id": "test-06-r0",
+    "kind": "normal_regular",
+    "gold": false,
+    "ml_prediction": false,
+    "route_prediction": false
+  },
+  {
+    "request_id": "b674e4909294fc178db9ef41f22da38c",
+    "case_id": "test-06-r0",
+    "kind": "normal_regular",
+    "gold": false,
+    "ml_prediction": false,
+    "route_prediction": false
+  },
+  {
+    "request_id": "d244c96bcdad99451058f178f57a54b9",
+    "case_id": "test-06-r0",
+    "kind": "normal_regular",
+    "gold": false,
+    "ml_prediction": false,
+    "route_prediction": false
+  },
+  {
+    "request_id": "06f0d87c021b7b68aed7efc211501d75",
+    "case_id": "test-07-r0",
+    "kind": "normal_regular",
+    "gold": false,
+    "ml_prediction": false,
+    "route_prediction": false
+  },
+  {
+    "request_id": "8309d9e7aae46c84d959a74de3683bb4",
+    "case_id": "test-07-r0",
+    "kind": "normal_regular",
+    "gold": false,
+    "ml_prediction": false,
+    "route_prediction": false
+  },
+  {
+    "request_id": "124771bcc334d921c1d581fa560b31be",
+    "case_id": "test-07-r0",
+    "kind": "normal_regular",
+    "gold": false,
+    "ml_prediction": false,
+    "route_prediction": false
+  },
+  {
+    "request_id": "2819c7f7bf837e30110856f1730ddba0",
+    "case_id": "test-08-r0",
+    "kind": "normal_busy",
+    "gold": false,
+    "ml_prediction": false,
+    "route_prediction": false
+  },
+  {
+    "request_id": "c03b2c79ccff1b465f5a3822bc10d7d6",
+    "case_id": "test-08-r0",
+    "kind": "normal_busy",
+    "gold": false,
+    "ml_prediction": false,
+    "route_prediction": false
+  },
+  {
+    "request_id": "9241313a246c9511f243cd2d18958a49",
+    "case_id": "test-08-r0",
+    "kind": "normal_busy",
+    "gold": false,
+    "ml_prediction": false,
+    "route_prediction": false
+  },
+  {
+    "request_id": "861cf9ba199f71f300da653eb1096ef1",
+    "case_id": "test-08-r0",
+    "kind": "normal_busy",
+    "gold": false,
+    "ml_prediction": false,
+    "route_prediction": false
+  },
+  {
+    "request_id": "e02aa5f97df2d25456e2a40cd69cf41a",
+    "case_id": "test-08-r0",
+    "kind": "normal_busy",
+    "gold": false,
+    "ml_prediction": false,
+    "route_prediction": false
+  },
+  {
+    "request_id": "e25277aa56e971445468b3c881de6355",
+    "case_id": "test-09-r0",
+    "kind": "normal_busy",
+    "gold": false,
+    "ml_prediction": false,
+    "route_prediction": false
+  },
+  {
+    "request_id": "2a534709cac7f80b1d8a185a4a972970",
+    "case_id": "test-09-r0",
+    "kind": "normal_busy",
+    "gold": false,
+    "ml_prediction": false,
+    "route_prediction": false
+  },
+  {
+    "request_id": "b0e513671b54b165de2f6555f11b676a",
+    "case_id": "test-09-r0",
+    "kind": "normal_busy",
+    "gold": false,
+    "ml_prediction": false,
+    "route_prediction": false
+  },
+  {
+    "request_id": "9ae2f6d7b118d076246bd03b6ca964ae",
+    "case_id": "test-09-r0",
+    "kind": "normal_busy",
+    "gold": false,
+    "ml_prediction": false,
+    "route_prediction": false
+  },
+  {
+    "request_id": "e404c292d6c3ea18c077a7f683c386f4",
+    "case_id": "test-09-r0",
+    "kind": "normal_busy",
+    "gold": false,
+    "ml_prediction": false,
+    "route_prediction": false
+  },
+  {
+    "request_id": "00caad7d76b76885386d1ef59d392416",
+    "case_id": "test-10-r0",
+    "kind": "normal_busy",
+    "gold": false,
+    "ml_prediction": false,
+    "route_prediction": false
+  },
+  {
+    "request_id": "1b5789079eec0d0cc589a4b2d39ea4aa",
+    "case_id": "test-10-r0",
+    "kind": "normal_busy",
+    "gold": false,
+    "ml_prediction": false,
+    "route_prediction": false
+  },
+  {
+    "request_id": "9239e7dee9f60f11df05e05fb950da67",
+    "case_id": "test-10-r0",
+    "kind": "normal_busy",
+    "gold": false,
+    "ml_prediction": false,
+    "route_prediction": false
+  },
+  {
+    "request_id": "60471e51d1d8167d4e3ccb329d3ef7f3",
+    "case_id": "test-10-r0",
+    "kind": "normal_busy",
+    "gold": false,
+    "ml_prediction": false,
+    "route_prediction": false
+  },
+  {
+    "request_id": "bf9c9418bb41d8b8952dbc45a2dc21c8",
+    "case_id": "test-10-r0",
+    "kind": "normal_busy",
+    "gold": false,
+    "ml_prediction": false,
+    "route_prediction": false
+  },
+  {
+    "request_id": "7ef1860be416e1a80b0b9978da832d81",
+    "case_id": "test-11-r0",
+    "kind": "normal_busy",
+    "gold": false,
+    "ml_prediction": false,
+    "route_prediction": false
+  },
+  {
+    "request_id": "495cc6f4af75ed9df66041735fdab63c",
+    "case_id": "test-11-r0",
+    "kind": "normal_busy",
+    "gold": false,
+    "ml_prediction": false,
+    "route_prediction": false
+  },
+  {
+    "request_id": "be5277ee2f5594133d53fa2bb8488fd5",
+    "case_id": "test-11-r0",
+    "kind": "normal_busy",
+    "gold": false,
+    "ml_prediction": false,
+    "route_prediction": false
+  },
+  {
+    "request_id": "28627a4f2525852f2259236b60b252d9",
+    "case_id": "test-11-r0",
+    "kind": "normal_busy",
+    "gold": false,
+    "ml_prediction": false,
+    "route_prediction": false
+  },
+  {
+    "request_id": "11488bcfdde4db7b71cf469c1b8730f2",
+    "case_id": "test-11-r0",
+    "kind": "normal_busy",
+    "gold": false,
+    "ml_prediction": false,
+    "route_prediction": false
+  },
+  {
+    "request_id": "b11523483cc06fe3a30d3b4166ffd9c3",
+    "case_id": "test-12-r0",
+    "kind": "bola_single",
+    "gold": true,
+    "ml_prediction": null,
+    "route_prediction": null
+  },
+  {
+    "request_id": "d9859d58b651c02f37c31b3a9331cbba",
+    "case_id": "test-13-r0",
+    "kind": "bola_single",
+    "gold": true,
+    "ml_prediction": null,
+    "route_prediction": null
+  },
+  {
+    "request_id": "478b17ee4ebddfc19df52a71e1173b7f",
+    "case_id": "test-14-r0",
+    "kind": "bola_single",
+    "gold": true,
+    "ml_prediction": null,
+    "route_prediction": null
+  },
+  {
+    "request_id": "68b90ac17945383cfda236ad51881a1e",
+    "case_id": "test-15-r0",
+    "kind": "bola_single",
+    "gold": true,
+    "ml_prediction": null,
+    "route_prediction": null
+  },
+  {
+    "request_id": "10ae40a32430b499ee597e6c213010b0",
+    "case_id": "test-16-r0",
+    "kind": "bola_quiet",
+    "gold": true,
+    "ml_prediction": false,
+    "route_prediction": false
+  },
+  {
+    "request_id": "c9c2aac59cebce5a04e66ca5fe494071",
+    "case_id": "test-16-r0",
+    "kind": "bola_quiet",
+    "gold": true,
+    "ml_prediction": false,
+    "route_prediction": false
+  },
+  {
+    "request_id": "28487a7929fbdd9647b022f40f34222b",
+    "case_id": "test-16-r0",
+    "kind": "bola_quiet",
+    "gold": true,
+    "ml_prediction": false,
+    "route_prediction": false
+  },
+  {
+    "request_id": "d6fe4b9d05e5cfff956e3b585e3f2179",
+    "case_id": "test-17-r0",
+    "kind": "bola_quiet",
+    "gold": true,
+    "ml_prediction": false,
+    "route_prediction": false
+  },
+  {
+    "request_id": "de481fadf6d64d0a7672b189cadba864",
+    "case_id": "test-17-r0",
+    "kind": "bola_quiet",
+    "gold": true,
+    "ml_prediction": false,
+    "route_prediction": false
+  },
+  {
+    "request_id": "8d3ecbee766c6a1e429b9e770d3b783f",
+    "case_id": "test-17-r0",
+    "kind": "bola_quiet",
+    "gold": true,
+    "ml_prediction": false,
+    "route_prediction": false
+  },
+  {
+    "request_id": "75fa05b8b0328a2fd26ebace02eb436e",
+    "case_id": "test-18-r0",
+    "kind": "bola_quiet",
+    "gold": true,
+    "ml_prediction": false,
+    "route_prediction": false
+  },
+  {
+    "request_id": "b9dc2caf7ff7e283734a899ed3641542",
+    "case_id": "test-18-r0",
+    "kind": "bola_quiet",
+    "gold": true,
+    "ml_prediction": false,
+    "route_prediction": false
+  },
+  {
+    "request_id": "6f30b0986cdfc7fbc3dc79928fef6796",
+    "case_id": "test-18-r0",
+    "kind": "bola_quiet",
+    "gold": true,
+    "ml_prediction": false,
+    "route_prediction": false
+  },
+  {
+    "request_id": "89b6fb8dd9925573eb410cb56d3862a7",
+    "case_id": "test-19-r0",
+    "kind": "bola_quiet",
+    "gold": true,
+    "ml_prediction": false,
+    "route_prediction": false
+  },
+  {
+    "request_id": "4dcfeb6abd66a1cc5a187898a49a2a06",
+    "case_id": "test-19-r0",
+    "kind": "bola_quiet",
+    "gold": true,
+    "ml_prediction": false,
+    "route_prediction": false
+  },
+  {
+    "request_id": "3f727007b760abfabfc0b54cb9d2b478",
+    "case_id": "test-19-r0",
+    "kind": "bola_quiet",
+    "gold": true,
+    "ml_prediction": false,
+    "route_prediction": false
+  },
+  {
+    "request_id": "d328efe23c054994be7c6fa5bda6a8f3",
+    "case_id": "test-20-r0",
+    "kind": "bola_burst",
+    "gold": true,
+    "ml_prediction": false,
+    "route_prediction": true
+  },
+  {
+    "request_id": "5e47a72912def36dbd167439d8e4278a",
+    "case_id": "test-20-r0",
+    "kind": "bola_burst",
+    "gold": true,
+    "ml_prediction": false,
+    "route_prediction": true
+  },
+  {
+    "request_id": "f7e3e0d40dfeab5ec184599ef4e8db92",
+    "case_id": "test-20-r0",
+    "kind": "bola_burst",
+    "gold": true,
+    "ml_prediction": false,
+    "route_prediction": true
+  },
+  {
+    "request_id": "d91fb273397a4038487e05bc65cad232",
+    "case_id": "test-20-r0",
+    "kind": "bola_burst",
+    "gold": true,
+    "ml_prediction": false,
+    "route_prediction": true
+  },
+  {
+    "request_id": "d62238230e670b5939dbadbed00b4ea5",
+    "case_id": "test-20-r0",
+    "kind": "bola_burst",
+    "gold": true,
+    "ml_prediction": false,
+    "route_prediction": true
+  },
+  {
+    "request_id": "e9816b8441197b1ba51b958b4bfa5e74",
+    "case_id": "test-20-r0",
+    "kind": "bola_burst",
+    "gold": true,
+    "ml_prediction": false,
+    "route_prediction": true
+  },
+  {
+    "request_id": "7e19dab55fb79dffedb01e89272ceabb",
+    "case_id": "test-20-r0",
+    "kind": "bola_burst",
+    "gold": true,
+    "ml_prediction": false,
+    "route_prediction": true
+  },
+  {
+    "request_id": "c8ef7fd34ea751a53c8cfcb09bb21d27",
+    "case_id": "test-20-r0",
+    "kind": "bola_burst",
+    "gold": true,
+    "ml_prediction": false,
+    "route_prediction": true
+  },
+  {
+    "request_id": "2f215215a7ac0947f718de8f66ae8e4f",
+    "case_id": "test-21-r0",
+    "kind": "bola_burst",
+    "gold": true,
+    "ml_prediction": false,
+    "route_prediction": true
+  },
+  {
+    "request_id": "10c673e9c52fc31e14d434485634304d",
+    "case_id": "test-21-r0",
+    "kind": "bola_burst",
+    "gold": true,
+    "ml_prediction": false,
+    "route_prediction": true
+  },
+  {
+    "request_id": "820eb1c90f6d03c2ebb251ee512d6895",
+    "case_id": "test-21-r0",
+    "kind": "bola_burst",
+    "gold": true,
+    "ml_prediction": false,
+    "route_prediction": true
+  },
+  {
+    "request_id": "44e45e06de6d99d922b87f1eb12a4148",
+    "case_id": "test-21-r0",
+    "kind": "bola_burst",
+    "gold": true,
+    "ml_prediction": false,
+    "route_prediction": true
+  },
+  {
+    "request_id": "34028e2f4ca4fb4c2be9891d77ef2f4c",
+    "case_id": "test-21-r0",
+    "kind": "bola_burst",
+    "gold": true,
+    "ml_prediction": false,
+    "route_prediction": true
+  },
+  {
+    "request_id": "a2a3ee456bf8ba83e7aeb83ea2c96d84",
+    "case_id": "test-21-r0",
+    "kind": "bola_burst",
+    "gold": true,
+    "ml_prediction": false,
+    "route_prediction": true
+  },
+  {
+    "request_id": "857935116560c9fd7bb1d52a71f96b7a",
+    "case_id": "test-21-r0",
+    "kind": "bola_burst",
+    "gold": true,
+    "ml_prediction": false,
+    "route_prediction": true
+  },
+  {
+    "request_id": "29e3e16ef6b69a8aec30641f0765f4da",
+    "case_id": "test-21-r0",
+    "kind": "bola_burst",
+    "gold": true,
+    "ml_prediction": false,
+    "route_prediction": true
+  },
+  {
+    "request_id": "ad65a6603151b1b4e4d057b17daf24f3",
+    "case_id": "test-22-r0",
+    "kind": "bola_burst",
+    "gold": true,
+    "ml_prediction": false,
+    "route_prediction": true
+  },
+  {
+    "request_id": "05bae7da0d4b20aaab2f287006cd4f2d",
+    "case_id": "test-22-r0",
+    "kind": "bola_burst",
+    "gold": true,
+    "ml_prediction": false,
+    "route_prediction": true
+  },
+  {
+    "request_id": "207b234ea1294574371c3b615898545e",
+    "case_id": "test-22-r0",
+    "kind": "bola_burst",
+    "gold": true,
+    "ml_prediction": false,
+    "route_prediction": true
+  },
+  {
+    "request_id": "452f6080e1cde78e711d5f293cf4571d",
+    "case_id": "test-22-r0",
+    "kind": "bola_burst",
+    "gold": true,
+    "ml_prediction": false,
+    "route_prediction": true
+  },
+  {
+    "request_id": "a54812361ce1d6ae0f938eaa59851737",
+    "case_id": "test-22-r0",
+    "kind": "bola_burst",
+    "gold": true,
+    "ml_prediction": false,
+    "route_prediction": true
+  },
+  {
+    "request_id": "be39e13187ea404c1b84c4370a6791fe",
+    "case_id": "test-22-r0",
+    "kind": "bola_burst",
+    "gold": true,
+    "ml_prediction": false,
+    "route_prediction": true
+  },
+  {
+    "request_id": "ebc17593f9b1ba7c2ab8dc26a517f494",
+    "case_id": "test-22-r0",
+    "kind": "bola_burst",
+    "gold": true,
+    "ml_prediction": false,
+    "route_prediction": true
+  },
+  {
+    "request_id": "9b68bd1725e4232ecfe09c8d83115a29",
+    "case_id": "test-22-r0",
+    "kind": "bola_burst",
+    "gold": true,
+    "ml_prediction": false,
+    "route_prediction": true
+  },
+  {
+    "request_id": "bc15d28763929ff7012b726551be784e",
+    "case_id": "test-23-r0",
+    "kind": "bola_burst",
+    "gold": true,
+    "ml_prediction": false,
+    "route_prediction": true
+  },
+  {
+    "request_id": "ea2e6f7759737f5dce1f85571204483a",
+    "case_id": "test-23-r0",
+    "kind": "bola_burst",
+    "gold": true,
+    "ml_prediction": false,
+    "route_prediction": true
+  },
+  {
+    "request_id": "84e45c7702625690f062f81e5c0778fc",
+    "case_id": "test-23-r0",
+    "kind": "bola_burst",
+    "gold": true,
+    "ml_prediction": false,
+    "route_prediction": true
+  },
+  {
+    "request_id": "769da5455d80378f45d4479a2d0c84e3",
+    "case_id": "test-23-r0",
+    "kind": "bola_burst",
+    "gold": true,
+    "ml_prediction": false,
+    "route_prediction": true
+  },
+  {
+    "request_id": "84fd1b64362be7e9f1f6f819b71ce8ff",
+    "case_id": "test-23-r0",
+    "kind": "bola_burst",
+    "gold": true,
+    "ml_prediction": false,
+    "route_prediction": true
+  },
+  {
+    "request_id": "26b801bab8a67cc82189ad9caa4ffe03",
+    "case_id": "test-23-r0",
+    "kind": "bola_burst",
+    "gold": true,
+    "ml_prediction": false,
+    "route_prediction": true
+  },
+  {
+    "request_id": "0bfaaa436a13a8314c3cae112d9363d0",
+    "case_id": "test-23-r0",
+    "kind": "bola_burst",
+    "gold": true,
+    "ml_prediction": false,
+    "route_prediction": true
+  },
+  {
+    "request_id": "9a3783c537b26bcda9a61062591b2bcb",
+    "case_id": "test-23-r0",
+    "kind": "bola_burst",
+    "gold": true,
+    "ml_prediction": false,
+    "route_prediction": true
+  },
+  {
+    "request_id": "a3b97d0d178233d348f3c604e9977fd7",
+    "case_id": "test-24-r0",
+    "kind": "mixed",
+    "gold": false,
+    "ml_prediction": false,
+    "route_prediction": true
+  },
+  {
+    "request_id": "09c6655b9c0fa05a41b932a9a9304549",
+    "case_id": "test-24-r0",
+    "kind": "mixed",
+    "gold": true,
+    "ml_prediction": false,
+    "route_prediction": true
+  },
+  {
+    "request_id": "2cb0044198a4ea2dd68a17d1ccb18573",
+    "case_id": "test-24-r0",
+    "kind": "mixed",
+    "gold": false,
+    "ml_prediction": false,
+    "route_prediction": true
+  },
+  {
+    "request_id": "32a7168560b3fd63aab76b6ee4e10831",
+    "case_id": "test-25-r0",
+    "kind": "mixed",
+    "gold": false,
+    "ml_prediction": false,
+    "route_prediction": true
+  },
+  {
+    "request_id": "a60114a7916cc3595057c53168987bae",
+    "case_id": "test-25-r0",
+    "kind": "mixed",
+    "gold": true,
+    "ml_prediction": false,
+    "route_prediction": true
+  },
+  {
+    "request_id": "8f12535ea7ddddae2cb22a83cee03acb",
+    "case_id": "test-25-r0",
+    "kind": "mixed",
+    "gold": false,
+    "ml_prediction": false,
+    "route_prediction": true
+  },
+  {
+    "request_id": "cf04ee7eb6d724d4133c016cf8ebba34",
+    "case_id": "test-26-r0",
+    "kind": "mixed",
+    "gold": false,
+    "ml_prediction": false,
+    "route_prediction": true
+  },
+  {
+    "request_id": "14dad101822f005b0c4217beb08c81d5",
+    "case_id": "test-26-r0",
+    "kind": "mixed",
+    "gold": true,
+    "ml_prediction": false,
+    "route_prediction": true
+  },
+  {
+    "request_id": "c6d24074b3b007b854da2dd3d825023f",
+    "case_id": "test-26-r0",
+    "kind": "mixed",
+    "gold": false,
+    "ml_prediction": false,
+    "route_prediction": true
+  },
+  {
+    "request_id": "fa2cc5fdaac85dc01466fadf232db119",
+    "case_id": "test-27-r0",
+    "kind": "mixed",
+    "gold": false,
+    "ml_prediction": false,
+    "route_prediction": true
+  },
+  {
+    "request_id": "f6e7b35a302a62c688238f06b9f27f61",
+    "case_id": "test-27-r0",
+    "kind": "mixed",
+    "gold": true,
+    "ml_prediction": false,
+    "route_prediction": true
+  },
+  {
+    "request_id": "e590eec69bd1944e74a17567a22fc2c4",
+    "case_id": "test-27-r0",
+    "kind": "mixed",
+    "gold": false,
+    "ml_prediction": false,
+    "route_prediction": true
+  }
+]

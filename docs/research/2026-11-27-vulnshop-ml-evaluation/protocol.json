@@ -1,0 +1,36 @@
+{
+  "run_id": "20261127T021843Z-79be8a",
+  "api_id": "GET /api/users/{id}",
+  "window_seconds": 15,
+  "train": {
+    "actors": 12,
+    "rounds": 4,
+    "normal_only": true
+  },
+  "validation": {
+    "actors": 12,
+    "rounds": 2,
+    "normal_only": true,
+    "target_fpr": 0.05
+  },
+  "test": {
+    "actors": 28,
+    "rounds": 1,
+    "kinds": [
+      "normal_single",
+      "normal_regular",
+      "normal_busy",
+      "bola_single",
+      "bola_quiet",
+      "bola_burst",
+      "mixed"
+    ]
+  },
+  "stage2_probes": [
+    "first bola_burst",
+    "first mixed"
+  ],
+  "separation": "disjoint actors, owned objects and wall-clock collection windows",
+  "threshold_frozen_before_test": true,
+  "production_queue_isolation": "dedicated gateway log and Filebeat; existing runtime and rules unchanged"
+}
