@@ -1,6 +1,6 @@
 # 요청별 피처 계약과 추출 (#232, 곽민경 담당분)
 
-**상태: 계약 초안과 추출 코드(`request-features/1`). ML 학습·평가와 창 방식과의 비교는 #232의 다른 항목(h34hg0)에서 한다.**
+**상태: 계약과 추출 코드(`request-features/2`, 2026-11-27 응답 소유자 `owner_is_other` 추가). ML 학습·평가와 창 방식과의 비교는 #232의 다른 항목(h34hg0)에서 한다.**
 
 ## 1. 왜 요청별인가
 
@@ -24,7 +24,7 @@
 | 개인정보 | 객체 번호·IP·UA·토큰 원문을 남기지 않는다. 요청자와 객체는 `collector_events`의 가명(HMAC)만 쓴다 |
 | 소유권 | 상태코드로 소유권이나 정상 여부를 추정하지 않는다. 403·404는 "거부됐다", "없었다"는 사실만 센다 |
 | 요청 연결 | 각 줄에 게이트웨이가 붙인 `request_id`를 남겨 점수를 원인 요청에 연결한다 |
-| 묶음 분할 | 평가할 요청보다 **600초**(`REQUEST_WARMUP_SECONDS`) 앞부터 묶음이 있으면 어떻게 잘라도 같은 값이다. 이력은 300초를 보지만 `sequential`이 600초를 필요로 한다(#191 리뷰) |
+| 묶음 분할 | 평가할 요청보다 **600초**(`REQUEST_WARMUP_SECONDS`) 앞부터 묶음이 있으면 어떻게 잘라도 같은 값이다. 이력은 300초를 보지만 `sequential`이 600초를 필요로 한다(#191 리뷰). **`owner_is_other`는 예외다.** 요청자를 사용자로 잇는 로그인 응답이 묶음 안에 있어야 해서, 로그인이 더 앞이면 잘린 묶음에서는 -1(`requester_not_linked`)이다. 운영 자동 수집은 로그인 짝을 읽기 사이에 이어받는다(#244) |
 | 익명 요청 | 요청자를 묶을 수 없어 이력 피처는 -1(`anonymous`)이다. 응답 피처는 계산한다 |
 
 ### 피처 (`src/ap_eye/screening/request_features.py`)
@@ -43,11 +43,12 @@
 | `response_not_found` | 응답 | 이 응답이 404면 1 | 없음 |
 | `response_bytes` | 응답 | 2xx 응답 크기. 2xx가 아니면 0(받은 데이터 없음, #174와 같은 규칙) | 2xx인데 크기를 모름 |
 | `response_objects` | 응답 | 2xx JSON 응답의 객체 수. 2xx가 아니면 0 | 2xx인데 본문이 안 남음 |
+| `owner_is_other` | 응답 | 2xx 응답의 소유자가 로그인으로 확인한 요청자가 아니면 1, 요청자 것이면 0(#233, `collector_events`의 값을 그대로 쓴다) | 소유자 설정 없음(`not_configured`), 2xx 아님(`no_success`), 본문 없음(`no_body`), 소유자 값 없음(`no_owner`), 공개 객체(`public`), 익명(`anonymous`), 로그인을 아직 못 봄(`requester_not_linked`), 소유자 키가 없는 입력(`not_computed`) |
 
 ### 출력 한 줄
 
 ```json
-{"feature_version": "request-features/1", "request_id": "3f9a…", "timestamp": "2026-11-23T00:00:10Z",
+{"feature_version": "request-features/2", "request_id": "3f9a…", "timestamp": "2026-11-23T00:00:10Z",
  "api_id": "GET /api/memos/{id}", "actor": "(가명)",
  "values": {"recent_requests": 0, "object_seen_before": 0, "sequential": -1, "...": 0},
  "missing": {"seconds_since_previous": "no_recent_request", "sequential": "no_sequential_flag"}}
@@ -58,9 +59,10 @@
 ## 3. 바꾼 것
 
 - `collector_events`(공통 함수)가 `request_id`를 넘긴다. 로그에 없으면 `""`이다. 게이트웨이가 붙인 무작위 값이라 사용자 정보가 아니다.
-- 새 모듈 `screening/request_features.py`(`request_rows`, `validate_row`). 창 피처(`features.window`)와 피처 버전(`screening-features/4`)은 바꾸지 않았다.
+- 새 모듈 `screening/request_features.py`(`request_rows`, `validate_row`). 창 피처(`features.window`)와 창 피처 버전은 바꾸지 않았다.
+- `request-features/2`(2026-11-27): 응답 소유자 `owner_is_other`를 응답 피처로 더했다. 소유자 설정(`ownership`)을 `collector_events`에 주면 계산된다. 상태코드로 소유를 추정하지 않는다.
 
-## 4. 확인 (`src/ap_eye/tests/test_request_features.py`, 9개)
+## 4. 확인 (`src/ap_eye/tests/test_request_features.py`, 14개)
 
 | 확인 | 결과 |
 |---|---|
@@ -73,12 +75,15 @@
 | 오류 응답 | 응답 크기·객체 수 0 |
 | 원문·`null` 없음 | 번호·토큰 지문·IP·UA 지문이 출력에 없고 `null`이 없다 |
 | 묶음 분할 | 600초 앞부터면 전체 로그와 같은 줄 |
+| 응답 소유자 (VulnShop 모양) | 로그인 뒤 내 정보 0, 남의 정보 1. **이력 없이 단건 조회만으로 1**이 나온다 |
+| 소유자 모름 | 로그인 전 `requester_not_linked`, 403 `no_success`, 익명 `anonymous`, 소유자 키 없는 입력 `not_computed` |
+| 소유자 원문 없음 | 토큰 지문·이메일이 출력에 없다 |
 
 모두 합성 데이터라 **탐지 성능 검증은 아니다.**
 
 ## 5. 한계와 다음
 
-- **단건 BOLA는 아직 못 가른다.** 위 피처는 "처음 보는 객체를 한 번 조회했다"까지는 보여 주지만, 그 객체가 **남의 것인지**는 모른다. 단건 인가 위반을 가르는 핵심은 응답 소유자다. 응답의 소유자 값(대상 설정 `owner_pointer`)을 지문으로 바꿔 "이 요청자가 처음 보는 소유자인가"를 요청 피처로 넣는 것이 다음 작업이다(응답 소유자 이슈, PR #191 리뷰에서 J4EH00N 동의).
+- ~~단건 BOLA는 아직 못 가른다~~ → `request-features/2`에서 응답 소유자(`owner_is_other`)를 넣었다(#233). 로그인 응답에 토큰과 사용자 ID가 있는 앱(VulnShop)에서 남의 객체 단건 조회가 1이 된다. 쿠키 세션 앱(Memos)은 요청자를 잇지 못해 -1이고, 공유·공개 객체 예외는 요청 줄만으로는 판단하지 않는다(창 쪽 소유자 규칙이 기준 창으로 본다).
 - 이력은 같은 API 안에서만 센다. 다른 API에서 한 행동은 이 줄에 들어가지 않는다.
 - 300초보다 오래된 이력은 없다. 느린 탐색은 이 줄만으로 잡기 어렵다.
 - 응답 피처는 응답이 끝나야 계산된다. "요청 도착 즉시 차단"용이면 요청 피처만 쓸 수 있다.
