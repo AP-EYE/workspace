@@ -37,12 +37,16 @@ def main() -> None:
             routing = page.locator('[data-routing-state]')
             expect(routing).to_have_count(1)
             expect(routing).to_have_attribute('data-routing-state', key)
+            # The route lives in the closed detail drawer's collapsed "기술 기록" section (#263).
+            page.evaluate("() => { const d = document.querySelector('[data-result-drawer]'); "
+                          "d.showModal(); d.querySelector('details.drawer-tech').open = true; }")
             expect(routing).to_be_visible()
             expect(page.locator('[data-ml-result]')).to_have_count(1)  # separate from the ML badge
             text = page.locator('#out').inner_text()
             for banned in ('BOLA 확정', '정상 확정', '안전'):
                 assert banned not in routing.inner_text(), (key, banned)
-            assert '알림 없음' in text  # the rule card keeps its own title
+            # The card keeps its own title and signal label (#263: ML hit labels it 이상 징후).
+            assert 'GET /notes' in text and '이상 징후' in text, key
         page.locator('[data-routing-state]').screenshot(path=str(Path('.runtime') / 'routing-signal.png'))
         browser.close()
     print('routing browser check passed')
