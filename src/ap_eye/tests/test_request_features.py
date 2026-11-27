@@ -32,7 +32,8 @@ class RequestFeatureTests(unittest.TestCase):
         self.assertEqual(only["values"]["recent_requests"], 0)
         self.assertEqual(only["values"]["object_seen_before"], 0)
         self.assertEqual(only["values"]["response_objects"], 1)
-        self.assertEqual(set(only["missing"]), {"seconds_since_previous", "sequential"})  # nothing before it
+        self.assertEqual(set(only["missing"]), {"seconds_since_previous", "sequential", "owner_is_other"})
+        self.assertEqual(only["missing"]["owner_is_other"], "not_configured")  # no ownership configuration
         events = collector_events([record(10, 734101)], pseudonym_key=KEY)
         win = window(events, api_id=events[0]["api_id"], actor=events[0]["actor"], start=BASE.isoformat(),
                      seconds=300, coverage_start=BASE.isoformat(), coverage_end=(BASE + timedelta(seconds=300)).isoformat())
@@ -100,6 +101,74 @@ class RequestFeatureTests(unittest.TestCase):
         later = rows([r for r, t in zip(log, (0, 250, 500, 700, 900)) if t >= start])
         self.assertEqual(whole[-1]["values"], later[-1]["values"])
 
+
+# VulnShop (sr33jih/vulnshop): POST /api/auth/login -> {"token", "user": {"id"}}; GET /api/users/:id -> {"user"}
+OWNERSHIP = {"owners": {"GET /api/users/{id}": {"owner": "/user/id"}},
+             "logins": {"POST /api/auth/login": {"token": "/token", "user": "/user/id"}}}
+
+
+def vulnshop(t, method, path, *, token=None, body=None, status=200):
+    response = {"headers": {"content-type": "application/json"}, "body": {"bytes": 80, "logged": "full"}}
+    if body is not None:
+        response["body"]["content"] = body
+    return to_event({"time": (BASE + timedelta(seconds=t)).isoformat(), "method": method, "path": path,
+                     "status": status, "request_id": f"req-{t}",
+                     "request": {"headers": {"authorization": token} if token else {}}, "response": response})
+
+
+def login(t, token, user):  # the login request itself has no Authorization header
+    return vulnshop(t, "POST", "/api/auth/login", body={"token": token, "user": {"id": user, "email": f"u{user}@x.test"}})
+
+
+def profile(t, token, user, status=200):
+    return vulnshop(t, "GET", f"/api/users/{user}", token=token, status=status,
+                    body={"user": {"id": user, "email": f"u{user}@x.test"}} if status == 200 else None)
+
+
+def owner_rows(records):
+    return request_rows(collector_events(records, pseudonym_key=KEY, ownership=OWNERSHIP))
+
+
+class OwnerFeatureTests(unittest.TestCase):
+    """request-features/2: the row of a single read of another user's object says so (#233)."""
+
+    def test_own_and_other_reads_after_login(self):
+        result = owner_rows([login(0, "hmac:john", 2), profile(10, "hmac:john", 2), profile(20, "hmac:john", 3)])
+        self.assertEqual([r["values"]["owner_is_other"] for r in result[1:]], [0, 1])
+        for row in result:
+            validate_row(row)
+        self.assertNotIn("owner_is_other", result[2]["missing"])
+
+    def test_a_single_foreign_read_is_flagged_without_any_history(self):
+        """The window needs gap features and a baseline; this row needs only the login and the response."""
+        row = owner_rows([login(0, "hmac:john", 2), profile(5, "hmac:john", 3)])[1]
+        self.assertEqual((row["values"]["owner_is_other"], row["values"]["recent_requests"]), (1, 0))
+
+    def test_unknown_owner_is_minus_one_with_the_reason(self):
+        result = owner_rows([profile(0, "hmac:john", 3),                       # no login seen yet
+                             login(5, "hmac:john", 2), profile(10, "hmac:john", 3, status=403),  # denied
+                             profile(20, None, 3)])                             # anonymous
+        reasons = [(r["values"]["owner_is_other"], r["missing"].get("owner_is_other")) for r in result]
+        self.assertEqual(reasons[0], (-1, "requester_not_linked"))
+        self.assertEqual(reasons[2], (-1, "no_success"))          # an error response has no owner
+        self.assertEqual(reasons[3][0], -1)
+        self.assertEqual(reasons[3][1], "anonymous")
+        self.assertEqual(owner_rows([profile(0, "hmac:john", 3)])[0]["missing"]["owner_is_other"],
+                         "requester_not_linked")
+
+    def test_rows_without_owner_keys_are_not_computed(self):
+        """Events from another projection without the #233 keys: -1 'not_computed', not a guess."""
+        events = collector_events([record(0, 1)], pseudonym_key=KEY)
+        for event in events:
+            for key in ("owners", "owner_status", "owner_is_other"):
+                event.pop(key, None)
+        self.assertEqual(request_rows(events)[0]["missing"]["owner_is_other"], "not_computed")
+
+    def test_no_raw_owner_or_token_in_rows(self):
+        dumped = json.dumps(owner_rows([login(0, "hmac:john", 2), profile(10, "hmac:john", 3)]))
+        for raw in ("hmac:john", "u3@x.test", "u2@x.test"):
+            self.assertNotIn(raw, dumped)
+        self.assertNotIn("null", dumped)
 
 if __name__ == "__main__":
     unittest.main()

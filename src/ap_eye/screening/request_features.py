@@ -22,7 +22,7 @@ from datetime import timedelta
 from ap_eye.screening.features import (AUTOMATION_UA, LOOKBACK_SECONDS, MISSING, NON_AUTOMATION_UA,
                                        WARMUP_SECONDS, finite, stamp)
 
-VERSION = "request-features/1"
+VERSION = "request-features/2"  # /2: owner_is_other (#233)
 # A batch must start this long before the first request it scores so that every row is the same
 # however the log was split: history looks back LOOKBACK_SECONDS, and `sequential` comes from
 # collector_events, which needs WARMUP_SECONDS (#191 review).
@@ -41,6 +41,8 @@ FEATURES = {
     "response_not_found": ("response", "1 if this response is 404, else 0"),
     "response_bytes": ("response", "bytes of this 2xx response; 0 for non-2xx (nothing received)"),
     "response_objects": ("response", "objects in this 2xx JSON response; 0 for non-2xx"),
+    "owner_is_other": ("response", "1 if this 2xx response is owned by someone other than the login-linked "
+                                   "requester (#233), 0 if the requester's own"),
 }
 HISTORY = ("recent_requests", "recent_distinct_objects", "recent_denied", "recent_not_found",
            "seconds_since_previous", "object_seen_before")
@@ -112,6 +114,15 @@ def request_rows(events: list[dict]) -> list[dict]:
                 values[name] = value
             else:
                 values[name], missing[name] = MISSING, "not_collected_or_invalid"
+        # #233: one read of another user's object is the read-BOLA case, and this row can say so on its own
+        # (a window needs the gap features too). Taken from collector_events, never inferred from the status.
+        other = event.get("owner_is_other", MISSING)
+        values["owner_is_other"] = other if other in (0, 1) else MISSING
+        if values["owner_is_other"] == MISSING:
+            status_reason = event.get("owner_status")
+            missing["owner_is_other"] = ("not_computed" if "owner_is_other" not in event
+                                         else status_reason if status_reason and status_reason != "ok"
+                                         else "anonymous" if not actor else "requester_not_linked")
         rows[i] = {"feature_version": VERSION, "request_id": event.get("request_id") or "",
                    "timestamp": event["timestamp"], "api_id": event["api_id"], "actor": actor or "",
                    "values": {name: values[name] for name in FEATURES}, "missing": missing}
