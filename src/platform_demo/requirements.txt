@@ -8,3 +8,5 @@ PyYAML>=6.0
 fastapi>=0.135
 uvicorn>=0.44
 httpx>=0.28
+# ES read-only tools over the official MCP stdio transport (#256).
+mcp==1.27.1

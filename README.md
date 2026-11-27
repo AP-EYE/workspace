@@ -6,6 +6,8 @@ API를 목록화하고 트래픽의 이상 징후를 찾으며 AI로 취약점�
 
 현재 우선 연구 범위는 읽기 BOLA다. 플랫폼 전체 구조와 구현 범위는 [아키텍처 초안](arch/architecture.md)에 정리했다.
 
+Docker Desktop을 켠 뒤 `python scripts/service.py up`으로 대시보드, VulnShop, 게이트웨이, ES와 로컬 LLM을 함께 실행해요. 최초 계정 준비와 실제 요청의 분석 확인까지 자동으로 진행해요. [통합 서비스 실행 안내](docs/service-guide.md)를 참고해요.
+
 # AP-EYE team_hub
 
 AP-EYE(CCIT-2) 팀의 코드, 연구 문서, 피드백, 회의 기록을 모으는 단일 저장소다.

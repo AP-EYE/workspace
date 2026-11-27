@@ -1,0 +1,93 @@
+"""Model-selected MCP session lookup, before the final constrained judgment."""
+from __future__ import annotations
+
+import asyncio
+from datetime import timedelta
+import hashlib
+import json
+import os
+import sys
+from time import perf_counter
+
+import anyio
+from mcp import ClientSession, StdioServerParameters
+from mcp.client.stdio import stdio_client
+
+from ap_eye.model.backends.ollama import OllamaBackend
+from ap_eye.model.stage2 import prepare_input, validate_stage2_config, session_budget
+
+
+class MCPContextError(ValueError):
+    def __init__(self, code):
+        super().__init__(code)
+        self.code = code
+
+
+async def _read(request_id, backend, trace, budget):
+    env = {key: os.environ[key] for key in ('PATH', 'PYTHONPATH', 'ES_HOST', 'ES_PASSWORD', 'ES_API_KEY')
+           if key in os.environ}
+    env['AP_EYE_MCP_ANCHOR'] = request_id
+    env['AP_EYE_MCP_BUDGET'] = str(budget)
+    params = StdioServerParameters(command=sys.executable, args=['-m', 'ap_eye.collector.es_mcp'], env=env)
+    # This server is local stdio, not a listening network service. The model has no command control.
+    with anyio.fail_after(90):
+        async with stdio_client(params) as (read, write):
+            async with ClientSession(read, write, read_timeout_seconds=timedelta(seconds=60)) as session:
+                initialized = await session.initialize()
+                trace['protocol'] = initialized.protocolVersion
+                listed = await session.list_tools()
+                tool = next((t for t in listed.tools if t.name == 'read_session'), None)
+                if tool is None:
+                    trace['status'] = 'mcp_unavailable'
+                    raise MCPContextError('mcp_unavailable')
+                trace['context_model_calls'] = 1
+                message = await anyio.to_thread.run_sync(lambda: backend.select_tool({
+                    'type': 'function', 'function': {'name': tool.name,
+                    'description': tool.description, 'parameters': tool.inputSchema}}))
+                calls = message.get('tool_calls', [])
+                if not calls:
+                    trace['status'] = 'mcp_not_called'
+                    raise MCPContextError('mcp_not_called')
+                if (len(calls) != 1 or calls[0].get('function', {}).get('name') != 'read_session'
+                        or calls[0]['function'].get('arguments') != {}):
+                    trace['status'] = 'mcp_invalid_call'
+                    raise MCPContextError('mcp_invalid_call')
+                trace['tool'] = 'read_session'
+                result = await session.call_tool('read_session', arguments={})
+                if result.isError:
+                    trace['status'] = 'mcp_unavailable'
+                    raise MCPContextError('mcp_unavailable')
+                data = result.structuredContent
+                if data is None:
+                    data = json.loads(next(c.text for c in result.content if c.type == 'text'))
+                trace['search_calls'] = data.get('search_calls', 0)
+                if data.get('status') != 'ok':
+                    trace['status'] = 'mcp_empty' if data.get('status') == 'empty' else 'mcp_unavailable'
+                    raise MCPContextError('mcp_empty' if data.get('status') == 'empty' else 'mcp_unavailable')
+                summary = data['session']
+                trace.update(status='ok', result_sha256=hashlib.sha256(
+                    json.dumps(summary, sort_keys=True).encode()).hexdigest(),
+                    events=len(summary['events']), limits=data['limits'])
+                return summary
+
+
+def enrich(prepared, request_id, config, trace, *, backend=None):
+    started = perf_counter()
+    trace.update(status='running', transport='stdio', context_model_calls=0)
+    try:
+        config = validate_stage2_config(config)
+        backend = backend or OllamaBackend(model=config['model'], endpoint=config['endpoint'],
+            timeout_seconds=min(config['timeout_seconds'], 45), max_output_tokens=256, temperature=0)
+        summary = asyncio.run(_read(request_id, backend, trace, session_budget(
+            {'status': 'ok', 'decision': prepared['first_stage_state']}, evidence=prepared['evidence'])))
+        return prepare_input({'status': 'ok', 'decision': prepared['first_stage_state']},
+                             evidence=prepared['evidence'], session=summary)
+    except MCPContextError as error:
+        trace.update(status=error.code)
+        raise
+    except Exception:
+        code = trace['status'] if trace.get('status', '').startswith('mcp_') else 'mcp_unavailable'
+        trace.update(status=code)
+        raise MCPContextError(code) from None
+    finally:
+        trace['elapsed_seconds'] = round(perf_counter() - started, 3)

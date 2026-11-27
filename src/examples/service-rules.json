@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "window_seconds": 15,
+  "event_variables": {},
+  "derived_metrics": {},
+  "rules": {
+    "demo_multi_object_read": {
+      "description": "연결 확인용: 15초 동안 서로 다른 객체를 2개 이상 조회해요. 실측한 탐지 기준이나 BOLA 확정 판정은 아니에요.",
+      "enabled": true,
+      "alert": true,
+      "all": [{"metric": "distinct_ids", "op": "gte", "value": 2}]
+    }
+  }
+}

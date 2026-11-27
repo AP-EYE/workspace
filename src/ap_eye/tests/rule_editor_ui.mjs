@@ -49,7 +49,7 @@ assert.doesNotMatch(observedEvidence, /정상 기준/);
 const observedCard = context.opsResults([{id: 'fixture', at: '2026-11-01T00:00:00Z', username: 'fixture',
   payload: {result: {api_id: 'GET /api', ...observedOnly}, origin: 'import_window'}}], 'analysis', {role: 'viewer'});
 assert.match(observedCard, /관측 전용/);
-assert.doesNotMatch(observedCard, /알림 없음/);
+assert.doesNotMatch(observedCard, /신호 없음/);
 const builtins = ['requests', 'distinct_ids', 'distinct_ratio', 'median_gap_seconds', 'error_ratio',
   'fixed_status_401_count', 'fixed_status_403_count', 'fixed_status_404_count', 'fixed_status_5xx_count',
   'fixed_missing_object_id_count', 'fixed_distinct_status_count', 'fixed_request_span_seconds',
@@ -150,7 +150,7 @@ assert.match(partiallyKnown, /gap_needed<\/strong><span>확인 필요/);
 assert.doesNotMatch(partiallyKnown, /gap_needed<\/strong><span>조건 미일치/);
 const inputStatus = vm.runInContext('opsInputStatus', context);
 const waiting = inputStatus({environment:'test', input:{spec:null, traffic:null}, ingest:{state:'gap', source_name:'trusted-gateway', failed:1}});
-assert.match(waiting, /로그 누락·자동 수집 중단/);
+assert.match(waiting, /로그 누락, 자동 수집 중단/);
 assert.doesNotMatch(waiting, /자동 수집 중<\/span>/);
 const running = inputStatus({environment:'test', input:{spec:null, traffic:{payload:{source_name:'trusted-gateway', received:2, parsed:2, failed:0, analyzable:2, events_retained:2, last_seen:'2026-11-03T01:00:00Z'}}}, ingest:{state:'running', source_name:'trusted-gateway', received:8, parsed:7, failed:1}});
 assert.match(running, /data-input-count="received">8줄/);
@@ -162,7 +162,7 @@ const deferred = context.opsResults([{id: 'window-2', at: '2026-11-02T00:00:00Z'
   origin: 'import_window', state: 'open', result: {api_id: 'GET /records/{id}', status: 'insufficient_data', alert: null, reason: 'window coverage unconfirmed'}
 }}], 'analysis', {role: 'viewer'});
 assert.match(deferred, /구간 전체를 포함했는지 확인할 수 없어/);
-assert.doesNotMatch(deferred, /알림 없음/);
+assert.doesNotMatch(deferred, /신호 없음/);
 const automatic = context.opsResults([{id: 'window-3', at: '2026-11-02T00:00:00Z', username: 'analyst', payload: {
   origin: 'auto_window', state: 'open', result: {api_id: 'GET /records/{id}', status: 'insufficient_data', alert: null}
 }}], 'analysis', {role: 'viewer'});
@@ -172,7 +172,7 @@ const manual = context.opsResults([{id: 'replay-1', at: '2026-11-02T00:00:00Z', 
   origin: 'manual_replay', state: 'open', result: {api_id: 'GET /records/{id}', status: 'ok', alert: false}
 }}], 'analysis', {role: 'viewer'});
 assert.match(manual, /수동 재생 검증/);
-assert.match(manual, /알림 없음/);
+assert.match(manual, /신호 없음/);
 const unknownOrigin = context.opsResults([{id: 'legacy-1', at: '2026-11-02T00:00:00Z', username: 'analyst', payload: {
   state: 'open', result: {api_id: 'GET /records/{id}', status: 'ok', alert: false}
 }}], 'analysis', {role: 'viewer'});
@@ -543,7 +543,7 @@ for (const [key, ml] of Object.entries(mlCases)) {
   assert.match(html, new RegExp(`<section class="ml-signal" data-ml-result data-ml-state="${key}" aria-label="ML 참고 신호"`));
   assert.match(html, new RegExp(`<span class="ml-badge ${colors[key] || 'gray'}">${labels[key]}</span>`));
   assert.equal((html.match(/data-ml-result/g) || []).length, 1);
-  assert.match(html, /합성 모델 · 미검증/);
+  assert.match(html, /합성 모델, 미검증/);
   assert.match(html, /관측 전용/);              // 규칙 제목/상태 불변
   assert.match(html, /data-stage2-section/);
   assert.doesNotMatch(html, /ML 신호 · |role="alert"|aria-live/);
@@ -575,7 +575,7 @@ assert.match(evidence, /<dt>anomalous 원값<\/dt><dd>false<\/dd>/);
 assert.match(evidence, /<dt>임계값 검증<\/dt><dd>미검증<\/dd>/);
 assert.match(evidence, /<dt>학습 구간 수<\/dt><dd>24<\/dd>/);
 assert.match(evidence, /<dt>분석 대상 API<\/dt><dd>GET \/notes<\/dd>/);
-assert.match(evidence, /ops-default-window-screening · 모델용 대체 식별자 · 실제 API 아님/);
+assert.match(evidence, /ops-default-window-screening, 모델용 대체 식별자, 실제 API 아님/);
 assert.match(evidence, /ML 원본 값/);
 assert.match(context.opsMlEvidence(okMl(), undefined), /<dt>분석 대상 API<\/dt><dd>기록 없음<\/dd>/);
 assert.match(context.opsMlEvidence(okMl({api_id: 'GET /real'}), 'GET /real'), /<dt>모델 api_id<\/dt><dd>GET \/real<\/dd>/);
@@ -630,12 +630,12 @@ const trafficSnapshot = JSON.stringify(trafficRows);
 const traffic = await renderTraffic(trafficRows);
 const noticeCount = () => (traffic.page().match(/id="ml-screening-notice"/g) || []).length;
 assert.equal(noticeCount(), 1);
-assert.match(traffic.page(), /규칙 평가와 ML 참고 신호/);
-assert.match(traffic.page(), /BOLA 판정이 아닙니다\. 규칙 알림·조치 상태와 별개입니다\./);
-assert.ok(traffic.page().indexOf('ml-screening-notice') < traffic.page().indexOf('id="analysis-api"'));
+assert.match(traffic.page(), /이상 징후와 판단 근거/);
+assert.match(traffic.page(), /BOLA 판정이 아닙니다\. 규칙 알림, 조치 상태와 별개입니다\./);
+assert.ok(traffic.page().indexOf('ml-screening-notice') > traffic.page().indexOf('id="analysis-api"'));
 assert.doesNotMatch(traffic.page(), /학습 구간 수 24|24개 구간/);
 assert.equal(traffic.rows(), 8);
-assert.equal(traffic.count(), '평가 8건 · ML 이상 2건');
+assert.equal(traffic.count(), '평가 8건, ML 이상 2건');
 assert.equal((traffic.el('#analysis-results').innerHTML.match(/ML은 합성 기준 구간으로 만든/g) || []).length, 0);
 assert.equal((traffic.el('#analysis-results').innerHTML.match(/aria-describedby="ml-screening-notice"/g) || []).length, 8);
 assert.deepEqual([...traffic.page().matchAll(/<select id="analysis-api">(.*?)<\/select>/g)][0][1].match(/value="[^"]*"/g), ['value="all"', 'value="GET /notes"', 'value="GET /other"']);
@@ -643,7 +643,7 @@ assert.match(traffic.page(), /<select id="analysis-ml">(<option value="[a-z_]+">
 // 관측 전용 + ML 이상만 -> 이상 행만 (a1)
 traffic.apply('#analysis-outcome', 'observed'); traffic.apply('#analysis-ml', 'anomalous');
 assert.equal(traffic.rows(), 1);
-assert.equal(traffic.count(), '1건 표시 · 전체 8건 · ML 이상 1건');
+assert.equal(traffic.count(), '1건 표시, 전체 8건, ML 이상 1건');
 // 기존 alert 필터는 ML 이상만으로 행을 편입하지 않는다 (a8 은 alert 이므로 포함, a1 은 observed 라 제외)
 traffic.apply('#analysis-outcome', 'alert'); traffic.apply('#analysis-ml', 'all');
 assert.equal(traffic.rows(), 2);                      // a4, a8
@@ -655,7 +655,7 @@ const expectedByState = {all: 8, anomalous: 2, clear: 1, insufficient_data: 1, e
 for (const [state, n] of Object.entries(expectedByState)) {
   traffic.apply('#analysis-ml', state);
   assert.equal(traffic.rows(), n, state);
-  assert.match(traffic.count(), n === 8 ? /^평가 8건/ : new RegExp(`^${n}건 표시 · 전체 8건`));
+  assert.match(traffic.count(), n === 8 ? /^평가 8건/ : new RegExp(`^${n}건 표시, 전체 8건`));
   assert.equal(noticeCount(), 1);                     // 재렌더 후에도 공통 경고는 하나
   if (state !== 'all') assert.equal((traffic.el('#analysis-results').innerHTML.match(new RegExp(`data-ml-state="${state}"`, 'g')) || []).length, n);
 }
@@ -666,11 +666,11 @@ traffic.apply('#analysis-ml', 'clear');
 assert.equal(traffic.rows(), 0);
 assert.match(traffic.el('#analysis-results').innerHTML, /선택한 조건의 분석 결과가 없습니다/);
 assert.doesNotMatch(traffic.el('#analysis-results').innerHTML, /게이트웨이 로그를 반영/);
-assert.equal(traffic.count(), '0건 표시 · 전체 8건 · ML 이상 0건');
+assert.equal(traffic.count(), '0건 표시, 전체 8건, ML 이상 0건');
 // 실제 데이터 없음에서는 기존 안내 유지
 const emptyTraffic = await renderTraffic([]);
 assert.match(emptyTraffic.el('#analysis-results').innerHTML, /아직 분석한 트래픽이 없습니다/);
-assert.equal(emptyTraffic.count(), '평가 0건 · ML 이상 0건');
+assert.equal(emptyTraffic.count(), '평가 0건, ML 이상 0건');
 // ML 필터링은 입력 데이터를 바꾸지 않는다
 assert.equal(JSON.stringify(trafficRows), trafficSnapshot);
 // 필터가 있는 distinct(403 거부 객체 수) 설명

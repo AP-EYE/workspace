@@ -1,0 +1,3626 @@
+[
+  {
+    "case_id": "test-00-r0",
+    "split": "test",
+    "actor_alias": "test-00",
+    "kind": "normal_single",
+    "start": "2026-11-27T02:20:30+00:00",
+    "request_ids": [
+      "87a3a16c03a1a118d31032f5cfc7a907"
+    ],
+    "request_gold": [
+      false
+    ],
+    "gold": false,
+    "policy_ref": "policy.json",
+    "events": [
+      {
+        "timestamp": "2026-11-27T02:20:33Z",
+        "api_id": "GET /api/users/{id}",
+        "actor": "73da5a68451d8973000f8b17",
+        "record_id": "fd382ca44f87720d15b32bd055f4e89c2fa912819a1e59982379d10d885c130c",
+        "status": 200
+      }
+    ],
+    "window": {
+      "api_id": "GET /api/users/{id}",
+      "actor": "73da5a68451d8973000f8b17",
+      "start": "2026-11-27T02:20:30+00:00",
+      "end": "2026-11-27T02:20:45+00:00",
+      "duration_seconds": 15,
+      "requests": 1,
+      "identified_requests": 1,
+      "distinct_ids": 1,
+      "distinct_ratio": 1.0,
+      "median_gap_seconds": null,
+      "error_ratio": 0.0,
+      "fixed_status_401_count": 0,
+      "fixed_status_403_count": 0,
+      "fixed_status_404_count": 0,
+      "fixed_status_5xx_count": 0,
+      "fixed_missing_object_id_count": 0,
+      "fixed_distinct_status_count": 1,
+      "fixed_request_span_seconds": null,
+      "fixed_avg_status": 200.0,
+      "fixed_min_status": 200,
+      "fixed_max_status": 200
+    },
+    "rule_result": {
+      "api_id": "GET /api/users/{id}",
+      "actor": "73da5a68451d8973000f8b17",
+      "duration_seconds": 15,
+      "start": "2026-11-27T02:20:30+00:00",
+      "meaning": "traffic anomaly, not an authorization verdict",
+      "status": "ok",
+      "alert": false,
+      "reason": null,
+      "signals": {
+        "demo_multi_object_read": {
+          "matched": false,
+          "observed": {
+            "distinct_ids": 1
+          }
+        }
+      }
+    },
+    "vector": null,
+    "ml_result": {
+      "status": "insufficient_data"
+    },
+    "routed_ml_result": {
+      "status": "insufficient_data"
+    },
+    "route": {
+      "version": "ap-eye.first-stage-routing/2",
+      "state": "insufficient",
+      "reason": "ml_unusable",
+      "rule_state": "clear",
+      "ml_state": "insufficient",
+      "window_verified": true
+    },
+    "ml_prediction": null,
+    "route_prediction": null
+  },
+  {
+    "case_id": "test-01-r0",
+    "split": "test",
+    "actor_alias": "test-01",
+    "kind": "normal_single",
+    "start": "2026-11-27T02:20:30+00:00",
+    "request_ids": [
+      "c30c42e7f59b729fc708747a038e9a01"
+    ],
+    "request_gold": [
+      false
+    ],
+    "gold": false,
+    "policy_ref": "policy.json",
+    "events": [
+      {
+        "timestamp": "2026-11-27T02:20:33Z",
+        "api_id": "GET /api/users/{id}",
+        "actor": "4ddd9d1b08cec169054f507e",
+        "record_id": "4d8222427e6ff0dabf53e4cf412a587d7bae7922bfa95dfc792eaadc489e5c2d",
+        "status": 200
+      }
+    ],
+    "window": {
+      "api_id": "GET /api/users/{id}",
+      "actor": "4ddd9d1b08cec169054f507e",
+      "start": "2026-11-27T02:20:30+00:00",
+      "end": "2026-11-27T02:20:45+00:00",
+      "duration_seconds": 15,
+      "requests": 1,
+      "identified_requests": 1,
+      "distinct_ids": 1,
+      "distinct_ratio": 1.0,
+      "median_gap_seconds": null,
+      "error_ratio": 0.0,
+      "fixed_status_401_count": 0,
+      "fixed_status_403_count": 0,
+      "fixed_status_404_count": 0,
+      "fixed_status_5xx_count": 0,
+      "fixed_missing_object_id_count": 0,
+      "fixed_distinct_status_count": 1,
+      "fixed_request_span_seconds": null,
+      "fixed_avg_status": 200.0,
+      "fixed_min_status": 200,
+      "fixed_max_status": 200
+    },
+    "rule_result": {
+      "api_id": "GET /api/users/{id}",
+      "actor": "4ddd9d1b08cec169054f507e",
+      "duration_seconds": 15,
+      "start": "2026-11-27T02:20:30+00:00",
+      "meaning": "traffic anomaly, not an authorization verdict",
+      "status": "ok",
+      "alert": false,
+      "reason": null,
+      "signals": {
+        "demo_multi_object_read": {
+          "matched": false,
+          "observed": {
+            "distinct_ids": 1
+          }
+        }
+      }
+    },
+    "vector": null,
+    "ml_result": {
+      "status": "insufficient_data"
+    },
+    "routed_ml_result": {
+      "status": "insufficient_data"
+    },
+    "route": {
+      "version": "ap-eye.first-stage-routing/2",
+      "state": "insufficient",
+      "reason": "ml_unusable",
+      "rule_state": "clear",
+      "ml_state": "insufficient",
+      "window_verified": true
+    },
+    "ml_prediction": null,
+    "route_prediction": null
+  },
+  {
+    "case_id": "test-02-r0",
+    "split": "test",
+    "actor_alias": "test-02",
+    "kind": "normal_single",
+    "start": "2026-11-27T02:20:30+00:00",
+    "request_ids": [
+      "48b9b0990466446cc9a1b8838903b3c5"
+    ],
+    "request_gold": [
+      false
+    ],
+    "gold": false,
+    "policy_ref": "policy.json",
+    "events": [
+      {
+        "timestamp": "2026-11-27T02:20:32Z",
+        "api_id": "GET /api/users/{id}",
+        "actor": "39bf59fb7175e95e5e8aa7fb",
+        "record_id": "9f0a6c0637558917d15cd7bf293ad21f55776f1c9c2eea6ce1c69b207df81b38",
+        "status": 200
+      }
+    ],
+    "window": {
+      "api_id": "GET /api/users/{id}",
+      "actor": "39bf59fb7175e95e5e8aa7fb",
+      "start": "2026-11-27T02:20:30+00:00",
+      "end": "2026-11-27T02:20:45+00:00",
+      "duration_seconds": 15,
+      "requests": 1,
+      "identified_requests": 1,
+      "distinct_ids": 1,
+      "distinct_ratio": 1.0,
+      "median_gap_seconds": null,
+      "error_ratio": 0.0,
+      "fixed_status_401_count": 0,
+      "fixed_status_403_count": 0,
+      "fixed_status_404_count": 0,
+      "fixed_status_5xx_count": 0,
+      "fixed_missing_object_id_count": 0,
+      "fixed_distinct_status_count": 1,
+      "fixed_request_span_seconds": null,
+      "fixed_avg_status": 200.0,
+      "fixed_min_status": 200,
+      "fixed_max_status": 200
+    },
+    "rule_result": {
+      "api_id": "GET /api/users/{id}",
+      "actor": "39bf59fb7175e95e5e8aa7fb",
+      "duration_seconds": 15,
+      "start": "2026-11-27T02:20:30+00:00",
+      "meaning": "traffic anomaly, not an authorization verdict",
+      "status": "ok",
+      "alert": false,
+      "reason": null,
+      "signals": {
+        "demo_multi_object_read": {
+          "matched": false,
+          "observed": {
+            "distinct_ids": 1
+          }
+        }
+      }
+    },
+    "vector": null,
+    "ml_result": {
+      "status": "insufficient_data"
+    },
+    "routed_ml_result": {
+      "status": "insufficient_data"
+    },
+    "route": {
+      "version": "ap-eye.first-stage-routing/2",
+      "state": "insufficient",
+      "reason": "ml_unusable",
+      "rule_state": "clear",
+      "ml_state": "insufficient",
+      "window_verified": true
+    },
+    "ml_prediction": null,
+    "route_prediction": null
+  },
+  {
+    "case_id": "test-03-r0",
+    "split": "test",
+    "actor_alias": "test-03",
+    "kind": "normal_single",
+    "start": "2026-11-27T02:20:30+00:00",
+    "request_ids": [
+      "4e25e681e23a7a86ad71f88cebf4dca3"
+    ],
+    "request_gold": [
+      false
+    ],
+    "gold": false,
+    "policy_ref": "policy.json",
+    "events": [
+      {
+        "timestamp": "2026-11-27T02:20:33Z",
+        "api_id": "GET /api/users/{id}",
+        "actor": "59a545b5c93b985248987d29",
+        "record_id": "b049b1611eff2b3de8ddc6aeb0848c1028109f6539afed1b038a6b03cb26baa7",
+        "status": 200
+      }
+    ],
+    "window": {
+      "api_id": "GET /api/users/{id}",
+      "actor": "59a545b5c93b985248987d29",
+      "start": "2026-11-27T02:20:30+00:00",
+      "end": "2026-11-27T02:20:45+00:00",
+      "duration_seconds": 15,
+      "requests": 1,
+      "identified_requests": 1,
+      "distinct_ids": 1,
+      "distinct_ratio": 1.0,
+      "median_gap_seconds": null,
+      "error_ratio": 0.0,
+      "fixed_status_401_count": 0,
+      "fixed_status_403_count": 0,
+      "fixed_status_404_count": 0,
+      "fixed_status_5xx_count": 0,
+      "fixed_missing_object_id_count": 0,
+      "fixed_distinct_status_count": 1,
+      "fixed_request_span_seconds": null,
+      "fixed_avg_status": 200.0,
+      "fixed_min_status": 200,
+      "fixed_max_status": 200
+    },
+    "rule_result": {
+      "api_id": "GET /api/users/{id}",
+      "actor": "59a545b5c93b985248987d29",
+      "duration_seconds": 15,
+      "start": "2026-11-27T02:20:30+00:00",
+      "meaning": "traffic anomaly, not an authorization verdict",
+      "status": "ok",
+      "alert": false,
+      "reason": null,
+      "signals": {
+        "demo_multi_object_read": {
+          "matched": false,
+          "observed": {
+            "distinct_ids": 1
+          }
+        }
+      }
+    },
+    "vector": null,
+    "ml_result": {
+      "status": "insufficient_data"
+    },
+    "routed_ml_result": {
+      "status": "insufficient_data"
+    },
+    "route": {
+      "version": "ap-eye.first-stage-routing/2",
+      "state": "insufficient",
+      "reason": "ml_unusable",
+      "rule_state": "clear",
+      "ml_state": "insufficient",
+      "window_verified": true
+    },
+    "ml_prediction": null,
+    "route_prediction": null
+  },
+  {
+    "case_id": "test-04-r0",
+    "split": "test",
+    "actor_alias": "test-04",
+    "kind": "normal_regular",
+    "start": "2026-11-27T02:20:30+00:00",
+    "request_ids": [
+      "01b39306b5e7d1604d2982a7fe2f202d",
+      "17037ba88f3a89199d7ab307774d93e0",
+      "5be0d2f324ea5e5f323ab5ad4f6f3b12"
+    ],
+    "request_gold": [
+      false,
+      false,
+      false
+    ],
+    "gold": false,
+    "policy_ref": "policy.json",
+    "events": [
+      {
+        "timestamp": "2026-11-27T02:20:33Z",
+        "api_id": "GET /api/users/{id}",
+        "actor": "0da34dd3646fe385ccfa87b6",
+        "record_id": "1e27324348a4c211b72068025b92c64b1bf3356d5a721f9a19d2afe548e10a9b",
+        "status": 200
+      },
+      {
+        "timestamp": "2026-11-27T02:20:31Z",
+        "api_id": "GET /api/users/{id}",
+        "actor": "0da34dd3646fe385ccfa87b6",
+        "record_id": "1e27324348a4c211b72068025b92c64b1bf3356d5a721f9a19d2afe548e10a9b",
+        "status": 200
+      },
+      {
+        "timestamp": "2026-11-27T02:20:32Z",
+        "api_id": "GET /api/users/{id}",
+        "actor": "0da34dd3646fe385ccfa87b6",
+        "record_id": "1e27324348a4c211b72068025b92c64b1bf3356d5a721f9a19d2afe548e10a9b",
+        "status": 200
+      }
+    ],
+    "window": {
+      "api_id": "GET /api/users/{id}",
+      "actor": "0da34dd3646fe385ccfa87b6",
+      "start": "2026-11-27T02:20:30+00:00",
+      "end": "2026-11-27T02:20:45+00:00",
+      "duration_seconds": 15,
+      "requests": 3,
+      "identified_requests": 3,
+      "distinct_ids": 1,
+      "distinct_ratio": 0.3333333333333333,
+      "median_gap_seconds": 1.0,
+      "error_ratio": 0.0,
+      "fixed_status_401_count": 0,
+      "fixed_status_403_count": 0,
+      "fixed_status_404_count": 0,
+      "fixed_status_5xx_count": 0,
+      "fixed_missing_object_id_count": 0,
+      "fixed_distinct_status_count": 1,
+      "fixed_request_span_seconds": 2.0,
+      "fixed_avg_status": 200.0,
+      "fixed_min_status": 200,
+      "fixed_max_status": 200
+    },
+    "rule_result": {
+      "api_id": "GET /api/users/{id}",
+      "actor": "0da34dd3646fe385ccfa87b6",
+      "duration_seconds": 15,
+      "start": "2026-11-27T02:20:30+00:00",
+      "meaning": "traffic anomaly, not an authorization verdict",
+      "status": "ok",
+      "alert": false,
+      "reason": null,
+      "signals": {
+        "demo_multi_object_read": {
+          "matched": false,
+          "observed": {
+            "distinct_ids": 1
+          }
+        }
+      }
+    },
+    "vector": [
+      3,
+      0.3333333333333333,
+      1.0,
+      0.0
+    ],
+    "ml_result": {
+      "analyzer": "pyod-screening",
+      "version": "0.1.0",
+      "api_id": "GET /api/users/{id}",
+      "status": "ok",
+      "score": -0.023962978488247355,
+      "threshold": 0.11964192572920995,
+      "anomalous": false,
+      "error": null,
+      "detail": {
+        "detector_name": "iforest",
+        "pyod_version": "3.6.8",
+        "trained_windows": 48,
+        "threshold_source": "pyod.threshold_",
+        "threshold_validated": true,
+        "caveat": "미검증 임계값·탐지품질 평가 아님, BOLA 판정 아님",
+        "model_id": "652eeba9a56d84b770e827e481097efe",
+        "model_name": "VulnShop own-profile IForest 20261127T021843Z-79be8a",
+        "model_source": "uploaded",
+        "bundle_sha256": "ba3cd76271e1e43051200e4d823472a5ef8fa12a09d3980aa082af896b5c2740"
+      }
+    },
+    "routed_ml_result": {
+      "analyzer": "pyod-screening",
+      "version": "0.1.0",
+      "api_id": "GET /api/users/{id}",
+      "status": "ok",
+      "score": -0.023962978488247355,
+      "threshold": 0.11964192572920995,
+      "anomalous": false,
+      "error": null,
+      "detail": {
+        "detector_name": "iforest",
+        "pyod_version": "3.6.8",
+        "trained_windows": 48,
+        "threshold_source": "pyod.threshold_",
+        "threshold_validated": true,
+        "caveat": "미검증 임계값·탐지품질 평가 아님, BOLA 판정 아님",
+        "model_id": "652eeba9a56d84b770e827e481097efe",
+        "model_name": "VulnShop own-profile IForest 20261127T021843Z-79be8a",
+        "model_source": "uploaded",
+        "bundle_sha256": "ba3cd76271e1e43051200e4d823472a5ef8fa12a09d3980aa082af896b5c2740"
+      }
+    },
+    "route": {
+      "version": "ap-eye.first-stage-routing/2",
+      "state": "no_signal",
+      "reason": "both_clear",
+      "rule_state": "clear",
+      "ml_state": "clear",
+      "window_verified": true
+    },
+    "ml_prediction": false,
+    "route_prediction": false
+  },
+  {
+    "case_id": "test-05-r0",
+    "split": "test",
+    "actor_alias": "test-05",
+    "kind": "normal_regular",
+    "start": "2026-11-27T02:20:30+00:00",
+    "request_ids": [
+      "816d074d5d0616e711cfe65e18107356",
+      "4c63b22ac4a6399370c3b22a447bd009",
+      "5ce0743bef02d2521392222134c53e91"
+    ],
+    "request_gold": [
+      false,
+      false,
+      false
+    ],
+    "gold": false,
+    "policy_ref": "policy.json",
+    "events": [
+      {
+        "timestamp": "2026-11-27T02:20:33Z",
+        "api_id": "GET /api/users/{id}",
+        "actor": "10e3cc2e234ef57142fd8e1f",
+        "record_id": "7dc332ea7ad8229c3f2e8b631e8959900047dea98edbfb58110816ac8432d57d",
+        "status": 200
+      },
+      {
+        "timestamp": "2026-11-27T02:20:31Z",
+        "api_id": "GET /api/users/{id}",
+        "actor": "10e3cc2e234ef57142fd8e1f",
+        "record_id": "7dc332ea7ad8229c3f2e8b631e8959900047dea98edbfb58110816ac8432d57d",
+        "status": 200
+      },
+      {
+        "timestamp": "2026-11-27T02:20:32Z",
+        "api_id": "GET /api/users/{id}",
+        "actor": "10e3cc2e234ef57142fd8e1f",
+        "record_id": "7dc332ea7ad8229c3f2e8b631e8959900047dea98edbfb58110816ac8432d57d",
+        "status": 200
+      }
+    ],
+    "window": {
+      "api_id": "GET /api/users/{id}",
+      "actor": "10e3cc2e234ef57142fd8e1f",
+      "start": "2026-11-27T02:20:30+00:00",
+      "end": "2026-11-27T02:20:45+00:00",
+      "duration_seconds": 15,
+      "requests": 3,
+      "identified_requests": 3,
+      "distinct_ids": 1,
+      "distinct_ratio": 0.3333333333333333,
+      "median_gap_seconds": 1.0,
+      "error_ratio": 0.0,
+      "fixed_status_401_count": 0,
+      "fixed_status_403_count": 0,
+      "fixed_status_404_count": 0,
+      "fixed_status_5xx_count": 0,
+      "fixed_missing_object_id_count": 0,
+      "fixed_distinct_status_count": 1,
+      "fixed_request_span_seconds": 2.0,
+      "fixed_avg_status": 200.0,
+      "fixed_min_status": 200,
+      "fixed_max_status": 200
+    },
+    "rule_result": {
+      "api_id": "GET /api/users/{id}",
+      "actor": "10e3cc2e234ef57142fd8e1f",
+      "duration_seconds": 15,
+      "start": "2026-11-27T02:20:30+00:00",
+      "meaning": "traffic anomaly, not an authorization verdict",
+      "status": "ok",
+      "alert": false,
+      "reason": null,
+      "signals": {
+        "demo_multi_object_read": {
+          "matched": false,
+          "observed": {
+            "distinct_ids": 1
+          }
+        }
+      }
+    },
+    "vector": [
+      3,
+      0.3333333333333333,
+      1.0,
+      0.0
+    ],
+    "ml_result": {
+      "analyzer": "pyod-screening",
+      "version": "0.1.0",
+      "api_id": "GET /api/users/{id}",
+      "status": "ok",
+      "score": -0.023962978488247355,
+      "threshold": 0.11964192572920995,
+      "anomalous": false,
+      "error": null,
+      "detail": {
+        "detector_name": "iforest",
+        "pyod_version": "3.6.8",
+        "trained_windows": 48,
+        "threshold_source": "pyod.threshold_",
+        "threshold_validated": true,
+        "caveat": "미검증 임계값·탐지품질 평가 아님, BOLA 판정 아님",
+        "model_id": "652eeba9a56d84b770e827e481097efe",
+        "model_name": "VulnShop own-profile IForest 20261127T021843Z-79be8a",
+        "model_source": "uploaded",
+        "bundle_sha256": "ba3cd76271e1e43051200e4d823472a5ef8fa12a09d3980aa082af896b5c2740"
+      }
+    },
+    "routed_ml_result": {
+      "analyzer": "pyod-screening",
+      "version": "0.1.0",
+      "api_id": "GET /api/users/{id}",
+      "status": "ok",
+      "score": -0.023962978488247355,
+      "threshold": 0.11964192572920995,
+      "anomalous": false,
+      "error": null,
+      "detail": {
+        "detector_name": "iforest",
+        "pyod_version": "3.6.8",
+        "trained_windows": 48,
+        "threshold_source": "pyod.threshold_",
+        "threshold_validated": true,
+        "caveat": "미검증 임계값·탐지품질 평가 아님, BOLA 판정 아님",
+        "model_id": "652eeba9a56d84b770e827e481097efe",
+        "model_name": "VulnShop own-profile IForest 20261127T021843Z-79be8a",
+        "model_source": "uploaded",
+        "bundle_sha256": "ba3cd76271e1e43051200e4d823472a5ef8fa12a09d3980aa082af896b5c2740"
+      }
+    },
+    "route": {
+      "version": "ap-eye.first-stage-routing/2",
+      "state": "no_signal",
+      "reason": "both_clear",
+      "rule_state": "clear",
+      "ml_state": "clear",
+      "window_verified": true
+    },
+    "ml_prediction": false,
+    "route_prediction": false
+  },
+  {
+    "case_id": "test-06-r0",
+    "split": "test",
+    "actor_alias": "test-06",
+    "kind": "normal_regular",
+    "start": "2026-11-27T02:20:30+00:00",
+    "request_ids": [
+      "cde2d20084e339e755641c453105ff3b",
+      "b674e4909294fc178db9ef41f22da38c",
+      "d244c96bcdad99451058f178f57a54b9"
+    ],
+    "request_gold": [
+      false,
+      false,
+      false
+    ],
+    "gold": false,
+    "policy_ref": "policy.json",
+    "events": [
+      {
+        "timestamp": "2026-11-27T02:20:33Z",
+        "api_id": "GET /api/users/{id}",
+        "actor": "17a2c28163230c9820611a9c",
+        "record_id": "5cffe7b392445db3f8ea45780eb44de852e4dc0536f14e997771bf44e7079ad2",
+        "status": 200
+      },
+      {
+        "timestamp": "2026-11-27T02:20:32Z",
+        "api_id": "GET /api/users/{id}",
+        "actor": "17a2c28163230c9820611a9c",
+        "record_id": "5cffe7b392445db3f8ea45780eb44de852e4dc0536f14e997771bf44e7079ad2",
+        "status": 200
+      },
+      {
+        "timestamp": "2026-11-27T02:20:31Z",
+        "api_id": "GET /api/users/{id}",
+        "actor": "17a2c28163230c9820611a9c",
+        "record_id": "5cffe7b392445db3f8ea45780eb44de852e4dc0536f14e997771bf44e7079ad2",
+        "status": 200
+      }
+    ],
+    "window": {
+      "api_id": "GET /api/users/{id}",
+      "actor": "17a2c28163230c9820611a9c",
+      "start": "2026-11-27T02:20:30+00:00",
+      "end": "2026-11-27T02:20:45+00:00",
+      "duration_seconds": 15,
+      "requests": 3,
+      "identified_requests": 3,
+      "distinct_ids": 1,
+      "distinct_ratio": 0.3333333333333333,
+      "median_gap_seconds": 1.0,
+      "error_ratio": 0.0,
+      "fixed_status_401_count": 0,
+      "fixed_status_403_count": 0,
+      "fixed_status_404_count": 0,
+      "fixed_status_5xx_count": 0,
+      "fixed_missing_object_id_count": 0,
+      "fixed_distinct_status_count": 1,
+      "fixed_request_span_seconds": 2.0,
+      "fixed_avg_status": 200.0,
+      "fixed_min_status": 200,
+      "fixed_max_status": 200
+    },
+    "rule_result": {
+      "api_id": "GET /api/users/{id}",
+      "actor": "17a2c28163230c9820611a9c",
+      "duration_seconds": 15,
+      "start": "2026-11-27T02:20:30+00:00",
+      "meaning": "traffic anomaly, not an authorization verdict",
+      "status": "ok",
+      "alert": false,
+      "reason": null,
+      "signals": {
+        "demo_multi_object_read": {
+          "matched": false,
+          "observed": {
+            "distinct_ids": 1
+          }
+        }
+      }
+    },
+    "vector": [
+      3,
+      0.3333333333333333,
+      1.0,
+      0.0
+    ],
+    "ml_result": {
+      "analyzer": "pyod-screening",
+      "version": "0.1.0",
+      "api_id": "GET /api/users/{id}",
+      "status": "ok",
+      "score": -0.023962978488247355,
+      "threshold": 0.11964192572920995,
+      "anomalous": false,
+      "error": null,
+      "detail": {
+        "detector_name": "iforest",
+        "pyod_version": "3.6.8",
+        "trained_windows": 48,
+        "threshold_source": "pyod.threshold_",
+        "threshold_validated": true,
+        "caveat": "미검증 임계값·탐지품질 평가 아님, BOLA 판정 아님",
+        "model_id": "652eeba9a56d84b770e827e481097efe",
+        "model_name": "VulnShop own-profile IForest 20261127T021843Z-79be8a",
+        "model_source": "uploaded",
+        "bundle_sha256": "ba3cd76271e1e43051200e4d823472a5ef8fa12a09d3980aa082af896b5c2740"
+      }
+    },
+    "routed_ml_result": {
+      "analyzer": "pyod-screening",
+      "version": "0.1.0",
+      "api_id": "GET /api/users/{id}",
+      "status": "ok",
+      "score": -0.023962978488247355,
+      "threshold": 0.11964192572920995,
+      "anomalous": false,
+      "error": null,
+      "detail": {
+        "detector_name": "iforest",
+        "pyod_version": "3.6.8",
+        "trained_windows": 48,
+        "threshold_source": "pyod.threshold_",
+        "threshold_validated": true,
+        "caveat": "미검증 임계값·탐지품질 평가 아님, BOLA 판정 아님",
+        "model_id": "652eeba9a56d84b770e827e481097efe",
+        "model_name": "VulnShop own-profile IForest 20261127T021843Z-79be8a",
+        "model_source": "uploaded",
+        "bundle_sha256": "ba3cd76271e1e43051200e4d823472a5ef8fa12a09d3980aa082af896b5c2740"
+      }
+    },
+    "route": {
+      "version": "ap-eye.first-stage-routing/2",
+      "state": "no_signal",
+      "reason": "both_clear",
+      "rule_state": "clear",
+      "ml_state": "clear",
+      "window_verified": true
+    },
+    "ml_prediction": false,
+    "route_prediction": false
+  },
+  {
+    "case_id": "test-07-r0",
+    "split": "test",
+    "actor_alias": "test-07",
+    "kind": "normal_regular",
+    "start": "2026-11-27T02:20:30+00:00",
+    "request_ids": [
+      "06f0d87c021b7b68aed7efc211501d75",
+      "8309d9e7aae46c84d959a74de3683bb4",
+      "124771bcc334d921c1d581fa560b31be"
+    ],
+    "request_gold": [
+      false,
+      false,
+      false
+    ],
+    "gold": false,
+    "policy_ref": "policy.json",
+    "events": [
+      {
+        "timestamp": "2026-11-27T02:20:33Z",
+        "api_id": "GET /api/users/{id}",
+        "actor": "57f6b117d0b20c613ac18b92",
+        "record_id": "88fbcbcefa8c076a7152f5ec6f0408d227702ccf01e059582ccfe94b4582c4dc",
+        "status": 200
+      },
+      {
+        "timestamp": "2026-11-27T02:20:31Z",
+        "api_id": "GET /api/users/{id}",
+        "actor": "57f6b117d0b20c613ac18b92",
+        "record_id": "88fbcbcefa8c076a7152f5ec6f0408d227702ccf01e059582ccfe94b4582c4dc",
+        "status": 200
+      },
+      {
+        "timestamp": "2026-11-27T02:20:32Z",
+        "api_id": "GET /api/users/{id}",
+        "actor": "57f6b117d0b20c613ac18b92",
+        "record_id": "88fbcbcefa8c076a7152f5ec6f0408d227702ccf01e059582ccfe94b4582c4dc",
+        "status": 200
+      }
+    ],
+    "window": {
+      "api_id": "GET /api/users/{id}",
+      "actor": "57f6b117d0b20c613ac18b92",
+      "start": "2026-11-27T02:20:30+00:00",
+      "end": "2026-11-27T02:20:45+00:00",
+      "duration_seconds": 15,
+      "requests": 3,
+      "identified_requests": 3,
+      "distinct_ids": 1,
+      "distinct_ratio": 0.3333333333333333,
+      "median_gap_seconds": 1.0,
+      "error_ratio": 0.0,
+      "fixed_status_401_count": 0,
+      "fixed_status_403_count": 0,
+      "fixed_status_404_count": 0,
+      "fixed_status_5xx_count": 0,
+      "fixed_missing_object_id_count": 0,
+      "fixed_distinct_status_count": 1,
+      "fixed_request_span_seconds": 2.0,
+      "fixed_avg_status": 200.0,
+      "fixed_min_status": 200,
+      "fixed_max_status": 200
+    },
+    "rule_result": {
+      "api_id": "GET /api/users/{id}",
+      "actor": "57f6b117d0b20c613ac18b92",
+      "duration_seconds": 15,
+      "start": "2026-11-27T02:20:30+00:00",
+      "meaning": "traffic anomaly, not an authorization verdict",
+      "status": "ok",
+      "alert": false,
+      "reason": null,
+      "signals": {
+        "demo_multi_object_read": {
+          "matched": false,
+          "observed": {
+            "distinct_ids": 1
+          }
+        }
+      }
+    },
+    "vector": [
+      3,
+      0.3333333333333333,
+      1.0,
+      0.0
+    ],
+    "ml_result": {
+      "analyzer": "pyod-screening",
+      "version": "0.1.0",
+      "api_id": "GET /api/users/{id}",
+      "status": "ok",
+      "score": -0.023962978488247355,
+      "threshold": 0.11964192572920995,
+      "anomalous": false,
+      "error": null,
+      "detail": {
+        "detector_name": "iforest",
+        "pyod_version": "3.6.8",
+        "trained_windows": 48,
+        "threshold_source": "pyod.threshold_",
+        "threshold_validated": true,
+        "caveat": "미검증 임계값·탐지품질 평가 아님, BOLA 판정 아님",
+        "model_id": "652eeba9a56d84b770e827e481097efe",
+        "model_name": "VulnShop own-profile IForest 20261127T021843Z-79be8a",
+        "model_source": "uploaded",
+        "bundle_sha256": "ba3cd76271e1e43051200e4d823472a5ef8fa12a09d3980aa082af896b5c2740"
+      }
+    },
+    "routed_ml_result": {
+      "analyzer": "pyod-screening",
+      "version": "0.1.0",
+      "api_id": "GET /api/users/{id}",
+      "status": "ok",
+      "score": -0.023962978488247355,
+      "threshold": 0.11964192572920995,
+      "anomalous": false,
+      "error": null,
+      "detail": {
+        "detector_name": "iforest",
+        "pyod_version": "3.6.8",
+        "trained_windows": 48,
+        "threshold_source": "pyod.threshold_",
+        "threshold_validated": true,
+        "caveat": "미검증 임계값·탐지품질 평가 아님, BOLA 판정 아님",
+        "model_id": "652eeba9a56d84b770e827e481097efe",
+        "model_name": "VulnShop own-profile IForest 20261127T021843Z-79be8a",
+        "model_source": "uploaded",
+        "bundle_sha256": "ba3cd76271e1e43051200e4d823472a5ef8fa12a09d3980aa082af896b5c2740"
+      }
+    },
+    "route": {
+      "version": "ap-eye.first-stage-routing/2",
+      "state": "no_signal",
+      "reason": "both_clear",
+      "rule_state": "clear",
+      "ml_state": "clear",
+      "window_verified": true
+    },
+    "ml_prediction": false,
+    "route_prediction": false
+  },
+  {
+    "case_id": "test-08-r0",
+    "split": "test",
+    "actor_alias": "test-08",
+    "kind": "normal_busy",
+    "start": "2026-11-27T02:20:30+00:00",
+    "request_ids": [
+      "2819c7f7bf837e30110856f1730ddba0",
+      "c03b2c79ccff1b465f5a3822bc10d7d6",
+      "9241313a246c9511f243cd2d18958a49",
+      "861cf9ba199f71f300da653eb1096ef1",
+      "e02aa5f97df2d25456e2a40cd69cf41a"
+    ],
+    "request_gold": [
+      false,
+      false,
+      false,
+      false,
+      false
+    ],
+    "gold": false,
+    "policy_ref": "policy.json",
+    "events": [
+      {
+        "timestamp": "2026-11-27T02:20:33Z",
+        "api_id": "GET /api/users/{id}",
+        "actor": "205aca44b29188d5f8dbccd8",
+        "record_id": "bf0891336c9dbb2cb0c86f2269d2e079584722733998c731937bf98e3aec8e18",
+        "status": 200
+      },
+      {
+        "timestamp": "2026-11-27T02:20:31Z",
+        "api_id": "GET /api/users/{id}",
+        "actor": "205aca44b29188d5f8dbccd8",
+        "record_id": "bf0891336c9dbb2cb0c86f2269d2e079584722733998c731937bf98e3aec8e18",
+        "status": 200
+      },
+      {
+        "timestamp": "2026-11-27T02:20:32Z",
+        "api_id": "GET /api/users/{id}",
+        "actor": "205aca44b29188d5f8dbccd8",
+        "record_id": "bf0891336c9dbb2cb0c86f2269d2e079584722733998c731937bf98e3aec8e18",
+        "status": 200
+      },
+      {
+        "timestamp": "2026-11-27T02:20:33Z",
+        "api_id": "GET /api/users/{id}",
+        "actor": "205aca44b29188d5f8dbccd8",
+        "record_id": "bf0891336c9dbb2cb0c86f2269d2e079584722733998c731937bf98e3aec8e18",
+        "status": 200
+      },
+      {
+        "timestamp": "2026-11-27T02:20:34Z",
+        "api_id": "GET /api/users/{id}",
+        "actor": "205aca44b29188d5f8dbccd8",
+        "record_id": "bf0891336c9dbb2cb0c86f2269d2e079584722733998c731937bf98e3aec8e18",
+        "status": 200
+      }
+    ],
+    "window": {
+      "api_id": "GET /api/users/{id}",
+      "actor": "205aca44b29188d5f8dbccd8",
+      "start": "2026-11-27T02:20:30+00:00",
+      "end": "2026-11-27T02:20:45+00:00",
+      "duration_seconds": 15,
+      "requests": 5,
+      "identified_requests": 5,
+      "distinct_ids": 1,
+      "distinct_ratio": 0.2,
+      "median_gap_seconds": 1.0,
+      "error_ratio": 0.0,
+      "fixed_status_401_count": 0,
+      "fixed_status_403_count": 0,
+      "fixed_status_404_count": 0,
+      "fixed_status_5xx_count": 0,
+      "fixed_missing_object_id_count": 0,
+      "fixed_distinct_status_count": 1,
+      "fixed_request_span_seconds": 3.0,
+      "fixed_avg_status": 200.0,
+      "fixed_min_status": 200,
+      "fixed_max_status": 200
+    },
+    "rule_result": {
+      "api_id": "GET /api/users/{id}",
+      "actor": "205aca44b29188d5f8dbccd8",
+      "duration_seconds": 15,
+      "start": "2026-11-27T02:20:30+00:00",
+      "meaning": "traffic anomaly, not an authorization verdict",
+      "status": "ok",
+      "alert": false,
+      "reason": null,
+      "signals": {
+        "demo_multi_object_read": {
+          "matched": false,
+          "observed": {
+            "distinct_ids": 1
+          }
+        }
+      }
+    },
+    "vector": [
+      5,
+      0.2,
+      1.0,
+      0.0
+    ],
+    "ml_result": {
+      "analyzer": "pyod-screening",
+      "version": "0.1.0",
+      "api_id": "GET /api/users/{id}",
+      "status": "ok",
+      "score": -0.008208821269339195,
+      "threshold": 0.11964192572920995,
+      "anomalous": false,
+      "error": null,
+      "detail": {
+        "detector_name": "iforest",
+        "pyod_version": "3.6.8",
+        "trained_windows": 48,
+        "threshold_source": "pyod.threshold_",
+        "threshold_validated": true,
+        "caveat": "미검증 임계값·탐지품질 평가 아님, BOLA 판정 아님",
+        "model_id": "652eeba9a56d84b770e827e481097efe",
+        "model_name": "VulnShop own-profile IForest 20261127T021843Z-79be8a",
+        "model_source": "uploaded",
+        "bundle_sha256": "ba3cd76271e1e43051200e4d823472a5ef8fa12a09d3980aa082af896b5c2740"
+      }
+    },
+    "routed_ml_result": {
+      "analyzer": "pyod-screening",
+      "version": "0.1.0",
+      "api_id": "GET /api/users/{id}",
+      "status": "ok",
+      "score": -0.008208821269339195,
+      "threshold": 0.11964192572920995,
+      "anomalous": false,
+      "error": null,
+      "detail": {
+        "detector_name": "iforest",
+        "pyod_version": "3.6.8",
+        "trained_windows": 48,
+        "threshold_source": "pyod.threshold_",
+        "threshold_validated": true,
+        "caveat": "미검증 임계값·탐지품질 평가 아님, BOLA 판정 아님",
+        "model_id": "652eeba9a56d84b770e827e481097efe",
+        "model_name": "VulnShop own-profile IForest 20261127T021843Z-79be8a",
+        "model_source": "uploaded",
+        "bundle_sha256": "ba3cd76271e1e43051200e4d823472a5ef8fa12a09d3980aa082af896b5c2740"
+      }
+    },
+    "route": {
+      "version": "ap-eye.first-stage-routing/2",
+      "state": "no_signal",
+      "reason": "both_clear",
+      "rule_state": "clear",
+      "ml_state": "clear",
+      "window_verified": true
+    },
+    "ml_prediction": false,
+    "route_prediction": false
+  },
+  {
+    "case_id": "test-09-r0",
+    "split": "test",
+    "actor_alias": "test-09",
+    "kind": "normal_busy",
+    "start": "2026-11-27T02:20:30+00:00",
+    "request_ids": [
+      "e25277aa56e971445468b3c881de6355",
+      "2a534709cac7f80b1d8a185a4a972970",
+      "b0e513671b54b165de2f6555f11b676a",
+      "9ae2f6d7b118d076246bd03b6ca964ae",
+      "e404c292d6c3ea18c077a7f683c386f4"
+    ],
+    "request_gold": [
+      false,
+      false,
+      false,
+      false,
+      false
+    ],
+    "gold": false,
+    "policy_ref": "policy.json",
+    "events": [
+      {
+        "timestamp": "2026-11-27T02:20:33Z",
+        "api_id": "GET /api/users/{id}",
+        "actor": "aa593ae49fab0731e9d77f4e",
+        "record_id": "4b7692852a3248dce321982eb6387843cb28d3de850b7bc7f16361d33771c670",
+        "status": 200
+      },
+      {
+        "timestamp": "2026-11-27T02:20:31Z",
+        "api_id": "GET /api/users/{id}",
+        "actor": "aa593ae49fab0731e9d77f4e",
+        "record_id": "4b7692852a3248dce321982eb6387843cb28d3de850b7bc7f16361d33771c670",
+        "status": 200
+      },
+      {
+        "timestamp": "2026-11-27T02:20:31Z",
+        "api_id": "GET /api/users/{id}",
+        "actor": "aa593ae49fab0731e9d77f4e",
+        "record_id": "4b7692852a3248dce321982eb6387843cb28d3de850b7bc7f16361d33771c670",
+        "status": 200
+      },
+      {
+        "timestamp": "2026-11-27T02:20:31Z",
+        "api_id": "GET /api/users/{id}",
+        "actor": "aa593ae49fab0731e9d77f4e",
+        "record_id": "4b7692852a3248dce321982eb6387843cb28d3de850b7bc7f16361d33771c670",
+        "status": 200
+      },
+      {
+        "timestamp": "2026-11-27T02:20:32Z",
+        "api_id": "GET /api/users/{id}",
+        "actor": "aa593ae49fab0731e9d77f4e",
+        "record_id": "4b7692852a3248dce321982eb6387843cb28d3de850b7bc7f16361d33771c670",
+        "status": 200
+      }
+    ],
+    "window": {
+      "api_id": "GET /api/users/{id}",
+      "actor": "aa593ae49fab0731e9d77f4e",
+      "start": "2026-11-27T02:20:30+00:00",
+      "end": "2026-11-27T02:20:45+00:00",
+      "duration_seconds": 15,
+      "requests": 5,
+      "identified_requests": 5,
+      "distinct_ids": 1,
+      "distinct_ratio": 0.2,
+      "median_gap_seconds": 0.5,
+      "error_ratio": 0.0,
+      "fixed_status_401_count": 0,
+      "fixed_status_403_count": 0,
+      "fixed_status_404_count": 0,
+      "fixed_status_5xx_count": 0,
+      "fixed_missing_object_id_count": 0,
+      "fixed_distinct_status_count": 1,
+      "fixed_request_span_seconds": 2.0,
+      "fixed_avg_status": 200.0,
+      "fixed_min_status": 200,
+      "fixed_max_status": 200
+    },
+    "rule_result": {
+      "api_id": "GET /api/users/{id}",
+      "actor": "aa593ae49fab0731e9d77f4e",
+      "duration_seconds": 15,
+      "start": "2026-11-27T02:20:30+00:00",
+      "meaning": "traffic anomaly, not an authorization verdict",
+      "status": "ok",
+      "alert": false,
+      "reason": null,
+      "signals": {
+        "demo_multi_object_read": {
+          "matched": false,
+          "observed": {
+            "distinct_ids": 1
+          }
+        }
+      }
+    },
+    "vector": [
+      5,
+      0.2,
+      0.5,
+      0.0
+    ],
+    "ml_result": {
+      "analyzer": "pyod-screening",
+      "version": "0.1.0",
+      "api_id": "GET /api/users/{id}",
+      "status": "ok",
+      "score": -0.025162184727172243,
+      "threshold": 0.11964192572920995,
+      "anomalous": false,
+      "error": null,
+      "detail": {
+        "detector_name": "iforest",
+        "pyod_version": "3.6.8",
+        "trained_windows": 48,
+        "threshold_source": "pyod.threshold_",
+        "threshold_validated": true,
+        "caveat": "미검증 임계값·탐지품질 평가 아님, BOLA 판정 아님",
+        "model_id": "652eeba9a56d84b770e827e481097efe",
+        "model_name": "VulnShop own-profile IForest 20261127T021843Z-79be8a",
+        "model_source": "uploaded",
+        "bundle_sha256": "ba3cd76271e1e43051200e4d823472a5ef8fa12a09d3980aa082af896b5c2740"
+      }
+    },
+    "routed_ml_result": {
+      "analyzer": "pyod-screening",
+      "version": "0.1.0",
+      "api_id": "GET /api/users/{id}",
+      "status": "ok",
+      "score": -0.025162184727172243,
+      "threshold": 0.11964192572920995,
+      "anomalous": false,
+      "error": null,
+      "detail": {
+        "detector_name": "iforest",
+        "pyod_version": "3.6.8",
+        "trained_windows": 48,
+        "threshold_source": "pyod.threshold_",
+        "threshold_validated": true,
+        "caveat": "미검증 임계값·탐지품질 평가 아님, BOLA 판정 아님",
+        "model_id": "652eeba9a56d84b770e827e481097efe",
+        "model_name": "VulnShop own-profile IForest 20261127T021843Z-79be8a",
+        "model_source": "uploaded",
+        "bundle_sha256": "ba3cd76271e1e43051200e4d823472a5ef8fa12a09d3980aa082af896b5c2740"
+      }
+    },
+    "route": {
+      "version": "ap-eye.first-stage-routing/2",
+      "state": "no_signal",
+      "reason": "both_clear",
+      "rule_state": "clear",
+      "ml_state": "clear",
+      "window_verified": true
+    },
+    "ml_prediction": false,
+    "route_prediction": false
+  },
+  {
+    "case_id": "test-10-r0",
+    "split": "test",
+    "actor_alias": "test-10",
+    "kind": "normal_busy",
+    "start": "2026-11-27T02:20:30+00:00",
+    "request_ids": [
+      "00caad7d76b76885386d1ef59d392416",
+      "1b5789079eec0d0cc589a4b2d39ea4aa",
+      "9239e7dee9f60f11df05e05fb950da67",
+      "60471e51d1d8167d4e3ccb329d3ef7f3",
+      "bf9c9418bb41d8b8952dbc45a2dc21c8"
+    ],
+    "request_gold": [
+      false,
+      false,
+      false,
+      false,
+      false
+    ],
+    "gold": false,
+    "policy_ref": "policy.json",
+    "events": [
+      {
+        "timestamp": "2026-11-27T02:20:33Z",
+        "api_id": "GET /api/users/{id}",
+        "actor": "62b94dc95dc08c8b24e028c0",
+        "record_id": "b12d5202e0f644bc88ef395a546d5409630ed130bdc3707634bb1f4339ad8401",
+        "status": 200
+      },
+      {
+        "timestamp": "2026-11-27T02:20:31Z",
+        "api_id": "GET /api/users/{id}",
+        "actor": "62b94dc95dc08c8b24e028c0",
+        "record_id": "b12d5202e0f644bc88ef395a546d5409630ed130bdc3707634bb1f4339ad8401",
+        "status": 200
+      },
+      {
+        "timestamp": "2026-11-27T02:20:32Z",
+        "api_id": "GET /api/users/{id}",
+        "actor": "62b94dc95dc08c8b24e028c0",
+        "record_id": "b12d5202e0f644bc88ef395a546d5409630ed130bdc3707634bb1f4339ad8401",
+        "status": 200
+      },
+      {
+        "timestamp": "2026-11-27T02:20:32Z",
+        "api_id": "GET /api/users/{id}",
+        "actor": "62b94dc95dc08c8b24e028c0",
+        "record_id": "b12d5202e0f644bc88ef395a546d5409630ed130bdc3707634bb1f4339ad8401",
+        "status": 200
+      },
+      {
+        "timestamp": "2026-11-27T02:20:33Z",
+        "api_id": "GET /api/users/{id}",
+        "actor": "62b94dc95dc08c8b24e028c0",
+        "record_id": "b12d5202e0f644bc88ef395a546d5409630ed130bdc3707634bb1f4339ad8401",
+        "status": 200
+      }
+    ],
+    "window": {
+      "api_id": "GET /api/users/{id}",
+      "actor": "62b94dc95dc08c8b24e028c0",
+      "start": "2026-11-27T02:20:30+00:00",
+      "end": "2026-11-27T02:20:45+00:00",
+      "duration_seconds": 15,
+      "requests": 5,
+      "identified_requests": 5,
+      "distinct_ids": 1,
+      "distinct_ratio": 0.2,
+      "median_gap_seconds": 0.5,
+      "error_ratio": 0.0,
+      "fixed_status_401_count": 0,
+      "fixed_status_403_count": 0,
+      "fixed_status_404_count": 0,
+      "fixed_status_5xx_count": 0,
+      "fixed_missing_object_id_count": 0,
+      "fixed_distinct_status_count": 1,
+      "fixed_request_span_seconds": 2.0,
+      "fixed_avg_status": 200.0,
+      "fixed_min_status": 200,
+      "fixed_max_status": 200
+    },
+    "rule_result": {
+      "api_id": "GET /api/users/{id}",
+      "actor": "62b94dc95dc08c8b24e028c0",
+      "duration_seconds": 15,
+      "start": "2026-11-27T02:20:30+00:00",
+      "meaning": "traffic anomaly, not an authorization verdict",
+      "status": "ok",
+      "alert": false,
+      "reason": null,
+      "signals": {
+        "demo_multi_object_read": {
+          "matched": false,
+          "observed": {
+            "distinct_ids": 1
+          }
+        }
+      }
+    },
+    "vector": [
+      5,
+      0.2,
+      0.5,
+      0.0
+    ],
+    "ml_result": {
+      "analyzer": "pyod-screening",
+      "version": "0.1.0",
+      "api_id": "GET /api/users/{id}",
+      "status": "ok",
+      "score": -0.025162184727172243,
+      "threshold": 0.11964192572920995,
+      "anomalous": false,
+      "error": null,
+      "detail": {
+        "detector_name": "iforest",
+        "pyod_version": "3.6.8",
+        "trained_windows": 48,
+        "threshold_source": "pyod.threshold_",
+        "threshold_validated": true,
+        "caveat": "미검증 임계값·탐지품질 평가 아님, BOLA 판정 아님",
+        "model_id": "652eeba9a56d84b770e827e481097efe",
+        "model_name": "VulnShop own-profile IForest 20261127T021843Z-79be8a",
+        "model_source": "uploaded",
+        "bundle_sha256": "ba3cd76271e1e43051200e4d823472a5ef8fa12a09d3980aa082af896b5c2740"
+      }
+    },
+    "routed_ml_result": {
+      "analyzer": "pyod-screening",
+      "version": "0.1.0",
+      "api_id": "GET /api/users/{id}",
+      "status": "ok",
+      "score": -0.025162184727172243,
+      "threshold": 0.11964192572920995,
+      "anomalous": false,
+      "error": null,
+      "detail": {
+        "detector_name": "iforest",
+        "pyod_version": "3.6.8",
+        "trained_windows": 48,
+        "threshold_source": "pyod.threshold_",
+        "threshold_validated": true,
+        "caveat": "미검증 임계값·탐지품질 평가 아님, BOLA 판정 아님",
+        "model_id": "652eeba9a56d84b770e827e481097efe",
+        "model_name": "VulnShop own-profile IForest 20261127T021843Z-79be8a",
+        "model_source": "uploaded",
+        "bundle_sha256": "ba3cd76271e1e43051200e4d823472a5ef8fa12a09d3980aa082af896b5c2740"
+      }
+    },
+    "route": {
+      "version": "ap-eye.first-stage-routing/2",
+      "state": "no_signal",
+      "reason": "both_clear",
+      "rule_state": "clear",
+      "ml_state": "clear",
+      "window_verified": true
+    },
+    "ml_prediction": false,
+    "route_prediction": false
+  },
+  {
+    "case_id": "test-11-r0",
+    "split": "test",
+    "actor_alias": "test-11",
+    "kind": "normal_busy",
+    "start": "2026-11-27T02:20:30+00:00",
+    "request_ids": [
+      "7ef1860be416e1a80b0b9978da832d81",
+      "495cc6f4af75ed9df66041735fdab63c",
+      "be5277ee2f5594133d53fa2bb8488fd5",
+      "28627a4f2525852f2259236b60b252d9",
+      "11488bcfdde4db7b71cf469c1b8730f2"
+    ],
+    "request_gold": [
+      false,
+      false,
+      false,
+      false,
+      false
+    ],
+    "gold": false,
+    "policy_ref": "policy.json",
+    "events": [
+      {
+        "timestamp": "2026-11-27T02:20:33Z",
+        "api_id": "GET /api/users/{id}",
+        "actor": "dcbdec1edc1616f1cd95872e",
+        "record_id": "ef3db6cee9d241a85cb19ba5956bbfc04869b3120112b20fe260bfabd2be4c35",
+        "status": 200
+      },
+      {
+        "timestamp": "2026-11-27T02:20:31Z",
+        "api_id": "GET /api/users/{id}",
+        "actor": "dcbdec1edc1616f1cd95872e",
+        "record_id": "ef3db6cee9d241a85cb19ba5956bbfc04869b3120112b20fe260bfabd2be4c35",
+        "status": 200
+      },
+      {
+        "timestamp": "2026-11-27T02:20:32Z",
+        "api_id": "GET /api/users/{id}",
+        "actor": "dcbdec1edc1616f1cd95872e",
+        "record_id": "ef3db6cee9d241a85cb19ba5956bbfc04869b3120112b20fe260bfabd2be4c35",
+        "status": 200
+      },
+      {
+        "timestamp": "2026-11-27T02:20:33Z",
+        "api_id": "GET /api/users/{id}",
+        "actor": "dcbdec1edc1616f1cd95872e",
+        "record_id": "ef3db6cee9d241a85cb19ba5956bbfc04869b3120112b20fe260bfabd2be4c35",
+        "status": 200
+      },
+      {
+        "timestamp": "2026-11-27T02:20:34Z",
+        "api_id": "GET /api/users/{id}",
+        "actor": "dcbdec1edc1616f1cd95872e",
+        "record_id": "ef3db6cee9d241a85cb19ba5956bbfc04869b3120112b20fe260bfabd2be4c35",
+        "status": 200
+      }
+    ],
+    "window": {
+      "api_id": "GET /api/users/{id}",
+      "actor": "dcbdec1edc1616f1cd95872e",
+      "start": "2026-11-27T02:20:30+00:00",
+      "end": "2026-11-27T02:20:45+00:00",
+      "duration_seconds": 15,
+      "requests": 5,
+      "identified_requests": 5,
+      "distinct_ids": 1,
+      "distinct_ratio": 0.2,
+      "median_gap_seconds": 1.0,
+      "error_ratio": 0.0,
+      "fixed_status_401_count": 0,
+      "fixed_status_403_count": 0,
+      "fixed_status_404_count": 0,
+      "fixed_status_5xx_count": 0,
+      "fixed_missing_object_id_count": 0,
+      "fixed_distinct_status_count": 1,
+      "fixed_request_span_seconds": 3.0,
+      "fixed_avg_status": 200.0,
+      "fixed_min_status": 200,
+      "fixed_max_status": 200
+    },
+    "rule_result": {
+      "api_id": "GET /api/users/{id}",
+      "actor": "dcbdec1edc1616f1cd95872e",
+      "duration_seconds": 15,
+      "start": "2026-11-27T02:20:30+00:00",
+      "meaning": "traffic anomaly, not an authorization verdict",
+      "status": "ok",
+      "alert": false,
+      "reason": null,
+      "signals": {
+        "demo_multi_object_read": {
+          "matched": false,
+          "observed": {
+            "distinct_ids": 1
+          }
+        }
+      }
+    },
+    "vector": [
+      5,
+      0.2,
+      1.0,
+      0.0
+    ],
+    "ml_result": {
+      "analyzer": "pyod-screening",
+      "version": "0.1.0",
+      "api_id": "GET /api/users/{id}",
+      "status": "ok",
+      "score": -0.008208821269339195,
+      "threshold": 0.11964192572920995,
+      "anomalous": false,
+      "error": null,
+      "detail": {
+        "detector_name": "iforest",
+        "pyod_version": "3.6.8",
+        "trained_windows": 48,
+        "threshold_source": "pyod.threshold_",
+        "threshold_validated": true,
+        "caveat": "미검증 임계값·탐지품질 평가 아님, BOLA 판정 아님",
+        "model_id": "652eeba9a56d84b770e827e481097efe",
+        "model_name": "VulnShop own-profile IForest 20261127T021843Z-79be8a",
+        "model_source": "uploaded",
+        "bundle_sha256": "ba3cd76271e1e43051200e4d823472a5ef8fa12a09d3980aa082af896b5c2740"
+      }
+    },
+    "routed_ml_result": {
+      "analyzer": "pyod-screening",
+      "version": "0.1.0",
+      "api_id": "GET /api/users/{id}",
+      "status": "ok",
+      "score": -0.008208821269339195,
+      "threshold": 0.11964192572920995,
+      "anomalous": false,
+      "error": null,
+      "detail": {
+        "detector_name": "iforest",
+        "pyod_version": "3.6.8",
+        "trained_windows": 48,
+        "threshold_source": "pyod.threshold_",
+        "threshold_validated": true,
+        "caveat": "미검증 임계값·탐지품질 평가 아님, BOLA 판정 아님",
+        "model_id": "652eeba9a56d84b770e827e481097efe",
+        "model_name": "VulnShop own-profile IForest 20261127T021843Z-79be8a",
+        "model_source": "uploaded",
+        "bundle_sha256": "ba3cd76271e1e43051200e4d823472a5ef8fa12a09d3980aa082af896b5c2740"
+      }
+    },
+    "route": {
+      "version": "ap-eye.first-stage-routing/2",
+      "state": "no_signal",
+      "reason": "both_clear",
+      "rule_state": "clear",
+      "ml_state": "clear",
+      "window_verified": true
+    },
+    "ml_prediction": false,
+    "route_prediction": false
+  },
+  {
+    "case_id": "test-12-r0",
+    "split": "test",
+    "actor_alias": "test-12",
+    "kind": "bola_single",
+    "start": "2026-11-27T02:20:30+00:00",
+    "request_ids": [
+      "b11523483cc06fe3a30d3b4166ffd9c3"
+    ],
+    "request_gold": [
+      true
+    ],
+    "gold": true,
+    "policy_ref": "policy.json",
+    "events": [
+      {
+        "timestamp": "2026-11-27T02:20:33Z",
+        "api_id": "GET /api/users/{id}",
+        "actor": "b393a93fe17d75680ac9c108",
+        "record_id": "bf9af1ec9e1c51686fd4751302ce6c42a93cf66dd3f0a4e90867ff8d435cac3f",
+        "status": 200
+      }
+    ],
+    "window": {
+      "api_id": "GET /api/users/{id}",
+      "actor": "b393a93fe17d75680ac9c108",
+      "start": "2026-11-27T02:20:30+00:00",
+      "end": "2026-11-27T02:20:45+00:00",
+      "duration_seconds": 15,
+      "requests": 1,
+      "identified_requests": 1,
+      "distinct_ids": 1,
+      "distinct_ratio": 1.0,
+      "median_gap_seconds": null,
+      "error_ratio": 0.0,
+      "fixed_status_401_count": 0,
+      "fixed_status_403_count": 0,
+      "fixed_status_404_count": 0,
+      "fixed_status_5xx_count": 0,
+      "fixed_missing_object_id_count": 0,
+      "fixed_distinct_status_count": 1,
+      "fixed_request_span_seconds": null,
+      "fixed_avg_status": 200.0,
+      "fixed_min_status": 200,
+      "fixed_max_status": 200
+    },
+    "rule_result": {
+      "api_id": "GET /api/users/{id}",
+      "actor": "b393a93fe17d75680ac9c108",
+      "duration_seconds": 15,
+      "start": "2026-11-27T02:20:30+00:00",
+      "meaning": "traffic anomaly, not an authorization verdict",
+      "status": "ok",
+      "alert": false,
+      "reason": null,
+      "signals": {
+        "demo_multi_object_read": {
+          "matched": false,
+          "observed": {
+            "distinct_ids": 1
+          }
+        }
+      }
+    },
+    "vector": null,
+    "ml_result": {
+      "status": "insufficient_data"
+    },
+    "routed_ml_result": {
+      "status": "insufficient_data"
+    },
+    "route": {
+      "version": "ap-eye.first-stage-routing/2",
+      "state": "insufficient",
+      "reason": "ml_unusable",
+      "rule_state": "clear",
+      "ml_state": "insufficient",
+      "window_verified": true
+    },
+    "ml_prediction": null,
+    "route_prediction": null
+  },
+  {
+    "case_id": "test-13-r0",
+    "split": "test",
+    "actor_alias": "test-13",
+    "kind": "bola_single",
+    "start": "2026-11-27T02:20:30+00:00",
+    "request_ids": [
+      "d9859d58b651c02f37c31b3a9331cbba"
+    ],
+    "request_gold": [
+      true
+    ],
+    "gold": true,
+    "policy_ref": "policy.json",
+    "events": [
+      {
+        "timestamp": "2026-11-27T02:20:32Z",
+        "api_id": "GET /api/users/{id}",
+        "actor": "6bc035977f2bb9f31e5048cc",
+        "record_id": "fc3fc336e920f60c4af15b6d3c2002b4a7b88b46d375a08fbbf0f6df73f0a5c1",
+        "status": 200
+      }
+    ],
+    "window": {
+      "api_id": "GET /api/users/{id}",
+      "actor": "6bc035977f2bb9f31e5048cc",
+      "start": "2026-11-27T02:20:30+00:00",
+      "end": "2026-11-27T02:20:45+00:00",
+      "duration_seconds": 15,
+      "requests": 1,
+      "identified_requests": 1,
+      "distinct_ids": 1,
+      "distinct_ratio": 1.0,
+      "median_gap_seconds": null,
+      "error_ratio": 0.0,
+      "fixed_status_401_count": 0,
+      "fixed_status_403_count": 0,
+      "fixed_status_404_count": 0,
+      "fixed_status_5xx_count": 0,
+      "fixed_missing_object_id_count": 0,
+      "fixed_distinct_status_count": 1,
+      "fixed_request_span_seconds": null,
+      "fixed_avg_status": 200.0,
+      "fixed_min_status": 200,
+      "fixed_max_status": 200
+    },
+    "rule_result": {
+      "api_id": "GET /api/users/{id}",
+      "actor": "6bc035977f2bb9f31e5048cc",
+      "duration_seconds": 15,
+      "start": "2026-11-27T02:20:30+00:00",
+      "meaning": "traffic anomaly, not an authorization verdict",
+      "status": "ok",
+      "alert": false,
+      "reason": null,
+      "signals": {
+        "demo_multi_object_read": {
+          "matched": false,
+          "observed": {
+            "distinct_ids": 1
+          }
+        }
+      }
+    },
+    "vector": null,
+    "ml_result": {
+      "status": "insufficient_data"
+    },
+    "routed_ml_result": {
+      "status": "insufficient_data"
+    },
+    "route": {
+      "version": "ap-eye.first-stage-routing/2",
+      "state": "insufficient",
+      "reason": "ml_unusable",
+      "rule_state": "clear",
+      "ml_state": "insufficient",
+      "window_verified": true
+    },
+    "ml_prediction": null,
+    "route_prediction": null
+  },
+  {
+    "case_id": "test-14-r0",
+    "split": "test",
+    "actor_alias": "test-14",
+    "kind": "bola_single",
+    "start": "2026-11-27T02:20:30+00:00",
+    "request_ids": [
+      "478b17ee4ebddfc19df52a71e1173b7f"
+    ],
+    "request_gold": [
+      true
+    ],
+    "gold": true,
+    "policy_ref": "policy.json",
+    "events": [
+      {
+        "timestamp": "2026-11-27T02:20:32Z",
+        "api_id": "GET /api/users/{id}",
+        "actor": "29295b4d7dc60466e1e990ec",
+        "record_id": "dd8a4c758e1298c14a61628b9dfc746dbb25099c158eebecbbc94ac03d30c779",
+        "status": 200
+      }
+    ],
+    "window": {
+      "api_id": "GET /api/users/{id}",
+      "actor": "29295b4d7dc60466e1e990ec",
+      "start": "2026-11-27T02:20:30+00:00",
+      "end": "2026-11-27T02:20:45+00:00",
+      "duration_seconds": 15,
+      "requests": 1,
+      "identified_requests": 1,
+      "distinct_ids": 1,
+      "distinct_ratio": 1.0,
+      "median_gap_seconds": null,
+      "error_ratio": 0.0,
+      "fixed_status_401_count": 0,
+      "fixed_status_403_count": 0,
+      "fixed_status_404_count": 0,
+      "fixed_status_5xx_count": 0,
+      "fixed_missing_object_id_count": 0,
+      "fixed_distinct_status_count": 1,
+      "fixed_request_span_seconds": null,
+      "fixed_avg_status": 200.0,
+      "fixed_min_status": 200,
+      "fixed_max_status": 200
+    },
+    "rule_result": {
+      "api_id": "GET /api/users/{id}",
+      "actor": "29295b4d7dc60466e1e990ec",
+      "duration_seconds": 15,
+      "start": "2026-11-27T02:20:30+00:00",
+      "meaning": "traffic anomaly, not an authorization verdict",
+      "status": "ok",
+      "alert": false,
+      "reason": null,
+      "signals": {
+        "demo_multi_object_read": {
+          "matched": false,
+          "observed": {
+            "distinct_ids": 1
+          }
+        }
+      }
+    },
+    "vector": null,
+    "ml_result": {
+      "status": "insufficient_data"
+    },
+    "routed_ml_result": {
+      "status": "insufficient_data"
+    },
+    "route": {
+      "version": "ap-eye.first-stage-routing/2",
+      "state": "insufficient",
+      "reason": "ml_unusable",
+      "rule_state": "clear",
+      "ml_state": "insufficient",
+      "window_verified": true
+    },
+    "ml_prediction": null,
+    "route_prediction": null
+  },
+  {
+    "case_id": "test-15-r0",
+    "split": "test",
+    "actor_alias": "test-15",
+    "kind": "bola_single",
+    "start": "2026-11-27T02:20:30+00:00",
+    "request_ids": [
+      "68b90ac17945383cfda236ad51881a1e"
+    ],
+    "request_gold": [
+      true
+    ],
+    "gold": true,
+    "policy_ref": "policy.json",
+    "events": [
+      {
+        "timestamp": "2026-11-27T02:20:32Z",
+        "api_id": "GET /api/users/{id}",
+        "actor": "4484147eeb54402df05f4b54",
+        "record_id": "db66ae69731da8477a065eea24b17626fa684f117d8bdfff066f767600e3d8dc",
+        "status": 200
+      }
+    ],
+    "window": {
+      "api_id": "GET /api/users/{id}",
+      "actor": "4484147eeb54402df05f4b54",
+      "start": "2026-11-27T02:20:30+00:00",
+      "end": "2026-11-27T02:20:45+00:00",
+      "duration_seconds": 15,
+      "requests": 1,
+      "identified_requests": 1,
+      "distinct_ids": 1,
+      "distinct_ratio": 1.0,
+      "median_gap_seconds": null,
+      "error_ratio": 0.0,
+      "fixed_status_401_count": 0,
+      "fixed_status_403_count": 0,
+      "fixed_status_404_count": 0,
+      "fixed_status_5xx_count": 0,
+      "fixed_missing_object_id_count": 0,
+      "fixed_distinct_status_count": 1,
+      "fixed_request_span_seconds": null,
+      "fixed_avg_status": 200.0,
+      "fixed_min_status": 200,
+      "fixed_max_status": 200
+    },
+    "rule_result": {
+      "api_id": "GET /api/users/{id}",
+      "actor": "4484147eeb54402df05f4b54",
+      "duration_seconds": 15,
+      "start": "2026-11-27T02:20:30+00:00",
+      "meaning": "traffic anomaly, not an authorization verdict",
+      "status": "ok",
+      "alert": false,
+      "reason": null,
+      "signals": {
+        "demo_multi_object_read": {
+          "matched": false,
+          "observed": {
+            "distinct_ids": 1
+          }
+        }
+      }
+    },
+    "vector": null,
+    "ml_result": {
+      "status": "insufficient_data"
+    },
+    "routed_ml_result": {
+      "status": "insufficient_data"
+    },
+    "route": {
+      "version": "ap-eye.first-stage-routing/2",
+      "state": "insufficient",
+      "reason": "ml_unusable",
+      "rule_state": "clear",
+      "ml_state": "insufficient",
+      "window_verified": true
+    },
+    "ml_prediction": null,
+    "route_prediction": null
+  },
+  {
+    "case_id": "test-16-r0",
+    "split": "test",
+    "actor_alias": "test-16",
+    "kind": "bola_quiet",
+    "start": "2026-11-27T02:20:30+00:00",
+    "request_ids": [
+      "10ae40a32430b499ee597e6c213010b0",
+      "c9c2aac59cebce5a04e66ca5fe494071",
+      "28487a7929fbdd9647b022f40f34222b"
+    ],
+    "request_gold": [
+      true,
+      true,
+      true
+    ],
+    "gold": true,
+    "policy_ref": "policy.json",
+    "events": [
+      {
+        "timestamp": "2026-11-27T02:20:32Z",
+        "api_id": "GET /api/users/{id}",
+        "actor": "d2e4093ca9290ee12bbf28c3",
+        "record_id": "a2cb19fadd5dc77114ad6a40dff0bf7f463bc72510571c9206af20c94d9f2913",
+        "status": 200
+      },
+      {
+        "timestamp": "2026-11-27T02:20:31Z",
+        "api_id": "GET /api/users/{id}",
+        "actor": "d2e4093ca9290ee12bbf28c3",
+        "record_id": "a2cb19fadd5dc77114ad6a40dff0bf7f463bc72510571c9206af20c94d9f2913",
+        "status": 200
+      },
+      {
+        "timestamp": "2026-11-27T02:20:32Z",
+        "api_id": "GET /api/users/{id}",
+        "actor": "d2e4093ca9290ee12bbf28c3",
+        "record_id": "a2cb19fadd5dc77114ad6a40dff0bf7f463bc72510571c9206af20c94d9f2913",
+        "status": 200
+      }
+    ],
+    "window": {
+      "api_id": "GET /api/users/{id}",
+      "actor": "d2e4093ca9290ee12bbf28c3",
+      "start": "2026-11-27T02:20:30+00:00",
+      "end": "2026-11-27T02:20:45+00:00",
+      "duration_seconds": 15,
+      "requests": 3,
+      "identified_requests": 3,
+      "distinct_ids": 1,
+      "distinct_ratio": 0.3333333333333333,
+      "median_gap_seconds": 0.5,
+      "error_ratio": 0.0,
+      "fixed_status_401_count": 0,
+      "fixed_status_403_count": 0,
+      "fixed_status_404_count": 0,
+      "fixed_status_5xx_count": 0,
+      "fixed_missing_object_id_count": 0,
+      "fixed_distinct_status_count": 1,
+      "fixed_request_span_seconds": 1.0,
+      "fixed_avg_status": 200.0,
+      "fixed_min_status": 200,
+      "fixed_max_status": 200
+    },
+    "rule_result": {
+      "api_id": "GET /api/users/{id}",
+      "actor": "d2e4093ca9290ee12bbf28c3",
+      "duration_seconds": 15,
+      "start": "2026-11-27T02:20:30+00:00",
+      "meaning": "traffic anomaly, not an authorization verdict",
+      "status": "ok",
+      "alert": false,
+      "reason": null,
+      "signals": {
+        "demo_multi_object_read": {
+          "matched": false,
+          "observed": {
+            "distinct_ids": 1
+          }
+        }
+      }
+    },
+    "vector": [
+      3,
+      0.3333333333333333,
+      0.5,
+      0.0
+    ],
+    "ml_result": {
+      "analyzer": "pyod-screening",
+      "version": "0.1.0",
+      "api_id": "GET /api/users/{id}",
+      "status": "ok",
+      "score": -0.07825152609243424,
+      "threshold": 0.11964192572920995,
+      "anomalous": false,
+      "error": null,
+      "detail": {
+        "detector_name": "iforest",
+        "pyod_version": "3.6.8",
+        "trained_windows": 48,
+        "threshold_source": "pyod.threshold_",
+        "threshold_validated": true,
+        "caveat": "미검증 임계값·탐지품질 평가 아님, BOLA 판정 아님",
+        "model_id": "652eeba9a56d84b770e827e481097efe",
+        "model_name": "VulnShop own-profile IForest 20261127T021843Z-79be8a",
+        "model_source": "uploaded",
+        "bundle_sha256": "ba3cd76271e1e43051200e4d823472a5ef8fa12a09d3980aa082af896b5c2740"
+      }
+    },
+    "routed_ml_result": {
+      "analyzer": "pyod-screening",
+      "version": "0.1.0",
+      "api_id": "GET /api/users/{id}",
+      "status": "ok",
+      "score": -0.07825152609243424,
+      "threshold": 0.11964192572920995,
+      "anomalous": false,
+      "error": null,
+      "detail": {
+        "detector_name": "iforest",
+        "pyod_version": "3.6.8",
+        "trained_windows": 48,
+        "threshold_source": "pyod.threshold_",
+        "threshold_validated": true,
+        "caveat": "미검증 임계값·탐지품질 평가 아님, BOLA 판정 아님",
+        "model_id": "652eeba9a56d84b770e827e481097efe",
+        "model_name": "VulnShop own-profile IForest 20261127T021843Z-79be8a",
+        "model_source": "uploaded",
+        "bundle_sha256": "ba3cd76271e1e43051200e4d823472a5ef8fa12a09d3980aa082af896b5c2740"
+      }
+    },
+    "route": {
+      "version": "ap-eye.first-stage-routing/2",
+      "state": "no_signal",
+      "reason": "both_clear",
+      "rule_state": "clear",
+      "ml_state": "clear",
+      "window_verified": true
+    },
+    "ml_prediction": false,
+    "route_prediction": false
+  },
+  {
+    "case_id": "test-17-r0",
+    "split": "test",
+    "actor_alias": "test-17",
+    "kind": "bola_quiet",
+    "start": "2026-11-27T02:20:30+00:00",
+    "request_ids": [
+      "d6fe4b9d05e5cfff956e3b585e3f2179",
+      "de481fadf6d64d0a7672b189cadba864",
+      "8d3ecbee766c6a1e429b9e770d3b783f"
+    ],
+    "request_gold": [
+      true,
+      true,
+      true
+    ],
+    "gold": true,
+    "policy_ref": "policy.json",
+    "events": [
+      {
+        "timestamp": "2026-11-27T02:20:32Z",
+        "api_id": "GET /api/users/{id}",
+        "actor": "e6bf14bd61b06c6b673f8fcf",
+        "record_id": "8f2965beadfa02887fca9f32bf6a231555be56f6bd95b495786dbfc69d5151f0",
+        "status": 200
+      },
+      {
+        "timestamp": "2026-11-27T02:20:31Z",
+        "api_id": "GET /api/users/{id}",
+        "actor": "e6bf14bd61b06c6b673f8fcf",
+        "record_id": "8f2965beadfa02887fca9f32bf6a231555be56f6bd95b495786dbfc69d5151f0",
+        "status": 200
+      },
+      {
+        "timestamp": "2026-11-27T02:20:32Z",
+        "api_id": "GET /api/users/{id}",
+        "actor": "e6bf14bd61b06c6b673f8fcf",
+        "record_id": "8f2965beadfa02887fca9f32bf6a231555be56f6bd95b495786dbfc69d5151f0",
+        "status": 200
+      }
+    ],
+    "window": {
+      "api_id": "GET /api/users/{id}",
+      "actor": "e6bf14bd61b06c6b673f8fcf",
+      "start": "2026-11-27T02:20:30+00:00",
+      "end": "2026-11-27T02:20:45+00:00",
+      "duration_seconds": 15,
+      "requests": 3,
+      "identified_requests": 3,
+      "distinct_ids": 1,
+      "distinct_ratio": 0.3333333333333333,
+      "median_gap_seconds": 0.5,
+      "error_ratio": 0.0,
+      "fixed_status_401_count": 0,
+      "fixed_status_403_count": 0,
+      "fixed_status_404_count": 0,
+      "fixed_status_5xx_count": 0,
+      "fixed_missing_object_id_count": 0,
+      "fixed_distinct_status_count": 1,
+      "fixed_request_span_seconds": 1.0,
+      "fixed_avg_status": 200.0,
+      "fixed_min_status": 200,
+      "fixed_max_status": 200
+    },
+    "rule_result": {
+      "api_id": "GET /api/users/{id}",
+      "actor": "e6bf14bd61b06c6b673f8fcf",
+      "duration_seconds": 15,
+      "start": "2026-11-27T02:20:30+00:00",
+      "meaning": "traffic anomaly, not an authorization verdict",
+      "status": "ok",
+      "alert": false,
+      "reason": null,
+      "signals": {
+        "demo_multi_object_read": {
+          "matched": false,
+          "observed": {
+            "distinct_ids": 1
+          }
+        }
+      }
+    },
+    "vector": [
+      3,
+      0.3333333333333333,
+      0.5,
+      0.0
+    ],
+    "ml_result": {
+      "analyzer": "pyod-screening",
+      "version": "0.1.0",
+      "api_id": "GET /api/users/{id}",
+      "status": "ok",
+      "score": -0.07825152609243424,
+      "threshold": 0.11964192572920995,
+      "anomalous": false,
+      "error": null,
+      "detail": {
+        "detector_name": "iforest",
+        "pyod_version": "3.6.8",
+        "trained_windows": 48,
+        "threshold_source": "pyod.threshold_",
+        "threshold_validated": true,
+        "caveat": "미검증 임계값·탐지품질 평가 아님, BOLA 판정 아님",
+        "model_id": "652eeba9a56d84b770e827e481097efe",
+        "model_name": "VulnShop own-profile IForest 20261127T021843Z-79be8a",
+        "model_source": "uploaded",
+        "bundle_sha256": "ba3cd76271e1e43051200e4d823472a5ef8fa12a09d3980aa082af896b5c2740"
+      }
+    },
+    "routed_ml_result": {
+      "analyzer": "pyod-screening",
+      "version": "0.1.0",
+      "api_id": "GET /api/users/{id}",
+      "status": "ok",
+      "score": -0.07825152609243424,
+      "threshold": 0.11964192572920995,
+      "anomalous": false,
+      "error": null,
+      "detail": {
+        "detector_name": "iforest",
+        "pyod_version": "3.6.8",
+        "trained_windows": 48,
+        "threshold_source": "pyod.threshold_",
+        "threshold_validated": true,
+        "caveat": "미검증 임계값·탐지품질 평가 아님, BOLA 판정 아님",
+        "model_id": "652eeba9a56d84b770e827e481097efe",
+        "model_name": "VulnShop own-profile IForest 20261127T021843Z-79be8a",
+        "model_source": "uploaded",
+        "bundle_sha256": "ba3cd76271e1e43051200e4d823472a5ef8fa12a09d3980aa082af896b5c2740"
+      }
+    },
+    "route": {
+      "version": "ap-eye.first-stage-routing/2",
+      "state": "no_signal",
+      "reason": "both_clear",
+      "rule_state": "clear",
+      "ml_state": "clear",
+      "window_verified": true
+    },
+    "ml_prediction": false,
+    "route_prediction": false
+  },
+  {
+    "case_id": "test-18-r0",
+    "split": "test",
+    "actor_alias": "test-18",
+    "kind": "bola_quiet",
+    "start": "2026-11-27T02:20:30+00:00",
+    "request_ids": [
+      "75fa05b8b0328a2fd26ebace02eb436e",
+      "b9dc2caf7ff7e283734a899ed3641542",
+      "6f30b0986cdfc7fbc3dc79928fef6796"
+    ],
+    "request_gold": [
+      true,
+      true,
+      true
+    ],
+    "gold": true,
+    "policy_ref": "policy.json",
+    "events": [
+      {
+        "timestamp": "2026-11-27T02:20:32Z",
+        "api_id": "GET /api/users/{id}",
+        "actor": "2f6f81560590f293fef842d2",
+        "record_id": "023b633a3bfbe830e36aac4efd5fa7d2b229141810cce8ff9cbc172cc3b8b9e5",
+        "status": 200
+      },
+      {
+        "timestamp": "2026-11-27T02:20:31Z",
+        "api_id": "GET /api/users/{id}",
+        "actor": "2f6f81560590f293fef842d2",
+        "record_id": "023b633a3bfbe830e36aac4efd5fa7d2b229141810cce8ff9cbc172cc3b8b9e5",
+        "status": 200
+      },
+      {
+        "timestamp": "2026-11-27T02:20:31Z",
+        "api_id": "GET /api/users/{id}",
+        "actor": "2f6f81560590f293fef842d2",
+        "record_id": "023b633a3bfbe830e36aac4efd5fa7d2b229141810cce8ff9cbc172cc3b8b9e5",
+        "status": 200
+      }
+    ],
+    "window": {
+      "api_id": "GET /api/users/{id}",
+      "actor": "2f6f81560590f293fef842d2",
+      "start": "2026-11-27T02:20:30+00:00",
+      "end": "2026-11-27T02:20:45+00:00",
+      "duration_seconds": 15,
+      "requests": 3,
+      "identified_requests": 3,
+      "distinct_ids": 1,
+      "distinct_ratio": 0.3333333333333333,
+      "median_gap_seconds": 0.5,
+      "error_ratio": 0.0,
+      "fixed_status_401_count": 0,
+      "fixed_status_403_count": 0,
+      "fixed_status_404_count": 0,
+      "fixed_status_5xx_count": 0,
+      "fixed_missing_object_id_count": 0,
+      "fixed_distinct_status_count": 1,
+      "fixed_request_span_seconds": 1.0,
+      "fixed_avg_status": 200.0,
+      "fixed_min_status": 200,
+      "fixed_max_status": 200
+    },
+    "rule_result": {
+      "api_id": "GET /api/users/{id}",
+      "actor": "2f6f81560590f293fef842d2",
+      "duration_seconds": 15,
+      "start": "2026-11-27T02:20:30+00:00",
+      "meaning": "traffic anomaly, not an authorization verdict",
+      "status": "ok",
+      "alert": false,
+      "reason": null,
+      "signals": {
+        "demo_multi_object_read": {
+          "matched": false,
+          "observed": {
+            "distinct_ids": 1
+          }
+        }
+      }
+    },
+    "vector": [
+      3,
+      0.3333333333333333,
+      0.5,
+      0.0
+    ],
+    "ml_result": {
+      "analyzer": "pyod-screening",
+      "version": "0.1.0",
+      "api_id": "GET /api/users/{id}",
+      "status": "ok",
+      "score": -0.07825152609243424,
+      "threshold": 0.11964192572920995,
+      "anomalous": false,
+      "error": null,
+      "detail": {
+        "detector_name": "iforest",
+        "pyod_version": "3.6.8",
+        "trained_windows": 48,
+        "threshold_source": "pyod.threshold_",
+        "threshold_validated": true,
+        "caveat": "미검증 임계값·탐지품질 평가 아님, BOLA 판정 아님",
+        "model_id": "652eeba9a56d84b770e827e481097efe",
+        "model_name": "VulnShop own-profile IForest 20261127T021843Z-79be8a",
+        "model_source": "uploaded",
+        "bundle_sha256": "ba3cd76271e1e43051200e4d823472a5ef8fa12a09d3980aa082af896b5c2740"
+      }
+    },
+    "routed_ml_result": {
+      "analyzer": "pyod-screening",
+      "version": "0.1.0",
+      "api_id": "GET /api/users/{id}",
+      "status": "ok",
+      "score": -0.07825152609243424,
+      "threshold": 0.11964192572920995,
+      "anomalous": false,
+      "error": null,
+      "detail": {
+        "detector_name": "iforest",
+        "pyod_version": "3.6.8",
+        "trained_windows": 48,
+        "threshold_source": "pyod.threshold_",
+        "threshold_validated": true,
+        "caveat": "미검증 임계값·탐지품질 평가 아님, BOLA 판정 아님",
+        "model_id": "652eeba9a56d84b770e827e481097efe",
+        "model_name": "VulnShop own-profile IForest 20261127T021843Z-79be8a",
+        "model_source": "uploaded",
+        "bundle_sha256": "ba3cd76271e1e43051200e4d823472a5ef8fa12a09d3980aa082af896b5c2740"
+      }
+    },
+    "route": {
+      "version": "ap-eye.first-stage-routing/2",
+      "state": "no_signal",
+      "reason": "both_clear",
+      "rule_state": "clear",
+      "ml_state": "clear",
+      "window_verified": true
+    },
+    "ml_prediction": false,
+    "route_prediction": false
+  },
+  {
+    "case_id": "test-19-r0",
+    "split": "test",
+    "actor_alias": "test-19",
+    "kind": "bola_quiet",
+    "start": "2026-11-27T02:20:30+00:00",
+    "request_ids": [
+      "89b6fb8dd9925573eb410cb56d3862a7",
+      "4dcfeb6abd66a1cc5a187898a49a2a06",
+      "3f727007b760abfabfc0b54cb9d2b478"
+    ],
+    "request_gold": [
+      true,
+      true,
+      true
+    ],
+    "gold": true,
+    "policy_ref": "policy.json",
+    "events": [
+      {
+        "timestamp": "2026-11-27T02:20:32Z",
+        "api_id": "GET /api/users/{id}",
+        "actor": "aff542d2271a5d786b7fe028",
+        "record_id": "0267b3febf1ca7f3d6c6533fda331e458a608eff005e7c3900e61a4164811226",
+        "status": 200
+      },
+      {
+        "timestamp": "2026-11-27T02:20:31Z",
+        "api_id": "GET /api/users/{id}",
+        "actor": "aff542d2271a5d786b7fe028",
+        "record_id": "0267b3febf1ca7f3d6c6533fda331e458a608eff005e7c3900e61a4164811226",
+        "status": 200
+      },
+      {
+        "timestamp": "2026-11-27T02:20:32Z",
+        "api_id": "GET /api/users/{id}",
+        "actor": "aff542d2271a5d786b7fe028",
+        "record_id": "0267b3febf1ca7f3d6c6533fda331e458a608eff005e7c3900e61a4164811226",
+        "status": 200
+      }
+    ],
+    "window": {
+      "api_id": "GET /api/users/{id}",
+      "actor": "aff542d2271a5d786b7fe028",
+      "start": "2026-11-27T02:20:30+00:00",
+      "end": "2026-11-27T02:20:45+00:00",
+      "duration_seconds": 15,
+      "requests": 3,
+      "identified_requests": 3,
+      "distinct_ids": 1,
+      "distinct_ratio": 0.3333333333333333,
+      "median_gap_seconds": 0.5,
+      "error_ratio": 0.0,
+      "fixed_status_401_count": 0,
+      "fixed_status_403_count": 0,
+      "fixed_status_404_count": 0,
+      "fixed_status_5xx_count": 0,
+      "fixed_missing_object_id_count": 0,
+      "fixed_distinct_status_count": 1,
+      "fixed_request_span_seconds": 1.0,
+      "fixed_avg_status": 200.0,
+      "fixed_min_status": 200,
+      "fixed_max_status": 200
+    },
+    "rule_result": {
+      "api_id": "GET /api/users/{id}",
+      "actor": "aff542d2271a5d786b7fe028",
+      "duration_seconds": 15,
+      "start": "2026-11-27T02:20:30+00:00",
+      "meaning": "traffic anomaly, not an authorization verdict",
+      "status": "ok",
+      "alert": false,
+      "reason": null,
+      "signals": {
+        "demo_multi_object_read": {
+          "matched": false,
+          "observed": {
+            "distinct_ids": 1
+          }
+        }
+      }
+    },
+    "vector": [
+      3,
+      0.3333333333333333,
+      0.5,
+      0.0
+    ],
+    "ml_result": {
+      "analyzer": "pyod-screening",
+      "version": "0.1.0",
+      "api_id": "GET /api/users/{id}",
+      "status": "ok",
+      "score": -0.07825152609243424,
+      "threshold": 0.11964192572920995,
+      "anomalous": false,
+      "error": null,
+      "detail": {
+        "detector_name": "iforest",
+        "pyod_version": "3.6.8",
+        "trained_windows": 48,
+        "threshold_source": "pyod.threshold_",
+        "threshold_validated": true,
+        "caveat": "미검증 임계값·탐지품질 평가 아님, BOLA 판정 아님",
+        "model_id": "652eeba9a56d84b770e827e481097efe",
+        "model_name": "VulnShop own-profile IForest 20261127T021843Z-79be8a",
+        "model_source": "uploaded",
+        "bundle_sha256": "ba3cd76271e1e43051200e4d823472a5ef8fa12a09d3980aa082af896b5c2740"
+      }
+    },
+    "routed_ml_result": {
+      "analyzer": "pyod-screening",
+      "version": "0.1.0",
+      "api_id": "GET /api/users/{id}",
+      "status": "ok",
+      "score": -0.07825152609243424,
+      "threshold": 0.11964192572920995,
+      "anomalous": false,
+      "error": null,
+      "detail": {
+        "detector_name": "iforest",
+        "pyod_version": "3.6.8",
+        "trained_windows": 48,
+        "threshold_source": "pyod.threshold_",
+        "threshold_validated": true,
+        "caveat": "미검증 임계값·탐지품질 평가 아님, BOLA 판정 아님",
+        "model_id": "652eeba9a56d84b770e827e481097efe",
+        "model_name": "VulnShop own-profile IForest 20261127T021843Z-79be8a",
+        "model_source": "uploaded",
+        "bundle_sha256": "ba3cd76271e1e43051200e4d823472a5ef8fa12a09d3980aa082af896b5c2740"
+      }
+    },
+    "route": {
+      "version": "ap-eye.first-stage-routing/2",
+      "state": "no_signal",
+      "reason": "both_clear",
+      "rule_state": "clear",
+      "ml_state": "clear",
+      "window_verified": true
+    },
+    "ml_prediction": false,
+    "route_prediction": false
+  },
+  {
+    "case_id": "test-20-r0",
+    "split": "test",
+    "actor_alias": "test-20",
+    "kind": "bola_burst",
+    "start": "2026-11-27T02:20:30+00:00",
+    "request_ids": [
+      "d328efe23c054994be7c6fa5bda6a8f3",
+      "5e47a72912def36dbd167439d8e4278a",
+      "f7e3e0d40dfeab5ec184599ef4e8db92",
+      "d91fb273397a4038487e05bc65cad232",
+      "d62238230e670b5939dbadbed00b4ea5",
+      "e9816b8441197b1ba51b958b4bfa5e74",
+      "7e19dab55fb79dffedb01e89272ceabb",
+      "c8ef7fd34ea751a53c8cfcb09bb21d27"
+    ],
+    "request_gold": [
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true
+    ],
+    "gold": true,
+    "policy_ref": "policy.json",
+    "events": [
+      {
+        "timestamp": "2026-11-27T02:20:32Z",
+        "api_id": "GET /api/users/{id}",
+        "actor": "2847c7f6b6a68adae92b43b2",
+        "record_id": "a10737fca508dabed07bd6835d2b818f4352072185f181cbeca625a6cb429311",
+        "status": 200
+      },
+      {
+        "timestamp": "2026-11-27T02:20:32Z",
+        "api_id": "GET /api/users/{id}",
+        "actor": "2847c7f6b6a68adae92b43b2",
+        "record_id": "337fb4e3a685a12f40b700bcc203db71dc639832e506ac371114a85597c4998d",
+        "status": 200
+      },
+      {
+        "timestamp": "2026-11-27T02:20:31Z",
+        "api_id": "GET /api/users/{id}",
+        "actor": "2847c7f6b6a68adae92b43b2",
+        "record_id": "a10737fca508dabed07bd6835d2b818f4352072185f181cbeca625a6cb429311",
+        "status": 200
+      },
+      {
+        "timestamp": "2026-11-27T02:20:31Z",
+        "api_id": "GET /api/users/{id}",
+        "actor": "2847c7f6b6a68adae92b43b2",
+        "record_id": "337fb4e3a685a12f40b700bcc203db71dc639832e506ac371114a85597c4998d",
+        "status": 200
+      },
+      {
+        "timestamp": "2026-11-27T02:20:31Z",
+        "api_id": "GET /api/users/{id}",
+        "actor": "2847c7f6b6a68adae92b43b2",
+        "record_id": "a10737fca508dabed07bd6835d2b818f4352072185f181cbeca625a6cb429311",
+        "status": 200
+      },
+      {
+        "timestamp": "2026-11-27T02:20:31Z",
+        "api_id": "GET /api/users/{id}",
+        "actor": "2847c7f6b6a68adae92b43b2",
+        "record_id": "337fb4e3a685a12f40b700bcc203db71dc639832e506ac371114a85597c4998d",
+        "status": 200
+      },
+      {
+        "timestamp": "2026-11-27T02:20:31Z",
+        "api_id": "GET /api/users/{id}",
+        "actor": "2847c7f6b6a68adae92b43b2",
+        "record_id": "a10737fca508dabed07bd6835d2b818f4352072185f181cbeca625a6cb429311",
+        "status": 200
+      },
+      {
+        "timestamp": "2026-11-27T02:20:31Z",
+        "api_id": "GET /api/users/{id}",
+        "actor": "2847c7f6b6a68adae92b43b2",
+        "record_id": "337fb4e3a685a12f40b700bcc203db71dc639832e506ac371114a85597c4998d",
+        "status": 200
+      }
+    ],
+    "window": {
+      "api_id": "GET /api/users/{id}",
+      "actor": "2847c7f6b6a68adae92b43b2",
+      "start": "2026-11-27T02:20:30+00:00",
+      "end": "2026-11-27T02:20:45+00:00",
+      "duration_seconds": 15,
+      "requests": 8,
+      "identified_requests": 8,
+      "distinct_ids": 2,
+      "distinct_ratio": 0.25,
+      "median_gap_seconds": 0.0,
+      "error_ratio": 0.0,
+      "fixed_status_401_count": 0,
+      "fixed_status_403_count": 0,
+      "fixed_status_404_count": 0,
+      "fixed_status_5xx_count": 0,
+      "fixed_missing_object_id_count": 0,
+      "fixed_distinct_status_count": 1,
+      "fixed_request_span_seconds": 1.0,
+      "fixed_avg_status": 200.0,
+      "fixed_min_status": 200,
+      "fixed_max_status": 200
+    },
+    "rule_result": {
+      "api_id": "GET /api/users/{id}",
+      "actor": "2847c7f6b6a68adae92b43b2",
+      "duration_seconds": 15,
+      "start": "2026-11-27T02:20:30+00:00",
+      "meaning": "traffic anomaly, not an authorization verdict",
+      "status": "ok",
+      "alert": true,
+      "reason": null,
+      "signals": {
+        "demo_multi_object_read": {
+          "matched": true,
+          "observed": {
+            "distinct_ids": 2
+          }
+        }
+      }
+    },
+    "vector": [
+      8,
+      0.25,
+      0.0,
+      0.0
+    ],
+    "ml_result": {
+      "analyzer": "pyod-screening",
+      "version": "0.1.0",
+      "api_id": "GET /api/users/{id}",
+      "status": "ok",
+      "score": -0.04483477251829193,
+      "threshold": 0.11964192572920995,
+      "anomalous": false,
+      "error": null,
+      "detail": {
+        "detector_name": "iforest",
+        "pyod_version": "3.6.8",
+        "trained_windows": 48,
+        "threshold_source": "pyod.threshold_",
+        "threshold_validated": true,
+        "caveat": "미검증 임계값·탐지품질 평가 아님, BOLA 판정 아님",
+        "model_id": "652eeba9a56d84b770e827e481097efe",
+        "model_name": "VulnShop own-profile IForest 20261127T021843Z-79be8a",
+        "model_source": "uploaded",
+        "bundle_sha256": "ba3cd76271e1e43051200e4d823472a5ef8fa12a09d3980aa082af896b5c2740"
+      }
+    },
+    "routed_ml_result": {
+      "status": "not_run",
+      "reason": "rule_hit"
+    },
+    "route": {
+      "version": "ap-eye.first-stage-routing/2",
+      "state": "suspect",
+      "reason": "rule_hit",
+      "rule_state": "hit",
+      "ml_state": "not_run",
+      "window_verified": true
+    },
+    "ml_prediction": false,
+    "route_prediction": true
+  },
+  {
+    "case_id": "test-21-r0",
+    "split": "test",
+    "actor_alias": "test-21",
+    "kind": "bola_burst",
+    "start": "2026-11-27T02:20:30+00:00",
+    "request_ids": [
+      "2f215215a7ac0947f718de8f66ae8e4f",
+      "10c673e9c52fc31e14d434485634304d",
+      "820eb1c90f6d03c2ebb251ee512d6895",
+      "44e45e06de6d99d922b87f1eb12a4148",
+      "34028e2f4ca4fb4c2be9891d77ef2f4c",
+      "a2a3ee456bf8ba83e7aeb83ea2c96d84",
+      "857935116560c9fd7bb1d52a71f96b7a",
+      "29e3e16ef6b69a8aec30641f0765f4da"
+    ],
+    "request_gold": [
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true
+    ],
+    "gold": true,
+    "policy_ref": "policy.json",
+    "events": [
+      {
+        "timestamp": "2026-11-27T02:20:32Z",
+        "api_id": "GET /api/users/{id}",
+        "actor": "4d6cfc1f1ca2ab9ed1327d2f",
+        "record_id": "337fb4e3a685a12f40b700bcc203db71dc639832e506ac371114a85597c4998d",
+        "status": 200
+      },
+      {
+        "timestamp": "2026-11-27T02:20:31Z",
+        "api_id": "GET /api/users/{id}",
+        "actor": "4d6cfc1f1ca2ab9ed1327d2f",
+        "record_id": "5f0a32021dab421ea6cb422bbc457c763f495d4f44df2c11fd97fbc3ca48736f",
+        "status": 200
+      },
+      {
+        "timestamp": "2026-11-27T02:20:31Z",
+        "api_id": "GET /api/users/{id}",
+        "actor": "4d6cfc1f1ca2ab9ed1327d2f",
+        "record_id": "337fb4e3a685a12f40b700bcc203db71dc639832e506ac371114a85597c4998d",
+        "status": 200
+      },
+      {
+        "timestamp": "2026-11-27T02:20:31Z",
+        "api_id": "GET /api/users/{id}",
+        "actor": "4d6cfc1f1ca2ab9ed1327d2f",
+        "record_id": "5f0a32021dab421ea6cb422bbc457c763f495d4f44df2c11fd97fbc3ca48736f",
+        "status": 200
+      },
+      {
+        "timestamp": "2026-11-27T02:20:31Z",
+        "api_id": "GET /api/users/{id}",
+        "actor": "4d6cfc1f1ca2ab9ed1327d2f",
+        "record_id": "337fb4e3a685a12f40b700bcc203db71dc639832e506ac371114a85597c4998d",
+        "status": 200
+      },
+      {
+        "timestamp": "2026-11-27T02:20:31Z",
+        "api_id": "GET /api/users/{id}",
+        "actor": "4d6cfc1f1ca2ab9ed1327d2f",
+        "record_id": "5f0a32021dab421ea6cb422bbc457c763f495d4f44df2c11fd97fbc3ca48736f",
+        "status": 200
+      },
+      {
+        "timestamp": "2026-11-27T02:20:31Z",
+        "api_id": "GET /api/users/{id}",
+        "actor": "4d6cfc1f1ca2ab9ed1327d2f",
+        "record_id": "337fb4e3a685a12f40b700bcc203db71dc639832e506ac371114a85597c4998d",
+        "status": 200
+      },
+      {
+        "timestamp": "2026-11-27T02:20:31Z",
+        "api_id": "GET /api/users/{id}",
+        "actor": "4d6cfc1f1ca2ab9ed1327d2f",
+        "record_id": "5f0a32021dab421ea6cb422bbc457c763f495d4f44df2c11fd97fbc3ca48736f",
+        "status": 200
+      }
+    ],
+    "window": {
+      "api_id": "GET /api/users/{id}",
+      "actor": "4d6cfc1f1ca2ab9ed1327d2f",
+      "start": "2026-11-27T02:20:30+00:00",
+      "end": "2026-11-27T02:20:45+00:00",
+      "duration_seconds": 15,
+      "requests": 8,
+      "identified_requests": 8,
+      "distinct_ids": 2,
+      "distinct_ratio": 0.25,
+      "median_gap_seconds": 0.0,
+      "error_ratio": 0.0,
+      "fixed_status_401_count": 0,
+      "fixed_status_403_count": 0,
+      "fixed_status_404_count": 0,
+      "fixed_status_5xx_count": 0,
+      "fixed_missing_object_id_count": 0,
+      "fixed_distinct_status_count": 1,
+      "fixed_request_span_seconds": 1.0,
+      "fixed_avg_status": 200.0,
+      "fixed_min_status": 200,
+      "fixed_max_status": 200
+    },
+    "rule_result": {
+      "api_id": "GET /api/users/{id}",
+      "actor": "4d6cfc1f1ca2ab9ed1327d2f",
+      "duration_seconds": 15,
+      "start": "2026-11-27T02:20:30+00:00",
+      "meaning": "traffic anomaly, not an authorization verdict",
+      "status": "ok",
+      "alert": true,
+      "reason": null,
+      "signals": {
+        "demo_multi_object_read": {
+          "matched": true,
+          "observed": {
+            "distinct_ids": 2
+          }
+        }
+      }
+    },
+    "vector": [
+      8,
+      0.25,
+      0.0,
+      0.0
+    ],
+    "ml_result": {
+      "analyzer": "pyod-screening",
+      "version": "0.1.0",
+      "api_id": "GET /api/users/{id}",
+      "status": "ok",
+      "score": -0.04483477251829193,
+      "threshold": 0.11964192572920995,
+      "anomalous": false,
+      "error": null,
+      "detail": {
+        "detector_name": "iforest",
+        "pyod_version": "3.6.8",
+        "trained_windows": 48,
+        "threshold_source": "pyod.threshold_",
+        "threshold_validated": true,
+        "caveat": "미검증 임계값·탐지품질 평가 아님, BOLA 판정 아님",
+        "model_id": "652eeba9a56d84b770e827e481097efe",
+        "model_name": "VulnShop own-profile IForest 20261127T021843Z-79be8a",
+        "model_source": "uploaded",
+        "bundle_sha256": "ba3cd76271e1e43051200e4d823472a5ef8fa12a09d3980aa082af896b5c2740"
+      }
+    },
+    "routed_ml_result": {
+      "status": "not_run",
+      "reason": "rule_hit"
+    },
+    "route": {
+      "version": "ap-eye.first-stage-routing/2",
+      "state": "suspect",
+      "reason": "rule_hit",
+      "rule_state": "hit",
+      "ml_state": "not_run",
+      "window_verified": true
+    },
+    "ml_prediction": false,
+    "route_prediction": true
+  },
+  {
+    "case_id": "test-22-r0",
+    "split": "test",
+    "actor_alias": "test-22",
+    "kind": "bola_burst",
+    "start": "2026-11-27T02:20:30+00:00",
+    "request_ids": [
+      "ad65a6603151b1b4e4d057b17daf24f3",
+      "05bae7da0d4b20aaab2f287006cd4f2d",
+      "207b234ea1294574371c3b615898545e",
+      "452f6080e1cde78e711d5f293cf4571d",
+      "a54812361ce1d6ae0f938eaa59851737",
+      "be39e13187ea404c1b84c4370a6791fe",
+      "ebc17593f9b1ba7c2ab8dc26a517f494",
+      "9b68bd1725e4232ecfe09c8d83115a29"
+    ],
+    "request_gold": [
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true
+    ],
+    "gold": true,
+    "policy_ref": "policy.json",
+    "events": [
+      {
+        "timestamp": "2026-11-27T02:20:32Z",
+        "api_id": "GET /api/users/{id}",
+        "actor": "27ebcaa95fcc96a695043457",
+        "record_id": "5f0a32021dab421ea6cb422bbc457c763f495d4f44df2c11fd97fbc3ca48736f",
+        "status": 200
+      },
+      {
+        "timestamp": "2026-11-27T02:20:32Z",
+        "api_id": "GET /api/users/{id}",
+        "actor": "27ebcaa95fcc96a695043457",
+        "record_id": "109f9d05ca5e0a94a708195468df1b44ed9e240446d1bf73d46a313f9d16f6fc",
+        "status": 200
+      },
+      {
+        "timestamp": "2026-11-27T02:20:31Z",
+        "api_id": "GET /api/users/{id}",
+        "actor": "27ebcaa95fcc96a695043457",
+        "record_id": "5f0a32021dab421ea6cb422bbc457c763f495d4f44df2c11fd97fbc3ca48736f",
+        "status": 200
+      },
+      {
+        "timestamp": "2026-11-27T02:20:31Z",
+        "api_id": "GET /api/users/{id}",
+        "actor": "27ebcaa95fcc96a695043457",
+        "record_id": "109f9d05ca5e0a94a708195468df1b44ed9e240446d1bf73d46a313f9d16f6fc",
+        "status": 200
+      },
+      {
+        "timestamp": "2026-11-27T02:20:31Z",
+        "api_id": "GET /api/users/{id}",
+        "actor": "27ebcaa95fcc96a695043457",
+        "record_id": "5f0a32021dab421ea6cb422bbc457c763f495d4f44df2c11fd97fbc3ca48736f",
+        "status": 200
+      },
+      {
+        "timestamp": "2026-11-27T02:20:31Z",
+        "api_id": "GET /api/users/{id}",
+        "actor": "27ebcaa95fcc96a695043457",
+        "record_id": "109f9d05ca5e0a94a708195468df1b44ed9e240446d1bf73d46a313f9d16f6fc",
+        "status": 200
+      },
+      {
+        "timestamp": "2026-11-27T02:20:31Z",
+        "api_id": "GET /api/users/{id}",
+        "actor": "27ebcaa95fcc96a695043457",
+        "record_id": "5f0a32021dab421ea6cb422bbc457c763f495d4f44df2c11fd97fbc3ca48736f",
+        "status": 200
+      },
+      {
+        "timestamp": "2026-11-27T02:20:31Z",
+        "api_id": "GET /api/users/{id}",
+        "actor": "27ebcaa95fcc96a695043457",
+        "record_id": "109f9d05ca5e0a94a708195468df1b44ed9e240446d1bf73d46a313f9d16f6fc",
+        "status": 200
+      }
+    ],
+    "window": {
+      "api_id": "GET /api/users/{id}",
+      "actor": "27ebcaa95fcc96a695043457",
+      "start": "2026-11-27T02:20:30+00:00",
+      "end": "2026-11-27T02:20:45+00:00",
+      "duration_seconds": 15,
+      "requests": 8,
+      "identified_requests": 8,
+      "distinct_ids": 2,
+      "distinct_ratio": 0.25,
+      "median_gap_seconds": 0.0,
+      "error_ratio": 0.0,
+      "fixed_status_401_count": 0,
+      "fixed_status_403_count": 0,
+      "fixed_status_404_count": 0,
+      "fixed_status_5xx_count": 0,
+      "fixed_missing_object_id_count": 0,
+      "fixed_distinct_status_count": 1,
+      "fixed_request_span_seconds": 1.0,
+      "fixed_avg_status": 200.0,
+      "fixed_min_status": 200,
+      "fixed_max_status": 200
+    },
+    "rule_result": {
+      "api_id": "GET /api/users/{id}",
+      "actor": "27ebcaa95fcc96a695043457",
+      "duration_seconds": 15,
+      "start": "2026-11-27T02:20:30+00:00",
+      "meaning": "traffic anomaly, not an authorization verdict",
+      "status": "ok",
+      "alert": true,
+      "reason": null,
+      "signals": {
+        "demo_multi_object_read": {
+          "matched": true,
+          "observed": {
+            "distinct_ids": 2
+          }
+        }
+      }
+    },
+    "vector": [
+      8,
+      0.25,
+      0.0,
+      0.0
+    ],
+    "ml_result": {
+      "analyzer": "pyod-screening",
+      "version": "0.1.0",
+      "api_id": "GET /api/users/{id}",
+      "status": "ok",
+      "score": -0.04483477251829193,
+      "threshold": 0.11964192572920995,
+      "anomalous": false,
+      "error": null,
+      "detail": {
+        "detector_name": "iforest",
+        "pyod_version": "3.6.8",
+        "trained_windows": 48,
+        "threshold_source": "pyod.threshold_",
+        "threshold_validated": true,
+        "caveat": "미검증 임계값·탐지품질 평가 아님, BOLA 판정 아님",
+        "model_id": "652eeba9a56d84b770e827e481097efe",
+        "model_name": "VulnShop own-profile IForest 20261127T021843Z-79be8a",
+        "model_source": "uploaded",
+        "bundle_sha256": "ba3cd76271e1e43051200e4d823472a5ef8fa12a09d3980aa082af896b5c2740"
+      }
+    },
+    "routed_ml_result": {
+      "status": "not_run",
+      "reason": "rule_hit"
+    },
+    "route": {
+      "version": "ap-eye.first-stage-routing/2",
+      "state": "suspect",
+      "reason": "rule_hit",
+      "rule_state": "hit",
+      "ml_state": "not_run",
+      "window_verified": true
+    },
+    "ml_prediction": false,
+    "route_prediction": true
+  },
+  {
+    "case_id": "test-23-r0",
+    "split": "test",
+    "actor_alias": "test-23",
+    "kind": "bola_burst",
+    "start": "2026-11-27T02:20:30+00:00",
+    "request_ids": [
+      "bc15d28763929ff7012b726551be784e",
+      "ea2e6f7759737f5dce1f85571204483a",
+      "84e45c7702625690f062f81e5c0778fc",
+      "769da5455d80378f45d4479a2d0c84e3",
+      "84fd1b64362be7e9f1f6f819b71ce8ff",
+      "26b801bab8a67cc82189ad9caa4ffe03",
+      "0bfaaa436a13a8314c3cae112d9363d0",
+      "9a3783c537b26bcda9a61062591b2bcb"
+    ],
+    "request_gold": [
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true
+    ],
+    "gold": true,
+    "policy_ref": "policy.json",
+    "events": [
+      {
+        "timestamp": "2026-11-27T02:20:32Z",
+        "api_id": "GET /api/users/{id}",
+        "actor": "bd4383d59d82a39e29ce2d8d",
+        "record_id": "109f9d05ca5e0a94a708195468df1b44ed9e240446d1bf73d46a313f9d16f6fc",
+        "status": 200
+      },
+      {
+        "timestamp": "2026-11-27T02:20:32Z",
+        "api_id": "GET /api/users/{id}",
+        "actor": "bd4383d59d82a39e29ce2d8d",
+        "record_id": "0c00345186efc8289fb65ed59556b6fb9a83101473880e0b047d38f9caa10122",
+        "status": 200
+      },
+      {
+        "timestamp": "2026-11-27T02:20:32Z",
+        "api_id": "GET /api/users/{id}",
+        "actor": "bd4383d59d82a39e29ce2d8d",
+        "record_id": "109f9d05ca5e0a94a708195468df1b44ed9e240446d1bf73d46a313f9d16f6fc",
+        "status": 200
+      },
+      {
+        "timestamp": "2026-11-27T02:20:31Z",
+        "api_id": "GET /api/users/{id}",
+        "actor": "bd4383d59d82a39e29ce2d8d",
+        "record_id": "0c00345186efc8289fb65ed59556b6fb9a83101473880e0b047d38f9caa10122",
+        "status": 200
+      },
+      {
+        "timestamp": "2026-11-27T02:20:31Z",
+        "api_id": "GET /api/users/{id}",
+        "actor": "bd4383d59d82a39e29ce2d8d",
+        "record_id": "109f9d05ca5e0a94a708195468df1b44ed9e240446d1bf73d46a313f9d16f6fc",
+        "status": 200
+      },
+      {
+        "timestamp": "2026-11-27T02:20:31Z",
+        "api_id": "GET /api/users/{id}",
+        "actor": "bd4383d59d82a39e29ce2d8d",
+        "record_id": "0c00345186efc8289fb65ed59556b6fb9a83101473880e0b047d38f9caa10122",
+        "status": 200
+      },
+      {
+        "timestamp": "2026-11-27T02:20:31Z",
+        "api_id": "GET /api/users/{id}",
+        "actor": "bd4383d59d82a39e29ce2d8d",
+        "record_id": "109f9d05ca5e0a94a708195468df1b44ed9e240446d1bf73d46a313f9d16f6fc",
+        "status": 200
+      },
+      {
+        "timestamp": "2026-11-27T02:20:31Z",
+        "api_id": "GET /api/users/{id}",
+        "actor": "bd4383d59d82a39e29ce2d8d",
+        "record_id": "0c00345186efc8289fb65ed59556b6fb9a83101473880e0b047d38f9caa10122",
+        "status": 200
+      }
+    ],
+    "window": {
+      "api_id": "GET /api/users/{id}",
+      "actor": "bd4383d59d82a39e29ce2d8d",
+      "start": "2026-11-27T02:20:30+00:00",
+      "end": "2026-11-27T02:20:45+00:00",
+      "duration_seconds": 15,
+      "requests": 8,
+      "identified_requests": 8,
+      "distinct_ids": 2,
+      "distinct_ratio": 0.25,
+      "median_gap_seconds": 0.0,
+      "error_ratio": 0.0,
+      "fixed_status_401_count": 0,
+      "fixed_status_403_count": 0,
+      "fixed_status_404_count": 0,
+      "fixed_status_5xx_count": 0,
+      "fixed_missing_object_id_count": 0,
+      "fixed_distinct_status_count": 1,
+      "fixed_request_span_seconds": 1.0,
+      "fixed_avg_status": 200.0,
+      "fixed_min_status": 200,
+      "fixed_max_status": 200
+    },
+    "rule_result": {
+      "api_id": "GET /api/users/{id}",
+      "actor": "bd4383d59d82a39e29ce2d8d",
+      "duration_seconds": 15,
+      "start": "2026-11-27T02:20:30+00:00",
+      "meaning": "traffic anomaly, not an authorization verdict",
+      "status": "ok",
+      "alert": true,
+      "reason": null,
+      "signals": {
+        "demo_multi_object_read": {
+          "matched": true,
+          "observed": {
+            "distinct_ids": 2
+          }
+        }
+      }
+    },
+    "vector": [
+      8,
+      0.25,
+      0.0,
+      0.0
+    ],
+    "ml_result": {
+      "analyzer": "pyod-screening",
+      "version": "0.1.0",
+      "api_id": "GET /api/users/{id}",
+      "status": "ok",
+      "score": -0.04483477251829193,
+      "threshold": 0.11964192572920995,
+      "anomalous": false,
+      "error": null,
+      "detail": {
+        "detector_name": "iforest",
+        "pyod_version": "3.6.8",
+        "trained_windows": 48,
+        "threshold_source": "pyod.threshold_",
+        "threshold_validated": true,
+        "caveat": "미검증 임계값·탐지품질 평가 아님, BOLA 판정 아님",
+        "model_id": "652eeba9a56d84b770e827e481097efe",
+        "model_name": "VulnShop own-profile IForest 20261127T021843Z-79be8a",
+        "model_source": "uploaded",
+        "bundle_sha256": "ba3cd76271e1e43051200e4d823472a5ef8fa12a09d3980aa082af896b5c2740"
+      }
+    },
+    "routed_ml_result": {
+      "status": "not_run",
+      "reason": "rule_hit"
+    },
+    "route": {
+      "version": "ap-eye.first-stage-routing/2",
+      "state": "suspect",
+      "reason": "rule_hit",
+      "rule_state": "hit",
+      "ml_state": "not_run",
+      "window_verified": true
+    },
+    "ml_prediction": false,
+    "route_prediction": true
+  },
+  {
+    "case_id": "test-24-r0",
+    "split": "test",
+    "actor_alias": "test-24",
+    "kind": "mixed",
+    "start": "2026-11-27T02:20:30+00:00",
+    "request_ids": [
+      "a3b97d0d178233d348f3c604e9977fd7",
+      "09c6655b9c0fa05a41b932a9a9304549",
+      "2cb0044198a4ea2dd68a17d1ccb18573"
+    ],
+    "request_gold": [
+      false,
+      true,
+      false
+    ],
+    "gold": true,
+    "policy_ref": "policy.json",
+    "events": [
+      {
+        "timestamp": "2026-11-27T02:20:32Z",
+        "api_id": "GET /api/users/{id}",
+        "actor": "88f422bc140658cb705af1fd",
+        "record_id": "109f9d05ca5e0a94a708195468df1b44ed9e240446d1bf73d46a313f9d16f6fc",
+        "status": 200
+      },
+      {
+        "timestamp": "2026-11-27T02:20:31Z",
+        "api_id": "GET /api/users/{id}",
+        "actor": "88f422bc140658cb705af1fd",
+        "record_id": "0c00345186efc8289fb65ed59556b6fb9a83101473880e0b047d38f9caa10122",
+        "status": 200
+      },
+      {
+        "timestamp": "2026-11-27T02:20:31Z",
+        "api_id": "GET /api/users/{id}",
+        "actor": "88f422bc140658cb705af1fd",
+        "record_id": "109f9d05ca5e0a94a708195468df1b44ed9e240446d1bf73d46a313f9d16f6fc",
+        "status": 200
+      }
+    ],
+    "window": {
+      "api_id": "GET /api/users/{id}",
+      "actor": "88f422bc140658cb705af1fd",
+      "start": "2026-11-27T02:20:30+00:00",
+      "end": "2026-11-27T02:20:45+00:00",
+      "duration_seconds": 15,
+      "requests": 3,
+      "identified_requests": 3,
+      "distinct_ids": 2,
+      "distinct_ratio": 0.6666666666666666,
+      "median_gap_seconds": 0.5,
+      "error_ratio": 0.0,
+      "fixed_status_401_count": 0,
+      "fixed_status_403_count": 0,
+      "fixed_status_404_count": 0,
+      "fixed_status_5xx_count": 0,
+      "fixed_missing_object_id_count": 0,
+      "fixed_distinct_status_count": 1,
+      "fixed_request_span_seconds": 1.0,
+      "fixed_avg_status": 200.0,
+      "fixed_min_status": 200,
+      "fixed_max_status": 200
+    },
+    "rule_result": {
+      "api_id": "GET /api/users/{id}",
+      "actor": "88f422bc140658cb705af1fd",
+      "duration_seconds": 15,
+      "start": "2026-11-27T02:20:30+00:00",
+      "meaning": "traffic anomaly, not an authorization verdict",
+      "status": "ok",
+      "alert": true,
+      "reason": null,
+      "signals": {
+        "demo_multi_object_read": {
+          "matched": true,
+          "observed": {
+            "distinct_ids": 2
+          }
+        }
+      }
+    },
+    "vector": [
+      3,
+      0.6666666666666666,
+      0.5,
+      0.0
+    ],
+    "ml_result": {
+      "analyzer": "pyod-screening",
+      "version": "0.1.0",
+      "api_id": "GET /api/users/{id}",
+      "status": "ok",
+      "score": -0.01981346736937717,
+      "threshold": 0.11964192572920995,
+      "anomalous": false,
+      "error": null,
+      "detail": {
+        "detector_name": "iforest",
+        "pyod_version": "3.6.8",
+        "trained_windows": 48,
+        "threshold_source": "pyod.threshold_",
+        "threshold_validated": true,
+        "caveat": "미검증 임계값·탐지품질 평가 아님, BOLA 판정 아님",
+        "model_id": "652eeba9a56d84b770e827e481097efe",
+        "model_name": "VulnShop own-profile IForest 20261127T021843Z-79be8a",
+        "model_source": "uploaded",
+        "bundle_sha256": "ba3cd76271e1e43051200e4d823472a5ef8fa12a09d3980aa082af896b5c2740"
+      }
+    },
+    "routed_ml_result": {
+      "status": "not_run",
+      "reason": "rule_hit"
+    },
+    "route": {
+      "version": "ap-eye.first-stage-routing/2",
+      "state": "suspect",
+      "reason": "rule_hit",
+      "rule_state": "hit",
+      "ml_state": "not_run",
+      "window_verified": true
+    },
+    "ml_prediction": false,
+    "route_prediction": true
+  },
+  {
+    "case_id": "test-25-r0",
+    "split": "test",
+    "actor_alias": "test-25",
+    "kind": "mixed",
+    "start": "2026-11-27T02:20:30+00:00",
+    "request_ids": [
+      "32a7168560b3fd63aab76b6ee4e10831",
+      "a60114a7916cc3595057c53168987bae",
+      "8f12535ea7ddddae2cb22a83cee03acb"
+    ],
+    "request_gold": [
+      false,
+      true,
+      false
+    ],
+    "gold": true,
+    "policy_ref": "policy.json",
+    "events": [
+      {
+        "timestamp": "2026-11-27T02:20:32Z",
+        "api_id": "GET /api/users/{id}",
+        "actor": "4760039a3df0c9493fd02f2c",
+        "record_id": "0c00345186efc8289fb65ed59556b6fb9a83101473880e0b047d38f9caa10122",
+        "status": 200
+      },
+      {
+        "timestamp": "2026-11-27T02:20:31Z",
+        "api_id": "GET /api/users/{id}",
+        "actor": "4760039a3df0c9493fd02f2c",
+        "record_id": "c7a50e18259f848a2a266c0f962ebaad61e33151b56a0e21e0137b66806340be",
+        "status": 200
+      },
+      {
+        "timestamp": "2026-11-27T02:20:32Z",
+        "api_id": "GET /api/users/{id}",
+        "actor": "4760039a3df0c9493fd02f2c",
+        "record_id": "0c00345186efc8289fb65ed59556b6fb9a83101473880e0b047d38f9caa10122",
+        "status": 200
+      }
+    ],
+    "window": {
+      "api_id": "GET /api/users/{id}",
+      "actor": "4760039a3df0c9493fd02f2c",
+      "start": "2026-11-27T02:20:30+00:00",
+      "end": "2026-11-27T02:20:45+00:00",
+      "duration_seconds": 15,
+      "requests": 3,
+      "identified_requests": 3,
+      "distinct_ids": 2,
+      "distinct_ratio": 0.6666666666666666,
+      "median_gap_seconds": 0.5,
+      "error_ratio": 0.0,
+      "fixed_status_401_count": 0,
+      "fixed_status_403_count": 0,
+      "fixed_status_404_count": 0,
+      "fixed_status_5xx_count": 0,
+      "fixed_missing_object_id_count": 0,
+      "fixed_distinct_status_count": 1,
+      "fixed_request_span_seconds": 1.0,
+      "fixed_avg_status": 200.0,
+      "fixed_min_status": 200,
+      "fixed_max_status": 200
+    },
+    "rule_result": {
+      "api_id": "GET /api/users/{id}",
+      "actor": "4760039a3df0c9493fd02f2c",
+      "duration_seconds": 15,
+      "start": "2026-11-27T02:20:30+00:00",
+      "meaning": "traffic anomaly, not an authorization verdict",
+      "status": "ok",
+      "alert": true,
+      "reason": null,
+      "signals": {
+        "demo_multi_object_read": {
+          "matched": true,
+          "observed": {
+            "distinct_ids": 2
+          }
+        }
+      }
+    },
+    "vector": [
+      3,
+      0.6666666666666666,
+      0.5,
+      0.0
+    ],
+    "ml_result": {
+      "analyzer": "pyod-screening",
+      "version": "0.1.0",
+      "api_id": "GET /api/users/{id}",
+      "status": "ok",
+      "score": -0.01981346736937717,
+      "threshold": 0.11964192572920995,
+      "anomalous": false,
+      "error": null,
+      "detail": {
+        "detector_name": "iforest",
+        "pyod_version": "3.6.8",
+        "trained_windows": 48,
+        "threshold_source": "pyod.threshold_",
+        "threshold_validated": true,
+        "caveat": "미검증 임계값·탐지품질 평가 아님, BOLA 판정 아님",
+        "model_id": "652eeba9a56d84b770e827e481097efe",
+        "model_name": "VulnShop own-profile IForest 20261127T021843Z-79be8a",
+        "model_source": "uploaded",
+        "bundle_sha256": "ba3cd76271e1e43051200e4d823472a5ef8fa12a09d3980aa082af896b5c2740"
+      }
+    },
+    "routed_ml_result": {
+      "status": "not_run",
+      "reason": "rule_hit"
+    },
+    "route": {
+      "version": "ap-eye.first-stage-routing/2",
+      "state": "suspect",
+      "reason": "rule_hit",
+      "rule_state": "hit",
+      "ml_state": "not_run",
+      "window_verified": true
+    },
+    "ml_prediction": false,
+    "route_prediction": true
+  },
+  {
+    "case_id": "test-26-r0",
+    "split": "test",
+    "actor_alias": "test-26",
+    "kind": "mixed",
+    "start": "2026-11-27T02:20:30+00:00",
+    "request_ids": [
+      "cf04ee7eb6d724d4133c016cf8ebba34",
+      "14dad101822f005b0c4217beb08c81d5",
+      "c6d24074b3b007b854da2dd3d825023f"
+    ],
+    "request_gold": [
+      false,
+      true,
+      false
+    ],
+    "gold": true,
+    "policy_ref": "policy.json",
+    "events": [
+      {
+        "timestamp": "2026-11-27T02:20:32Z",
+        "api_id": "GET /api/users/{id}",
+        "actor": "94bfacd7a7ba3416045d29f2",
+        "record_id": "c7a50e18259f848a2a266c0f962ebaad61e33151b56a0e21e0137b66806340be",
+        "status": 200
+      },
+      {
+        "timestamp": "2026-11-27T02:20:32Z",
+        "api_id": "GET /api/users/{id}",
+        "actor": "94bfacd7a7ba3416045d29f2",
+        "record_id": "e5ab921b55ec360e04c0b44ca1835475cfb305da289b256de84952550a450ac8",
+        "status": 200
+      },
+      {
+        "timestamp": "2026-11-27T02:20:32Z",
+        "api_id": "GET /api/users/{id}",
+        "actor": "94bfacd7a7ba3416045d29f2",
+        "record_id": "c7a50e18259f848a2a266c0f962ebaad61e33151b56a0e21e0137b66806340be",
+        "status": 200
+      }
+    ],
+    "window": {
+      "api_id": "GET /api/users/{id}",
+      "actor": "94bfacd7a7ba3416045d29f2",
+      "start": "2026-11-27T02:20:30+00:00",
+      "end": "2026-11-27T02:20:45+00:00",
+      "duration_seconds": 15,
+      "requests": 3,
+      "identified_requests": 3,
+      "distinct_ids": 2,
+      "distinct_ratio": 0.6666666666666666,
+      "median_gap_seconds": 0.0,
+      "error_ratio": 0.0,
+      "fixed_status_401_count": 0,
+      "fixed_status_403_count": 0,
+      "fixed_status_404_count": 0,
+      "fixed_status_5xx_count": 0,
+      "fixed_missing_object_id_count": 0,
+      "fixed_distinct_status_count": 1,
+      "fixed_request_span_seconds": 0.0,
+      "fixed_avg_status": 200.0,
+      "fixed_min_status": 200,
+      "fixed_max_status": 200
+    },
+    "rule_result": {
+      "api_id": "GET /api/users/{id}",
+      "actor": "94bfacd7a7ba3416045d29f2",
+      "duration_seconds": 15,
+      "start": "2026-11-27T02:20:30+00:00",
+      "meaning": "traffic anomaly, not an authorization verdict",
+      "status": "ok",
+      "alert": true,
+      "reason": null,
+      "signals": {
+        "demo_multi_object_read": {
+          "matched": true,
+          "observed": {
+            "distinct_ids": 2
+          }
+        }
+      }
+    },
+    "vector": [
+      3,
+      0.6666666666666666,
+      0.0,
+      0.0
+    ],
+    "ml_result": {
+      "analyzer": "pyod-screening",
+      "version": "0.1.0",
+      "api_id": "GET /api/users/{id}",
+      "status": "ok",
+      "score": -0.029467532112572692,
+      "threshold": 0.11964192572920995,
+      "anomalous": false,
+      "error": null,
+      "detail": {
+        "detector_name": "iforest",
+        "pyod_version": "3.6.8",
+        "trained_windows": 48,
+        "threshold_source": "pyod.threshold_",
+        "threshold_validated": true,
+        "caveat": "미검증 임계값·탐지품질 평가 아님, BOLA 판정 아님",
+        "model_id": "652eeba9a56d84b770e827e481097efe",
+        "model_name": "VulnShop own-profile IForest 20261127T021843Z-79be8a",
+        "model_source": "uploaded",
+        "bundle_sha256": "ba3cd76271e1e43051200e4d823472a5ef8fa12a09d3980aa082af896b5c2740"
+      }
+    },
+    "routed_ml_result": {
+      "status": "not_run",
+      "reason": "rule_hit"
+    },
+    "route": {
+      "version": "ap-eye.first-stage-routing/2",
+      "state": "suspect",
+      "reason": "rule_hit",
+      "rule_state": "hit",
+      "ml_state": "not_run",
+      "window_verified": true
+    },
+    "ml_prediction": false,
+    "route_prediction": true
+  },
+  {
+    "case_id": "test-27-r0",
+    "split": "test",
+    "actor_alias": "test-27",
+    "kind": "mixed",
+    "start": "2026-11-27T02:20:30+00:00",
+    "request_ids": [
+      "fa2cc5fdaac85dc01466fadf232db119",
+      "f6e7b35a302a62c688238f06b9f27f61",
+      "e590eec69bd1944e74a17567a22fc2c4"
+    ],
+    "request_gold": [
+      false,
+      true,
+      false
+    ],
+    "gold": true,
+    "policy_ref": "policy.json",
+    "events": [
+      {
+        "timestamp": "2026-11-27T02:20:32Z",
+        "api_id": "GET /api/users/{id}",
+        "actor": "c33859c5f31e94afbc087a3f",
+        "record_id": "e5ab921b55ec360e04c0b44ca1835475cfb305da289b256de84952550a450ac8",
+        "status": 200
+      },
+      {
+        "timestamp": "2026-11-27T02:20:31Z",
+        "api_id": "GET /api/users/{id}",
+        "actor": "c33859c5f31e94afbc087a3f",
+        "record_id": "fd382ca44f87720d15b32bd055f4e89c2fa912819a1e59982379d10d885c130c",
+        "status": 200
+      },
+      {
+        "timestamp": "2026-11-27T02:20:31Z",
+        "api_id": "GET /api/users/{id}",
+        "actor": "c33859c5f31e94afbc087a3f",
+        "record_id": "e5ab921b55ec360e04c0b44ca1835475cfb305da289b256de84952550a450ac8",
+        "status": 200
+      }
+    ],
+    "window": {
+      "api_id": "GET /api/users/{id}",
+      "actor": "c33859c5f31e94afbc087a3f",
+      "start": "2026-11-27T02:20:30+00:00",
+      "end": "2026-11-27T02:20:45+00:00",
+      "duration_seconds": 15,
+      "requests": 3,
+      "identified_requests": 3,
+      "distinct_ids": 2,
+      "distinct_ratio": 0.6666666666666666,
+      "median_gap_seconds": 0.5,
+      "error_ratio": 0.0,
+      "fixed_status_401_count": 0,
+      "fixed_status_403_count": 0,
+      "fixed_status_404_count": 0,
+      "fixed_status_5xx_count": 0,
+      "fixed_missing_object_id_count": 0,
+      "fixed_distinct_status_count": 1,
+      "fixed_request_span_seconds": 1.0,
+      "fixed_avg_status": 200.0,
+      "fixed_min_status": 200,
+      "fixed_max_status": 200
+    },
+    "rule_result": {
+      "api_id": "GET /api/users/{id}",
+      "actor": "c33859c5f31e94afbc087a3f",
+      "duration_seconds": 15,
+      "start": "2026-11-27T02:20:30+00:00",
+      "meaning": "traffic anomaly, not an authorization verdict",
+      "status": "ok",
+      "alert": true,
+      "reason": null,
+      "signals": {
+        "demo_multi_object_read": {
+          "matched": true,
+          "observed": {
+            "distinct_ids": 2
+          }
+        }
+      }
+    },
+    "vector": [
+      3,
+      0.6666666666666666,
+      0.5,
+      0.0
+    ],
+    "ml_result": {
+      "analyzer": "pyod-screening",
+      "version": "0.1.0",
+      "api_id": "GET /api/users/{id}",
+      "status": "ok",
+      "score": -0.01981346736937717,
+      "threshold": 0.11964192572920995,
+      "anomalous": false,
+      "error": null,
+      "detail": {
+        "detector_name": "iforest",
+        "pyod_version": "3.6.8",
+        "trained_windows": 48,
+        "threshold_source": "pyod.threshold_",
+        "threshold_validated": true,
+        "caveat": "미검증 임계값·탐지품질 평가 아님, BOLA 판정 아님",
+        "model_id": "652eeba9a56d84b770e827e481097efe",
+        "model_name": "VulnShop own-profile IForest 20261127T021843Z-79be8a",
+        "model_source": "uploaded",
+        "bundle_sha256": "ba3cd76271e1e43051200e4d823472a5ef8fa12a09d3980aa082af896b5c2740"
+      }
+    },
+    "routed_ml_result": {
+      "status": "not_run",
+      "reason": "rule_hit"
+    },
+    "route": {
+      "version": "ap-eye.first-stage-routing/2",
+      "state": "suspect",
+      "reason": "rule_hit",
+      "rule_state": "hit",
+      "ml_state": "not_run",
+      "window_verified": true
+    },
+    "ml_prediction": false,
+    "route_prediction": true
+  }
+]

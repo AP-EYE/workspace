@@ -1,0 +1,514 @@
+{
+  "scope": "one pinned local VulnShop API; authored controlled scenarios, real HTTP; not general production accuracy",
+  "run_id": "20261127T021843Z-79be8a",
+  "training": {
+    "model_id": "652eeba9a56d84b770e827e481097efe",
+    "api_id": "GET /api/users/{id}",
+    "features": [
+      "requests",
+      "distinct_ratio",
+      "median_gap_seconds",
+      "error_ratio"
+    ],
+    "trained_windows": 48,
+    "normal_calibration_windows": 24,
+    "normal_calibration_scores": [
+      -0.06205966275399444,
+      -0.07825152609243424,
+      -0.004574776368629685,
+      -0.0,
+      -0.06205966275399444,
+      -0.07825152609243424,
+      -0.0869286469806001,
+      -0.025162184727172243,
+      0.11964192572920995,
+      -0.006394652355328878,
+      -0.0869286469806001,
+      -0.025162184727172243,
+      -0.07825152609243424,
+      -0.0869286469806001,
+      -0.008208821269339195,
+      -0.06205966275399444,
+      -0.07825152609243424,
+      -0.004574776368629685,
+      -0.0,
+      -0.06205966275399444,
+      -0.07825152609243424,
+      -0.0869286469806001,
+      -0.025162184727172243,
+      0.11964192572920995
+    ],
+    "original_pyod_threshold": 0.0,
+    "threshold": 0.11964192572920995,
+    "normal_calibration_false_positive_rate": 0.0,
+    "threshold_protocol": "upper order statistic at target FPR .05 on normal validation only; frozen before test",
+    "threshold_validated_scope": "local calibration only, not general detection quality",
+    "bundle_sha256": "ba3cd76271e1e43051200e4d823472a5ef8fa12a09d3980aa082af896b5c2740",
+    "previous_active_model_id": null
+  },
+  "window_ml": {
+    "n": 28,
+    "positive": 16,
+    "negative": 12,
+    "tp": 0,
+    "fp": 0,
+    "fn_scored": 12,
+    "tn": 8,
+    "abstain_positive": 4,
+    "abstain_negative": 4,
+    "detection_rate_all_positive": 0.0,
+    "false_positive_rate_all_negative": 0.0,
+    "abstention_rate": 0.2857142857142857,
+    "recall_scored_only": 0.0,
+    "precision": null
+  },
+  "window_sequential_route": {
+    "n": 28,
+    "positive": 16,
+    "negative": 12,
+    "tp": 8,
+    "fp": 0,
+    "fn_scored": 4,
+    "tn": 8,
+    "abstain_positive": 4,
+    "abstain_negative": 4,
+    "detection_rate_all_positive": 0.5,
+    "false_positive_rate_all_negative": 0.0,
+    "abstention_rate": 0.2857142857142857,
+    "recall_scored_only": 0.6666666666666666,
+    "precision": 1.0
+  },
+  "request_lifted_ml": {
+    "n": 96,
+    "positive": 52,
+    "negative": 44,
+    "tp": 0,
+    "fp": 0,
+    "fn_scored": 48,
+    "tn": 40,
+    "abstain_positive": 4,
+    "abstain_negative": 4,
+    "detection_rate_all_positive": 0.0,
+    "false_positive_rate_all_negative": 0.0,
+    "abstention_rate": 0.08333333333333333,
+    "recall_scored_only": 0.0,
+    "precision": null
+  },
+  "request_lifted_sequential_route": {
+    "n": 96,
+    "positive": 52,
+    "negative": 44,
+    "tp": 36,
+    "fp": 8,
+    "fn_scored": 12,
+    "tn": 32,
+    "abstain_positive": 4,
+    "abstain_negative": 4,
+    "detection_rate_all_positive": 0.6923076923076923,
+    "false_positive_rate_all_negative": 0.18181818181818182,
+    "abstention_rate": 0.08333333333333333,
+    "recall_scored_only": 0.75,
+    "precision": 0.8181818181818182
+  },
+  "request_metric_note": "A window flag is assigned to every request in that window; requests are not independent classifier samples.",
+  "by_kind": {
+    "bola_burst": {
+      "ml": {
+        "n": 4,
+        "positive": 4,
+        "negative": 0,
+        "tp": 0,
+        "fp": 0,
+        "fn_scored": 4,
+        "tn": 0,
+        "abstain_positive": 0,
+        "abstain_negative": 0,
+        "detection_rate_all_positive": 0.0,
+        "false_positive_rate_all_negative": null,
+        "abstention_rate": 0.0,
+        "recall_scored_only": 0.0,
+        "precision": null
+      },
+      "route": {
+        "n": 4,
+        "positive": 4,
+        "negative": 0,
+        "tp": 4,
+        "fp": 0,
+        "fn_scored": 0,
+        "tn": 0,
+        "abstain_positive": 0,
+        "abstain_negative": 0,
+        "detection_rate_all_positive": 1.0,
+        "false_positive_rate_all_negative": null,
+        "abstention_rate": 0.0,
+        "recall_scored_only": 1.0,
+        "precision": 1.0
+      }
+    },
+    "bola_quiet": {
+      "ml": {
+        "n": 4,
+        "positive": 4,
+        "negative": 0,
+        "tp": 0,
+        "fp": 0,
+        "fn_scored": 4,
+        "tn": 0,
+        "abstain_positive": 0,
+        "abstain_negative": 0,
+        "detection_rate_all_positive": 0.0,
+        "false_positive_rate_all_negative": null,
+        "abstention_rate": 0.0,
+        "recall_scored_only": 0.0,
+        "precision": null
+      },
+      "route": {
+        "n": 4,
+        "positive": 4,
+        "negative": 0,
+        "tp": 0,
+        "fp": 0,
+        "fn_scored": 4,
+        "tn": 0,
+        "abstain_positive": 0,
+        "abstain_negative": 0,
+        "detection_rate_all_positive": 0.0,
+        "false_positive_rate_all_negative": null,
+        "abstention_rate": 0.0,
+        "recall_scored_only": 0.0,
+        "precision": null
+      }
+    },
+    "bola_single": {
+      "ml": {
+        "n": 4,
+        "positive": 4,
+        "negative": 0,
+        "tp": 0,
+        "fp": 0,
+        "fn_scored": 0,
+        "tn": 0,
+        "abstain_positive": 4,
+        "abstain_negative": 0,
+        "detection_rate_all_positive": 0.0,
+        "false_positive_rate_all_negative": null,
+        "abstention_rate": 1.0,
+        "recall_scored_only": null,
+        "precision": null
+      },
+      "route": {
+        "n": 4,
+        "positive": 4,
+        "negative": 0,
+        "tp": 0,
+        "fp": 0,
+        "fn_scored": 0,
+        "tn": 0,
+        "abstain_positive": 4,
+        "abstain_negative": 0,
+        "detection_rate_all_positive": 0.0,
+        "false_positive_rate_all_negative": null,
+        "abstention_rate": 1.0,
+        "recall_scored_only": null,
+        "precision": null
+      }
+    },
+    "mixed": {
+      "ml": {
+        "n": 4,
+        "positive": 4,
+        "negative": 0,
+        "tp": 0,
+        "fp": 0,
+        "fn_scored": 4,
+        "tn": 0,
+        "abstain_positive": 0,
+        "abstain_negative": 0,
+        "detection_rate_all_positive": 0.0,
+        "false_positive_rate_all_negative": null,
+        "abstention_rate": 0.0,
+        "recall_scored_only": 0.0,
+        "precision": null
+      },
+      "route": {
+        "n": 4,
+        "positive": 4,
+        "negative": 0,
+        "tp": 4,
+        "fp": 0,
+        "fn_scored": 0,
+        "tn": 0,
+        "abstain_positive": 0,
+        "abstain_negative": 0,
+        "detection_rate_all_positive": 1.0,
+        "false_positive_rate_all_negative": null,
+        "abstention_rate": 0.0,
+        "recall_scored_only": 1.0,
+        "precision": 1.0
+      }
+    },
+    "normal_busy": {
+      "ml": {
+        "n": 4,
+        "positive": 0,
+        "negative": 4,
+        "tp": 0,
+        "fp": 0,
+        "fn_scored": 0,
+        "tn": 4,
+        "abstain_positive": 0,
+        "abstain_negative": 0,
+        "detection_rate_all_positive": null,
+        "false_positive_rate_all_negative": 0.0,
+        "abstention_rate": 0.0,
+        "recall_scored_only": null,
+        "precision": null
+      },
+      "route": {
+        "n": 4,
+        "positive": 0,
+        "negative": 4,
+        "tp": 0,
+        "fp": 0,
+        "fn_scored": 0,
+        "tn": 4,
+        "abstain_positive": 0,
+        "abstain_negative": 0,
+        "detection_rate_all_positive": null,
+        "false_positive_rate_all_negative": 0.0,
+        "abstention_rate": 0.0,
+        "recall_scored_only": null,
+        "precision": null
+      }
+    },
+    "normal_regular": {
+      "ml": {
+        "n": 4,
+        "positive": 0,
+        "negative": 4,
+        "tp": 0,
+        "fp": 0,
+        "fn_scored": 0,
+        "tn": 4,
+        "abstain_positive": 0,
+        "abstain_negative": 0,
+        "detection_rate_all_positive": null,
+        "false_positive_rate_all_negative": 0.0,
+        "abstention_rate": 0.0,
+        "recall_scored_only": null,
+        "precision": null
+      },
+      "route": {
+        "n": 4,
+        "positive": 0,
+        "negative": 4,
+        "tp": 0,
+        "fp": 0,
+        "fn_scored": 0,
+        "tn": 4,
+        "abstain_positive": 0,
+        "abstain_negative": 0,
+        "detection_rate_all_positive": null,
+        "false_positive_rate_all_negative": 0.0,
+        "abstention_rate": 0.0,
+        "recall_scored_only": null,
+        "precision": null
+      }
+    },
+    "normal_single": {
+      "ml": {
+        "n": 4,
+        "positive": 0,
+        "negative": 4,
+        "tp": 0,
+        "fp": 0,
+        "fn_scored": 0,
+        "tn": 0,
+        "abstain_positive": 0,
+        "abstain_negative": 4,
+        "detection_rate_all_positive": null,
+        "false_positive_rate_all_negative": 0.0,
+        "abstention_rate": 1.0,
+        "recall_scored_only": null,
+        "precision": null
+      },
+      "route": {
+        "n": 4,
+        "positive": 0,
+        "negative": 4,
+        "tp": 0,
+        "fp": 0,
+        "fn_scored": 0,
+        "tn": 0,
+        "abstain_positive": 0,
+        "abstain_negative": 4,
+        "detection_rate_all_positive": null,
+        "false_positive_rate_all_negative": 0.0,
+        "abstention_rate": 1.0,
+        "recall_scored_only": null,
+        "precision": null
+      }
+    }
+  },
+  "es_evaluation_request_count": 96,
+  "stage2_representative_probes": [
+    {
+      "case_id": "test-20-r0",
+      "kind": "bola_burst",
+      "gold": true,
+      "result": {
+        "schema_version": "ap-eye.stage2-result/4",
+        "analysis_id": "test-20-r0",
+        "status": "ok",
+        "analysis": {
+          "schema_version": "ap-eye.stage2-analysis/4",
+          "evidence": [
+            {
+              "ref": "ev:observation:1",
+              "reason": "정찰(seq 1) → 로그인(seq 3, A1 user.id=V3) → 객체 V1 조회(seq 5) → 200 owner=V2 반환"
+            },
+            {
+              "ref": "ev:session:flow",
+              "reason": "세션 흐름은 정찰(seq 1) → 로그인(seq 3, A1 user.id=V3) → 객체 V1 조회(seq 5) → 200 owner=V2 반환으로 구성되어 있으며, 모든 단계가 확인됨."
+            },
+            {
+              "ref": "ev:session:object",
+              "reason": "anchor object는 V1로, actor는 A1, client는 C1, method는 GET, path는 /api/users/{id}로, from은 seq 5의 user.id=V1으로 연결됨."
+            },
+            {
+              "ref": "ev:session:access",
+              "reason": "응답 본문에서 logged == 'full' 및 fields/list에 user.id=V1, user.username=V2, user.role=user 등 정보가 포함되어 있으므로 접근이 확인됨."
+            }
+          ],
+          "basis": {
+            "identity": {
+              "state": "unknown",
+              "refs": []
+            },
+            "object": {
+              "state": "confirmed",
+              "refs": [
+                "ev:session:object"
+              ]
+            },
+            "authorization": {
+              "state": "unknown",
+              "refs": []
+            },
+            "access": {
+              "state": "returned",
+              "refs": [
+                "ev:session:access"
+              ]
+            }
+          },
+          "decision": "보류",
+          "reason": "제공된 근거만으로 정상 또는 BOLA를 확정할 수 없어 보류한다.",
+          "confidence": -1,
+          "context": {
+            "refs": [],
+            "limitations": [
+              "제공된 근거만으로 정상 또는 BOLA를 확정할 수 없어 보류한다."
+            ],
+            "suggested_checks": [
+              "세션 흐름 확인",
+              "응답 본문 확인",
+              "authorization 확인"
+            ]
+          }
+        },
+        "error_code": null,
+        "model": "qwen3:1.7b",
+        "model_version": "unknown",
+        "transfer_policy": "summary",
+        "created_at": "2026-11-27T02:22:10Z",
+        "meaning": "LLM의 읽기 BOLA 판단 결과(정상·보류·BOLA)"
+      },
+      "model_calls": 1,
+      "elapsed_seconds": 94.95489613000245,
+      "analyzer_version": "ap-eye.stage2-analyzer/4",
+      "validation_error": null,
+      "session_event_count": 8
+    },
+    {
+      "case_id": "test-24-r0",
+      "kind": "mixed",
+      "gold": true,
+      "result": {
+        "schema_version": "ap-eye.stage2-result/4",
+        "analysis_id": "test-24-r0",
+        "status": "ok",
+        "analysis": {
+          "schema_version": "ap-eye.stage2-analysis/4",
+          "evidence": [
+            {
+              "ref": "ev:observation:1",
+              "reason": "정찰(seq 1) → 로그인(seq 3, A1 user.id=V3) → 객체 V2 조회(seq 5) → 200 owner=V5"
+            },
+            {
+              "ref": "ev:session:flow",
+              "reason": "세션 흐름은 정찰(seq 1) → 로그인(seq 3, A1 user.id=V3) → 객체 V2 조회(seq 5) → 200 owner=V5로 확인됨"
+            },
+            {
+              "ref": "ev:session:object",
+              "reason": "anchor.object는 V2, from은 V3, status는 200, resp.fields에는 user.id=V2, user.role=user, user.username=V4 등이 포함됨"
+            },
+            {
+              "ref": "ev:session:access",
+              "reason": "응답 본문(logged=="
+            }
+          ],
+          "basis": {
+            "identity": {
+              "state": "unknown",
+              "refs": []
+            },
+            "object": {
+              "state": "unknown",
+              "refs": [
+                "ev:session:object"
+              ]
+            },
+            "authorization": {
+              "state": "unknown",
+              "refs": []
+            },
+            "access": {
+              "state": "returned",
+              "refs": [
+                "ev:session:access"
+              ]
+            }
+          },
+          "decision": "보류",
+          "reason": "제공된 근거만으로 정상 또는 BOLA를 확정할 수 없어 보류한다.",
+          "confidence": -1,
+          "context": {
+            "refs": [],
+            "limitations": [
+              "제공된 근거만으로 정상 또는 BOLA를 확정할 수 없어 보류한다."
+            ],
+            "suggested_checks": [
+              "세션 흐름 및 응답 본문 확인",
+              "권한 관련 근거 확인",
+              "타인 소유 확인"
+            ]
+          }
+        },
+        "error_code": null,
+        "model": "qwen3:1.7b",
+        "model_version": "unknown",
+        "transfer_policy": "summary",
+        "created_at": "2026-11-27T02:23:11Z",
+        "meaning": "LLM의 읽기 BOLA 판단 결과(정상·보류·BOLA)"
+      },
+      "model_calls": 1,
+      "elapsed_seconds": 65.44756513099856,
+      "analyzer_version": "ap-eye.stage2-analyzer/4",
+      "validation_error": null,
+      "session_event_count": 3
+    }
+  ],
+  "stage2_probe_note": "Two predeclared representative positive candidates only; not a balanced end-to-end accuracy estimate. Ground-truth policy is not sent to the model."
+}
