@@ -294,6 +294,23 @@ td { border-bottom: 1px solid #f0f2f5; padding: 7px 8px; white-space: nowrap; }
 .variable-meaning { color: var(--sub); overflow-wrap: anywhere; }
 .variable-meaning strong { color: var(--text); }
 .variable-row-actions { display: flex; gap: 6px; }
+/* #234: analysis evidence reuses .variable-row. Its rule-editor columns gave the identifier a wide column and squeezed
+   the observed/baseline values into the last auto column, so long values wrapped a word per line in a half-width card.
+   Name and identifier stack on the left; the values get the wide column. */
+.variable-row.evidence-row { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); align-items: start; gap: 4px 16px; }
+.evidence-name { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.evidence-name > .evidence-long-name { font-weight: 500; font-size: 13px; line-height: 1.5; }
+.evidence-name > code { color: var(--sub); font-size: 12px; overflow-wrap: anywhere; }
+.evidence-row > span { min-width: 0; overflow-wrap: anywhere; }
+.evidence-verdict { display: inline-block; margin-right: 6px; padding: 1px 8px; border: 1px solid var(--line); border-radius: 999px; color: var(--sub); font-size: 12px; white-space: nowrap; }
+.evidence-verdict.matched { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.evidence-row > span > strong { font-size: 15px; }
+.evidence-features { margin-top: 8px; }
+.evidence-features > summary { color: var(--accent); cursor: pointer; font-size: 13px; }
+.evidence-features dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 20px; margin: 8px 0 0; font-size: 13px; }
+.evidence-features dl > div { display: flex; justify-content: space-between; gap: 8px; padding: 3px 0; border-bottom: 1px dashed var(--line); }
+.evidence-features dt { color: var(--sub); } .evidence-features dd { margin: 0; font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (max-width: 600px) { .variable-row.evidence-row { grid-template-columns: minmax(0, 1fr); } .evidence-features dl { grid-template-columns: minmax(0, 1fr); } }
 .variable-row-actions button { border: 1px solid var(--line); background: #fff; color: var(--accent); border-radius: 4px; padding: 6px 10px; cursor: pointer; white-space: nowrap; }
 .variable-choice { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 18px 20px; border-top: 1px solid var(--line); }
 .variable-choice button { display: grid; gap: 4px; text-align: left; border: 1px solid #cbd5eb; border-radius: 7px; padding: 14px 16px; color: var(--text); background: #fff; font: inherit; cursor: pointer; }
@@ -421,6 +438,9 @@ button { font-size: inherit; }
 .notice-close:hover { background: #f2e6ca; }
 .notice-close:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 .login-body > .test-environment { flex-shrink: 0; }
+/* #234: the fixed side menu (216px) covered the start of the notice ("<source> 테스트 환경 · 별도 D…"). Offset it like .page. */
+body:not(.login-body) > .test-environment { margin-left: 216px; }
+@media (max-width: 900px) { body:not(.login-body) > .test-environment { margin-left: 0; } }
 .llm-explain { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line, #d0d7de); }
 .llm-explain button { margin-left: 8px; }
 .llm-explain p { margin: 8px 0 0; }
