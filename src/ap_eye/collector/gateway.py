@@ -76,12 +76,27 @@ def _part(part, field: str) -> dict:
     body = {} if part.get("body") is None else part["body"]
     if not isinstance(headers, dict) or not isinstance(body, dict):
         raise Invalid(f"invalid {field}")
-    return {
+    result = {
         "content_type": _text(headers.get("content-type"), field),
         "bytes": body.get("bytes"),
         "logged": body.get("logged", "none"),
         "content": body.get("content"),
     }
+    if field == "response":
+        result["set_cookie"] = _issued_cookies(headers.get("set-cookie"))
+    return result
+
+
+def _issued_cookies(value) -> dict:
+    """응답 Set-Cookie의 {이름: 지문} (#213 형식). 쿠키 세션 앱의 로그인을 요청자와 잇는 데 쓴다(#233).
+
+    게이트웨이가 만든 `hmac:` 지문만 옮긴다. 이전 문자열 로그, 키 없이 가린 값(***), 빈 값(로그아웃)은
+    누구에게나 같아 남을 같은 사람으로 묶을 수 있으므로 버린다. 원문 쿠키 값은 로그에도 없다.
+    """
+    if not isinstance(value, dict):
+        return {}
+    return {name: cookie for name, cookie in value.items()
+            if isinstance(name, str) and name and isinstance(cookie, str) and cookie.startswith("hmac:")}
 
 
 def _client(client) -> dict:

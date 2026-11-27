@@ -281,6 +281,9 @@ const opsRoutingNotes = {
   both_clear: '규칙과 ML 선별 결과 모두 이상 신호가 없어 2차 분석을 생략합니다.',
 };
 const opsRoutingUnverified = '구간 전체가 수집됐는지 확인되지 않았습니다.';
+// #234: with the SemIf first stage the card title shows the SemIf result, while the route is decided from the
+// rule and ML results only (#238/#239). Say so, so a SemIf suspect next to a held route does not look contradictory.
+const opsRoutingSemifNote = '제목의 판정은 1차 선별(SemIf) 결과이고, 2차 분석 경로는 규칙과 ML 결과로 정합니다.';
 function opsRoutingView(routing) {
   if (!routing || typeof routing !== 'object' || Array.isArray(routing)) return {key: 'unknown', label: '경로 기록 없음', color: 'gray', note: ''};
   const {state, reason, rule_state: ruleState, ml_state: mlState} = routing;
@@ -296,9 +299,9 @@ function opsRoutingView(routing) {
     return {key: state, label: '판단 보류', color: 'gray', note: opsRoutingNotes[reason]};
   return {key: 'unknown', label: '경로 상태 확인 필요', color: 'gray', note: ''};
 }
-function opsRoutingSummary(routing) {
+function opsRoutingSummary(routing, selector) {
   const view = opsRoutingView(routing);
-  return `<section class="routing-signal" data-routing-state="${view.key}" aria-label="2차 분석 경로"><span class="routing-badge ${view.color}">${view.label}</span>${view.note ? `<span class="routing-note">${safe(view.note)}</span>` : ''}<span class="routing-note">${opsRoutingNotice}</span></section>`;
+  return `<section class="routing-signal" data-routing-state="${view.key}" aria-label="2차 분석 경로"><span class="routing-badge ${view.color}">${view.label}</span>${view.note ? `<span class="routing-note">${safe(view.note)}</span>` : ''}${selector === 'semif' ? `<span class="routing-note" data-routing-semif>${opsRoutingSemifNote}</span>` : ''}<span class="routing-note">${opsRoutingNotice}</span></section>`;
 }
 function opsMlRaw(value) {
   if (value === undefined || value === null) return '기록 없음';
@@ -352,7 +355,7 @@ function opsEvidenceValue(metric, value) {
     return `${Number((value * 100).toFixed(1))}%`;
   const unit = metric === 'distinct_ids' || metric === 'fixed_distinct_status_count' ? '개'
     : metric === 'requests' || /^fixed_(status_\d+|status_5xx|missing_object_id)_count$/.test(metric) ? '건'
-    : metric === 'median_gap_seconds' || metric === 'fixed_request_span_seconds' ? '초' : '';
+    : ['median_gap_seconds', 'min_gap_seconds', 'fixed_request_span_seconds'].includes(metric) ? '초' : '';
   return `${value}${unit}`;
 }
 function opsHoldReason(result) {
@@ -395,9 +398,10 @@ function opsAnalysisResults(rows, user, ruleHistory, explanations, stage2, allRo
   return group + (other.length ? opsResults(other, 'analysis', user, ruleHistory, explanations, {mlNotice:true}, stage2) : '');
 }
 
+const opsEvidenceMetricName = (metric) => opsMetricNames[metric] || opsShippedEventNames[metric] || metric;
 function opsAnalysisEvidence(result, ruleInfo = {}) {
   const observed = Object.entries(result?.observed_variables || {}).map(([name, entry]) =>
-    `<div class="variable-row"><strong>${safe(name)}</strong><span>최근 ${safe(Number(entry.window_seconds) / 60)}분, ${entry.value === null ? '자료 부족' : '관측값 ' + safe(entry.value)}</span></div>`).join('');
+    `<div class="variable-row evidence-row"><div class="evidence-name"><strong>${safe(name)}</strong></div><span>최근 ${safe(Number(entry.window_seconds) / 60)}분, ${entry.value === null ? '자료 부족' : '관측값 ' + safe(entry.value)}</span></div>`).join('');
   const signals = result?.signals || {};
   const ids = [...new Set([...Object.keys(ruleInfo).filter((id) => ruleInfo[id]?.enabled),
     ...Object.keys(signals).filter((id) => ruleInfo[id]?.enabled !== false)])];
@@ -424,20 +428,44 @@ function opsAnalysisEvidence(result, ruleInfo = {}) {
       const metric = condition.metric;
       const observedValue = signal?.observed?.[metric];
       const observed = Number.isFinite(observedValue) ? opsEvidenceValue(metric, observedValue) : '관측값 없음';
-      return `${opsMetricNames[metric] || metric} ${observed}, 고정 기준 ${opsEvidenceValue(metric, condition.value)}`;
+      return `${opsEvidenceMetricName(metric)} ${observed}, 고정 기준 ${opsEvidenceValue(metric, condition.value)}`;
     }).join(', ');
     const comparisons = uniqueMetrics && conditions?.length && conditions.every((condition) =>
       Number.isFinite(signal?.observed?.[condition.metric]) && Number.isFinite(condition.value))
       ? conditions.map((condition) => {
         const metric = condition.metric;
         const observed = opsEvidenceValue(metric, signal.observed[metric]);
-        return `${opsMetricNames[metric] || metric} ${observed} ${opsComparisons[condition.op]} 고정 기준 ${opsEvidenceValue(metric, condition.value)}`;
+        return `${opsEvidenceMetricName(metric)} ${observed} ${opsComparisons[condition.op]} 고정 기준 ${opsEvidenceValue(metric, condition.value)}`;
       }).join(', ') : '';
     const detail = !signal ? ['규칙별 평가 자료가 부족합니다.', pendingConditions].filter(Boolean).join(', ')
       : comparisons || pendingConditions || [measures(signal.observed) && `관측 ${measures(signal.observed)}`,
         measures(signal.limits) && `기준 ${measures(signal.limits)}`]
         .filter(Boolean).join(', ') || '관측값이 없어 비교하지 못했습니다.';
-    return `<div class="variable-row"><strong>${safe(name)}</strong> <code>${safe(id)}</code><span>${verdict}${info.alert === false ? ', 관찰 전용' : ''}${detail ? ', ' + safe(detail) : ''}</span></div>`;
+    const tone = !signal || signal.matched === null ? 'unknown' : signal.matched ? 'matched' : 'unmatched';
+    const badge = `<span class="evidence-verdict ${tone}">${verdict}</span>${info.alert === false ? '<span class="evidence-verdict unknown">관찰 전용</span>' : ''}`;
+    // #234: first-stage (SemIf) signals have no rule conditions. Show the number that matters ("관측 3, 기준 1")
+    // instead of a sentence repeating the row's name, and fold the score's full feature list away.
+    // Only screening signals: a rule's name does not say which value it measured, so rule rows keep the value names.
+    const screening = !Object.hasOwn(ruleInfo, id) && opsScreeningSignalName(id) !== null;
+    let value = detail ? safe(detail) : '', features = '';
+    const limits = Object.keys(signal?.limits || {}), seen = Object.keys(signal?.observed || {});
+    const main = screening && signal ? (limits.length === 1 && seen.includes(limits[0]) ? limits[0]
+      : seen.length === 1 ? seen[0] : null) : null;
+    if (main) {
+      value = `관측 <strong>${safe(opsEvidenceValue(main, signal.observed[main]))}</strong>`
+        + (limits.includes(main) ? `, 기준 ${safe(opsEvidenceValue(main, signal.limits[main]))}` : '');
+      const rest = seen.filter((key) => key !== main);
+      if (rest.length) features = `<details class="evidence-features"><summary>관측한 피처 ${rest.length}개 보기</summary><dl>${rest.map((key) =>
+        `<div><dt>${safe(opsScreeningNames[key] || opsMetricNames[key] || key)}</dt><dd>${safe(opsEvidenceValue(key, signal.observed[key]))}</dd></div>`).join('')}</dl></details>`;
+    }
+    // Rule IDs stay visible (they match the rule editor, and an old result without rule info has only the ID);
+    // screening signal IDs are developer detail, kept as a tooltip.
+    // A rule name is its stored description and may be a long sentence (e.g. the shipped rules, #228): show a long one
+    // in regular weight so it reads as a description, not a heading. Any rule gets the same treatment.
+    const long = String(name).length > 40 ? ' class="evidence-long-name"' : '';
+    const label = screening ? `<strong title="${safe(id)}">${safe(name)}</strong>`
+      : `<strong${long}>${safe(name)}</strong><code>${safe(id)}</code>`;
+    return `<div class="variable-row evidence-row"><div class="evidence-name">${label}</div><span>${badge}${value ? ' ' + value : ''}${features}</span></div>`;
   }).join('');
 }
 const opsExplainStatus = { ok: 'LLM 보조 설명', unavailable: '분석 불가', error: '분석 오류', skipped: '설명 생략' };
@@ -667,7 +695,7 @@ function opsResults(rows, kind, user, ruleHistory = [], explanations = {}, optio
         + `<section class="drawer-section"><h3><span class="drawer-step">2</span>AI는 어떻게 봤나요?</h3><p class="drawer-lead">이 서버 안의 AI가 로그인부터 조회까지의 요청 흐름을 다시 읽고 남긴 의견이에요. 최종 판단은 담당자가 해요.</p>${opsStage2(row.id, stage2[row.id], user, result)}</section>`
         + `<section class="drawer-section"><h3><span class="drawer-step">3</span>확인했다면</h3><p class="drawer-lead">권한이 있는 접근이었는지 확인한 뒤, 카드 오른쪽 위의 조치 상태를 바꿔 주세요.</p></section>`
         + (explanations[row.id] ? `<section class="drawer-section"><h3>이전 평문 설명</h3>${opsExplain(row.id, explanations[row.id], user, result)}</section>` : '')
-        + `<details class="drawer-section drawer-tech"><summary>기술 기록 (문제가 생겼을 때 확인)</summary>${firstStage}${opsRoutingSummary(data.routing)}${opsMlSummary(ml, options.mlNotice)}${opsMcpContext(stage2[row.id]?.mcp)}${opsReputation(data.ip_reputation)}<p class="hint result-metadata">${metadata}</p></details>`
+        + `<details class="drawer-section drawer-tech"><summary>기술 기록 (문제가 생겼을 때 확인)</summary>${firstStage}${opsRoutingSummary(data.routing, data.first_stage_selector)}${opsMlSummary(ml, options.mlNotice)}${opsMcpContext(stage2[row.id]?.mcp)}${opsReputation(data.ip_reputation)}<p class="hint result-metadata">${metadata}</p></details>`
         + '</div></dialog>';
       return `<article class="inventory-row result-row"><div class="inventory-heading"><strong class="result-icon-label">${opsLineIcon('analysis')}${safe(title)}</strong><span class="result-status">${safe(signalLabel)}</span>${control}<span class="save-status" role="status"></span></div><p class="result-time result-icon-label">${opsLineIcon('clock')}${safe(kst(row.at))}${data.revised ? ' 새 입력으로 재평가됨(조치 상태 재확인 필요)' : ''}</p>${observed}<div class="result-actions">${opsStage2Brief(stage2[row.id])}<button type="button" class="result-open" data-result-open aria-haspopup="dialog">상세 보기</button></div>${drawer}</article>`;
     }

@@ -157,8 +157,25 @@ function loadOwnership() {
     }
 }
 
+// 로그인 응답이 발급한 세션 쿠키 값. 설정한 이름의 Set-Cookie가 정확히 하나이고 형식이 맞을 때만, 아니면 null(알 수 없음)
+const MAX_COOKIE = 4096;
+function issuedCookie(headers, name) {
+    if (!Array.isArray(headers) || !name) return null;
+    let found = null;
+    let count = 0;
+    for (let i = 0; i < headers.length; i++) {
+        if (typeof headers[i] !== 'string') return null;
+        const first = headers[i].split(';')[0];
+        const cut = first.indexOf('=');
+        if (cut < 0 || first.slice(0, cut).trim() !== name) continue;
+        count++;
+        found = first.slice(cut + 1).trim();
+    }
+    return count === 1 && found && found.length <= MAX_COOKIE ? found : null;
+}
+
 // 응답 본문에서 (객체 수, 소유자 가명들, 상태, 로그인 증거). 본문은 여기서만 쓰고 반환값에는 숫자·가명뿐이다
-function derive(method, path, status, text, complete, config) {
+function derive(method, path, status, text, complete, config, setCookies) {
     const evidence = {objects: null, owners: [], status: 'not_configured', login: null};
     let body = null;
     if (complete && text) {
@@ -212,14 +229,20 @@ function derive(method, path, status, text, complete, config) {
         }
     }
     const login = findRule(config.logins, method, path);
-    if (login && typeof login.token === 'string' && typeof login.user === 'string' && success && body !== null && !Array.isArray(body)) {
-        const token = pointerValue(body, login.token);
+    if (login && typeof login.user === 'string' && success && body !== null && !Array.isArray(body)) {
         const user = pointerValue(body, login.user);
         const userId = user.found ? scalar(user.value) : null;
-        if (token.found && typeof token.value === 'string' && token.value && userId !== null) {
-            const tokenPrint = print(token.value);
+        let credential = null;
+        if (typeof login.token === 'string' && typeof login.cookie !== 'string') {
+            const token = pointerValue(body, login.token);
+            if (token.found && typeof token.value === 'string' && token.value) credential = token.value;
+        } else if (typeof login.cookie === 'string' && typeof login.token !== 'string') {
+            credential = issuedCookie(setCookies, login.cookie);  // 쿠키 값은 지문으로만 쓰고 버린다
+        }
+        if (credential !== null && userId !== null) {
+            const credentialPrint = print(credential);
             const userPrint = pseudonym(userId);
-            if (tokenPrint && userPrint) evidence.login = {token: tokenPrint, user: userPrint};
+            if (credentialPrint && userPrint) evidence.login = {token: credentialPrint, user: userPrint};
         }
     }
     return evidence;
@@ -235,6 +258,14 @@ function capture(r, data, flags) {
     r.sendBuffer(data, flags);
 }
 
+// 실제 nginx 응답 헤더(r.rawHeadersOut)의 Set-Cookie 줄들. 헤더가 여러 개여도 각각 따로 본다
+function setCookies(r) {
+    const raw = r.rawHeadersOut;
+    if (!Array.isArray(raw)) return [];
+    return raw.filter(function (pair) { return String(pair[0]).toLowerCase() === 'set-cookie'; })
+        .map(function (pair) { return pair[1]; });
+}
+
 // js_set $ap_eye_log: access_log에 쓸 한 줄(안전 증거만)
 function line(r) {
     const v = r.variables;
@@ -247,7 +278,7 @@ function line(r) {
     const seen = Number(v.ap_eye_res_seen || 0);
     const complete = JSON_TYPE.test(r.headersOut['Content-Type'] || '') && responseBytes !== null
         && seen === responseBytes && seen <= BODY_LIMIT && seen > 0;
-    const evidence = derive(r.method, path, status, v.ap_eye_res_body || '', complete, loadOwnership());
+    const evidence = derive(r.method, path, status, v.ap_eye_res_body || '', complete, loadOwnership(), setCookies(r));
     const headers = {};
     const authorization = authorizationFingerprint(r.headersIn.Authorization);
     if (authorization) headers.authorization = authorization;

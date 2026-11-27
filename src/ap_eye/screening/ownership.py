@@ -11,9 +11,12 @@ Configuration (a dict, e.g. loaded from JSON):
     {"owners": {"GET /api/users/{id}": {"owner": "/user/id"},
                 "GET /api/memo": {"items": "/data", "owner": "/creatorId",
                                   "visibility": "/visibility", "public": ["PUBLIC"]}},
-     "logins": {"POST /api/auth/login": {"token": "/token", "user": "/user/id"}}}
+     "logins": {"POST /api/auth/login": {"token": "/token", "user": "/user/id"},
+                "POST /api/auth/signin": {"cookie": "memos_session", "user": "/data/id"}}}
 
-Keys are "METHOD /path" where a `{name}` segment matches any one path segment.
+Keys are "METHOD /path" where a `{name}` segment matches any one path segment. A login rule names the
+user ID pointer and where the issued credential is: `token` (a JSON Pointer into the response body) or
+`cookie` (the name of the session cookie the response sets), not both.
 
 Requester ID (#233, stage 2): a login response holds the issued token (the gateway turns the `token`
 key into an `hmac:` fingerprint) and the user's ID. Once the Authorization header fingerprint equals
@@ -21,6 +24,13 @@ that token fingerprint (#222), the requester is linked to that user. Tokens that
 login response (for example forged JWTs) stay unknown (-1); they are never taken as "own". JWT claims
 are not read: with a weak signing key (VulnShop) they can be forged and a foreign read would look like
 the requester's own.
+
+Cookie sessions (Memos): the login response sets a session cookie instead of returning a token. The
+gateway logs it as a fingerprint per cookie name (#213), the same fingerprint the later requests' Cookie
+header carries, and collector.gateway keeps it as `response.set_cookie`. The requester of those requests
+is "name=fingerprint" of their session cookies (collector.gateway._actor), so the login links when the
+request carries that one session cookie. Requests that carry several session-named cookies, or whose
+session cookie name the actor rule does not recognise next to other cookies, stay unknown (-1).
 
 Nothing here keeps raw owner values, user IDs, tokens or bodies; values are never null (11/16).
 """
@@ -75,8 +85,9 @@ class OwnerRule:
 
 @dataclass(frozen=True)
 class LoginRule:
-    token: str
+    token: str | None
     user: str
+    cookie: str | None = None  # session cookie name, for apps that log in with a cookie (#233)
 
 
 class Ownership:
@@ -91,9 +102,12 @@ class Ownership:
             self.owners.append((*_route(key), OwnerRule(rule["owner"], rule.get("items"), rule.get("visibility"),
                                                         frozenset(rule.get("public") or ()))))
         for key, rule in (config.get("logins") or {}).items():
-            if not isinstance(rule, dict) or not isinstance(rule.get("token"), str) or not isinstance(rule.get("user"), str):
-                raise ValueError(f"login rule for {key!r} needs 'token' and 'user' pointers")
-            self.logins.append((*_route(key), LoginRule(rule["token"], rule["user"])))
+            if (not isinstance(rule, dict) or not isinstance(rule.get("user"), str)
+                    or [isinstance(rule.get(name), str) and bool(rule.get(name)) for name in ("token", "cookie")].count(True) != 1
+                    or any(name in rule and not isinstance(rule[name], str) for name in ("token", "cookie"))):
+                raise ValueError(f"login rule for {key!r} needs a 'user' pointer and either a 'token' pointer "
+                                 "or a session 'cookie' name")
+            self.logins.append((*_route(key), LoginRule(rule.get("token"), rule["user"], rule.get("cookie"))))
 
     @staticmethod
     def _find(rules: list, method: str, path: str):
@@ -164,18 +178,32 @@ def response_owners(event: dict, rule: OwnerRule | None) -> tuple[list[str], str
 
 
 def login_identity(event: dict, rule: LoginRule | None) -> tuple[str, str] | None:
-    """(token fingerprint, raw user ID) from a successful login response, or None."""
+    """(credential as the later requests' actor, raw user ID) from a successful login response, or None.
+
+    The credential is the token fingerprint, or "name=fingerprint" of the session cookie the response set.
+    """
     if rule is None or not 200 <= event["status"] <= 299:
         return None
     evidence = _evidence(event)
     if evidence is not None:  # gateway already linked token and user (pseudonyms, same domain as response owners)
         login = evidence["login"]
-        return (login["token"], login["user"]) if login else None
+        if not login:
+            return None
+        if rule.cookie is not None:  # the credential is a session cookie: the actor the collector builds from that Cookie
+            return f"{rule.cookie}={login['token']}", login["user"]
+        return login["token"], login["user"]
     body = _body(event)
     if not isinstance(body, dict):
         return None
     try:
-        token, user = pointer_value(body, rule.token), _scalar(pointer_value(body, rule.user))
+        user = _scalar(pointer_value(body, rule.user))
+        if rule.cookie is not None:
+            issued = (event.get("response") or {}).get("set_cookie") or {}
+            value = issued.get(rule.cookie) if isinstance(issued, dict) else None
+            if not isinstance(value, str) or not value.startswith("hmac:") or user is None:
+                return None
+            return f"{rule.cookie}={value}", user  # collector.gateway._actor of a request with that cookie
+        token = pointer_value(body, rule.token)
     except LookupError:
         return None
     if not isinstance(token, str) or not token.startswith("hmac:") or user is None:

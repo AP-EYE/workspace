@@ -46,7 +46,8 @@ const out = cases.map(function (c) {
     const hin = {};
     raw.forEach(function (h) { if (!(h[0] in hin)) hin[h[0]] = h[1]; });
     const r = {method: c.method, uri: c.uri.split('?')[0], headersIn: hin, rawHeadersIn: raw,
-               headersOut: c.response_headers || {}, sendBuffer: function () {},
+               headersOut: c.response_headers || {},
+               rawHeadersOut: [].concat(c.set_cookies === undefined || c.set_cookies === null ? [] : c.set_cookies).map(function (v) { return ['Set-Cookie', v]; }), sendBuffer: function () {},
                variables: {time_iso8601: '2026-11-26T01:02:03+00:00', host: 'memos.test', status: String(c.status),
                            request_time: '0.012', request_uri: c.uri, server_protocol: c.protocol,
                            remote_addr: '203.0.113.9', remote_port: '5555', connection: '1',
@@ -81,7 +82,7 @@ def run_module(path, cases, *, ownership=None, key=LOG_KEY):
 
 
 def case(method='GET', uri='/api/v1/memos', headers=(), protocol='HTTP/1.1', nginx_request_id=None, status=200,
-         body=None, chunk=None, content_type='application/json', body_bytes=None, request_body=None, response_headers=None):
+         body=None, chunk=None, content_type='application/json', body_bytes=None, request_body=None, response_headers=None, set_cookies=None):
     """One mocked request. ``body`` (str/bytes/dict/list) is the upstream response, delivered in ``chunk``-byte pieces."""
     data = b'' if body is None else body if isinstance(body, bytes) else (body if isinstance(body, str) else json.dumps(body)).encode()
     size = chunk or max(len(data), 1)
@@ -89,14 +90,14 @@ def case(method='GET', uri='/api/v1/memos', headers=(), protocol='HTTP/1.1', ngi
     out_headers = {**({'Content-Type': content_type} if content_type else {}), **(response_headers or {})}
     return {'method': method, 'uri': uri, 'headers': [list(h) for h in headers], 'protocol': protocol,
             'nginx_request_id': nginx_request_id, 'status': status, 'chunks': pieces, 'response_headers': out_headers,
-            'body_bytes_sent': len(data) if body_bytes is None else body_bytes, 'request_body': request_body}
+            'body_bytes_sent': len(data) if body_bytes is None else body_bytes, 'request_body': request_body, 'set_cookies': set_cookies}
 
 
 def raw_input_text(cases) -> str:
     """Everything the mocked nginx hands to the gateway script, decoded (to prove the markers are really present)."""
     parts = []
     for item in cases:
-        parts += [item['uri'], json.dumps(item['headers']), item['request_body'] or '', json.dumps(item['response_headers'])]
+        parts += [item['uri'], json.dumps(item['headers']), item['request_body'] or '', json.dumps(item['response_headers']), json.dumps(item.get('set_cookies'))]
         parts += [base64.b64decode(chunk).decode() for chunk in item['chunks']]
     return '\n'.join(parts)
 
@@ -241,6 +242,54 @@ class EvidenceOwnershipTests(unittest.TestCase):
         self.assertNotIn('Bearer', json.dumps(lines))
         self.assertEqual(pseud(7), login['evidence']['login']['user'])
         self.assertEqual([pseud(7)], bearer['evidence']['owners']['ids'])  # same domain: user id == owner id
+
+    COOKIE_OWNERSHIP = {'owners': OWNERSHIP['owners'],
+                        'logins': {'POST /api/login': {'cookie': 'memos_session', 'user': '/user/id'}}}
+    SESSION = 'SESSION-SECRET-ALICE-1'
+
+    def cookie_flow(self, set_cookies, status=200, requester=None):
+        from ap_eye.ops import operations
+        cookie = requester or f'memos_session={self.SESSION}; theme=dark'
+        lines = run_module(EVIDENCE, [
+            case(method='POST', uri='/api/login', status=status, body={'user': {'id': 7}, 'email': 'a@x.example'},
+                 headers=[('Content-Length', '0')], set_cookies=set_cookies),
+            case(uri='/api/users/7', body={'user': {'id': 7}}, headers=[('Cookie', cookie)]),
+            case(uri='/api/users/8', body={'user': {'id': 8}}, headers=[('Cookie', cookie)]),
+            case(uri='/api/users/9', body={'user': {'id': 9}}, headers=[('Cookie', 'memos_session=FORGED-SESSION')]),
+            case(uri='/api/users/10', body={'user': {}}, headers=[('Cookie', cookie)]),
+            case(uri='/api/users/11', body={'user': {'id': 11}}, headers=[('Authorization', 'Bearer BEARER-BOB')]),
+        ], ownership=self.COOKIE_OWNERSHIP)
+        events, summary = read_gateway_log(lines)
+        self.assertEqual(0, summary['failed'])
+        projected = []
+        with patch.object(operations, 'list_apis', return_value=[]):
+            operations.normalize_events(None, events, ownership=Ownership(self.COOKIE_OWNERSHIP), projected=projected)
+        return lines, [p['features']['owner_is_other'] for p in projected]
+
+    def test_cookie_login_evidence_links_own_and_other_end_to_end(self):
+        lines, flags = self.cookie_flow(f'memos_session={self.SESSION}; Path=/; HttpOnly; SameSite=Lax')
+        self.assertEqual({'token': jprint(self.SESSION), 'user': pseud(7)}, json.loads(lines[0])['evidence']['login'])
+        self.assertEqual([0, 1, -1, -1, -1], flags)  # own, other, forged cookie, no owner, bearer (not this session)
+        joined = '\n'.join(lines)
+        for secret in (self.SESSION, 'FORGED-SESSION', 'BEARER-BOB', 'a@x.example'):
+            self.assertNotIn(secret, joined)
+        self.assertNotIn('set-cookie', joined.lower())
+
+    def test_cookie_login_without_trustworthy_set_cookie_stays_unknown(self):
+        good = f'memos_session={self.SESSION}'
+        bad = {'missing': None, 'other_name': 'sid=abc', 'malformed': 'memos_session', 'empty': 'memos_session=; Path=/',
+               'overlong': 'memos_session=' + 'x' * 5000, 'duplicate': [good, 'memos_session=OTHER-SESSION'],
+               'junk': [None]}
+        for name, cookies in bad.items():
+            with self.subTest(name):
+                lines, flags = self.cookie_flow(cookies)
+                self.assertIsNone(json.loads(lines[0])['evidence']['login'])
+                self.assertEqual([-1] * 5, flags)
+                self.assertNotIn(self.SESSION, '\n'.join(lines))
+        _, flags = self.cookie_flow(good, status=401)  # failed login
+        self.assertEqual([-1] * 5, flags)
+        _, flags = self.cookie_flow([good, 'theme=dark'])  # unrelated cookies alongside are fine
+        self.assertEqual([0, 1], flags[:2])
 
     def test_real_lines_flow_through_collector_and_causal_derivation(self):
         from ap_eye.ops import operations
