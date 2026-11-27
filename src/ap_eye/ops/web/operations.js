@@ -444,6 +444,8 @@ function opsStage2(id, job, user, analysis) {
     config_invalid:'로컬 모델 설정을 확인하세요', model_error:'모델 서버 오류', response_truncated:'모델 응답이 잘렸습니다',
     invalid_first_stage_result:'1차 분석 결과의 상태를 해석할 수 없습니다', stage2_input_too_large:'2차 분석 입력이 32KB를 초과했습니다',
     invalid_input:'2차 분석 입력을 준비할 수 없습니다',
+    session_unavailable:'ES에서 기준 요청을 찾지 못했습니다. 수집 상태를 확인한 뒤 다시 분석하세요',
+    session_invalid:'세션 입력을 준비하지 못했습니다. 요청 ID와 수집 설정을 확인하세요',
     invalid_stage2_json:'모델이 올바른 JSON을 반환하지 않았습니다', invalid_stage2_analysis:'모델 판단이 근거·형식 검증을 통과하지 못했습니다',
     unknown_stage2_reference:'제공하지 않은 근거를 인용했습니다', empty_response:'모델 응답이 비었습니다'};
   const errorCode = result?.error_code || (job?.state === 'failed' ? job.reason : null);
@@ -455,8 +457,10 @@ function opsStage2(id, job, user, analysis) {
     : `<p class="hint">${disabled ? '1차에서 분석 대상으로 선택되지 않았습니다.' : busy ? '1차 후보를 로컬 모델이 분석하면 결과가 자동 표시됩니다.' : '이전에 저장한 결과입니다. 분석을 요청할 수 있습니다.'}</p>`;
   const decisions = {normal:'정상 의견', suspect:'의심 의견', insufficient:'추가 확인 필요'};
   const summary = body ? `<strong class="stage2-decision">${safe(decisions[body.decision] || body.decision)}</strong><span class="stage2-confidence">신뢰도 ${confidence}</span>` : '';
+  const session = job?.session ? `<details><summary>판단에 사용한 세션 흐름</summary><p class="hint">정찰, 로그인, 객체 조회와 응답을 시간순으로 모은 가명 처리 요약입니다.</p>${opsJson(job.session)}</details>` : '';
   return `<section class="llm-explain stage2" data-stage2-section="${safe(id)}" aria-label="2차 LLM 판단"><div class="stage2-heading"><strong class="result-icon-label">${opsLineIcon('model')}2차 LLM</strong><span class="stage2-status" role="status">${safe(states[job?.state] ?? '분석 미요청')}</span>${summary}</div>
     ${errorCode ? `<p class="stage2-error">${safe(errorNames[errorCode] || errorCode)}</p>` : ''}
+    ${job?.reason === 'session_waiting' ? '<p role="status">ES에 로그가 들어오기를 기다리고 있습니다.</p>' : ''}${session}
     <details class="stage2-details"><summary>분석 상세</summary>${detail}
     ${result ? `<p class="hint">출처 LLM · ${safe(result.model)} · ${safe(result.model_version)} · ${safe(kst(result.created_at))} · 실제 호출 ${safe(job.model_calls)}회 · ${safe(Number(job.elapsed_seconds).toFixed(1))}초</p>` : ''}${button}</details></section>`;
 }
@@ -501,7 +505,9 @@ function opsResults(rows, kind, user, ruleHistory = [], explanations = {}, optio
     let evidence = kind === 'analysis' ? opsAnalysisEvidence(result, ruleInfo) + opsMlEvidence(data.ml_result, result?.api_id)
       : kind === 'scan' && result ? result.findings.map((finding) => `<article class="inventory-row"><strong>${safe(finding.verdict)}</strong> <code>${safe(finding.path)}</code><p>${safe(finding.reason)}</p>${opsJson({ policy: finding.access_policy, evidence: finding.evidence })}</article>`).join('') : opsJson(result || { error: data.error });
     const ml = data.ml_result;
-    const mlSummary = kind === 'analysis' ? opsMlSummary(ml, options.mlNotice) : '';
+    const firstStageNames = {rules:'규칙', semif:'SemIf'};
+    const firstStage = kind === 'analysis' ? `<p class="hint">1차 선별: ${safe(Object.hasOwn(firstStageNames, data.first_stage_selector) ? firstStageNames[data.first_stage_selector] : result?.analyzer || '기록 없음')}</p>` : '';
+    const mlSummary = firstStage + (kind === 'analysis' ? opsMlSummary(ml, options.mlNotice) : '');
     const origin = Object.hasOwn(opsAnalysisOrigin, data.origin) ? opsAnalysisOrigin[data.origin] : '출처 미기록';
     if (kind === 'scan' && result) evidence = `<p>검사 경로: ${result.execution?.scanner === 'candidate-discovery' ? '명세·트래픽 후보 선택' : '수동 설정'}${result.incomplete ? ' · 중단되어 판정이 완결되지 않았습니다' : ''}</p>` + evidence + (result.candidate_provenance?.length ? `<details><summary>후보·정책 출처</summary>${opsJson(result.candidate_provenance)}</details>` : '');
     if (kind === 'scan' && ['running', 'starting'].includes(data.status)) evidence = `<p>${data.status === 'running' ? '승인한 범위에서 검사 중입니다.' : '서버에 실행을 요청했습니다. 시작 상태를 확인하고 있습니다.'}${data.expected_requests ? ` · 예상 GET ${safe(data.expected_requests)}회` : ''}</p><p class="hint">완료되면 이 항목에 판정과 근거가 자동으로 표시됩니다.</p>`;

@@ -4,6 +4,7 @@
 filebeat.inputs:
   - type: filestream
     id: ap-eye-gateway
+    prospector.scanner.fingerprint.length: ${FILEBEAT_FINGERPRINT_LENGTH:1024}
     paths:
       - /var/log/ap_eye/access.log
     parsers:

@@ -38,6 +38,7 @@ def main(argv: list[str]) -> int:
         print(__doc__, file=sys.stderr)
         return 2
     serve(dsn, int(os.environ.get("AP_EYE_OPS_PORT", "52180")),
+          host=os.environ.get("AP_EYE_OPS_HOST", "127.0.0.1"),
           test_source=os.environ.get('AP_EYE_OPS_TEST_SOURCE') or None)
     return 0
 

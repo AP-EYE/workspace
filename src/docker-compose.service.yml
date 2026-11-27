@@ -1,0 +1,110 @@
+# Local integrated service. Use scripts/service.py to prepare secrets and the pinned target.
+name: ap-eye-service
+
+services:
+  postgres:
+    restart: unless-stopped
+  elasticsearch:
+    restart: unless-stopped
+  filebeat:
+    restart: unless-stopped
+  gateway:
+    restart: unless-stopped
+    depends_on: !override
+      vulnshop:
+        condition: service_healthy
+        restart: true
+    environment:
+      AP_EYE_UPSTREAM: vulnshop:3000
+      AP_EYE_LOG_KEY: ${AP_EYE_SERVICE_LOG_KEY:?Run scripts/service.py up}
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/api/products"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  test-api:
+    profiles: ["catalog-smoke"]
+
+  vulnshop-db:
+    image: postgres:15-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: vulnshop
+      POSTGRES_PASSWORD: vulnerable123
+      POSTGRES_DB: vulnshop
+    volumes:
+      - vulnshop_data:/var/lib/postgresql/data
+      - ${AP_EYE_VULNSHOP_DIR:?Run scripts/service.py up}/database/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "vulnshop"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  vulnshop:
+    build:
+      context: ${AP_EYE_VULNSHOP_DIR:?Run scripts/service.py up}/backend
+    restart: unless-stopped
+    environment:
+      DB_HOST: vulnshop-db
+      DB_PORT: "5432"
+      DB_USER: vulnshop
+      DB_PASSWORD: vulnerable123
+      DB_NAME: vulnshop
+      JWT_SECRET: ${AP_EYE_SERVICE_LOG_KEY:?Run scripts/service.py up}
+      PORT: "3000"
+    depends_on:
+      vulnshop-db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/products').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+
+  ops:
+    restart: unless-stopped
+    command: ["sh", "-c", "python -m ap_eye.ops.service bootstrap && exec python -m ap_eye.ops"]
+    environment:
+      AP_EYE_OPS_TEST_SOURCE: VulnShop integrated service
+      AP_EYE_AUTO_INGEST: "1"
+      AP_EYE_GATEWAY_LOG: /var/log/ap_eye/access.log
+      AP_EYE_TRAFFIC_SOURCE: vulnshop-integrated-v1
+      AP_EYE_OWNERSHIP: /config/ownership-vulnshop.json
+      AP_EYE_SESSION_ENRICHMENT: "1"
+      AP_EYE_STAGE2_CONFIG: /config/stage2.json
+      AP_EYE_SERVICE_ADMIN_PASSWORD: ${AP_EYE_SERVICE_ADMIN_PASSWORD:?Run scripts/service.py up}
+    volumes:
+      - demo_gateway_logs:/var/log/ap_eye:ro
+      - ./examples/ownership-vulnshop.json:/config/ownership-vulnshop.json:ro
+      - ./examples/vulnshop.openapi.json:/config/openapi.json:ro
+      - ./examples/service-rules.json:/config/rules.json:ro
+      - ./examples/service-stage2.json:/config/stage2.json:ro
+
+  ollama:
+    image: ollama/ollama@sha256:1cabd20e1762a7a8444bf4a7110b346d923cd77ab6c97c984434140638c913ec
+    restart: unless-stopped
+    # The connector permits loopback only. Keep the model private in the ops network namespace.
+    network_mode: service:ops
+    environment:
+      OLLAMA_HOST: 127.0.0.1:11434
+      OLLAMA_CONTEXT_LENGTH: "8192"
+      OLLAMA_NUM_PARALLEL: "1"
+    volumes:
+      - ollama_data:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+
+volumes:
+  vulnshop_data:
+  ollama_data:
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: ${AP_EYE_SERVICE_SUBNET:-10.251.229.0/24}

@@ -284,6 +284,9 @@ def normalize_events(conn, events: list[dict], *, ownership=None, identity: dict
                "ip_kind": event.get("client_ip_kind") or "unknown",
                "ua": fingerprint(event["user_agent"]) if event.get("user_agent") else "",
                "ua_kind": event.get("user_agent_kind") or "unknown"}
+        # Only gateway-generated opaque IDs are persisted for the ES session handoff.
+        if isinstance(event.get("request_id"), str) and re.fullmatch(r"[0-9a-f]{32}", event["request_id"]):
+            row["request_id"] = event["request_id"]
         conflict = event_flag(row["api_id"], event, routes)  # opted-in routes only; a flag, never the query
         if conflict is not None:
             row[CONFLICT_FIELD] = conflict
