@@ -212,11 +212,11 @@ function opsMlModelLabel(ml) {
   return String(ml?.detail?.model_name ?? ml?.model_name ?? ml?.detail?.model_id ?? ml?.model_id ?? '이름 없음');
 }
 const opsMlNotRunNotes = {
-  rule_hit: '규칙 신호가 있어 ML은 실행하지 않았습니다.',
-  rule_not_clear: '규칙 결과를 사용할 수 없어 ML은 실행하지 않았습니다.',
+  rule_hit: '규칙에서 이미 의심으로 잡혀 ML 점수는 계산하지 않았어요.',
+  rule_not_clear: '규칙 결과를 쓸 수 없어 ML 점수는 계산하지 않았어요.',
 };
 function opsMlNotRunNote(ml) {
-  return Object.hasOwn(opsMlNotRunNotes, ml?.reason) ? opsMlNotRunNotes[ml.reason] : 'ML은 실행하지 않았습니다.';
+  return Object.hasOwn(opsMlNotRunNotes, ml?.reason) ? opsMlNotRunNotes[ml.reason] : 'ML 점수는 계산하지 않았어요.';
 }
 function opsMlSummary(ml, describedBy) {
   const state = opsMlState(ml);
@@ -229,7 +229,7 @@ function opsMlSummary(ml, describedBy) {
 // "신호 없음"은 선별에서 이상 신호가 없었다는 뜻일 뿐 안전이나 인가 준수를 입증하지 않는다.
 const opsRoutingNotice = '이 경로는 인가 위반 여부를 판정하지 않습니다.';
 const opsRoutingNotes = {
-  rule_hit: '규칙 신호가 있어 2차 분석 대상입니다. ML은 실행하지 않았습니다.',
+  rule_hit: '규칙에서 의심으로 잡혀 2차 분석 대상이에요. ML 점수는 계산하지 않았어요.',
   ml_hit: '규칙은 이상 없음, ML 이상 신호가 있어 2차 분석 대상입니다.',
   rule_unusable: '규칙 결과를 사용할 수 없어 ML을 실행하지 않고 판단을 보류합니다.',
   ml_unusable: '규칙은 이상 없었으나 ML 결과를 사용할 수 없어 판단을 보류합니다.',
@@ -267,7 +267,7 @@ function opsMlEvidence(ml, actualApiId) {
   if (!ml || typeof ml !== 'object' || Array.isArray(ml))
     return `<section class="ml-evidence">${title}<p class="hint">ML 결과가 기록되지 않았습니다.</p></section>`;
   if (ml.status === 'not_run')
-    return `<section class="ml-evidence">${title}<p class="hint">${safe(opsMlNotRunNote(ml))} 이상 없음 판정이 아닙니다.</p></section>`;
+    return `<section class="ml-evidence">${title}<p class="hint">${safe(opsMlNotRunNote(ml))} ML이 정상으로 본 것은 아니에요.</p></section>`;
   const detail = ml.detail && typeof ml.detail === 'object' && !Array.isArray(ml.detail) ? ml.detail : {};
   const state = opsMlState(ml);
   const validated = detail.threshold_validated === false ? '미검증' : detail.threshold_validated === true
