@@ -160,14 +160,34 @@ class DraftTests(unittest.TestCase):
 
     def test_low_confidence_and_ties_are_left_for_review(self):
         from ap_eye.screening.owner_suggest import draft
-        results = [{"api_id": "GET /a", "status": "ok", "candidates": [{"rule": {"owner": "/x"}, "notes": []}]},
-                   {"api_id": "GET /b", "status": "ok", "candidates": [{"rule": {"owner": "/y"}, "notes": ["close_to_next"]}]},
-                   {"api_id": "GET /c", "status": "low_confidence", "candidates": [{"rule": {"owner": "/z"}, "notes": []}]},
+        results = [{"api_id": "GET /a", "status": "ok", "candidates": [{"rule": {"owner": "/x"}, "score": 0.9, "notes": []}]},
+                   {"api_id": "GET /b", "status": "ok", "candidates": [{"rule": {"owner": "/y"}, "score": 0.85, "notes": ["close_to_next"]}]},
+                   {"api_id": "GET /c", "status": "low_confidence", "candidates": [{"rule": {"owner": "/z"}, "score": 0.6, "notes": []}]},
                    {"api_id": "GET /d", "status": "insufficient_traffic", "candidates": []}]
         configuration, review = draft(results)
         self.assertEqual(configuration, {"owners": {"GET /a": {"owner": "/x"}}, "logins": {}})
         self.assertEqual([(r["api_id"], r["reason"]) for r in review],
                          [("GET /b", "close_to_next"), ("GET /c", "low_confidence"), ("GET /d", "insufficient_traffic")])
+
+    def test_review_lines_show_the_top_candidates(self):
+        """A person deciding a low-confidence API sees its first two candidates without reading the full output."""
+        from ap_eye.screening.owner_suggest import draft
+        results = [{"api_id": "GET /api/memo", "status": "low_confidence",
+                    "candidates": [{"rule": {"owner": "/creatorId", "items": "/data"}, "score": 0.755, "notes": []},
+                                   {"rule": {"owner": "/workspaceId", "items": "/data"}, "score": 0.391, "notes": []},
+                                   {"rule": {"owner": "/id", "items": "/data"}, "score": 0.1, "notes": []}]}]
+        _, review = draft(results)
+        self.assertEqual(review[0]["candidates"], [{"rule": {"owner": "/creatorId", "items": "/data"}, "score": 0.755},
+                                                   {"rule": {"owner": "/workspaceId", "items": "/data"}, "score": 0.391}])
+        records = vulnshop()
+        with tempfile.TemporaryDirectory() as folder:
+            log, out = os.path.join(folder, "access.log"), os.path.join(folder, "draft.json")
+            with open(log, "w", encoding="utf-8") as handle:
+                handle.write("".join(json.dumps(r) + "\n" for r in records[:3]))  # too little traffic
+            err = io.StringIO()
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+                main([log, "--draft", out])
+        self.assertIn("review: GET /api/users/{id} (insufficient_traffic)\n", err.getvalue())  # no candidates: no arrow
 
 
 class CookieLoginTests(unittest.TestCase):

@@ -226,9 +226,16 @@ def draft(results: list[dict], config: dict | None = None) -> tuple[dict, list[d
         if api["status"] == "ok" and top and "close_to_next" not in top["notes"]:
             owners[api["api_id"]] = top["rule"]
         else:
+            # The first two candidates go with the reason, so a person can decide without searching the full output.
             review.append({"api_id": api["api_id"], "status": api["status"],
-                           "reason": "close_to_next" if api["status"] == "ok" else api["status"]})
+                           "reason": "close_to_next" if api["status"] == "ok" else api["status"],
+                           "candidates": [{"rule": c["rule"], "score": c["score"]} for c in api["candidates"][:2]]})
     return {"owners": owners, "logins": dict((config or {}).get("logins") or {})}, review
+
+
+def _rule_text(rule: dict) -> str:
+    """A candidate rule as one short pointer, e.g. /data[]/creatorId for a list item field."""
+    return f"{rule['items']}[]{rule['owner']}" if rule.get("items") else rule["owner"]
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -260,7 +267,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"draft: {len(configuration['owners'])} API(s) written to {args.draft}; check before use",
               file=sys.stderr)
         for item in review:
-            print(f"review: {item['api_id']} ({item['reason']})", file=sys.stderr)
+            shown = ", ".join(f"{_rule_text(c['rule'])} {c['score']:.3f}" for c in item["candidates"])
+            print(f"review: {item['api_id']} ({item['reason']})" + (f" -> {shown}" if shown else ""), file=sys.stderr)
     return 0
 
 
