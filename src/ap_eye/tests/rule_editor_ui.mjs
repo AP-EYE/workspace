@@ -548,7 +548,7 @@ for (const [key, ml] of Object.entries(mlCases)) {
   assert.match(html, new RegExp(`<section class="ml-signal" data-ml-result data-ml-state="${key}" aria-label="ML 참고 신호"`));
   assert.match(html, new RegExp(`<span class="ml-badge ${colors[key] || 'gray'}">${labels[key]}</span>`));
   assert.equal((html.match(/data-ml-result/g) || []).length, 1);
-  assert.match(html, /합성 모델, 미검증/);
+  assert.match(html, /합성 모델 · 미검증/);
   assert.match(html, /관측 전용/);              // 규칙 제목/상태 불변
   assert.match(html, /data-stage2-section/);
   assert.doesNotMatch(html, /ML 신호 · |role="alert"|aria-live/);
@@ -636,8 +636,8 @@ const traffic = await renderTraffic(trafficRows);
 const noticeCount = () => (traffic.page().match(/id="ml-screening-notice"/g) || []).length;
 assert.equal(noticeCount(), 1);
 assert.match(traffic.page(), /이상 징후와 판단 근거/);
-assert.match(traffic.page(), /BOLA 판정이 아닙니다\. 규칙 알림, 조치 상태와 별개입니다\./);
-assert.ok(traffic.page().indexOf('ml-screening-notice') > traffic.page().indexOf('id="analysis-api"'));
+assert.match(traffic.page(), /BOLA 판정이 아닙니다\. 규칙 알림·조치 상태와 별개입니다\./);
+assert.ok(traffic.page().indexOf('ml-screening-notice') < traffic.page().indexOf('id="analysis-api"'));
 assert.doesNotMatch(traffic.page(), /학습 구간 수 24|24개 구간/);
 assert.equal(traffic.rows(), 8);
 assert.equal(traffic.count(), '평가 8건, ML 이상 2건');

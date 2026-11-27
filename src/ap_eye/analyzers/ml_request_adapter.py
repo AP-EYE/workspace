@@ -1,0 +1,201 @@
+"""Per-request ML sample, owner-aware contract ``ap-eye.ml-request-features/2`` (one HTTP request = one sample).
+
+Unit of the ML screening is ONE completed HTTP request for one canonical ``METHOD /templated/path``. The rule
+engine still evaluates completed 300 s actor x API windows; only a window the rules cleared has its requests
+scored here, one by one. Response-derived features make this *post-response screening*, never a pre-response
+authorization control.
+
+Persisted ``feature_order`` (every key always present, unknown = ``-1``, never ``null``)::
+
+    1 response_bytes         original response body byte count (any status; not the redacted-body length)
+    2 response_object_count  fully captured JSON: top-level array length, object = 1
+    3 status_class           HTTP status hundreds digit (1xx -> 1 ... 5xx -> 5)
+    4 duration_ms            gateway-measured elapsed time
+    5 request_bytes          original request body byte count
+    6 query_param_count      non-empty ``&`` components of the query; repeated names count separately; none = 0
+    7 record_sequential      actor x API causal enumeration flag 1/0/-1 (screening.features, #189)
+    8 owner_is_other         response owner differs from the login-linked requester 1/0/-1 (screening.ownership)
+
+Estimator input (``ESTIMATOR_FEATURES``, 16-dim) = the eight values with ``-1`` replaced by 0, THEN eight
+``<feature>_was_missing`` indicators (1 iff the persisted value was ``-1``) in the SAME order. This is explicit
+imputation plus indicators, never "missing as an observed zero". Training and serving use the one ``request_row``.
+
+Honesty notes (do not hide):
+* ``owner_is_other`` is close to isomorphic to the BOLA label where ownership is configured and linked; a score
+  that fires on it is the ownership rule re-expressed as a feature, not learned behaviour. Unknown ownership
+  (-1) is NEVER "other" (1). A non-anomalous score with unknown ownership means *no ML signal*, not "verified".
+* actor/owner/record ids, tokens, paths, timestamps and request ids are never model inputs; the projection keeps
+  them (hashed) as grouping/provenance metadata only.
+* Mandatory acquisition fields (response_bytes, status_class, duration_ms, request_bytes, query_param_count)
+  that are missing make a request unscorable (held). response_object_count / record_sequential / owner_is_other
+  may be -1: they are scored with their indicator.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import math
+from collections import Counter
+
+from .security_features import _bounded_number
+
+REQUEST_FEATURE_SCHEMA = 'ap-eye.ml-request-features/2'
+LEGACY_REQUEST_FEATURE_SCHEMA = 'ap-eye.ml-request-features/1'  # 4-feature contract: rejected (fail closed)
+# Owner-OUT ablations are experiments, never the production slot; they carry their own schema id.
+ABLATION_FEATURE_SCHEMA = 'ap-eye.ml-request-features/2-ablation'
+REQUEST_UNIT = 'request'
+MISSING = -1
+
+REQUEST_FEATURES = ('response_bytes', 'response_object_count', 'status_class', 'duration_ms', 'request_bytes',
+                    'query_param_count', 'record_sequential', 'owner_is_other')
+MISSING_SUFFIX = '_was_missing'
+ESTIMATOR_FEATURES = REQUEST_FEATURES + tuple(name + MISSING_SUFFIX for name in REQUEST_FEATURES)
+MANDATORY_FEATURES = ('response_bytes', 'status_class', 'duration_ms', 'request_bytes', 'query_param_count')
+PROJECTION_FIELDS = ('request_key', 'timestamp', 'api_id', 'actor', 'features')
+# Inclusive bounds per feature for a MEASURED value (-1 = missing is separate); never clamp, never zero-fill.
+FEATURE_BOUNDS = {'response_bytes': (0, 1_000_000_000), 'response_object_count': (0, 1_000_000),
+                  'status_class': (1, 5), 'duration_ms': (0, 86_400_000), 'request_bytes': (0, 1_000_000_000),
+                  'query_param_count': (0, 100_000), 'record_sequential': (0, 1), 'owner_is_other': (0, 1)}
+_BINARY = ('record_sequential', 'owner_is_other')
+_INTEGER = ('response_object_count', 'status_class', 'query_param_count', 'record_sequential', 'owner_is_other')
+
+
+def query_param_count(query: object) -> int | None:
+    """Non-empty ``&``-separated components of a raw query string (names are never kept); ``None`` if unknown."""
+    if not isinstance(query, str):
+        return None
+    return sum(1 for part in query.split('&') if part)
+
+
+def _count(value: object, maximum: int) -> int | None:
+    """A measured non-negative integer count, or ``None`` (bools, floats, negatives, over-range are not counts)."""
+    return value if type(value) is int and 0 <= value <= maximum else None
+
+
+def safe_features(event: dict, *, record_sequential: object = MISSING, owner_is_other: object = MISSING) -> dict:
+    """The eight persisted features of one raw collector event; absent/invalid measurements stay ``-1``.
+
+    ``record_sequential`` / ``owner_is_other`` come from the shared stateful derivation (they need request history
+    and login evidence that one event does not carry); anything but 0/1 stays -1.
+    """
+    evidence = event.get('evidence') if isinstance(event.get('evidence'), dict) else None
+    request, response = event.get('request'), event.get('response')
+    request = request if isinstance(request, dict) else {}
+    response = response if isinstance(response, dict) else {}
+    params = query_param_count(event.get('query'))
+    if evidence is not None:  # explicit versioned gateway extension: the only source of body-derived counts
+        evidence_response = evidence.get('response') if isinstance(evidence.get('response'), dict) else {}
+        evidence_request = evidence.get('request') if isinstance(evidence.get('request'), dict) else {}
+        response_object = _count(evidence_response.get('objects'), 1_000_000)
+        if params is None:
+            params = _count(evidence_request.get('query_params'), 100_000)
+    else:
+        content = response.get('content') if response.get('logged') == 'full' else None
+        response_object = len(content) if isinstance(content, list) else 1 if isinstance(content, dict) else None
+    if params is None and event.get('query_present') is False:
+        params = 0  # gateway observed "no query string"; an unmeasured count is NOT zero
+    status = event.get('status')
+    values = {
+        'response_bytes': _bounded_number(response.get('bytes'), 1_000_000_000),
+        'response_object_count': response_object,
+        'status_class': status // 100 if type(status) is int and 100 <= status <= 599 else None,
+        'duration_ms': _bounded_number(event.get('duration_ms'), 86_400_000),
+        'request_bytes': _bounded_number(request.get('bytes'), 1_000_000_000),
+        'query_param_count': params,
+        'record_sequential': record_sequential if type(record_sequential) is int and record_sequential in (0, 1) else None,
+        'owner_is_other': owner_is_other if type(owner_is_other) is int and owner_is_other in (0, 1) else None,
+    }
+    return {name: MISSING if values[name] is None else values[name] for name in REQUEST_FEATURES}
+
+
+def _hash(value: str) -> str:
+    return hashlib.sha256(value.encode('utf-8')).hexdigest()[:32]
+
+
+def project_requests(items: list[dict]) -> list[dict]:
+    """``items``: dicts with ``event`` (raw collector event), ``api_id``, pseudonymous ``actor`` and the derived
+    ``record_sequential`` / ``owner_is_other`` flags (default -1: unknown).
+
+    Returns one projection per request, in input order. Keys never collapse: a request id seen twice
+    or an id-less duplicate gets a distinct ``#n`` suffix, so duplicates stay separate samples.
+    """
+    drafts = []
+    for item in items:
+        event = item['event']
+        request_id = event.get('request_id')
+        drafts.append({'rid': _hash('rid:' + request_id) if isinstance(request_id, str) and request_id else None,
+                       'timestamp': event['time'], 'api_id': item['api_id'], 'actor': item['actor'],
+                       'features': safe_features(event, record_sequential=item.get('record_sequential', MISSING),
+                                                 owner_is_other=item.get('owner_is_other', MISSING))})
+    seen = Counter()
+    out = []
+    for draft in drafts:
+        base = draft['rid']
+        if base is None:
+            body = {key: draft[key] for key in ('timestamp', 'api_id', 'actor', 'features')}
+            base = 'anon:' + _hash(json.dumps(body, sort_keys=True, separators=(',', ':')))
+        n = seen[base]
+        seen[base] += 1
+        out.append({'request_key': base if n == 0 else f'{base}#{n}', 'timestamp': draft['timestamp'],
+                    'api_id': draft['api_id'], 'actor': draft['actor'], 'features': draft['features']})
+    return out
+
+
+def unscorable_reason(features: object) -> str | None:
+    """Why a persisted feature dict cannot be scored, or ``None``. Reasons are fixed words (no values)."""
+    if not isinstance(features, dict) or set(features) != set(REQUEST_FEATURES):
+        return 'invalid_feature'  # wrong/missing schema keys, or an extra key that could smuggle an identifier
+    for name in REQUEST_FEATURES:
+        value = features[name]
+        if type(value) not in (int, float) or not math.isfinite(value):
+            return 'invalid_feature'  # null, bool, str, NaN, Inf
+        if value == MISSING:
+            continue
+        low, high = FEATURE_BOUNDS[name]
+        if not low <= value <= high or ((name in _BINARY or name in _INTEGER) and value != int(value)):
+            return 'invalid_feature'
+    if any(features[name] == MISSING for name in MANDATORY_FEATURES):
+        return 'missing_feature'
+    return None
+
+
+def persisted_row(features: object) -> list[float] | None:
+    """The 8 persisted values in ``REQUEST_FEATURES`` order (unknown = -1), or ``None`` if invalid/unscorable."""
+    if unscorable_reason(features) is not None:
+        return None
+    return [float(features[name]) for name in REQUEST_FEATURES]
+
+
+def expand_row(persisted: list[float]) -> list[float]:
+    """Persisted order -> estimator order: missing -> 0 for the 8 values, then the 8 ``_was_missing`` indicators."""
+    return [0.0 if value == MISSING else float(value) for value in persisted] + \
+           [1.0 if value == MISSING else 0.0 for value in persisted]
+
+
+def request_row(features: object) -> list[float] | None:
+    """The single feature->row function for training AND serving (16-dim ``ESTIMATOR_FEATURES``)."""
+    persisted = persisted_row(features)
+    return None if persisted is None else expand_row(persisted)
+
+
+def ablation_features(exclude) -> list[str]:
+    """Estimator column names left after dropping the excluded base features and their indicators."""
+    return [name for name in ESTIMATOR_FEATURES if name.removesuffix(MISSING_SUFFIX) not in exclude]
+
+
+def ablation_row(features: object, exclude) -> list[float] | None:
+    """Row for an owner-OUT/other ablation EXPERIMENT: the 16 columns minus ``exclude`` (and its indicators)."""
+    row = request_row(features)
+    if row is None:
+        return None
+    keep = [index for index, name in enumerate(ESTIMATOR_FEATURES) if name.removesuffix(MISSING_SUFFIX) not in exclude]
+    return [row[index] for index in keep]
+
+
+def request_to_vector(projection: dict) -> dict | None:
+    """Vector-contract input for one request, or ``None`` when it cannot be scored."""
+    row = request_row(projection.get('features'))
+    if row is None:
+        return None
+    return {'api_id': projection['api_id'], 'unit': REQUEST_UNIT, 'features': list(ESTIMATOR_FEATURES),
+            'baseline_windows': [], 'observed_window': row}

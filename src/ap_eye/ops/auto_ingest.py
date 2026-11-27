@@ -204,14 +204,22 @@ def ingest_once(dsn: str, path: Path, source_id: str, *, test_source: str | None
             # #246 review: a copy, kept only after the commit below. A rolled-back read is read again and
             # must not meet its own numbers (step 0) in memory.
             sequence = list(_SEQUENCES.get(key, []))
+            # ONE stateful derivation yields the rule rows AND the /2 request projections (same ownership
+            # identity, same causal sequence state): they can never disagree.
+            projected: list[dict] = []
             normalized, anonymous = normalize_events(conn, safe_events, ownership=ownership,
                                                      identity=owner_logins, rule_paths=[event['path'] for event in events],
-                                                     sequence=sequence)
+                                                     sequence=sequence, projected=projected)
             for event in normalized:
                 if event['record_id'] is not None:
                     event['record_id'] = hashlib.sha256(
                         (file_source_id + '\0' + event['api_id'] + '\0' + event['record_id']).encode()).hexdigest()
+            # Per-request ML projection: request identity is source-scoped like record_id; a legacy cursor
+            # without it yields a count mismatch later, which makes those windows ML-unavailable (not clear).
+            for item in projected:
+                item['request_key'] = hashlib.sha256((file_source_id + '\0' + item['request_key']).encode()).hexdigest()[:32]
             combined = previous_events + normalized
+            ml_retained = (previous.get('ml_requests', []) + projected)[-MAX_EVENTS:]
             record_traffic(conn, safe_events)
             latest_chart = chart_events(conn, safe_events)
             charts = previous_chart + latest_chart
@@ -228,7 +236,7 @@ def ingest_once(dsn: str, path: Path, source_id: str, *, test_source: str | None
             payload = {**counts, 'anonymous': anonymous, 'analyzable': len(normalized),
                        'security': security,
                        'events_retained': len(retained),
-                       'events': retained, 'chart_events': retained_chart,
+                       'events': retained, 'ml_requests': ml_retained, 'chart_events': retained_chart,
                        'source_name': source_id, 'source_id': file_source_id,
                        'confirmed_real': not bool(test_source),
                        'environment': environment, 'inventory_signature': inventory_signature(conn),
@@ -249,7 +257,7 @@ def ingest_once(dsn: str, path: Path, source_id: str, *, test_source: str | None
                      'generation': previous.get('generation'),
                      'file_id': identity, 'offset': offset + complete,
                      'tail_digest': tail_digest,
-                     'events': retained, 'chart_events': retained_chart, 'security': security,
+                     'events': retained, 'ml_requests': ml_retained, 'chart_events': retained_chart, 'security': security,
                      'owner_logins': owner_logins,  # #233 token fingerprint -> user fingerprint, pseudonyms only
                      'min_valid_start': cutoff,
                      'last_seen': payload['last_seen'], 'state': 'running',

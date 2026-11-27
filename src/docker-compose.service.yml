@@ -20,7 +20,18 @@ services:
     environment:
       AP_EYE_UPSTREAM: vulnshop:3000
       AP_EYE_LOG_KEY: ${AP_EYE_SERVICE_LOG_KEY:?Run scripts/service.py up}
+      # The gateway reads the ownership config as a JSON STRING (not a file path, unlike ops below).
+      # scripts/service.py validates examples/ownership-vulnshop.json and passes it through the environment.
+      AP_EYE_OWNERSHIP: ${AP_EYE_SERVICE_GATEWAY_OWNERSHIP:?Run scripts/service.py up}
+    # Host side only (container stays 8080). Replaces the demo file's fixed 58083 so Windows excluded ranges can be avoided.
+    ports: !override
+      - "127.0.0.1:${AP_EYE_SERVICE_GATEWAY_PORT:-58083}:8080"
     volumes:
+      # Request-evidence gateway (/2 owner-aware per-request ML). Replaces the base log.js template; the shared
+      # src/docker-compose.yml and nginx.conf stay untouched. The reputation mounts below keep working with it.
+      - ./ap_eye/gateway/nginx.evidence.conf:/etc/nginx/templates/nginx.conf.template:ro
+      - ./ap_eye/gateway/evidence.js:/etc/nginx/njs/evidence.js:ro
+      - ./ap_eye/gateway/origin.js:/etc/nginx/njs/origin.js:ro
       - ./ap_eye/gateway/reputation.js:/etc/nginx/njs/reputation.js:ro
       - ./ap_eye/gateway/reputation.conf:/etc/nginx/ap-eye-http.d/reputation.conf:ro
       - ./ap_eye/gateway/reputation-location.conf:/etc/nginx/ap-eye-location.d/reputation.conf:ro
@@ -79,7 +90,7 @@ services:
         condition: service_healthy
         restart: true
     ports:
-      - "127.0.0.1:58084:8080"
+      - "127.0.0.1:${AP_EYE_SERVICE_WEB_PORT:-58084}:8080"
     volumes:
       - ${AP_EYE_VULNSHOP_DIR:?Run scripts/service.py up}/frontend:/usr/share/nginx/html:ro
       - ${AP_EYE_SERVICE_STATE:?Run scripts/service.py up}/vulnshop-app.js:/usr/share/nginx/html/js/app.js:ro
@@ -96,6 +107,8 @@ services:
     environment:
       AP_EYE_OPS_TEST_SOURCE: VulnShop integrated service
       AP_EYE_AUTO_INGEST: "1"
+      # Isolated service only: score each request of a rule-cleared window (/2). Everywhere else the default stays window.
+      AP_EYE_ML_MODE: request
       AP_EYE_GATEWAY_LOG: /var/log/ap_eye/access.log
       # Test-scope model selection keys on source_name; ingestion and UI must use the same value.
       AP_EYE_TRAFFIC_SOURCE: VulnShop integrated service

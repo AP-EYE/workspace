@@ -7,6 +7,7 @@ from datetime import datetime, timedelta
 
 from mcp.server.fastmcp import FastMCP
 
+from ap_eye.collector.gateway import OPAQUE_REQUEST_ID
 from ap_eye.collector.session import es_search, group_session
 from ap_eye.collector.session_summary import summarize_session
 
@@ -14,7 +15,7 @@ mcp = FastMCP('ap-eye-es-session')
 
 
 def fetch_session(request_id: str) -> dict:
-    if not re.fullmatch(r'[a-f0-9]{32}', request_id):
+    if not OPAQUE_REQUEST_ID.fullmatch(request_id):
         raise ValueError('invalid anchor')
     calls = 0
     anchor_time = None

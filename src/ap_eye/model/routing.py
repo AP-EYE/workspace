@@ -6,9 +6,9 @@ from a client. The rule is judged first. A valid rule hit goes straight to the 2
 is a suspect, a valid ML clear is "no signal". A rule that is missing, errored, insufficient, disabled or
 malformed holds the window without running ML; so does ML that is unusable after a rule clear. Never clear.
 
-``window_verified`` is recorded metadata only: an ingestion-completeness watermark is not required for
-two valid clears, and it is never invented. "No signal" means screening found nothing; it is not proof
-of authorization safety or of the absence of BOLA. An ML anomaly is only a screening signal.
+``window_verified`` is provenance metadata, not a condition for routing. A valid rule clear followed by a
+valid ML clear is ``no_signal`` regardless of that metadata; it means screening found nothing in the
+observed input, not proof of authorization safety or absence of BOLA. An ML anomaly is only a screening signal.
 """
 from __future__ import annotations
 
@@ -79,8 +79,7 @@ def route_first_stage(rule, ml, *, window_verified: bool = False) -> dict:
     * rule missing, errored, insufficient, disabled or malformed -> ``insufficient``/``rule_unusable``; an ML
       result is never used to rescue it (``ml_state`` is ``not_run``).
 
-    ``window_verified`` only reports whether completeness was literally verified (True); it never changes
-    the state.
+    ``window_verified`` records provenance only; it does not turn a valid clear into a hold.
     """
     verified = window_verified is True
     rule_state = rule_branch_state(rule)

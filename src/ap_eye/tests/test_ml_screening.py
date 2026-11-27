@@ -116,7 +116,7 @@ class MlScreeningTest(unittest.TestCase):
         raw = load_bundle(self.dir / "hbos.joblib").to_dict()  # skops bytes under a .joblib name
         self.assertEqual(set(raw), {"schema_version", "model", "detector_name", "features", "api_id", "trained_windows",
                                     "pyod_version", "sklearn_version", "numpy_version", "joblib_version", "params",
-                                    "threshold", "threshold_source", "threshold_validated"})
+                                    "threshold", "threshold_source", "threshold_validated", "unit", "feature_schema"})
         self.assertEqual(raw["threshold_source"], "pyod.threshold_")
         self.assertIs(raw["threshold_validated"], False)
         self.assertEqual(raw["params"], PARAMS["hbos"])
