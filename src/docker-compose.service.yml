@@ -14,9 +14,17 @@ services:
       vulnshop:
         condition: service_healthy
         restart: true
+      reputation:
+        condition: service_healthy
+        restart: true
     environment:
       AP_EYE_UPSTREAM: vulnshop:3000
       AP_EYE_LOG_KEY: ${AP_EYE_SERVICE_LOG_KEY:?Run scripts/service.py up}
+    volumes:
+      - ./ap_eye/gateway/reputation.js:/etc/nginx/njs/reputation.js:ro
+      - ./ap_eye/gateway/reputation.conf:/etc/nginx/ap-eye-http.d/reputation.conf:ro
+      - ./ap_eye/gateway/reputation-location.conf:/etc/nginx/ap-eye-location.d/reputation.conf:ro
+      - ./ap_eye/gateway/reputation-server.conf:/etc/nginx/ap-eye-server.d/reputation.conf:ro
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/api/products"]
       interval: 10s
@@ -63,6 +71,25 @@ services:
       timeout: 5s
       retries: 24
 
+  vulnshop-web:
+    image: nginx:1.31.5-alpine
+    restart: unless-stopped
+    depends_on:
+      gateway:
+        condition: service_healthy
+        restart: true
+    ports:
+      - "127.0.0.1:58084:8080"
+    volumes:
+      - ${AP_EYE_VULNSHOP_DIR:?Run scripts/service.py up}/frontend:/usr/share/nginx/html:ro
+      - ${AP_EYE_SERVICE_STATE:?Run scripts/service.py up}/vulnshop-app.js:/usr/share/nginx/html/js/app.js:ro
+      - ./ap_eye/gateway/vulnshop-web.conf:/etc/nginx/conf.d/default.conf:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
   ops:
     restart: unless-stopped
     command: ["sh", "-c", "python -m ap_eye.ops.service bootstrap && exec python -m ap_eye.ops"]
@@ -70,17 +97,38 @@ services:
       AP_EYE_OPS_TEST_SOURCE: VulnShop integrated service
       AP_EYE_AUTO_INGEST: "1"
       AP_EYE_GATEWAY_LOG: /var/log/ap_eye/access.log
-      AP_EYE_TRAFFIC_SOURCE: vulnshop-integrated-v1
+      # Test-scope model selection keys on source_name; ingestion and UI must use the same value.
+      AP_EYE_TRAFFIC_SOURCE: VulnShop integrated service
       AP_EYE_OWNERSHIP: /config/ownership-vulnshop.json
+      # Demo: AP_EYE_FIRST_STAGE=semif turns on the response-owner (read BOLA) rule (#233).
+      AP_EYE_FIRST_STAGE: ${AP_EYE_FIRST_STAGE:-rules}
       AP_EYE_SESSION_ENRICHMENT: "1"
+      AP_EYE_ES_MCP: "1"
       AP_EYE_STAGE2_CONFIG: /config/stage2.json
       AP_EYE_SERVICE_ADMIN_PASSWORD: ${AP_EYE_SERVICE_ADMIN_PASSWORD:?Run scripts/service.py up}
     volumes:
       - demo_gateway_logs:/var/log/ap_eye:ro
+      - ${AP_EYE_SERVICE_STATE:?Run scripts/service.py up}/reputation:/reputation-cache:ro
       - ./examples/ownership-vulnshop.json:/config/ownership-vulnshop.json:ro
       - ./examples/vulnshop.openapi.json:/config/openapi.json:ro
       - ./examples/service-rules.json:/config/rules.json:ro
       - ./examples/service-stage2.json:/config/stage2.json:ro
+
+  reputation:
+    build:
+      context: .
+      dockerfile: Dockerfile.ops
+    restart: unless-stopped
+    # Match the launcher's host UID on Linux, so the persistent bind cache stays writable.
+    user: ${AP_EYE_SERVICE_UID:-65534}:${AP_EYE_SERVICE_UID:-65534}
+    command: ["python", "-m", "ap_eye.collector.ip_reputation"]
+    volumes:
+      - ${AP_EYE_SERVICE_STATE:?Run scripts/service.py up}/reputation:/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8081/health',timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 24
 
   ollama:
     image: ollama/ollama@sha256:1cabd20e1762a7a8444bf4a7110b346d923cd77ab6c97c984434140638c913ec

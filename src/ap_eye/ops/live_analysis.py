@@ -319,6 +319,9 @@ def evaluate_import(conn, batch_id: str, batch: dict, username: str, default_rul
                        'rules_digest': _digest(rules), 'rule_info': rule_info(rules),
                        'rules_revision': active_revision, 'first_stage_selector': selector,
                        'input_digest': input_digest, 'result': result, 'state': 'open', 'revised': False}
+            from ap_eye.collector.ip_reputation import summarize
+            payload['ip_reputation'] = summarize(event.get('ip_reputation') for event in full
+                if _utc(start) <= _utc(event['timestamp']) < _utc(start) + timedelta(seconds=seconds))
             # Sequential: ML runs only after a valid rule clear; a rule hit is routed with ML recorded as not_run.
             payload['ml_result'], payload['routing'] = sequential_first_stage(
                 rule_result, lambda: build_ml_result(observed, conn=conn, environment=batch['environment'],

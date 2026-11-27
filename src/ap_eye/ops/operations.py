@@ -282,6 +282,7 @@ def normalize_events(conn, events: list[dict], *, ownership=None, identity: dict
                "actor": actor, "record_id": object_id, "status": event["status"],
                "ip": fingerprint(event["client_ip"]) if event.get("client_ip") else "",
                "ip_kind": event.get("client_ip_kind") or "unknown",
+               "ip_reputation": event.get("ip_reputation", {}),
                "ua": fingerprint(event["user_agent"]) if event.get("user_agent") else "",
                "ua_kind": event.get("user_agent_kind") or "unknown"}
         # Only gateway-generated opaque IDs are persisted for the ES session handoff.

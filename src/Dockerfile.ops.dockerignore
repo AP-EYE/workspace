@@ -7,6 +7,7 @@ ap_eye/**/__pycache__/
 ap_eye/tests/*
 !ap_eye/tests/run_demo_smoke.py
 !ap_eye/tests/run_service_smoke.py
+!ap_eye/tests/run_service_reputation.py
 ap_eye/**/.runtime/
 !scopeweaver_lab/
 !scopeweaver_lab/*.py

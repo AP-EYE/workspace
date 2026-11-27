@@ -42,6 +42,7 @@ jobs:
           ap_eye.tests.test_collector_session
           ap_eye.tests.test_session_summary
           ap_eye.tests.test_session_context
+          ap_eye.tests.test_service_enrichment
           ap_eye.tests.test_screening_features
           ap_eye.tests.test_ownership
           ap_eye.tests.test_live_semif
@@ -53,6 +54,7 @@ jobs:
           node ap_eye/tests/rule_editor_ui.mjs
           node ap_eye/tests/security_ui.mjs
           node ap_eye/tests/stage2_ui.mjs
+          node ap_eye/tests/routing_ui.mjs
 
   postgres-tests:
     name: PostgreSQL integration tests
