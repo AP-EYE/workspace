@@ -35,7 +35,7 @@ assert.doesNotMatch(section(hit), /ml-signal|data-ml-result/);
 // a rule hit goes straight to the 2nd stage: ML is explicitly not run, and the note says so
 const ruleHit = html(route('suspect', 'rule_hit', 'hit', 'not_run'), {ml_result: notRun()});
 assert.match(section(ruleHit), /data-routing-state="suspect"/);
-assert.match(section(ruleHit), /규칙 신호가 있어[\s\S]*ML은 실행하지 않았습니다/);
+assert.match(section(ruleHit), /규칙에서[\s\S]*ML 점수는 계산하지 않았어요/);
 assert.match(ruleHit, /data-ml-state="not_run"/);                          // not a clear: its own state
 assert.match(ruleHit, /ML 미실행/);
 assert.doesNotMatch(ruleHit, /ML 이상 신호 없음|합성 모델/);
