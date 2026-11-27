@@ -40,7 +40,8 @@ SECRET_QUERY, SECRET_BODY, SECRET_TOKEN = 'secretq-91', 'secretbody-55', 'tok-li
 
 DRIVER = """
 import gateway from './%(module)s';
-const cases = JSON.parse(process.env.CASES);
+import {readFileSync} from 'node:fs';
+const cases = JSON.parse(process.env.CASES_FILE ? readFileSync(process.env.CASES_FILE, 'utf8') : process.env.CASES);
 const out = cases.map(function (c) {
     const raw = c.headers.map(function (h) { return [h[0], h[1]]; });
     const hin = {};
@@ -68,7 +69,9 @@ def run_module(path, cases, *, ownership=None, key=LOG_KEY):
             text = source.read_text(encoding='utf-8').replace("from 'origin.js'", "from './origin.js'")
             (tmp / name).write_text(prefix + text, encoding='utf-8')
         (tmp / 'driver.mjs').write_text(DRIVER % {'module': path.name}, encoding='utf-8')
-        env = {**os.environ, 'CASES': json.dumps(cases)}
+        (tmp / 'cases.json').write_text(json.dumps(cases), encoding='utf-8')  # file, not env: big payloads overflow ARG_MAX on Linux
+        env = {**os.environ, 'CASES_FILE': str(tmp / 'cases.json')}
+        env.pop('CASES', None)
         env.pop('AP_EYE_LOG_KEY', None)
         env.pop('AP_EYE_OWNERSHIP', None)
         if key is not None:
