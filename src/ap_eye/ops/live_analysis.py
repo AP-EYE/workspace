@@ -319,12 +319,20 @@ def evaluate_import(conn, batch_id: str, batch: dict, username: str, default_rul
                        'rules_digest': _digest(rules), 'rule_info': rule_info(rules),
                        'rules_revision': active_revision, 'first_stage_selector': selector,
                        'input_digest': input_digest, 'result': result, 'state': 'open', 'revised': False}
+            from ap_eye.collector.ip_reputation import summarize
+            payload['ip_reputation'] = summarize(event.get('ip_reputation') for event in full
+                if _utc(start) <= _utc(event['timestamp']) < _utc(start) + timedelta(seconds=seconds))
             # Sequential: ML runs only after a valid rule clear; a rule hit is routed with ML recorded as not_run.
             payload['ml_result'], payload['routing'] = sequential_first_stage(
                 rule_result, lambda: build_ml_result(observed, conn=conn, environment=batch['environment'],
                                                      source_name=batch['source_name']), window_verified=False)
             payload['rule_result'] = rule_result
             payload['window_verified'] = False
+            anchors = [event for event in full if event.get('request_id')
+                       and _utc(start) <= _utc(event['timestamp']) < _utc(start) + timedelta(seconds=seconds)]
+            if anchors:
+                preferred = [event for event in anchors if event.get('owner_is_other') == 1]
+                payload['anchor_request_id'] = max(preferred or anchors, key=lambda event: event['timestamp'])['request_id']
             with conn.transaction():
                 created = conn.execute("INSERT INTO ops_records(id,kind,username,payload) VALUES (%s,'analysis',%s,%s) "
                                        "ON CONFLICT (id) DO UPDATE SET payload = "
@@ -339,6 +347,7 @@ def evaluate_import(conn, batch_id: str, batch: dict, username: str, default_rul
                                        "OR ops_records.payload->'rule_result' IS DISTINCT FROM EXCLUDED.payload->'rule_result' "
                                        "OR ops_records.payload->'routing' IS DISTINCT FROM EXCLUDED.payload->'routing' "
                                        "OR ops_records.payload->'window_verified' IS DISTINCT FROM EXCLUDED.payload->'window_verified' "
+                                       "OR ops_records.payload->>'anchor_request_id' IS DISTINCT FROM EXCLUDED.payload->>'anchor_request_id' "
                                        "RETURNING id",
                                        (key, username, Jsonb(payload))).fetchone()
                 if created is not None:

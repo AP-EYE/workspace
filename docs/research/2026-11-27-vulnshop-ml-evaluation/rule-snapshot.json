@@ -1,0 +1,20 @@
+{
+  "rules": {
+    "demo_multi_object_read": {
+      "all": [
+        {
+          "op": "gte",
+          "value": 2,
+          "metric": "distinct_ids"
+        }
+      ],
+      "alert": true,
+      "enabled": true,
+      "description": "연결 확인용: 15초 동안 서로 다른 객체를 2개 이상 조회해요. 실측한 탐지 기준이나 BOLA 확정 판정은 아니에요."
+    }
+  },
+  "version": 1,
+  "window_seconds": 15,
+  "derived_metrics": {},
+  "event_variables": {}
+}

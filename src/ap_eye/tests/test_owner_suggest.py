@@ -170,6 +170,33 @@ class DraftTests(unittest.TestCase):
                          [("GET /b", "close_to_next"), ("GET /c", "low_confidence"), ("GET /d", "insufficient_traffic")])
 
 
+class CookieLoginTests(unittest.TestCase):
+    """#233: Memos logs in with a session cookie; the login match (S3) now works there too."""
+
+    def test_memos_cookie_login_gives_the_login_match(self):
+        records, memo = [], 100
+        for user in USERS:
+            session = f"hmac:session-{user}"
+            records.append({**line(user, "POST", "/api/auth/signin", body={"data": {"id": user}}),
+                            "response": {"headers": {"content-type": "application/json",
+                                                     "set-cookie": {"memos_session": session}},
+                                         "body": {"bytes": 40, "logged": "full", "content": {"data": {"id": user}}}}})
+        for t in range(4):
+            for user in USERS:
+                data = []
+                for _ in range(2):
+                    memo += 1
+                    data.append({"id": memo, "creatorId": user, "visibility": "PRIVATE", "workspaceId": 1})
+                read = line(10 + 10 * t + user, "GET", "/api/memo", body={"data": data})
+                read["request"]["headers"] = {"cookie": {"memos_session": f"hmac:session-{user}"}}
+                records.append(read)
+        config = {"logins": {"POST /api/auth/signin": {"cookie": "memos_session", "user": "/data/id"}}}
+        top = run(records, config)["GET /api/memo"]["candidates"][0]
+        self.assertEqual(top["rule"], {"owner": "/creatorId", "items": "/data"})
+        self.assertEqual(top["signals"]["login_match"], 1.0)
+        self.assertNotIn("no_login_link", top["notes"])
+
+
 class TrafficAndInputTests(unittest.TestCase):
     def test_reads_of_others_objects_are_low_confidence(self):
         """Like platform_demo/local_target.py: everyone reads bob's records, so no pattern fits an owner."""

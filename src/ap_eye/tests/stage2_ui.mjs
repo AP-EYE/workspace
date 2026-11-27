@@ -33,4 +33,18 @@ job.reason = 'invalid_first_stage_result';
 assert.match(render(), /1차 분석 결과의 상태를 해석할 수 없습니다/);
 job.state = 'interrupted'; job.result = null;
 assert.match(render(), /재시도 필요/);
+job.session = {events:[{path:'<img src=x onerror=bad>'}]};
+assert.match(render(), /판단에 사용한 세션 흐름/);
+assert.doesNotMatch(render(), /<img/);
+assert.match(render(), /&lt;img/);
+job.state = 'pending'; job.reason = 'session_waiting';
+assert.match(render(), /ES에 로그가 들어오기/);
 console.log('stage2 UI: confidence, execution states, roles and escaping passed');
+// MCP status moved to the drawer's technical record, so check its renderer directly.
+const mcp = ctx.opsMcpContext({status:'mcp_empty', context_model_calls:1, tool:'<img src=x onerror=bad>'});
+assert.match(mcp, /ES에서 기준 요청을 찾지 못함/);
+assert.doesNotMatch(mcp, /<img/);
+const reputation = ctx.opsReputation({counts:{not_applicable:2, unavailable:1}, results:[{status:'<script>bad</script>'}]});
+assert.match(reputation, /사설, 예약 IP라 조회 대상 아님/);
+assert.match(reputation, /조회 실패 또는 수집 전/);
+assert.doesNotMatch(reputation, /<script>/);

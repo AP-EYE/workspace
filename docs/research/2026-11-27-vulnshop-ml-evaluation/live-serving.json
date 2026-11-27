@@ -1,0 +1,41 @@
+{
+  "model_id": "652eeba9a56d84b770e827e481097efe",
+  "analysis_id": "140a0b3de51b2a99b55a63211ac8c3c7e54d46b6f92220bbbf539355829df767",
+  "request_ids": [
+    "95a68a309ef21746cac5af248af608ae",
+    "2707ad436d265f86242fa536faaa723a",
+    "04cf5e2a9bb27052a43d35fdf672628d"
+  ],
+  "ml_result": {
+    "error": null,
+    "score": -0.07825152609243424,
+    "api_id": "GET /api/users/{id}",
+    "detail": {
+      "caveat": "미검증 임계값·탐지품질 평가 아님, BOLA 판정 아님",
+      "model_id": "652eeba9a56d84b770e827e481097efe",
+      "model_name": "VulnShop own-profile IForest 20261127T021843Z-79be8a",
+      "model_source": "uploaded",
+      "pyod_version": "3.6.8",
+      "bundle_sha256": "ba3cd76271e1e43051200e4d823472a5ef8fa12a09d3980aa082af896b5c2740",
+      "detector_name": "iforest",
+      "trained_windows": 48,
+      "threshold_source": "pyod.threshold_",
+      "threshold_validated": true
+    },
+    "status": "ok",
+    "version": "0.1.0",
+    "analyzer": "pyod-screening",
+    "anomalous": false,
+    "threshold": 0.11964192572920995
+  },
+  "route": {
+    "state": "no_signal",
+    "reason": "both_clear",
+    "version": "ap-eye.first-stage-routing/2",
+    "ml_state": "clear",
+    "rule_state": "clear",
+    "window_verified": false
+  },
+  "active_model_id": "652eeba9a56d84b770e827e481097efe",
+  "verified_at": "2026-11-27T02:26:17.655675+00:00"
+}

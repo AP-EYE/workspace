@@ -9,9 +9,9 @@ from ap_eye.model.stage2_generation import conclusion_reason, generation_schema,
 from ap_eye.tests.test_stage2_contract import EVIDENCE_CATALOG, analysis
 
 try:
-    from jsonschema import Draft202012Validator
+    from jsonschema import Draft7Validator
 except ImportError:
-    Draft202012Validator = None
+    Draft7Validator = None
 
 
 class GenerationTests(unittest.TestCase):
@@ -53,12 +53,15 @@ class GenerationTests(unittest.TestCase):
         self.assertEqual(payload['output_schema'], generation_schema(catalog(prepared)))
         self.assertNotIn('expected', payload)
 
-    @unittest.skipUnless(Draft202012Validator, 'optional schema cross-check package required')
+    @unittest.skipUnless(Draft7Validator, 'optional schema cross-check package required')
     def test_schema_binds_category_and_cardinality_but_allows_uncertainty(self):
         schema = generation_schema(EVIDENCE_CATALOG)
-        Draft202012Validator.check_schema(schema)
-        validator = Draft202012Validator(schema)
+        Draft7Validator.check_schema(schema)
+        validator = Draft7Validator(schema)
         value = analysis('BOLA')
+        by_ref = {item['ref']: item for item in value['evidence']}
+        value['evidence'] = [by_ref.get(ref, {'ref': ref, 'reason': '근거의 범위와 한계를 설명한다.'})
+                             for ref in EVIDENCE_CATALOG]
         value['reason'] = conclusion_reason(value)
         validator.validate(value)
         for field in value['basis']:
@@ -70,18 +73,31 @@ class GenerationTests(unittest.TestCase):
                 bad['basis'][field] = {'state': state, 'refs': refs}
                 self.assertFalse(validator.is_valid(bad), (field, state, refs))
         unknown = analysis('보류')
+        unknown['evidence'] = deepcopy(value['evidence'])
         unknown['reason'] = conclusion_reason(unknown)
         validator.validate(unknown)
+        unknown['basis']['identity']['refs'] = ['ev:identity:1']
+        validator.validate(unknown)
+        unknown['basis']['identity']['refs'] = []
+        unknown['confidence'] = 90
+        self.assertFalse(validator.is_valid(unknown))
+        unknown['confidence'] = -1
         # Source presence alone must not force confirmed/allowed/denied.
         unknown['basis']['authorization']['refs'] = ['ev:authorization:1']
         validator.validate(unknown)
+        incomplete = deepcopy(unknown)
+        incomplete['evidence'].pop()
+        self.assertFalse(validator.is_valid(incomplete))
+        duplicate = deepcopy(unknown)
+        duplicate['evidence'][1] = deepcopy(duplicate['evidence'][0])
+        self.assertFalse(validator.is_valid(duplicate))
 
-    @unittest.skipUnless(Draft202012Validator, 'optional schema cross-check package required')
+    @unittest.skipUnless(Draft7Validator, 'optional schema cross-check package required')
     def test_no_sources_cannot_generate_confirmed_basis_or_references(self):
         value = analysis('보류')
         value['reason'] = conclusion_reason(value)
         value['evidence'] = []
-        validator = Draft202012Validator(generation_schema({}))
+        validator = Draft7Validator(generation_schema({}))
         validator.validate(value)
         value['basis']['authorization'] = {'state': 'denied', 'refs': []}
         self.assertFalse(validator.is_valid(value))

@@ -1,0 +1,14 @@
+{
+  "split_sizes": {
+    "train": 48,
+    "validation": 24,
+    "test": 28
+  },
+  "disjoint_actor_aliases_and_fingerprints": true,
+  "disjoint_profile_objects": true,
+  "disjoint_wall_clock_buckets": true,
+  "unique_request_ids": 348,
+  "request_response_owner_policy_checks": 348,
+  "normal_only_train_and_validation": true,
+  "es_exact_one_to_one": 348
+}
