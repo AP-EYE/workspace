@@ -75,7 +75,7 @@ class RoutedInputTests(unittest.TestCase):
         self.assertNotIn('first-stage-ml', texts(prepared(RULE_CLEAR, None)))
         self.assertEqual(prepared(RULE_CLEAR, None)['first_stage_state'], 'insufficient')
 
-    def test_both_valid_clears_are_normal_with_or_without_a_verified_window(self):
+    def test_both_valid_clears_are_normal_regardless_of_window_metadata(self):
         self.assertEqual(prepared(RULE_CLEAR, ML_CLEAR)['first_stage_state'], 'normal')
         self.assertEqual(prepared(RULE_CLEAR, ML_CLEAR, verified=False)['first_stage_state'], 'normal')
 

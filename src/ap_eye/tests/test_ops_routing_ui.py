@@ -11,6 +11,12 @@ class RoutingUiTests(unittest.TestCase):
                                 timeout=30, check=False)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
+    def test_request_level_rows_coverage_and_privacy(self):
+        script = Path(__file__).with_name('request_ml_ui.mjs')
+        result = subprocess.run(['node', str(script)], capture_output=True, text=True, encoding='utf-8',
+                                timeout=30, check=False)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -218,12 +218,57 @@ const opsMlNotRunNotes = {
 function opsMlNotRunNote(ml) {
   return Object.hasOwn(opsMlNotRunNotes, ml?.reason) ? opsMlNotRunNotes[ml.reason] : 'ML은 실행하지 않았습니다.';
 }
+// 요청 단위 ML: 구간의 모든 요청 수(coverage)와 제한된 요청별 행. 행에는 request_key·상태·점수만 보이고 경로·쿼리·본문·원본 요청 ID는 없다.
+const opsMlRowLimit = 50;
+const opsMlCount = (value) => (Number.isInteger(value) && value >= 0 ? value : null);
+const opsMlContractIds = ['ap-eye.ml-request-features/2'];
+const opsMlHeldReasons = {missing_feature: '필수 측정값 없음', invalid_feature: '값 형식 오류', api_mismatch: 'API 불일치'};
+// /2 계약·소유자 확인 범위·점수 불가 사유·표시 제한: 숫자와 고정 어휘만 렌더링한다(식별자·원본 값 없음).
+function opsMlContractNotes(ml) {
+  const notes = [];
+  const schema = ml?.detail?.feature_schema;
+  if (schema !== undefined) notes.push(opsMlContractIds.includes(schema)
+    ? `<span data-ml-schema>요청 단위 · ${safe(schema)} (특징 8개 + 결측 표시 8개 = 16차원)</span>`
+    : '<span data-ml-schema>특징 계약 확인 불가 (요청 단위 /2 아님)</span>');
+  const c = ml?.coverage;
+  if (c && typeof c === 'object') {
+    const known = opsMlCount(c.owner_known), other = opsMlCount(c.owner_other), unknown = opsMlCount(c.owner_unknown);
+    if (known !== null && other !== null && unknown !== null)
+      notes.push(`<span data-ml-owner-coverage>소유자 확인 ${known}건 · 타인 소유 ${other}건 · 소유자 미확인 ${unknown}건 (미확인은 타인 소유가 아니며 소유자 검증을 뜻하지도 않습니다)</span>`);
+  }
+  const reasons = Object.entries(ml?.held_reasons && typeof ml.held_reasons === 'object' ? ml.held_reasons : {})
+    .filter(([name, count]) => Object.hasOwn(opsMlHeldReasons, name) && opsMlCount(count) !== null && count > 0);
+  if (reasons.length) notes.push(`<span data-ml-held-reasons>점수 불가 사유: ${reasons.map(([name, count]) => `${opsMlHeldReasons[name]} ${count}건`).join(' · ')}</span>`);
+  if (ml?.requests_truncated === true) notes.push(`<span data-ml-truncated>요청별 행은 최대 ${opsMlRowLimit}건만 저장·표시합니다 (건수는 전체 요청 기준)</span>`);
+  return notes.length ? `<p class="ml-contract hint" data-ml-contract>${notes.join('<br>')}</p>` : '';
+}
+function opsMlCoverage(ml) {
+  if (ml?.unit !== 'request' || !['ok', 'insufficient_data', 'error'].includes(ml.status)) return '';
+  const total = opsMlCount(ml.request_count), scored = opsMlCount(ml.scored_count), hits = opsMlCount(ml.anomalous_count);
+  if (total === null || scored === null) return '<p class="ml-coverage hint" data-ml-coverage>요청별 점수 범위가 기록되지 않았습니다.</p>';
+  const unscorable = opsMlCount(ml.unscorable_count) ?? total - scored;
+  return `<p class="ml-coverage hint" data-ml-coverage>구간 요청 ${total}건 중 점수 산출 ${scored}건 · 이상 신호 ${hits ?? 0}건 · 점수 산출 불가 ${unscorable}건${unscorable > 0 ? ' (측정되지 않은 값이 있어 신호 없음으로 보지 않습니다)' : ''}</p>${opsMlContractNotes(ml)}`;
+}
+const opsMlRowStatus = {ok: '점수 산출', insufficient_data: '측정값 부족', unavailable: '모델 사용 불가', error: '오류'};
+function opsMlRequestRows(ml) {
+  if (ml?.unit !== 'request' || !Array.isArray(ml.requests) || !ml.requests.length) return '';
+  const shown = ml.requests.slice(0, opsMlRowLimit).filter((item) => item && typeof item === 'object' && typeof item.request_key === 'string');
+  const rows = shown.map((item) => {
+    const measured = item.status === 'ok';
+    const verdict = measured ? (item.anomalous === true ? '이상 신호' : item.anomalous === false ? '신호 없음' : '확인 필요')
+      : (opsMlRowStatus[item.status] || '확인 필요');
+    const key = measured ? (item.anomalous === true ? 'anomalous' : item.anomalous === false ? 'clear' : 'unknown') : 'unscorable';
+    return `<tr data-ml-request-state="${key}"><td><code>${safe(opsMlKeyLabel(item.request_key))}</code></td><td>${safe(verdict)}</td><td>${measured ? opsMlNumberHtml(item.score) : '값 없음'}</td></tr>`;
+  }).join('');
+  const hidden = Math.max(0, (opsMlCount(ml.request_count) ?? ml.requests.length) - shown.length);
+  return `<table class="ml-requests" data-ml-requests><caption>요청별 ML 점수 (최대 ${opsMlRowLimit}건 · 이상 신호·점수 불가 우선)</caption><thead><tr><th>요청 키</th><th>상태</th><th>점수</th></tr></thead><tbody>${rows}</tbody></table>${hidden ? `<p class="hint">나머지 ${hidden}건은 표시하지 않았습니다.</p>` : ''}`;
+}
 function opsMlSummary(ml, describedBy) {
   const state = opsMlState(ml);
   const name = ml?.detail?.detector_name || ml?.analyzer;
   const measured = state.key === 'anomalous' || state.key === 'clear';
   const metrics = measured ? `<dl class="ml-metrics"><div><dt>점수</dt><dd>${opsMlNumberHtml(ml.score)}</dd></div><div><dt>임계값</dt><dd>${opsMlNumberHtml(ml.threshold)}</dd></div></dl>` : '';
-  return `<section class="ml-signal" data-ml-result data-ml-state="${state.key}" aria-label="ML 참고 신호"${describedBy ? ' aria-describedby="ml-screening-notice"' : ''}><div class="ml-signal-header"><span class="ml-badge ${state.color}">${state.label}</span>${measured && name ? `<span class="ml-analyzer">${safe(name)}</span>` : ''}${metrics}<span class="ml-note">${state.key === 'not_run' ? opsMlNotRunNote(ml) : opsMlUploaded(ml) ? `업로드 모델, ${safe(opsMlModelLabel(ml))}, 미검증` : '합성 모델, 미검증'}</span></div></section>`;
+  return `<section class="ml-signal" data-ml-result data-ml-state="${state.key}" aria-label="ML 참고 신호"${describedBy ? ' aria-describedby="ml-screening-notice"' : ''}><div class="ml-signal-header"><span class="ml-badge ${state.color}">${state.label}</span>${measured && name ? `<span class="ml-analyzer">${safe(name)}</span>` : ''}${metrics}<span class="ml-note">${state.key === 'not_run' ? opsMlNotRunNote(ml) : opsMlUploaded(ml) ? `업로드 모델 · ${safe(opsMlModelLabel(ml))} · 미검증` : ml?.unit === 'request' ? '요청 단위 모델 · 미검증' : '합성 모델 · 미검증'}</span></div>${opsMlCoverage(ml)}</section>`;
 }
 // 규칙→ML 순차 경로: 규칙을 먼저 보고, 규칙 이상이면 ML 없이 2차 분석, 규칙 정상일 때만 ML을 본 서버 저장 경로. 규칙 카드, ML 배지와 별개이며,
 // "신호 없음"은 선별에서 이상 신호가 없었다는 뜻일 뿐 안전이나 인가 준수를 입증하지 않는다.
@@ -262,6 +307,13 @@ function opsMlRaw(value) {
   if (value === undefined || value === null) return '기록 없음';
   return safe(typeof value === 'string' ? value : JSON.stringify(value));
 }
+function opsMlKeyLabel(key) {
+  const at = key.lastIndexOf('#');
+  const base = at > 0 ? key.slice(0, at) : key;
+  const suffix = at > 0 ? key.slice(at) : '';
+  return (base.length > 16 ? `${base.slice(0, 12)}…${base.slice(-4)}` : base) + suffix;
+}
+
 function opsMlEvidence(ml, actualApiId) {
   const title = '<strong>ML 참고 신호 근거</strong>';
   if (!ml || typeof ml !== 'object' || Array.isArray(ml))
@@ -279,7 +331,7 @@ function opsMlEvidence(ml, actualApiId) {
     ['임계값', opsMlNumberHtml(ml.threshold)],
     ['anomalous 원값', opsMlRaw(ml.anomalous)],
     ['탐지기', opsMlRaw(detail.detector_name)],
-    ['학습 구간 수', opsMlRaw(detail.trained_windows)],
+    [detail.trained_unit === 'request' ? '학습 요청 표본 수' : '학습 구간 수', opsMlRaw(detail.trained_windows)],
     ['임계값 출처', opsMlRaw(detail.threshold_source)],
     ['임계값 검증', validated],
     ['분석기', opsMlRaw(ml.analyzer)],
@@ -292,7 +344,7 @@ function opsMlEvidence(ml, actualApiId) {
   if (opsMlUploaded(ml)) entries.push(['모델 출처', '관리자가 올린 모델 (학습 데이터 출처는 보증하지 않음)'],
     ['모델 이름', opsMlRaw(detail.model_name ?? ml.model_name)], ['모델 ID', opsMlRaw(detail.model_id ?? ml.model_id)],
     ['번들 SHA-256', opsMlRaw(detail.bundle_sha256 ?? ml.bundle_sha256)]);
-  return `<section class="ml-evidence">${title}<dl>${entries.map(([name, value]) => `<div><dt>${name}</dt><dd>${value}</dd></div>`).join('')}</dl><details class="ml-raw"><summary>ML 원본 값</summary>${opsJson(ml)}</details></section>`;
+  return `<section class="ml-evidence">${title}<dl>${entries.map(([name, value]) => `<div><dt>${name}</dt><dd>${value}</dd></div>`).join('')}</dl>${opsMlCoverage(ml)}${opsMlRequestRows(ml)}<details class="ml-raw"><summary>ML 원본 값</summary>${opsJson(ml.unit === 'request' ? {...ml, requests: undefined} : ml)}</details></section>`;
 }
 function opsEvidenceValue(metric, value) {
   if (value === null || !Number.isFinite(value)) return '값 없음';
@@ -1756,15 +1808,22 @@ function opsMlModelScope(model) {
   return model.api_id === opsMlPlaceholderApi ? `공유 · 모든 API 창에 적용 (${model.api_id})` : `API 전용 · ${model.api_id}`;
 }
 
+function opsMlTrainedLabel(model) {
+  const n = model.trained_windows;
+  if (model.unit === 'request') return `학습 요청 표본 ${n}개`;
+  if (model.unit === 'window') return `학습 구간 ${n}개 (예전 창 모델)`;
+  return `학습 표본 ${n}개 (단위 기록 없음)`;
+}
+
 function opsMlModelRows(view) {
-  if (!view.models.length) return '<p class="hint" id="ml-models-empty">업로드한 모델이 없어요. 모델을 활성화하기 전까지는 기본 합성 자리표시자 모델이 계속 사용됩니다.</p>';
-  return `<div class="rule-list">${view.models.map((model) => `<div class="rule-row ml-model-row${model.active ? ' is-active' : ''}" data-ml-model-row="${safe(model.id)}"><div><strong class="ml-model-name">${safe(model.name)}</strong>${model.active ? ' <span class="ml-model-active">사용 중</span>' : ''}<p>${safe(model.detector_name)} · ${safe(opsMlModelScope(model))}</p><p>특징 순서: ${safe((model.features || []).join(', '))} · 학습 창 ${safe(model.trained_windows)}개 · 임계값 ${safe(opsMlNumber(model.threshold))} (${model.threshold_validated ? '검증 표시됨' : '미검증'})</p><p>${safe(kst(model.at))} · ${safe(model.username)} · ID ${safe(String(model.id).slice(0, 8))}</p></div><div class="rule-row-actions"><button type="button" data-ml-activate="${safe(model.id)}"${model.active ? ' disabled' : ''}>활성화</button><button type="button" data-ml-delete="${safe(model.id)}"${model.active ? ' disabled title="사용 중인 모델은 삭제할 수 없어요"' : ''}>삭제</button></div></div>`).join('')}</div>`;
+  if (!view.models.length) return '<p class="hint" id="ml-models-empty">업로드한 모델이 없어요. 모델을 활성화하기 전까지는 ML 점수를 계산하지 않고 보류합니다(기본 모델 없음).</p>';
+  return `<div class="rule-list">${view.models.map((model) => `<div class="rule-row ml-model-row${model.active ? ' is-active' : ''}" data-ml-model-row="${safe(model.id)}"><div><strong class="ml-model-name">${safe(model.name)}</strong>${model.active ? ' <span class="ml-model-active">사용 중</span>' : ''}<p>${safe(model.detector_name)} · ${safe(opsMlModelScope(model))}</p><p>특징 순서: ${safe((model.features || []).join(', '))} · ${safe(opsMlTrainedLabel(model))} · 임계값 ${safe(opsMlNumber(model.threshold))} (${model.threshold_validated ? '검증 표시됨' : '미검증'})</p><p>${safe(kst(model.at))} · ${safe(model.username)} · ID ${safe(String(model.id).slice(0, 8))}</p></div><div class="rule-row-actions"><button type="button" data-ml-activate="${safe(model.id)}"${model.active ? ' disabled' : ''}>활성화</button><button type="button" data-ml-delete="${safe(model.id)}"${model.active ? ' disabled title="사용 중인 모델은 삭제할 수 없어요"' : ''}>삭제</button></div></div>`).join('')}</div>`;
 }
 
 async function renderMlModels(user) {
   if (user.role !== 'admin') { $('#page').textContent = '관리자만 ML 모델을 관리할 수 있어요.'; return; }
   $('#page-title').textContent = 'ML 모델 관리';
-  $('#page').innerHTML = card('ML 모델 관리', `<p class="hint">관리자가 학습·검증한 skops 모델 파일(.skops, 최대 6MB)을 이름과 함께 보관하고, 하나를 골라 활성화합니다. 활성화한 모델은 <strong>다음 평가부터</strong>만 쓰이고 과거 결과와 규칙은 바뀌지 않아요. 활성 모델이 없으면 기본 합성 자리표시자 모델을 씁니다. 임계값은 검증되지 않았고 BOLA 판정이 아닙니다.</p>
+  $('#page').innerHTML = card('ML 모델 관리', `<p class="hint">관리자가 학습·검증한 skops 모델 파일(.skops, 최대 6MB)을 이름과 함께 보관하고, 하나를 골라 활성화합니다. 활성화한 모델은 <strong>다음 평가부터</strong>만 쓰이고 과거 결과와 규칙은 바뀌지 않아요. 활성 모델이 없으면 ML 점수를 계산하지 않고 보류합니다. 요청 단위 특징 모델만 활성화할 수 있습니다. 임계값은 검증되지 않았고 BOLA 판정이 아닙니다.</p>
     <p id="ml-models-status" role="status"></p>
     <p id="ml-models-current"></p>
     <section id="ml-models-confirm" class="backup-warning" role="alert" hidden><strong id="ml-models-confirm-title"></strong><p id="ml-models-confirm-name"></p><p id="ml-models-confirm-body"></p><div class="backup-confirm-actions"><button type="button" id="ml-models-confirm-ok">확인</button><button type="button" id="ml-models-confirm-cancel">취소</button></div></section>
@@ -1773,7 +1832,7 @@ async function renderMlModels(user) {
       <div id="ml-models-dropzone" class="backup-dropzone"><strong>모델 파일을 여기에 끌어다 놓기</strong><span>또는</span><button type="button" id="ml-models-select">파일 선택하기</button><input type="file" id="ml-models-file" class="sr-only" accept=".skops,.joblib,application/octet-stream"><span id="ml-models-file-name" role="status">선택한 파일 없음</span></div>
       <button type="submit" id="ml-models-submit" disabled>올리기</button><p class="hint">올리기만 해서는 활성화되지 않아요. 파일 확장자는 검증 수단이 아니며 서버가 내용을 검사합니다.</p></form>
     <h3>보관된 모델</h3><div id="ml-models-list"></div>
-    <div class="backup-actions"><button type="button" id="ml-models-prev" disabled>이전</button><button type="button" id="ml-models-next" disabled>다음</button><button type="button" id="ml-models-default" hidden>기본 모델로 되돌리기</button></div>`, {wide: true});
+    <div class="backup-actions"><button type="button" id="ml-models-prev" disabled>이전</button><button type="button" id="ml-models-next" disabled>다음</button><button type="button" id="ml-models-default" hidden>활성 모델 해제</button></div>`, {wide: true});
   const status = $('#ml-models-status');
   const confirmBox = $('#ml-models-confirm');
   let view = {models: [], active_model_id: null, active_revision: null, next_offset: null};
@@ -1790,7 +1849,7 @@ async function renderMlModels(user) {
     const active = view.models.find((model) => model.id === view.active_model_id);
     $('#ml-models-current').textContent = view.active_model_id
       ? `현재 사용 중: ${active ? active.name : '다른 쪽 목록의 모델'} (ID ${view.active_model_id.slice(0, 8)})`
-      : '현재 사용 중: 기본 합성 자리표시자 모델';
+      : '현재 사용 중: 활성 모델 없음 (ML 보류)';
     $('#ml-models-prev').disabled = offset === 0;
     $('#ml-models-next').disabled = view.next_offset === null;
     $('#ml-models-default').hidden = view.active_model_id === null;
@@ -1885,11 +1944,11 @@ async function renderMlModels(user) {
   });
   $('#ml-models-default').addEventListener('click', () => {
     if (busy) return;
-    ask('기본 합성 모델로 되돌릴까요?', '업로드한 모델은 삭제되지 않아요', '다음 평가부터 기본 합성 자리표시자 모델을 써요. 과거 결과는 바뀌지 않아요.', async () => {
+    ask('활성 모델을 해제할까요?', '업로드한 모델은 삭제되지 않아요', '다음 평가부터 ML 점수를 계산하지 않고 보류해요. 과거 결과는 바뀌지 않아요.', async () => {
       await opsPost(`${OPS_ML_MODELS}/default`, {active_revision: view.active_revision});
       await load();
-      if (view.active_model_id !== null) throw new Error('기본 모델 전환 결과를 확인하지 못했어요');
-      say('기본 합성 모델로 되돌렸어요. 다음 평가부터 적용됩니다.');
+      if (view.active_model_id !== null) throw new Error('모델 해제 결과를 확인하지 못했어요');
+      say('활성 모델을 해제했어요. 다음 평가부터 적용됩니다.');
     });
   });
   $('#ml-models-confirm-cancel').addEventListener('click', cancel);
@@ -1927,7 +1986,7 @@ async function renderOps(user, path) {
     const ingest = data.ingest?.state === 'running' ? ['자동 수집 중', 'teal'] : ['자동 수집 꺼짐', 'gray'];
     $('#page').innerHTML = `<p class="page-status"><span class="dot dot-${ingest[1]}"></span>${ingest[0]} <span class="hint-inline">이상 징후는 BOLA 확정 판정이 아닙니다, 요청 추이는 <a href="/">대시보드</a></span></p>`
       + card('요청별 보안 징후', `<div id="traffic-security" role="status">${opsSecurityStatus(data.input.traffic?.payload, data.input.traffic?.security_stale)}</div>`)
-      + card('이상 징후와 판단 근거', '<div class="page-guide"><p><strong>이 화면은</strong> API 요청 기록을 살펴, 한 사용자가 다른 사람의 데이터를 조회한 것처럼 보이는 요청을 골라 보여줘요.</p><ol><li><strong>규칙이 고름</strong>짧은 시간에 여러 사람의 데이터를 조회하는 등 정해 둔 조건에 걸린 요청</li><li><strong>AI가 다시 읽음</strong>로그인부터 조회까지 흐름을 보고 의견을 남김</li><li><strong>담당자가 확인</strong>상세 보기에서 근거를 보고 조치 상태를 정함</li></ol></div>' + filters + '<div id="analysis-results"></div><details class="ml-notice"><summary>모델 신호 안내</summary><p id="ml-screening-notice">ML은 (관리자가 모델을 활성화하지 않았다면) 합성 기준 구간으로 만든 자리표시자 모델의 참고 신호입니다. 업로드 모델의 학습 데이터 출처는 보증하지 않습니다. 임계값과 탐지 품질은 검증되지 않았으며 BOLA 판정이 아닙니다. 규칙 알림, 조치 상태와 별개입니다.</p></details>', { period: '규칙 설정', href: '/analyzers', info: '최근 평가 50건. 관측 패턴과 설정 기준을 비교해 보여줍니다.' });
+      + card('이상 징후와 판단 근거', '<div class="page-guide"><p><strong>이 화면은</strong> API 요청 기록을 살펴, 한 사용자가 다른 사람의 데이터를 조회한 것처럼 보이는 요청을 골라 보여줘요.</p><ol><li><strong>규칙이 고름</strong>짧은 시간에 여러 사람의 데이터를 조회하는 등 정해 둔 조건에 걸린 요청</li><li><strong>AI가 다시 읽음</strong>로그인부터 조회까지 흐름을 보고 의견을 남김</li><li><strong>담당자가 확인</strong>상세 보기에서 근거를 보고 조치 상태를 정함</li></ol></div>' + filters + '<div id="analysis-results"></div><details class="ml-notice"><summary>ML 신호는 참고용입니다</summary><p id="ml-screening-notice">ML은 관리자가 활성화한 요청 단위 모델의 참고 신호이며, 활성 모델이 없으면 점수를 계산하지 않고 보류합니다. 업로드 모델의 학습 데이터 출처는 보증하지 않습니다. 임계값과 탐지 품질은 검증되지 않았으며 BOLA 판정이 아닙니다. 규칙 알림·조치 상태와 별개입니다.</p></details>', { period: '규칙 설정', href: '/analyzers', info: '최근 평가 50건. 관측 패턴과 설정 기준을 비교해 보여줍니다.' });
     const drawResults = () => {
       const outcomeOf = (row) => row.payload.result?.status === 'disabled' ? 'observed' : row.payload.result?.alert === true ? 'alert' : row.payload.result?.alert === false ? 'clear' : opsBaselineProgress(row.payload.result) ? 'preparing' : 'hold';
       const rows = data.analyses.filter((row) => ($('#analysis-api').value === 'all' || row.payload.result?.api_id === $('#analysis-api').value)

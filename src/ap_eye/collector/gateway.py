@@ -16,6 +16,11 @@ METHOD = re.compile(r"[A-Z]+")
 IP_KINDS = {"private", "public", "unknown"}
 UA_KINDS = {"browser", "app", "tool", "scanner", "other", "none"}
 UNKNOWN = "unknown"
+# Versioned safe-evidence extension (evidence.js, plan section 3). The gateway reads bodies TRANSIENTLY and persists only
+# measurements, token fingerprints and domain-consistent owner/user pseudonyms. Any other shape is "no evidence".
+EVIDENCE_SCHEMA = "ap-eye.request-evidence/1"
+EVIDENCE_OWNER_STATUSES = ("ok", "not_configured", "no_success", "no_body", "no_owner", "public")  # == ownership.OWNER_STATUSES
+MAX_EVIDENCE_OWNERS = 64
 
 
 class Invalid(ValueError):
@@ -119,6 +124,39 @@ def _client(client) -> dict:
             "user_agent": printed(client.get("ua")), "user_agent_kind": kind(client.get("ua_kind"), UA_KINDS)}
 
 
+def _count(value, maximum: int) -> int | None:
+    return value if type(value) is int and 0 <= value <= maximum else None
+
+
+def _print(value) -> str | None:
+    return value if isinstance(value, str) and value.startswith("hmac:") and 6 < len(value) <= 80 else None
+
+
+def _evidence(value) -> dict | None:
+    """Strictly re-validated gateway evidence, or None (absent, other schema or malformed: unknown, never guessed).
+
+    Only counts, an owner status, owner pseudonyms and one login token/user fingerprint pair can pass; nothing else
+    is copied, so a hostile or buggy log line cannot smuggle a body, a query value or an identifier through here.
+    """
+    if not isinstance(value, dict) or value.get("schema") != EVIDENCE_SCHEMA:
+        return None
+    request, response, owners = value.get("request"), value.get("response"), value.get("owners")
+    if not all(isinstance(part, dict) for part in (request, response, owners)):
+        return None
+    ids = owners.get("ids")
+    if (owners.get("status") not in EVIDENCE_OWNER_STATUSES or not isinstance(ids, list)
+            or len(ids) > MAX_EVIDENCE_OWNERS or not all(_print(item) for item in ids)):
+        return None
+    login = value.get("login")
+    if login is not None and not (isinstance(login, dict) and _print(login.get("token")) and _print(login.get("user"))):
+        return None
+    return {"schema": EVIDENCE_SCHEMA,
+            "request": {"query_params": _count(request.get("query_params"), 100_000)},
+            "response": {"objects": _count(response.get("objects"), 1_000_000)},
+            "owners": {"status": owners["status"], "ids": sorted(set(ids))},
+            "login": {"token": login["token"], "user": login["user"]} if login else None}
+
+
 def to_event(record: dict) -> dict:
     """게이트웨이 로그 한 줄(dict)을 공통 이벤트로 바꾼다. 형식이 틀리면 Invalid."""
     missing = [key for key in REQUIRED if record.get(key) in (None, "")]
@@ -141,12 +179,16 @@ def to_event(record: dict) -> dict:
         "method": method.upper(),
         "path": path,
         "query": _text(record.get("query"), "query"),  # None = not captured (unknown), "" = no query string
+        # Target-app gateway (metadata.js) never logs the query, only whether one existed. Strictly boolean;
+        # anything else is unknown (None), never coerced.
+        "query_present": record["query_present"] if isinstance(record.get("query_present"), bool) else None,
         "status": status,
         "actor": _actor(headers),
         "duration_ms": record.get("duration_ms"),
         **_client(record.get("client")),
         "request": request,
         "response": response,
+        "evidence": _evidence(record.get("evidence")),
     }
 
 

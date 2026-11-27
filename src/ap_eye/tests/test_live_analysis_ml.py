@@ -202,8 +202,9 @@ class EvaluateImportPayloadTest(unittest.TestCase):
                 patch.object(live_analysis, "enqueue") as enqueued, \
                 patch.dict("os.environ", {"AP_EYE_ML_DEFAULT_MODEL_PATH": str(Path(tmp) / "m.joblib")}):
             live_analysis.evaluate_import(conn, "b", batch, "tester", fixed_rules(), None)
-        self.assertEqual(snapshot.call_args.args[1], {"environment": "test", "source_name": "fixture"})
-        self.assertEqual(payload_status(conn), "ok")
+        # Per-request ML: this legacy batch has no request projection, so the window is explicitly unavailable
+        # (never a clear) and no model lookup happens at all.
+        snapshot.assert_not_called()
         self.assertTrue(conn.rows)
         statement, payload = conn.rows[-1]
         self.assertIn("result", payload)
@@ -247,22 +248,44 @@ class NamedModelDatabaseTest(unittest.TestCase):
     def analyses(self):
         return [row["payload"] for row in self.admin.get("/api/operations").json()["analyses"]]
 
+    def request_bundle(self, api_id="GET /api/records/{recordId}") -> bytes:
+        from ap_eye.analyzers.train_ml_screening import train_request_bundle
+        from ap_eye.tests.test_ml_request_unit import synthetic_training
+        path = Path(self.tmp.name) / "request-model.skops"
+        train_request_bundle(detector_name="iforest", api_id=api_id, requests=synthetic_training(api_id),
+                             params={"contamination": 0.1, "random_state": 0, "n_estimators": 10}, output_path=path,
+                             overwrite=True)
+        return path.read_bytes()
+
     def upload_and_activate(self, detector="iforest", name="live"):
-        model = self.admin.post(MODELS, json=upload_body(name=name, detector=detector)).json()["model"]
+        body = upload_body(name=name, detector=detector, data=self.request_bundle())
+        model = self.admin.post(MODELS, json=body).json()["model"]
         current = self.admin.get(MODELS).json()["active_revision"]
         activated = self.admin.post(f"{MODELS}/{model['id']}/activate", json={"active_revision": current})
         self.assertEqual(activated.status_code, 200, activated.text)
         return model
 
+    @staticmethod
+    def model_id(ml):
+        return ml.get("model_id") or (ml.get("detail") or {}).get("model_id")
+
+    def test_legacy_window_model_cannot_be_activated(self):
+        model = self.admin.post(MODELS, json=upload_body(name="old-window")).json()["model"]
+        current = self.admin.get(MODELS).json()["active_revision"]
+        activated = self.admin.post(f"{MODELS}/{model['id']}/activate", json={"active_revision": current})
+        self.assertEqual(activated.status_code, 400, activated.text)
+
     def test_activation_changes_only_ml_result_and_only_for_later_evaluations(self):
         self.import_log()
         before = self.analyses()
         self.assertTrue(before)
+        # No active request model: per-request ML is unavailable (held), never a placeholder or a clear.
         placeholder = before[0]["ml_result"]
-        self.assertEqual(placeholder["status"], "ok")
-        self.assertNotIn("model_id", placeholder["detail"])
+        self.assertEqual(placeholder["status"], "unavailable")
+        self.assertIsNone(self.model_id(placeholder))
+        self.assertNotEqual(before[0]["routing"].get("route"), "no_signal")
         # an uploaded but inactive model changes nothing
-        self.admin.post(MODELS, json=upload_body(name="idle"))
+        self.admin.post(MODELS, json=upload_body(name="idle", data=self.request_bundle()))
         self.import_log()
         self.assertEqual(self.analyses(), before)
         model = self.upload_and_activate()
@@ -273,9 +296,9 @@ class NamedModelDatabaseTest(unittest.TestCase):
         for old, new in zip(before, after):
             self.assertEqual({k: old[k] for k in ("result", "rules_digest", "rules_revision", "input_digest", "state")},
                              {k: new[k] for k in ("result", "rules_digest", "rules_revision", "input_digest", "state")})
-            self.assertEqual(new["ml_result"]["detail"]["model_id"], model["id"])
+            self.assertEqual(self.model_id(new["ml_result"]), model["id"])
             self.assertTrue(new["revised"])
-        # back to the default: the original placeholder result (no provenance) returns
+        # back to the default: no request model again, still unavailable (no placeholder fallback)
         revision = self.admin.get(MODELS).json()["active_revision"]
         self.assertEqual(self.admin.post(f"{MODELS}/default", json={"active_revision": revision}).status_code, 200)
         self.import_log()
@@ -283,7 +306,7 @@ class NamedModelDatabaseTest(unittest.TestCase):
 
     def test_ml_failure_keeps_the_rule_result(self):
         self.upload_and_activate()
-        with patch.object(ml_screening, "create_ml_analyzer", side_effect=ImportError("no pyod")), \
+        with patch.object(live_analysis, "score_requests", side_effect=ImportError("no pyod")), \
                 self.assertLogs(live_analysis.logger, "ERROR"):
             self.import_log()
         rows = self.analyses()

@@ -40,7 +40,7 @@ def evaluate(ml, *, rule_clear=False, selector='rules', min_valid_start=None, ru
              'min_valid_start': min_valid_start}
     conn = Connection()
     engine = rule_engine or (clear_rule_engine if rule_clear else REAL_EVALUATE)
-    with patch.object(live_analysis, 'build_ml_result', return_value=ml) as ml_producer, \
+    with patch.object(live_analysis, 'build_request_ml_result', return_value=ml) as ml_producer, \
             patch.object(live_analysis, 'evaluate_events', side_effect=engine), \
             patch.object(live_analysis, 'semif_result', return_value=(SEMIF, batch['events'])), \
             patch.object(live_analysis, 'first_stage_selector', return_value=selector), \
@@ -83,10 +83,11 @@ class ImportRoutingTests(unittest.TestCase):
         self.assertIs(payload['window_verified'], False)
         self.assertEqual((payload['routing']['state'], payload['routing']['reason']), ('suspect', 'ml_hit'))
 
-    def test_clear_rule_and_clear_ml_without_a_watermark_route_to_no_signal_and_keep_the_false_metadata(self):
+    def test_clear_rule_and_clear_ml_without_a_watermark_are_no_signal_with_false_metadata(self):
         _, payload, queued = evaluate(ML_CLEAR, rule_clear=True)
-        self.assertEqual(evaluate.ml_calls, 1)
-        self.assertEqual((payload['routing']['state'], payload['routing']['reason']), ('no_signal', 'both_clear'))
+        self.assertEqual(evaluate.ml_calls, 1)  # ML still runs after the valid rule clear
+        self.assertEqual((payload['routing']['state'], payload['routing']['reason']),
+                         ('no_signal', 'both_clear'))
         self.assertIs(payload['window_verified'], False)  # completeness is never faked
         self.assertIs(payload['routing']['window_verified'], False)
         self.assertEqual(payload['ml_result'], ML_CLEAR)
@@ -126,6 +127,25 @@ class ImportRoutingTests(unittest.TestCase):
         statement, _, _ = evaluate(ML_CLEAR)
         for column in ("'rule_result'", "'routing'", "'ml_result'", "'window_verified'"):
             self.assertIn(f"payload->{column} IS DISTINCT FROM", statement)
+
+
+class OwnerRuleRetentionTests(unittest.TestCase):
+    """The /2 ``owner_is_other`` feature does not replace the owner rule: the rule -> request-ML order is unchanged and
+    the rule is NOT removed to raise ML invocation counts (owner-aware ML is not a learned replacement for it)."""
+
+    def values(self, ratio):
+        return {'values': {'owner_other_ratio': ratio}, 'support': {'owner_other_ratio': 1}}
+
+    def test_owner_rule_still_flags_another_users_object_on_its_own(self):
+        self.assertTrue(live_analysis.owner_rule(self.values(1.0), [])['matched'])
+        self.assertIsNone(live_analysis.owner_rule(self.values(0.0), []))
+        self.assertIsNone(live_analysis.owner_rule(self.values(-1), []))  # unknown ownership is never a hit
+
+    def test_a_rule_hit_still_never_invokes_request_ml_and_a_clear_invokes_it_once(self):
+        evaluate(ML_CLEAR)
+        self.assertEqual(0, evaluate.ml_calls)
+        evaluate(ML_CLEAR, rule_clear=True)
+        self.assertEqual(1, evaluate.ml_calls)
 
 
 if __name__ == '__main__':

@@ -10,16 +10,32 @@ from __future__ import annotations
 import io
 import math
 import numbers
+import re
 import zipfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable
 
-SCHEMA_VERSION = 1
+# Schema 2 (per-request ML): bundles carry the sample ``unit`` and a ``feature_schema`` id. Schema 1 bundles were
+# trained on 300 s aggregate windows (4D/17D) and are rejected: they cannot score one request.
+SCHEMA_VERSION = 2
+LEGACY_WINDOW_SCHEMA_VERSION = 1
 THRESHOLD_SOURCE = "pyod.threshold_"
+# Threshold frozen from a held-out normal calibration split: the (1 - fp_budget) quantile of its decision scores.
+# Source format ``calibration-quantile/fp=<budget>/n=<calibration rows>``; model.threshold_ is set to the same value
+# so serving (score > threshold_) and bundle.threshold stay one number (never silently overwritten).
+_CALIBRATED_SOURCE_RE = re.compile(r"^calibration-quantile/fp=(0\.\d+|1)/n=[1-9]\d*$")
+
+
+def calibrated_threshold_source(fp_budget: float, rows: int) -> str:
+    return f"calibration-quantile/fp={fp_budget:g}/n={int(rows)}"
+
+
+def is_valid_threshold_source(value: Any) -> bool:
+    return isinstance(value, str) and (value == THRESHOLD_SOURCE or bool(_CALIBRATED_SOURCE_RE.match(value)))
 BUNDLE_KEYS = ("schema_version", "model", "detector_name", "features", "api_id", "trained_windows", "pyod_version",
                "sklearn_version", "numpy_version", "joblib_version", "params", "threshold", "threshold_source",
-               "threshold_validated")
+               "threshold_validated", "unit", "feature_schema")
 
 # Fixed allowlists taken from a probe of trusted, freshly trained detectors (skops.io.get_untrusted_types).
 # KNN and LOF are intentionally absent (LOF: footprint depends on data size/algorithm, same cause): its untrusted-types set varies with hyperparameters (metric -> EuclideanDistance64 /
@@ -78,6 +94,8 @@ class DetectorBundle:
     threshold: float
     threshold_source: str
     threshold_validated: bool
+    unit: str = "request"
+    feature_schema: str = ""
 
     def to_dict(self) -> dict:
         return {key: getattr(self, key) for key in BUNDLE_KEYS}
@@ -152,14 +170,30 @@ def _validate_bundle_dict(raw: Any, expected_detector: str | None = None) -> Det
     """Single validation entry point for file, DB-bytes and training-save paths."""
     if not isinstance(raw, dict):
         raise BundleError("model file does not contain a bundle object")
+    if raw.get("schema_version") == LEGACY_WINDOW_SCHEMA_VERSION and not isinstance(raw.get("schema_version"), bool):
+        raise BundleError("bundle schema_version 1 is a legacy aggregate-window model and cannot score "
+                          "individual requests; retrain a per-request bundle (schema 2)")
     missing = [key for key in BUNDLE_KEYS if key not in raw]
     if missing:
         raise BundleError(f"bundle is missing keys: {', '.join(missing)}")
     version = raw["schema_version"]
     if isinstance(version, bool) or not isinstance(version, int):
         raise BundleError("bundle schema_version must be an integer")
+    if version == LEGACY_WINDOW_SCHEMA_VERSION:
+        raise BundleError("bundle schema_version 1 is a legacy aggregate-window model and cannot score "
+                          "individual requests; retrain a per-request bundle (schema 2)")
     if version != SCHEMA_VERSION:
         raise BundleError(f"bundle schema_version {version!r} is not supported (expected {SCHEMA_VERSION})")
+    if not isinstance(raw["unit"], str) or not raw["unit"] or not isinstance(raw["feature_schema"], str) \
+            or not raw["feature_schema"]:
+        raise BundleError("bundle unit and feature_schema must be non-empty strings")
+    # Bundle format (schema_version=2) and request feature schema (/2) are separate concepts. A bundle that CLAIMS
+    # the owner-aware request schema must carry exactly its 16 estimator columns, in persisted-then-indicator order
+    # (ml_request_adapter.ESTIMATOR_FEATURES); otherwise it would be scored on a differently ordered vector.
+    from .ml_request_adapter import ESTIMATOR_FEATURES, REQUEST_FEATURE_SCHEMA, REQUEST_UNIT
+    if raw["feature_schema"] == REQUEST_FEATURE_SCHEMA and (raw["unit"] != REQUEST_UNIT
+                                                           or raw["features"] != list(ESTIMATOR_FEATURES)):
+        raise BundleError("bundle claims the request feature schema /2 but its unit or feature order differs")
     name = raw["detector_name"]
     if not isinstance(name, str) or name not in TRUSTED_TYPES_BY_DETECTOR:
         raise BundleError("bundle detector_name is not a supported detector")
@@ -180,8 +214,8 @@ def _validate_bundle_dict(raw: Any, expected_detector: str | None = None) -> Det
     params = raw["params"]
     if not isinstance(params, dict) or not all(isinstance(key, str) for key in params):
         raise BundleError("bundle params must be an object with string keys")
-    if raw["threshold_source"] != THRESHOLD_SOURCE:
-        raise BundleError(f"bundle threshold_source must be {THRESHOLD_SOURCE!r}")
+    if not is_valid_threshold_source(raw["threshold_source"]):
+        raise BundleError(f"bundle threshold_source must be {THRESHOLD_SOURCE!r} or a calibration-quantile source")
     if not isinstance(raw["threshold_validated"], bool):
         raise BundleError("bundle threshold_validated must be a boolean")
     model = raw["model"]

@@ -111,6 +111,52 @@ class AutomaticIngestTests(unittest.TestCase):
             for raw in ('alice-token', 'bob@x.test'):
                 self.assertNotIn(raw, str(payload) + str(cursor))
 
+    def test_request_projection_and_rule_rows_share_one_derivation_across_reads(self):
+        """/2: gateway-evidence lines (no body content) -> ONE stateful derivation yields the rule rows and the ML
+        projections. The login is in read 1, the foreign read in read 2; flags agree row by row, nothing raw is stored."""
+        from ap_eye.analyzers.ml_request_adapter import REQUEST_FEATURES, request_row
+        from ap_eye.ops.auto_ingest import ingest_once
+        config = {"owners": {"GET /api/users/{id}": {"owner": "/user/id"}},
+                  "logins": {"POST /api/auth/login": {"token": "/token", "user": "/user/id"}}}
+        alice, bob = 'hmac:00000000000000a1', 'hmac:00000000000000b0'
+
+        def gateway(at, method, path, token=None, login=None, owner=None, rid=None):
+            owners = {'status': 'ok' if owner else 'not_configured', 'ids': [owner] if owner else []}
+            headers = {'authorization': token} if token else {}
+            return (json.dumps({'time': at, 'method': method, 'path': path, 'status': 200, 'duration_ms': 9,
+                                'request_id': rid,
+                                'request': {'headers': headers, 'body': {'bytes': 0, 'logged': 'derived'}},
+                                'response': {'body': {'bytes': 80, 'logged': 'derived'}},
+                                'evidence': {'schema': 'ap-eye.request-evidence/1', 'request': {'query_params': 0},
+                                             'response': {'objects': 1}, 'owners': owners, 'login': login}}) + '\n').encode()
+        with tempfile.TemporaryDirectory() as directory:
+            path, settings = Path(directory) / 'access.log', Path(directory) / 'ownership.json'
+            settings.write_text(json.dumps(config), encoding='utf-8')
+            path.write_bytes(gateway('2026-11-03T01:00:00Z', 'POST', '/api/auth/login', login={'token': 'hmac:00000000000000cc', 'user': alice}))
+            with patch.dict('os.environ', {'AP_EYE_OWNERSHIP': str(settings)}):
+                ingest_once(DSN, path, 'trusted-gateway', test_source='auto-test')
+                with path.open('ab') as output:  # the login linked 'hmac:...cc' -> alice; this is a later read
+                    output.write(gateway('2026-11-03T01:00:10Z', 'GET', '/api/users/5', 'hmac:00000000000000cc', owner=alice, rid='a' * 32))
+                    output.write(gateway('2026-11-03T01:00:20Z', 'GET', '/api/users/6', 'hmac:00000000000000cc', owner=bob, rid='b' * 32))
+                ingest_once(DSN, path, 'trusted-gateway', test_source='auto-test')
+            with connect(DSN) as conn:
+                payload = conn.execute("SELECT payload FROM ops_records WHERE kind='traffic' ORDER BY at DESC LIMIT 1").fetchone()['payload']
+        events, projected = payload['events'], payload['ml_requests']
+        self.assertEqual(2, len(events))
+        self.assertEqual(len(events), len(projected))
+        self.assertEqual([0, 1], [item['features']['owner_is_other'] for item in projected])
+        for row, item in zip(events, projected):
+            self.assertEqual((row['timestamp'], row['api_id'], row['actor']), (item['timestamp'], item['api_id'], item['actor']))
+            self.assertEqual((row['owner_is_other'], row['record_sequential']),
+                             (item['features']['owner_is_other'], item['features']['record_sequential']))
+            self.assertEqual(set(REQUEST_FEATURES), set(item['features']))
+            self.assertIsNotNone(request_row(item['features']))  # 80 B response, status 2xx, 0 query params, 0 B request
+        # no OpenAPI spec is registered here, so auto-ingest masks the path ('/unmapped') and the object id is unknown: -1,
+        # never a guess (test_sequential_flag_spans_reads_without_storing_numbers covers the registered-route case)
+        self.assertEqual([-1, -1], [item['features']['record_sequential'] for item in projected])
+        for raw in (alice, bob, '00000000000000cc'):  # gateway pseudonyms and token fp (request ids are stored on events for the anchor, develop #anchor logic)
+            self.assertNotIn(raw, str(payload))
+
     def test_sequential_flag_spans_reads_without_storing_numbers(self):
         """#234: users 3 then 4, 5 in the next read are an enumeration. Stored rows keep only the flag and
         hashed IDs; the raw numbers carried between reads live in memory, so a restart starts at -1."""

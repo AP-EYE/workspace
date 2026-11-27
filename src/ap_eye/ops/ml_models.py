@@ -25,7 +25,8 @@ DETECTORS = ('iforest', 'hbos', 'ocsvm', 'pca', 'copod', 'ecod', 'gmm', 'inne', 
 METADATA_SQL = ("id, username, at, payload->>'name' AS name, payload->>'detector_name' AS detector_name, "
                 "payload->'features' AS features, payload->>'api_id' AS api_id, "
                 "payload->'trained_windows' AS trained_windows, payload->'threshold' AS threshold, "
-                "payload->'threshold_validated' AS threshold_validated")
+                "payload->'threshold_validated' AS threshold_validated, "
+                "payload->>'unit' AS unit, payload->>'feature_schema' AS feature_schema")
 
 
 class MlModelError(Exception):
@@ -63,8 +64,20 @@ def validate_name(name: object) -> str:
     return name
 
 
+def _unit(row: dict) -> str:
+    """Explicit stored unit; historical rows only by exact (non-sensitive) feature contract, else 'unknown'."""
+    from ap_eye.analyzers.ml_request_adapter import ESTIMATOR_FEATURES, REQUEST_UNIT
+    from ap_eye.analyzers.ml_window_adapter import WINDOW_FEATURES
+    if isinstance(row.get('unit'), str) and row['unit']:
+        return row['unit']
+    features = row.get('features')
+    if features == list(ESTIMATOR_FEATURES):
+        return REQUEST_UNIT
+    return 'window' if features == list(WINDOW_FEATURES) else 'unknown'
+
+
 def _metadata(row: dict, active_id: str | None) -> dict:
-    return {'id': row['id'], 'name': row['name'], 'detector_name': row['detector_name'],
+    return {'unit': _unit(row), 'feature_schema': row.get('feature_schema'), 'id': row['id'], 'name': row['name'], 'detector_name': row['detector_name'],
             'features': row['features'], 'api_id': row['api_id'], 'trained_windows': row['trained_windows'],
             'threshold': row['threshold'], 'threshold_validated': row['threshold_validated'],
             'username': row['username'], 'at': row['at'].astimezone(timezone.utc).isoformat(), 'active': row['id'] == active_id}
@@ -138,6 +151,7 @@ def validate_upload(name: object, detector_name: str, bundle_b64: str) -> tuple[
         raise MlModelError(400, f'모델 파일을 사용할 수 없습니다: {problem}') from None
     return ({'name': name, 'detector_name': bundle.detector_name, 'features': list(bundle.features),
              'api_id': bundle.api_id, 'trained_windows': bundle.trained_windows,
+             'unit': bundle.unit, 'feature_schema': bundle.feature_schema,
              'threshold': float(bundle.threshold), 'threshold_validated': bundle.threshold_validated,
              'bundle_b64': bundle_b64, 'bundle_sha256': hashlib.sha256(data).hexdigest()}, name)
 
@@ -175,7 +189,8 @@ def stored_bundle_bytes(payload: dict) -> bytes:
 
 def verify_stored(conn, context: dict, key: str) -> dict:
     """Re-validate a stored model before it may become active. Must be called in-scope."""
-    from ap_eye.analyzers.ml_window_adapter import WINDOW_FEATURES
+    from ap_eye.analyzers.ml_request_adapter import REQUEST_FEATURE_SCHEMA
+    from ap_eye.analyzers.ml_request_scoring import activation_problem
     payload = _scoped_payload(conn, context, key)
     data = stored_bundle_bytes(payload)
     from ap_eye.analyzers.ml_bundle import BundleError, load_bundle_bytes
@@ -183,9 +198,11 @@ def verify_stored(conn, context: dict, key: str) -> dict:
         bundle = load_bundle_bytes(data, detector_name=payload.get('detector_name'))
     except BundleError:
         raise MlModelError(409, '저장된 모델 데이터가 손상됐거나 더 이상 유효하지 않습니다') from None
-    if bundle.features != list(WINDOW_FEATURES):
-        raise MlModelError(400, '이 모델의 특징 목록이 실시간 창 특징과 달라 활성화할 수 없습니다: '
-                                + ', '.join(WINDOW_FEATURES))
+    # Owner-aware production slot: only the exact /2 contract (16 estimator features). Legacy window models, /1
+    # four-feature request models and owner-ablation experiment bundles must never become active.
+    if activation_problem(bundle) is not None:
+        raise MlModelError(400, '이 모델은 owner-aware 요청 단위 특징 계약(' + REQUEST_FEATURE_SCHEMA
+                           + ')과 달라 활성화할 수 없습니다(예전 창·/1 요청 모델, 소유자 제외 실험 모델 불가)')
     return payload
 
 

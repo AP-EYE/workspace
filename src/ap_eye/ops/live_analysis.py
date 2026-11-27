@@ -27,6 +27,7 @@ from ap_eye.analyzers.behavior_rules import evaluate_events, observed_variables
 from ap_eye.analyzers.contract import EVENT_KEYS, build_event_input, validate_input
 from ap_eye.analyzers.path_query_conflict import FIELD as CONFLICT_FIELD, load_routes
 from ap_eye.analyzers.ml_default_bundle import DEFAULT_API_ID, default_model_path, ensure_default_bundle
+from ap_eye.analyzers.ml_request_scoring import score_requests, unavailable, window_requests
 from ap_eye.analyzers.ml_window_adapter import window_to_vector
 from ap_eye.analyzers.rule_config import rule_info, validate_rules
 from ap_eye.screening.analyzers import GuardedSemIf
@@ -225,6 +226,57 @@ def _core(event: dict) -> dict:
     return {key: event[key] for key in EVENT_KEYS if key in event}
 
 
+def build_request_ml_result(requests: list[dict] | None, reason: str | None = None, *, conn=None,
+                            environment: str = "observed", source_name: str | None = None) -> dict:
+    """Score each request of ONE rule-cleared window with the active per-request model.
+
+    ``requests`` is None (with ``reason``) when the stored projection cannot be matched to the window.
+    There is no placeholder fallback: without an active compatible request bundle the result is
+    ``unavailable`` (routes to held, never clear). Never raises.
+    """
+    if requests is None:
+        return unavailable(reason or "legacy_projection")
+    named = None
+    try:
+        if conn is None:
+            return unavailable("no_request_model")
+        named = _named_model(conn, environment, source_name)
+        if named is None:
+            return unavailable("no_request_model")
+        from ap_eye.analyzers.ml_bundle import BundleError, load_bundle_bytes  # lazy: needs skops
+        payload = named["payload"]
+        try:
+            bundle = load_bundle_bytes(ml_models.stored_bundle_bytes(payload), detector_name=payload["detector_name"])
+        except BundleError:  # includes legacy schema-1 window bundles
+            return _with_provenance(unavailable("incompatible_model"), named)
+        return _with_provenance(score_requests(bundle, requests), named)
+    except Exception as exc:
+        logger.exception("per-request ML screening failed; recording status=error")
+        message = exc.message if isinstance(exc, ml_models.MlModelError) else f"{type(exc).__name__}: {exc}"
+        failure = {"status": "error", "unit": "request", "error": message}
+        return _with_provenance(failure, named) if named is not None else failure
+
+
+def route_window(rule_result, ml_requests, events: list[dict], *, api_id: str, actor: str, start: str,
+                 seconds: int, conn, environment: str, source_name: str | None,
+                 window_verified: bool = False) -> tuple[dict, dict]:
+    """Rule -> per-request ML for ONE window; shared by import and manual replay.
+
+    Request selection and scoring are lazy: they run only after a valid rule clear, so a rule hit or a held
+    rule never touches the projection or the model. A selection failure is an ``error`` result (held), not a clear.
+    """
+    def run() -> dict:
+        try:
+            requests, reason = window_requests(ml_requests, events, api_id=api_id, actor=actor, start=start,
+                                               seconds=seconds)
+        except (KeyError, TypeError, ValueError) as exc:
+            logger.warning("request projection could not be read: %s", type(exc).__name__)
+            return {"status": "error", "unit": "request", "error": "projection unreadable"}
+        return build_request_ml_result(requests, reason, conn=conn, environment=environment, source_name=source_name)
+
+    return sequential_first_stage(rule_result, run, window_verified=window_verified)
+
+
 def retained_input_start(first_time: str, events: list[dict], previous: dict | None) -> str:
     """Exclude the cut window and windows with lost evidence, not every prior window."""
     cutoff = _utc(first_time) + timedelta(microseconds=1)
@@ -285,7 +337,16 @@ def evaluate_import(conn, batch_id: str, batch: dict, username: str, default_rul
         complete = [start for start in starts if _utc(start) + timedelta(seconds=seconds) <= now]
         if batch.get('min_valid_start'):
             complete = [start for start in complete if _utc(start) >= _utc(batch['min_valid_start'])]
-        complete = complete[-1:]  # one explicit unevaluated status, not a wall of historical false negatives
+        # Coverage limit (explicit, never "all requests"): only the latest completed window is evaluated, so older
+        # completed windows are not scored. The omitted counts are recorded on the saved record.
+        def _count(starts_):
+            return sum(1 for event in scoped if _stamp(datetime.fromtimestamp(
+                int(_utc(event['timestamp']).timestamp()) // seconds * seconds, timezone.utc)) in starts_)
+        omitted_starts = set(complete[:-1])
+        coverage = {'completed_windows': len(complete), 'evaluated_windows': len(complete[-1:]),
+                    'omitted_windows': len(omitted_starts), 'evaluated_requests': _count(set(complete[-1:])),
+                    'omitted_requests': _count(omitted_starts)}
+        complete = complete[-1:]
         for start in complete:
             validate_input(build_event_input(scoped, api_id=api_id, actor=actor, observed_start=start))
             # One review record per source/window. New evidence revises the same record,
@@ -303,15 +364,15 @@ def evaluate_import(conn, batch_id: str, batch: dict, username: str, default_rul
                            'observed': {'requests': observed['requests'], 'distinct_ids': observed['distinct_ids']}}
             rule_result['observed_variables'] = observed_variables(observed, rules)
             if selector == 'semif':
-                coverage = batch.get('min_valid_start') or min(event['timestamp'] for event in full)
+                semif_coverage_start = batch.get('min_valid_start') or min(event['timestamp'] for event in full)
                 result, used = semif_result(full, api_id=api_id, actor=actor, start=start, seconds=seconds,
-                                            coverage_start=coverage, coverage_end=_stamp(now), case_id=key)
+                                            coverage_start=semif_coverage_start, coverage_end=_stamp(now), case_id=key)
             else:
                 result = rule_result
             input_digest = _digest({'events': sorted(used, key=lambda event: json.dumps(event, sort_keys=True)),
                                     'min_valid_start': batch.get('min_valid_start')})
-            # A valid rule clear stays a clear. Without an external completeness watermark the window is not
-            # known to be complete, so that fact is recorded (window_verified=False) rather than faked.
+            # A valid clear is routed as no_signal; provenance metadata is not a routing gate.
+            # Neither file-tail imports nor the auto-ingest event timestamp prove completeness.
             payload = {'origin': origin, 'environment': batch['environment'],
                        'source_name': batch['source_name'], 'source_id': batch['source_id'],
                        'api_id': api_id, 'actor': actor,
@@ -323,11 +384,14 @@ def evaluate_import(conn, batch_id: str, batch: dict, username: str, default_rul
             payload['ip_reputation'] = summarize(event.get('ip_reputation') for event in full
                 if _utc(start) <= _utc(event['timestamp']) < _utc(start) + timedelta(seconds=seconds))
             # Sequential: ML runs only after a valid rule clear; a rule hit is routed with ML recorded as not_run.
-            payload['ml_result'], payload['routing'] = sequential_first_stage(
-                rule_result, lambda: build_ml_result(observed, conn=conn, environment=batch['environment'],
-                                                     source_name=batch['source_name']), window_verified=False)
+            verified = False  # No producer-provided completeness watermark exists for this source.
+            payload['ml_result'], payload['routing'] = route_window(
+                rule_result, batch.get('ml_requests'), scoped, api_id=api_id, actor=actor, start=start,
+                seconds=seconds, conn=conn, environment=batch['environment'], source_name=batch['source_name'],
+                window_verified=verified)
             payload['rule_result'] = rule_result
-            payload['window_verified'] = False
+            payload['window_verified'] = verified
+            payload['request_coverage'] = coverage
             anchors = [event for event in full if event.get('request_id')
                        and _utc(start) <= _utc(event['timestamp']) < _utc(start) + timedelta(seconds=seconds)]
             if anchors:
