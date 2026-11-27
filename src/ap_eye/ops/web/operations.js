@@ -333,14 +333,22 @@ function opsAnalysisResults(rows, user, ruleHistory, explanations, stage2, allRo
     }
     const selected = new Set(preparing.map((row) => JSON.stringify([row.payload.api_id, row.payload.actor])));
     const current = [...latest.entries()].filter(([key, row]) => selected.has(key) && opsBaselineProgress(row.payload.result)).map(([, row]) => row);
-    const entries = current.map((row) => {
-      const progress = opsBaselineProgress(row.payload.result);
-      const actor = row.payload.actor ? `요청자 ${String(row.payload.actor).slice(0, 8)}` : '요청자 미확인';
-      return `<li><span><code>${safe(row.payload.api_id || row.payload.result?.api_id || 'API 미확인')}</code><small>${safe(actor)}</small></span><strong>${safe(progress.found)} / ${safe(progress.required)} 구간</strong></li>`;
+    const progresses = current.map((row) => opsBaselineProgress(row.payload.result));
+    const required = progresses[0]?.required ?? '';
+    const found = Math.max(0, ...progresses.map((progress) => Number(progress.found || 0)));
+    const entries = current.map((row, index) => {
+      const progress = progresses[index];
+      const actor = row.payload.actor ? String(row.payload.actor).slice(0, 8) : '미확인';
+      return `<tr><td><code>${safe(row.payload.api_id || row.payload.result?.api_id || 'API 미확인')}</code></td><td>${safe(actor)}</td><td>${safe(progress.found)} / ${safe(progress.required)} 구간</td></tr>`;
     }).join('');
-    group = `<section class="analysis-preparing" aria-label="기준 기록 부족 이력"><div class="analysis-preparing-head"><div><strong>${current.length ? '분석 준비 중' : '이전 기준 기록 부족'}</strong><p>${current.length ? '같은 요청자와 API의 이전 요청 구간이 부족합니다. 마지막 평가 기준이며 정상 판정은 아닙니다.' : '이전 평가에서 기준 기록이 부족했던 이력입니다.'}</p></div>${current.length ? `<span>${current.length}개 대상</span>` : ''}</div>${current.length ? `<ul class="analysis-preparing-list">${entries}</ul>` : ''}<details class="analysis-preparing-history" data-preparing-history><summary>기준 기록 부족 평가 ${preparing.length}건 보기</summary><div class="analysis-history-grid">${opsResults(preparing, 'analysis', user, ruleHistory, explanations, {mlNotice:true}, stage2)}</div></details></section>`;
+    const summary = current.length
+      ? `${current.length}개 대상, 가장 많이 쌓인 기록 ${found}/${safe(required)} 구간. SemIf는 같은 요청자와 API의 이전 구간이 ${safe(required)}개 쌓여야 판단해요. 정상 판정이 아니에요.`
+      : '이전 평가에서 기준 기록이 부족했던 이력입니다.';
+    const table = current.length ? `<details class="analysis-preparing-targets"><summary>대상 목록 보기</summary><table class="analysis-preparing-table"><thead><tr><th>API</th><th>요청자</th><th>기록</th></tr></thead><tbody>${entries}</tbody></table></details>` : '';
+    group = `<section class="analysis-preparing" aria-label="기준 기록 부족 이력"><div class="analysis-preparing-head"><strong>${current.length ? '분석 준비 중' : '이전 기준 기록 부족'}</strong><p>${summary}</p></div>${table}<details class="analysis-preparing-history" data-preparing-history><summary>기준 기록 부족 평가 ${preparing.length}건 보기</summary><div class="analysis-history-grid">${opsResults(preparing, 'analysis', user, ruleHistory, explanations, {mlNotice:true}, stage2)}</div></details></section>`;
   }
-  return group + (other.length ? opsResults(other, 'analysis', user, ruleHistory, explanations, {mlNotice:true}, stage2) : '');
+  // Results that need attention come first; the waiting-for-history note sits below them.
+  return (other.length ? opsResults(other, 'analysis', user, ruleHistory, explanations, {mlNotice:true}, stage2) : '') + group;
 }
 
 const opsEvidenceMetricName = (metric) => opsMetricNames[metric] || opsShippedEventNames[metric] || metric;

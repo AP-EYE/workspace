@@ -40,6 +40,11 @@ const later = pendingRow('later', 'actor-one', '2026-11-01T00:10:00Z', 12);
 later.payload.result = {api_id:'GET /api/memo', status:'ok', alert:true};
 const historyOnly = context.opsAnalysisResults([pendingRow('one', 'actor-one', '2026-11-01T00:00:00Z', 0)],
   {role:'viewer'}, [], {}, {}, [later, pendingRow('one', 'actor-one', '2026-11-01T00:00:00Z', 0)]);
+assert.match(grouped, /<table class="analysis-preparing-table">/);
+assert.doesNotMatch(grouped, /analysis-preparing-list/);
+const preparingOrder = context.opsAnalysisResults([later, pendingRow('three', 'actor-two', '2026-11-01T00:05:00Z', 1)],
+  {role:'viewer'}, [], {}, {});
+assert.ok(preparingOrder.indexOf("analysis-preparing") > preparingOrder.indexOf('GET /api/memo'), 'waiting note sits below results');
 assert.match(historyOnly, /이전 기준 기록 부족/);
 assert.doesNotMatch(historyOnly, /<strong>분석 준비 중<\/strong>/);
 assert.match(observedEvidence, /recent_requests/);
