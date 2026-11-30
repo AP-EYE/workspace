@@ -17,6 +17,7 @@ from http.client import HTTPException
 from psycopg.types.json import Jsonb
 
 from ap_eye.inventory.store import connect
+from ap_eye.collector.exact_search import CollectionError
 from ap_eye.model.contract import STAGE2_RESULT_VERSION, Stage2ContractError
 from ap_eye.model.routing import ROUTING_VERSION, route_first_stage
 from ap_eye.model.stage2 import (ANALYZER_VERSION, GENERATED_SOURCE_REFS, analyze_stage2, first_stage_state,
@@ -248,6 +249,13 @@ def process_one(conn, environment: str, *, backend=None) -> bool:
                 conn.execute('UPDATE ops_records SET payload=%s WHERE id=%s', (Jsonb(job), key))
             if job['state'] == 'superseded':
                 return True
+        except CollectionError:
+            job.update(state='failed', reason='session_collection_failed')
+            with conn.transaction():
+                if not _source(conn, job):
+                    job['state'] = 'superseded'
+                conn.execute('UPDATE ops_records SET payload=%s WHERE id=%s', (Jsonb(job), key))
+            return True
         except (LookupError, OSError, URLError, HTTPException):
             job['state'] = 'pending' if time() < job['session_deadline'] else 'failed'
             job['reason'] = 'session_waiting' if job['state'] == 'pending' else 'session_unavailable'

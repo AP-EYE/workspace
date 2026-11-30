@@ -4,7 +4,7 @@ from ap_eye.model.stage2 import prepare_session_input
 
 
 def enrich(prepared: dict, request_id: str) -> dict:
-    events = group_session(es_search(), request_id)
+    events = group_session(es_search(strict=True), request_id, through_anchor=True)
     if not any(event.get("anchor") and event.get("request_id") == request_id for event in events):
         raise LookupError("session anchor not yet available")
     return prepare_session_input(

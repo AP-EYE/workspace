@@ -65,6 +65,7 @@ class Stage2SessionTests(unittest.TestCase):
         self.assertEqual(prepared["schema_version"], SESSION_INPUT_VERSION)
         self.assertEqual(session_refs(self.summary), {
             "ev:session:flow": "observation",
+            "ev:session:relations": "observation",
             "ev:session:identity": "identity",
             "ev:session:object": "object",
             "ev:session:access": "access",

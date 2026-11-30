@@ -28,6 +28,7 @@ import urllib.request
 from typing import Callable
 
 from ap_eye.collector.gateway import SESSION_COOKIE, to_event
+from ap_eye.collector.exact_search import CollectionError, mapped_body
 
 INDEX = "filebeat-*"
 IDLE = datetime.timedelta(minutes=30)  # 토큰·쿠키 세션의 최대 요청 간격
@@ -48,13 +49,21 @@ def es_search(index: str = INDEX, *, strict: bool = False) -> Search:
     else:
         auth = "Basic " + base64.b64encode(f"elastic:{os.environ['ES_PASSWORD']}".encode()).decode()
 
+    mappings = None
+
     def search(body: dict) -> list:
-        request = urllib.request.Request(f"{host}/{index}/_search", data=json.dumps(body).encode(),
+        nonlocal mappings
+        if mappings is None:
+            request = urllib.request.Request(f"{host}/{index}/_mapping", headers={"Authorization": auth})
+            with urllib.request.urlopen(request, timeout=30) as response:
+                mappings = json.load(response)
+        rewritten = mapped_body(body, mappings)
+        request = urllib.request.Request(f"{host}/{index}/_search", data=json.dumps(rewritten).encode(),
                                          headers={"Content-Type": "application/json", "Authorization": auth})
         with urllib.request.urlopen(request, timeout=30) as response:
             result = json.load(response)
-            if strict and (result.get('timed_out') or result.get('_shards', {}).get('failed', 0)):
-                raise OSError('incomplete ES search')
+            if result.get('timed_out') or result.get('_shards', {}).get('failed', 0):
+                raise CollectionError('incomplete ES search')
             return result["hits"]["hits"]
     return search
 
@@ -192,11 +201,13 @@ def _same_connection(search: Search, source: list, hits: list, at: datetime.date
     return [hit for hit in found if not _someone_else(hit["_source"])]
 
 
-def group_session(search: Search, request_id: str, limit: int = LIMIT) -> list[dict]:
+def group_session(search: Search, request_id: str, limit: int = LIMIT, *, through_anchor: bool = False) -> list[dict]:
     """기준 요청(request_id)과 같은 세션의 요청을 시간순 이벤트로 돌려준다. 기준 요청이 없으면 LookupError."""
     hits = search({"query": {"term": {"http.request.id": request_id}}, "size": 1})
     if not hits:
         raise LookupError("request not found")
+    if _get(hits[0]['_source'], 'http.request.id') != request_id:
+        raise CollectionError('anchor exact-match mismatch')
     anchor = hits[0]
     headers = _get(anchor["_source"], "ap_eye.request.headers") or {}
     token, cookies = headers.get("authorization"), _session_cookies(headers)
@@ -256,6 +267,9 @@ def group_session(search: Search, request_id: str, limit: int = LIMIT) -> list[d
         event = to_event(to_record(hit["_source"]))
         event.update(basis=basis, anchor=hit["_id"] == anchor["_id"])
         events.append(event)
+    if through_anchor:
+        anchor_pos = next(n for n, event in enumerate(events) if event.get('anchor'))
+        events = events[:anchor_pos + 1]
     return events
 
 
