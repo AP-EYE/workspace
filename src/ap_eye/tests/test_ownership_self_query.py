@@ -70,6 +70,13 @@ class Stage2FactTests(unittest.TestCase):
         prepared = prepare_input({"status": "ok", "decision": "suspect"}, session=summary)
         self.assertNotIn("BOLA", generation_schema(catalog(prepared), input_facts(prepared))["properties"]["decision"]["enum"])
 
+    def test_username_from_an_earlier_response_links_the_queried_object(self):
+        # #214 #5: /api/user/{id} returned the username just before getNote?username= read it
+        lookup = event("/api/user/bob", content={"user": {"username": "bob"}}, t="2026-11-25T21:13:30Z")
+        note = event("/api/getNote", query="username=bob", anchor=True, t="2026-11-25T21:13:49Z")
+        anchor = next(e for e in summarize_session([lookup, note], ownership=Ownership(CONFIG))["events"] if e.get("anchor"))
+        self.assertEqual(anchor["from"], {"seq": 1, "field": "user.username"})
+
     def test_without_self_rule_or_policy_nothing_is_decided(self):
         self.assertNotIn("identity", facts(session("bob", profile=False)))
         no_policy = Ownership({"owners": {"GET /api/getNote": {"query": "username"}}, "selves": CONFIG["selves"]})

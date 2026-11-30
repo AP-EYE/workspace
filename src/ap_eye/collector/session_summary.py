@@ -150,7 +150,12 @@ def _field_object_kind(dot_key: str, endpoint_kind: str | None) -> str | None:
     """응답 필드가 가리키는 객체 종류를 정한다. 소유자/비-ID 필드는 None을 돌려 연결에서 뺀다."""
     parts = dot_key.split(".")
     leaf = parts[-1]
-    if _is_owner_key(leaf) or not (_is_id_key(leaf) or leaf.lower() == "uid"):
+    if _is_owner_key(leaf):
+        return None
+    # #281: 쿼리 객체로 인정한 사용자 지칭 키(username 등)는 응답에서도 같은 'user' 종류로 연결한다
+    if leaf.lower() in USER_REF_QUERY_KEYS:
+        return "user"
+    if not (_is_id_key(leaf) or leaf.lower() == "uid"):
         return None
     explicit = _id_key_kind(leaf)
     if explicit is not None:

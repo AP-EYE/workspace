@@ -27,7 +27,7 @@ from .stage2_generation import REASONS, check_facts, generation_schema, validate
 CONFIG_PATH = Path(__file__).with_name('stage2-config.json')
 INPUT_VERSION = 'ap-eye.stage2-input/1'
 SESSION_INPUT_VERSION = 'ap-eye.stage2-input/2'
-ANALYZER_VERSION = 'ap-eye.stage2-analyzer/7'
+ANALYZER_VERSION = 'ap-eye.stage2-analyzer/8'
 RULE_SOURCE_REF, ML_SOURCE_REF = 'first-stage-input', 'first-stage-ml'
 GENERATED_SOURCE_REFS = (RULE_SOURCE_REF, ML_SOURCE_REF)
 _SAFE_VERSION = re.compile(r'[A-Za-z0-9._-]{1,32}')
@@ -310,6 +310,9 @@ HTTP 상태는 "상태 코드", anonymous는 "인증 정보 없음", blocked는 
 Schema 키, 상태 값, 근거 ref와 원문 필드 이름은 지정된 표기를 유지한다.
 먼저 evidence에 근거별 해석을 작성하고, 설명한 근거로 basis를 작성한 뒤 decision과 reason을 선택한다.
 - identity/object: 요청 주체/대상 객체 대응이 확인되면 confirmed, 불명확하면 unknown.
+  object는 anchor.object(요청이 경로·쿼리로 지정한 객체 가명)가 있고 그 요청의 응답이 확인되면 confirmed다.
+  from(앞선 응답에서 얻은 경로)은 보조 근거라 없어도 object를 unknown으로 내리지 않는다.
+  소유자·공개 정책은 object가 아니라 authorization에서 판단한다.
 - authorization: 독립 근거상 이 주체가 이 객체를 읽어도 되면 allowed, 읽으면 안 되면 denied.
   실제 서버가 내용을 반환했어도 PRIVATE 소유자 전용이면 비소유자의 authorization은 denied다.
   PUBLIC 또는 검증된 공유 허용이면 타인 소유라도 allowed다.
