@@ -8,8 +8,10 @@ import json
 import unittest
 
 from ap_eye.collector.session_summary import summarize_session
-from ap_eye.model.stage2 import catalog, input_facts, prepare_input
-from ap_eye.model.stage2_generation import generation_schema
+from ap_eye.model.stage2 import analyze_stage2, catalog, input_facts, prepare_input
+from ap_eye.model.stage2_generation import REASONS, generation_schema
+from ap_eye.tests.test_stage2_connector import CONFIG as MODEL_CONFIG
+from ap_eye.tests.test_stage2_issue271 import answer
 from ap_eye.screening.ownership import Ownership, response_owners, self_identity
 
 CONFIG = {"owners": {"GET /api/getNote": {"query": "username", "owner_only": True}},
@@ -81,6 +83,47 @@ class Stage2FactTests(unittest.TestCase):
         self.assertNotIn("identity", facts(session("bob", profile=False)))
         no_policy = Ownership({"owners": {"GET /api/getNote": {"query": "username"}}, "selves": CONFIG["selves"]})
         self.assertNotIn("authorization", facts(session("bob", ownership=no_policy)))
+
+
+class Replies:
+    name = model = 'fake:test'
+
+    def __init__(self, *texts):
+        self.texts, self.calls = list(texts), []
+
+    def generate(self, system, user):
+        self.calls.append(system)
+        return self.texts.pop(0)
+
+
+class ConsistencyRetryTests(unittest.TestCase):
+    """#1 under /8: the 4B cited the full BOLA basis but chose 보류."""
+
+    def setUp(self):
+        self.prepared = prepare_input({"status": "ok", "decision": "suspect"}, session=session("bob"))
+        refs = {kind: [ref for ref, category in catalog(self.prepared).items() if category == kind]
+                for kind in ("identity", "object", "authorization", "access")}
+        states = {"identity": "confirmed", "object": "confirmed", "authorization": "denied", "access": "returned"}
+        basis = {kind: {"state": state, "refs": refs[kind][:1]} for kind, state in states.items()}
+        self.hold = answer(self.prepared, "보류", basis, REASONS["hold"])
+        self.bola = answer(self.prepared, "BOLA", basis, REASONS["denied_returned"])
+
+    def run_model(self, backend):
+        return analyze_stage2(self.prepared, config=MODEL_CONFIG, backend=backend)
+
+    def test_inconsistent_hold_is_asked_once_more_with_a_note(self):
+        backend = Replies(self.hold, self.bola)
+        run = self.run_model(backend)
+        self.assertEqual((run["model_calls"], run["result"]["analysis"]["decision"]), (2, "BOLA"))
+        self.assertIn("BOLA 조합과 같은데 decision이 보류", backend.calls[1])
+
+    def test_second_inconsistent_answer_is_an_error(self):
+        run = self.run_model(Replies(self.hold, self.hold))
+        self.assertEqual((run["model_calls"], run["result"]["status"], run["validation_error"]["path"]),
+                         (2, "error", "$.decision"))
+
+    def test_consistent_answer_is_not_retried(self):
+        self.assertEqual(self.run_model(Replies(self.bola))["model_calls"], 1)
 
 
 if __name__ == "__main__":

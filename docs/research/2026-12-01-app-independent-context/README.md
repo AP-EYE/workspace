@@ -97,18 +97,19 @@ python src/ap_eye/experiments/issue280_context_probe.py
 
 운영 서비스 API로 #214 정답 6건을 다시 분석했다. 이전 시도와 실패 기록(모델 로딩 시간 초과 4건)은 이력에 보존했다.
 
-| 사례 | 정답 | `/6` (#280) | `/7` (#280 + #281) | `/7` 근거 (identity · object · authorization · access) |
-|---|---|---|---|---|
-| #1 crAPI 차량 위치 | BOLA | 보류 | **BOLA** | confirmed · confirmed · denied · returned |
-| #2 DVAPI 노트 | BOLA | 보류 | 보류 | confirmed · unknown · denied · returned |
-| #3 DVAPI 노트 | BOLA | 보류 | **BOLA** | confirmed · confirmed · denied · returned |
-| #4 DVAPI 노트 | BOLA | 보류 | **BOLA** | confirmed · confirmed · denied · returned |
-| #5 DVAPI 노트 | BOLA | 보류 | 보류 | confirmed · unknown · denied · returned |
-| #6 DVAPI 익명 차단 | 차단 | 정상 | 정상 | anonymous · confirmed · unknown · blocked |
+| 사례 | 정답 | `/6` (#280) | `/7` (#280 + #281) | `/9` (최종) | `/7` 근거 (identity · object · authorization · access) |
+|---|---|---|---|---|---|
+| #1 crAPI 차량 위치 | BOLA | 보류 | **BOLA** | **BOLA** | confirmed · confirmed · denied · returned |
+| #2 DVAPI 노트 | BOLA | 보류 | 보류 | **BOLA** | confirmed · unknown · denied · returned |
+| #3 DVAPI 노트 | BOLA | 보류 | **BOLA** | **BOLA** | confirmed · confirmed · denied · returned |
+| #4 DVAPI 노트 | BOLA | 보류 | **BOLA** | **BOLA** | confirmed · confirmed · denied · returned |
+| #5 DVAPI 노트 | BOLA | 보류 | 보류 | **BOLA** | confirmed · unknown · denied · returned |
+| #6 DVAPI 익명 차단 | 차단 | 정상 | 정상 | 정상 | anonymous · confirmed · unknown · blocked |
 
 - `/6`은 세션을 기준 요청까지 복원했지만 로그인 응답이 없어 identity가 unknown이었고, authorization 근거가 없어 BOLA 선택지가 열리지 않았다. 결과: [operational-reanalysis-v6.json](operational-reanalysis-v6.json).
 - `/7`(#281)은 검토된 설정 [ownership-issue214.json](../../../src/examples/ownership-issue214.json)을 썼다. 같은 토큰의 자기 조회 응답(DVAPI `/api/profile`, crAPI `/identity/api/v2/user/dashboard`)으로 요청자를 확인하고, 소유자 전용(`owner_only`) API에서 요청자와 소유자를 비교해 authorization을 로그 사실로 넘긴다. object는 모델이 판단한다. 결과: [operational-reanalysis.json](operational-reanalysis.json).
 - #2·#5는 identity·authorization·access가 모두 확정됐는데 4B가 object를 unknown으로 둬서 보류했다. 모델 판단의 한계로 기록하고, object를 규칙으로 고정하지 않았다.
 - **본인 노트 대조군:** #3 세션에서 같은 토큰이 자기 노트를 읽은 요청(21:13:44)을 같은 경로로 분석하면 authorization이 allowed가 되고 선택지는 보류·정상뿐이다. 4B 결과는 정상이다. 대조군 결과는 운영 기록에 남기지 않고 컨테이너에서 직접 실행했다.
-- **`/8` (object 원인 수정):** 응답 필드 `username`이 쿼리 객체와 같은 `user` 종류로 연결되지 않아 `from`이 비어 있었다. 연결을 고치고, 프롬프트에 "object는 요청이 지정한 객체이고 from은 보조 근거, 정책은 authorization"을 명시했다. 결과 #2~#5 BOLA, #6 정상, #1 보류. #1은 4B가 고른 근거 네 항목이 BOLA 조합과 정확히 같은데도 보류를 골랐다(제한 사유도 사실과 다름). 본인 노트 대조군은 계속 정상. 결과: [operational-reanalysis.json](operational-reanalysis.json), 이전 `/7`: [operational-reanalysis-v7.json](operational-reanalysis-v7.json).
+- **`/8` (object 원인 수정):** 응답 필드 `username`이 쿼리 객체와 같은 `user` 종류로 연결되지 않아 `from`이 비어 있었다. 연결을 고치고, 프롬프트에 "object는 요청이 지정한 객체이고 from은 보조 근거, 정책은 authorization"을 명시했다. 결과 #2~#5 BOLA, #6 정상, #1 보류. #1은 4B가 고른 근거 네 항목이 BOLA 조합과 정확히 같은데도 보류를 골랐다(제한 사유도 사실과 다름). 본인 노트 대조군은 계속 정상. 결과: [operational-reanalysis-v8.json](operational-reanalysis-v8.json), 이전 `/7`: [operational-reanalysis-v7.json](operational-reanalysis-v7.json).
+- **`/9` (판정 일관성 검사):** 모델이 고른 basis가 한 판정 조합을 완성하는데 다른 판정을 내면, 모순을 알리는 한 줄을 시스템 프롬프트에 붙여 한 번 더 묻는다. 판정은 계속 모델이 내고 코드가 바꾸지 않는다. 재시도도 모순이면 `invalid_stage2_analysis`(`$.decision`) 오류로 남긴다. 결과 6건 모두 정답(#1만 재시도 1회로 BOLA, 나머지는 1회 호출). 본인 노트 대조군은 정상. 결과: [operational-reanalysis.json](operational-reanalysis.json).
 - 한계: 정답 6건과 대조군 1건뿐이고, 소유자 전용 정책은 사람이 검토해 넣은 설정이다. 설정이 틀리면 판정도 틀린다. 정책을 자동 추천하지 않는다.

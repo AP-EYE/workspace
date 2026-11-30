@@ -22,12 +22,13 @@ from .contract import (STAGE2_BASIS_STATES, STAGE2_ERROR_CODES, STAGE2_SCHEMA_VE
                        Stage2ContractError, build_summary, make_stage2_result,
                        parse_stage2_analysis, _numbers_only)
 from .routing import ml_branch_state
-from .stage2_generation import REASONS, check_facts, generation_schema, validate_conclusion
+from .stage2_generation import (REASONS, check_consistency, check_facts, consistency_note, generation_schema,
+                                implied_decision, validate_conclusion)
 
 CONFIG_PATH = Path(__file__).with_name('stage2-config.json')
 INPUT_VERSION = 'ap-eye.stage2-input/1'
 SESSION_INPUT_VERSION = 'ap-eye.stage2-input/2'
-ANALYZER_VERSION = 'ap-eye.stage2-analyzer/8'
+ANALYZER_VERSION = 'ap-eye.stage2-analyzer/9'
 RULE_SOURCE_REF, ML_SOURCE_REF = 'first-stage-input', 'first-stage-ml'
 GENERATED_SOURCE_REFS = (RULE_SOURCE_REF, ML_SOURCE_REF)
 _SAFE_VERSION = re.compile(r'[A-Za-z0-9._-]{1,32}')
@@ -405,17 +406,24 @@ def analyze_stage2(prepared: dict, *, analysis_id=None, backend=None, config=Non
                                     timeout_seconds=config['timeout_seconds'], temperature=config.get('temperature', 0),
                                     max_output_tokens=config['max_output_tokens'])
         context['model'], context['model_version'] = _model_identity(backend, config)
-        calls += 1
-        # Production Ollama uses constrained output. Injected text backends keep
-        # the same validation and are useful for deterministic failure tests.
-        if hasattr(backend, 'generate_structured'):
-            text = backend.generate_structured(system, user, generation_schema(catalog(prepared), input_facts(prepared)))
-        else:
-            text = backend.generate(system, user)
-        if not isinstance(text, str) or not text.strip():
-            return finish('error', 'empty_response')
-        analysis = parse_stage2_analysis(text, evidence_catalog=catalog(prepared))
-        return finish('ok', analysis=validate_conclusion(check_facts(analysis, input_facts(prepared))))
+        prompt = system
+        for retry in (False, True):
+            calls += 1
+            # Production Ollama uses constrained output. Injected text backends keep
+            # the same validation and are useful for deterministic failure tests.
+            if hasattr(backend, 'generate_structured'):
+                text = backend.generate_structured(prompt, user, generation_schema(catalog(prepared), input_facts(prepared)))
+            else:
+                text = backend.generate(prompt, user)
+            if not isinstance(text, str) or not text.strip():
+                return finish('error', 'empty_response')
+            analysis = parse_stage2_analysis(text, evidence_catalog=catalog(prepared))
+            analysis = validate_conclusion(check_facts(analysis, input_facts(prepared)))
+            # The model still decides; a basis that names one decision while it picks another is asked once more.
+            if retry or implied_decision(analysis) in (None, analysis['decision']):
+                break
+            prompt = system + '\n' + consistency_note(analysis)
+        return finish('ok', analysis=check_consistency(analysis))
     except Stage2ContractError as error:
         # Code/path are validator-owned. Do not store untrusted raw output or
         # exception text; the synthetic-fixture probe can opt in to raw capture.

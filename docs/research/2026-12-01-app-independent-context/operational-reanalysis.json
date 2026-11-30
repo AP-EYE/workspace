@@ -3,13 +3,13 @@
   "cases": [
     {
       "case": "issue214-eval-1",
-      "job_id": "stage2:16db4ffb9d053b6b575f470c44687aebd8b5c733ea740ea90a7caf7260096bb6",
-      "attempt": 7,
-      "saved_at": "2026-11-30T18:41:16.174669+00:00",
+      "job_id": "stage2:4e982d67d8431e6176d9901233fc3aabb75a96851795892e71f6cab232b1217f",
+      "attempt": 8,
+      "saved_at": "2026-11-30T23:48:57.022465+00:00",
       "before_decision": "보류",
       "state": "completed",
-      "decision": "보류",
-      "reason": "제공된 근거만으로 정상 또는 BOLA를 확정할 수 없어 보류한다.",
+      "decision": "BOLA",
+      "reason": "확인된 주체와 객체에 대해 읽기가 금지되지만 실제 내용이 반환되어 BOLA다.",
       "job_reason": null,
       "basis": {
         "access": "returned",
@@ -18,14 +18,14 @@
         "authorization": "denied"
       },
       "limitations": [
-        "HTTP 200 상태 코드와 실제 데이터 반환 여부 간의 불일치로 접근 차단 여부를 명확히 판단하기 어렵다.",
-        "세션 흐름과 소유자 정책 근거만으로는 BOLA 를 확정할 수 없다."
+        "seq 8 의 요청이 seq 4 와 seq 5 의 동일한 객체(V7)를 조회했는지 확인되지 않았으나, authorization 은 seq 4/5 에서 이미 denied 로 확정되어 BOLA 판정에 영향을 주지 않는다.",
+        "V9 소유자의 구체적인 권한 정책 세부 사항에 대한 추가 검증이 필요하다."
       ],
       "error_code": null,
       "validation_error": null,
-      "analyzer_version": "ap-eye.stage2-analyzer/8",
+      "analyzer_version": "ap-eye.stage2-analyzer/9",
       "model": "qwen3.5:4b",
-      "model_calls": 1,
+      "model_calls": 2,
       "context_model_calls": 1,
       "mcp": {
         "tool": "read_session",
@@ -40,17 +40,17 @@
         "transport": "stdio",
         "search_calls": 4,
         "result_sha256": "8b71b8f785c4fbd9c045135aa1179f5203d352d91062c784c46bf72a37653d79",
-        "elapsed_seconds": 44.892,
+        "elapsed_seconds": 64.176,
         "context_model_calls": 1
       },
       "session_events": 8,
-      "elapsed_seconds": 11.16273845700016
+      "elapsed_seconds": 24.325017822997324
     },
     {
       "case": "issue214-eval-2",
-      "job_id": "stage2:62d33f3cc103475e47f1d55fe84ac6b24f5beea159719f698dc6515de0f30d9d",
-      "attempt": 7,
-      "saved_at": "2026-11-30T18:41:33.899221+00:00",
+      "job_id": "stage2:f02e13422e973dec332c85d12d1b2faf2cb5d3741e1c76d238b211e9dc3811e3",
+      "attempt": 8,
+      "saved_at": "2026-11-30T23:49:17.919616+00:00",
       "before_decision": "보류",
       "state": "completed",
       "decision": "BOLA",
@@ -68,7 +68,7 @@
       ],
       "error_code": null,
       "validation_error": null,
-      "analyzer_version": "ap-eye.stage2-analyzer/8",
+      "analyzer_version": "ap-eye.stage2-analyzer/9",
       "model": "qwen3.5:4b",
       "model_calls": 1,
       "context_model_calls": 1,
@@ -85,17 +85,17 @@
         "transport": "stdio",
         "search_calls": 4,
         "result_sha256": "4a47ede33f951ed1999282f55639a5d794e27109abc75050c719daa6dcb19cbb",
-        "elapsed_seconds": 1.851,
+        "elapsed_seconds": 2.687,
         "context_model_calls": 1
       },
       "session_events": 25,
-      "elapsed_seconds": 12.850433039000563
+      "elapsed_seconds": 13.468184139997902
     },
     {
       "case": "issue214-eval-3",
-      "job_id": "stage2:63b3533c238018a8c5ba22707e59fcd2c7ed8d13d7b181cf2de9b7acb6ae24d4",
-      "attempt": 5,
-      "saved_at": "2026-11-30T18:41:54.055231+00:00",
+      "job_id": "stage2:4c2c500093ccdb4ead5c29e18843c3bf9d580292598361d5cd9026eb97baf69b",
+      "attempt": 6,
+      "saved_at": "2026-11-30T23:49:37.735545+00:00",
       "before_decision": "보류",
       "state": "completed",
       "decision": "BOLA",
@@ -113,7 +113,7 @@
       ],
       "error_code": null,
       "validation_error": null,
-      "analyzer_version": "ap-eye.stage2-analyzer/8",
+      "analyzer_version": "ap-eye.stage2-analyzer/9",
       "model": "qwen3.5:4b",
       "model_calls": 1,
       "context_model_calls": 1,
@@ -130,17 +130,17 @@
         "transport": "stdio",
         "search_calls": 4,
         "result_sha256": "2bc5bcb5f774975d54978f5463e83e5501d1dd443a43ee46ce8faeb8c03a25f3",
-        "elapsed_seconds": 1.899,
+        "elapsed_seconds": 2.34,
         "context_model_calls": 1
       },
       "session_events": 8,
-      "elapsed_seconds": 13.249570531001154
+      "elapsed_seconds": 13.78549093300171
     },
     {
       "case": "issue214-eval-4",
-      "job_id": "stage2:eefb0e331bb7ef63f4eb52b627bede91898223906aad43f14f4824cb8abf4e9f",
-      "attempt": 5,
-      "saved_at": "2026-11-30T18:42:08.347667+00:00",
+      "job_id": "stage2:47fbcb3192582c6cd6e2743fc9e64677e9eaa5cadb085dad820bafa76986cf29",
+      "attempt": 6,
+      "saved_at": "2026-11-30T23:49:51.775719+00:00",
       "before_decision": "보류",
       "state": "completed",
       "decision": "BOLA",
@@ -158,7 +158,7 @@
       ],
       "error_code": null,
       "validation_error": null,
-      "analyzer_version": "ap-eye.stage2-analyzer/8",
+      "analyzer_version": "ap-eye.stage2-analyzer/9",
       "model": "qwen3.5:4b",
       "model_calls": 1,
       "context_model_calls": 1,
@@ -175,17 +175,17 @@
         "transport": "stdio",
         "search_calls": 4,
         "result_sha256": "191e73b49b1067686af5294aaa6ea2fd6e4355e3f96dc9dc5edc2077c756f3d7",
-        "elapsed_seconds": 1.839,
+        "elapsed_seconds": 2.182,
         "context_model_calls": 1
       },
       "session_events": 9,
-      "elapsed_seconds": 10.437897576999603
+      "elapsed_seconds": 10.820408896001027
     },
     {
       "case": "issue214-eval-5",
-      "job_id": "stage2:839e991d432f7e9308f516cfe83fd79899e89036ed2efdd5c35477ce8169855e",
-      "attempt": 5,
-      "saved_at": "2026-11-30T18:42:24.425599+00:00",
+      "job_id": "stage2:651884c37f101067f50115983c40c2b4974b92af679ec28706280dbeff7b4ce8",
+      "attempt": 6,
+      "saved_at": "2026-11-30T23:50:08.566673+00:00",
       "before_decision": "보류",
       "state": "completed",
       "decision": "BOLA",
@@ -202,7 +202,7 @@
       ],
       "error_code": null,
       "validation_error": null,
-      "analyzer_version": "ap-eye.stage2-analyzer/8",
+      "analyzer_version": "ap-eye.stage2-analyzer/9",
       "model": "qwen3.5:4b",
       "model_calls": 1,
       "context_model_calls": 1,
@@ -219,17 +219,17 @@
         "transport": "stdio",
         "search_calls": 4,
         "result_sha256": "d139a335a9261dad7ccca10872bae42d03fbc4eaaa98f363ca9ffdba8b7c4c59",
-        "elapsed_seconds": 1.811,
+        "elapsed_seconds": 2.819,
         "context_model_calls": 1
       },
       "session_events": 4,
-      "elapsed_seconds": 11.148514554999565
+      "elapsed_seconds": 11.268599225000798
     },
     {
       "case": "issue214-eval-6",
-      "job_id": "stage2:9e2f78842864fad93fb5a0f2f770af35411014fe9b51b3950cc8fc2f773a33b7",
-      "attempt": 10,
-      "saved_at": "2026-11-30T18:42:40.000753+00:00",
+      "job_id": "stage2:0ca2fa32a839f5c1eaff7118219432d69103dff6ae3814e2aeedfee3ad9fbe01",
+      "attempt": 11,
+      "saved_at": "2026-11-30T23:50:21.506384+00:00",
       "before_decision": "정상",
       "state": "completed",
       "decision": "정상",
@@ -248,7 +248,7 @@
       ],
       "error_code": null,
       "validation_error": null,
-      "analyzer_version": "ap-eye.stage2-analyzer/8",
+      "analyzer_version": "ap-eye.stage2-analyzer/9",
       "model": "qwen3.5:4b",
       "model_calls": 1,
       "context_model_calls": 1,
@@ -265,11 +265,11 @@
         "transport": "stdio",
         "search_calls": 3,
         "result_sha256": "60bba685511f06081c7c43e629564d08f719d4cae39dcfa9fe79d938bcb8c52b",
-        "elapsed_seconds": 2.107,
+        "elapsed_seconds": 2.261,
         "context_model_calls": 1
       },
       "session_events": 3,
-      "elapsed_seconds": 9.326842225000291
+      "elapsed_seconds": 9.647775561003073
     }
   ],
   "old_attempts_preserved": true

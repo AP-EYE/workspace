@@ -52,6 +52,24 @@ def check_facts(value: dict, facts: dict[str, str]) -> dict:
     return value
 
 
+def implied_decision(value: dict) -> str | None:
+    """The decision the model's own basis already completes, if any (보류 means incomplete)."""
+    forced = fact_decision({kind: item['state'] for kind, item in value['basis'].items()})
+    return forced[0] if forced else None
+
+
+def consistency_note(value: dict) -> str:
+    return (f"이전 답은 basis 네 항목이 {implied_decision(value)} 조합과 같은데 decision이 {value['decision']}였다. "
+            "basis를 다시 검토해 decision과 일치시켜라.")
+
+
+def check_consistency(value: dict) -> dict:
+    implied = implied_decision(value)
+    if implied and value['decision'] != implied:
+        raise Stage2ContractError('invalid_stage2_analysis', '$.decision')
+    return value
+
+
 def validate_conclusion(value: dict) -> dict:
     if value['reason'] != conclusion_reason(value):
         raise Stage2ContractError('invalid_stage2_analysis', '$.reason')
