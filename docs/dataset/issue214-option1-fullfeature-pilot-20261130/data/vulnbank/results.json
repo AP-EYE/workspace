@@ -1,0 +1,1262 @@
+{
+ "app": "vulnbank",
+ "run_dir": "out\\pilotA-vulnbank",
+ "window_seconds": 60,
+ "feature_version": "screening-features/6",
+ "window_unit": "(api_id, actor=token fingerprint, 60s-slot) window; NOT request- or campaign-level",
+ "ranges_utc": {
+  "train": [
+   "2026-11-30T02:10:12+00:00",
+   "2026-11-30T02:15:12+00:00"
+  ],
+  "calibration": [
+   "2026-11-30T02:15:14+00:00",
+   "2026-11-30T02:18:14+00:00"
+  ],
+  "evaluation": [
+   "2026-11-30T02:18:16+00:00",
+   "2026-11-30T02:21:16+00:00"
+  ],
+  "attack": [
+   "2026-11-30T02:21:23+00:00",
+   "2026-11-30T02:26:23+00:00"
+  ]
+ },
+ "window_counts": {
+  "train": 211,
+  "calibration": 40,
+  "evaluation": 38,
+  "attack": 27,
+  "attack_labelled": 27
+ },
+ "requests_in_es_ranges": {
+  "train": 4686,
+  "calibration": 978,
+  "evaluation": 931,
+  "attack": 109
+ },
+ "incomplete_tail_requests": {
+  "train": 0,
+  "calibration": 0,
+  "evaluation": 0,
+  "attack": 0
+ },
+ "anonymous_requests_in_range": {
+  "train": 91,
+  "calibration": 21,
+  "evaluation": 19,
+  "attack": 33
+ },
+ "attack_requests": {
+  "replayed": 106,
+  "label_attack": 106,
+  "label_unverified": 0,
+  "anonymous_no_token": 30,
+  "authenticated": 76,
+  "unknown_replayed": 0,
+  "in_attack_windows": 76,
+  "by_basis": {
+   "negative_auth_probe": 70,
+   "anonymous_private_probe": 8,
+   "sql_payload": 18,
+   "prompt_injection_payload": 7,
+   "xss_payload": 3
+  },
+  "status_original_vs_replayed": {
+   "original": {
+    "400": 9,
+    "500": 71,
+    "401": 18,
+    "200": 5,
+    "404": 1,
+    "429": 2
+   },
+   "replayed": {
+    "401": 69,
+    "500": 26,
+    "400": 4,
+    "200": 5,
+    "429": 2
+   }
+  }
+ },
+ "feature_presence": {
+  "normal": {
+   "request_count": {
+    "present": 289,
+    "n": 289,
+    "rate": 1.0,
+    "missing_reasons": {}
+   },
+   "requests_per_second": {
+    "present": 289,
+    "n": 289,
+    "rate": 1.0,
+    "missing_reasons": {}
+   },
+   "distinct_object_count": {
+    "present": 289,
+    "n": 289,
+    "rate": 1.0,
+    "missing_reasons": {}
+   },
+   "sequential_object_ratio": {
+    "present": 273,
+    "n": 289,
+    "rate": 0.9446,
+    "missing_reasons": {
+     "no_numeric_object_steps": 4,
+     "too_few_object_steps": 12
+    }
+   },
+   "sequential_owner_count": {
+    "present": 0,
+    "n": 289,
+    "rate": 0.0,
+    "missing_reasons": {
+     "no_sequential_owner": 289
+    }
+   },
+   "owner_other_ratio": {
+    "present": 289,
+    "n": 289,
+    "rate": 1.0,
+    "missing_reasons": {}
+   },
+   "median_gap_seconds": {
+    "present": 281,
+    "n": 289,
+    "rate": 0.9723,
+    "missing_reasons": {
+     "needs_two_requests": 8
+    }
+   },
+   "min_gap_seconds": {
+    "present": 281,
+    "n": 289,
+    "rate": 0.9723,
+    "missing_reasons": {
+     "needs_two_requests": 8
+    }
+   },
+   "auth_failure_ratio": {
+    "present": 289,
+    "n": 289,
+    "rate": 1.0,
+    "missing_reasons": {}
+   },
+   "not_found_ratio": {
+    "present": 289,
+    "n": 289,
+    "rate": 1.0,
+    "missing_reasons": {}
+   },
+   "other_error_ratio": {
+    "present": 289,
+    "n": 289,
+    "rate": 1.0,
+    "missing_reasons": {}
+   },
+   "response_bytes_mean": {
+    "present": 289,
+    "n": 289,
+    "rate": 1.0,
+    "missing_reasons": {}
+   },
+   "response_bytes_max": {
+    "present": 289,
+    "n": 289,
+    "rate": 1.0,
+    "missing_reasons": {}
+   },
+   "response_bytes_sum": {
+    "present": 289,
+    "n": 289,
+    "rate": 1.0,
+    "missing_reasons": {}
+   },
+   "request_bytes_mean": {
+    "present": 289,
+    "n": 289,
+    "rate": 1.0,
+    "missing_reasons": {}
+   },
+   "duration_ms_mean": {
+    "present": 289,
+    "n": 289,
+    "rate": 1.0,
+    "missing_reasons": {}
+   },
+   "response_object_sum": {
+    "present": 289,
+    "n": 289,
+    "rate": 1.0,
+    "missing_reasons": {}
+   },
+   "ip_distinct_count": {
+    "present": 289,
+    "n": 289,
+    "rate": 1.0,
+    "missing_reasons": {}
+   },
+   "ua_distinct_count": {
+    "present": 289,
+    "n": 289,
+    "rate": 1.0,
+    "missing_reasons": {}
+   },
+   "ua_automation_ratio": {
+    "present": 289,
+    "n": 289,
+    "rate": 1.0,
+    "missing_reasons": {}
+   },
+   "ip_reputation": {
+    "present": 0,
+    "n": 289,
+    "rate": 0.0,
+    "missing_reasons": {
+     "reputation_unknown": 289
+    }
+   }
+  },
+  "attack": {
+   "request_count": {
+    "present": 27,
+    "n": 27,
+    "rate": 1.0,
+    "missing_reasons": {}
+   },
+   "requests_per_second": {
+    "present": 27,
+    "n": 27,
+    "rate": 1.0,
+    "missing_reasons": {}
+   },
+   "distinct_object_count": {
+    "present": 1,
+    "n": 27,
+    "rate": 0.037,
+    "missing_reasons": {
+     "incomplete_object_ids": 26
+    }
+   },
+   "sequential_object_ratio": {
+    "present": 0,
+    "n": 27,
+    "rate": 0.0,
+    "missing_reasons": {
+     "no_numeric_object_steps": 27
+    }
+   },
+   "sequential_owner_count": {
+    "present": 0,
+    "n": 27,
+    "rate": 0.0,
+    "missing_reasons": {
+     "no_sequential_owner": 27
+    }
+   },
+   "owner_other_ratio": {
+    "present": 0,
+    "n": 27,
+    "rate": 0.0,
+    "missing_reasons": {
+     "no_owner_identity": 27
+    }
+   },
+   "median_gap_seconds": {
+    "present": 12,
+    "n": 27,
+    "rate": 0.4444,
+    "missing_reasons": {
+     "needs_two_requests": 15
+    }
+   },
+   "min_gap_seconds": {
+    "present": 12,
+    "n": 27,
+    "rate": 0.4444,
+    "missing_reasons": {
+     "needs_two_requests": 15
+    }
+   },
+   "auth_failure_ratio": {
+    "present": 27,
+    "n": 27,
+    "rate": 1.0,
+    "missing_reasons": {}
+   },
+   "not_found_ratio": {
+    "present": 27,
+    "n": 27,
+    "rate": 1.0,
+    "missing_reasons": {}
+   },
+   "other_error_ratio": {
+    "present": 27,
+    "n": 27,
+    "rate": 1.0,
+    "missing_reasons": {}
+   },
+   "response_bytes_mean": {
+    "present": 27,
+    "n": 27,
+    "rate": 1.0,
+    "missing_reasons": {}
+   },
+   "response_bytes_max": {
+    "present": 27,
+    "n": 27,
+    "rate": 1.0,
+    "missing_reasons": {}
+   },
+   "response_bytes_sum": {
+    "present": 27,
+    "n": 27,
+    "rate": 1.0,
+    "missing_reasons": {}
+   },
+   "request_bytes_mean": {
+    "present": 27,
+    "n": 27,
+    "rate": 1.0,
+    "missing_reasons": {}
+   },
+   "duration_ms_mean": {
+    "present": 27,
+    "n": 27,
+    "rate": 1.0,
+    "missing_reasons": {}
+   },
+   "response_object_sum": {
+    "present": 27,
+    "n": 27,
+    "rate": 1.0,
+    "missing_reasons": {}
+   },
+   "ip_distinct_count": {
+    "present": 27,
+    "n": 27,
+    "rate": 1.0,
+    "missing_reasons": {}
+   },
+   "ua_distinct_count": {
+    "present": 27,
+    "n": 27,
+    "rate": 1.0,
+    "missing_reasons": {}
+   },
+   "ua_automation_ratio": {
+    "present": 27,
+    "n": 27,
+    "rate": 1.0,
+    "missing_reasons": {}
+   },
+   "ip_reputation": {
+    "present": 0,
+    "n": 27,
+    "rate": 0.0,
+    "missing_reasons": {
+     "reputation_unknown": 27
+    }
+   }
+  },
+  "train": {
+   "request_count": {
+    "present": 211,
+    "n": 211,
+    "rate": 1.0,
+    "missing_reasons": {}
+   },
+   "requests_per_second": {
+    "present": 211,
+    "n": 211,
+    "rate": 1.0,
+    "missing_reasons": {}
+   },
+   "distinct_object_count": {
+    "present": 211,
+    "n": 211,
+    "rate": 1.0,
+    "missing_reasons": {}
+   },
+   "sequential_object_ratio": {
+    "present": 199,
+    "n": 211,
+    "rate": 0.9431,
+    "missing_reasons": {
+     "no_numeric_object_steps": 2,
+     "too_few_object_steps": 10
+    }
+   },
+   "sequential_owner_count": {
+    "present": 0,
+    "n": 211,
+    "rate": 0.0,
+    "missing_reasons": {
+     "no_sequential_owner": 211
+    }
+   },
+   "owner_other_ratio": {
+    "present": 211,
+    "n": 211,
+    "rate": 1.0,
+    "missing_reasons": {}
+   },
+   "median_gap_seconds": {
+    "present": 206,
+    "n": 211,
+    "rate": 0.9763,
+    "missing_reasons": {
+     "needs_two_requests": 5
+    }
+   },
+   "min_gap_seconds": {
+    "present": 206,
+    "n": 211,
+    "rate": 0.9763,
+    "missing_reasons": {
+     "needs_two_requests": 5
+    }
+   },
+   "auth_failure_ratio": {
+    "present": 211,
+    "n": 211,
+    "rate": 1.0,
+    "missing_reasons": {}
+   },
+   "not_found_ratio": {
+    "present": 211,
+    "n": 211,
+    "rate": 1.0,
+    "missing_reasons": {}
+   },
+   "other_error_ratio": {
+    "present": 211,
+    "n": 211,
+    "rate": 1.0,
+    "missing_reasons": {}
+   },
+   "response_bytes_mean": {
+    "present": 211,
+    "n": 211,
+    "rate": 1.0,
+    "missing_reasons": {}
+   },
+   "response_bytes_max": {
+    "present": 211,
+    "n": 211,
+    "rate": 1.0,
+    "missing_reasons": {}
+   },
+   "response_bytes_sum": {
+    "present": 211,
+    "n": 211,
+    "rate": 1.0,
+    "missing_reasons": {}
+   },
+   "request_bytes_mean": {
+    "present": 211,
+    "n": 211,
+    "rate": 1.0,
+    "missing_reasons": {}
+   },
+   "duration_ms_mean": {
+    "present": 211,
+    "n": 211,
+    "rate": 1.0,
+    "missing_reasons": {}
+   },
+   "response_object_sum": {
+    "present": 211,
+    "n": 211,
+    "rate": 1.0,
+    "missing_reasons": {}
+   },
+   "ip_distinct_count": {
+    "present": 211,
+    "n": 211,
+    "rate": 1.0,
+    "missing_reasons": {}
+   },
+   "ua_distinct_count": {
+    "present": 211,
+    "n": 211,
+    "rate": 1.0,
+    "missing_reasons": {}
+   },
+   "ua_automation_ratio": {
+    "present": 211,
+    "n": 211,
+    "rate": 1.0,
+    "missing_reasons": {}
+   },
+   "ip_reputation": {
+    "present": 0,
+    "n": 211,
+    "rate": 0.0,
+    "missing_reasons": {
+     "reputation_unknown": 211
+    }
+   }
+  }
+ },
+ "columns": {
+  "track_A": [
+   "request_count",
+   "requests_per_second",
+   "auth_failure_ratio",
+   "not_found_ratio",
+   "other_error_ratio",
+   "request_bytes_mean",
+   "duration_ms_mean",
+   "ua_distinct_count",
+   "ua_automation_ratio"
+  ],
+  "track_B": [
+   "request_count",
+   "requests_per_second",
+   "auth_failure_ratio",
+   "not_found_ratio",
+   "other_error_ratio",
+   "request_bytes_mean",
+   "duration_ms_mean",
+   "ua_distinct_count",
+   "ua_automation_ratio"
+  ],
+  "excluded_A": {
+   "response_bytes_mean": "fake_present_when_no_2xx",
+   "response_bytes_max": "fake_present_when_no_2xx",
+   "response_bytes_sum": "fake_present_when_no_2xx",
+   "response_object_sum": "fake_present_when_no_2xx",
+   "owner_other_ratio": "owner_evidence_sparse_presence_would_leak",
+   "sequential_owner_count": "owner_evidence_sparse_presence_would_leak",
+   "ip_reputation": "private_ip_no_signal",
+   "ip_distinct_count": "single_driver_host_constant",
+   "median_gap_seconds": "missing_in_normal+missing_in_attack",
+   "min_gap_seconds": "missing_in_normal+missing_in_attack",
+   "distinct_object_count": "not_a_candidate",
+   "sequential_object_ratio": "not_a_candidate"
+  },
+  "excluded_B": {
+   "response_bytes_mean": "fake_present_when_no_2xx",
+   "response_bytes_max": "fake_present_when_no_2xx",
+   "response_bytes_sum": "fake_present_when_no_2xx",
+   "response_object_sum": "fake_present_when_no_2xx",
+   "owner_other_ratio": "owner_evidence_sparse_presence_would_leak",
+   "sequential_owner_count": "owner_evidence_sparse_presence_would_leak",
+   "ip_reputation": "private_ip_no_signal",
+   "ip_distinct_count": "single_driver_host_constant",
+   "median_gap_seconds": "missing_in_normal+missing_in_attack",
+   "min_gap_seconds": "missing_in_normal+missing_in_attack",
+   "distinct_object_count": "missing_in_attack",
+   "sequential_object_ratio": "missing_in_normal+missing_in_attack"
+  }
+ },
+ "tracks": {
+  "A": {
+   "columns": [
+    "request_count",
+    "requests_per_second",
+    "auth_failure_ratio",
+    "not_found_ratio",
+    "other_error_ratio",
+    "request_bytes_mean",
+    "duration_ms_mean",
+    "ua_distinct_count",
+    "ua_automation_ratio"
+   ],
+   "n_train": 211,
+   "n_cal": 40,
+   "n_eval": 38,
+   "n_attack": 27,
+   "tracks": "A",
+   "fp5": {
+    "threshold": 0.6604281547581075,
+    "threshold_validated": false,
+    "eval_fp": 0,
+    "eval_n": 38,
+    "eval_fpr": 0.0,
+    "eval_fpr_ci95": [
+     0,
+     0.0918
+    ],
+    "cal_fpr": 0.05,
+    "attack_detected": 9,
+    "attack_n": 27,
+    "attack_recall": 0.3333,
+    "attack_recall_ci95": [
+     0.1864,
+     0.5218
+    ],
+    "by_basis": {
+     "negative_auth_probe": {
+      "windows": 12,
+      "detected": 2,
+      "recall": 0.1667
+     },
+     "prompt_injection_payload": {
+      "windows": 4,
+      "detected": 2,
+      "recall": 0.5
+     },
+     "sql_payload": {
+      "windows": 11,
+      "detected": 5,
+      "recall": 0.4545
+     },
+     "xss_payload": {
+      "windows": 2,
+      "detected": 1,
+      "recall": 0.5
+     }
+    }
+   },
+   "fp10": {
+    "threshold": 0.637735474723355,
+    "threshold_validated": false,
+    "eval_fp": 0,
+    "eval_n": 38,
+    "eval_fpr": 0.0,
+    "eval_fpr_ci95": [
+     0,
+     0.0918
+    ],
+    "cal_fpr": 0.1,
+    "attack_detected": 12,
+    "attack_n": 27,
+    "attack_recall": 0.4444,
+    "attack_recall_ci95": [
+     0.2759,
+     0.6269
+    ],
+    "by_basis": {
+     "negative_auth_probe": {
+      "windows": 12,
+      "detected": 2,
+      "recall": 0.1667
+     },
+     "prompt_injection_payload": {
+      "windows": 4,
+      "detected": 3,
+      "recall": 0.75
+     },
+     "sql_payload": {
+      "windows": 11,
+      "detected": 7,
+      "recall": 0.6364
+     },
+     "xss_payload": {
+      "windows": 2,
+      "detected": 2,
+      "recall": 1.0
+     }
+    }
+   },
+   "max_cal": {
+    "threshold": 0.7264399963867783,
+    "threshold_validated": false,
+    "eval_fp": 0,
+    "eval_n": 38,
+    "eval_fpr": 0.0,
+    "eval_fpr_ci95": [
+     0,
+     0.0918
+    ],
+    "cal_fpr": 0.0,
+    "attack_detected": 0,
+    "attack_n": 27,
+    "attack_recall": 0.0,
+    "attack_recall_ci95": [
+     0.0,
+     0.1246
+    ],
+    "by_basis": {
+     "negative_auth_probe": {
+      "windows": 12,
+      "detected": 0,
+      "recall": 0.0
+     },
+     "prompt_injection_payload": {
+      "windows": 4,
+      "detected": 0,
+      "recall": 0.0
+     },
+     "sql_payload": {
+      "windows": 11,
+      "detected": 0,
+      "recall": 0.0
+     },
+     "xss_payload": {
+      "windows": 2,
+      "detected": 0,
+      "recall": 0.0
+     }
+    }
+   }
+  },
+  "B": {
+   "columns": [
+    "request_count",
+    "requests_per_second",
+    "auth_failure_ratio",
+    "not_found_ratio",
+    "other_error_ratio",
+    "request_bytes_mean",
+    "duration_ms_mean",
+    "ua_distinct_count",
+    "ua_automation_ratio"
+   ],
+   "n_train": 211,
+   "n_cal": 40,
+   "n_eval": 38,
+   "n_attack": 27,
+   "tracks": "B",
+   "fp5": {
+    "threshold": 0.6604281547581075,
+    "threshold_validated": false,
+    "eval_fp": 0,
+    "eval_n": 38,
+    "eval_fpr": 0.0,
+    "eval_fpr_ci95": [
+     0,
+     0.0918
+    ],
+    "cal_fpr": 0.05,
+    "attack_detected": 9,
+    "attack_n": 27,
+    "attack_recall": 0.3333,
+    "attack_recall_ci95": [
+     0.1864,
+     0.5218
+    ],
+    "by_basis": {
+     "negative_auth_probe": {
+      "windows": 12,
+      "detected": 2,
+      "recall": 0.1667
+     },
+     "prompt_injection_payload": {
+      "windows": 4,
+      "detected": 2,
+      "recall": 0.5
+     },
+     "sql_payload": {
+      "windows": 11,
+      "detected": 5,
+      "recall": 0.4545
+     },
+     "xss_payload": {
+      "windows": 2,
+      "detected": 1,
+      "recall": 0.5
+     }
+    }
+   },
+   "fp10": {
+    "threshold": 0.637735474723355,
+    "threshold_validated": false,
+    "eval_fp": 0,
+    "eval_n": 38,
+    "eval_fpr": 0.0,
+    "eval_fpr_ci95": [
+     0,
+     0.0918
+    ],
+    "cal_fpr": 0.1,
+    "attack_detected": 12,
+    "attack_n": 27,
+    "attack_recall": 0.4444,
+    "attack_recall_ci95": [
+     0.2759,
+     0.6269
+    ],
+    "by_basis": {
+     "negative_auth_probe": {
+      "windows": 12,
+      "detected": 2,
+      "recall": 0.1667
+     },
+     "prompt_injection_payload": {
+      "windows": 4,
+      "detected": 3,
+      "recall": 0.75
+     },
+     "sql_payload": {
+      "windows": 11,
+      "detected": 7,
+      "recall": 0.6364
+     },
+     "xss_payload": {
+      "windows": 2,
+      "detected": 2,
+      "recall": 1.0
+     }
+    }
+   },
+   "max_cal": {
+    "threshold": 0.7264399963867783,
+    "threshold_validated": false,
+    "eval_fp": 0,
+    "eval_n": 38,
+    "eval_fpr": 0.0,
+    "eval_fpr_ci95": [
+     0,
+     0.0918
+    ],
+    "cal_fpr": 0.0,
+    "attack_detected": 0,
+    "attack_n": 27,
+    "attack_recall": 0.0,
+    "attack_recall_ci95": [
+     0.0,
+     0.1246
+    ],
+    "by_basis": {
+     "negative_auth_probe": {
+      "windows": 12,
+      "detected": 0,
+      "recall": 0.0
+     },
+     "prompt_injection_payload": {
+      "windows": 4,
+      "detected": 0,
+      "recall": 0.0
+     },
+     "sql_payload": {
+      "windows": 11,
+      "detected": 0,
+      "recall": 0.0
+     },
+     "xss_payload": {
+      "windows": 2,
+      "detected": 0,
+      "recall": 0.0
+     }
+    }
+   }
+  },
+  "A_no_ua": {
+   "columns": [
+    "request_count",
+    "requests_per_second",
+    "auth_failure_ratio",
+    "not_found_ratio",
+    "other_error_ratio",
+    "request_bytes_mean",
+    "duration_ms_mean"
+   ],
+   "n_train": 211,
+   "n_cal": 40,
+   "n_eval": 38,
+   "n_attack": 27,
+   "tracks": "A_no_ua",
+   "fp5": {
+    "threshold": 0.6609613846121081,
+    "threshold_validated": false,
+    "eval_fp": 0,
+    "eval_n": 38,
+    "eval_fpr": 0.0,
+    "eval_fpr_ci95": [
+     0,
+     0.0918
+    ],
+    "cal_fpr": 0.05,
+    "attack_detected": 6,
+    "attack_n": 27,
+    "attack_recall": 0.2222,
+    "attack_recall_ci95": [
+     0.1061,
+     0.4076
+    ],
+    "by_basis": {
+     "negative_auth_probe": {
+      "windows": 12,
+      "detected": 1,
+      "recall": 0.0833
+     },
+     "prompt_injection_payload": {
+      "windows": 4,
+      "detected": 1,
+      "recall": 0.25
+     },
+     "sql_payload": {
+      "windows": 11,
+      "detected": 4,
+      "recall": 0.3636
+     },
+     "xss_payload": {
+      "windows": 2,
+      "detected": 2,
+      "recall": 1.0
+     }
+    }
+   },
+   "fp10": {
+    "threshold": 0.6514765719267013,
+    "threshold_validated": false,
+    "eval_fp": 1,
+    "eval_n": 38,
+    "eval_fpr": 0.0263,
+    "eval_fpr_ci95": [
+     0.0047,
+     0.135
+    ],
+    "cal_fpr": 0.1,
+    "attack_detected": 6,
+    "attack_n": 27,
+    "attack_recall": 0.2222,
+    "attack_recall_ci95": [
+     0.1061,
+     0.4076
+    ],
+    "by_basis": {
+     "negative_auth_probe": {
+      "windows": 12,
+      "detected": 1,
+      "recall": 0.0833
+     },
+     "prompt_injection_payload": {
+      "windows": 4,
+      "detected": 1,
+      "recall": 0.25
+     },
+     "sql_payload": {
+      "windows": 11,
+      "detected": 4,
+      "recall": 0.3636
+     },
+     "xss_payload": {
+      "windows": 2,
+      "detected": 2,
+      "recall": 1.0
+     }
+    }
+   },
+   "max_cal": {
+    "threshold": 0.7720166478970274,
+    "threshold_validated": false,
+    "eval_fp": 0,
+    "eval_n": 38,
+    "eval_fpr": 0.0,
+    "eval_fpr_ci95": [
+     0,
+     0.0918
+    ],
+    "cal_fpr": 0.0,
+    "attack_detected": 0,
+    "attack_n": 27,
+    "attack_recall": 0.0,
+    "attack_recall_ci95": [
+     0.0,
+     0.1246
+    ],
+    "by_basis": {
+     "negative_auth_probe": {
+      "windows": 12,
+      "detected": 0,
+      "recall": 0.0
+     },
+     "prompt_injection_payload": {
+      "windows": 4,
+      "detected": 0,
+      "recall": 0.0
+     },
+     "sql_payload": {
+      "windows": 11,
+      "detected": 0,
+      "recall": 0.0
+     },
+     "xss_payload": {
+      "windows": 2,
+      "detected": 0,
+      "recall": 0.0
+     }
+    }
+   }
+  },
+  "A_request_count_only": {
+   "columns": [
+    "request_count"
+   ],
+   "n_train": 211,
+   "n_cal": 40,
+   "n_eval": 38,
+   "n_attack": 27,
+   "tracks": "A_request_count_only",
+   "fp5": {
+    "threshold": 0.622489346202573,
+    "threshold_validated": false,
+    "eval_fp": 1,
+    "eval_n": 38,
+    "eval_fpr": 0.0263,
+    "eval_fpr_ci95": [
+     0.0047,
+     0.135
+    ],
+    "cal_fpr": 0.05,
+    "attack_detected": 0,
+    "attack_n": 27,
+    "attack_recall": 0.0,
+    "attack_recall_ci95": [
+     0.0,
+     0.1246
+    ],
+    "by_basis": {
+     "negative_auth_probe": {
+      "windows": 12,
+      "detected": 0,
+      "recall": 0.0
+     },
+     "prompt_injection_payload": {
+      "windows": 4,
+      "detected": 0,
+      "recall": 0.0
+     },
+     "sql_payload": {
+      "windows": 11,
+      "detected": 0,
+      "recall": 0.0
+     },
+     "xss_payload": {
+      "windows": 2,
+      "detected": 0,
+      "recall": 0.0
+     }
+    }
+   },
+   "fp10": {
+    "threshold": 0.568066186796751,
+    "threshold_validated": false,
+    "eval_fp": 4,
+    "eval_n": 38,
+    "eval_fpr": 0.1053,
+    "eval_fpr_ci95": [
+     0.0417,
+     0.2413
+    ],
+    "cal_fpr": 0.1,
+    "attack_detected": 17,
+    "attack_n": 27,
+    "attack_recall": 0.6296,
+    "attack_recall_ci95": [
+     0.4423,
+     0.7847
+    ],
+    "by_basis": {
+     "negative_auth_probe": {
+      "windows": 12,
+      "detected": 4,
+      "recall": 0.3333
+     },
+     "prompt_injection_payload": {
+      "windows": 4,
+      "detected": 4,
+      "recall": 1.0
+     },
+     "sql_payload": {
+      "windows": 11,
+      "detected": 9,
+      "recall": 0.8182
+     },
+     "xss_payload": {
+      "windows": 2,
+      "detected": 1,
+      "recall": 0.5
+     }
+    }
+   },
+   "max_cal": {
+    "threshold": 0.7912511366388656,
+    "threshold_validated": false,
+    "eval_fp": 0,
+    "eval_n": 38,
+    "eval_fpr": 0.0,
+    "eval_fpr_ci95": [
+     0,
+     0.0918
+    ],
+    "cal_fpr": 0.0,
+    "attack_detected": 0,
+    "attack_n": 27,
+    "attack_recall": 0.0,
+    "attack_recall_ci95": [
+     0.0,
+     0.1246
+    ],
+    "by_basis": {
+     "negative_auth_probe": {
+      "windows": 12,
+      "detected": 0,
+      "recall": 0.0
+     },
+     "prompt_injection_payload": {
+      "windows": 4,
+      "detected": 0,
+      "recall": 0.0
+     },
+     "sql_payload": {
+      "windows": 11,
+      "detected": 0,
+      "recall": 0.0
+     },
+     "xss_payload": {
+      "windows": 2,
+      "detected": 0,
+      "recall": 0.0
+     }
+    }
+   }
+  }
+ },
+ "track_B_equals_A": true,
+ "leakage_assertions": [
+  {
+   "name": "L1_temporal_train<cal<eval<attack",
+   "passed": true,
+   "detail": "{'train': 1796004912.0, 'calibration': 1796005094.0, 'evaluation': 1796005276.0}"
+  },
+  {
+   "name": "L1b_window_time_disjoint_normal_before_attack",
+   "passed": true,
+   "detail": "2026-11-30 02:21:16+00:00 <= 2026-11-30 02:21:23+00:00"
+  },
+  {
+   "name": "L2_es_ids_equal_ledger_ids[train]",
+   "passed": true,
+   "detail": "es=4686 ledger=4686"
+  },
+  {
+   "name": "L2_es_ids_equal_ledger_ids[calibration]",
+   "passed": true,
+   "detail": "es=978 ledger=978"
+  },
+  {
+   "name": "L2_es_ids_equal_ledger_ids[evaluation]",
+   "passed": true,
+   "detail": "es=931 ledger=931"
+  },
+  {
+   "name": "L2_es_ids_equal_ledger_ids[attack]",
+   "passed": true,
+   "detail": "es=109 ledger=109"
+  },
+  {
+   "name": "L3_attack_ids_disjoint_from_all_normal_ids",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "name": "L3b_no_attack_id_in_train_cal_eval_windows",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "name": "L4_normal_windows_only_normal_ledger_rows",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "name": "L4b_attack_windows_only_attack_ledger_rows",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "name": "L5_fit_cols==score_cols==selected[A]",
+   "passed": true,
+   "detail": "['request_count', 'requests_per_second', 'auth_failure_ratio', 'not_found_ratio', 'other_error_ratio', 'request_bytes_mean', 'duration_ms_mean', 'ua_distinct_count', 'ua_automation_ratio']"
+  },
+  {
+   "name": "L5b_no_hard_excluded_column[A]",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "name": "L5_fit_cols==score_cols==selected[B]",
+   "passed": true,
+   "detail": "['request_count', 'requests_per_second', 'auth_failure_ratio', 'not_found_ratio', 'other_error_ratio', 'request_bytes_mean', 'duration_ms_mean', 'ua_distinct_count', 'ua_automation_ratio']"
+  },
+  {
+   "name": "L5b_no_hard_excluded_column[B]",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "name": "L5_fit_cols==score_cols==selected[A_no_ua]",
+   "passed": true,
+   "detail": "['request_count', 'requests_per_second', 'auth_failure_ratio', 'not_found_ratio', 'other_error_ratio', 'request_bytes_mean', 'duration_ms_mean']"
+  },
+  {
+   "name": "L5b_no_hard_excluded_column[A_no_ua]",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "name": "L5_fit_cols==score_cols==selected[A_request_count_only]",
+   "passed": true,
+   "detail": "['request_count']"
+  },
+  {
+   "name": "L5b_no_hard_excluded_column[A_request_count_only]",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "name": "L6_feature_builder_has_no_label_proxy_tokens",
+   "passed": true,
+   "detail": "('behavior_intent', 'resource_owner_alias', 'outcome', 'planner_', 'expected_label', 'attack_label', 'basis')"
+  },
+  {
+   "name": "L6b_window_keys_are_21_feature_contract_only",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "name": "L7_feature_version_/6_and_validate_window",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "name": "L8_threshold_from_calibration_only",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "name": "L8b_train_matrix_rows_equal_train_windows",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "name": "L9_isolation_fixture_only",
+   "passed": true,
+   "detail": "run=454c5dc0632f es=59471 gw=59472"
+  },
+  {
+   "name": "L10_attack_labels_equal_intent+evidence_recomputed_without_status",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "name": "L10b_label_independent_of_status_signature",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "name": "L10c_label_attack_basis_set_only",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "name": "L11_label_spans_multiple_statuses(not_status_proxy)",
+   "passed": true,
+   "detail": "[200, 400, 401, 429, 500]"
+  },
+  {
+   "name": "L12_all_replayed_attack_requests_echo_ok",
+   "passed": true,
+   "detail": ""
+  }
+ ],
+ "all_assertions_passed": true
+}
