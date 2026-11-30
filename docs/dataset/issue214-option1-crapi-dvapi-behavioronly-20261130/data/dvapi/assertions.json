@@ -1,0 +1,267 @@
+{
+ "total": 52,
+ "passed": 52,
+ "failed": [],
+ "checks": [
+  {
+   "name": "L1_temporal_train<cal<eval<attack",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "name": "L1b_window_time_disjoint_normal_before_attack",
+   "passed": true,
+   "detail": "2026-11-30 05:03:30+00:00 <= 2026-11-30 05:03:38+00:00"
+  },
+  {
+   "name": "L2_es_ids_equal_ledger_ids[train]",
+   "passed": true,
+   "detail": "es=4714 ledger=4714"
+  },
+  {
+   "name": "L2_es_ids_equal_ledger_ids[calibration]",
+   "passed": true,
+   "detail": "es=946 ledger=946"
+  },
+  {
+   "name": "L2_es_ids_equal_ledger_ids[evaluation]",
+   "passed": true,
+   "detail": "es=947 ledger=947"
+  },
+  {
+   "name": "L2_es_ids_equal_ledger_ids[attack]",
+   "passed": true,
+   "detail": "es=114 ledger=114"
+  },
+  {
+   "name": "L2b_es_parse_failed_zero_all_ranges",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "name": "L3_attack_ids_disjoint_from_normal_ids",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "name": "L3b_no_attack_id_in_train_cal_eval_windows",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "name": "L3c_setup_logins_not_in_any_window",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "name": "L3d_account_sets_pairwise_disjoint(train,cal,eval,attack)",
+   "passed": true,
+   "detail": "[30, 10, 10, 13]"
+  },
+  {
+   "name": "L3e_token_actor_sets_disjoint_across_splits",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "name": "L4_normal_windows_only_normal_ledger_rows",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "name": "L4b_attack_windows_only_attack_ledger_rows",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "name": "L4c_no_unlabelled_attack_range_window",
+   "passed": true,
+   "detail": "0"
+  },
+  {
+   "name": "L5_fit_cols==score_cols==selected[A]",
+   "passed": true,
+   "detail": "['request_count', 'requests_per_second', 'auth_failure_ratio', 'not_found_ratio', 'other_error_ratio', 'request_bytes_mean', 'duration_ms_mean', 'ua_distinct_count', 'ua_automation_ratio']"
+  },
+  {
+   "name": "L5b_no_hard_excluded_or_owner_column[A]",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "name": "L5_fit_cols==score_cols==selected[B]",
+   "passed": true,
+   "detail": "['request_count', 'requests_per_second', 'auth_failure_ratio', 'not_found_ratio', 'other_error_ratio', 'request_bytes_mean', 'duration_ms_mean', 'ua_distinct_count', 'ua_automation_ratio']"
+  },
+  {
+   "name": "L5b_no_hard_excluded_or_owner_column[B]",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "name": "L5_fit_cols==score_cols==selected[A_no_ua]",
+   "passed": true,
+   "detail": "['request_count', 'requests_per_second', 'auth_failure_ratio', 'not_found_ratio', 'other_error_ratio', 'request_bytes_mean', 'duration_ms_mean']"
+  },
+  {
+   "name": "L5b_no_hard_excluded_or_owner_column[A_no_ua]",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "name": "L5_fit_cols==score_cols==selected[A_request_count_only]",
+   "passed": true,
+   "detail": "['request_count']"
+  },
+  {
+   "name": "L5b_no_hard_excluded_or_owner_column[A_request_count_only]",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "name": "S5_fit_input_equals_train_windows_only(row hash)",
+   "passed": true,
+   "detail": "4"
+  },
+  {
+   "name": "S5b_calibrate_input_equals_cal_windows_only(row hash)",
+   "passed": true,
+   "detail": "12"
+  },
+  {
+   "name": "S5c_train_cal_eval_attack_row_hash_disjoint",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "name": "L6_feature_builder_has_no_label_proxy_tokens",
+   "passed": true,
+   "detail": "('behavior_intent', 'resource_owner_alias', 'outcome', 'planner_', 'expected_label', 'attack_label', 'basis')"
+  },
+  {
+   "name": "L6b_window_values_are_exactly_21_feature_contract",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "name": "L6c_matrix_invariant_to_GT_field_permutation_and_deletion",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "name": "L7_feature_version_/6",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "name": "L8_threshold_from_calibration_only",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "name": "L8b_threshold_invariant_to_attack_shuffle/removal(no attack input in signature)",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "name": "L8c_train_windows_all_normal",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "name": "L9_isolation_run_ports_allowlist",
+   "passed": true,
+   "detail": "run=d4e8836a5c02 es=59511 gw=59512"
+  },
+  {
+   "name": "L9b_all_touched_containers_carry_run_label_prefix",
+   "passed": true,
+   "detail": "5"
+  },
+  {
+   "name": "L9c_es_indices_only_this_fixture_filebeat",
+   "passed": true,
+   "detail": "['.ds-filebeat-8.15.0-2026.11.30-000001']"
+  },
+  {
+   "name": "L9d_no_ops_db_used(no DB connection opened; fixture app DB only via docker exec for GT/seed)",
+   "passed": true,
+   "detail": "ops/dev/shared DB not touched; no current_database() needed"
+  },
+  {
+   "name": "L9e_pinned_worktree_unmodified",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "name": "L10_attack_labels_equal_intent+evidence_recomputed_without_status",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "name": "L10b_label_independent_of_status_signature",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "name": "L10c_label_attack_basis_set_only",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "name": "L11_label_spans_multiple_statuses(not_status_proxy)",
+   "passed": true,
+   "detail": "[200, 401, 500]"
+  },
+  {
+   "name": "L12_all_replayed_requests_echo_ok",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "name": "S2_attempted+skipped==expected_81/101_and_basis_counts",
+   "passed": true,
+   "detail": "101+0"
+  },
+  {
+   "name": "S2b_cross_account_counts(auth,anon)",
+   "passed": true,
+   "detail": "(8, 1)"
+  },
+  {
+   "name": "S2c_actor_mapping_injective_per_source_run",
+   "passed": true,
+   "detail": "13"
+  },
+  {
+   "name": "S2d_owner_ne_actor_for_authenticated_cross",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "name": "S2e_original_confirmed_count_preserved(not upgraded by replay)",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "name": "O1_owner_features_unmeasurable_(present==0 in all windows)_and_hard_excluded",
+   "passed": true,
+   "detail": "{'owner_other_ratio': 0, 'sequential_owner_count': 0}"
+  },
+  {
+   "name": "O2_ownership_config_not_injected(extract ownership=None; no GT/DB owner into features)",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "name": "L13_no_account_secret_or_canary_in_sanitized_outputs",
+   "passed": true,
+   "detail": "130"
+  },
+  {
+   "name": "L13b_scanner_positive_control_detects_planted_secret",
+   "passed": true,
+   "detail": ""
+  }
+ ]
+}

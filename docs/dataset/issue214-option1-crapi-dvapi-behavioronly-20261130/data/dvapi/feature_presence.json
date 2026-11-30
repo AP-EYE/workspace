@@ -1,0 +1,428 @@
+{
+ "normal": {
+  "request_count": {
+   "present": 295,
+   "n": 295,
+   "rate": 1.0,
+   "missing_reasons": {}
+  },
+  "requests_per_second": {
+   "present": 295,
+   "n": 295,
+   "rate": 1.0,
+   "missing_reasons": {}
+  },
+  "distinct_object_count": {
+   "present": 0,
+   "n": 295,
+   "rate": 0.0,
+   "missing_reasons": {
+    "incomplete_object_ids": 295
+   }
+  },
+  "sequential_object_ratio": {
+   "present": 0,
+   "n": 295,
+   "rate": 0.0,
+   "missing_reasons": {
+    "no_numeric_object_steps": 295
+   }
+  },
+  "sequential_owner_count": {
+   "present": 0,
+   "n": 295,
+   "rate": 0.0,
+   "missing_reasons": {
+    "no_sequential_owner": 295
+   }
+  },
+  "owner_other_ratio": {
+   "present": 0,
+   "n": 295,
+   "rate": 0.0,
+   "missing_reasons": {
+    "no_owner_identity": 295
+   }
+  },
+  "median_gap_seconds": {
+   "present": 291,
+   "n": 295,
+   "rate": 0.9864,
+   "missing_reasons": {
+    "needs_two_requests": 4
+   }
+  },
+  "min_gap_seconds": {
+   "present": 291,
+   "n": 295,
+   "rate": 0.9864,
+   "missing_reasons": {
+    "needs_two_requests": 4
+   }
+  },
+  "auth_failure_ratio": {
+   "present": 295,
+   "n": 295,
+   "rate": 1.0,
+   "missing_reasons": {}
+  },
+  "not_found_ratio": {
+   "present": 295,
+   "n": 295,
+   "rate": 1.0,
+   "missing_reasons": {}
+  },
+  "other_error_ratio": {
+   "present": 295,
+   "n": 295,
+   "rate": 1.0,
+   "missing_reasons": {}
+  },
+  "response_bytes_mean": {
+   "present": 295,
+   "n": 295,
+   "rate": 1.0,
+   "missing_reasons": {}
+  },
+  "response_bytes_max": {
+   "present": 295,
+   "n": 295,
+   "rate": 1.0,
+   "missing_reasons": {}
+  },
+  "response_bytes_sum": {
+   "present": 295,
+   "n": 295,
+   "rate": 1.0,
+   "missing_reasons": {}
+  },
+  "request_bytes_mean": {
+   "present": 295,
+   "n": 295,
+   "rate": 1.0,
+   "missing_reasons": {}
+  },
+  "duration_ms_mean": {
+   "present": 295,
+   "n": 295,
+   "rate": 1.0,
+   "missing_reasons": {}
+  },
+  "response_object_sum": {
+   "present": 295,
+   "n": 295,
+   "rate": 1.0,
+   "missing_reasons": {}
+  },
+  "ip_distinct_count": {
+   "present": 295,
+   "n": 295,
+   "rate": 1.0,
+   "missing_reasons": {}
+  },
+  "ua_distinct_count": {
+   "present": 295,
+   "n": 295,
+   "rate": 1.0,
+   "missing_reasons": {}
+  },
+  "ua_automation_ratio": {
+   "present": 295,
+   "n": 295,
+   "rate": 1.0,
+   "missing_reasons": {}
+  },
+  "ip_reputation": {
+   "present": 0,
+   "n": 295,
+   "rate": 0.0,
+   "missing_reasons": {
+    "reputation_unknown": 295
+   }
+  }
+ },
+ "attack": {
+  "request_count": {
+   "present": 30,
+   "n": 30,
+   "rate": 1.0,
+   "missing_reasons": {}
+  },
+  "requests_per_second": {
+   "present": 30,
+   "n": 30,
+   "rate": 1.0,
+   "missing_reasons": {}
+  },
+  "distinct_object_count": {
+   "present": 0,
+   "n": 30,
+   "rate": 0.0,
+   "missing_reasons": {
+    "incomplete_object_ids": 30
+   }
+  },
+  "sequential_object_ratio": {
+   "present": 0,
+   "n": 30,
+   "rate": 0.0,
+   "missing_reasons": {
+    "no_numeric_object_steps": 30
+   }
+  },
+  "sequential_owner_count": {
+   "present": 0,
+   "n": 30,
+   "rate": 0.0,
+   "missing_reasons": {
+    "no_sequential_owner": 30
+   }
+  },
+  "owner_other_ratio": {
+   "present": 0,
+   "n": 30,
+   "rate": 0.0,
+   "missing_reasons": {
+    "no_owner_identity": 30
+   }
+  },
+  "median_gap_seconds": {
+   "present": 21,
+   "n": 30,
+   "rate": 0.7,
+   "missing_reasons": {
+    "needs_two_requests": 9
+   }
+  },
+  "min_gap_seconds": {
+   "present": 21,
+   "n": 30,
+   "rate": 0.7,
+   "missing_reasons": {
+    "needs_two_requests": 9
+   }
+  },
+  "auth_failure_ratio": {
+   "present": 30,
+   "n": 30,
+   "rate": 1.0,
+   "missing_reasons": {}
+  },
+  "not_found_ratio": {
+   "present": 30,
+   "n": 30,
+   "rate": 1.0,
+   "missing_reasons": {}
+  },
+  "other_error_ratio": {
+   "present": 30,
+   "n": 30,
+   "rate": 1.0,
+   "missing_reasons": {}
+  },
+  "response_bytes_mean": {
+   "present": 30,
+   "n": 30,
+   "rate": 1.0,
+   "missing_reasons": {}
+  },
+  "response_bytes_max": {
+   "present": 30,
+   "n": 30,
+   "rate": 1.0,
+   "missing_reasons": {}
+  },
+  "response_bytes_sum": {
+   "present": 30,
+   "n": 30,
+   "rate": 1.0,
+   "missing_reasons": {}
+  },
+  "request_bytes_mean": {
+   "present": 30,
+   "n": 30,
+   "rate": 1.0,
+   "missing_reasons": {}
+  },
+  "duration_ms_mean": {
+   "present": 30,
+   "n": 30,
+   "rate": 1.0,
+   "missing_reasons": {}
+  },
+  "response_object_sum": {
+   "present": 30,
+   "n": 30,
+   "rate": 1.0,
+   "missing_reasons": {}
+  },
+  "ip_distinct_count": {
+   "present": 30,
+   "n": 30,
+   "rate": 1.0,
+   "missing_reasons": {}
+  },
+  "ua_distinct_count": {
+   "present": 30,
+   "n": 30,
+   "rate": 1.0,
+   "missing_reasons": {}
+  },
+  "ua_automation_ratio": {
+   "present": 30,
+   "n": 30,
+   "rate": 1.0,
+   "missing_reasons": {}
+  },
+  "ip_reputation": {
+   "present": 0,
+   "n": 30,
+   "rate": 0.0,
+   "missing_reasons": {
+    "reputation_unknown": 30
+   }
+  }
+ },
+ "train": {
+  "request_count": {
+   "present": 211,
+   "n": 211,
+   "rate": 1.0,
+   "missing_reasons": {}
+  },
+  "requests_per_second": {
+   "present": 211,
+   "n": 211,
+   "rate": 1.0,
+   "missing_reasons": {}
+  },
+  "distinct_object_count": {
+   "present": 0,
+   "n": 211,
+   "rate": 0.0,
+   "missing_reasons": {
+    "incomplete_object_ids": 211
+   }
+  },
+  "sequential_object_ratio": {
+   "present": 0,
+   "n": 211,
+   "rate": 0.0,
+   "missing_reasons": {
+    "no_numeric_object_steps": 211
+   }
+  },
+  "sequential_owner_count": {
+   "present": 0,
+   "n": 211,
+   "rate": 0.0,
+   "missing_reasons": {
+    "no_sequential_owner": 211
+   }
+  },
+  "owner_other_ratio": {
+   "present": 0,
+   "n": 211,
+   "rate": 0.0,
+   "missing_reasons": {
+    "no_owner_identity": 211
+   }
+  },
+  "median_gap_seconds": {
+   "present": 208,
+   "n": 211,
+   "rate": 0.9858,
+   "missing_reasons": {
+    "needs_two_requests": 3
+   }
+  },
+  "min_gap_seconds": {
+   "present": 208,
+   "n": 211,
+   "rate": 0.9858,
+   "missing_reasons": {
+    "needs_two_requests": 3
+   }
+  },
+  "auth_failure_ratio": {
+   "present": 211,
+   "n": 211,
+   "rate": 1.0,
+   "missing_reasons": {}
+  },
+  "not_found_ratio": {
+   "present": 211,
+   "n": 211,
+   "rate": 1.0,
+   "missing_reasons": {}
+  },
+  "other_error_ratio": {
+   "present": 211,
+   "n": 211,
+   "rate": 1.0,
+   "missing_reasons": {}
+  },
+  "response_bytes_mean": {
+   "present": 211,
+   "n": 211,
+   "rate": 1.0,
+   "missing_reasons": {}
+  },
+  "response_bytes_max": {
+   "present": 211,
+   "n": 211,
+   "rate": 1.0,
+   "missing_reasons": {}
+  },
+  "response_bytes_sum": {
+   "present": 211,
+   "n": 211,
+   "rate": 1.0,
+   "missing_reasons": {}
+  },
+  "request_bytes_mean": {
+   "present": 211,
+   "n": 211,
+   "rate": 1.0,
+   "missing_reasons": {}
+  },
+  "duration_ms_mean": {
+   "present": 211,
+   "n": 211,
+   "rate": 1.0,
+   "missing_reasons": {}
+  },
+  "response_object_sum": {
+   "present": 211,
+   "n": 211,
+   "rate": 1.0,
+   "missing_reasons": {}
+  },
+  "ip_distinct_count": {
+   "present": 211,
+   "n": 211,
+   "rate": 1.0,
+   "missing_reasons": {}
+  },
+  "ua_distinct_count": {
+   "present": 211,
+   "n": 211,
+   "rate": 1.0,
+   "missing_reasons": {}
+  },
+  "ua_automation_ratio": {
+   "present": 211,
+   "n": 211,
+   "rate": 1.0,
+   "missing_reasons": {}
+  },
+  "ip_reputation": {
+   "present": 0,
+   "n": 211,
+   "rate": 0.0,
+   "missing_reasons": {
+    "reputation_unknown": 211
+   }
+  }
+ }
+}

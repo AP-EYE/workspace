@@ -1,0 +1,63 @@
+{
+ "source_label_cross_account": 1,
+ "authenticated_cross": 1,
+ "anonymous_control": 0,
+ "original_confirmed": 1,
+ "expected_original_confirmed": 1,
+ "replay_exposure_confirmed": 1,
+ "scored_requests": 1,
+ "unique_scored_windows": 1,
+ "source_runs": [
+  "455ea60b"
+ ],
+ "rows": [
+  {
+   "source_run": "455ea60b",
+   "actor_to_owner": "A->B1",
+   "authenticated": true,
+   "original_outcome": "confirmed_exposure",
+   "original_status": 200,
+   "replayed_status": 200,
+   "replay_exposure_confirmed": true,
+   "scored_window": true,
+   "window_index": 0,
+   "window_requests": 1,
+   "window_bases": [
+    "fixture_cross_account_probe"
+   ],
+   "score": 0.6072,
+   "detected": {
+    "fp5": false,
+    "fp10": false,
+    "max_cal": false
+   },
+   "owner_other_ratio_present": false,
+   "sequential_owner_count_present": false
+  }
+ ],
+ "detected_requests": {
+  "fp5": 0,
+  "fp10": 0,
+  "max_cal": 0
+ },
+ "request_ci_clopper_pearson": {
+  "fp5": [
+   0.0,
+   0.975
+  ],
+  "fp10": [
+   0.0,
+   0.975
+  ],
+  "max_cal": [
+   0.0,
+   0.975
+  ]
+ },
+ "unique_window_detected": {
+  "fp5": 0,
+  "fp10": 0,
+  "max_cal": 0
+ },
+ "caveat": "\uc694\uccad \ub2e8\uc704 CI\ub294 \uac19\uc740 window/actor/\ucea0\ud398\uc778\uc5d0 \uc885\uc18d\ub41c \uc694\uccad\uc744 \ub3c5\ub9bd \uc2dc\ud589\uc73c\ub85c \uac00\uc815\ud55c \ud558\ud55c \uadfc\uc0ac\uc774\uba70 window \uc218(unique_scored_windows)\uac00 \uc2e4\uc81c \ub3c5\ub9bd \ub2e8\uc704\uc758 \uc0c1\ud55c."
+}
