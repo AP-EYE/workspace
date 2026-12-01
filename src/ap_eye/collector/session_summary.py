@@ -52,6 +52,11 @@ SAFE_FLAG_VALUES = frozenset({
     "admin", "user", "member", "guest", "viewer", "analyst", "owner", "moderator", "staff",
     "true", "false",
 })
+# 오류 응답 본문의 봉투 키. 본문 전체가 이 키들뿐이면 객체 내용이 반환되지 않았다고 본다(#274 리뷰)
+ERROR_ENVELOPE_KEYS = frozenset({
+    "status", "statuscode", "error", "errors", "error_description", "message", "msg", "detail", "details",
+    "code", "title", "type", "reason", "success", "timestamp", "path",
+})
 # #271: 쿼리에서 사용자를 가리켜 대상 객체를 고르는 키(예: DVAPI getNote?username=)
 USER_REF_QUERY_KEYS = frozenset({"username", "user", "owner", "email"})
 # 소유자·작성자 번호는 객체 ID와 뜻이 달라 from 객체 연결에서 제외한다
@@ -277,6 +282,16 @@ def _extract_fields(content) -> dict[str, object]:
 
     walk(content, "", 1)
     return found
+
+
+def _error_only(node) -> bool:
+    """본문 전체가 오류 봉투 키(중첩 포함)와 스칼라 값뿐인지. 다른 키가 하나라도 있으면 내용이 있을 수 있다."""
+    if isinstance(node, dict):
+        return all(isinstance(key, str) and key.lower() in ERROR_ENVELOPE_KEYS and _error_only(value)
+                   for key, value in node.items())
+    if isinstance(node, list):
+        return all(_error_only(item) for item in node)
+    return _is_scalar(node) or node is None
 
 
 def _item_id(item: dict):
@@ -551,6 +566,10 @@ def summarize_session(events: list[dict], *, max_bytes: int = MAX_BYTES, ownersh
             resp_dict["bytes"] = resp_part["bytes"]
         if resp_part.get("logged"):
             resp_dict["logged"] = resp_part["logged"]
+            # 전부 기록된 본문이 비었거나 오류 봉투뿐일 때만 "내용 없음"을 남긴다. 미수집·축약 본문은 판단하지 않는다
+            if resp_part["logged"] == "full" and (resp_part.get("bytes") == 0 or (
+                    isinstance(resp_content, (dict, list)) and _error_only(resp_content))):
+                resp_dict["content"] = "none"
         clipped_resp_fields = {
             key: pseudonyms.field_value(key, val)
             for key, val in list(raw_resp_fields.items())[:MAX_FIELDS]
