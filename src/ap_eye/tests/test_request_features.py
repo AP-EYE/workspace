@@ -11,9 +11,11 @@ BASE = datetime(2026, 11, 23, tzinfo=timezone.utc)
 KEY = b"test-key-1234567890"
 
 
-def record(t, number, *, actor="hmac:alice", status=200, path="/api/memos/{}", ua_kind="browser", rid=None):
+def record(t, number, *, actor="hmac:alice", status=200, path="/api/memos/{}", ua_kind="browser", rid=None,
+           duration_ms=0):
+    """`t` is when the response completed (the gateway `time`); the request arrived duration_ms earlier."""
     body = {"bytes": 50, "logged": "full", "content": {"id": number}} if status == 200 else {"bytes": 300, "logged": "skipped"}
-    return to_event({"time": (BASE + timedelta(seconds=t)).isoformat(), "method": "GET",
+    return to_event({"time": (BASE + timedelta(seconds=t)).isoformat(), "method": "GET", "duration_ms": duration_ms,
                      "path": path.format(number), "status": status, "request_id": rid or f"req-{t}",
                      "client": {"ip": "hmac:ip-1", "ip_kind": "private", "ua": "hmac:ua-1", "ua_kind": ua_kind},
                      "request": {"headers": {"authorization": actor} if actor else {}},
@@ -102,6 +104,64 @@ class RequestFeatureTests(unittest.TestCase):
         self.assertEqual(whole[-1]["values"], later[-1]["values"])
 
 
+class ArrivalTimeTests(unittest.TestCase):
+    """#260 review: the gateway `time` is when the response completed, so history follows arrival."""
+
+    def test_a_response_completed_after_this_arrival_is_not_history(self):
+        """The review case: A completes at 0 s with 403; B completes at 1 s but arrived at -4 s (5000 ms)."""
+        a, b = rows([record(0, 1, status=403, duration_ms=10), record(1, 2, duration_ms=5000)])
+        self.assertEqual((b["values"]["recent_requests"], b["values"]["recent_denied"]), (0, 0))  # A not there yet
+        self.assertEqual(b["missing"]["seconds_since_previous"], "no_recent_request")
+        # A arrived at -0.01 s, after B arrived, while B was still in progress: B is a request, not yet an answer.
+        self.assertEqual((a["values"]["recent_requests"], a["values"]["recent_denied"]), (1, 0))
+        self.assertEqual(a["values"]["seconds_since_previous"], 3.99)
+        self.assertEqual(a["values"]["object_seen_before"], 0)
+
+    def test_a_denial_counts_once_its_response_has_completed(self):
+        slow = record(3, 1, status=403, duration_ms=3000)  # arrived at 0 s, denied at 3 s
+        during, after = rows([record(1, 2), slow, record(5, 3)])[0::2]
+        self.assertEqual((during["values"]["recent_requests"], during["values"]["recent_denied"]), (1, 0))
+        self.assertEqual((after["values"]["recent_requests"], after["values"]["recent_denied"]), (2, 1))
+
+    def test_lookback_and_gap_follow_arrival(self):
+        result = rows([record(0, 1), record(310, 2, duration_ms=20_000)])  # arrived at 290 s: inside 300 s
+        self.assertEqual(result[1]["values"]["recent_requests"], 1)
+        self.assertEqual(result[1]["values"]["seconds_since_previous"], 290)
+
+    def test_unknown_duration_has_no_history_and_never_leaks_into_others(self):
+        unknown = record(2, 1, status=403, duration_ms=None)
+        first, second = rows([unknown, record(3, 2, duration_ms=2500)])  # the second arrived at 0.5 s
+        self.assertEqual({first["values"][name] for name in ("recent_requests", "recent_denied", "object_seen_before")},
+                         {-1})
+        self.assertEqual(first["missing"]["recent_requests"], "arrival_unknown")
+        validate_row(first)
+        # The unknown one may have arrived any time up to 2 s; it is placed at 2 s, after the second arrived.
+        self.assertEqual((second["values"]["recent_requests"], second["values"]["recent_denied"]), (0, 0))
+
+    def test_rows_keep_the_input_order(self):
+        result = rows([record(0, 1, rid="a", duration_ms=10), record(1, 2, rid="b", duration_ms=5000)])
+        self.assertEqual([r["request_id"] for r in result], ["a", "b"])
+
+
+class ValidateRowTests(unittest.TestCase):
+    """#260 review: counts are whole numbers and flags are 0 or 1."""
+
+    def test_fractional_counts_and_other_flags_are_rejected(self):
+        good = rows([record(0, 1), record(1, 2)])[1]
+        validate_row(good)
+        for name, value in (("recent_requests", 1.5), ("response_objects", 0.5), ("object_seen_before", 2),
+                            ("owner_is_other", 0.5), ("sequential", 3)):
+            row = json.loads(json.dumps(good))
+            row["values"][name] = value
+            with self.assertRaises(ValueError, msg=name):
+                validate_row(row)
+
+    def test_fractional_gap_is_allowed(self):
+        row = rows([record(0, 1), record(1, 2, duration_ms=500)])[1]
+        self.assertEqual(row["values"]["seconds_since_previous"], 0.5)
+        validate_row(row)
+
+
 # VulnShop (sr33jih/vulnshop): POST /api/auth/login -> {"token", "user": {"id"}}; GET /api/users/:id -> {"user"}
 OWNERSHIP = {"owners": {"GET /api/users/{id}": {"owner": "/user/id"}},
              "logins": {"POST /api/auth/login": {"token": "/token", "user": "/user/id"}}}
@@ -112,7 +172,7 @@ def vulnshop(t, method, path, *, token=None, body=None, status=200):
     if body is not None:
         response["body"]["content"] = body
     return to_event({"time": (BASE + timedelta(seconds=t)).isoformat(), "method": method, "path": path,
-                     "status": status, "request_id": f"req-{t}",
+                     "status": status, "request_id": f"req-{t}", "duration_ms": 0,
                      "request": {"headers": {"authorization": token} if token else {}}, "response": response})
 
 
