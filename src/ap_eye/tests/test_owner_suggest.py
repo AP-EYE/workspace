@@ -163,14 +163,17 @@ class DraftTests(unittest.TestCase):
         results = [{"api_id": "GET /a", "status": "ok", "candidates": [{"rule": {"owner": "/x"}, "score": 0.9, "notes": []}]},
                    {"api_id": "GET /b", "status": "ok", "candidates": [{"rule": {"owner": "/y"}, "score": 0.85, "notes": ["close_to_next"]}]},
                    {"api_id": "GET /c", "status": "low_confidence", "candidates": [{"rule": {"owner": "/z"}, "score": 0.6, "notes": []}]},
-                   {"api_id": "GET /d", "status": "insufficient_traffic", "candidates": []}]
+                   {"api_id": "GET /d", "status": "insufficient_traffic", "candidates": []},
+                   # PR #265 review: without a login link a per-user number can outscore the owner ID.
+                   {"api_id": "GET /e", "status": "ok", "candidates": [{"rule": {"owner": "/card"}, "score": 0.9, "notes": ["no_login_link"]}]}]
         configuration, review = draft(results)
         self.assertEqual(configuration, {"owners": {"GET /a": {"owner": "/x"}}, "logins": {}})
         self.assertEqual([(r["api_id"], r["reason"]) for r in review],
-                         [("GET /b", "close_to_next"), ("GET /c", "low_confidence"), ("GET /d", "insufficient_traffic")])
+                         [("GET /b", "close_to_next"), ("GET /c", "low_confidence"), ("GET /d", "insufficient_traffic"),
+                          ("GET /e", "no_login_link")])
 
     def test_review_lines_show_the_top_candidates(self):
-        """A person deciding a low-confidence API sees its first two candidates without reading the full output."""
+        """A person deciding a low-confidence API sees its top candidates (up to three) without reading the full output."""
         from ap_eye.screening.owner_suggest import draft
         results = [{"api_id": "GET /api/memo", "status": "low_confidence",
                     "candidates": [{"rule": {"owner": "/creatorId", "items": "/data"}, "score": 0.755, "notes": []},
@@ -178,7 +181,8 @@ class DraftTests(unittest.TestCase):
                                    {"rule": {"owner": "/id", "items": "/data"}, "score": 0.1, "notes": []}]}]
         _, review = draft(results)
         self.assertEqual(review[0]["candidates"], [{"rule": {"owner": "/creatorId", "items": "/data"}, "score": 0.755},
-                                                   {"rule": {"owner": "/workspaceId", "items": "/data"}, "score": 0.391}])
+                                                   {"rule": {"owner": "/workspaceId", "items": "/data"}, "score": 0.391},
+                                                   {"rule": {"owner": "/id", "items": "/data"}, "score": 0.1}])
         records = vulnshop()
         with tempfile.TemporaryDirectory() as folder:
             log, out = os.path.join(folder, "access.log"), os.path.join(folder, "draft.json")
@@ -188,6 +192,23 @@ class DraftTests(unittest.TestCase):
             with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
                 main([log, "--draft", out])
         self.assertIn("review: GET /api/users/{id} (insufficient_traffic)\n", err.getvalue())  # no candidates: no arrow
+
+    def test_without_login_rules_the_review_lines_carry_the_candidates(self):
+        """PR #265 review: main() prints the arrow and list-item pointers (/data[]/...) when candidates exist."""
+        with tempfile.TemporaryDirectory() as folder:
+            log, out = os.path.join(folder, "access.log"), os.path.join(folder, "draft.json")
+            with open(log, "w", encoding="utf-8") as handle:
+                handle.write("".join(json.dumps(r) + "\n" for r in vulnshop() + memos()))
+            err = io.StringIO()
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+                self.assertEqual(main([log, "--draft", out]), 0)  # no --config: no login link anywhere
+            with open(out, encoding="utf-8") as handle:
+                self.assertEqual(json.load(handle), {"owners": {}, "logins": {}})
+        lines = err.getvalue().splitlines()
+        self.assertIn("draft: 0 API(s) written to " + out + "; check before use", lines)
+        self.assertIn("review: GET /api/memo (no_login_link) -> /data[]/creatorId 1.000, /data[]/workspaceId 0.600, "
+                      "/data[]/visibility 0.500", lines)
+        self.assertTrue(any(line.startswith("review: GET /api/users/{id} (no_login_link) -> /user/id ") for line in lines))
 
 
 class CookieLoginTests(unittest.TestCase):

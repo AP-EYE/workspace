@@ -214,22 +214,30 @@ def _rank(api_id: str, api: _Api) -> dict:
 def draft(results: list[dict], config: dict | None = None) -> tuple[dict, list[dict]]:
     """An ownership configuration draft from confident suggestions, and the APIs a person must decide.
 
-    Only an API whose status is "ok" (first score at least CONFIDENT) and whose first candidate is not
-    "close_to_next" goes into the draft; every other API is listed for review with its status. The
-    draft is a file for a person to check and copy into AP_EYE_OWNERSHIP, never applied by itself: a
-    wrong field silently swaps "mine" and "someone else's" (#235). The login rules given with --config
-    are kept so the draft is a complete configuration.
+    Only an API whose status is "ok" (first score at least CONFIDENT) and whose first candidate is
+    neither "close_to_next" nor "no_login_link" goes into the draft; every other API is listed for
+    review with the reason. Without the login match (S3) the score rests on patterns alone, and a
+    per-user numeric field (card or phone number) outscores a string owner ID by the ID-shape weight
+    (0.1, more than CLOSE), so it is not trusted for the draft. The draft is a file for a person to
+    check and copy into AP_EYE_OWNERSHIP, never applied by itself: a wrong field silently swaps
+    "mine" and "someone else's" (#235). The login rules given with --config are kept so the draft is
+    a complete configuration.
     """
     owners, review = {}, []
     for api in results:
         top = api["candidates"][0] if api["candidates"] else None
-        if api["status"] == "ok" and top and "close_to_next" not in top["notes"]:
+        notes = top["notes"] if top else []
+        if api["status"] == "ok" and top and "close_to_next" not in notes and "no_login_link" not in notes:
             owners[api["api_id"]] = top["rule"]
         else:
-            # The first two candidates go with the reason, so a person can decide without searching the full output.
-            review.append({"api_id": api["api_id"], "status": api["status"],
-                           "reason": "close_to_next" if api["status"] == "ok" else api["status"],
-                           "candidates": [{"rule": c["rule"], "score": c["score"]} for c in api["candidates"][:2]]})
+            if api["status"] != "ok":
+                reason = api["status"]
+            else:
+                reason = "close_to_next" if "close_to_next" in notes else "no_login_link"
+            # The top candidates (up to TOP, as many as suggest() kept) go with the reason, so a person can
+            # decide without searching the full output; ties of three are common.
+            review.append({"api_id": api["api_id"], "status": api["status"], "reason": reason,
+                           "candidates": [{"rule": c["rule"], "score": c["score"]} for c in api["candidates"][:TOP]]})
     return {"owners": owners, "logins": dict((config or {}).get("logins") or {})}, review
 
 

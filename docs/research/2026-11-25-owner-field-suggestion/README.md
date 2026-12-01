@@ -68,7 +68,8 @@ python -m ap_eye.screening.owner_suggest .runtime/gateway/access.log --config ow
 ```
 
 - `--config`는 #233 설정 형식이고 `logins`만 쓴다(S3용). 없으면 S1·S2·S4로만 추천한다.
-- **설정 초안(2026-11-27):** `--draft ownership.draft.json`을 더하면 확신 있는 API(상태 `ok`, 1순위가 `close_to_next` 아님)만 #233 설정 형식으로 새 파일에 쓴다. `--config`의 `logins`도 그대로 넣어 완전한 설정이 된다. 확신 낮음·동점·트래픽 부족 API는 파일에 넣지 않고 `review: <API> (<이유>) -> <1순위 위치> <점수>, <2순위 위치> <점수>`로 따로 알린다(예: `review: GET /api/users/{id} (low_confidence) -> /user/id 0.648, /user/credit_card 0.290`). 목록 응답 필드는 `/data[]/creatorId`처럼 쓴다. 있는 파일은 덮어쓰지 않는다. 초안은 사람이 확인한 뒤 `AP_EYE_OWNERSHIP`으로 쓰고, 자동으로 적용하지 않는다.
+- **설정 초안(2026-11-27):** `--draft ownership.draft.json`을 더하면 확신 있는 API(상태 `ok`, 1순위가 `close_to_next`도 `no_login_link`도 아님)만 #233 설정 형식으로 새 파일에 쓴다. `--config`의 `logins`도 그대로 넣어 완전한 설정이 된다. 확신 낮음·동점·트래픽 부족·로그인 미연결 API는 파일에 넣지 않고 `review: <API> (<이유>) -> <1순위 위치> <점수>, <2순위 위치> <점수>, <3순위 위치> <점수>`(후보는 최대 3개)로 따로 알린다(예: `review: GET /api/users/{id} (low_confidence) -> /user/id 0.648, /user/credit_card 0.290`). 목록 응답 필드는 `/data[]/creatorId`처럼 쓴다. 있는 파일은 덮어쓰지 않는다. 초안은 사람이 확인한 뒤 `AP_EYE_OWNERSHIP`으로 쓰고, 자동으로 적용하지 않는다.
+- **로그인 미연결은 초안에 넣지 않는다(PR #265 리뷰 반영):** 로그인 일치(S3)가 없으면 점수는 패턴(S1·S2·S4)만으로 정해진다. 이때 카드번호·전화번호처럼 사용자마다 고유한 숫자 필드는 S1·S2가 소유자 필드와 같고 ID 모양(S4) 점수만 0.1 높아 `close_to_next`(0.05)를 피해 1순위가 될 수 있다. 그래서 1순위에 `no_login_link`가 붙은 API는 `review`로 보낸다. `--config` 없이 실행하면 모든 API가 이 경우라 초안이 비므로, 초안을 쓰려면 `logins`가 든 `--config`를 함께 준다.
 - 출력의 `rule`이 그대로 #233 `owners` 항목이다. 고른 것을 `"GET /api/memo": {"items": "/data", "owner": "/creatorId"}`처럼 넣는다. 공개 객체 표시(`visibility`, `public`)는 추천하지 않으니 필요하면 사람이 더한다.
 
 출력 예(합성 Memos 데이터, 로그인 근거 없음):
