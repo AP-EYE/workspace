@@ -114,10 +114,10 @@ class OpsIntegrationTests(unittest.TestCase):
     login = test_ops.OpsServerTests.login
 
 
-    def prepare(self):
+    def prepare(self, log=None):
         client = self.login('root')
         self.assertEqual(client.post('/api/inputs/spec', json={"text": json.dumps(SPEC)}).status_code, 200)
-        self.assertEqual(client.post('/api/inputs/gateway', json=real_gateway_body(gateway_log())).status_code, 200)
+        self.assertEqual(client.post('/api/inputs/gateway', json=real_gateway_body(log or gateway_log())).status_code, 200)
         data = client.get('/api/operations').json()
         batch = event_batch()
         payload = {"api_id": batch['api_id'], "observed_start": batch['observed_start'],
@@ -156,6 +156,7 @@ class OpsIntegrationTests(unittest.TestCase):
         return next(row['payload'] for row in admin.get('/api/operations').json()['analyses']
                     if row['id'] == analysis_id or (batch_id and row['payload'].get('batch_id') == batch_id))
 
+    @patch.dict(os.environ, {'AP_EYE_ML_MODE': 'request'})  # request-specific: the default mode is window
     def test_replay_and_live_import_route_rule_or_ml_into_the_durable_queue(self):
         from ap_eye.tests.test_first_stage_routing import ML_CLEAR, ML_HIT
         admin, payload = self.prepare()
@@ -163,7 +164,7 @@ class OpsIntegrationTests(unittest.TestCase):
         quiet['rules'] = deepcopy(QUIET_RULES)
         for label, ml, expected, job_state in (('ml hit', ML_HIT, 'suspect', 'pending'),
                                                ('ml clear', ML_CLEAR, 'no_signal', 'skipped')):
-            with self.subTest(label), patch('ap_eye.ops.operations.build_ml_result', return_value=ml) as producer:
+            with self.subTest(label), patch('ap_eye.ops.live_analysis.build_request_ml_result', return_value=ml) as producer:
                 replay = admin.post('/api/analyzers/replay', json={**payload, 'config': quiet})
                 self.assertEqual(replay.status_code, 200, replay.text)
                 self.assertEqual(producer.call_count, 1)  # a valid rule clear is the only case that runs ML
@@ -180,20 +181,21 @@ class OpsIntegrationTests(unittest.TestCase):
                     self.assertEqual(current['model_calls'], 0)
         # The live import's rule branch is clear under the saved quiet rules, so ML runs once and its hit routes.
         self.assertEqual(admin.post('/api/analyzers/rules', json={'verification_id': replay.json()['verification_id']}).status_code, 200)
-        with patch('ap_eye.ops.live_analysis.build_ml_result', return_value=ML_HIT) as producer:
+        with patch('ap_eye.ops.live_analysis.build_request_ml_result', return_value=ML_HIT) as producer:
             imported = admin.post('/api/inputs/gateway', json={**real_gateway_body(gateway_log()), 'source_name': 'seq-ml-hit'})
         self.assertEqual(imported.status_code, 200, imported.text)
         self.assertEqual(producer.call_count, 1)
         saved = self.saved_analysis(admin, batch_id=imported.json()['id'])
         self.assertEqual((saved['routing']['state'], saved['routing']['ml_state'], saved['ml_result']), ('suspect', 'hit', ML_HIT))
 
+    @patch.dict(os.environ, {'AP_EYE_ML_MODE': 'request'})  # request-specific: the default mode is window
     def test_rule_hit_replay_and_import_go_pending_without_running_ml_and_unusable_ml_after_clear_holds(self):
         from ap_eye.tests.test_first_stage_routing import ML_CLEAR
         not_run = {'status': 'not_run', 'reason': 'rule_hit'}
         admin, payload = self.prepare()
         hit = deepcopy(payload['config'])
         hit['rules'] = deepcopy(HIT_RULES)
-        with patch('ap_eye.ops.operations.build_ml_result', return_value=ML_CLEAR) as producer:
+        with patch('ap_eye.ops.live_analysis.build_request_ml_result', return_value=ML_CLEAR) as producer:
             replay = admin.post('/api/analyzers/replay', json={**payload, 'config': hit})
         self.assertEqual(replay.status_code, 200, replay.text)
         self.assertEqual(producer.call_count, 0)
@@ -206,7 +208,7 @@ class OpsIntegrationTests(unittest.TestCase):
         self.assertEqual((current['state'], current['first_stage_state'], current['model_calls']), ('pending', 'suspect', 0))
         # same for a live import under the saved hit rules (read back through the stored analysis)
         self.assertEqual(admin.post('/api/analyzers/rules', json={'verification_id': replay.json()['verification_id']}).status_code, 200)
-        with patch('ap_eye.ops.live_analysis.build_ml_result', return_value=ML_CLEAR) as producer:
+        with patch('ap_eye.ops.live_analysis.build_request_ml_result', return_value=ML_CLEAR) as producer:
             imported = admin.post('/api/inputs/gateway', json={**real_gateway_body(gateway_log()), 'source_name': 'seq-rule-hit'})
         self.assertEqual(imported.status_code, 200, imported.text)
         self.assertEqual(producer.call_count, 0)
@@ -220,7 +222,7 @@ class OpsIntegrationTests(unittest.TestCase):
         quiet = deepcopy(payload['config'])
         quiet['rules'] = deepcopy(QUIET_RULES)
         for ml in ({'status': 'error', 'error': 'boom'}, None):
-            with self.subTest(ml=ml), patch('ap_eye.ops.operations.build_ml_result', return_value=ml) as producer:
+            with self.subTest(ml=ml), patch('ap_eye.ops.live_analysis.build_request_ml_result', return_value=ml) as producer:
                 replay = admin.post('/api/analyzers/replay', json={**payload, 'config': quiet})
                 self.assertEqual(replay.status_code, 200, replay.text)
                 self.assertEqual(producer.call_count, 1)
@@ -229,35 +231,38 @@ class OpsIntegrationTests(unittest.TestCase):
                 current = admin.get(f"/api/results/{replay.json()['id']}/stage2").json()['current']
                 self.assertEqual((current['state'], current['first_stage_state'], current['model_calls']), ('held', 'insufficient', 0))
 
+    @patch.dict(os.environ, {'AP_EYE_ML_MODE': 'request'})  # request-specific: the default mode is window
     def test_real_producers_generate_a_both_clear_no_signal_route_without_any_model_call(self):
-        # No injected route or ML result: train an isolated four-feature fixture on the exact
-        # observed window, then exercise the real rule engine, ML analyzer, storage and queue.
+        # No injected route or ML result: train an isolated per-request fixture, upload and activate it through
+        # the real API, then exercise the real rule engine, request projection, scorer, storage and queue.
         # This tests routing reachability, not detection quality or a calibrated threshold.
-        from ap_eye.analyzers.behavior_rules import aggregate_window
-        from ap_eye.analyzers.ml_window_adapter import WINDOW_FEATURES, window_to_vector
-        from ap_eye.analyzers.ml_default_bundle import DEFAULT_API_ID
-        from ap_eye.analyzers.train_ml_screening import train_bundle
-        sample = event_batch()
-        observed = aggregate_window(sample['events'], sample['api_id'], sample['actor'],
-                                    sample['observed_start'])
-        vector = window_to_vector(observed)
-        self.assertIsNotNone(vector)
+        from ap_eye.analyzers.train_ml_screening import train_request_bundle
+        from ap_eye.tests.test_ml_request_unit import synthetic_training
+        from ap_eye.tests.test_ops_ml_models import BASE as MODELS, upload_body
+        lines = [json.loads(line) for line in gateway_log().splitlines()]
+        for line in lines:  # a real producer log: /2 needs response+request bytes, status, duration and the query field
+            line['duration_ms'] = 8.0
+            line['query'] = ''
+            line['request']['body']['bytes'] = 10
+            line.setdefault('response', {}).setdefault('body', {})['bytes'] = 120  # a missing response size is HELD under /2
+        rich_log = '\n'.join(json.dumps(line) for line in lines)
         bundle_dir = tempfile.TemporaryDirectory()
         self.addCleanup(bundle_dir.cleanup)
-        bundle_path = Path(bundle_dir.name) / 'default.joblib'
-        train_bundle(detector_name='iforest', features=list(WINDOW_FEATURES), api_id=DEFAULT_API_ID,
-                     baseline_windows=[list(vector['observed_window']) for _ in range(30)],
-                     params={'contamination': 0.1, 'random_state': 0}, output_path=bundle_path, overwrite=False)
-        env = patch.dict(os.environ, {'AP_EYE_ML_DEFAULT_MODEL_PATH': str(bundle_path)})
-        env.start()
-        self.addCleanup(env.stop)
-        admin, payload = self.prepare()
+        bundle_path = Path(bundle_dir.name) / 'request.skops'
+        train_request_bundle(detector_name='iforest', api_id=event_batch()['api_id'], requests=synthetic_training(event_batch()['api_id']),
+                             params={'contamination': 0.1, 'random_state': 0, 'n_estimators': 10},
+                             output_path=bundle_path)
+        admin, payload = self.prepare(rich_log)
+        model = admin.post(MODELS, json=upload_body(name='both-clear', data=bundle_path.read_bytes())).json()['model']
+        revision = admin.get(MODELS).json()['active_revision']
+        self.assertEqual(admin.post(f"{MODELS}/{model['id']}/activate",
+                                    json={'active_revision': revision}).status_code, 200)
         quiet = deepcopy(payload['config'])
         quiet['rules'] = deepcopy(QUIET_RULES)
         replay = admin.post('/api/analyzers/replay', json={**payload, 'config': quiet})
         self.assertEqual(replay.status_code, 200, replay.text)
         self.assertEqual(admin.post('/api/analyzers/rules', json={'verification_id': replay.json()['verification_id']}).status_code, 200)
-        imported = admin.post('/api/inputs/gateway', json={**real_gateway_body(gateway_log()),
+        imported = admin.post('/api/inputs/gateway', json={**real_gateway_body(rich_log),
                                                             'source_name': 'routing-both-clear-fixture'})
         self.assertEqual(imported.status_code, 200, imported.text)
         for label, saved, key in (('replay', self.saved_analysis(admin, replay.json()['id']), replay.json()['id']),
@@ -1067,6 +1072,7 @@ class OpsIntegrationTests(unittest.TestCase):
     def test_local_2mb_retention_allows_retained_window_reevaluation(self):
         self._assert_retained_windows_can_be_reevaluated('bytes')
 
+    @patch.dict(os.environ, {'AP_EYE_ML_MODE': 'request'})  # request-specific: the default mode is window
     def test_replay_of_a_window_before_the_retention_boundary_is_held_and_never_runs_ml_or_stage2(self):
         def custom(quiet):
             # Custom event variables defer before the boundary.
@@ -1075,6 +1081,7 @@ class OpsIntegrationTests(unittest.TestCase):
                                                   'all': [{'metric': 'reads', 'op': 'gt', 'value': 9999}]}}
         self._assert_truncated_replay_is_held(custom)
 
+    @patch.dict(os.environ, {'AP_EYE_ML_MODE': 'request'})  # request-specific: the default mode is window
     def test_builtin_fixed_metric_rules_before_the_retention_boundary_are_held_not_clear(self):
         for metric, op, value in (('requests', 'gt', 9999), ('error_ratio', 'gt', 2)):
             with self.subTest(metric=metric):
@@ -1111,7 +1118,7 @@ class OpsIntegrationTests(unittest.TestCase):
                     'observed_start': '2026-09-30T23:55:00Z'}
             utc = lambda value: datetime.fromisoformat(value.replace('Z', '+00:00'))
             self.assertLess(utc(body['observed_start']), utc(boundary))
-            with patch('ap_eye.ops.operations.build_ml_result', return_value=ML_CLEAR) as producer, \
+            with patch('ap_eye.ops.live_analysis.build_request_ml_result', return_value=ML_CLEAR) as producer, \
                     patch('ap_eye.ops.stage2_jobs.analyze_stage2') as stage2:
                 replay = local.post('/api/analyzers/replay', json=body)
                 self.assertEqual(replay.status_code, 200, replay.text)

@@ -4,12 +4,14 @@
 - 읽는 사람: ES와 Filebeat를 처음 보는 팀원. 용어부터 설명한다.
 - 상태: 문서 조사만 했다. 직접 띄워서 확인하지 않은 항목은 "확인 필요"로 표시했다.
 
+> 2026-11-27 범위 변경: 사용자 지시로 ES MCP와 IP 평판 조회를 데모 필수 범위에 포함했어요. 이 문서의 기술 조사·지원 상태는 11/21 기준이며, MCP 구현을 선택할 때 현재 조건을 다시 확인해요. [ES MCP 필수 작업 #256](https://github.com/AP-EYE/workspace/issues/256)
+
 ## 결론 먼저
 
 1. **공통 포맷은 이미 우리 게이트웨이가 만든다.** AP-EYE 게이트웨이(nginx + njs, `src/ap_eye/gateway/log.js`)는 앱 앞에서 요청·응답 한 쌍을 JSON 한 줄로 남긴다. 그래서 앱이 Node든 Flask든 로그 모양이 같다.
 2. **Filebeat 모듈은 우리 목적에 맞지 않는다.** nginx 모듈 같은 모듈은 표준 접근 로그를 파싱한다. 표준 접근 로그에는 응답 본문과 헤더가 없다. 교수님이 요구한 "응답까지 남기기"는 모듈로 안 된다.
 3. **Filebeat는 게이트웨이 JSON 로그를 그대로 읽어 ES로 보낸다.** `filestream` 입력 + `ndjson` 파서면 된다. 필드 이름은 Filebeat에서 ECS 이름으로 바꾼다.
-4. **2차 LLM의 ES 조회는 MCP 대신 Python에서 ES 검색 API를 직접 호출하는 게 빠르다.** 공식 ES MCP 서버는 지원이 중단됐고, 후속 MCP는 유료 구독 기능이다.
+4. **현재 세션 조회는 Python에서 ES 검색 API를 직접 호출한다.** 11/27부터는 ES MCP도 데모 필수 항목이다. 직접 검색 동작과 MCP 도구 호출 동작을 별도로 확인한다.
 
 ## 1. 기본 개념 (처음 보는 사람용)
 
@@ -148,7 +150,7 @@ ECS 근거: [HTTP fields](https://www.elastic.co/docs/reference/ecs/ecs-http).
 | Agent Builder MCP(`{KIBANA_URL}/api/agent_builder/mcp`) | 9.3 이상. "해당 구독이 필요"하다고 명시돼 있고, 어느 등급인지는 확인하지 못함 ([MCP server](https://www.elastic.co/docs/explore-analyze/ai-features/agent-builder/mcp-server), [Agent Builder](https://www.elastic.co/docs/explore-analyze/ai-features/elastic-agent-builder)) |
 | Python에서 ES 검색 API 직접 호출 | 추가 구성 없음. 우리 2차는 로컬 Ollama라 MCP 클라이언트도 따로 필요 없음 |
 
-데모에서는 Python 직접 조회로 세션 로그를 모아 2차에 넘긴다. MCP는 11/20 회의대로 데모 범위 밖이다.
+초기 데모에서는 Python 직접 조회로 세션 로그를 모아 2차에 넘기는 경로를 먼저 구현했다. 11/27 사용자 지시로 ES MCP도 데모 필수 범위에 포함됐으며, 직접 검색만 되는 상태는 MCP 연동 완료로 보지 않는다.
 
 ## 8. 직접 띄워서 확인할 것 (다음 태스크)
 

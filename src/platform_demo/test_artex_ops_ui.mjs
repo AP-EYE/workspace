@@ -37,7 +37,7 @@ await page.route('http://127.0.0.1:59912/**', async route => {
   }
   if (path === '/api/scans/fixture-run') return json({...scans[0],judgments:[{id:'history-1',payload:{verdict:'보류'}}]});
   const name = path === '/scan' ? 'index.html' : path.slice(1);
-  if (['index.html','app.css','app.js','operations.js','environment.js','logo.png','fonts/PretendardVariable.woff2'].includes(name)) {
+  if (['index.html','app.css','app.js','operations.js','environment.js','logo.png','fonts/NotoSansKRVariable.woff2'].includes(name)) {
     const contentType = name.endsWith('.js') ? 'text/javascript' : name.endsWith('.css') ? 'text/css' : name.endsWith('.html') ? 'text/html' : name.endsWith('.png') ? 'image/png' : 'font/woff2';
     const asset = name === 'logo.png' ? '../ap_eye/dashboard/web/logo.png' : '../ap_eye/ops/web/'+name;
     return route.fulfill({contentType,body:await fs.readFile(new URL(asset,import.meta.url))});

@@ -1,0 +1,43 @@
+{
+  "base_commit": "685a62ade9acbf5e9573736e0900020dd0101d94",
+  "run_id": "20261127T021843Z-79be8a",
+  "model_file_local": ".runtime/ml-evaluation/20261127T021843Z-79be8a/model.skops",
+  "pyod": "3.6.8",
+  "sklearn": "1.9.1",
+  "numpy": "2.5.5",
+  "calibration_score_reload_max_difference": 0.0,
+  "status": "Local controlled experiment; held-out results frozen; not a release-quality model.",
+  "excluded_runs": [
+    {
+      "run_id": "20261127T021652Z-96338c",
+      "reason": "capture crossed a real 15-second boundary; no model fitted and no held-out evaluation conducted"
+    }
+  ],
+  "artifact_sha256": {
+    "audit.json": "57818cf4665a21621d001749a305fd060245891e17c318cf4677be8ac3d74bc1",
+    "cases.json": "f8a50941e3d80e58c72636b94897d4fa4557c661cbc2ea3ec3c02fed2084be1b",
+    "evaluation-requests.json": "821c1b0c7f74817ba7f7e77d71b4ae448f46afd50453163c2003ad37e5025f05",
+    "evaluation-windows.json": "c0bdf35a1576f5d2613b3375f66a931effbfee0ed1f7a79f4ffe29bcf7e1102c",
+    "live-serving.json": "d0873c8beadcde38f757168b501ed819f90a03f09fa18866bcd711b6ddf20e7d",
+    "policy.json": "c08fd8019f7073f865ed8cee081ad42309242534751a67b324773b89529c91a3",
+    "protocol.json": "14d48eb953d137f841758feb3589bb66aedbce1aeb6c99181812e9fc1366d962",
+    "report.json": "38ca6d4a83259c7ee7ca887c1041f68882fb1a01f189ac5181e336cf4bab8a97",
+    "rule-snapshot.json": "dba408cdd9163bed80306738608b5e5f4eabdbf93aadef671fb7ceb35290c109",
+    "training.json": "46f808c721554535da62ac101d854c47fe61b09b323c1cefae3b9b447afdfb47",
+    "windows.json": "3d652117e0687eb6aba0757c4ad315938623f812b3ce261b019dadf9de6523d1"
+  },
+  "target_image_id": "sha256:06cc0fd1b13bde65b0edd3a71b3312f7b066cd7359daf246f503bc8ac3bf873c",
+  "source_sha256": {
+    "scripts/ml_evaluation.py": "2abbb47fa5709bbaa333287c6cbd640b72306142168dfbc10d70f1499712ca6c",
+    "src/ap_eye/experiments/traffic_ml_eval.py": "31960d5cf0d458459b6548b677f7c41001a36e6a36cbafeeadaf591a3af9df8f",
+    "src/ap_eye/experiments/audit_traffic_ml_eval.py": "9a6e3fe2738e60ac2f5e48dcf9c950cc1cb137f9def966fb9125581d0a9d617e",
+    "src/ap_eye/experiments/replay_traffic_ml_eval.py": "a8a0375c65bfd27920bd8b76c006f6d7ddbbf36b55ae4d3859279b978f2769a0",
+    "src/docker-compose.service.yml": "e492b559f1729d6d2d4d8f9e51eb35e33a54935e701dc4ce49af8f88dafc4ca2"
+  },
+  "verification": {
+    "related_tests": 93,
+    "passed": true,
+    "public_vector_replay": "threshold and all scored test values match",
+    "live_serving_model_source": "uploaded"
+  }
+}

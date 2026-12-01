@@ -15,7 +15,7 @@ from ap_eye.analyzers.security_features import filter_event
 from ap_eye.analyzers.path_query_conflict import FIELD as CONFLICT_FIELD, event_flag, load_routes
 from ap_eye.inventory.traffic import normalize_path
 
-VERSION = "screening-features/5"  # /5: #233 response owners (sequential owner count, other-owner ratio)
+VERSION = "screening-features/6"  # /6: real DROP membership, with unknowns preserved (#257)
 # /4: #189 sequential object access (record_sequential flag)
 # /3: #188 request origin (IP·UA fingerprints and kinds)
 # /2: #174 names, 2xx-only response size, object sum, other errors
@@ -61,7 +61,7 @@ FEATURES = {
     "ip_distinct_count": "IP fingerprints/window",
     "ua_distinct_count": "User-Agent values/window (no User-Agent counts as one value)",
     "ua_automation_ratio": "fraction (tool or scanner User-Agent, or none)",
-    "ip_reputation": "not collected",
+    "ip_reputation": "fraction of requests whose public IP is in Spamhaus DROP (not a safety score)",
 }
 # User-Agent kinds (#188). Every kind in collector.gateway.UA_KINDS must be in exactly one of these
 # (OriginKindListTests). A kind in neither, such as "unknown", makes ua_automation_ratio -1, never 0.
@@ -98,8 +98,13 @@ def response_object_count(event: dict) -> int | None:
     """Count objects in a fully logged JSON response body without copying the body (#174).
 
     A top-level array counts its items and a top-level object counts as one. Anything not
-    fully logged (non-JSON, over the gateway limit, absent) is unknown, not zero.
+    fully logged (non-JSON, over the gateway limit, absent) is unknown, not zero. A gateway evidence extension
+    (evidence.js) carries the count measured on the ORIGINAL body; it is never recomputed from anything sanitized.
     """
+    evidence = event.get("evidence")
+    if isinstance(evidence, dict) and evidence.get("schema") == "ap-eye.request-evidence/1":
+        count = evidence.get("response", {}).get("objects")
+        return count if type(count) is int and count >= 0 else None
     response = event.get("response")
     if not isinstance(response, dict) or response.get("logged") != "full":
         return None
@@ -154,6 +159,7 @@ def collector_events(events: list[dict], *, pseudonym_key: bytes, templates=(), 
                      "record_id": pseudonym(object_id) if object_id is not None else None,
                      "ip": pseudonym(event["client_ip"]) if event.get("client_ip") else "",
                      "ip_kind": event.get("client_ip_kind") or "unknown",
+                     "ip_reputation": event.get("ip_reputation", {}),
                      "ua": pseudonym(event["user_agent"]) if event.get("user_agent") else "",
                      "ua_kind": event.get("user_agent_kind") or "unknown",
                      "status": event["status"],
@@ -327,8 +333,13 @@ def window(events: list[dict], *, api_id: str, actor: str, start: str, seconds: 
         values[name] = compute() if count and known else None
         if values[name] is None:
             reasons[name] = "empty_window" if not count else reason
-    for name in ("ip_reputation",):
-        values[name], reasons[name] = None, "not_collected"
+    from ap_eye.collector.ip_reputation import sanitize, summarize
+    reputations = [sanitize(event.get('ip_reputation')) for _, event in rows]
+    known = all(item['status'] in ('listed', 'not_listed') for item in reputations)
+    values['ip_reputation'] = sum(item['listed'] for item in reputations) / count if count and known else None
+    support['ip_reputation'] = summarize(reputations)
+    if values['ip_reputation'] is None:
+        reasons['ip_reputation'] = 'empty_window' if not count else 'reputation_unknown'
     values = {name: MISSING if value is None else value for name, value in values.items()}
     return {"feature_version": VERSION, "api_id": api_id, "actor": actor,
             "start": begin.isoformat(), "end": end.isoformat(), "seconds": seconds,

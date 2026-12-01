@@ -23,7 +23,7 @@ from ap_eye.analyzers.behavior_rules import evaluate_events, observed_variables
 from ap_eye.analyzers.contract import build_event_input, validate_input
 from ap_eye.analyzers.rule_config import load_rules, rule_info, validate_rules
 from ap_eye.analyzers.security_features import summarize_security
-from ap_eye.collector.gateway import read_gateway_log
+from ap_eye.collector.gateway import OPAQUE_REQUEST_ID, read_gateway_log
 from ap_eye.inventory.openapi import import_spec, parse_spec, read_spec
 from ap_eye.inventory.store import list_apis
 from ap_eye.analyzers.path_query_conflict import FIELD as CONFLICT_FIELD, event_flag, load_routes as load_path_query_routes
@@ -36,7 +36,7 @@ from ap_eye.targets import parse_config
 from ap_eye.query_evidence import QueryKeys
 from . import auth, ml_models
 from ap_eye.model.routing import sequential_first_stage
-from .live_analysis import build_ml_result, evaluate_import, retained_input_start
+from .live_analysis import evaluate_import, resolve_ml_mode, retained_input_start, route_window
 from .traffic_chart import read_local, summarize
 from . import stage2_jobs
 
@@ -233,7 +233,8 @@ SEQUENCE_LIMIT = 5000  # raw object numbers kept in memory for the sequential fl
 
 
 def normalize_events(conn, events: list[dict], *, ownership=None, identity: dict | None = None,
-                     rule_paths: list[str] | None = None, sequence: list | None = None) -> tuple[list[dict], int]:
+                     rule_paths: list[str] | None = None, sequence: list | None = None,
+                     projected: list | None = None) -> tuple[list[dict], int]:
     """Discard headers/bodies/query; ambiguous or absent object IDs remain null.
 
     Routes listed in analyzers/path_query_routes.json (none by default) get a derived `path_query_conflict`
@@ -256,13 +257,19 @@ def normalize_events(conn, events: list[dict], *, ownership=None, identity: dict
     previous 300 seconds, so `sequence` carries the raw numbers of the last WARMUP_SECONDS between
     reads. It lives only in the caller's memory and is never stored: after a restart the first
     requests are -1 (unknown), as the feature definition decided.
+
+    Per-request ML (``ap-eye.ml-request-features/2``): when ``projected`` is a list, the SAME derivation that just
+    produced these rule rows (same actor pseudonym, API template, causal ``record_sequential`` and login-linked
+    ``owner_is_other``, same ``identity``/``sequence`` state) is appended to it as one safe projection per
+    identified-actor request. There is no second, independent computation: rule events and ML projections cannot
+    disagree about ownership or enumeration order.
     """
     templates = spec_templates([row for row in list_apis(conn) if "openapi" in row["sources"]])
     routes = load_path_query_routes()
     if ownership is not None:
         from ap_eye.screening.ownership import login_identity, response_owners
         identity = {} if identity is None else identity
-    safe, anonymous = [], 0
+    safe, sources, anonymous = [], [], 0
     for index, event in enumerate(events):
         if ownership is not None:
             route = rule_paths[index] if rule_paths is not None else event["path"]
@@ -282,8 +289,12 @@ def normalize_events(conn, events: list[dict], *, ownership=None, identity: dict
                "actor": actor, "record_id": object_id, "status": event["status"],
                "ip": fingerprint(event["client_ip"]) if event.get("client_ip") else "",
                "ip_kind": event.get("client_ip_kind") or "unknown",
+               "ip_reputation": event.get("ip_reputation", {}),
                "ua": fingerprint(event["user_agent"]) if event.get("user_agent") else "",
                "ua_kind": event.get("user_agent_kind") or "unknown"}
+        # Only gateway-generated opaque IDs are persisted for the ES session handoff.
+        if isinstance(event.get("request_id"), str) and OPAQUE_REQUEST_ID.fullmatch(event["request_id"]):
+            row["request_id"] = event["request_id"]
         conflict = event_flag(row["api_id"], event, routes)  # opted-in routes only; a flag, never the query
         if conflict is not None:
             row[CONFLICT_FIELD] = conflict
@@ -295,6 +306,7 @@ def normalize_events(conn, events: list[dict], *, ownership=None, identity: dict
             row["owner_is_other"] = (int(any(owner != own for owner in row["owners"]))
                                      if row["owners"] and own is not None else -1)
         safe.append(row)
+        sources.append(event)
     if ownership is not None:
         for stale in list(identity)[:-IDENTITY_LIMIT]:
             del identity[stale]
@@ -309,7 +321,28 @@ def normalize_events(conn, events: list[dict], *, ownership=None, identity: dict
                    for row in safe if row["record_id"] is not None and NUMERIC_ID.fullmatch(row["record_id"])
                    and stamp(row["timestamp"]) > horizon]
         sequence[:] = recent[-SEQUENCE_LIMIT:]
+    if projected is not None:
+        from ap_eye.analyzers.ml_request_adapter import project_requests
+        projected.extend(project_requests([
+            {"event": event, "api_id": row["api_id"], "actor": row["actor"],
+             "record_sequential": row["record_sequential"], "owner_is_other": row.get("owner_is_other", -1)}
+            for event, row in zip(sources, safe)]))
     return safe, anonymous
+
+
+def request_projections(conn, events: list[dict], *, ownership=None, identity: dict | None = None,
+                        sequence: list | None = None, rule_paths: list[str] | None = None) -> list[dict]:
+    """One non-sensitive /2 projection per identified-actor request (thin wrapper over ``normalize_events``).
+
+    Callers that also need the rule rows must pass ``projected=`` to ``normalize_events`` instead of calling this
+    separately, so both come from one stateful derivation. Anonymous requests have no actor and are excluded
+    (counted in ``anonymous``; they cannot be rule-cleared). Historical normalized events cannot be turned into
+    projections: their metadata is already gone.
+    """
+    projected: list[dict] = []
+    normalize_events(conn, events, ownership=ownership, identity=identity, sequence=sequence, rule_paths=rule_paths,
+                     projected=projected)
+    return projected
 
 
 def chart_events(conn, events: list[dict]) -> list[dict]:
@@ -513,9 +546,11 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
         if len(events) > 5000 or not events:
             raise HTTPException(400, "1~5000개의 해석 가능한 요청이 필요합니다")
         with conn.transaction():
-            normalized, anonymous = normalize_events(conn, events, ownership=ownership)
+            projected: list[dict] = []
+            normalized, anonymous = normalize_events(conn, events, ownership=ownership, projected=projected)
             record_traffic(conn, events)
             payload = {**counts, "anonymous": anonymous, "analyzable": len(normalized), "events": normalized,
+                       "ml_requests": projected,
                        "security": summarize_security(events),
                        "source_name": test_source or body.source_name.strip(), "source_id": source_id,
                        "confirmed_real": not bool(test_source),
@@ -585,14 +620,17 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
             input_digest = hashlib.sha256(json.dumps(digest_input, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
         except (ValueError, TypeError, KeyError, OverflowError, RecursionError):
             raise HTTPException(400, "규칙·구간을 확인해야 합니다") from None
-        # Same sequential policy as a live import: ML runs only after a valid rule clear. A replay has no
-        # verified complete-window watermark; a rule clear plus ML clear still passes without claiming completeness.
-        ml_result, routing = sequential_first_stage(
-            result, lambda: build_ml_result(observed, conn=conn, environment=batch["payload"].get("environment", "observed"),
-                                            source_name=batch["payload"].get("source_name")), window_verified=False)
+        # Same sequential policy as a live import: request selection and ML run only after a valid rule clear.
+        # Replay has no completeness watermark; keep that metadata false without changing the clear route.
+        ml_mode = resolve_ml_mode()
+        ml_result, routing = route_window(
+            result, batch["payload"].get("ml_requests"), batch["payload"]["events"], api_id=body.api_id,
+            actor=body.actor, start=body.observed_start, seconds=config["window_seconds"], conn=conn,
+            environment=batch["payload"].get("environment", "observed"),
+            source_name=batch["payload"].get("source_name"), window_verified=False, window=observed, ml_mode=ml_mode)
         with conn.transaction():
             key = save(conn, "analysis", user, {"origin": "manual_replay", "result": result,
-                                                "rule_result": result, "ml_result": ml_result, "window_verified": False,
+                                                "rule_result": result, "ml_result": ml_result, "ml_mode": ml_mode, "window_verified": False,
                                                 "routing": routing,
                                                 "batch_id": batch["id"], "state": "open",
                                                 "input_digest": input_digest,

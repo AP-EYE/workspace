@@ -41,6 +41,22 @@ def make_bundle(detector='iforest', features=None, api_id=DEFAULT_API_ID, estima
     return _CACHE[key]
 
 
+def make_request_bundle(detector='iforest', api_id='GET /notes/{id}') -> bytes:
+    """A real per-request (schema 2) bundle: the only kind that may be activated."""
+    key = ('request', detector, api_id)
+    if key not in _CACHE:
+        from ap_eye.analyzers.train_ml_screening import train_request_bundle
+        from ap_eye.tests.test_ml_request_unit import synthetic_training
+        params = ({'contamination': 0.1, 'random_state': 0, 'n_estimators': 10} if detector == 'iforest'
+                  else {'contamination': 0.1})
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'r.skops'
+            train_request_bundle(detector_name=detector, api_id=api_id, requests=synthetic_training(api_id), params=params,
+                                 output_path=path)
+            _CACHE[key] = path.read_bytes()
+    return _CACHE[key]
+
+
 def b64(data: bytes) -> str:
     return base64.b64encode(data).decode('ascii')
 
@@ -62,7 +78,9 @@ class MlModelApiTests(unittest.TestCase):
         with connect(DSN) as conn:
             return [(r['username'], r['action'], r['result'], r['target']) for r in reversed(auth.list_audit(conn))]
 
-    def upload(self, client=None, **kw):
+    def upload(self, client=None, request=False, **kw):
+        if request:  # activation needs a per-request bundle; plain uploads may stay legacy window bundles
+            kw.setdefault('data', make_request_bundle(kw.get('detector', 'iforest')))
         response = (client or self.admin).post(BASE, json=upload_body(**kw))
         self.assertEqual(response.status_code, 200, response.text)
         return response.json()['model']
@@ -93,14 +111,15 @@ class MlModelApiTests(unittest.TestCase):
     # --- lifecycle ---
     def test_upload_list_activate_default_delete_with_audit(self):
         self.assertEqual(self.listing(), {'models': [], 'active_model_id': None, 'active_revision': None, 'next_offset': None})
-        first = self.upload(name='같은 이름')
-        second = self.upload(name='같은 이름', detector='hbos')
+        first = self.upload(name='같은 이름', request=True)
+        second = self.upload(name='같은 이름', detector='hbos', request=True)
         self.assertNotEqual(first['id'], second['id'])
         for model in (first, second):
             self.assertFalse(model['active'])
-        self.assertEqual(first['features'], list(WINDOW_FEATURES))
-        self.assertEqual((first['api_id'], first['detector_name'], first['trained_windows']),
-                         (DEFAULT_API_ID, 'iforest', 24))
+        from ap_eye.analyzers.ml_request_adapter import ESTIMATOR_FEATURES, REQUEST_FEATURE_SCHEMA
+        self.assertEqual(first['features'], list(ESTIMATOR_FEATURES))
+        self.assertEqual((first['unit'], first['feature_schema']), ('request', REQUEST_FEATURE_SCHEMA))
+        self.assertEqual((first['api_id'], first['detector_name']), ('GET /notes/{id}', 'iforest'))
         self.assertEqual(second['detector_name'], 'hbos')
         self.assertIs(first['threshold_validated'], False)
         self.assertIsInstance(first['threshold'], float)
@@ -152,7 +171,7 @@ class MlModelApiTests(unittest.TestCase):
         self.assertEqual(len(DETECTOR_NAMES), 14)
 
     def test_pagination_and_active_model_outside_page(self):
-        ids = [self.upload(name=f'm{i}')['id'] for i in range(3)]  # newest last
+        ids = [self.upload(name=f'm{i}', request=True)['id'] for i in range(3)]  # newest last
         oldest = ids[0]
         self.assertEqual(self.admin.post(f'{BASE}/{oldest}/activate', json={'active_revision': None}).status_code, 200)
         page = self.listing(limit=1)
@@ -217,7 +236,7 @@ class MlModelApiTests(unittest.TestCase):
         self.assertEqual(self.listing()['models'], [])
 
     def test_audit_failure_rolls_back_every_mutation(self):
-        model = self.upload()
+        model = self.upload(request=True)
         with patch.object(auth, 'audit', side_effect=RuntimeError('audit down')):
             with self.assertRaises(RuntimeError):
                 self.admin.post(BASE, json=upload_body(name='never'))
@@ -231,7 +250,7 @@ class MlModelApiTests(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 self.admin.post(f'{BASE}/default', json={'active_revision': self.listing()['active_revision']})
         self.assertEqual(self.listing()['active_model_id'], model['id'])
-        other = self.upload(name='other')
+        other = self.upload(name='other', request=True)
         with patch.object(auth, 'audit', side_effect=RuntimeError('audit down')):
             with self.assertRaises(RuntimeError):
                 self.admin.delete(f"{BASE}/{other['id']}")
@@ -252,13 +271,38 @@ class MlModelApiTests(unittest.TestCase):
         self.assertEqual(self.admin.post(f"{BASE}/{good['id']}/activate", json={'active_revision': None}).status_code, 409)
         self.assertIsNone(self.listing()['active_model_id'])
 
+    def test_window_trained_model_is_uploadable_but_not_activatable(self):
+        model = self.upload(name='window')
+        refused = self.admin.post(f"{BASE}/{model['id']}/activate", json={'active_revision': None})
+        self.assertEqual(refused.status_code, 400, refused.text)
+        self.assertIsNone(self.listing()['active_model_id'])
+
+    def test_v1_request_model_and_owner_ablation_experiment_are_uploadable_but_never_activatable(self):
+        from ap_eye.tests.test_ml_request_unit import legacy_v1_bundle, synthetic_training
+        from ap_eye.analyzers.train_ml_screening import train_request_bundle
+        with TemporaryDirectory() as tmp:
+            legacy_v1_bundle(Path(tmp) / 'v1.skops')
+            train_request_bundle(detector_name='iforest', api_id='GET /notes/{id}', requests=synthetic_training(),
+                                 params={'random_state': 0}, output_path=Path(tmp) / 'ablation.skops',
+                                 ablation_exclude=('owner_is_other',))
+            old = self.upload(name='v1 four-feature', data=(Path(tmp) / 'v1.skops').read_bytes())
+            ablation = self.upload(name='owner-out ablation', data=(Path(tmp) / 'ablation.skops').read_bytes())
+        self.assertEqual(('request', 'ap-eye.ml-request-features/1'), (old['unit'], old['feature_schema']))
+        self.assertEqual('ap-eye.ml-request-features/2-ablation', ablation['feature_schema'])
+        for model in (old, ablation):
+            refused = self.admin.post(f"{BASE}/{model['id']}/activate", json={'active_revision': None})
+            self.assertEqual(refused.status_code, 400, refused.text)
+        self.assertIsNone(self.listing()['active_model_id'])  # the owner-aware production slot stays empty
+        production = self.upload(name='owner-aware /2', request=True)
+        self.assertEqual(self.admin.post(f"{BASE}/{production['id']}/activate", json={'active_revision': None}).status_code, 200)
+
     def test_real_api_id_model_is_activatable(self):
-        model = self.upload(name='per api', data=make_bundle(api_id='GET /api/users/{id}'))
+        model = self.upload(name='per api', data=make_request_bundle(api_id='GET /api/users/{id}'))
         self.assertEqual(model['api_id'], 'GET /api/users/{id}')
         self.assertEqual(self.admin.post(f"{BASE}/{model['id']}/activate", json={'active_revision': None}).status_code, 200)
 
     def test_pointer_survives_a_new_app_instance(self):
-        model = self.upload()
+        model = self.upload(request=True)
         revision = self.admin.post(f"{BASE}/{model['id']}/activate", json={'active_revision': None}).json()['active_revision']
         restarted = TestClient(create_app(DSN), base_url='http://127.0.0.1', follow_redirects=False)
         restarted.post('/api/login', json={'username': 'root', 'password': test_ops.PASSWORD})
@@ -272,8 +316,8 @@ class MlModelApiTests(unittest.TestCase):
             client = TestClient(create_app(DSN, test_source=name), base_url='http://127.0.0.1', follow_redirects=False)
             self.assertEqual(client.post('/api/login', json={'username': 'root', 'password': test_ops.PASSWORD}).status_code, 200)
             sources[name] = client
-        observed = self.upload(name='observed model')
-        in_a = self.upload(sources['source-A'], name='A model')
+        observed = self.upload(name='observed model', request=True)
+        in_a = self.upload(sources['source-A'], name='A model', request=True)
         self.assertEqual([m['id'] for m in self.listing()['models']], [observed['id']])
         self.assertEqual([m['id'] for m in self.listing(sources['source-A'])['models']], [in_a['id']])
         self.assertEqual(self.listing(sources['source-B'])['models'], [])
@@ -325,7 +369,7 @@ class MlModelApiTests(unittest.TestCase):
         context = {'environment': 'observed'}
         with connect(DSN) as conn:
             self.assertIsNone(ml_models.read_active_snapshot(conn, context))
-        model = self.upload()
+        model = self.upload(request=True)
         revision = self.admin.post(f"{BASE}/{model['id']}/activate", json={'active_revision': None}).json()['active_revision']
         with connect(DSN) as conn:
             snapshot = ml_models.read_active_snapshot(conn, context)

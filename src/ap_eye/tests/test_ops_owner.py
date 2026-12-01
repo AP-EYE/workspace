@@ -131,6 +131,28 @@ class NormalizeTests(unittest.TestCase):
                 app = create_app(DSN, test_source="owner-test")
         self.assertIsNotNone(app.state.ownership.owner_rule("GET", "/api/users/6"))  # file gone, object kept
 
+    def test_cookie_session_login_links_on_the_operations_path(self):
+        """#233: Memos (cookie session) through normalize_events, the path the server stores."""
+        memos = {"owners": {"GET /api/memo/{id}": {"owner": "/data/creatorId"}},
+                 "logins": {"POST /api/auth/signin": {"cookie": "memos_session", "user": "/data/id"}}}
+
+        def event(t, method, path, *, cookie=None, set_cookie=None, body=None):
+            return to_event({"time": (BASE + timedelta(seconds=t)).isoformat(), "method": method, "path": path,
+                             "status": 200, "request": {"headers": {"cookie": cookie} if cookie else {}},
+                             "response": {"headers": {"content-type": "application/json",
+                                                      **({"set-cookie": set_cookie} if set_cookie else {})},
+                                          "body": {"bytes": 60, "logged": "full", "content": body}}})
+        identity = {}
+        rows, _ = normalize([event(0, "POST", "/api/auth/signin", set_cookie={"memos_session": "hmac:alice-s"},
+                                   body={"data": {"id": 1}}),
+                             event(10, "GET", "/api/memo/1", cookie={"memos_session": "hmac:alice-s"},
+                                   body={"data": {"id": 1, "creatorId": 1}}),
+                             event(20, "GET", "/api/memo/6", cookie={"memos_session": "hmac:alice-s"},
+                                   body={"data": {"id": 6, "creatorId": 2}})], memos, identity=identity)
+        self.assertEqual([row["owner_is_other"] for row in rows], [0, 1])  # the login itself is anonymous
+        self.assertEqual(len(identity), 1)
+        self.assertNotIn("alice-s", json.dumps(rows) + json.dumps(identity))
+
 class LiveJudgmentTests(unittest.TestCase):
     def test_stored_rows_drive_the_owner_rule(self):
         """A new user reading someone else's profile: suspect without a baseline, named in the reason."""

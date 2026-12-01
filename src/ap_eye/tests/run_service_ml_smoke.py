@@ -1,0 +1,204 @@
+"""Test-owned /2 request-scoring smoke for the isolated integrated service (no detection-quality claim).
+
+Runs only inside the service ``ops`` container (``python scripts/service.py verify-ml``). It trains a tiny fixture
+per-request model on synthetic projections, uploads it into the isolated test scope (ap_eye_demo_test database, the
+service's own test source), makes it the active model for the check, drives REAL traffic
+VulnShop -> evidence gateway -> access.log -> auto-ingest -> rule clear -> per-request score, and then reads the
+persisted analysis (score, model provenance, coverage, request ID) back. The previous active-model selection is restored
+and the fixture model deleted afterwards. Nothing here is a production default and nothing touches the normal dashboard DB.
+
+The fixture exists only so the plumbing can be proven; its score/threshold say nothing about detection quality.
+"""
+from __future__ import annotations
+
+import base64
+from datetime import datetime, timezone
+import hashlib
+import http.cookiejar
+import json
+import math
+import os
+from pathlib import Path
+import time
+from urllib.request import Request, build_opener, HTTPCookieProcessor
+from uuid import uuid4
+
+API_ID = 'GET /api/users/{id}'
+FIXTURE_NAME = 'ap-eye-service-ml-smoke-fixture (test only)'
+OPS, GATEWAY = 'http://127.0.0.1:52180', 'http://gateway:8080'
+GATEWAY_LOG = '/var/log/ap_eye/access.log'
+REPORT = Path('/tmp/ap-eye-service-ml-check.json')
+CAVEAT = 'fixture model on synthetic data: plumbing check only, no detection-quality claim, not a BOLA verdict'
+
+
+def fixture_projections(api_id: str = API_ID) -> list[dict]:
+    """60 synthetic per-request samples with every feature measured (own-profile-like reads)."""
+    from ap_eye.analyzers.ml_request_adapter import project_requests
+    items = []
+    for i in range(60):
+        event = {'request_id': f'{i:032x}', 'time': '2026-01-01T00:00:00Z', 'method': 'GET', 'path': '/api/users/1',
+                 'query': '', 'duration_ms': 2.0 + i % 9, 'status': 200, 'request': {'bytes': 0},
+                 'response': {'bytes': 120 + (i % 5) * 11},
+                 'evidence': {'response': {'objects': 1}, 'request': {'query_params': 0}}}
+        items.append({'event': event, 'api_id': api_id, 'actor': 'fixture-actor',
+                      'record_sequential': i % 2, 'owner_is_other': 0})
+    return project_requests(items)
+
+
+def fixture_bundle_bytes(api_id: str = API_ID) -> bytes:
+    """A real, freshly trained schema-2 request bundle (small IForest). Training happens in a temp dir."""
+    from tempfile import TemporaryDirectory
+    from ap_eye.analyzers.train_ml_screening import train_request_bundle
+    with TemporaryDirectory() as tmp:
+        path = Path(tmp) / 'fixture.skops'
+        train_request_bundle(detector_name='iforest', api_id=api_id, requests=fixture_projections(api_id),
+                             params={'contamination': 0.1, 'random_state': 0, 'n_estimators': 10}, output_path=path)
+        return path.read_bytes()
+
+
+def request_key(request_id: str, source_id: str | None = None) -> str:
+    """The persisted per-request identity for a gateway request ID (the first occurrence of that ID).
+
+    Live auto-ingest namespaces every projected key by the file source (``sha256(source_id\0 base)[:32]``, same
+    formula as ``ap_eye.ops.auto_ingest``); the direct/import path has no source and keeps the raw adapter key.
+    """
+    from ap_eye.analyzers.ml_request_adapter import _hash
+    base = _hash('rid:' + request_id)
+    if source_id is None:
+        return base
+    return hashlib.sha256((source_id + '\0' + base).encode()).hexdigest()[:32]
+
+
+def find_log_line(lines, request_id: str) -> dict | None:
+    for line in lines:
+        try:
+            record = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(record, dict) and record.get('request_id') == request_id:
+            return record
+    return None
+
+
+def check_log_record(record: dict, request_id: str, forbidden: tuple = ()) -> None:
+    """The access-log line carries the same ID, owner-aware evidence, and none of the raw values in ``forbidden``."""
+    assert record.get('request_id') == request_id, 'log request_id differs from the response header'
+    evidence = record.get('evidence') or {}
+    assert evidence.get('schema') == 'ap-eye.request-evidence/1', 'gateway is not the evidence gateway'
+    assert (evidence.get('owners') or {}).get('status') == 'ok', 'ownership evidence missing (AP_EYE_OWNERSHIP)'
+    text = json.dumps(record)
+    for value in forbidden:
+        assert value and value not in text, 'a raw secret/body value reached the access log'
+
+
+def check_analysis(payload: dict, *, request_id: str, model_id: str, bundle_sha256: str, source: str,
+                   allow_unscoped: bool = False) -> dict:
+    """Assert the persisted analysis of the rule-cleared window was scored per request by the fixture model.
+
+    The expected request_key is scoped by the payload's own ``source_id`` (live auto-ingest). A payload without one
+    is only accepted with ``allow_unscoped=True`` (direct import harness), so a real run cannot silently skip scoping.
+    """
+    assert payload.get('environment') == 'test' and payload.get('source_name') == source, 'analysis is not in the test scope'
+    assert payload.get('anchor_request_id') == request_id, 'analysis anchor differs from the gateway request ID'
+    assert payload.get('ml_mode') == 'request', 'service is not in AP_EYE_ML_MODE=request'
+    rule = payload.get('rule_result') or {}
+    assert rule.get('alert') is not True and (payload.get('routing') or {}).get('reason') != 'rule_hit', \
+        'the window was rule-hit, so ML did not run: ' + json.dumps(rule)[:300]
+    ml = payload.get('ml_result') or {}
+    assert ml.get('status') == 'ok' and ml.get('unit') == 'request', 'no per-request score: ' + json.dumps(ml)[:300]
+    assert ml.get('request_count') == 1 and ml.get('scored_count') == 1, 'unexpected request counts'
+    detail = ml.get('detail') or {}  # provenance is merged into detail when the result has one
+    assert detail.get('model_id') == model_id and detail.get('model_source') == 'uploaded', 'not scored by the fixture model'
+    assert detail.get('bundle_sha256') == bundle_sha256, 'bundle digest differs from the uploaded fixture'
+    assert all(isinstance(ml.get(name), (int, float)) and math.isfinite(ml[name]) for name in ('score', 'threshold'))
+    source_id = payload.get('source_id')
+    assert source_id or allow_unscoped, 'analysis payload has no source_id; request_key cannot be source-scoped'
+    expected_key = request_key(request_id, source_id or None)
+    rows = ml.get('requests') or []
+    assert len(rows) == 1 and rows[0]['request_key'] == expected_key and rows[0]['status'] == 'ok'
+    coverage = ml.get('coverage') or {}
+    assert coverage.get('owner_known') == 1 and coverage.get('owner_other') == 0 and coverage.get('owner_unknown') == 0, \
+        'login-linked own profile must be a known, non-foreign owner: ' + json.dumps(coverage)
+    return {'analysis_status': ml['status'], 'anomalous': ml['anomalous'], 'score': ml['score'],
+            'threshold': ml['threshold'], 'routing': payload.get('routing'), 'coverage': coverage,
+            'request_coverage': payload.get('request_coverage'), 'model_id': detail['model_id'],
+            'model_name': detail.get('model_name'), 'bundle_sha256': detail['bundle_sha256'], 'request_key': rows[0]['request_key']}
+
+
+def main():
+    from psycopg.conninfo import conninfo_to_dict
+    from ap_eye.inventory.store import connect
+    dsn = os.environ['AP_EYE_DATABASE_URL']
+    assert conninfo_to_dict(dsn)['dbname'] == 'ap_eye_demo_test', 'isolated service DB required'
+    assert os.environ.get('AP_EYE_ML_MODE') == 'request', 'the isolated service must run AP_EYE_ML_MODE=request'
+    source = os.environ['AP_EYE_OPS_TEST_SOURCE']
+    assert os.environ.get('AP_EYE_TRAFFIC_SOURCE') == source, 'ingestion and UI source names must match'
+    opener = build_opener(HTTPCookieProcessor(http.cookiejar.CookieJar()))
+
+    def call(base, path, body=None, token=None, method=None, headers=None):
+        merged = {'Content-Type': 'application/json', 'User-Agent': 'AP-EYE service ML smoke', **(headers or {})}
+        if token:
+            merged['Authorization'] = 'Bearer ' + token
+        req = Request(base + path, headers=merged, method=method,
+                      data=json.dumps(body).encode() if body is not None else None)
+        with opener.open(req, timeout=30) as response:
+            return json.load(response), response.headers
+
+    call(OPS, '/api/login', {'username': 'admin', 'password': os.environ['AP_EYE_SERVICE_ADMIN_PASSWORD']})
+    state, _ = call(OPS, '/api/analyzers/ml-models?limit=1')
+    previous = state['active_model_id']
+    data = fixture_bundle_bytes()
+    sha = hashlib.sha256(data).hexdigest()
+    created, _ = call(OPS, '/api/analyzers/ml-models', {
+        'name': FIXTURE_NAME, 'detector_name': 'iforest', 'bundle_b64': base64.b64encode(data).decode('ascii')})
+    model_id = created['model']['id']
+    try:
+        state, _ = call(OPS, '/api/analyzers/ml-models?limit=1')
+        call(OPS, f'/api/analyzers/ml-models/{model_id}/activate', {'active_revision': state['active_revision']})
+        report = drive_and_check(call, dsn, connect, model_id=model_id, sha=sha, source=source)
+    finally:  # restore the previous selection even when the check failed; never leave the fixture active
+        state, _ = call(OPS, '/api/analyzers/ml-models?limit=1')
+        if previous is None:
+            call(OPS, '/api/analyzers/ml-models/default', {'active_revision': state['active_revision']})
+        else:
+            call(OPS, f'/api/analyzers/ml-models/{previous}/activate', {'active_revision': state['active_revision']})
+        call(OPS, f'/api/analyzers/ml-models/{model_id}', method='DELETE')
+    report['restored_active_model_id'] = previous
+    REPORT.write_text(json.dumps(report, ensure_ascii=False, indent=2))
+    print(json.dumps(report, ensure_ascii=False), flush=True)
+
+
+def drive_and_check(call, dsn, connect, *, model_id: str, sha: str, source: str) -> dict:
+    # A fresh 15 s bucket, beyond the capture's partial first bucket; one read of one object stays rule-clear
+    # (the service rule needs two distinct objects), so the window is scored by ML instead of rule-hit.
+    wait = 15 - time.time() % 15 + 1
+    print(f'Fixture model active. Starting one rule-clear request in {wait:.0f}s.', flush=True)
+    time.sleep(wait)
+    password = 'password123'
+    login, _ = call(GATEWAY, '/api/auth/login', {'username': 'john_doe', 'password': password})
+    token = login['token']
+    request_id = uuid4().hex
+    own, headers = call(GATEWAY, f"/api/users/{login['user']['id']}", token=token, headers={'X-Request-ID': request_id})
+    assert own['user']['id'] == login['user']['id']
+    assert headers.get('X-Request-ID') == request_id and headers.get('X-AP-EYE-Request-ID') == request_id, \
+        'gateway must echo one correlation ID on both headers'
+    print('Real request sent: login -> own profile (HTTP 200).', flush=True)
+    deadline = time.monotonic() + 240
+    while time.monotonic() < deadline:
+        with connect(dsn) as conn:
+            row = conn.execute("SELECT id,payload FROM ops_records WHERE kind='analysis' "
+                               "AND payload->>'anchor_request_id'=%s", (request_id,)).fetchone()
+        if row:
+            checked = check_analysis(row['payload'], request_id=request_id, model_id=model_id, bundle_sha256=sha, source=source)
+            lines = Path(GATEWAY_LOG).read_text(encoding='utf-8', errors='replace').splitlines()
+            record = find_log_line(lines, request_id)
+            assert record is not None, 'request ID not found in the gateway access log'
+            check_log_record(record, request_id, forbidden=(password, token))
+            return {'request_id': request_id, 'analysis_id': row['id'], **checked, 'log_owner_status': record['evidence']['owners']['status'],
+                    'caveat': CAVEAT, 'checked_at': datetime.now(timezone.utc).isoformat()}
+        time.sleep(2)
+    raise TimeoutError('No persisted analysis for the smoke request within 240s. Inspect ops logs and the ingest cursor.')
+
+
+if __name__ == '__main__':
+    main()

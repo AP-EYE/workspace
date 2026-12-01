@@ -30,8 +30,9 @@ HTML_NAME = '<img src=x onerror="window.mlInjected=true">'
 
 def ml_models_acceptance(base, context, page, expect, output, errors, role_checks):
     """Admin named-model flow against the real server + *_test DB (synthetic local fixtures only)."""
-    from ap_eye.tests.test_ops_ml_models import make_bundle
-    iforest, hbos = make_bundle('iforest'), make_bundle('hbos')
+    from ap_eye.tests.test_ops_ml_models import make_request_bundle
+    api_id = 'GET /api/records/{recordId}'  # the fixture inventory API served by this run
+    iforest, hbos = make_request_bundle('iforest', api_id), make_request_bundle('hbos', api_id)
     api = base + '/api/analyzers/ml-models'
     console = []
     page.on('console', lambda message: console.append(message.text) if message.type == 'error'
@@ -55,7 +56,7 @@ def ml_models_acceptance(base, context, page, expect, output, errors, role_check
     expect(page.locator('#ops-create-backup')).to_be_visible()
     page.goto(base + '/analyzers/ml-models')
     expect(page.locator('#ml-models-empty')).to_be_visible()
-    expect(page.locator('#ml-models-current')).to_contain_text('기본 합성 자리표시자')
+    expect(page.locator('#ml-models-current')).to_contain_text('활성 모델 없음')
     expect(page.locator('#ml-models-default')).to_be_hidden()
     expect(page.locator('[data-nav="/analyzers"]')).to_have_class('active')
 
@@ -102,7 +103,16 @@ def ml_models_acceptance(base, context, page, expect, output, errors, role_check
     expect(page.locator(f'[data-ml-model-row="{ids[0]}"] .ml-model-active')).to_be_visible()
 
     # a newly evaluated import records the uploaded model's provenance and shows it escaped
-    imported = context.request.post(base + '/api/inputs/gateway', data=real_gateway_body(gateway_log()))
+    # /2 serving scores only after a valid rule clear and needs measured request evidence (gateway evidence.js shape:
+    # counts only, no bodies). Twenty reads of one object in one 5-minute window: the rules stay clear, so ML runs for real.
+    def evidence_line(index):
+        return json.dumps({'time': f'2026-10-02T00:{index * 10 // 60:02d}:{index * 10 % 60:02d}Z', 'method': 'GET', 'path': '/api/records/7', 'status': 200,
+                           'duration_ms': 12, 'request': {'headers': {'authorization': 'source-fingerprint'}, 'body': {'bytes': 0, 'logged': 'derived'}},
+                           'response': {'body': {'bytes': 64, 'logged': 'derived'}},
+                           'evidence': {'schema': 'ap-eye.request-evidence/1', 'request': {'query_params': 0}, 'response': {'objects': 1},
+                                        'owners': {'status': 'not_configured', 'ids': []}, 'login': None}})
+    evidence_log = chr(10).join(evidence_line(index) for index in range(20))
+    imported = context.request.post(base + '/api/inputs/gateway', data=real_gateway_body(evidence_log))
     assert imported.ok, imported.text()
     page.goto(base + '/traffic')
     expect(page.locator('#analysis-results')).to_contain_text('업로드 모델')
@@ -131,7 +141,7 @@ def ml_models_acceptance(base, context, page, expect, output, errors, role_check
     expect(page.locator('#ml-models-default')).to_be_visible()
     page.locator('#ml-models-default').click()
     page.locator('#ml-models-confirm-ok').click()
-    expect(page.locator('#ml-models-current')).to_contain_text('기본 합성 자리표시자')
+    expect(page.locator('#ml-models-current')).to_contain_text('활성 모델 없음')
     expect(page.locator('.ml-model-active')).to_have_count(0)
     page.locator(f'[data-ml-model-row="{ids[1]}"] [data-ml-delete]').click()
     expect(page.locator('#ml-models-confirm-title')).to_contain_text('삭제')
@@ -247,8 +257,8 @@ def main():
                 assert held.ok and held.json()['result']['status'] == 'insufficient_data'
 
                 page.goto(base + '/traffic')
-                expect(page.locator('#analysis-count')).to_have_text('표시 3 / 최근 3회 · 표시 중 ML 이상 0회')
-                page.locator('#analysis-results details').first.locator('summary').click()
+                expect(page.locator('#analysis-count')).to_have_text('평가 3건 · ML 이상 0건')
+                page.locator('#analysis-results details').first.locator('summary').first.click()
                 expect(page.locator('#analysis-results details').first).to_contain_text('many_objects')
                 expect(page.locator('#analysis-results details').first).to_contain_text('여러 객체 조회')
                 expect(page.locator('#analysis-results details').first).not_to_contain_text('"signals"')
@@ -256,10 +266,10 @@ def main():
                 page.screenshot(path=str(args.output / 'traffic-rule-evidence.png'), full_page=True)
                 assert page.locator('#ops-replay, [data-input-kind]').count() == 0
                 page.locator('#analysis-outcome').select_option('hold')
-                expect(page.locator('#analysis-count')).to_have_text('표시 1 / 최근 3회 · 표시 중 ML 이상 0회')
+                expect(page.locator('#analysis-count')).to_have_text('1건 표시 · 전체 3건 · ML 이상 0건')
                 page.locator('#analysis-outcome').select_option('alert')
-                expect(page.locator('#analysis-count')).to_have_text('표시 2 / 최근 3회 · 표시 중 ML 이상 0회')
-                page.locator('#analysis-results details').first.locator('summary').click()
+                expect(page.locator('#analysis-count')).to_have_text('2건 표시 · 전체 3건 · ML 이상 0건')
+                page.locator('#analysis-results details').first.locator('summary').first.click()
                 expect(page.locator('#analysis-results details').first).to_contain_text('서로 다른 객체')
                 expect(page.locator('#analysis-results details').first).to_contain_text('10')
                 state = page.locator('[data-result-state]').first
@@ -275,7 +285,7 @@ def main():
                 page.reload()
                 expect(page.locator('#analysis-results')).to_contain_text('수집 반영 시 평가')
                 expect(page.locator('#traffic-security')).to_contain_text('경로 탐색 시도')
-                expect(page.locator('#traffic-security')).to_contain_text('취약점 확정 아님')
+                expect(page.locator('#traffic-security')).to_contain_text('취약점 확정이 아닙니다')
                 page.screenshot(path=str(args.output / 'traffic-auto.png'), full_page=True)
                 page.set_viewport_size({'width': 1920, 'height': 1080})
 
@@ -284,7 +294,6 @@ def main():
                 page.locator('#inventory-status').select_option('both')
                 expect(page.locator('#inventory-list tbody tr')).to_have_count(1)
                 expect(page.locator('#inventory-list')).to_contain_text('객체 단건 조회')
-                expect(page.locator('#inventory-list')).to_contain_text('<img src=x')
                 assert page.locator('#inventory-list img').count() == 0
                 page.locator('#inventory-list [data-mode=detail]').first.click()
                 expect(page.locator('#inventory-dialog')).to_contain_text('<img src=x')
@@ -350,7 +359,7 @@ def main():
                 assert response.value.ok
                 expect(page.locator('[data-result-state]')).to_have_count(1)
                 assert len(calls) == 2
-                page.locator('details summary').last.click()
+                page.locator('details summary:visible').last.click()
                 page.screenshot(path=str(args.output / 'scan.png'), full_page=True)
                 page.reload()
                 expect(page.locator('#ops-scan')).to_be_hidden()  # closed .candidate-manual after reload
@@ -359,7 +368,7 @@ def main():
                 assert len(calls) == 2
 
                 page.goto(base + '/')
-                expect(page.locator('#chart-summary')).to_contain_text('요청 20건')
+                expect(page.locator('#chart-summary')).to_contain_text('요청 20 ·')
                 before = page.locator('#now').inner_text()
                 page.wait_for_function('(old) => document.querySelector("#now").textContent !== old', arg=before)
                 expect(page.locator('#page-title')).to_have_class('sr-only')

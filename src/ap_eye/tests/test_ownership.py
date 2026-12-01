@@ -102,6 +102,83 @@ class VulnShopFlowTests(unittest.TestCase):
         self.assertEqual((result["owners"], result["owner_status"], result["owner_is_other"]), ([], "not_configured", -1))
 
 
+# Memos 0.9 (neosmemo/memos:0.9.0, docs/akto/baseline/runs/20261021-memos090-har): POST /api/auth/signin answers
+# {"data": {"id": ...}} and sets the memos_session cookie; later requests send it back in the Cookie header.
+MEMOS = {"owners": {"GET /api/memo": {"items": "/data", "owner": "/creatorId",
+                                      "visibility": "/visibility", "public": ["PUBLIC"]},
+                    "GET /api/memo/{id}": {"owner": "/data/creatorId",
+                                           "visibility": "/data/visibility", "public": ["PUBLIC"]}},
+         "logins": {"POST /api/auth/signin": {"cookie": "memos_session", "user": "/data/id"}}}
+
+
+def memos(t, method, path, *, cookie=None, set_cookie=None, body=None, status=200):
+    request = {"headers": {"cookie": cookie} if cookie else {}}
+    response = {"headers": {"content-type": "application/json", **({"set-cookie": set_cookie} if set_cookie is not None else {})},
+                "body": {"bytes": 80, "logged": "full", "content": body}}
+    return to_event({"time": (BASE + timedelta(seconds=t)).isoformat(), "method": method, "path": path,
+                     "status": status, "request": request, "response": response})
+
+
+def signin(t, session, user_id):
+    return memos(t, "POST", "/api/auth/signin", set_cookie={"memos_session": session},
+                 body={"data": {"id": user_id, "username": f"user{user_id}", "role": "USER"}})
+
+
+def memo(t, session, memo_id, creator, visibility="PRIVATE"):
+    return memos(t, "GET", f"/api/memo/{memo_id}", cookie={"memos_session": session},
+                 body={"data": {"id": memo_id, "creatorId": creator, "visibility": visibility, "content": "secret text"}})
+
+
+class MemosCookieLoginTests(unittest.TestCase):
+    """#233: a cookie-session app links the requester through the login's Set-Cookie fingerprint."""
+
+    def test_foreign_private_memo_is_marked_and_own_is_not(self):
+        result = rows([signin(0, "hmac:alice-session", 1), memo(10, "hmac:alice-session", 1, 1),
+                       memo(20, "hmac:alice-session", 6, 2)], MEMOS)
+        self.assertEqual([r["owner_is_other"] for r in result[1:]], [0, 1])
+
+    def test_list_reads_and_public_memos(self):
+        listing = memos(10, "GET", "/api/memo", cookie={"memos_session": "hmac:alice-session"},
+                        body={"data": [{"id": 6, "creatorId": 2, "visibility": "PRIVATE"},
+                                       {"id": 4, "creatorId": 2, "visibility": "PUBLIC"}]})
+        public = memo(20, "hmac:alice-session", 4, 2, "PUBLIC")
+        result = rows([signin(0, "hmac:alice-session", 1), listing, public], MEMOS)
+        self.assertEqual(result[1]["owner_is_other"], 1)  # the private one counts, the public one is skipped
+        self.assertEqual((result[2]["owner_status"], result[2]["owner_is_other"]), ("public", -1))
+
+    def test_unlinked_logged_out_or_unmasked_cookies_stay_unknown(self):
+        for issued in ("", "***", None):
+            login = signin(0, issued, 1) if issued is not None else memos(
+                0, "POST", "/api/auth/signin", body={"data": {"id": 1}})  # no Set-Cookie at all
+            result = rows([login, memo(10, "hmac:alice-session", 6, 2)], MEMOS)
+            self.assertEqual(result[1]["owner_is_other"], -1, issued)
+        self.assertEqual(rows([memo(10, "hmac:alice-session", 6, 2)], MEMOS)[0]["owner_is_other"], -1)
+        # a different session (another browser) is not linked by alice's login
+        result = rows([signin(0, "hmac:alice-session", 1), memo(10, "hmac:other-session", 6, 2)], MEMOS)
+        self.assertEqual(result[1]["owner_is_other"], -1)
+
+    def test_set_cookie_fingerprints_only_reach_the_event(self):
+        event = signin(0, "hmac:alice-session", 1)
+        self.assertEqual(event["response"]["set_cookie"], {"memos_session": "hmac:alice-session"})
+        self.assertNotIn("set_cookie", event["request"])
+        mixed = memos(0, "POST", "/api/auth/signin", set_cookie={"memos_session": "***", "theme": "", "a": "hmac:x"},
+                      body={"data": {"id": 1}})
+        self.assertEqual(mixed["response"]["set_cookie"], {"a": "hmac:x"})
+        legacy = memos(0, "POST", "/api/auth/signin", set_cookie="memos_session=raw; Path=/", body={"data": {"id": 1}})
+        self.assertEqual(legacy["response"]["set_cookie"], {})  # old string logs: nothing usable, nothing copied
+
+    def test_no_raw_ids_cookies_or_bodies_are_kept(self):
+        dumped = json.dumps(rows([signin(0, "hmac:alice-session", 1), memo(10, "hmac:alice-session", 6, 2)], MEMOS))
+        for raw in ("hmac:alice-session", "memos_session", "secret text", "user1"):
+            self.assertNotIn(raw, dumped)
+
+    def test_login_rules_need_exactly_one_credential(self):
+        for bad in ({"user": "/data/id"}, {"cookie": "s", "token": "/t", "user": "/u"}, {"cookie": "", "user": "/u"},
+                    {"cookie": 3, "user": "/u"}, {"cookie": "s"}):
+            with self.assertRaises(ValueError, msg=bad):
+                Ownership({"logins": {"POST /api/auth/signin": bad}})
+
+
 class ListAndVisibilityTests(unittest.TestCase):
     def test_list_items_and_public_objects(self):
         body = {"data": [{"creatorId": 1, "visibility": "PRIVATE"}, {"creatorId": 2, "visibility": "PUBLIC"},

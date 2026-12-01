@@ -11,11 +11,17 @@ SOURCE = "gateway"
 REQUIRED = ("time", "method", "path", "status")
 MAX_FAILURES = 100  # 줄 번호와 이유를 남기는 실패 수. failed는 끝까지 센다
 METHOD = re.compile(r"[A-Z]+")
+OPAQUE_REQUEST_ID = re.compile(r"[0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")  # 영속화 경계(ops.operations)에서만 통과: 게이트웨이가 발급한 불투명 ID(32 hex/소문자 UUID). session.py 등 읽기 전용 경로는 그대로 둔다
 # 요청 출처(#188). 게이트웨이(origin.js)가 원문 대신 남긴 종류. origin.js의 목록과 같아야 한다
 # (test_collector_gateway의 OriginKindListTests가 확인). 모르면 "unknown"이고 null은 쓰지 않는다.
 IP_KINDS = {"private", "public", "unknown"}
 UA_KINDS = {"browser", "app", "tool", "scanner", "other", "none"}
 UNKNOWN = "unknown"
+# Versioned safe-evidence extension (evidence.js, plan section 3). The gateway reads bodies TRANSIENTLY and persists only
+# measurements, token fingerprints and domain-consistent owner/user pseudonyms. Any other shape is "no evidence".
+EVIDENCE_SCHEMA = "ap-eye.request-evidence/1"
+EVIDENCE_OWNER_STATUSES = ("ok", "not_configured", "no_success", "no_body", "no_owner", "public")  # == ownership.OWNER_STATUSES
+MAX_EVIDENCE_OWNERS = 64
 
 
 class Invalid(ValueError):
@@ -70,12 +76,27 @@ def _part(part, field: str) -> dict:
     body = {} if part.get("body") is None else part["body"]
     if not isinstance(headers, dict) or not isinstance(body, dict):
         raise Invalid(f"invalid {field}")
-    return {
+    result = {
         "content_type": _text(headers.get("content-type"), field),
         "bytes": body.get("bytes"),
         "logged": body.get("logged", "none"),
         "content": body.get("content"),
     }
+    if field == "response":
+        result["set_cookie"] = _issued_cookies(headers.get("set-cookie"))
+    return result
+
+
+def _issued_cookies(value) -> dict:
+    """응답 Set-Cookie의 {이름: 지문} (#213 형식). 쿠키 세션 앱의 로그인을 요청자와 잇는 데 쓴다(#233).
+
+    게이트웨이가 만든 `hmac:` 지문만 옮긴다. 이전 문자열 로그, 키 없이 가린 값(***), 빈 값(로그아웃)은
+    누구에게나 같아 남을 같은 사람으로 묶을 수 있으므로 버린다. 원문 쿠키 값은 로그에도 없다.
+    """
+    if not isinstance(value, dict):
+        return {}
+    return {name: cookie for name, cookie in value.items()
+            if isinstance(name, str) and name and isinstance(cookie, str) and cookie.startswith("hmac:")}
 
 
 def _client(client) -> dict:
@@ -98,8 +119,43 @@ def _client(client) -> dict:
     def kind(value, known):
         return value if isinstance(value, str) and value in known else UNKNOWN
 
-    return {"client_ip": printed(client.get("ip")), "client_ip_kind": kind(client.get("ip_kind"), IP_KINDS),
+    from .ip_reputation import sanitize
+    return {"ip_reputation": sanitize(client.get("reputation")),
+            "client_ip": printed(client.get("ip")), "client_ip_kind": kind(client.get("ip_kind"), IP_KINDS),
             "user_agent": printed(client.get("ua")), "user_agent_kind": kind(client.get("ua_kind"), UA_KINDS)}
+
+
+def _count(value, maximum: int) -> int | None:
+    return value if type(value) is int and 0 <= value <= maximum else None
+
+
+def _print(value) -> str | None:
+    return value if isinstance(value, str) and value.startswith("hmac:") and 6 < len(value) <= 80 else None
+
+
+def _evidence(value) -> dict | None:
+    """Strictly re-validated gateway evidence, or None (absent, other schema or malformed: unknown, never guessed).
+
+    Only counts, an owner status, owner pseudonyms and one login token/user fingerprint pair can pass; nothing else
+    is copied, so a hostile or buggy log line cannot smuggle a body, a query value or an identifier through here.
+    """
+    if not isinstance(value, dict) or value.get("schema") != EVIDENCE_SCHEMA:
+        return None
+    request, response, owners = value.get("request"), value.get("response"), value.get("owners")
+    if not all(isinstance(part, dict) for part in (request, response, owners)):
+        return None
+    ids = owners.get("ids")
+    if (owners.get("status") not in EVIDENCE_OWNER_STATUSES or not isinstance(ids, list)
+            or len(ids) > MAX_EVIDENCE_OWNERS or not all(_print(item) for item in ids)):
+        return None
+    login = value.get("login")
+    if login is not None and not (isinstance(login, dict) and _print(login.get("token")) and _print(login.get("user"))):
+        return None
+    return {"schema": EVIDENCE_SCHEMA,
+            "request": {"query_params": _count(request.get("query_params"), 100_000)},
+            "response": {"objects": _count(response.get("objects"), 1_000_000)},
+            "owners": {"status": owners["status"], "ids": sorted(set(ids))},
+            "login": {"token": login["token"], "user": login["user"]} if login else None}
 
 
 def to_event(record: dict) -> dict:
@@ -124,12 +180,16 @@ def to_event(record: dict) -> dict:
         "method": method.upper(),
         "path": path,
         "query": _text(record.get("query"), "query"),  # None = not captured (unknown), "" = no query string
+        # Target-app gateway (metadata.js) never logs the query, only whether one existed. Strictly boolean;
+        # anything else is unknown (None), never coerced.
+        "query_present": record["query_present"] if isinstance(record.get("query_present"), bool) else None,
         "status": status,
         "actor": _actor(headers),
         "duration_ms": record.get("duration_ms"),
         **_client(record.get("client")),
         "request": request,
         "response": response,
+        "evidence": _evidence(record.get("evidence")),
     }
 
 

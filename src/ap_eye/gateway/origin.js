@@ -57,12 +57,16 @@ function ipKind(address) {
 function client(r, print) {
     const address = r.variables.remote_addr;
     const ua = r.headersIn['User-Agent'];
-    return {
+    const result = {
         ip: (address && print(address)) || '',
         ip_kind: ipKind(address),
         ua: (ua && print(ua)) || '',
         ua_kind: uaKind(ua),
     };
+    if (r.variables.ap_eye_reputation) {
+        try { result.reputation = JSON.parse(r.variables.ap_eye_reputation); } catch (_) {}
+    }
+    return result;
 }
 
 export default {client: client, ipKind: ipKind, uaKind: uaKind};  // ipKind, uaKind는 단위 테스트용

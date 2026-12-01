@@ -52,5 +52,5 @@ def ensure_default_bundle(path: Path, *, detector_name: str = "iforest") -> Path
     params = {"contamination": 0.1, "random_state": 0} if detector_name == "iforest" else {"contamination": 0.1}
     train_bundle(detector_name=detector_name, features=list(WINDOW_FEATURES), api_id=DEFAULT_API_ID,
                  baseline_windows=[list(row) for row in SYNTHETIC_BASELINE_WINDOWS], params=params,
-                 output_path=path, overwrite=False)
+                 output_path=path, overwrite=False, unit='window', feature_schema='legacy-window-4d')
     return path
