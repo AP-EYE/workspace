@@ -14,10 +14,16 @@ from ap_eye.tests.test_stage2_connector import Backend, CONFIG, FIRST
 TOKEN = "hmac:token-a"
 
 
-def note_event(*, status=200, actor=TOKEN, query="username=u9184d74399504d76899f", logged="full", size=69):
+DENIED = {"status": "error", "message": "Unauthorized"}
+
+
+def note_event(*, status=200, actor=TOKEN, query="username=u9184d74399504d76899f", logged="full", size=69, content=None):
+    response = {"logged": logged, "bytes": size}
+    if content is not None:
+        response["content"] = content
     return {"time": "2026-11-25T21:13:50Z", "method": "GET", "path": "/api/getNote", "query": query,
             "status": status, "actor": actor, "basis": "token" if actor else "ip", "anchor": True,
-            "response": {"logged": logged, "bytes": size}}
+            "response": response}
 
 
 def anchor(events):
@@ -69,11 +75,21 @@ class AccessFactTests(unittest.TestCase):
         self.assertEqual(self.facts(size=0), {})
 
     def test_401_without_content_is_blocked_and_anonymous_when_no_credentials(self):
-        self.assertEqual(self.facts(status=401, actor=None, size=71), {"identity": "anonymous", "access": "blocked"})
-        self.assertEqual(self.facts(status=403), {"access": "blocked"})
+        self.assertEqual(self.facts(status=401, actor=None, size=71, content=DENIED),
+                         {"identity": "anonymous", "access": "blocked"})
+        self.assertEqual(self.facts(status=403, content={"error": {"code": 403, "message": "Forbidden"}}),
+                         {"access": "blocked"})
+        self.assertEqual(self.facts(status=403, size=0), {"access": "blocked"})
+
+    def test_403_whose_body_was_not_seen_whole_stays_undecided(self):
+        # #274 리뷰: 요약 필드가 비었다고 본문 미반환을 확정하지 않는다
+        for kwargs in ({"logged": "skipped", "size": 128}, {"content": {"note": "PRIVATE-CONTENT"}},
+                       {"content": {"status": "error", "data": {"note": "PRIVATE-CONTENT"}}}, {"size": 71}):
+            with self.subTest(**{k: str(v) for k, v in kwargs.items()}):
+                self.assertEqual(self.facts(status=403, actor=None, **kwargs), {"identity": "anonymous"})
 
     def test_schema_pins_fact_states(self):
-        prepared = prepare_session_input(FIRST, events=[note_event(status=401, actor=None, size=71)])
+        prepared = prepare_session_input(FIRST, events=[note_event(status=401, actor=None, size=71, content=DENIED)])
         schema = generation_schema(catalog(prepared), input_facts(prepared))
         basis = schema["properties"]["basis"]["properties"]
         self.assertEqual([v["properties"]["state"]["const"] for v in basis["access"]["anyOf"]], ["blocked"])
@@ -92,7 +108,7 @@ class AccessFactTests(unittest.TestCase):
 
 class AnonymousBlockedDecisionTests(unittest.TestCase):
     def setUp(self):
-        self.prepared = prepare_session_input(FIRST, events=[note_event(status=401, actor=None, size=71)])
+        self.prepared = prepare_session_input(FIRST, events=[note_event(status=401, actor=None, size=71, content=DENIED)])
 
     def test_anonymous_blocked_is_normal_without_authorization_evidence(self):
         text = answer(self.prepared, "정상", ANONYMOUS_BLOCKED, REASONS["anonymous_blocked"])

@@ -88,7 +88,8 @@ def session_facts(session: dict | None) -> dict[str, str]:
     """#271: basis states read from the logs by rule, not left to the model.
 
     - identity=anonymous: the anchor carried no auth header or session cookie (summary auth=none).
-    - access=blocked: 401/403 with no object content in the response.
+    - access=blocked: 401/403 whose fully logged body is empty or only an error envelope (summary content=none).
+      An unlogged, truncated or unsummarized body is never read as "nothing returned".
     - access=returned: 2xx with a fully logged, non-empty response body.
     """
     anchor = _session_anchor(session)
@@ -99,7 +100,7 @@ def session_facts(session: dict | None) -> dict[str, str]:
         facts['identity'] = 'anonymous'
     resp = anchor.get('resp') if isinstance(anchor.get('resp'), dict) else {}
     status = anchor.get('status')
-    if status in (401, 403) and not (resp.get('fields') or resp.get('list')):
+    if status in (401, 403) and resp.get('content') == 'none':
         facts['access'] = 'blocked'
     elif (isinstance(status, int) and 200 <= status < 300 and resp.get('logged') == 'full'
           and (resp.get('fields') or resp.get('list')

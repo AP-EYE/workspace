@@ -173,7 +173,7 @@ class Stage2SessionTests(unittest.TestCase):
             {
                 "time": "2026-11-22T01:11:00Z", "method": "GET", "path": "/api/users/3",
                 "status": 403, "actor": JOHN, "basis": "token", "anchor": True,
-                "response": {"logged": "skipped", "bytes": 90},
+                "response": {"logged": "full", "bytes": 21, "content": {"error": "Forbidden"}},
             },
         ]
         prepared = prepare_session_input(FIRST, events=events)
