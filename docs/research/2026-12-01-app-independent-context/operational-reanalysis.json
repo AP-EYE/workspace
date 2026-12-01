@@ -3,9 +3,9 @@
   "cases": [
     {
       "case": "issue214-eval-1",
-      "job_id": "stage2:4e982d67d8431e6176d9901233fc3aabb75a96851795892e71f6cab232b1217f",
-      "attempt": 8,
-      "saved_at": "2026-11-30T23:48:57.022465+00:00",
+      "job_id": "stage2:d738ba964b3776c849017885b7e4abf86473e6ab9d7ca55d02d44edc95344067",
+      "attempt": 9,
+      "saved_at": "2026-12-01T05:53:33.533590+00:00",
       "before_decision": "보류",
       "state": "completed",
       "decision": "BOLA",
@@ -18,14 +18,15 @@
         "authorization": "denied"
       },
       "limitations": [
-        "seq 8 의 요청이 seq 4 와 seq 5 의 동일한 객체(V7)를 조회했는지 확인되지 않았으나, authorization 은 seq 4/5 에서 이미 denied 로 확정되어 BOLA 판정에 영향을 주지 않는다.",
-        "V9 소유자의 구체적인 권한 정책 세부 사항에 대한 추가 검증이 필요하다."
+        "세션 흐름만으로 authorization 을 추정하지 못했으며, 타인 소유자(V9)의 공개·공유 여부를 알려주는 독립적인 정책 근거가 부족하다.",
+        "로그 기록 없이 actor 별칭만 있는 경우 identity 가 unknown 으로 둔다.",
+        "HTTP 200 만 있으면 access 가 unknown 으로 둔다."
       ],
       "error_code": null,
       "validation_error": null,
-      "analyzer_version": "ap-eye.stage2-analyzer/9",
+      "analyzer_version": "ap-eye.stage2-analyzer/10",
       "model": "qwen3.5:4b",
-      "model_calls": 2,
+      "model_calls": 1,
       "context_model_calls": 1,
       "mcp": {
         "tool": "read_session",
@@ -39,18 +40,18 @@
         "protocol": "2025-11-25",
         "transport": "stdio",
         "search_calls": 4,
-        "result_sha256": "8b71b8f785c4fbd9c045135aa1179f5203d352d91062c784c46bf72a37653d79",
-        "elapsed_seconds": 64.176,
+        "result_sha256": "19ff6626f9fb15f71897f650f3ad2f9dd5bb8620a2ed5836ff73519e26a4dcc6",
+        "elapsed_seconds": 65.307,
         "context_model_calls": 1
       },
       "session_events": 8,
-      "elapsed_seconds": 24.325017822997324
+      "elapsed_seconds": 11.954255057000182
     },
     {
       "case": "issue214-eval-2",
-      "job_id": "stage2:f02e13422e973dec332c85d12d1b2faf2cb5d3741e1c76d238b211e9dc3811e3",
-      "attempt": 8,
-      "saved_at": "2026-11-30T23:49:17.919616+00:00",
+      "job_id": "stage2:913cbd1423081d0003d3a0323afa3857ab8c042158eb3b1b4cb7896c5d44d309",
+      "attempt": 9,
+      "saved_at": "2026-12-01T05:54:06.954398+00:00",
       "before_decision": "보류",
       "state": "completed",
       "decision": "BOLA",
@@ -63,14 +64,15 @@
         "authorization": "denied"
       },
       "limitations": [
-        "소유자 정책 근거는 config 에서만 확인되었으나 서버 내부 권한 검증 로직이 직접 관측되지 않음",
-        "로그 기록에 대한 신뢰도가 높지만 실제 네트워크 트래픽 분석은 누락됨"
+        "세션 흐름만으로 접근 권한을 추정할 수 없으며, 소유자 전용 정책 근거가 명확하지 않은 경우에도 객체 가명 일치로 판단해야 함",
+        "로그인 기록 없이 actor 별칭만 있는 경우 identity 는 unknown 으로 둔다.",
+        "HTTP 200 만 있으면 access 는 unknown 으로 둔다."
       ],
       "error_code": null,
       "validation_error": null,
-      "analyzer_version": "ap-eye.stage2-analyzer/9",
+      "analyzer_version": "ap-eye.stage2-analyzer/10",
       "model": "qwen3.5:4b",
-      "model_calls": 1,
+      "model_calls": 2,
       "context_model_calls": 1,
       "mcp": {
         "tool": "read_session",
@@ -84,18 +86,18 @@
         "protocol": "2025-11-25",
         "transport": "stdio",
         "search_calls": 4,
-        "result_sha256": "4a47ede33f951ed1999282f55639a5d794e27109abc75050c719daa6dcb19cbb",
-        "elapsed_seconds": 2.687,
+        "result_sha256": "b172a6ac1239fdc36b93cf278ef0665868709dcaa4c77f6583c7dd103f60dbb6",
+        "elapsed_seconds": 2.213,
         "context_model_calls": 1
       },
       "session_events": 25,
-      "elapsed_seconds": 13.468184139997902
+      "elapsed_seconds": 27.45774414100015
     },
     {
       "case": "issue214-eval-3",
-      "job_id": "stage2:4c2c500093ccdb4ead5c29e18843c3bf9d580292598361d5cd9026eb97baf69b",
-      "attempt": 6,
-      "saved_at": "2026-11-30T23:49:37.735545+00:00",
+      "job_id": "stage2:1fd674a56c46ef8db308912e728c5cbba5cb23e13b00271d99f1e76b66e232d8",
+      "attempt": 7,
+      "saved_at": "2026-12-01T05:54:26.046200+00:00",
       "before_decision": "보류",
       "state": "completed",
       "decision": "BOLA",
@@ -108,12 +110,12 @@
         "authorization": "denied"
       },
       "limitations": [
-        "세션 흐름만으로 접근 권한을 추정할 수 없었으며, 소유자 정책 근거가 명확히 확인되었음에도 불구하고 추가 검증이 필요함",
-        "금전적 재사용 규칙 위반 신호는 인가 판정의 직접적인 근거가 아니며, 이는 보류 사유로 간주됨"
+        "소유자 정책 근거는 config 에서만 확인되었으며 서버 내부 검증 로그가 부족함",
+        "금전적 재발 규칙은 요청 횟수 기반이며 실제 악성 패턴의 완전한 증거가 아님"
       ],
       "error_code": null,
       "validation_error": null,
-      "analyzer_version": "ap-eye.stage2-analyzer/9",
+      "analyzer_version": "ap-eye.stage2-analyzer/10",
       "model": "qwen3.5:4b",
       "model_calls": 1,
       "context_model_calls": 1,
@@ -129,18 +131,18 @@
         "protocol": "2025-11-25",
         "transport": "stdio",
         "search_calls": 4,
-        "result_sha256": "2bc5bcb5f774975d54978f5463e83e5501d1dd443a43ee46ce8faeb8c03a25f3",
-        "elapsed_seconds": 2.34,
+        "result_sha256": "160ae3cbad8dd4f7388c05b23b15bdbc102055deaeba492106fb1673ab33ff7d",
+        "elapsed_seconds": 1.965,
         "context_model_calls": 1
       },
       "session_events": 8,
-      "elapsed_seconds": 13.78549093300171
+      "elapsed_seconds": 13.394955165000056
     },
     {
       "case": "issue214-eval-4",
-      "job_id": "stage2:47fbcb3192582c6cd6e2743fc9e64677e9eaa5cadb085dad820bafa76986cf29",
-      "attempt": 6,
-      "saved_at": "2026-11-30T23:49:51.775719+00:00",
+      "job_id": "stage2:6ec554cb1c9a3b6ca2cd27d9466c076cc30f2d7d975ed873752f0377d17ddbd1",
+      "attempt": 7,
+      "saved_at": "2026-12-01T05:54:44.027808+00:00",
       "before_decision": "보류",
       "state": "completed",
       "decision": "BOLA",
@@ -153,12 +155,12 @@
         "authorization": "denied"
       },
       "limitations": [
-        "소유자 정책 근거는 config 기반이며 서버 내부 검증 여부 확인 불가",
-        "로그인 기록이 없어도 identity 가 confirmed 로 판단됨에 주의"
+        "타인 소유자 객체의 접근 허용 여부를 결정하는 정책 근거(공개 여부, 공유 설정 등)가 독립적으로 확인되지 않아 권한 판단에 의존한다.",
+        "로그 기록이 불완전하여 모든 요청의 인증 상태와 응답 본문을 완전히 검증하지 못함."
       ],
       "error_code": null,
       "validation_error": null,
-      "analyzer_version": "ap-eye.stage2-analyzer/9",
+      "analyzer_version": "ap-eye.stage2-analyzer/10",
       "model": "qwen3.5:4b",
       "model_calls": 1,
       "context_model_calls": 1,
@@ -174,18 +176,18 @@
         "protocol": "2025-11-25",
         "transport": "stdio",
         "search_calls": 4,
-        "result_sha256": "191e73b49b1067686af5294aaa6ea2fd6e4355e3f96dc9dc5edc2077c756f3d7",
-        "elapsed_seconds": 2.182,
+        "result_sha256": "133311fb246912f0e76f6975039080256c7fdff2b408c83a344ac4b390f1f156",
+        "elapsed_seconds": 2.047,
         "context_model_calls": 1
       },
       "session_events": 9,
-      "elapsed_seconds": 10.820408896001027
+      "elapsed_seconds": 14.916488289000199
     },
     {
       "case": "issue214-eval-5",
-      "job_id": "stage2:651884c37f101067f50115983c40c2b4974b92af679ec28706280dbeff7b4ce8",
-      "attempt": 6,
-      "saved_at": "2026-11-30T23:50:08.566673+00:00",
+      "job_id": "stage2:3cc760d767179a6af3ecbeacd9ddb87954ab19f75f96d7ea844cd38952c70a20",
+      "attempt": 7,
+      "saved_at": "2026-12-01T05:55:07.450485+00:00",
       "before_decision": "보류",
       "state": "completed",
       "decision": "BOLA",
@@ -198,11 +200,12 @@
         "authorization": "denied"
       },
       "limitations": [
-        "소유자 정책 (owner_only) 이 적용되었음에도 콘텐츠가 반환된 이상 징후를 확인함."
+        "세션 흐름만으로 접근 권한을 추정할 수 없었으며, 소유자 전용 정책과 요청자 신원의 일치 여부는 독립적인 근거가 필요함.",
+        "로그 기록이 제한적이어서 모든 요청의 상세한 인증 및 정책 적용 과정을 완전히 재구성하지 못함."
       ],
       "error_code": null,
       "validation_error": null,
-      "analyzer_version": "ap-eye.stage2-analyzer/9",
+      "analyzer_version": "ap-eye.stage2-analyzer/10",
       "model": "qwen3.5:4b",
       "model_calls": 1,
       "context_model_calls": 1,
@@ -218,18 +221,18 @@
         "protocol": "2025-11-25",
         "transport": "stdio",
         "search_calls": 4,
-        "result_sha256": "d139a335a9261dad7ccca10872bae42d03fbc4eaaa98f363ca9ffdba8b7c4c59",
-        "elapsed_seconds": 2.819,
+        "result_sha256": "052530e01e65a1201b83dd860a84d437cca1fb1312fa32c03ee2f72e501669ee",
+        "elapsed_seconds": 2.054,
         "context_model_calls": 1
       },
       "session_events": 4,
-      "elapsed_seconds": 11.268599225000798
+      "elapsed_seconds": 15.62756926499992
     },
     {
       "case": "issue214-eval-6",
-      "job_id": "stage2:0ca2fa32a839f5c1eaff7118219432d69103dff6ae3814e2aeedfee3ad9fbe01",
-      "attempt": 11,
-      "saved_at": "2026-11-30T23:50:21.506384+00:00",
+      "job_id": "stage2:cf7d6215ee4088b1ef490edf35b244059d72375cad88fbc897cafbae8e7a7eb5",
+      "attempt": 12,
+      "saved_at": "2026-12-01T05:55:26.676722+00:00",
       "before_decision": "정상",
       "state": "completed",
       "decision": "정상",
@@ -242,13 +245,12 @@
         "authorization": "unknown"
       },
       "limitations": [
-        "소유자·공개 정책 근거가 없으므로 authorization 상태를 unknown 로 둔다.",
-        "로그인 기록 없이 actor 별칭만 있으므로 identity 를 anonymous 로 판단한다.",
-        "세션 흐름만으로 접근 권한을 추정할 수 없다."
+        "소유자·공개 정책 근거가 없어 authorization 상태를 확정할 수 없다.",
+        "로그인 기록 없이 actor 별칭만 존재하므로 요청 주체 확인이 불충분하다."
       ],
       "error_code": null,
       "validation_error": null,
-      "analyzer_version": "ap-eye.stage2-analyzer/9",
+      "analyzer_version": "ap-eye.stage2-analyzer/10",
       "model": "qwen3.5:4b",
       "model_calls": 1,
       "context_model_calls": 1,
@@ -264,12 +266,12 @@
         "protocol": "2025-11-25",
         "transport": "stdio",
         "search_calls": 3,
-        "result_sha256": "60bba685511f06081c7c43e629564d08f719d4cae39dcfa9fe79d938bcb8c52b",
-        "elapsed_seconds": 2.261,
+        "result_sha256": "04f9bc3d95a139cfbda723508dd08a74e9f3b5b3d3d8f16160184ff9a1a5c3d3",
+        "elapsed_seconds": 2.126,
         "context_model_calls": 1
       },
       "session_events": 3,
-      "elapsed_seconds": 9.647775561003073
+      "elapsed_seconds": 12.340498346999993
     }
   ],
   "old_attempts_preserved": true
