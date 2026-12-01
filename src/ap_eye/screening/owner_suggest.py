@@ -211,11 +211,48 @@ def _rank(api_id: str, api: _Api) -> dict:
     return result
 
 
+def draft(results: list[dict], config: dict | None = None) -> tuple[dict, list[dict]]:
+    """An ownership configuration draft from confident suggestions, and the APIs a person must decide.
+
+    Only an API whose status is "ok" (first score at least CONFIDENT) and whose first candidate is
+    neither "close_to_next" nor "no_login_link" goes into the draft; every other API is listed for
+    review with the reason. Without the login match (S3) the score rests on patterns alone, and a
+    per-user numeric field (card or phone number) outscores a string owner ID by the ID-shape weight
+    (0.1, more than CLOSE), so it is not trusted for the draft. The draft is a file for a person to
+    check and copy into AP_EYE_OWNERSHIP, never applied by itself: a wrong field silently swaps
+    "mine" and "someone else's" (#235). The login rules given with --config are kept so the draft is
+    a complete configuration.
+    """
+    owners, review = {}, []
+    for api in results:
+        top = api["candidates"][0] if api["candidates"] else None
+        notes = top["notes"] if top else []
+        if api["status"] == "ok" and top and "close_to_next" not in notes and "no_login_link" not in notes:
+            owners[api["api_id"]] = top["rule"]
+        else:
+            if api["status"] != "ok":
+                reason = api["status"]
+            else:
+                reason = "close_to_next" if "close_to_next" in notes else "no_login_link"
+            # The top candidates (up to TOP, as many as suggest() kept) go with the reason, so a person can
+            # decide without searching the full output; ties of three are common.
+            review.append({"api_id": api["api_id"], "status": api["status"], "reason": reason,
+                           "candidates": [{"rule": c["rule"], "score": c["score"]} for c in api["candidates"][:TOP]]})
+    return {"owners": owners, "logins": dict((config or {}).get("logins") or {})}, review
+
+
+def _rule_text(rule: dict) -> str:
+    """A candidate rule as one short pointer, e.g. /data[]/creatorId for a list item field."""
+    return f"{rule['items']}[]{rule['owner']}" if rule.get("items") else rule["owner"]
+
+
 def main(argv: list[str] | None = None) -> int:
     from ap_eye.collector.gateway import read_gateway_log
     parser = argparse.ArgumentParser(description="Suggest response owner fields from a gateway log (#235).")
     parser.add_argument("log", help="gateway access.log (JSON lines)")
     parser.add_argument("--config", help="ownership JSON with 'logins' rules, for the login-match signal")
+    parser.add_argument("--draft", help="also write an ownership configuration draft of the confident APIs "
+                                        "to this new file, for a person to check (never overwrites)")
     args = parser.parse_args(argv)
     config = None
     if args.config:
@@ -223,8 +260,23 @@ def main(argv: list[str] | None = None) -> int:
             config = json.load(handle)
     with open(args.log, encoding="utf-8") as handle:
         events, _ = read_gateway_log(handle)
-    json.dump(suggest(events, ownership=config), sys.stdout, ensure_ascii=False, indent=2)
+    results = suggest(events, ownership=config)
+    json.dump(results, sys.stdout, ensure_ascii=False, indent=2)
     sys.stdout.write("\n")
+    if args.draft:
+        configuration, review = draft(results, config)
+        try:
+            with open(args.draft, "x", encoding="utf-8") as handle:  # "x": an existing file is kept
+                json.dump(configuration, handle, ensure_ascii=False, indent=2)
+                handle.write("\n")
+        except FileExistsError:
+            print(f"error: {args.draft} exists; choose a new file", file=sys.stderr)
+            return 2
+        print(f"draft: {len(configuration['owners'])} API(s) written to {args.draft}; check before use",
+              file=sys.stderr)
+        for item in review:
+            shown = ", ".join(f"{_rule_text(c['rule'])} {c['score']:.3f}" for c in item["candidates"])
+            print(f"review: {item['api_id']} ({item['reason']})" + (f" -> {shown}" if shown else ""), file=sys.stderr)
     return 0
 
 
