@@ -79,6 +79,38 @@ class Stage2FactTests(unittest.TestCase):
         anchor = next(e for e in summarize_session([lookup, note], ownership=Ownership(CONFIG))["events"] if e.get("anchor"))
         self.assertEqual(anchor["from"], {"seq": 1, "field": "user.username"})
 
+    def list_facts(self, owners):
+        # #282 review: a reviewed owner_only list mixing the requester's and another user's objects
+        config = {"owners": {"GET /api/notes": {"items": "/items", "owner": "/owner", "owner_only": True}},
+                  "selves": CONFIG["selves"]}
+        events = [event("/api/profile", content={"user": {"username": "alice"}}),
+                  event("/api/notes", anchor=True, t="2026-11-25T21:13:49Z",
+                        content={"items": [{"id": n, "owner": owner} for n, owner in enumerate(owners)]})]
+        return facts(summarize_session(events, ownership=Ownership(config)))
+
+    def test_list_with_any_foreign_object_is_denied_and_own_list_stays_undecided(self):
+        self.assertEqual(self.list_facts(["alice", "bob"])["authorization"], "denied")
+        self.assertNotIn("authorization", self.list_facts(["alice", "alice"]))
+
+    def test_distinct_gateway_fingerprints_stay_distinct(self):
+        # #282 review: gateway login user and response owner are both hmac fingerprints; they collapsed to "hmac"
+        from ap_eye.collector.gateway import EVIDENCE_SCHEMA
+        config = {"logins": {"POST /api/login": {"token": "/token", "user": "/user"}},
+                  "owners": {"GET /api/doc": {"owner": "/owner", "owner_only": True}}}
+        token, user_a, user_b = "hmac:0123456789abcdef", "hmac:aaaaaaaaaaaaaaaa", "hmac:bbbbbbbbbbbbbbbb"
+        def evidence(login=None, owners=()):
+            return {"schema": EVIDENCE_SCHEMA, "request": {"query_params": 0}, "response": {"objects": 1},
+                    "owners": {"status": "ok" if owners else "not_configured", "ids": list(owners)}, "login": login}
+        def doc(owner):
+            login = {"time": "2026-11-25T21:13:20Z", "method": "POST", "path": "/api/login", "status": 200,
+                     "basis": "login", "evidence": evidence({"token": token, "user": user_a})}
+            read = {"time": "2026-11-25T21:13:49Z", "method": "GET", "path": "/api/doc", "status": 200, "actor": token,
+                    "basis": "token", "anchor": True, "evidence": evidence(owners=[owner])}
+            return summarize_session([login, read], ownership=Ownership(config))
+        self.assertEqual(facts(doc(user_b))["authorization"], "denied")
+        self.assertEqual(facts(doc(user_a))["authorization"], "allowed")
+        self.assertNotIn("hmac:", json.dumps(doc(user_b)))
+
     def test_without_self_rule_or_policy_nothing_is_decided(self):
         self.assertNotIn("identity", facts(session("bob", profile=False)))
         no_policy = Ownership({"owners": {"GET /api/getNote": {"query": "username"}}, "selves": CONFIG["selves"]})

@@ -353,8 +353,9 @@ class _ValuePseudonyms:
 
     def alias(self, value) -> str:
         text = str(value)
-        if text.startswith("hmac:"):
-            return self._actor_aliases.get(text, "hmac")
+        # 인증 지문은 A#로, 게이트웨이의 사용자·소유자 지문은 다른 값처럼 V#로 구분한다(#282 리뷰)
+        if text in self._actor_aliases:
+            return self._actor_aliases[text]
         if text not in self._values:
             self._values[text] = f"V{len(self._values) + 1}"
         return self._values[text]
@@ -363,8 +364,6 @@ class _ValuePseudonyms:
         leaf = dot_key.rsplit(".", 1)[-1]
         if isinstance(value, bool):
             return value
-        if isinstance(value, str) and value.startswith("hmac:"):
-            return self._actor_aliases.get(value, "hmac")
         if _is_flag_key(leaf) and isinstance(value, str):
             norm = value.strip().lower()
             if norm in SAFE_FLAG_VALUES:
@@ -594,6 +593,8 @@ def summarize_session(events: list[dict], *, max_bytes: int = MAX_BYTES, ownersh
                              owner_status=owner_status, owner_source='config')
             if owner_rule.owner_only:
                 resp_dict['owner_only'] = True
+                if owner_rule.items:
+                    resp_dict['owner_list'] = True  # 소유자 없는 항목은 건너뛰므로 목록이 완전한지 모른다
 
         req_dict = None
         if method != "GET":

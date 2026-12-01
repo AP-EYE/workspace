@@ -28,7 +28,7 @@ from .stage2_generation import (REASONS, check_consistency, check_facts, consist
 CONFIG_PATH = Path(__file__).with_name('stage2-config.json')
 INPUT_VERSION = 'ap-eye.stage2-input/1'
 SESSION_INPUT_VERSION = 'ap-eye.stage2-input/2'
-ANALYZER_VERSION = 'ap-eye.stage2-analyzer/9'
+ANALYZER_VERSION = 'ap-eye.stage2-analyzer/10'
 RULE_SOURCE_REF, ML_SOURCE_REF = 'first-stage-input', 'first-stage-ml'
 GENERATED_SOURCE_REFS = (RULE_SOURCE_REF, ML_SOURCE_REF)
 _SAFE_VERSION = re.compile(r'[A-Za-z0-9._-]{1,32}')
@@ -95,7 +95,8 @@ def session_facts(session: dict | None) -> dict[str, str]:
     - access=returned: 2xx with a fully logged, non-empty response body.
     - identity=confirmed (#281): a reviewed login or self-endpoint rule linked the anchor's credential to a user.
     - authorization (#281): the anchor's API is reviewed `owner_only` and its configured owners are known;
-      the requester's configured user among them is allowed, otherwise denied.
+      any returned owner other than the requester is denied; a single object of the requester's is allowed;
+      a list of only the requester's objects stays undecided because items without an owner are skipped.
     """
     anchor = _session_anchor(session)
     if not anchor:
@@ -112,7 +113,12 @@ def session_facts(session: dict | None) -> dict[str, str]:
         owners = resp.get('owners')
         if (resp.get('owner_only') is True and resp.get('owner_status') == 'ok'
                 and isinstance(owners, list) and owners and all(isinstance(o, str) for o in owners)):
-            facts['authorization'] = 'allowed' if user in owners else 'denied'
+            # Any foreign owner returned is denied. Allowed needs every returned object to be the requester's,
+            # which only a single-object rule shows: a list rule skips items without an owner (#282 review).
+            if any(owner != user for owner in owners):
+                facts['authorization'] = 'denied'
+            elif not resp.get('owner_list'):
+                facts['authorization'] = 'allowed'
     status = anchor.get('status')
     if status in (401, 403) and resp.get('content') == 'none':
         facts['access'] = 'blocked'
