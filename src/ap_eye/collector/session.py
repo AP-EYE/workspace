@@ -53,7 +53,7 @@ def es_search(index: str = INDEX, *, strict: bool = False) -> Search:
 
     def search(body: dict) -> list:
         nonlocal mappings
-        if mappings is None:
+        if not mappings:  # {} until the first index exists; read again instead of caching it
             request = urllib.request.Request(f"{host}/{index}/_mapping", headers={"Authorization": auth})
             with urllib.request.urlopen(request, timeout=30) as response:
                 mappings = json.load(response)

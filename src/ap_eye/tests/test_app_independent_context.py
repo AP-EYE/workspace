@@ -68,6 +68,18 @@ class MappingTests(unittest.TestCase):
             self.assertIn('f.keyword',json.dumps(actual))
             self.assertEqual(opened.call_args_list[0].args[0].full_url,'http://127.0.0.1:9200/records/_mapping')
 
+    def test_empty_mapping_before_first_index_is_read_again(self):
+        class Reply:
+            def __init__(self,value):self.value=json.dumps(value).encode()
+            def read(self):return self.value
+            def __enter__(self):return self
+            def __exit__(self,*args):pass
+        mapping={'records':{'mappings':{'properties':{'f':{'type':'keyword'}}}}}
+        with patch.dict('os.environ',{'ES_PASSWORD':'test-only'}), patch('urllib.request.urlopen',side_effect=[Reply({}),Reply(mapping),Reply({'hits':{'hits':[]}})]):
+            search=es_search('records')
+            with self.assertRaises(CollectionError):search({'query':{'term':{'f':'id'}}})
+            self.assertEqual(search({'query':{'term':{'f':'id'}}}),[])
+
 
 class RelationAndConfigTests(unittest.TestCase):
     def scenario(self, root, login_key, identity_key, owner_key):
