@@ -347,7 +347,7 @@ class AutomaticIngestTests(unittest.TestCase):
                         sleep(0.05)
                     self.assertEqual(count, 1)
 
-    def test_idle_tick_evaluates_a_window_after_it_closes(self):
+    def test_idle_tick_evaluates_the_in_progress_window_immediately_then_revises_it_on_close(self):
         from ap_eye.ops.auto_ingest import ingest_once
         from ap_eye.ops import live_analysis
         from datetime import datetime, timezone
@@ -364,12 +364,19 @@ class AutomaticIngestTests(unittest.TestCase):
             with patch.object(live_analysis, 'datetime', Clock):
                 ingest_once(DSN, path, 'trusted-gateway', test_source='auto-test')
                 with connect(DSN) as conn:
-                    self.assertEqual(conn.execute("SELECT count(*) AS n FROM ops_records WHERE kind='analysis'").fetchone()['n'], 0)
+                    rows = conn.execute("SELECT payload FROM ops_records WHERE kind='analysis'").fetchall()
+                # The window is still open (only 20s of 300s elapsed), but it is evaluated right
+                # away with whatever has arrived so far rather than held back until it closes.
+                self.assertEqual(len(rows), 1)
+                self.assertFalse(rows[0]['payload']['window_complete'])
                 Clock.current = start + 301
                 ingest_once(DSN, path, 'trusted-gateway', test_source='auto-test')
             with connect(DSN) as conn:
                 rows = conn.execute("SELECT payload FROM ops_records WHERE kind='analysis'").fetchall()
+            # Same window key, so the in-progress record is revised in place rather than
+            # duplicated once the window actually closes.
             self.assertEqual(len(rows), 1)
+            self.assertTrue(rows[0]['payload']['window_complete'])
             self.assertIsNone(rows[0]['payload']['result']['alert'])
 
     def test_auto_source_never_persists_raw_path_tokens(self):
