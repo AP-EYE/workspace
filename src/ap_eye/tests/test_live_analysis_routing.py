@@ -90,6 +90,7 @@ class ImportRoutingTests(unittest.TestCase):
         self.assertEqual((payload['routing']['state'], payload['routing']['reason'], payload['routing']['rule_state'],
                           payload['routing']['ml_state']), ('suspect', 'rule_hit', 'hit', 'not_run'))
         self.assertIs(payload['window_verified'], False)
+        self.assertIs(payload['window_complete'], True)
         self.assertEqual(queued['routing'], payload['routing'])
 
     def test_rule_clear_runs_ml_once_and_ml_hit_is_suspect_but_keeps_the_rule_status(self):

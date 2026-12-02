@@ -352,7 +352,7 @@ def retained_input_start(first_time: str, events: list[dict], previous: dict | N
 def evaluate_import(conn, batch_id: str, batch: dict, username: str, default_rules: dict,
                     rules_revision: str | None,
                     *, origin: str = 'import_window') -> int:
-    """Evaluate completed imported windows; a repeated import cannot reset a review state."""
+    """Evaluate the newest completed window, or the newest in-progress window."""
     events = batch['events']
     rules = validate_rules(default_rules)
     seconds = rules['window_seconds']
@@ -371,19 +371,21 @@ def evaluate_import(conn, batch_id: str, batch: dict, username: str, default_rul
         scoped = [_core(event) for event in full]
         starts = sorted({_stamp(datetime.fromtimestamp(int(_utc(event['timestamp']).timestamp()) // seconds * seconds,
                                                   timezone.utc)) for event in scoped})
-        complete = [start for start in starts if _utc(start) + timedelta(seconds=seconds) <= now]
+        eligible = [start for start in starts if _utc(start) <= now]
         if batch.get('min_valid_start'):
-            complete = [start for start in complete if _utc(start) >= _utc(batch['min_valid_start'])]
-        # Coverage limit (explicit, never "all requests"): only the latest completed window is evaluated, so older
-        # completed windows are not scored. The omitted counts are recorded on the saved record.
+            eligible = [start for start in eligible if _utc(start) >= _utc(batch['min_valid_start'])]
+        completed = [start for start in eligible if _utc(start) + timedelta(seconds=seconds) <= now]
+        # Prefer the newest completed window; otherwise evaluate the newest in-progress window.
+        selected = (completed or eligible)[-1:]
+        # Coverage limit: only the latest eligible window is evaluated.
         def _count(starts_):
             return sum(1 for event in scoped if _stamp(datetime.fromtimestamp(
                 int(_utc(event['timestamp']).timestamp()) // seconds * seconds, timezone.utc)) in starts_)
-        omitted_starts = set(complete[:-1])
-        coverage = {'completed_windows': len(complete), 'evaluated_windows': len(complete[-1:]),
-                    'omitted_windows': len(omitted_starts), 'evaluated_requests': _count(set(complete[-1:])),
+        omitted_starts = set((completed or eligible)[:-1])
+        coverage = {'completed_windows': len(completed), 'evaluated_windows': len(selected),
+                    'omitted_windows': len(omitted_starts), 'evaluated_requests': _count(set(selected)),
                     'omitted_requests': _count(omitted_starts)}
-        complete = complete[-1:]
+        complete = selected
         for start in complete:
             validate_input(build_event_input(scoped, api_id=api_id, actor=actor, observed_start=start))
             # One review record per source/window. New evidence revises the same record,
@@ -400,7 +402,8 @@ def evaluate_import(conn, batch_id: str, batch: dict, username: str, default_rul
             rule_result = {**decision,
                            'observed': {'requests': observed['requests'], 'distinct_ids': observed['distinct_ids']}}
             rule_result['observed_variables'] = observed_variables(observed, rules)
-            if selector == 'semif':
+            window_complete = _utc(start) + timedelta(seconds=seconds) <= now
+            if selector == 'semif' and window_complete:
                 semif_coverage_start = batch.get('min_valid_start') or min(event['timestamp'] for event in full)
                 result, used = semif_result(full, api_id=api_id, actor=actor, start=start, seconds=seconds,
                                             coverage_start=semif_coverage_start, coverage_end=_stamp(now), case_id=key)
@@ -429,6 +432,7 @@ def evaluate_import(conn, batch_id: str, batch: dict, username: str, default_rul
                 window_verified=verified, window=observed, ml_mode=ml_mode)
             payload['rule_result'] = rule_result
             payload['window_verified'] = verified
+            payload['window_complete'] = window_complete
             payload['request_coverage'] = coverage
             anchors = [event for event in full if event.get('request_id')
                        and _utc(start) <= _utc(event['timestamp']) < _utc(start) + timedelta(seconds=seconds)]
@@ -450,6 +454,7 @@ def evaluate_import(conn, batch_id: str, batch: dict, username: str, default_rul
                                        "OR ops_records.payload->'rule_result' IS DISTINCT FROM EXCLUDED.payload->'rule_result' "
                                        "OR ops_records.payload->'routing' IS DISTINCT FROM EXCLUDED.payload->'routing' "
                                        "OR ops_records.payload->'window_verified' IS DISTINCT FROM EXCLUDED.payload->'window_verified' "
+                                       "OR ops_records.payload->'window_complete' IS DISTINCT FROM EXCLUDED.payload->'window_complete' "
                                        "OR ops_records.payload->>'anchor_request_id' IS DISTINCT FROM EXCLUDED.payload->>'anchor_request_id' "
                                        "RETURNING id",
                                        (key, username, Jsonb(payload))).fetchone()

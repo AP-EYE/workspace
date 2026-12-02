@@ -141,16 +141,6 @@ function bindTrafficChart() {
       if (current === request) $('#chart-summary').textContent = `그래프를 불러오지 못했습니다: ${error.message}`;
     }
   }
-  async function refreshSecurity() {
-    try {
-      const data = await api('/api/traffic/security');
-      const target = $('#traffic-security');
-      if (target) target.innerHTML = opsSecurityStatus({security: data.security}, data.stale);
-    } catch {
-      const target = $('#traffic-security');
-      if (target) target.innerHTML = '<p class="hint">요청별 보안 신호를 읽을 수 없습니다. 이전 값으로 판단하지 마세요.</p>';
-    }
-  }
   document.querySelectorAll('[data-chart-range]').forEach((button) => button.addEventListener('click', () => {
     minutes = button.dataset.chartRange;
     document.querySelectorAll('[data-chart-range]').forEach((item) => item.setAttribute('aria-pressed', String(item === button)));
@@ -161,8 +151,8 @@ function bindTrafficChart() {
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(() => { if (chartData) drawTrafficChart(chartData); }, 150);
   });
-  refresh(); refreshSecurity();
-  setInterval(() => { if (!document.hidden) { refresh(); refreshSecurity(); } }, 15000);
+  refresh();
+  setInterval(() => { if (!document.hidden) { refresh(); } }, 15000);
 }
 
 // ML 참고 신호 전용 헬퍼: 규칙용 숫자 헬퍼와 분리한다. 표시용 반올림만 하며 원본 값은 바꾸지 않는다.
@@ -1996,7 +1986,6 @@ async function renderOps(user, path) {
     const filters = `<div class="analysis-toolbar"><div class="analysis-filters"><label>API <select id="analysis-api"><option value="all">모든 API</option>${apis.map((name) => `<option value="${safe(name)}">${safe(name)}</option>`).join('')}</select></label><label>결과 <select id="analysis-outcome"><option value="all">모든 결과</option><option value="alert">알림 조건 충족</option><option value="clear">알림 조건 미충족</option><option value="observed">관측 전용</option><option value="preparing">분석 준비 중</option><option value="hold">추가 확인 필요</option></select></label><label>ML 신호<select id="analysis-ml">${[['all', '전체'], ['anomalous', 'ML 이상 신호만'], ['clear', 'ML 이상 신호 없음'], ['not_run', 'ML 미실행'], ['insufficient_data', 'ML 자료 부족'], ['error', 'ML 분석 오류'], ['unavailable', 'ML 사용 불가'], ['missing', 'ML 기록 없음'], ['unknown', 'ML 상태 확인 필요']].map(([value, name]) => `<option value="${value}">${name}</option>`).join('')}</select></label></div><span id="analysis-count" role="status"></span></div>`;
     const ingest = data.ingest?.state === 'running' ? ['자동 수집 중', 'teal'] : ['자동 수집 꺼짐', 'gray'];
     $('#page').innerHTML = `<p class="page-status"><span class="dot dot-${ingest[1]}"></span>${ingest[0]} <span class="hint-inline">이상 징후는 BOLA 확정 판정이 아닙니다, 요청 추이는 <a href="/">대시보드</a></span></p>`
-      + card('요청별 보안 징후', `<div id="traffic-security" role="status">${opsSecurityStatus(data.input.traffic?.payload, data.input.traffic?.security_stale)}</div>`)
       + card('이상 징후와 판단 근거', '<div class="page-guide"><p><strong>이 화면은</strong> API 요청 기록을 살펴, 한 사용자가 다른 사람의 데이터를 조회한 것처럼 보이는 요청을 골라 보여줘요.</p><ol><li><strong>규칙이 고름</strong>짧은 시간에 여러 사람의 데이터를 조회하는 등 정해 둔 조건에 걸린 요청</li><li><strong>AI가 다시 읽음</strong>로그인부터 조회까지 흐름을 보고 의견을 남김</li><li><strong>담당자가 확인</strong>상세 보기에서 근거를 보고 조치 상태를 정함</li></ol></div><details class="ml-notice"><summary>ML 신호는 참고용입니다</summary><p id="ml-screening-notice">ML은 관리자가 활성화한 요청 단위 모델의 참고 신호이며, 활성 모델이 없으면 점수를 계산하지 않고 보류합니다. 업로드 모델의 학습 데이터 출처는 보증하지 않습니다. 임계값과 탐지 품질은 검증되지 않았으며 BOLA 판정이 아닙니다. 규칙 알림·조치 상태와 별개입니다.</p></details>' + filters + '<div id="analysis-results"></div>', { period: '규칙 설정', href: '/analyzers', info: '최근 평가 50건. 분석 준비 중이거나 확인이 필요한 항목은 정상 판정이 아닙니다.' });
     const drawResults = () => {
       const outcomeOf = (row) => row.payload.result?.status === 'disabled' ? 'observed' : row.payload.result?.alert === true ? 'alert' : row.payload.result?.alert === false ? 'clear' : opsBaselineProgress(row.payload.result) ? 'preparing' : 'hold';
