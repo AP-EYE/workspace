@@ -66,6 +66,9 @@ jobs:
           node ap_eye/tests/stage2_ui.mjs
           node ap_eye/tests/routing_ui.mjs
           node ap_eye/tests/request_ml_ui.mjs
+          node ap_eye/tests/traffic_timeline_ui.mjs
+          node ap_eye/tests/result_file_ui.mjs
+          node ap_eye/tests/traffic_chart_ui.mjs
 
   postgres-tests:
     name: PostgreSQL integration tests
