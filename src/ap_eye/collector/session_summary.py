@@ -16,6 +16,7 @@ import sys
 from urllib.parse import parse_qsl
 
 from ap_eye.collector.session import es_search, group_session
+from ap_eye.collector.masking import summarize_masked
 
 SCHEMA = "ap-eye.session-summary/1"
 MAX_BYTES = 32 * 1024
@@ -56,7 +57,7 @@ GENERIC_SEGMENTS = frozenset({
     "list", "record", "records", "object", "objects", "response", "payload",
     "body", "content", "meta", "auth", "login", "signin", "sign-in", "me",
 })
-# ponytail: 키 이름 휴리스틱으로 비밀번호류 원문(***)만 필드 요약에서 뺀다
+# 비밀번호류는 식별자 fields에서 빼고 #295 masked 미리보기로 전달한다.
 SECRET_LEAF = re.compile(r"(password|passwd|pwd|secret)$")
 PHASE_DROP_RANK = {"recon": 0, "other": 1, "object": 2, "auth": 3}
 
@@ -427,11 +428,15 @@ def _build_omitted(total: int, kept_indices: set[int], meta: list[dict]) -> list
 
 
 def _strip_event_details(item: dict) -> None:
+    if any(item.get(side, {}).get("masked") or item.get(side, {}).get("masked_truncated") for side in ("req", "resp")):
+        item["masked_omitted"] = True
     item.pop("req", None)
     resp = item.get("resp")
     if isinstance(resp, dict):
         resp.pop("fields", None)
         resp.pop("list", None)
+        resp.pop("masked", None)
+        resp.pop("masked_truncated", None)
         if not resp:
             item.pop("resp", None)
 
@@ -541,10 +546,11 @@ def summarize_session(events: list[dict], *, max_bytes: int = MAX_BYTES) -> dict
             }
         if issues:
             resp_dict["issues"] = issues
+        resp_dict.update(summarize_masked(resp_part))
 
-        req_dict = None
+        req_part = event.get("request") if isinstance(event.get("request"), dict) else {}
+        req_dict = summarize_masked(req_part, raw_query)
         if method != "GET":
-            req_part = event.get("request") if isinstance(event.get("request"), dict) else {}
             req_content = req_part.get("content")
             if isinstance(req_content, dict):
                 raw_req_fields = _extract_fields(req_content)
@@ -553,7 +559,7 @@ def summarize_session(events: list[dict], *, max_bytes: int = MAX_BYTES) -> dict
                     for key, val in list(raw_req_fields.items())[:MAX_FIELDS]
                 }
                 if clipped_req_fields:
-                    req_dict = {"fields": clipped_req_fields}
+                    req_dict["fields"] = clipped_req_fields
 
         item: dict = {"seq": seq, "t": t_sec, "phase": phase}
         if basis:
@@ -581,7 +587,9 @@ def summarize_session(events: list[dict], *, max_bytes: int = MAX_BYTES) -> dict
         meta.append({
             "phase": phase,
             "pattern": f"{method} {safe_template} {status}",
-            "run_key": (phase, basis, actor_alias, client_alias, method, safe_template, status),
+            "run_key": (phase, basis, actor_alias, client_alias, method, safe_template, status,
+                        tuple(sorted(req_dict.get("masked", {}).items())),
+                        tuple(sorted(resp_dict.get("masked", {}).items()))),
             "is_anchor": is_anchor,
             "from_idx": (from_link["seq"] - 1) if from_link else None,
         })

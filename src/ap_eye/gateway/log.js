@@ -12,8 +12,8 @@ const MASKABLE = /json|x-www-form-urlencoded/i;
 // 이름(소문자, -·_ 제거)이 이렇게 끝나는 헤더·키·쿼리의 값을 가린다
 // ponytail: 이름만 본다. "data" 같은 이름에 든 토큰은 못 가린다. 값 모양 검사는 필요해지면 추가
 const SECRET = /(password|passwd|pwd|secret|token|apikey|session|sessionid|cookie|authorization)$/;
-// 비밀번호류는 지문도 남기지 않는다. 짧은 값은 지문을 대입해 거꾸로 찾을 수 있다
-const NO_PRINT = /(password|passwd|pwd|secret)$/;
+// #295 비밀번호류는 앞 3글자를 남긴다. 인증 토큰·쿠키의 세션 연결 지문은 별도다.
+const PREFIX_MASK = /(password|passwd|pwd|secret)$/;
 // 요청 출처 헤더(#188). IP·UA 원문이 담겨 값을 지문으로 바꾼다. 이름은 소문자, -·_ 제거
 const ORIGIN = /^(useragent|xforwardedfor|xrealip|forwarded|trueclientip|cfconnectingip)$/;
 
@@ -27,11 +27,87 @@ function print(text) {
     return key ? 'hmac:' + crypto.createHmac('sha256', key).update(text).digest('hex').slice(0, 16) : null;
 }
 
-// 가린 값. 비밀번호류이거나 키가 없으면 ***
+// Unicode 코드 포인트 기준 3글자. 3글자 이하는 전부 가리고 빈 문자열은 유지한다.
+function maskPrefix(value) {
+    if (typeof value !== 'string') {
+        return '***';
+    }
+    const chars = value.match(/[\uD800-\uDBFF][\uDC00-\uDFFF]|[\s\S]/g) || [];
+    const keep = chars.length > 3 ? 3 : 0;
+    return chars.slice(0, keep).join('') + '*'.repeat(chars.length - keep);
+}
+
+// #295 evidence.js도 같은 규칙을 쓴다. 본문 전체 대신 선택한 비밀번호류의 미리보기만 남긴다.
+// 상한은 collector/masking.py와 같고, 생략을 '값 없음'으로 해석하지 않도록 표시한다.
+function previews(r) {
+    function side(rawHeaders, text, type, bytes, query) {
+        const found = {};
+        let count = 0;
+        let truncated = false;
+        function add(path, value) {
+            if (count >= 8 || path.length > 256) { truncated = true; return; }
+            if (!Object.prototype.hasOwnProperty.call(found, path)) count++;
+            found[path] = maskPrefix(value);
+        }
+        function walk(node, path, depth) {
+            if (depth > 8) { truncated = true; return; }
+            if (node === null || typeof node !== 'object') return;
+            Object.keys(node).forEach(function (name) {
+                const child = path + '/' + name.replace(/~/g, '~0').replace(/\//g, '~1');
+                if (!Array.isArray(node) && PREFIX_MASK.test(name.toLowerCase().replace(/[-_]/g, ''))) {
+                    add(child, node[name]);
+                } else {
+                    walk(node[name], child, depth + 1);
+                }
+            });
+        }
+        function pairs(value, path) {
+            value.split('&').forEach(function (pair, index) {
+                const cut = pair.indexOf('=');
+                const name = decode(cut < 0 ? pair : pair.slice(0, cut));
+                if (name !== null && PREFIX_MASK.test(name.toLowerCase().replace(/[-_]/g, ''))) {
+                    add(path + '/' + index + '/' + name.replace(/~/g, '~0').replace(/\//g, '~1'),
+                        decode(cut < 0 ? '' : pair.slice(cut + 1)));
+                }
+            });
+        }
+        (rawHeaders || []).forEach(function (pair) {
+            const name = String(pair[0]).toLowerCase();
+            if (PREFIX_MASK.test(name.replace(/[-_]/g, ''))) {
+                add('/headers/' + name.replace(/~/g, '~0').replace(/\//g, '~1'), pair[1]);
+            }
+        });
+        const captured = body(text, type, bytes);
+        if (captured.logged === 'full') {
+            if (FORM_TYPE.test(type || '')) pairs(captured.content, '/body');
+            else walk(captured.content, '/body', 0);
+        }
+        if (query) pairs(query, '/query');
+        const result = {};
+        if (count) result.masked = found;
+        if (truncated) result.masked_truncated = true;
+        return result;
+    }
+    const v = r.variables;
+    const uri = v.request_uri || '';
+    const cut = uri.indexOf('?');
+    const text = v.request_body || '';
+    const bytes = /chunked/i.test(r.headersIn['Transfer-Encoding'] || '')
+        ? (text ? Buffer.from(text).length : null) : Number(r.headersIn['Content-Length'] || 0);
+    return {
+        request: side(r.rawHeadersIn, text.slice(0, BODY_LIMIT), r.headersIn['Content-Type'], bytes,
+            cut < 0 ? '' : uri.slice(cut + 1)),
+        response: side(r.rawHeadersOut, v.ap_eye_res_body, r.headersOut['Content-Type'], Number(v.body_bytes_sent), ''),
+    };
+}
+
+// 비밀번호류는 부분 마스킹, 토큰류는 지문. 지문 키가 없으면 기존 *** 표식을 쓴다.
 function mask(name, value) {
+    if (PREFIX_MASK.test(String(name).toLowerCase().replace(/[-_]/g, ''))) {
+        return maskPrefix(value);
+    }
     const text = typeof value === 'string' ? value : JSON.stringify(value);
-    const printed = NO_PRINT.test(String(name).toLowerCase().replace(/[-_]/g, '')) ? null : print(text);
-    return printed || '***';
+    return print(text) || '***';
 }
 
 function maskJson(node) {
@@ -69,7 +145,13 @@ function maskPairs(text) {
             return pair;
         }
         const value = decode(pair.slice(cut + 1));
-        return pair.slice(0, cut) + '=' + mask(name === null ? 'password' : name, value === null ? pair.slice(cut + 1) : value);
+        if (name === null || value === null) {
+            return pair.slice(0, cut) + '=***';
+        }
+        const masked = mask(name, value);
+        // 앞부분의 &, +, =, %가 폼/쿼리 구분자로 다시 해석되지 않게 인코딩한다.
+        return pair.slice(0, cut) + '=' + (PREFIX_MASK.test(name.toLowerCase().replace(/[-_]/g, ''))
+            ? encodeURIComponent(masked) : masked);
     }).join('&');
 }
 
@@ -82,7 +164,7 @@ function cookies(out, text, setCookie) {
         const name = cut < 0 ? '' : part.slice(0, cut).trim();
         const value = (cut < 0 ? part : part.slice(cut + 1)).trim();
         // 빈 값(로그아웃 등)은 지문이 누구나 같아 남이 한 세션으로 묶인다. 빈 문자열로 둔다 (#219 리뷰)
-        out[name] = value ? mask(name, value) : '';
+        out[name] = value ? (print(value) || '***') : '';
     });
     return out;
 }
@@ -187,4 +269,4 @@ function line(r) {
     });
 }
 
-export default {capture: capture, line: line, body: body, maskPairs: maskPairs, headers: headers};  // body, maskPairs, headers는 단위 테스트용
+export default {capture: capture, line: line, body: body, maskPairs: maskPairs, headers: headers, previews: previews};

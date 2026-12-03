@@ -277,6 +277,7 @@ confidence는 0~1 숫자, 미확인은 -1. context.refs는 []이다.
 세션 흐름 분석 규칙:
 - input.session이 있으면 anchor 한 건만 보지 않고 세션 전체 흐름을 근거로 판단한다.
 - events는 시간순(seq 오름차순)이며 생략된 seq 구간은 omitted에 건수·단계·패턴으로 요약돼 있다.
+- req.masked·resp.masked는 경로별 민감값의 앞 3글자와 나머지를 가린 별표다. 서로 다른 앞부분을 구별하는 관측 정보다. 같은 미리보기도 원래 값은 다를 수 있으므로 동일 사용자·자격 증명·접근 권한의 확정 근거로 쓰지 않는다. 3글자 이하는 전부 가리고 빈 값은 빈 문자열로 남긴다. masked_truncated·masked_omitted는 일부 미리보기가 생략됐음을 뜻한다.
 - phase는 recon(인증 전 정찰), auth(로그인·인증), object(객체 조회), other(기타)다.
 - 반드시 "정찰 → 인증 → 객체 조회 → 응답" 순서와 요청·응답 연결 관계를 따라 읽는다.
 - actors.login_seq·ids는 로그인 응답으로 확인된 자기 가명 식별자이고, events[].from은 요청한 object가 앞서 나온 같은 종류 객체 응답(seq·field)과의 연결이다.
