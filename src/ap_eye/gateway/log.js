@@ -33,7 +33,8 @@ function maskPrefix(value) {
         return '***';
     }
     const chars = value.match(/[\uD800-\uDBFF][\uDC00-\uDFFF]|[\s\S]/g) || [];
-    const keep = chars.length > 3 ? 3 : 0;
+    const invalid = chars.some(function (char) { return char.length === 1 && /[\uD800-\uDFFF\uFFFD]/.test(char); });
+    const keep = chars.length > 3 && !invalid ? 3 : 0;
     return chars.slice(0, keep).join('') + '*'.repeat(chars.length - keep);
 }
 

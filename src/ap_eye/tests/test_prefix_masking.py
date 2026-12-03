@@ -107,7 +107,9 @@ class PrefixRulesTests(unittest.TestCase):
         for value, expected in (("abcdef12", "abc*****"), ("abcother", "abc*****"), ("xyzdef12", "xyz*****"),
                                 ("a", "*"), ("ab", "**"), ("abc", "***"), ("", ""),
                                 ("가나다라마", "가나다**"), ("😀😃😄tail", "😀😃😄****"), (None, "***"),
-                                (1234, "***"), ({"nested": "secret"}, "***"), ("***", "***")):
+                                (1234, "***"), ({"nested": "secret"}, "***"), ("***", "***"),
+                                (chr(0xD800) + "abc", "****"), ("ab" + chr(0xDFFF) + "xyz", "******"),
+                                (chr(0xFFFD) + "abc", "****")):
             with self.subTest(value=value):
                 self.assertEqual(mask_prefix(value), expected)
                 self.assertEqual(mask_prefix(expected), expected)
@@ -146,7 +148,7 @@ class GatewayPrefixTests(unittest.TestCase):
 
     def test_gateway_and_python_agree_for_supported_values(self):
         values = ["abcdef12", "abcother", "xyzdef12", "", "a", "ab", "abc", "가나다라마", "😀😃😄tail",
-                  "***", None, 1234, False, ["secret"], {"nested": "secret"}]
+                  "***", None, 1234, False, ["secret"], {"nested": "secret"}, chr(0xD800) + "abc", "ab" + chr(0xDFFF) + "xyz", chr(0xFFFD) + "abc"]
         records = gateway_records([{"request": {"password": v}} for v in values])
         self.assertEqual([r["request"]["body"]["content"]["password"] for r in records],
                          [mask_prefix(v) for v in values])

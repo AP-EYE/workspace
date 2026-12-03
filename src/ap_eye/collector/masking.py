@@ -18,7 +18,9 @@ def mask_prefix(value) -> str:
     """Idempotent for gateway previews and legacy ***. Count Unicode code points like log.js."""
     if not isinstance(value, str):
         return "***"
-    keep = 3 if len(value) > 3 else 0
+    # JSON may contain an unpaired surrogate. Never forward it to UTF-8 summary serialization.
+    valid = not any(0xD800 <= ord(char) <= 0xDFFF or ord(char) == 0xFFFD for char in value)
+    keep = 3 if len(value) > 3 and valid else 0
     return value[:keep] + "*" * (len(value) - keep)
 
 

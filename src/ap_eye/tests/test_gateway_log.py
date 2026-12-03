@@ -158,7 +158,8 @@ console.log(JSON.stringify([
    log.headers([['Authorization', 'JWT tok-q7v']], []).authorization,
    log.headers([['Authorization', 'tok-q7v']], []).authorization,
    log.headers([['Authorization', 'Bearer tok-other']], []).authorization],
-  ['abcdef12', 'xyzdef12', 'abcother', '', 'a', 'ab', 'abc', '가나다라마', '😀😃😄tail', null, 123].map(function(value) {
+  ['abcdef12', 'xyzdef12', 'abcother', '', 'a', 'ab', 'abc', '가나다라마', '😀😃😄tail', null, 123,
+   String.fromCharCode(0xD800) + 'abc', 'ab' + String.fromCharCode(0xDFFF) + 'xyz'].map(function(value) {
     const text = JSON.stringify({password: value});
     return log.body(text, 'application/json', Buffer.from(text).length).content.password;
   }),
@@ -179,7 +180,7 @@ class LogFunctionTests(unittest.TestCase):
 
     def test_prefix_values_in_actual_njs(self) -> None:
         self.assertEqual(self.prefixes, ['abc*****', 'xyz*****', 'abc*****', '', '*', '**', '***',
-                                        '가나다**', '😀😃😄****', '***', '***'])
+                                        '가나다**', '😀😃😄****', '***', '***', '****', '******'])
 
     def test_truncated_and_unreadable_bodies_keep_no_content(self) -> None:
         self.assertEqual(self.truncated, {"bytes": 200, "logged": "withheld"})  # 잘린 응답
