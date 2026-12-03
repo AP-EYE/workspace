@@ -276,14 +276,17 @@ def _extract_fields(content) -> dict[str, object]:
     return found
 
 
-def _error_only(node) -> bool:
-    """본문 전체가 오류 봉투 키(중첩 포함)와 스칼라 값뿐인지. 다른 키가 하나라도 있으면 내용이 있을 수 있다."""
+def _error_only(node, enveloped: bool = False) -> bool:
+    """본문 전체가 오류 봉투 키(중첩 포함)와 그 아래 스칼라 값뿐인지. 다른 키가 하나라도 있으면 내용이 있을 수 있다.
+
+    스칼라는 오류 봉투 키 아래에 있을 때만 오류 내용으로 본다. ["PRIVATE-NOTE"]처럼 봉투 밖 문자열은 내용이다.
+    """
     if isinstance(node, dict):
-        return all(isinstance(key, str) and key.lower() in ERROR_ENVELOPE_KEYS and _error_only(value)
+        return all(isinstance(key, str) and key.lower() in ERROR_ENVELOPE_KEYS and _error_only(value, True)
                    for key, value in node.items())
     if isinstance(node, list):
-        return all(_error_only(item) for item in node)
-    return _is_scalar(node) or node is None
+        return all(_error_only(item, enveloped) for item in node)
+    return enveloped and (_is_scalar(node) or node is None)
 
 
 def _item_id(item: dict):
@@ -545,10 +548,13 @@ def summarize_session(events: list[dict], *, max_bytes: int = MAX_BYTES) -> dict
             resp_dict["bytes"] = resp_part["bytes"]
         if resp_part.get("logged"):
             resp_dict["logged"] = resp_part["logged"]
-            # 전부 기록된 본문이 비었거나 오류 봉투뿐일 때만 "내용 없음"을 남긴다. 미수집·축약 본문은 판단하지 않는다
-            if resp_part["logged"] == "full" and (resp_part.get("bytes") == 0 or (
+            # 본문이 없거나(게이트웨이 logged=empty) 전부 기록된 본문이 비었거나 오류 봉투뿐일 때만 "내용 없음"을 남긴다.
+            # 전부 기록된 본문에 그 밖의 값이 있으면 "내용 있음"이다. 미수집·축약 본문은 판단하지 않는다
+            if resp_part["logged"] == "empty" or resp_part["logged"] == "full" and (resp_part.get("bytes") == 0 or (
                     isinstance(resp_content, (dict, list)) and _error_only(resp_content))):
                 resp_dict["content"] = "none"
+            elif resp_part["logged"] == "full" and resp_content not in (None, ""):
+                resp_dict["content"] = "present"
         clipped_resp_fields = {
             key: pseudonyms.field_value(key, val)
             for key, val in list(raw_resp_fields.items())[:MAX_FIELDS]

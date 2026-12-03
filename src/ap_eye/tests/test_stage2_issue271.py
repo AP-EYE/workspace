@@ -68,11 +68,20 @@ class AccessFactTests(unittest.TestCase):
         return session_facts(summarize_session([note_event(**kwargs)]))
 
     def test_2xx_with_fully_logged_body_is_returned(self):
-        self.assertEqual(self.facts(), {"access": "returned"})
+        self.assertEqual(self.facts(content={"note": "PRIVATE-CONTENT"}), {"access": "returned"})
+        self.assertEqual(self.facts(content=["PRIVATE-NOTE"]), {"access": "returned"})
 
     def test_2xx_without_body_record_stays_undecided(self):
         self.assertEqual(self.facts(logged="skipped"), {})
         self.assertEqual(self.facts(size=0), {})
+        self.assertEqual(self.facts(size=0, logged="empty"), {})
+
+    def test_2xx_empty_json_or_error_body_is_not_returned(self):
+        # #274 리뷰: 직렬화 바이트가 있어도 빈 JSON·오류 봉투는 객체 반환 근거가 아니다
+        for content in ([], {}, DENIED, {"status": "error", "message": "No such note"}):
+            with self.subTest(content=str(content)):
+                self.assertEqual(self.facts(size=2, content=content), {})
+        self.assertEqual(self.facts(size=4), {})  # null 본문(content 없음)
 
     def test_401_without_content_is_blocked_and_anonymous_when_no_credentials(self):
         self.assertEqual(self.facts(status=401, actor=None, size=71, content=DENIED),
@@ -80,11 +89,15 @@ class AccessFactTests(unittest.TestCase):
         self.assertEqual(self.facts(status=403, content={"error": {"code": 403, "message": "Forbidden"}}),
                          {"access": "blocked"})
         self.assertEqual(self.facts(status=403, size=0), {"access": "blocked"})
+        # #274 리뷰: 게이트웨이 body()가 본문 없을 때 만드는 실제 형식
+        self.assertEqual(self.facts(status=403, actor=None, size=0, logged="empty"),
+                         {"identity": "anonymous", "access": "blocked"})
 
     def test_403_whose_body_was_not_seen_whole_stays_undecided(self):
         # #274 리뷰: 요약 필드가 비었다고 본문 미반환을 확정하지 않는다
         for kwargs in ({"logged": "skipped", "size": 128}, {"content": {"note": "PRIVATE-CONTENT"}},
-                       {"content": {"status": "error", "data": {"note": "PRIVATE-CONTENT"}}}, {"size": 71}):
+                       {"content": {"status": "error", "data": {"note": "PRIVATE-CONTENT"}}}, {"size": 71},
+                       {"content": ["PRIVATE-NOTE"]}):
             with self.subTest(**{k: str(v) for k, v in kwargs.items()}):
                 self.assertEqual(self.facts(status=403, actor=None, **kwargs), {"identity": "anonymous"})
 
