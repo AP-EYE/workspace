@@ -12,7 +12,8 @@ ownership.json          — 이 모델이 쓰는 소유권 추출 규칙(GET /ap
 raw/
   training_access.jsonl     — 학습용 게이트웨이 로그 (ap-eye.request-evidence/1, ES 적재 가능한 형식)
   calibration_access.jsonl  — threshold 보정용 로그 (공격+정상 섞임)
-  heldout_access.jsonl      — 독립 held-out 검증용 로그 (threshold 보정에 전혀 안 쓰임)
+  heldout_access.jsonl      — held-out 검증용 로그 (threshold 보정엔 안 씀. 단 calibration이랑 같은
+                              캠페인·같은 시간대·같은 계정이고 로그인 세션만 다름 — benchmark 문서 참고)
 labels/
   calibration_labels.jsonl  — calibration_access.jsonl의 ground truth(confirmed_bola/confirmed_self_read)
   heldout_labels.jsonl      — heldout_access.jsonl의 ground truth
@@ -33,7 +34,7 @@ python -m ap_eye.analyzers.ml_assets.vulnshop_request_bola_v1.train_default_bund
 ```
 
 `random_state=42`로 고정해뒀다. 실행하면 이 순서로 출력된다: 학습 projection 계산 → IsolationForest
-학습 → calibration 로그로 threshold 그리드 서치 → held-out 로그로 독립 검증 → 최종 번들 저장.
+학습 → calibration 로그로 threshold 그리드 서치 → held-out 로그로 검증 → 최종 번들 저장.
 
 ## 실제로 돌려서 나온 결과 (이 폴더 데이터 그대로, random_state=42)
 
@@ -42,8 +43,14 @@ python -m ap_eye.analyzers.ml_assets.vulnshop_request_bola_v1.train_default_bund
 | 학습 샘플 | 12,037건 (vulnshop 5개 합성 액터 자기조회 + 실제 인증 교차조회 30건 + 스모크 테스트 자기조회 일부) |
 | threshold | 0.031 |
 | threshold_source | `calibration-quantile/fp=0.0417/n=1320` |
-| 독립 held-out recall | **100%** (1,532건 공격 전부 탐지) |
-| 독립 held-out FPR | **3.33%** (1,320건 정상 중 44건 오탐) |
+| held-out recall | **100%** (1,532건 공격 전부 탐지) |
+| held-out FPR | **3.33%** (1,320건 정상 중 44건 오탐) |
+
+> ⚠️ 이 recall 100%는 모델이 특별히 잘해서가 아니다. held-out 라벨에서 `confirmed_bola`가
+> `owner_is_other`(응답 소유자≠요청자)랑 2,852건 전부 일치해서, **그 규칙 한 줄만으로도 같은 held-out에서
+> recall 100%·오탐 0건**이 나온다(이 모델은 거기에 오탐 44건이 더해진 셈). held-out도 calibration이랑 같은
+> 캠페인·시간대·계정(세션만 다름)이고 전부 200 응답이다. 자세한 비교표와 한계는
+> [`docs/214-request-ml-benchmark.md`](../../../../../docs/214-request-ml-benchmark.md) 참고.
 
 이 수치는 원래 실험(`random_state` 미고정, threshold=0.067, FPR 2.5%)과 똑같지는 않다 — 시드를
 고정하고, 학습 로그에 섞여 있던 스모크 테스트 자기조회까지 포함했기 때문이다. 방법론은 동일하고,
@@ -80,4 +87,8 @@ python -m ap_eye.analyzers.ml_assets.vulnshop_request_bola_v1.train_default_bund
 - vulnshop 데모 앱의 `GET /api/users/{id}` 단 하나의 API에서만 검증됨. 다른 앱/API에는 안 맞음
   (api_id가 안 맞으면 자동으로 `unavailable`이 돼서, 엉뚱한 API에 몰래 적용되는 일은 없음)
 - `owner_is_other` 피처가 소유권 규칙과 거의 동형이라, "독립적인 행동 이상탐지"로 과장하면 안 됨
+  (같은 held-out에서 `owner_is_other` 규칙 한 줄이 recall 100%·오탐 0건 → 이 모델은 거기에 오탐 44건이
+  더해진 것. 모델이 규칙보다 나은 구석은 "소유자 확인이 안 되는 요청"인데 이 held-out엔 그런 게 없음)
+- held-out이 calibration이랑 같은 캠페인·같은 시간대·같은 계정이고 로그인 세션만 다름. 전부 200 응답이라
+  403/404 섞인 경우는 평가 안 됨. 완전히 다른 제3자 트래픽에선 수치가 다를 수 있음
 - 공격 패턴(random_pair/burst/id_enumeration/spaced)은 전부 합성 트래픽, 실제 공격자 행동과 다를 수 있음

@@ -133,7 +133,7 @@ def main(dsn: str | None = None) -> Path:
     threshold_source = calibrated_threshold_source(round(best_fpr, 4), cal_n)
     print(f'   threshold={best_threshold}  calib FPR={best_fpr:.4f} (n={cal_n})')
 
-    print('4/4 독립 held-out 검증 중 (raw/heldout_access.jsonl)')
+    print('4/4 held-out 검증 중 (raw/heldout_access.jsonl)')
     with connect(dsn) as conn:
         held_by_rid = _projections_by_request_id(conn, ASSET_DIR / 'raw' / 'heldout_access.jsonl', ownership)
     held_labels = _read_jsonl(ASSET_DIR / 'labels' / 'heldout_labels.jsonl')
