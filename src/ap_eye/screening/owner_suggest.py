@@ -44,6 +44,19 @@ CONFIDENT = 0.8  # a lower first score is reported as "low_confidence"
 CLOSE = 0.05  # candidates this close in score are marked "close_to_next"
 MAX_DEPTH = 4  # nesting levels searched inside one object
 UUID = re.compile(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
+# A path segment normalize_path keeps but that holds a person's identifier (#292 review): an email, also
+# %40-encoded, or a phone-like run of digits. It becomes {id} so the API name never carries the value.
+PERSONAL_SEGMENT = re.compile(r"[^/]*(?:@|%40)[^/]*|\+?\d[\d.\-]{6,}\d")
+
+
+def _api_template(path: str, templates) -> str:
+    """The API path of a GET read: the spec template, else normalize_path with personal segments as {id}.
+
+    Without a spec template a username segment (/users/alice) cannot be told from a fixed one
+    (/users/me) and stays as it is; register the OpenAPI spec to group those.
+    """
+    template = normalize_path(path, templates, "GET")
+    return "/".join("{id}" if PERSONAL_SEGMENT.fullmatch(part) else part for part in template.split("/"))
 
 
 def _token(name: str) -> str:
@@ -137,7 +150,7 @@ def suggest(events: list[dict], *, ownership: Ownership | dict | None = None, te
         if (event["method"] != "GET" or not actor or not 200 <= event["status"] <= 299
                 or not isinstance(body, dict)):
             continue
-        template = normalize_path(event["path"], templates, "GET")
+        template = _api_template(event["path"], templates)
         api = apis.setdefault(f"GET {template}", _Api())
         actor = fingerprint(actor)
         api.reads[actor] = api.reads.get(actor, 0) + 1

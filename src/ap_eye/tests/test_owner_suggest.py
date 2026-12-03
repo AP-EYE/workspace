@@ -277,6 +277,19 @@ class TrafficAndInputTests(unittest.TestCase):
             self.assertNotIn(secret, text)
         self.assertNotIn("null", text)
 
+    def test_personal_path_segments_become_id_in_the_api_name(self):
+        """#292 review: without a spec template an e-mail in the path stayed in api_id (and in owners keys)."""
+        paths = {5: "/api/users/user5@x.test", 6: "/api/users/user6%40x.test", 7: "/api/phones/010-1234-5678"}
+        records = [line(t, "GET", paths[u], token=USERS[u], body=profile(u)) for t in range(4) for u in USERS]
+        result = suggest([to_event(r) for r in records], ownership=LOGINS)
+        self.assertEqual([api["api_id"] for api in result], ["GET /api/phones/{id}", "GET /api/users/{id}"])
+        text = json.dumps(result)
+        for raw in ("user5", "user6", "x.test", "1234"):
+            self.assertNotIn(raw, text)
+        # Fixed segments and spec templates are kept as they are.
+        fixed = [line(t, "GET", "/api/users/me", token=USERS[u], body=profile(u)) for t in range(4) for u in USERS]
+        self.assertIn("GET /api/users/me", run(fixed))
+
 
 class CliTests(unittest.TestCase):
     def test_cli_reads_a_gateway_log(self):

@@ -16,6 +16,7 @@ pointers, counts and scores, never values.
 """
 from __future__ import annotations
 
+import re
 import secrets
 from datetime import timezone
 
@@ -35,8 +36,42 @@ class OwnershipError(Exception):
         self.status, self.message = status, message
 
 
+POINTER = re.compile(r'(?:/(?:[^~/]|~[01])*)+')  # RFC 6901, not the whole document ("")
+COOKIE = re.compile(r"[!#$%&'*+\-.^_`|~0-9A-Za-z]+")  # RFC 6265 cookie-name token
+OWNER_KEYS = ('owner', 'items', 'visibility', 'public')
+LOGIN_KEYS = ('user', 'token', 'cookie')
+
+
+def _pointer(value) -> bool:
+    return isinstance(value, str) and POINTER.fullmatch(value) is not None
+
+
+def _rule_problem(section: str, rule: dict) -> str | None:
+    """Why a rule Ownership accepts would still fail or silently find nothing when applied (#292 review)."""
+    allowed = OWNER_KEYS if section == 'owners' else LOGIN_KEYS
+    unknown = sorted(set(rule) - set(allowed))
+    if unknown:
+        return f"모르는 항목 {', '.join(unknown)} (넣을 수 있는 것: {', '.join(allowed)})"
+    pointers = ('owner', 'items', 'visibility') if section == 'owners' else ('user', 'token')
+    for name in pointers:
+        if name in rule and not _pointer(rule[name]):
+            return f'{name}는 "/"로 시작하는 JSON Pointer 문자열이어야 합니다 (예: "/user/id")'
+    if section == 'owners':
+        public = rule.get('public')
+        if public is not None and (not isinstance(public, list)
+                                   or not all(isinstance(value, str) and value for value in public)):
+            return 'public은 공개 값 문자열의 목록이어야 합니다 (예: ["PUBLIC"])'
+        if bool(rule.get('visibility')) != bool(public):
+            return 'visibility와 public은 함께 넣어야 합니다'
+    elif 'cookie' in rule and not (isinstance(rule['cookie'], str) and COOKIE.fullmatch(rule['cookie'])):
+        return 'cookie는 세션 쿠키 이름이어야 합니다 (예: "memos_session")'
+    return None
+
+
 def validate_config(config) -> dict:
-    """The ownership configuration as saved: only `owners` and `logins`, each readable by Ownership."""
+    """The ownership configuration as saved or downloaded: only `owners` and `logins`, each readable by
+    Ownership, with pointers and value types the first stage can apply (#292 review: a numeric `items`
+    raised AttributeError on the first response, a pointer without "/" never found the owner)."""
     if not isinstance(config, dict) or set(config) - set(SECTIONS):
         raise OwnershipError(400, '소유자 설정에는 owners와 logins만 넣을 수 있습니다')
     normalized = {name: {} if config.get(name) is None else config[name] for name in SECTIONS}
@@ -46,6 +81,11 @@ def validate_config(config) -> dict:
         Ownership(normalized)
     except (ValueError, TypeError, KeyError) as problem:
         raise OwnershipError(400, f'소유자 설정을 확인해야 합니다: {problem}') from None
+    for section in SECTIONS:
+        for key, rule in normalized[section].items():
+            problem = _rule_problem(section, rule)
+            if problem:
+                raise OwnershipError(400, f'{section}의 {key}: {problem}')
     return normalized
 
 

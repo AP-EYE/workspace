@@ -135,6 +135,16 @@ def main():
                 page.locator('#owner-config').fill('{"owners": ')
                 page.locator('#owner-save').click()
                 expect(page.locator('#owner-config-error')).to_contain_text('설정 JSON을 읽을 수 없어요')
+
+                # A rule the first stage cannot apply is refused by download and save (#292 review).
+                page.locator('#owner-config').fill(json.dumps({'owners': {'GET /api/memo': {'owner': 'creatorId'}}}))
+                page.locator('#owner-download').click()
+                expect(page.locator('#owner-status')).to_contain_text('JSON Pointer')
+                page.locator('#owner-status').evaluate('node => { node.textContent = ""; }')
+                page.locator('#owner-save').click()
+                expect(page.locator('#owner-status')).to_contain_text('JSON Pointer')
+                page.reload()  # the saved version is still the one before
+                expect(page.locator('#owner-state')).to_contain_text('owners 2개')
                 context.close()
 
                 # Mobile width: no sideways page scroll, table scrolls inside its wrapper.

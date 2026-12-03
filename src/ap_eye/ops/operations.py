@@ -95,6 +95,10 @@ class OwnershipSave(Body):
     revision: str | None  # the saved version the person started from (None: nothing saved yet)
 
 
+class OwnershipCheck(Body):
+    config: dict
+
+
 class RuleBackupRequest(Body):
     rules_revision: str | None
 
@@ -864,7 +868,8 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
         return {'deleted': key}
 
     # #286: owner field suggestions and the saved ownership configuration. Saving does not apply it (#288).
-    suggest_log = Path(configured_path).resolve() if configured_path else None
+    # Same log as the traffic import: the built-in test-api log (demo_path) is not this server's traffic (#292 review).
+    suggest_log = gateway_path
 
     def ownership_call(action):
         try:
@@ -909,6 +914,11 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
             conn, context, user['username'], body.config, body.revision,
             lambda action, target: auth.audit(conn, user['username'], action, 'ok', target)))
         return {'saved': saved, 'applied': False}
+
+    @app.post('/api/analyzers/ownership/check')
+    def ownership_check(body: OwnershipCheck, _user=Depends(require('admin'))):
+        """The configuration as a download would write it, after the same checks as a save (#292 review)."""
+        return {'config': ownership_call(lambda: ownership_settings.validate_config(body.config))}
 
     @app.post("/api/scans/preview")
     def preview_scan(body: ScanPlan, user=Depends(require("admin")), conn=Depends(db)):

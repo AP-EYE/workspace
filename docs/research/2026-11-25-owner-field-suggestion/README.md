@@ -137,7 +137,7 @@ VulnShop(`sr33jih/vulnshop`, API를 127.0.0.1에만 연 로컬 compose)을 `log.
 | 추천 받기 | "서버 로그로 추천" 또는 "로그 파일 올려 추천" | `POST /api/analyzers/ownership/suggest` |
 | 고르기 | API마다 "넣지 않음"과 후보 최대 3개(점수·표시). "확신 있는 후보 모두 고르기"는 `--draft`와 같은 기준으로 고른다 | 없음(브라우저) |
 | 서버에 저장 | 설정 JSON(owners·logins)을 버전으로 저장 | `POST /api/analyzers/ownership` |
-| 내려받기 | 지금 화면의 설정을 `ownership.json`으로 받는다 | 없음(브라우저) |
+| 내려받기 | 지금 화면의 설정을 저장과 같은 검사를 거쳐 `ownership.json`으로 받는다 | `POST /api/analyzers/ownership/check` |
 
 **정한 것 (#286 정할 것 1~3)**
 
@@ -152,7 +152,16 @@ VulnShop(`sr33jih/vulnshop`, API를 127.0.0.1에만 연 로컬 compose)을 `log.
 - 로그인 근거(S3)는 화면의 설정 JSON `logins`를 쓴다. 비어 있으면 저장된 설정, 그것도 없으면 `AP_EYE_OWNERSHIP`의 `logins`를 쓴다. `logins`가 없으면 모든 API가 `no_login_link`로 검토 목록에 간다(5절).
 - 설정 JSON에는 `owners`와 `logins`만 넣을 수 있다. PR #282의 `selves` 규칙은 #288에서 맞춘다.
 
+**PR #292 리뷰 반영 (2026-12-04)**
+
+- **설정 검사:** `Ownership`이 읽기만 하면 통과하던 것을, 1차 선별기에 적용할 수 있는 설정인지까지 본다. 저장, 내려받기, 추천에 넘기는 설정 모두 같은 검사(`ownership_settings.validate_config`)를 거친다.
+  - `owner`·`items`·`visibility`·`user`·`token`은 `/`로 시작하는 JSON Pointer 문자열이어야 한다. 숫자 `items`는 적용하면 첫 응답에서 `AttributeError`가 났고, `/` 없는 `owner`(`user/id`)는 소유자를 찾지 못했다.
+  - `public`은 문자열 목록이고 `visibility`와 함께 넣는다. `cookie`는 쿠키 이름 형식이다.
+  - 규칙에 모르는 항목(예: `items` 대신 `item`)이 있으면 거부한다. 오타가 조용히 무시되면 잘못된 위치로 판정한다. #282의 `query`·`owner_only`는 #288에서 허용 목록에 넣는다.
+- **경로의 식별자:** 명세 템플릿이 없는 경로에서는 이메일(`@`, `%40`)과 전화번호 모양(숫자와 `-`·`.` 8자 이상)의 경로 조각을 `{id}`로 묶는다. 전에는 `GET /api/users/user5@x.test`처럼 원문이 API 이름과 `owners` 키에 남았다. 사용자 이름(`/users/alice`)은 고정 경로(`/users/me`)와 구별할 수 없어 그대로 남는다. 이런 앱은 OpenAPI 명세를 등록해 템플릿으로 묶는다.
+- **내장 시험 로그:** `AP_EYE_GATEWAY_LOG`가 compose 내장 test-api 로그(`src/.runtime/gateway/access.log`)를 가리키면 트래픽 가져오기처럼 추천에서도 서버 로그로 쓰지 않는다.
+
 **확인**
 
-- `src/ap_eye/tests/test_ops_ownership_settings.py` 12개: 설정 검사, `log.js` 로그 순위와 값 미포함, 로그인 없으면 확신 없음, `evidence.js` 로그는 `no_body`, 관리자 전용, 올린 로그 미저장, 서버 로그 사용, 버전 저장·동시 저장 거부·감사 기록·적용 안 됨, 저장한 `logins`로 다음 추천.
+- `src/ap_eye/tests/test_ops_ownership_settings.py` 16개: 설정 검사(적용할 수 없는 규칙 9가지, 예시 설정 통과), 내려받기 검사, 내장 시험 로그 제외, `log.js` 로그 순위와 값 미포함, 로그인 없으면 확신 없음, `evidence.js` 로그는 `no_body`, 관리자 전용, 올린 로그 미저장, 서버 로그 사용, 버전 저장·동시 저장 거부·감사 기록·적용 안 됨, 저장한 `logins`로 다음 추천.
 - `src/ap_eye/tests/run_ownership_browser.py`(Chrome, `_test` DB, 합성 VulnShop·Memos 로그): 분석가 접근 거부, 링크 이동, 본문 없는 로그 안내, 로그인 없을 때 검토 표시, `logins`를 넣고 다시 추천하면 확신 2개, 고르기·되돌리기, 저장, 내려받기, 다시 열면 저장본, 깨진 JSON 안내, 모바일 너비(390px)에서 가로 스크롤 없음. 화면에 토큰·이메일 원문 없음.

@@ -2138,14 +2138,20 @@ async function renderOwnership(user) {
       say('저장했어요. 1차 선별기에는 아직 적용되지 않았어요(#288).');
     } catch (error) { say(error.message); } finally { busy = false; }
   });
-  $('#owner-download').addEventListener('click', () => {
+  // The file goes to AP_EYE_OWNERSHIP until #288, so it passes the same server checks as a save first.
+  $('#owner-download').addEventListener('click', async () => {
     const current = readConfig();
-    if (!current) return;
-    const link = document.createElement('a');
-    link.href = URL.createObjectURL(new Blob([JSON.stringify(current, null, 2) + '\n'], {type: 'application/json'}));
-    link.download = 'ownership.json';
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    if (!current || busy) return;
+    busy = true;
+    try {
+      const checked = await opsPost(`${OPS_OWNERSHIP}/check`, {config: current});
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(new Blob([JSON.stringify(checked.config, null, 2) + '\n'], {type: 'application/json'}));
+      link.download = 'ownership.json';
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+      say('설정 파일을 내려받았어요.');
+    } catch (error) { say(error.message); } finally { busy = false; }
   });
   showConfig();
   showState();

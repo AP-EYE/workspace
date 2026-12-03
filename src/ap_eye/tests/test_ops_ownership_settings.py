@@ -45,6 +45,32 @@ class ConfigTests(unittest.TestCase):
                 ownership_settings.validate_config(config)
             self.assertEqual(caught.exception.status, 400)
 
+    def test_rules_the_first_stage_cannot_apply_are_rejected(self):
+        """#292 review: these passed Ownership() but failed (AttributeError) or found nothing when applied."""
+        broken = {
+            'numeric items': {'owners': {'GET /a': {'owner': '/id', 'items': 3}}},
+            'owner without slash': {'owners': {'GET /a': {'owner': 'user/id'}}},
+            'empty owner': {'owners': {'GET /a': {'owner': ''}}},
+            'public as text': {'owners': {'GET /a': {'owner': '/id', 'visibility': '/v', 'public': 'PUBLIC'}}},
+            'visibility alone': {'owners': {'GET /a': {'owner': '/id', 'visibility': '/v'}}},
+            'misspelled key': {'owners': {'GET /a': {'owner': '/id', 'item': '/data'}}},
+            'token without slash': {'logins': {'POST /login': {'token': 'token', 'user': '/id'}}},
+            'user without slash': {'logins': {'POST /login': {'token': '/token', 'user': 'id'}}},
+            'cookie with =': {'logins': {'POST /login': {'cookie': 'a=b', 'user': '/id'}}},
+        }
+        for name, config in broken.items():
+            with self.assertRaises(ownership_settings.OwnershipError, msg=name) as caught:
+                ownership_settings.validate_config(config)
+            self.assertEqual(caught.exception.status, 400)
+            self.assertIn('GET /a' if 'owners' in config else 'POST /login', caught.exception.message)
+
+    def test_shipped_examples_pass(self):
+        folder = os.path.join(os.path.dirname(__file__), '..', '..', 'examples')
+        for name in ('ownership-vulnshop.json', 'ownership-memos.json'):
+            with open(os.path.join(folder, name), encoding='utf-8') as handle:
+                config = json.load(handle)
+            self.assertEqual(ownership_settings.validate_config(config), config)
+
 
 class SuggestionTests(unittest.TestCase):
     def test_log_js_log_ranks_the_owner_field_and_keeps_no_values(self):
@@ -152,6 +178,28 @@ class OwnershipApiTests(unittest.TestCase):
         response = self.admin.post(BASE, json={'config': {'owners': {'GET /a': {'items': '/x'}}}, 'revision': None})
         self.assertEqual(response.status_code, 400)
         self.assertEqual(self.admin.post(f'{BASE}/suggest', json={'text': 'x', 'config': {'bad': {}}}).status_code, 400)
+
+    def test_download_check_uses_the_save_rules(self):
+        """#292 review: the downloaded file goes to AP_EYE_OWNERSHIP, so it is checked like a save."""
+        config = {'owners': {'GET /api/users/{id}': {'owner': '/user/id'}}, **LOGINS}
+        checked = self.admin.post(f'{BASE}/check', json={'config': config})
+        self.assertEqual((checked.status_code, checked.json()['config']), (200, config))
+        broken = self.admin.post(f'{BASE}/check', json={'config': {'owners': {'GET /a': {'owner': '/id', 'items': 3}}}})
+        self.assertEqual(broken.status_code, 400)
+        self.assertIn('items', broken.json()['error'])
+        self.assertEqual(self.login('ana').post(f'{BASE}/check', json={'config': config}).status_code, 403)
+        with connect(DSN) as conn:  # checking stores nothing
+            self.assertEqual(conn.execute("SELECT count(*) AS n FROM ops_records").fetchone()['n'], 0)
+
+    def test_built_in_test_api_log_is_not_a_server_log(self):
+        """#292 review: the traffic import skips compose's built-in test-api log; suggestions did not."""
+        from ap_eye.ops import operations
+        demo = os.path.join(os.path.dirname(operations.__file__), '..', '..', '.runtime', 'gateway', 'access.log')
+        with patch.dict(os.environ, {'AP_EYE_GATEWAY_LOG': demo}):
+            self.app = create_app(DSN)
+            admin = self.login('root')
+            self.assertFalse(admin.get(BASE).json()['server_log'])
+            self.assertEqual(admin.post(f'{BASE}/suggest', json={}).status_code, 409)
 
 
 if __name__ == '__main__':
