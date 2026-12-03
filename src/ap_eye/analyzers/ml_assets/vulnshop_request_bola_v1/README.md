@@ -50,6 +50,25 @@ python -m ap_eye.analyzers.ml_assets.vulnshop_request_bola_v1.train_default_bund
 **이 리포지토리의 데이터+코드로 실제로 재현해서 나온 숫자**라는 게 핵심이다. 더 자세한 배경(피처
 정의, 왜 윈도우 방식을 버렸는지, 한계)은 [`docs/214-request-ml-benchmark.md`](../../../../../docs/214-request-ml-benchmark.md) 참고.
 
+## 다른 사람이 자기 모델을 학습시켜서 올리려면 (업로드 포맷)
+
+이 폴더의 모델이든 직접 학습시킨 모델이든, 관리자 업로드 API(`.skops` 파일 업로드 → 활성화)는
+`ml_bundle.py::load_bundle()`에서 아래 조건을 전부 검사한다. 하나라도 안 맞으면 `BundleError`로
+업로드 자체가 거부된다 — 포맷 안 맞는 모델이 몰래 올라가는 경우는 없다.
+
+| 항목 | 요구사항 |
+|---|---|
+| `schema_version` | 현재 지원 버전과 일치해야 함 |
+| `unit` | request 모드로 쓰려면 정확히 `"request"` |
+| `feature_schema` | request 모드면 정확히 `"ap-eye.ml-request-features/2"` |
+| `features` | 선언한 feature_schema의 컬럼을 **정확한 순서**로(`ml_request_adapter.ESTIMATOR_FEATURES`, 16개 — 8개 수치 피처 + 8개 결측 플래그). 순서가 다르면 거부됨 |
+| `detector_name` | 지원 알고리즘 목록(`TRUSTED_TYPES_BY_DETECTOR`, 예: `iforest`/`cblof` 등)에 있어야 함. 임의 pickle 아무거나 업로드 불가 |
+| `api_id` | 비어있지 않은 문자열(이 모델이 어떤 API용인지) |
+
+즉 이 폴더의 `train_default_bundle.py`가 쓰는 `save_bundle()` 호출 패턴(위 6개 조건을 만족하게
+번들을 저장하는 것)을 그대로 따라가면, 코드를 전혀 안 고치고도 기존 업로드 API로 자기 모델을 바로
+올려서 활성화할 수 있다. `api_id`가 다르면 당연히 그 API 트래픽에만 적용되고 다른 API에는 안 쓰인다.
+
 ## 왜 자동 폴백이 없나
 
 `live_analysis.py`의 `build_request_ml_result()`는 "활성 모델이 없으면 request-level ML은
