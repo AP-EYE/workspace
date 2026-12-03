@@ -66,6 +66,27 @@ class Stage2FactTests(unittest.TestCase):
         self.assertEqual(generation_schema(catalog(prepared), input_facts(prepared))["properties"]["decision"]["enum"],
                          ["보류", "BOLA"])
 
+    def test_foreign_query_with_error_or_empty_body_is_not_returned(self):
+        # #282 review: an error envelope or empty list at 2xx is not evidence that bob's object came back
+        for content in ({"status": "error", "message": "No such note"}, []):
+            with self.subTest(content=str(content)):
+                events = [event("/api/profile", content={"user": {"id": 7, "username": "alice"}}),
+                          event("/api/getNote", query="username=bob", anchor=True, t="2026-11-25T21:13:49Z")]
+                events[1]["response"]["content"] = content
+                found = facts(summarize_session(events, ownership=Ownership(CONFIG)))
+                self.assertNotIn("access", found)
+
+    def test_query_owner_rule_still_honours_reviewed_public_exception(self):
+        # #282 review: the query branch returned owner_status=ok before checking visibility/public
+        config = {**CONFIG, "owners": {"GET /api/getNote": {"query": "username", "owner_only": True,
+                                                             "visibility": "/visibility", "public": ["PUBLIC"]}}}
+        events = [event("/api/profile", content={"user": {"id": 7, "username": "alice"}}),
+                  event("/api/getNote", query="username=bob", anchor=True, t="2026-11-25T21:13:49Z",
+                        content={"owner": "bob", "visibility": "PUBLIC", "note": "Public note"})]
+        self.assertNotIn("authorization", facts(summarize_session(events, ownership=Ownership(config))))
+        events[1]["response"]["content"] = {"owner": "bob", "visibility": "PRIVATE", "note": "Private note"}
+        self.assertEqual(facts(summarize_session(events, ownership=Ownership(config)))["authorization"], "denied")
+
     def test_own_note_is_allowed_and_never_offers_bola(self):
         summary = session("alice")
         self.assertEqual(facts(summary)["authorization"], "allowed")

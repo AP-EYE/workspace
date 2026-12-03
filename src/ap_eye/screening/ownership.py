@@ -196,7 +196,20 @@ def response_owners(event: dict, rule: OwnerRule | None) -> tuple[list[str], str
         query = event.get("query")
         values = [value for key, value in parse_qsl(query.lstrip("?")) if key == rule.query] if isinstance(query, str) else []
         owner = _scalar(values[0]) if len(values) == 1 and not values[0].startswith("hmac:") else None
-        return ([owner], "ok") if owner is not None else ([], "no_owner")
+        if owner is None:
+            return [], "no_owner"
+        if rule.visibility and rule.public:
+            # The reviewed public exception still applies when the owner comes from the query (#282 review).
+            # Without a readable body it cannot be ruled out, so the owner is not claimed.
+            body = _body(event)
+            if not isinstance(body, dict):
+                return [], "no_body"
+            try:
+                if _scalar(pointer_value(body, rule.visibility)) in rule.public:
+                    return [], "public"
+            except LookupError:
+                pass
+        return [owner], "ok"
     evidence = _evidence(event)
     if evidence is not None:
         owners = evidence["owners"]

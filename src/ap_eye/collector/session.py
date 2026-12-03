@@ -216,6 +216,15 @@ def group_session(search: Search, request_id: str, limit: int = LIMIT, *, throug
     # ponytail: agent.id는 Filebeat 데이터 볼륨을 지우면 바뀐다. 그 전후 로그는 이어지지 않는다
     agent = _get(anchor["_source"], "agent.id")
     source = [{"term": {"agent.id": agent}}] if agent else []
+    end = at + LOOKBACK
+    if through_anchor:
+        # 분석 시점까지만 본다. 검색 범위와 limit 예산을 기준 요청에서 먼저 자른다.
+        # 뒤 로그가 limit을 채워 앞선 자기 조회·로그인을 밀어내면 안 된다 (#282 리뷰)
+        end = at
+        offset = _get(anchor["_source"], "log.offset")
+        if offset is not None:
+            source.append({"bool": {"must_not": [{"bool": {"filter": [
+                _range(at, at), {"range": {"log.offset": {"gt": offset}}}]}}]}})
     found: dict[str, tuple[dict, str]] = {}  # _id -> (hit, basis). 먼저 정한 근거가 이긴다
 
     def add(hits: list, basis) -> None:
@@ -226,7 +235,7 @@ def group_session(search: Search, request_id: str, limit: int = LIMIT, *, throug
         keys = (([{"term": {"ap_eye.request.headers.authorization": token}}] if token else [])
                 + [{"term": {f"ap_eye.request.headers.cookie.{name}": value}} for name, value in cookies.items()])
         # 토큰이 서로 다르면 쿠키가 같아도 다른 사람이다 (#225 리뷰)
-        near = [hit for hit in _around(search, source, at, at + LOOKBACK, limit, should=keys)
+        near = [hit for hit in _around(search, source, at, end, limit, should=keys)
                 if not (token and _get(hit["_source"], "ap_eye.request.headers.authorization") not in (None, token))]
         session = _chain(near, anchor, IDLE)
 
@@ -251,7 +260,7 @@ def group_session(search: Search, request_id: str, limit: int = LIMIT, *, throug
             add(_anonymous(search, source, _get(login[0]["_source"], "ap_eye.client.ip"), login[0], None, limit), "ip")
     elif ip:
         add(_same_connection(search, source, [anchor], at - LOOKBACK, limit), "connection")
-        add(_anonymous(search, source, ip, anchor, at + LOOKBACK, limit), "ip")
+        add(_anonymous(search, source, ip, anchor, end, limit), "ip")
     else:
         add([anchor], "ip")  # 지문 키가 없던 로그. 기준 요청만 넘긴다
 

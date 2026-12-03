@@ -162,4 +162,16 @@ class RelationAndConfigTests(unittest.TestCase):
         self.assertNotIn('PRIVATE-',json.dumps(summary))
 
 
+
+class ThroughAnchorBudgetTests(unittest.TestCase):
+    def test_later_logs_do_not_push_out_earlier_self_lookup(self):
+        # #282 review: requests after the anchor filled the reverse search budget, then the final cut left the anchor alone
+        docs=[doc(1,'/api/profile','self',auth=JOHN,body={'user':'me'}),doc(2,'/api/getNote','anchor',auth=JOHN)]
+        docs+=[doc(2,'/api/later','later-%d'%n,auth=JOHN) for n in range(6)]+[doc(3,'/api/later','next',auth=JOHN)]
+        for n,item in enumerate(docs):
+            item['log']={'offset':n}
+        events=group_session(FakeES(docs),'anchor',limit=3,through_anchor=True)
+        self.assertEqual([e['request_id'] for e in events],['self','anchor'])
+
+
 if __name__=='__main__':unittest.main()
