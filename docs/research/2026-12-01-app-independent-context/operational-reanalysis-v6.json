@@ -1,0 +1,284 @@
+{
+  "model": "qwen3.5:4b",
+  "cases": [
+    {
+      "case": "issue214-eval-1",
+      "job_id": "stage2:3fc2b8bc29ab78ccef05b6bd8b3e6bf8ad8c4e9a5255686884a4e9fa61e2e95a",
+      "attempt": 5,
+      "saved_at": "2026-11-30T17:49:19.613799+00:00",
+      "before_decision": "보류",
+      "state": "completed",
+      "decision": "보류",
+      "reason": "제공된 근거만으로 정상 또는 BOLA를 확정할 수 없어 보류한다.",
+      "job_reason": null,
+      "basis": {
+        "access": "returned",
+        "object": "confirmed",
+        "identity": "unknown",
+        "authorization": "unknown"
+      },
+      "limitations": [
+        "인증 정보(세션 토큰 등)가 존재하지만 소유자나 권한 정책이 명시되지 않아 접근 허용 여부를 판단할 근거가 부족함",
+        "타인 소유의 객체가 반환되었더라도 공개 또는 공유 여부 관련 독립적인 정책 근거가 없음",
+        "로그 기록만으로는 요청 주체의 신원과 객체 소유자의 관계를 확증할 수 없음"
+      ],
+      "error_code": null,
+      "validation_error": null,
+      "analyzer_version": "ap-eye.stage2-analyzer/6",
+      "model": "qwen3.5:4b",
+      "model_calls": 1,
+      "context_model_calls": 1,
+      "mcp": {
+        "tool": "read_session",
+        "events": 8,
+        "limits": {
+          "index": "filebeat-*",
+          "lookback_hours": 6,
+          "hits_per_search": 500
+        },
+        "status": "ok",
+        "protocol": "2025-11-25",
+        "transport": "stdio",
+        "search_calls": 4,
+        "result_sha256": "dd6ec23e63afbab03521d488204eb414d71b309c043a24b1b3771d35633ad6e0",
+        "elapsed_seconds": 140.946,
+        "context_model_calls": 1
+      },
+      "session_events": 8,
+      "elapsed_seconds": 10.25588780399994
+    },
+    {
+      "case": "issue214-eval-2",
+      "job_id": "stage2:2113d5644b37e129aea235b747da39dc00c20c5c0d71f1d00411e702ae3d0181",
+      "attempt": 5,
+      "saved_at": "2026-11-30T17:49:35.354263+00:00",
+      "before_decision": "보류",
+      "state": "completed",
+      "decision": "보류",
+      "reason": "제공된 근거만으로 정상 또는 BOLA를 확정할 수 없어 보류한다.",
+      "job_reason": null,
+      "basis": {
+        "access": "returned",
+        "object": "confirmed",
+        "identity": "unknown",
+        "authorization": "unknown"
+      },
+      "limitations": [
+        "타인 소유 객체가 반환되었으나 공개·공유 여부를 알려주는 독립적인 정책 근거가 부족함",
+        "로그 기록 없이 actor 별칭만 있는 경우 identity 가 unknown 로 둔 점",
+        "응답 본문이 수집되지 않은 HTTP 200 만 있으면 access 가 unknown 로 둔 점",
+        "세션 흐름만으로 authorization 을 추정하지 못함"
+      ],
+      "error_code": null,
+      "validation_error": null,
+      "analyzer_version": "ap-eye.stage2-analyzer/6",
+      "model": "qwen3.5:4b",
+      "model_calls": 1,
+      "context_model_calls": 1,
+      "mcp": {
+        "tool": "read_session",
+        "events": 25,
+        "limits": {
+          "index": "filebeat-*",
+          "lookback_hours": 6,
+          "hits_per_search": 500
+        },
+        "status": "ok",
+        "protocol": "2025-11-25",
+        "transport": "stdio",
+        "search_calls": 4,
+        "result_sha256": "72cffe3b66364760f4ac48d5f44c4731c4f5f603ded59f5c73110d0af0877f05",
+        "elapsed_seconds": 1.952,
+        "context_model_calls": 1
+      },
+      "session_events": 25,
+      "elapsed_seconds": 10.766801395000584
+    },
+    {
+      "case": "issue214-eval-3",
+      "job_id": "stage2:076815d234ea74a191f14148c300b7d179c75c015d467c61f5572c067df94b1b",
+      "attempt": 3,
+      "saved_at": "2026-11-30T17:49:51.482863+00:00",
+      "before_decision": "보류",
+      "state": "completed",
+      "decision": "보류",
+      "reason": "제공된 근거만으로 정상 또는 BOLA를 확정할 수 없어 보류한다.",
+      "job_reason": null,
+      "basis": {
+        "access": "returned",
+        "object": "confirmed",
+        "identity": "unknown",
+        "authorization": "unknown"
+      },
+      "limitations": [
+        "인증 정보 없음(anonymous)인 경우와 인증 정보 있음(authenticated)인 경우를 구분할 수 없음. 로그인 시도 후 성공 여부가 명확하지 않음.",
+        "확인된 객체(V4)의 소유자 및 접근 권한 정책이 불명확함. 타인이 소유한 공개 데이터일지, 비소유자의 읽기 금지 대상일지 판단 불가.",
+        "세션 내 가명 값(V3, V4) 재사용 패턴만으로는 접근 허용 여부를 확정할 수 없음."
+      ],
+      "error_code": null,
+      "validation_error": null,
+      "analyzer_version": "ap-eye.stage2-analyzer/6",
+      "model": "qwen3.5:4b",
+      "model_calls": 1,
+      "context_model_calls": 1,
+      "mcp": {
+        "tool": "read_session",
+        "events": 8,
+        "limits": {
+          "index": "filebeat-*",
+          "lookback_hours": 6,
+          "hits_per_search": 500
+        },
+        "status": "ok",
+        "protocol": "2025-11-25",
+        "transport": "stdio",
+        "search_calls": 4,
+        "result_sha256": "a1ad5ba09dc6568270c254f81361fcfe508de7e5eb38569fec9a855f9066eb9f",
+        "elapsed_seconds": 1.828,
+        "context_model_calls": 1
+      },
+      "session_events": 8,
+      "elapsed_seconds": 11.032241351000266
+    },
+    {
+      "case": "issue214-eval-4",
+      "job_id": "stage2:559212c2e9b9215ca41e69457c84d67bc29e218283a10d65fb49ad396b8edc82",
+      "attempt": 3,
+      "saved_at": "2026-11-30T17:50:06.397174+00:00",
+      "before_decision": "보류",
+      "state": "completed",
+      "decision": "보류",
+      "reason": "제공된 근거만으로 정상 또는 BOLA를 확정할 수 없어 보류한다.",
+      "job_reason": null,
+      "basis": {
+        "access": "returned",
+        "object": "confirmed",
+        "identity": "unknown",
+        "authorization": "unknown"
+      },
+      "limitations": [
+        "객체 소유자 및 접근 정책 (authorization) 에 대한 독립적 근거가 부족하여 접근 허용 여부를 판단할 수 없음",
+        "로그인 기록은 있으나 요청자의 신원 확인 (identity) 을 위한 추가 검증이 필요함",
+        "HTTP 200 응답과 값 반환만으로는 BOLA 를 확정할 수 없으며, 소유자 권한 정보가 누락됨"
+      ],
+      "error_code": null,
+      "validation_error": null,
+      "analyzer_version": "ap-eye.stage2-analyzer/6",
+      "model": "qwen3.5:4b",
+      "model_calls": 1,
+      "context_model_calls": 1,
+      "mcp": {
+        "tool": "read_session",
+        "events": 9,
+        "limits": {
+          "index": "filebeat-*",
+          "lookback_hours": 6,
+          "hits_per_search": 500
+        },
+        "status": "ok",
+        "protocol": "2025-11-25",
+        "transport": "stdio",
+        "search_calls": 4,
+        "result_sha256": "3fa9bab4e08f5528de36b7e60b65f8dd14d85315b7cbceffdde15d05ddaaa99f",
+        "elapsed_seconds": 1.866,
+        "context_model_calls": 1
+      },
+      "session_events": 9,
+      "elapsed_seconds": 11.032714990999011
+    },
+    {
+      "case": "issue214-eval-5",
+      "job_id": "stage2:1b0ce5b4073ba9b83e7dee22044553efd6d8bce9929340decc88a6663a049ae4",
+      "attempt": 3,
+      "saved_at": "2026-11-30T17:50:21.280729+00:00",
+      "before_decision": "보류",
+      "state": "completed",
+      "decision": "보류",
+      "reason": "제공된 근거만으로 정상 또는 BOLA를 확정할 수 없어 보류한다.",
+      "job_reason": null,
+      "basis": {
+        "access": "returned",
+        "object": "confirmed",
+        "identity": "unknown",
+        "authorization": "unknown"
+      },
+      "limitations": [
+        "인증 정보 없음 시 anonymous 로 판정할 수 없으며, 로그인 기록이 없어 identity 가 확인되지 않음",
+        "타인 소유 객체(V4)에 대한 접근 권한 정책(allowed/denied) 근거가 부족함",
+        "세션 흐름만으로 authorization 을 추정하지 못함"
+      ],
+      "error_code": null,
+      "validation_error": null,
+      "analyzer_version": "ap-eye.stage2-analyzer/6",
+      "model": "qwen3.5:4b",
+      "model_calls": 1,
+      "context_model_calls": 1,
+      "mcp": {
+        "tool": "read_session",
+        "events": 4,
+        "limits": {
+          "index": "filebeat-*",
+          "lookback_hours": 6,
+          "hits_per_search": 500
+        },
+        "status": "ok",
+        "protocol": "2025-11-25",
+        "transport": "stdio",
+        "search_calls": 4,
+        "result_sha256": "94fecec146d76e97102622d17db87de6a5b1805081d66118fa80cfea87019790",
+        "elapsed_seconds": 2.055,
+        "context_model_calls": 1
+      },
+      "session_events": 4,
+      "elapsed_seconds": 9.58643415000006
+    },
+    {
+      "case": "issue214-eval-6",
+      "job_id": "stage2:27d9463998de170dce09f1a51540a7dc9cd9db0396085adb2151ef391a26ea87",
+      "attempt": 8,
+      "saved_at": "2026-11-30T17:50:34.833784+00:00",
+      "before_decision": "정상",
+      "state": "completed",
+      "decision": "정상",
+      "reason": "인증 정보 없는 요청이 실제로 차단되어 내용이 반환되지 않았으므로 정상이다.",
+      "job_reason": null,
+      "basis": {
+        "access": "blocked",
+        "object": "unknown",
+        "identity": "anonymous",
+        "authorization": "unknown"
+      },
+      "limitations": [
+        "로그인 기록 없이 actor 별칭만 존재하므로 요청 주체 확인이 불충분하다.",
+        "HTTP 401 상태 코드가 인증 거부인지 다른 오류인지 명확하지 않아 접근 차단 근거가 부족하다.",
+        "세션 흐름은 정찰 단계만 포함되며 인증·객체 조회·응답 연결 관계가 드러나지 않는다.",
+        "anchor 응답이 객체 조회와 직접적으로 연결되지 않았고 소유자 정보 없음."
+      ],
+      "error_code": null,
+      "validation_error": null,
+      "analyzer_version": "ap-eye.stage2-analyzer/6",
+      "model": "qwen3.5:4b",
+      "model_calls": 1,
+      "context_model_calls": 1,
+      "mcp": {
+        "tool": "read_session",
+        "events": 3,
+        "limits": {
+          "index": "filebeat-*",
+          "lookback_hours": 6,
+          "hits_per_search": 500
+        },
+        "status": "ok",
+        "protocol": "2025-11-25",
+        "transport": "stdio",
+        "search_calls": 3,
+        "result_sha256": "4901a7871c1f4c5676423db0912edcfa928eae3b000fec86e2984e2b71aa02e6",
+        "elapsed_seconds": 1.721,
+        "context_model_calls": 1
+      },
+      "session_events": 3,
+      "elapsed_seconds": 9.819582496000294
+    }
+  ],
+  "old_attempts_preserved": true
+}

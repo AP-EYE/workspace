@@ -1,0 +1,92 @@
+{
+  "analyzer_version": "ap-eye.stage2-analyzer/6",
+  "cases": [
+    {
+      "case": "issue214-eval-1",
+      "events": 8,
+      "retained": 8,
+      "relations": 1,
+      "relation_kind": "observation",
+      "authorization_refs": 0,
+      "log_facts": {
+        "access": "returned"
+      },
+      "bytes": 3066,
+      "summary_sha256": "cf3abe879e11c60dab02830f9555a2d8a94fc9284ca840b5f53ec94b2fb2a515"
+    },
+    {
+      "case": "issue214-eval-2",
+      "events": 25,
+      "retained": 25,
+      "relations": 8,
+      "relation_kind": "observation",
+      "authorization_refs": 0,
+      "log_facts": {
+        "access": "returned"
+      },
+      "bytes": 7843,
+      "summary_sha256": "916d5496bc5d6fe29e47f972de3a73d1bb58beed247d66032f1b851288877735"
+    },
+    {
+      "case": "issue214-eval-3",
+      "events": 8,
+      "retained": 8,
+      "relations": 2,
+      "relation_kind": "observation",
+      "authorization_refs": 0,
+      "log_facts": {
+        "access": "returned"
+      },
+      "bytes": 3005,
+      "summary_sha256": "71244db65b7573a7284b7d6fb46397006f59d0c2eea57cd1cd332a763519c9f5"
+    },
+    {
+      "case": "issue214-eval-4",
+      "events": 9,
+      "retained": 9,
+      "relations": 3,
+      "relation_kind": "observation",
+      "authorization_refs": 0,
+      "log_facts": {
+        "access": "returned"
+      },
+      "bytes": 3355,
+      "summary_sha256": "6849ae100af9f9840e70f8002662b1bf95179ca574c4b17411ccbf39a6d07ae1"
+    },
+    {
+      "case": "issue214-eval-5",
+      "events": 4,
+      "retained": 4,
+      "relations": 1,
+      "relation_kind": "observation",
+      "authorization_refs": 0,
+      "log_facts": {
+        "access": "returned"
+      },
+      "bytes": 1994,
+      "summary_sha256": "6be791d8616c94cac6508e3911fbbc9c63cac4630552398b0d9cf07d3e812c6a"
+    },
+    {
+      "case": "issue214-eval-6",
+      "events": 3,
+      "retained": 3,
+      "relations": 0,
+      "relation_kind": null,
+      "authorization_refs": 0,
+      "log_facts": {
+        "identity": "anonymous",
+        "access": "blocked"
+      },
+      "bytes": 1243,
+      "summary_sha256": "bbb9dee9cf33b5bb369432ba02e0ec57b817d46f172182fce267fce03490af6f"
+    }
+  ],
+  "records_unchanged": true,
+  "model_calls": 0,
+  "code_sha256": {
+    "ap_eye.collector.session": "350fe26694a302e28a25a33c98b267f0bc671a3dc1c9a665959af15a0cbb75b6",
+    "ap_eye.collector.session_summary": "4b795de5e0109d4df32e7e3fb50bda7153cec958781595d89e3d6589a638d398",
+    "ap_eye.collector.exact_search": "fdb97a814da4de620599c3cbdf70c281674bf67ba8fe68f86056eee6a2f7f233",
+    "ap_eye.collector.value_relations": "59e75b8f4672454d4154a46f6fd3330ca6a5d068a9fb521b81fd6168a81c57b2"
+  }
+}
