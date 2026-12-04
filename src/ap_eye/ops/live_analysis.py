@@ -175,6 +175,96 @@ def _digest(value: object) -> str:
                                      separators=(',', ':'), allow_nan=False).encode('utf-8')).hexdigest()
 
 
+def _result_decision(result: object) -> dict:
+    if not isinstance(result, dict):
+        return {'status': None, 'decision': None, 'alert': None,
+                'owner_rule_triggered': False, 'signals': {}}
+    signals = result.get('signals')
+    matched = {}
+    if isinstance(signals, dict):
+        for name in sorted(signals):
+            entry = signals[name]
+            matched[name] = entry.get('matched') if isinstance(entry, dict) else None
+    detail = result.get('detail')
+    owner_triggered = bool(isinstance(detail, dict) and detail.get('owner_rule_triggered') is True)
+    return {'status': result.get('status'), 'decision': result.get('decision'),
+            'alert': result.get('alert'), 'owner_rule_triggered': owner_triggered, 'signals': matched}
+
+
+def _routing_decision(routing: object) -> dict:
+    if not isinstance(routing, dict):
+        return {'state': None, 'reason': None, 'rule_state': None, 'ml_state': None}
+    return {'state': routing.get('state'), 'reason': routing.get('reason'),
+            'rule_state': routing.get('rule_state'), 'ml_state': routing.get('ml_state')}
+
+
+def _decision_summary(payload: dict) -> dict:
+    """Meaningful verdict/routing projection used to decide whether an update sets revised=True."""
+    return {'result': _result_decision(payload.get('result')),
+            'rule_result': _result_decision(payload.get('rule_result')),
+            'routing': _routing_decision(payload.get('routing'))}
+
+
+def _sql_result_decision(expr: str) -> str:
+    return (
+        f"CASE WHEN jsonb_typeof({expr}) = 'object' THEN jsonb_build_object("
+        f"'status', COALESCE({expr}->'status', 'null'::jsonb), "
+        f"'decision', COALESCE({expr}->'decision', 'null'::jsonb), "
+        f"'alert', COALESCE({expr}->'alert', 'null'::jsonb), "
+        f"'owner_rule_triggered', to_jsonb(CASE WHEN jsonb_typeof({expr}->'detail') = 'object' "
+        f"THEN ({expr}->'detail'->'owner_rule_triggered' IS NOT DISTINCT FROM 'true'::jsonb) ELSE false END), "
+        f"'signals', COALESCE((SELECT jsonb_object_agg(k, CASE WHEN jsonb_typeof(v) = 'object' "
+        f"THEN COALESCE(v->'matched', 'null'::jsonb) ELSE 'null'::jsonb END) "
+        f"FROM jsonb_each(CASE WHEN jsonb_typeof({expr}->'signals') = 'object' "
+        f"THEN {expr}->'signals' ELSE '{{}}'::jsonb END) AS s(k, v)), '{{}}'::jsonb)"
+        f") ELSE jsonb_build_object("
+        f"'status', 'null'::jsonb, 'decision', 'null'::jsonb, 'alert', 'null'::jsonb, "
+        f"'owner_rule_triggered', 'false'::jsonb, 'signals', '{{}}'::jsonb) END"
+    )
+
+
+def _sql_routing_decision(expr: str) -> str:
+    return (
+        f"CASE WHEN jsonb_typeof({expr}) = 'object' THEN jsonb_build_object("
+        f"'state', COALESCE({expr}->'state', 'null'::jsonb), "
+        f"'reason', COALESCE({expr}->'reason', 'null'::jsonb), "
+        f"'rule_state', COALESCE({expr}->'rule_state', 'null'::jsonb), "
+        f"'ml_state', COALESCE({expr}->'ml_state', 'null'::jsonb)"
+        f") ELSE jsonb_build_object("
+        f"'state', 'null'::jsonb, 'reason', 'null'::jsonb, "
+        f"'rule_state', 'null'::jsonb, 'ml_state', 'null'::jsonb) END"
+    )
+
+
+_SQL_LEGACY_DECISION_SUMMARY = (
+    "jsonb_build_object("
+    "'result', " + _sql_result_decision("ops_records.payload->'result'") + ", "
+    "'rule_result', " + _sql_result_decision("ops_records.payload->'rule_result'") + ", "
+    "'routing', " + _sql_routing_decision("ops_records.payload->'routing'") + ")"
+)
+
+
+def _pending_incomplete_starts(conn, *, environment: str, source_id: str, api_id: str, actor: str,
+                               seconds: int, candidate_starts: list[str]) -> list[str]:
+    """Previously saved in-progress windows for this scope that have now closed and remain reconstructable."""
+    if not candidate_starts or not hasattr(conn, 'cursor'):
+        return []
+    candidates = set(candidate_starts)
+    rows = conn.execute(
+        "SELECT payload->>'start' AS start FROM ops_records "
+        "WHERE kind = 'analysis' "
+        "AND payload->>'environment' = %s "
+        "AND payload->>'source_id' = %s "
+        "AND payload->>'api_id' = %s "
+        "AND payload->>'actor' = %s "
+        "AND (payload->>'duration_seconds')::integer = %s "
+        "AND (payload->>'window_complete')::boolean IS FALSE",
+        (environment, source_id, api_id, actor, seconds),
+    ).fetchall()
+    found = {(row['start'] if isinstance(row, dict) else row[0]) for row in rows}
+    return [start for start in candidate_starts if start in found and start in candidates]
+
+
 def _named_model(conn, environment: str, source_name: str | None) -> dict | None:
     """The scoped active uploaded model, or None when no pointer exists / it points at the default.
 
@@ -352,7 +442,7 @@ def retained_input_start(first_time: str, events: list[dict], previous: dict | N
 def evaluate_import(conn, batch_id: str, batch: dict, username: str, default_rules: dict,
                     rules_revision: str | None,
                     *, origin: str = 'import_window') -> int:
-    """Evaluate completed imported windows; a repeated import cannot reset a review state."""
+    """Evaluate the newest eligible window immediately and finalize any previously saved open windows."""
     events = batch['events']
     rules = validate_rules(default_rules)
     seconds = rules['window_seconds']
@@ -371,20 +461,30 @@ def evaluate_import(conn, batch_id: str, batch: dict, username: str, default_rul
         scoped = [_core(event) for event in full]
         starts = sorted({_stamp(datetime.fromtimestamp(int(_utc(event['timestamp']).timestamp()) // seconds * seconds,
                                                   timezone.utc)) for event in scoped})
-        complete = [start for start in starts if _utc(start) + timedelta(seconds=seconds) <= now]
+        eligible = [start for start in starts if _utc(start) <= now]
         if batch.get('min_valid_start'):
-            complete = [start for start in complete if _utc(start) >= _utc(batch['min_valid_start'])]
-        # Coverage limit (explicit, never "all requests"): only the latest completed window is evaluated, so older
-        # completed windows are not scored. The omitted counts are recorded on the saved record.
+            eligible = [start for start in eligible if _utc(start) >= _utc(batch['min_valid_start'])]
+        completed = [start for start in eligible if _utc(start) + timedelta(seconds=seconds) <= now]
+        # Always evaluate the newest eligible window (in-progress or completed) so live traffic shows up immediately.
+        selected = eligible[-1:]
+        # Previously saved in-progress windows that have now closed (and remain in retained input) are finalized
+        # separately so continuous traffic never starves their completion or stage-2 enqueue.
+        prior_completed = [start for start in completed if start not in selected]
+        to_close = _pending_incomplete_starts(
+            conn, environment=batch['environment'], source_id=batch['source_id'],
+            api_id=api_id, actor=actor, seconds=seconds, candidate_starts=prior_completed,
+        )
+        targets = [*to_close, *selected]
+
         def _count(starts_):
             return sum(1 for event in scoped if _stamp(datetime.fromtimestamp(
                 int(_utc(event['timestamp']).timestamp()) // seconds * seconds, timezone.utc)) in starts_)
-        omitted_starts = set(complete[:-1])
-        coverage = {'completed_windows': len(complete), 'evaluated_windows': len(complete[-1:]),
-                    'omitted_windows': len(omitted_starts), 'evaluated_requests': _count(set(complete[-1:])),
-                    'omitted_requests': _count(omitted_starts)}
-        complete = complete[-1:]
-        for start in complete:
+
+        for start in targets:
+            omitted_starts = set(completed) - {start}
+            coverage = {'completed_windows': len(completed), 'evaluated_windows': 1,
+                        'omitted_windows': len(omitted_starts), 'evaluated_requests': _count({start}),
+                        'omitted_requests': _count(omitted_starts)}
             validate_input(build_event_input(scoped, api_id=api_id, actor=actor, observed_start=start))
             # One review record per source/window. New evidence revises the same record,
             # rather than creating a second open alert beside a reviewed one.
@@ -400,7 +500,8 @@ def evaluate_import(conn, batch_id: str, batch: dict, username: str, default_rul
             rule_result = {**decision,
                            'observed': {'requests': observed['requests'], 'distinct_ids': observed['distinct_ids']}}
             rule_result['observed_variables'] = observed_variables(observed, rules)
-            if selector == 'semif':
+            window_complete = _utc(start) + timedelta(seconds=seconds) <= now
+            if selector == 'semif' and window_complete:
                 semif_coverage_start = batch.get('min_valid_start') or min(event['timestamp'] for event in full)
                 result, used = semif_result(full, api_id=api_id, actor=actor, start=start, seconds=seconds,
                                             coverage_start=semif_coverage_start, coverage_end=_stamp(now), case_id=key)
@@ -429,7 +530,9 @@ def evaluate_import(conn, batch_id: str, batch: dict, username: str, default_rul
                 window_verified=verified, window=observed, ml_mode=ml_mode)
             payload['rule_result'] = rule_result
             payload['window_verified'] = verified
+            payload['window_complete'] = window_complete
             payload['request_coverage'] = coverage
+            payload['decision_summary'] = _decision_summary(payload)
             anchors = [event for event in full if event.get('request_id')
                        and _utc(start) <= _utc(event['timestamp']) < _utc(start) + timedelta(seconds=seconds)]
             if anchors:
@@ -439,7 +542,9 @@ def evaluate_import(conn, batch_id: str, batch: dict, username: str, default_rul
                 created = conn.execute("INSERT INTO ops_records(id,kind,username,payload) VALUES (%s,'analysis',%s,%s) "
                                        "ON CONFLICT (id) DO UPDATE SET payload = "
                                        "jsonb_set(jsonb_set(EXCLUDED.payload, '{state}', ops_records.payload->'state'), "
-                                       "'{revised}', 'true'::jsonb) "
+                                       "'{revised}', to_jsonb("
+                                       f"({_SQL_LEGACY_DECISION_SUMMARY}) "
+                                       "IS DISTINCT FROM EXCLUDED.payload->'decision_summary')) "
                                        "WHERE ops_records.payload->>'input_digest' IS DISTINCT FROM EXCLUDED.payload->>'input_digest' "
                                        "OR ops_records.payload->>'rules_digest' IS DISTINCT FROM EXCLUDED.payload->>'rules_digest' "
                                        "OR ops_records.payload->>'rules_revision' IS DISTINCT FROM EXCLUDED.payload->>'rules_revision' "
@@ -450,10 +555,12 @@ def evaluate_import(conn, batch_id: str, batch: dict, username: str, default_rul
                                        "OR ops_records.payload->'rule_result' IS DISTINCT FROM EXCLUDED.payload->'rule_result' "
                                        "OR ops_records.payload->'routing' IS DISTINCT FROM EXCLUDED.payload->'routing' "
                                        "OR ops_records.payload->'window_verified' IS DISTINCT FROM EXCLUDED.payload->'window_verified' "
+                                       "OR ops_records.payload->'window_complete' IS DISTINCT FROM EXCLUDED.payload->'window_complete' "
+                                       "OR ops_records.payload->'request_coverage' IS DISTINCT FROM EXCLUDED.payload->'request_coverage' "
                                        "OR ops_records.payload->>'anchor_request_id' IS DISTINCT FROM EXCLUDED.payload->>'anchor_request_id' "
                                        "RETURNING id",
                                        (key, username, Jsonb(payload))).fetchone()
-                if created is not None:
+                if created is not None and window_complete:
                     enqueue(conn, key, payload, username)
             saved += int(created is not None)
     return saved

@@ -156,16 +156,6 @@ function bindTrafficChart() {
       if (current === request) $('#chart-summary').textContent = `그래프를 불러오지 못했습니다: ${error.message}`;
     }
   }
-  async function refreshSecurity() {
-    try {
-      const data = await api('/api/traffic/security');
-      const target = $('#traffic-security');
-      if (target) target.innerHTML = opsSecurityStatus({security: data.security}, data.stale);
-    } catch {
-      const target = $('#traffic-security');
-      if (target) target.innerHTML = '<p class="hint">요청별 보안 신호를 읽을 수 없습니다. 이전 값으로 판단하지 마세요.</p>';
-    }
-  }
   document.querySelectorAll('[data-chart-range]').forEach((button) => button.addEventListener('click', () => {
     minutes = button.dataset.chartRange;
     document.querySelectorAll('[data-chart-range]').forEach((item) => item.setAttribute('aria-pressed', String(item === button)));
@@ -177,8 +167,8 @@ function bindTrafficChart() {
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(() => { if (chartData) drawTrafficChart(chartData); }, 150);
   });
-  refresh(); refreshSecurity();
-  setInterval(() => { if (!document.hidden) { refresh(); refreshSecurity(); } }, 15000);
+  refresh();
+  setInterval(() => { if (!document.hidden) { refresh(); } }, 15000);
 }
 
 // ML 참고 신호 전용 헬퍼: 규칙용 숫자 헬퍼와 분리한다. 표시용 반올림만 하며 원본 값은 바꾸지 않는다.
