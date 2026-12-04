@@ -76,13 +76,24 @@ class MlScreeningTest(unittest.TestCase):
         self.assertEqual(list(first.model.decision_scores_), list(second.model.decision_scores_))
 
     def test_cblof_fit_failure_names_the_cause(self):
-        """A pinned seed can still fail cluster separation on some data; the error should say why (#297)."""
+        """CBLOF fit failure wraps the pyod error with seed/baseline context (#297)."""
         from ap_eye.analyzers.ml_default_bundle import DEFAULT_API_ID, SYNTHETIC_BASELINE_WINDOWS
         from ap_eye.analyzers.ml_window_adapter import WINDOW_FEATURES
-        with self.assertRaisesRegex(ValueError, "cluster separation"):
-            train_bundle(detector_name="cblof", features=list(WINDOW_FEATURES), api_id=DEFAULT_API_ID,
-                         baseline_windows=SYNTHETIC_BASELINE_WINDOWS, output_path=self.dir / "cblof-fail.joblib",
-                         params={"contamination": 0.1, "random_state": 131})
+
+        original = ValueError("Could not form valid cluster separation...")
+        output_path = self.dir / "cblof-fail.joblib"
+
+        with patch("pyod.models.cblof.CBLOF.fit", side_effect=original) as fit:
+            with self.assertRaisesRegex(ValueError, r"random_state=131") as raised:
+                train_bundle(detector_name="cblof", features=list(WINDOW_FEATURES), api_id=DEFAULT_API_ID,
+                             baseline_windows=SYNTHETIC_BASELINE_WINDOWS, output_path=output_path,
+                             params={"contamination": 0.1, "random_state": 131})
+            fit.assert_called_once()
+
+        self.assertIn("cblof could not form valid cluster separation on these baseline_windows",
+                      str(raised.exception))
+        self.assertIs(raised.exception.__cause__, original)
+        self.assertFalse(output_path.exists())
 
     def test_added_detectors_score_one_real_four_feature_window_end_to_end(self):
         """train_bundle -> save -> load -> create_ml_analyzer -> run_analyzer on the production 4-feature window row."""
