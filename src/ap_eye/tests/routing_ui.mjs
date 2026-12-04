@@ -8,7 +8,8 @@ const context = vm.createContext({safe, kst: String, opsTime: () => '방금', ca
 vm.runInContext(code, context);
 
 const route = (state, reason, rule_state, ml_state, window_verified = false) =>
-  ({version: 'ap-eye.first-stage-routing/2', state, reason, rule_state, ml_state, window_verified});
+  ({version: 'ap-eye.first-stage-routing/3', state, reason, rule_state, ml_state, window_verified,
+    ...(reason === 'semif_owner_hit' ? {semif_owner_hit: true} : {})});
 const notRun = (reason = 'rule_hit') => ({status: 'not_run', reason});
 const ml = (anomalous) => ({status: 'ok', analyzer: 'ml_screening', anomalous, score: 0.2, threshold: 0.5, detail: {}});
 const rule = {api_id: 'GET /notes', status: 'ok', alert: false, signals: {}};
@@ -47,6 +48,33 @@ for (const forged of [route('suspect', 'rule_and_ml_hit', 'hit', 'hit'), route('
   assert.match(section(html(forged)), /data-routing-state="unknown"/, JSON.stringify(forged));
 
 // a held route is only for an unusable branch; both valid clears are a screening "no signal"
+// SemIf owner-rule hits go directly to stage 2 and the UI labels the route without claiming an authorization verdict.
+const ownerRoute = route('suspect', 'semif_owner_hit', 'clear', 'not_run');
+const ownerHtml = html(ownerRoute, {result: {status: 'ok', alert: true, detail: {owner_rule_triggered: true}},
+  first_stage_selector: 'semif', ml_result: notRun('semif_owner_hit')});
+assert.match(section(ownerHtml), /data-routing-state="suspect"/);
+assert.match(section(ownerHtml), /SemIf 소유자 규칙에서 의심 신호가 나와 2차 분석 대상으로 넘겼어요/);
+assert.match(ownerHtml, /ML 점수는 계산하지 않았어요/);
+assert.match(ownerHtml, /인가 위반 여부를 판정하지 않습니다/);
+const forgedOwnerResult = section(html(ownerRoute, {result: {status: 'ok', alert: true, detail: {owner_rule_triggered: false}},
+  first_stage_selector: 'semif', ml_result: notRun('semif_owner_hit')}));
+assert.match(forgedOwnerResult, /data-routing-state="unknown"/);
+assert.doesNotMatch(forgedOwnerResult, /SemIf 소유자 규칙 신호를 2차 분석 대상으로 전달합니다/);
+const forgedOwner = route('suspect', 'semif_owner_hit', 'clear', 'not_run');
+delete forgedOwner.semif_owner_hit;
+assert.doesNotMatch(section(html(forgedOwner)), /data-routing-state="suspect"/);
+const forgedOwnerSelector = section(html(route('suspect', 'semif_owner_hit', 'clear', 'not_run'), {
+  first_stage_selector: 'rules', ml_result: notRun('semif_owner_hit')}));
+assert.match(forgedOwnerSelector, /data-routing-state="unknown"/);
+assert.doesNotMatch(forgedOwnerSelector, /data-routing-state="suspect"/);
+// A rule hit wins over a simultaneous owner trigger: badge is rule_hit, and the owner-handoff note must NOT show
+// (the SemIf owner observation is not carried to the 2nd stage when the rule branch already routed it).
+const ruleHitWithOwner = section(html(route('suspect', 'rule_hit', 'hit', 'not_run'),
+  {result: {status: 'ok', alert: true, detail: {owner_rule_triggered: true}},
+   first_stage_selector: 'semif', ml_result: notRun('rule_hit')}));
+assert.match(ruleHitWithOwner, /data-routing-state="suspect"/);
+assert.doesNotMatch(ruleHitWithOwner, /SemIf 소유자 규칙 신호를 2차 분석 대상으로 전달합니다/);
+
 const held = section(html(route('insufficient', 'ml_unusable', 'clear', 'error')));
 assert.match(held, /data-routing-state="insufficient"/);
 assert.match(held, /판단 보류/);

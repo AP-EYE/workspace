@@ -27,6 +27,8 @@ def tearDownModule():
 
 
 SEMIF = {'status': 'ok', 'decision': 'suspect', 'alert': True, 'detail': {'numeric_guard_triggered': True}}
+OWNER_SEMIF = {'status': 'ok', 'decision': 'suspect', 'alert': True,
+               'detail': {'owner_rule_triggered': True}}
 
 
 class Connection:
@@ -53,14 +55,14 @@ def clear_rule_engine(*args, **kwargs):
     return observed, dict(CLEAR_RULE), used
 
 
-def evaluate(ml, *, rule_clear=False, selector='rules', min_valid_start=None, rule_engine=None):
+def evaluate(ml, *, rule_clear=False, selector='rules', min_valid_start=None, rule_engine=None, semif=SEMIF):
     batch = {**event_batch(), 'environment': 'test', 'source_id': 's', 'source_name': 'fixture',
              'min_valid_start': min_valid_start}
     conn = Connection()
     engine = rule_engine or (clear_rule_engine if rule_clear else REAL_EVALUATE)
     with patch.object(live_analysis, 'build_request_ml_result', return_value=ml) as ml_producer, \
             patch.object(live_analysis, 'evaluate_events', side_effect=engine), \
-            patch.object(live_analysis, 'semif_result', return_value=(SEMIF, batch['events'])), \
+            patch.object(live_analysis, 'semif_result', return_value=(semif, batch['events'])), \
             patch.object(live_analysis, 'first_stage_selector', return_value=selector), \
             patch.object(live_analysis, 'enqueue') as enqueued:
         live_analysis.evaluate_import(conn, 'b', batch, 'tester', fixed_rules(), None)
@@ -142,6 +144,17 @@ class ImportRoutingTests(unittest.TestCase):
         _, payload, _ = evaluate(ML_CLEAR, selector='semif', rule_clear=True)
         self.assertEqual((evaluate.ml_calls, payload['result'], payload['routing']['state']), (1, SEMIF, 'no_signal'))
 
+    def test_semif_owner_hit_goes_to_stage_two_without_running_ml(self):
+        _, payload, queued = evaluate(ML_CLEAR, selector='semif', rule_clear=True, semif=OWNER_SEMIF)
+        self.assertEqual(payload['result'], OWNER_SEMIF)
+        self.assertIs(payload['rule_result']['alert'], False)
+        self.assertEqual(evaluate.ml_calls, 0)
+        self.assertEqual(payload['ml_result'], {'status': 'not_run', 'reason': 'semif_owner_hit'})
+        self.assertEqual((payload['routing']['state'], payload['routing']['reason'], payload['routing']['rule_state'],
+                          payload['routing']['ml_state']), ('suspect', 'semif_owner_hit', 'clear', 'not_run'))
+        self.assertEqual(payload['routing']['version'], 'ap-eye.first-stage-routing/3')
+        self.assertEqual(queued['routing'], payload['routing'])
+
     def test_changed_rule_ml_or_route_revises_the_saved_record(self):
         statement, _, _ = evaluate(ML_CLEAR)
         for column in ("'rule_result'", "'routing'", "'ml_result'", "'window_verified'"):
@@ -165,6 +178,151 @@ class OwnerRuleRetentionTests(unittest.TestCase):
         self.assertEqual(0, evaluate.ml_calls)
         evaluate(ML_CLEAR, rule_clear=True)
         self.assertEqual(1, evaluate.ml_calls)
+
+
+class OwnerOnlyPolicyAndInProgressOwnerTests(unittest.TestCase):
+    """#301 review fixes: owner_only:true gate for semif owner escalation, public exception,
+    policy reload on re-evaluation, and immediate in-progress owner observation helper."""
+
+    @staticmethod
+    def _batch(api_id, owner_is_other_values, *, start='2026-10-01T00:00:00Z'):
+        from datetime import datetime, timedelta, timezone
+        origin = datetime.fromisoformat(start.replace('Z', '+00:00')).astimezone(timezone.utc)
+        events = []
+        for idx, flag in enumerate(owner_is_other_values):
+            when = (origin + timedelta(seconds=idx * 5)).isoformat().replace('+00:00', 'Z')
+            events.append({'timestamp': when, 'api_id': api_id, 'actor': 'alice',
+                           'record_id': f'obj-{idx}', 'status': 200, 'owner_is_other': flag})
+        return {'events': events, 'environment': 'test', 'source_id': 's', 'source_name': 'fixture',
+                'min_valid_start': None}
+
+    def _run_import(self, batch, *, ownership_config=None, rule_clear=True, ml=ML_CLEAR, selector='semif'):
+        from ap_eye.screening.ownership import Ownership
+        from ap_eye.ops import stage2_jobs
+        ownership = Ownership(ownership_config) if ownership_config is not None else None
+        conn = Connection()
+        engine = clear_rule_engine if rule_clear else REAL_EVALUATE
+        with patch.object(live_analysis, 'load_ownership_from_env', return_value=ownership), \
+                patch.object(live_analysis, 'build_request_ml_result', return_value=ml) as ml_producer, \
+                patch.object(live_analysis, 'evaluate_events', side_effect=engine), \
+                patch.object(live_analysis, 'first_stage_selector', return_value=selector), \
+                patch.object(live_analysis, 'enqueue') as enqueued:
+            live_analysis.evaluate_import(conn, 'b', batch, 'tester', fixed_rules(), None)
+        payload = conn.rows[-1][1]
+        _, _, rederived_route = stage2_jobs.routing_inputs(payload)
+        return payload, rederived_route, ml_producer.call_count, enqueued
+
+    def test_owner_only_matrix_self_cross_public_false_and_unconfigured(self):
+        api = 'GET /api/users/{id}'
+        protected = {'owners': {api: {'owner': '/user/id', 'owner_only': True}}}
+        not_owner_only = {'owners': {api: {'owner': '/user/id', 'owner_only': False}}}
+        omitted_flag = {'owners': {api: {'owner': '/user/id'}}}
+        other_route = {'owners': {'GET /api/other/{id}': {'owner': '/user/id', 'owner_only': True}}}
+
+        # 1) owner_only=True + cross-owner -> escalates via semif_owner_hit, ML skipped, stage2_jobs agrees.
+        payload, rederived, ml_calls, _ = self._run_import(self._batch(api, [0, 1]), ownership_config=protected)
+        self.assertIs(payload['result']['detail'].get('owner_rule_triggered'), True)
+        self.assertEqual((payload['routing']['state'], payload['routing']['reason'], payload['routing']['ml_state']),
+                         ('suspect', 'semif_owner_hit', 'not_run'))
+        self.assertEqual(rederived, payload['routing'])
+        self.assertEqual(ml_calls, 0)
+
+        # 2) owner_only=True + self-only -> no owner hit.
+        payload, rederived, ml_calls, _ = self._run_import(self._batch(api, [0, 0]), ownership_config=protected)
+        self.assertFalse((payload['result'].get('detail') or {}).get('owner_rule_triggered', False))
+        self.assertEqual(payload['routing']['reason'], 'both_clear')
+        self.assertEqual(rederived, payload['routing'])
+        self.assertEqual(ml_calls, 1)
+
+        # 3) owner_only=True + public visibility exception (owner_is_other=-1) -> no owner hit.
+        payload, rederived, ml_calls, _ = self._run_import(self._batch(api, [-1, -1]), ownership_config=protected)
+        self.assertFalse((payload['result'].get('detail') or {}).get('owner_rule_triggered', False))
+        self.assertEqual(payload['routing']['reason'], 'both_clear')
+        self.assertEqual(rederived, payload['routing'])
+        self.assertEqual(ml_calls, 1)
+
+        # 4) owner_only=False / omitted / unconfigured route / no ownership config -> cross-owner never triggers owner escalation.
+        for label, cfg in (('owner_only=False', not_owner_only), ('flag omitted', omitted_flag),
+                           ('other route', other_route), ('no config', None)):
+            with self.subTest(case=label):
+                payload, rederived, ml_calls, _ = self._run_import(self._batch(api, [0, 1]), ownership_config=cfg)
+                self.assertFalse((payload['result'].get('detail') or {}).get('owner_rule_triggered', False))
+                self.assertNotEqual(payload['routing']['reason'], 'semif_owner_hit')
+                self.assertEqual(rederived, payload['routing'])
+                self.assertEqual(ml_calls, 1)
+
+    def test_policy_change_re_evaluates_retained_batch_and_rule_hit_takes_priority(self):
+        api = 'GET /api/users/{id}'
+        batch = self._batch(api, [0, 1])
+        off_cfg = {'owners': {api: {'owner': '/user/id', 'owner_only': False}}}
+        on_cfg = {'owners': {api: {'owner': '/user/id', 'owner_only': True}}}
+        p1, _, _, _ = self._run_import(batch, ownership_config=off_cfg)
+        self.assertNotEqual(p1['routing']['reason'], 'semif_owner_hit')
+        p2, _, _, _ = self._run_import(batch, ownership_config=on_cfg)
+        self.assertEqual(p2['routing']['reason'], 'semif_owner_hit')
+        # Rule hit always beats owner hit.
+        hit_batch = self._batch(api, [1] * 20)
+        p3, rederived, ml_calls, _ = self._run_import(hit_batch, ownership_config=on_cfg, rule_clear=False)
+        self.assertEqual((p3['routing']['reason'], ml_calls), ('rule_hit', 0))
+        self.assertEqual(rederived, p3['routing'])
+
+    def test_in_progress_owner_observation_signals_immediately_without_running_semif_model(self):
+        from datetime import datetime, timedelta, timezone
+        api = 'GET /api/memo/{id}'
+        start_dt = datetime(2026, 11, 20, 1, 0, tzinfo=timezone.utc)
+        now_dt = start_dt + timedelta(seconds=30)
+        events = [
+            {'timestamp': (start_dt + timedelta(seconds=5)).isoformat().replace('+00:00', 'Z'),
+             'api_id': api, 'actor': 'alice', 'record_id': '1', 'status': 200, 'owner_is_other': 0},
+            {'timestamp': (start_dt + timedelta(seconds=15)).isoformat().replace('+00:00', 'Z'),
+             'api_id': api, 'actor': 'alice', 'record_id': '2', 'status': 200, 'owner_is_other': 1},
+        ]
+        # Positive owner_only=True in progress -> suspect immediately, GuardedSemIf never runs.
+        with patch.object(live_analysis.GuardedSemIf, 'predict', side_effect=AssertionError('model must not run')):
+            res, used = live_analysis.semif_in_progress_result(
+                events, api_id=api, actor='alice', start=start_dt.isoformat().replace('+00:00', 'Z'),
+                seconds=300, coverage_start=start_dt.isoformat().replace('+00:00', 'Z'),
+                now=now_dt, owner_only=True,
+            )
+        self.assertEqual((res['status'], res['decision'], res['alert']), ('ok', 'suspect', True))
+        self.assertIs(res['detail']['owner_rule_triggered'], True)
+        self.assertEqual(res['signals']['owner_is_other']['observed']['owner_other_ratio'], 0.5)
+        self.assertEqual(len(used), 2)
+
+        # owner_only=False or unknown-only -> explicit insufficient/held, never normal.
+        res_off, _ = live_analysis.semif_in_progress_result(
+            events, api_id=api, actor='alice', start=start_dt.isoformat().replace('+00:00', 'Z'),
+            seconds=300, coverage_start=start_dt.isoformat().replace('+00:00', 'Z'),
+            now=now_dt, owner_only=False,
+        )
+        self.assertEqual((res_off['status'], res_off['decision'], res_off['alert']),
+                         ('insufficient_data', 'insufficient', None))
+        unknown_events = [{**e, 'owner_is_other': -1} for e in events]
+        res_unk, _ = live_analysis.semif_in_progress_result(
+            unknown_events, api_id=api, actor='alice', start=start_dt.isoformat().replace('+00:00', 'Z'),
+            seconds=300, coverage_start=start_dt.isoformat().replace('+00:00', 'Z'),
+            now=now_dt, owner_only=True,
+        )
+        self.assertEqual((res_unk['status'], res_unk['decision'], res_unk['alert']),
+                         ('insufficient_data', 'insufficient', None))
+
+        # Routine-sharing 12-window baseline exception still suppresses in-progress owner alert.
+        history_events = []
+        for w in range(12):
+            w_start = start_dt - timedelta(seconds=300 * (12 - w))
+            history_events.append({
+                'timestamp': (w_start + timedelta(seconds=10)).isoformat().replace('+00:00', 'Z'),
+                'api_id': api, 'actor': 'alice', 'record_id': f'h{w}', 'status': 200,
+                'owner_is_other': 1 if w == 0 else 0,
+            })
+        res_routine, _ = live_analysis.semif_in_progress_result(
+            history_events + events, api_id=api, actor='alice',
+            start=start_dt.isoformat().replace('+00:00', 'Z'), seconds=300,
+            coverage_start=(start_dt - timedelta(seconds=300 * 12)).isoformat().replace('+00:00', 'Z'),
+            now=now_dt, owner_only=True,
+        )
+        self.assertEqual((res_routine['status'], res_routine['decision'], res_routine['alert']),
+                         ('insufficient_data', 'insufficient', None))
 
 
 class InProgressWindowSelectionAndEnqueueTests(unittest.TestCase):

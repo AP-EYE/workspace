@@ -15,7 +15,7 @@ const requestMl = (requests, over = {}) => ({status: 'ok', unit: 'request', anal
   requests, detail, ...over});
 const html = (ml) => context.opsResults([{id: 'r', at: '2026-11-01T00:00:00Z', username: 'u',
   payload: {origin: 'auto_window', result: rule, rule_result: rule, ml_result: ml,
-            routing: {version: 'ap-eye.first-stage-routing/2', state: 'no_signal', reason: 'both_clear', rule_state: 'clear', ml_state: 'clear', window_verified: true}}}],
+            routing: {version: 'ap-eye.first-stage-routing/3', state: 'no_signal', reason: 'both_clear', rule_state: 'clear', ml_state: 'clear', window_verified: true}}}],
   'analysis', {role: 'viewer'});
 const rows = (value) => (value.match(/data-ml-request-state=/g) || []).length;
 
