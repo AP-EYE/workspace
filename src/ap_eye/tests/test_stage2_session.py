@@ -29,7 +29,7 @@ from ap_eye.tests.test_stage2_connector import Backend, CONFIG, FIRST
 
 def _session_hold_response() -> str:
     body = {
-        "schema_version": "ap-eye.stage2-analysis/4",
+        "schema_version": "ap-eye.stage2-analysis/5",
         "basis": {
             "identity": {"state": "confirmed", "refs": ["ev:session:identity"]},
             "object": {"state": "confirmed", "refs": ["ev:session:object"]},
@@ -65,6 +65,7 @@ class Stage2SessionTests(unittest.TestCase):
         self.assertEqual(prepared["schema_version"], SESSION_INPUT_VERSION)
         self.assertEqual(session_refs(self.summary), {
             "ev:session:flow": "observation",
+            "ev:session:relations": "observation",
             "ev:session:identity": "identity",
             "ev:session:object": "object",
             "ev:session:access": "access",
@@ -141,7 +142,7 @@ class Stage2SessionTests(unittest.TestCase):
 
         # identity·access를 unknown으로 둔 보류 응답만 통과한다
         ok_body = {
-            "schema_version": "ap-eye.stage2-analysis/4",
+            "schema_version": "ap-eye.stage2-analysis/5",
             "basis": {
                 "identity": {"state": "unknown", "refs": []},
                 "object": {"state": "confirmed", "refs": ["ev:session:object"]},
@@ -173,7 +174,7 @@ class Stage2SessionTests(unittest.TestCase):
             {
                 "time": "2026-11-22T01:11:00Z", "method": "GET", "path": "/api/users/3",
                 "status": 403, "actor": JOHN, "basis": "token", "anchor": True,
-                "response": {"logged": "skipped", "bytes": 90},
+                "response": {"logged": "full", "bytes": 21, "content": {"error": "Forbidden"}},
             },
         ]
         prepared = prepare_session_input(FIRST, events=events)

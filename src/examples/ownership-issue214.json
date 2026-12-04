@@ -1,0 +1,10 @@
+{
+  "owners": {
+    "GET /api/getNote": {"query": "username", "owner_only": true},
+    "GET /identity/api/v2/vehicle/{id}/location": {"owner": "/email", "owner_only": true}
+  },
+  "selves": {
+    "GET /api/profile": {"user": "/user/username"},
+    "GET /identity/api/v2/user/dashboard": {"user": "/email"}
+  }
+}

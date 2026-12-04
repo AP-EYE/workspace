@@ -152,6 +152,9 @@ def collector_events(events: list[dict], *, pseudonym_key: bytes, templates=(), 
         object_id = actual[variables[0]] if len(variables) == 1 and len(segments) == len(actual) else None
         raw_ids.append(object_id)
         safe.append({"timestamp": event["time"], "api_id": f"{event['method']} {path}",
+                     # Gateway-assigned random ID (#232): lets a per-request score point back to the
+                     # request. Not derived from user data; "" when the log has none (no null).
+                     "request_id": event.get("request_id") or "",
                      "actor": pseudonym(event["actor"]) if event.get("actor") else None,
                      "record_id": pseudonym(object_id) if object_id is not None else None,
                      "ip": pseudonym(event["client_ip"]) if event.get("client_ip") else "",

@@ -23,14 +23,16 @@ class MCPContextError(ValueError):
         self.code = code
 
 
-async def _read(request_id, backend, trace, budget):
-    env = {key: os.environ[key] for key in ('PATH', 'PYTHONPATH', 'ES_HOST', 'ES_PASSWORD', 'ES_API_KEY')
+async def _read(request_id, backend, trace, budget, *, timeout_seconds=90):
+    env = {key: os.environ[key] for key in ('PATH', 'PYTHONPATH', 'ES_HOST', 'ES_PASSWORD', 'ES_API_KEY', 'AP_EYE_OWNERSHIP')
            if key in os.environ}
     env['AP_EYE_MCP_ANCHOR'] = request_id
     env['AP_EYE_MCP_BUDGET'] = str(budget)
     params = StdioServerParameters(command=sys.executable, args=['-m', 'ap_eye.collector.es_mcp'], env=env)
     # This server is local stdio, not a listening network service. The model has no command control.
-    with anyio.fail_after(90):
+    # Model loading and inference share the configured local-model deadline.
+    # Keep a separate minute for the bounded read-only MCP exchange.
+    with anyio.fail_after(timeout_seconds):
         async with stdio_client(params) as (read, write):
             async with ClientSession(read, write, read_timeout_seconds=timedelta(seconds=60)) as session:
                 initialized = await session.initialize()
@@ -62,8 +64,9 @@ async def _read(request_id, backend, trace, budget):
                     data = json.loads(next(c.text for c in result.content if c.type == 'text'))
                 trace['search_calls'] = data.get('search_calls', 0)
                 if data.get('status') != 'ok':
-                    trace['status'] = 'mcp_empty' if data.get('status') == 'empty' else 'mcp_unavailable'
-                    raise MCPContextError('mcp_empty' if data.get('status') == 'empty' else 'mcp_unavailable')
+                    trace['status'] = ('mcp_collection_failed' if data.get('error_code') == 'collection_failed'
+                                       else 'mcp_empty' if data.get('status') == 'empty' else 'mcp_unavailable')
+                    raise MCPContextError(trace['status'])
                 summary = data['session']
                 trace.update(status='ok', result_sha256=hashlib.sha256(
                     json.dumps(summary, sort_keys=True).encode()).hexdigest(),
@@ -77,9 +80,10 @@ def enrich(prepared, request_id, config, trace, *, backend=None):
     try:
         config = validate_stage2_config(config)
         backend = backend or OllamaBackend(model=config['model'], endpoint=config['endpoint'],
-            timeout_seconds=min(config['timeout_seconds'], 45), max_output_tokens=256, temperature=0)
+            timeout_seconds=config['timeout_seconds'], max_output_tokens=256, temperature=0)
         summary = asyncio.run(_read(request_id, backend, trace, session_budget(
-            {'status': 'ok', 'decision': prepared['first_stage_state']}, evidence=prepared['evidence'])))
+            {'status': 'ok', 'decision': prepared['first_stage_state']}, evidence=prepared['evidence']),
+            timeout_seconds=config['timeout_seconds'] + 60))
         return prepare_input({'status': 'ok', 'decision': prepared['first_stage_state']},
                              evidence=prepared['evidence'], session=summary)
     except MCPContextError as error:

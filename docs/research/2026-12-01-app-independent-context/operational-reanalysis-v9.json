@@ -1,0 +1,276 @@
+{
+  "model": "qwen3.5:4b",
+  "cases": [
+    {
+      "case": "issue214-eval-1",
+      "job_id": "stage2:4e982d67d8431e6176d9901233fc3aabb75a96851795892e71f6cab232b1217f",
+      "attempt": 8,
+      "saved_at": "2026-11-30T23:48:57.022465+00:00",
+      "before_decision": "보류",
+      "state": "completed",
+      "decision": "BOLA",
+      "reason": "확인된 주체와 객체에 대해 읽기가 금지되지만 실제 내용이 반환되어 BOLA다.",
+      "job_reason": null,
+      "basis": {
+        "access": "returned",
+        "object": "confirmed",
+        "identity": "confirmed",
+        "authorization": "denied"
+      },
+      "limitations": [
+        "seq 8 의 요청이 seq 4 와 seq 5 의 동일한 객체(V7)를 조회했는지 확인되지 않았으나, authorization 은 seq 4/5 에서 이미 denied 로 확정되어 BOLA 판정에 영향을 주지 않는다.",
+        "V9 소유자의 구체적인 권한 정책 세부 사항에 대한 추가 검증이 필요하다."
+      ],
+      "error_code": null,
+      "validation_error": null,
+      "analyzer_version": "ap-eye.stage2-analyzer/9",
+      "model": "qwen3.5:4b",
+      "model_calls": 2,
+      "context_model_calls": 1,
+      "mcp": {
+        "tool": "read_session",
+        "events": 8,
+        "limits": {
+          "index": "filebeat-*",
+          "lookback_hours": 6,
+          "hits_per_search": 500
+        },
+        "status": "ok",
+        "protocol": "2025-11-25",
+        "transport": "stdio",
+        "search_calls": 4,
+        "result_sha256": "8b71b8f785c4fbd9c045135aa1179f5203d352d91062c784c46bf72a37653d79",
+        "elapsed_seconds": 64.176,
+        "context_model_calls": 1
+      },
+      "session_events": 8,
+      "elapsed_seconds": 24.325017822997324
+    },
+    {
+      "case": "issue214-eval-2",
+      "job_id": "stage2:f02e13422e973dec332c85d12d1b2faf2cb5d3741e1c76d238b211e9dc3811e3",
+      "attempt": 8,
+      "saved_at": "2026-11-30T23:49:17.919616+00:00",
+      "before_decision": "보류",
+      "state": "completed",
+      "decision": "BOLA",
+      "reason": "확인된 주체와 객체에 대해 읽기가 금지되지만 실제 내용이 반환되어 BOLA다.",
+      "job_reason": null,
+      "basis": {
+        "access": "returned",
+        "object": "confirmed",
+        "identity": "confirmed",
+        "authorization": "denied"
+      },
+      "limitations": [
+        "소유자 정책 근거는 config 에서만 확인되었으나 서버 내부 권한 검증 로직이 직접 관측되지 않음",
+        "로그 기록에 대한 신뢰도가 높지만 실제 네트워크 트래픽 분석은 누락됨"
+      ],
+      "error_code": null,
+      "validation_error": null,
+      "analyzer_version": "ap-eye.stage2-analyzer/9",
+      "model": "qwen3.5:4b",
+      "model_calls": 1,
+      "context_model_calls": 1,
+      "mcp": {
+        "tool": "read_session",
+        "events": 25,
+        "limits": {
+          "index": "filebeat-*",
+          "lookback_hours": 6,
+          "hits_per_search": 500
+        },
+        "status": "ok",
+        "protocol": "2025-11-25",
+        "transport": "stdio",
+        "search_calls": 4,
+        "result_sha256": "4a47ede33f951ed1999282f55639a5d794e27109abc75050c719daa6dcb19cbb",
+        "elapsed_seconds": 2.687,
+        "context_model_calls": 1
+      },
+      "session_events": 25,
+      "elapsed_seconds": 13.468184139997902
+    },
+    {
+      "case": "issue214-eval-3",
+      "job_id": "stage2:4c2c500093ccdb4ead5c29e18843c3bf9d580292598361d5cd9026eb97baf69b",
+      "attempt": 6,
+      "saved_at": "2026-11-30T23:49:37.735545+00:00",
+      "before_decision": "보류",
+      "state": "completed",
+      "decision": "BOLA",
+      "reason": "확인된 주체와 객체에 대해 읽기가 금지되지만 실제 내용이 반환되어 BOLA다.",
+      "job_reason": null,
+      "basis": {
+        "access": "returned",
+        "object": "confirmed",
+        "identity": "confirmed",
+        "authorization": "denied"
+      },
+      "limitations": [
+        "세션 흐름만으로 접근 권한을 추정할 수 없었으며, 소유자 정책 근거가 명확히 확인되었음에도 불구하고 추가 검증이 필요함",
+        "금전적 재사용 규칙 위반 신호는 인가 판정의 직접적인 근거가 아니며, 이는 보류 사유로 간주됨"
+      ],
+      "error_code": null,
+      "validation_error": null,
+      "analyzer_version": "ap-eye.stage2-analyzer/9",
+      "model": "qwen3.5:4b",
+      "model_calls": 1,
+      "context_model_calls": 1,
+      "mcp": {
+        "tool": "read_session",
+        "events": 8,
+        "limits": {
+          "index": "filebeat-*",
+          "lookback_hours": 6,
+          "hits_per_search": 500
+        },
+        "status": "ok",
+        "protocol": "2025-11-25",
+        "transport": "stdio",
+        "search_calls": 4,
+        "result_sha256": "2bc5bcb5f774975d54978f5463e83e5501d1dd443a43ee46ce8faeb8c03a25f3",
+        "elapsed_seconds": 2.34,
+        "context_model_calls": 1
+      },
+      "session_events": 8,
+      "elapsed_seconds": 13.78549093300171
+    },
+    {
+      "case": "issue214-eval-4",
+      "job_id": "stage2:47fbcb3192582c6cd6e2743fc9e64677e9eaa5cadb085dad820bafa76986cf29",
+      "attempt": 6,
+      "saved_at": "2026-11-30T23:49:51.775719+00:00",
+      "before_decision": "보류",
+      "state": "completed",
+      "decision": "BOLA",
+      "reason": "확인된 주체와 객체에 대해 읽기가 금지되지만 실제 내용이 반환되어 BOLA다.",
+      "job_reason": null,
+      "basis": {
+        "access": "returned",
+        "object": "confirmed",
+        "identity": "confirmed",
+        "authorization": "denied"
+      },
+      "limitations": [
+        "소유자 정책 근거는 config 기반이며 서버 내부 검증 여부 확인 불가",
+        "로그인 기록이 없어도 identity 가 confirmed 로 판단됨에 주의"
+      ],
+      "error_code": null,
+      "validation_error": null,
+      "analyzer_version": "ap-eye.stage2-analyzer/9",
+      "model": "qwen3.5:4b",
+      "model_calls": 1,
+      "context_model_calls": 1,
+      "mcp": {
+        "tool": "read_session",
+        "events": 9,
+        "limits": {
+          "index": "filebeat-*",
+          "lookback_hours": 6,
+          "hits_per_search": 500
+        },
+        "status": "ok",
+        "protocol": "2025-11-25",
+        "transport": "stdio",
+        "search_calls": 4,
+        "result_sha256": "191e73b49b1067686af5294aaa6ea2fd6e4355e3f96dc9dc5edc2077c756f3d7",
+        "elapsed_seconds": 2.182,
+        "context_model_calls": 1
+      },
+      "session_events": 9,
+      "elapsed_seconds": 10.820408896001027
+    },
+    {
+      "case": "issue214-eval-5",
+      "job_id": "stage2:651884c37f101067f50115983c40c2b4974b92af679ec28706280dbeff7b4ce8",
+      "attempt": 6,
+      "saved_at": "2026-11-30T23:50:08.566673+00:00",
+      "before_decision": "보류",
+      "state": "completed",
+      "decision": "BOLA",
+      "reason": "확인된 주체와 객체에 대해 읽기가 금지되지만 실제 내용이 반환되어 BOLA다.",
+      "job_reason": null,
+      "basis": {
+        "access": "returned",
+        "object": "confirmed",
+        "identity": "confirmed",
+        "authorization": "denied"
+      },
+      "limitations": [
+        "소유자 정책 (owner_only) 이 적용되었음에도 콘텐츠가 반환된 이상 징후를 확인함."
+      ],
+      "error_code": null,
+      "validation_error": null,
+      "analyzer_version": "ap-eye.stage2-analyzer/9",
+      "model": "qwen3.5:4b",
+      "model_calls": 1,
+      "context_model_calls": 1,
+      "mcp": {
+        "tool": "read_session",
+        "events": 4,
+        "limits": {
+          "index": "filebeat-*",
+          "lookback_hours": 6,
+          "hits_per_search": 500
+        },
+        "status": "ok",
+        "protocol": "2025-11-25",
+        "transport": "stdio",
+        "search_calls": 4,
+        "result_sha256": "d139a335a9261dad7ccca10872bae42d03fbc4eaaa98f363ca9ffdba8b7c4c59",
+        "elapsed_seconds": 2.819,
+        "context_model_calls": 1
+      },
+      "session_events": 4,
+      "elapsed_seconds": 11.268599225000798
+    },
+    {
+      "case": "issue214-eval-6",
+      "job_id": "stage2:0ca2fa32a839f5c1eaff7118219432d69103dff6ae3814e2aeedfee3ad9fbe01",
+      "attempt": 11,
+      "saved_at": "2026-11-30T23:50:21.506384+00:00",
+      "before_decision": "정상",
+      "state": "completed",
+      "decision": "정상",
+      "reason": "인증 정보 없는 요청이 실제로 차단되어 내용이 반환되지 않았으므로 정상이다.",
+      "job_reason": null,
+      "basis": {
+        "access": "blocked",
+        "object": "confirmed",
+        "identity": "anonymous",
+        "authorization": "unknown"
+      },
+      "limitations": [
+        "소유자·공개 정책 근거가 없으므로 authorization 상태를 unknown 로 둔다.",
+        "로그인 기록 없이 actor 별칭만 있으므로 identity 를 anonymous 로 판단한다.",
+        "세션 흐름만으로 접근 권한을 추정할 수 없다."
+      ],
+      "error_code": null,
+      "validation_error": null,
+      "analyzer_version": "ap-eye.stage2-analyzer/9",
+      "model": "qwen3.5:4b",
+      "model_calls": 1,
+      "context_model_calls": 1,
+      "mcp": {
+        "tool": "read_session",
+        "events": 3,
+        "limits": {
+          "index": "filebeat-*",
+          "lookback_hours": 6,
+          "hits_per_search": 500
+        },
+        "status": "ok",
+        "protocol": "2025-11-25",
+        "transport": "stdio",
+        "search_calls": 3,
+        "result_sha256": "60bba685511f06081c7c43e629564d08f719d4cae39dcfa9fe79d938bcb8c52b",
+        "elapsed_seconds": 2.261,
+        "context_model_calls": 1
+      },
+      "session_events": 3,
+      "elapsed_seconds": 9.647775561003073
+    }
+  ],
+  "old_attempts_preserved": true
+}
