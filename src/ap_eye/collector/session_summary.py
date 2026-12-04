@@ -49,6 +49,13 @@ SAFE_FLAG_VALUES = frozenset({
     "admin", "user", "member", "guest", "viewer", "analyst", "owner", "moderator", "staff",
     "true", "false",
 })
+# 오류 응답 본문의 봉투 키. 본문 전체가 이 키들뿐이면 객체 내용이 반환되지 않았다고 본다(#274 리뷰)
+ERROR_ENVELOPE_KEYS = frozenset({
+    "status", "statuscode", "error", "errors", "error_description", "message", "msg", "detail", "details",
+    "code", "title", "type", "reason", "success", "timestamp", "path",
+})
+# #271: 쿼리에서 사용자를 가리켜 대상 객체를 고르는 키(예: DVAPI getNote?username=)
+USER_REF_QUERY_KEYS = frozenset({"username", "user", "owner", "email"})
 # 소유자·작성자 번호는 객체 ID와 뜻이 달라 from 객체 연결에서 제외한다
 OWNER_LINK_EXCLUDED = ("owner", "creator", "author")
 GENERIC_SEGMENTS = frozenset({
@@ -210,9 +217,10 @@ def _extract_object_template_and_kind(path: str, query: str) -> tuple[str | None
                     break
     elif query:
         for key, value in parse_qsl(query.lstrip("?"), keep_blank_values=False):
-            if _is_id_key(key) and value and not value.startswith("hmac:") and value != "***":
+            user_ref = key.lower() in USER_REF_QUERY_KEYS
+            if (_is_id_key(key) or user_ref) and value and not value.startswith("hmac:") and value != "***":
                 obj_id = value
-                target_kind = _id_key_kind(key) or endpoint_kind
+                target_kind = "user" if user_ref else _id_key_kind(key) or endpoint_kind
                 break
 
     return obj_id, template, target_kind, endpoint_kind
@@ -266,6 +274,19 @@ def _extract_fields(content) -> dict[str, object]:
 
     walk(content, "", 1)
     return found
+
+
+def _error_only(node, enveloped: bool = False) -> bool:
+    """본문 전체가 오류 봉투 키(중첩 포함)와 그 아래 스칼라 값뿐인지. 다른 키가 하나라도 있으면 내용이 있을 수 있다.
+
+    스칼라는 오류 봉투 키 아래에 있을 때만 오류 내용으로 본다. ["PRIVATE-NOTE"]처럼 봉투 밖 문자열은 내용이다.
+    """
+    if isinstance(node, dict):
+        return all(isinstance(key, str) and key.lower() in ERROR_ENVELOPE_KEYS and _error_only(value, True)
+                   for key, value in node.items())
+    if isinstance(node, list):
+        return all(_error_only(item, enveloped) for item in node)
+    return enveloped and (_is_scalar(node) or node is None)
 
 
 def _item_id(item: dict):
@@ -527,6 +548,13 @@ def summarize_session(events: list[dict], *, max_bytes: int = MAX_BYTES) -> dict
             resp_dict["bytes"] = resp_part["bytes"]
         if resp_part.get("logged"):
             resp_dict["logged"] = resp_part["logged"]
+            # 본문이 없거나(게이트웨이 logged=empty) 전부 기록된 본문이 비었거나 오류 봉투뿐일 때만 "내용 없음"을 남긴다.
+            # 전부 기록된 본문에 그 밖의 값이 있으면 "내용 있음"이다. 미수집·축약 본문은 판단하지 않는다
+            if resp_part["logged"] == "empty" or resp_part["logged"] == "full" and (resp_part.get("bytes") == 0 or (
+                    isinstance(resp_content, (dict, list)) and _error_only(resp_content))):
+                resp_dict["content"] = "none"
+            elif resp_part["logged"] == "full" and resp_content not in (None, ""):
+                resp_dict["content"] = "present"
         clipped_resp_fields = {
             key: pseudonyms.field_value(key, val)
             for key, val in list(raw_resp_fields.items())[:MAX_FIELDS]
@@ -564,6 +592,8 @@ def summarize_session(events: list[dict], *, max_bytes: int = MAX_BYTES) -> dict
             item["actor"] = actor_alias
         if client_alias:
             item["client"] = client_alias
+        # #271: 인증 헤더·세션 쿠키가 있었는지만 남긴다(값은 남기지 않음). gateway._actor가 None이면 비로그인.
+        item["auth"] = "present" if isinstance(actor_raw, str) and actor_raw else "none"
         item["method"] = method
         # 경로는 원시 객체 ID가 남지 않도록 정규화 템플릿을 쓰고, 쿼리 원문은 요약에 넣지 않는다
         item["path"] = safe_template

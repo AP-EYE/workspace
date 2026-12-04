@@ -21,12 +21,12 @@ from .contract import (STAGE2_BASIS_STATES, STAGE2_ERROR_CODES, STAGE2_SCHEMA_VE
                        Stage2ContractError, build_summary, make_stage2_result,
                        parse_stage2_analysis, _numbers_only)
 from .routing import ml_branch_state
-from .stage2_generation import REASONS, generation_schema, validate_conclusion
+from .stage2_generation import REASONS, check_facts, generation_schema, validate_conclusion
 
 CONFIG_PATH = Path(__file__).with_name('stage2-config.json')
 INPUT_VERSION = 'ap-eye.stage2-input/1'
 SESSION_INPUT_VERSION = 'ap-eye.stage2-input/2'
-ANALYZER_VERSION = 'ap-eye.stage2-analyzer/4'
+ANALYZER_VERSION = 'ap-eye.stage2-analyzer/5'
 RULE_SOURCE_REF, ML_SOURCE_REF = 'first-stage-input', 'first-stage-ml'
 GENERATED_SOURCE_REFS = (RULE_SOURCE_REF, ML_SOURCE_REF)
 _SAFE_VERSION = re.compile(r'[A-Za-z0-9._-]{1,32}')
@@ -77,12 +77,43 @@ def first_stage_state(first: object) -> str:
 _SESSION_FLAG_LEAVES = frozenset({'role', 'admin', 'visibility', 'public', 'private', 'shared'})
 
 
+def _session_anchor(session: dict | None) -> dict | None:
+    events = session.get('events') if isinstance(session, dict) else None
+    if not isinstance(events, list):
+        return None
+    return next((item for item in events if isinstance(item, dict) and item.get('anchor')), None)
+
+
+def session_facts(session: dict | None) -> dict[str, str]:
+    """#271: basis states read from the logs by rule, not left to the model.
+
+    - identity=anonymous: the anchor carried no auth header or session cookie (summary auth=none).
+    - access=blocked: 401/403 whose fully logged body is empty or only an error envelope (summary content=none).
+      An unlogged, truncated or unsummarized body is never read as "nothing returned".
+    - access=returned: 2xx whose fully logged body holds something besides an error envelope (summary content=present).
+      Empty JSON ([], {}, null) and error-only bodies are not read as "object returned".
+    """
+    anchor = _session_anchor(session)
+    if not anchor:
+        return {}
+    facts = {}
+    if anchor.get('auth') == 'none':
+        facts['identity'] = 'anonymous'
+    resp = anchor.get('resp') if isinstance(anchor.get('resp'), dict) else {}
+    status = anchor.get('status')
+    if status in (401, 403) and resp.get('content') == 'none':
+        facts['access'] = 'blocked'
+    elif isinstance(status, int) and 200 <= status < 300 and resp.get('content') == 'present':
+        facts['access'] = 'returned'
+    return facts
+
+
 def session_refs(session: dict | None) -> dict[str, str]:
     """세션 요약에서 계약 근거 카탈로그를 고정 순서로 만든다. authorization은 만들지 않는다.
 
-    - identity: anchor.actor에 로그인 기록(login_seq)과 식별자(ids)가 확인된 경우에만 제공.
+    - identity: anchor.actor에 로그인 기록(login_seq)과 식별자(ids)가 확인됐거나, 인증 정보가 없는 익명 요청일 때 제공.
     - object: anchor.object가 있을 때 제공.
-    - access: 응답 본문이 수집돼 객체 내용(fields/list)이 확인됐거나 401/403 차단일 때만 제공.
+    - access: session_facts가 반환(2xx 본문 수집) 또는 차단(401/403)을 확인했을 때 제공.
     """
     if not isinstance(session, dict):
         return {}
@@ -90,8 +121,9 @@ def session_refs(session: dict | None) -> dict[str, str]:
     if not isinstance(events, list) or not events:
         return {}
     refs = {'ev:session:flow': 'observation'}
-    anchor = next((item for item in events if isinstance(item, dict) and item.get('anchor')), None)
+    anchor = _session_anchor(session)
     if anchor:
+        facts = session_facts(session)
         actor = anchor.get('actor')
         actors = session.get('actors') if isinstance(session.get('actors'), dict) else {}
         actor_info = actors.get(actor) if isinstance(actor, str) and actor else None
@@ -99,16 +131,18 @@ def session_refs(session: dict | None) -> dict[str, str]:
                 and isinstance(actor_info.get('login_seq'), int)
                 and not isinstance(actor_info.get('login_seq'), bool)
                 and isinstance(actor_info.get('ids'), dict)
-                and any(k.rsplit('.', 1)[-1].lower() not in _SESSION_FLAG_LEAVES for k in actor_info['ids'])):
+                and any(k.rsplit('.', 1)[-1].lower() not in _SESSION_FLAG_LEAVES for k in actor_info['ids'])
+                or 'identity' in facts):
             refs['ev:session:identity'] = 'identity'
         if anchor.get('object'):
             refs['ev:session:object'] = 'object'
-        resp = anchor.get('resp') if isinstance(anchor.get('resp'), dict) else {}
-        has_body_evidence = resp.get('logged') == 'full' and bool(resp.get('fields') or resp.get('list'))
-        is_blocked_status = anchor.get('status') in (401, 403) and not (resp.get('fields') or resp.get('list'))
-        if has_body_evidence or is_blocked_status:
+        if 'access' in facts:
             refs['ev:session:access'] = 'access'
     return refs
+
+
+def input_facts(prepared: dict) -> dict[str, str]:
+    return session_facts(prepared.get('session')) if 'session' in prepared else {}
 
 
 def _validate_session_summary(session: object) -> None:
@@ -264,6 +298,8 @@ def render_stage2_prompt(prepared: dict) -> tuple[str, str]:
 - 근거가 없거나 불충분하면 unknown. 같은 kind의 독립 근거 2개 이상이 충돌하면 conflicting.
 판정표(identity/object가 모두 confirmed일 때):
   allowed + returned -> 정상; denied + blocked -> 정상; denied + returned -> BOLA.
+익명 요청 판정: identity가 anonymous(인증 헤더·세션 쿠키 없음)이고 access가 blocked이면 객체·권한과 관계없이 정상이다.
+log_facts는 로그에서 규칙으로 확인한 상태다. 해당 basis는 반드시 그 상태로 쓰고 evidence에서 근거를 설명한다.
 미확인/충돌/그 밖의 조합은 보류하고 context.limitations에 구체적인 부족 사유를 적는다.
 요청량, HTTP 200, 타인 소유, 높은 confidence만으로 위반을 확정하지 않는다.
 규칙 신호(source=rule)와 ML 신호(source=ml)는 선별 신호일 뿐 인가 근거가 아니다. 이상 신호만으로 denied나 BOLA를 확정하지 않는다.
@@ -281,14 +317,16 @@ confidence는 0~1 숫자, 미확인은 -1. context.refs는 []이다.
 - 반드시 "정찰 → 인증 → 객체 조회 → 응답" 순서와 요청·응답 연결 관계를 따라 읽는다.
 - actors.login_seq·ids는 로그인 응답으로 확인된 자기 가명 식별자이고, events[].from은 요청한 object가 앞서 나온 같은 종류 객체 응답(seq·field)과의 연결이다.
 - anchor의 object가 자기 식별자와 같은 가명인지, 정찰이나 앞선 응답에서 얻은 객체인지, anchor 응답(status·resp.fields 예: owner 가명)이 누구 객체를 반환했는지를 순서대로 확인한다.
-- 세션 근거 참조: ev:session:flow는 전체 흐름·생략 구간(observation), ev:session:identity는 로그인 응답으로 식별자가 확인된 요청 주체(identity), ev:session:object는 anchor.object와 from 연결(object), ev:session:access는 수집된 응답 본문(logged=="full" 및 fields/list) 또는 401/403 차단 근거(access)를 가리킨다.
+- 세션 근거 참조: ev:session:flow는 전체 흐름·생략 구간(observation), ev:session:identity는 로그인 응답으로 식별자가 확인된 요청 주체 또는 인증 정보 없는 익명 요청(identity), ev:session:object는 anchor.object와 from 연결(object), ev:session:access는 수집된 응답 본문(logged=="full" 및 fields/list) 또는 401/403 차단 근거(access)를 가리킨다.
 - 로그인 기록 없이 actor 별칭만 있으면 identity는 unknown, 응답 본문이 수집되지 않은 HTTP 200만 있으면 access는 unknown으로 둔다.
+- events[].auth는 요청에 인증 정보가 있었는지(present/none)만 나타낸다. object는 경로·쿼리의 객체 식별자(사용자 지칭 쿼리 키 포함)의 가명이다.
 - 세션 흐름이 있을 때 evidence[].reason에는 seq를 들어 흐름을 적는다(예: "정찰(seq 1) → 로그인(seq 3, A1 user.id=V3) → 객체 V2 조회(seq 5) → 200 owner=V5").
 - 세션 흐름만으로 authorization을 추정하지 않는다. 타인 객체가 반환됐더라도 공개·공유 여부를 알려주는 독립 정책·소유자 권한 근거가 없으면 authorization은 unknown으로 두고, context.limitations에 관측된 흐름과 부족한 권한 근거를 구체적으로 적는다.
 - input.session이 없으면 기존 근거만 사용한다.
 추가 키, 마크다운, 생각 과정 없이 Schema에 맞는 JSON 객체 하나만 출력하라. /no_think'''
-    return system, json.dumps({'input': prepared, 'conclusion_reasons': REASONS,
-                               'output_schema': generation_schema(catalog(prepared))}, ensure_ascii=False)
+    facts = input_facts(prepared)
+    return system, json.dumps({'input': prepared, 'log_facts': facts, 'conclusion_reasons': REASONS,
+                               'output_schema': generation_schema(catalog(prepared), facts)}, ensure_ascii=False)
 
 
 def analyze_stage2(prepared: dict, *, analysis_id=None, backend=None, config=None) -> dict:
@@ -344,13 +382,13 @@ def analyze_stage2(prepared: dict, *, analysis_id=None, backend=None, config=Non
         # Production Ollama uses constrained output. Injected text backends keep
         # the same validation and are useful for deterministic failure tests.
         if hasattr(backend, 'generate_structured'):
-            text = backend.generate_structured(system, user, generation_schema(catalog(prepared)))
+            text = backend.generate_structured(system, user, generation_schema(catalog(prepared), input_facts(prepared)))
         else:
             text = backend.generate(system, user)
         if not isinstance(text, str) or not text.strip():
             return finish('error', 'empty_response')
         analysis = parse_stage2_analysis(text, evidence_catalog=catalog(prepared))
-        return finish('ok', analysis=validate_conclusion(analysis))
+        return finish('ok', analysis=validate_conclusion(check_facts(analysis, input_facts(prepared))))
     except Stage2ContractError as error:
         # Code/path are validator-owned. Do not store untrusted raw output or
         # exception text; the synthetic-fixture probe can opt in to raw capture.

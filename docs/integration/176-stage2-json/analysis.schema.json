@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "ap-eye.stage2-analysis/4",
+  "title": "ap-eye.stage2-analysis/5",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -14,7 +14,7 @@
   ],
   "properties": {
     "schema_version": {
-      "const": "ap-eye.stage2-analysis/4"
+      "const": "ap-eye.stage2-analysis/5"
     },
     "decision": {
       "type": "string",
@@ -63,6 +63,7 @@
             "state": {
               "enum": [
                 "confirmed",
+                "anonymous",
                 "unknown",
                 "conflicting"
               ]
@@ -469,6 +470,24 @@
                     "properties": {
                       "state": {
                         "const": "denied"
+                      }
+                    }
+                  },
+                  "access": {
+                    "properties": {
+                      "state": {
+                        "const": "blocked"
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "identity": {
+                    "properties": {
+                      "state": {
+                        "const": "anonymous"
                       }
                     }
                   },
