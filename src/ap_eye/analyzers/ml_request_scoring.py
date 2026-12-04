@@ -26,12 +26,35 @@ MAX_REQUEST_ROWS = 50  # persisted/displayed per-request rows; counts always cov
 CAVEAT = '미검증 임계값·탐지품질 평가 아님, BOLA 판정 아님'
 
 
+def _variable_schema_ops_problem(names: list[str]) -> str | None:
+    """Operational policy for a structurally-valid VARIABLE_REQUEST_FEATURE_SCHEMA bundle (#291).
+
+    ``variable_schema_ok`` only proves the declared names are known/computable -- it stays a pure
+    structural check used by training/offline ablation too, so the operational rules below live here
+    instead, on the activation/inference boundary shared by ``incompatible_reason`` (used by
+    ``score_requests``) and ``activation_problem``. This runs for ANY variable-1 bundle reaching this
+    point, whether newly activated or already set directly/previously active -- there is no grandfathering.
+
+    - owner-aware production serving requires ``owner_is_other``: without it the bundle cannot tell
+      actor-owned from other-owned responses, which is the whole point of the owner-aware slot.
+    - ``unique_targets_recent`` is computed batch-locally (see ``project_requests``) and never carries
+      state across batches/workers/restarts, so a bundle that declares it cannot be trusted for
+      operational activation or inference yet. It remains fine for training/offline ablation.
+    """
+    if 'owner_is_other' not in names:
+        return 'owner-aware production slot requires the owner_is_other feature'
+    if 'unique_targets_recent' in names:
+        return 'unique_targets_recent has no cross-batch state support; this bundle cannot be activated/scored operationally'
+    return None
+
+
 def incompatible_reason(bundle) -> str | None:
     """Why ``bundle`` cannot score single requests, or ``None`` if it can.
 
     Two schemas may score: the fixed ``/2`` contract (exact 16-dim ``ESTIMATOR_FEATURES``, unchanged
-    behavior) or ``VARIABLE_REQUEST_FEATURE_SCHEMA`` (any subset/order of ``KNOWN_FEATURES``, #214 12/4).
-    Anything else (legacy /1, ablation, an unrecognized schema id) is incompatible.
+    behavior) or ``VARIABLE_REQUEST_FEATURE_SCHEMA`` (any subset/order of ``KNOWN_FEATURES``, #214 12/4),
+    subject to the operational policy in ``_variable_schema_ops_problem`` (#291). Anything else
+    (legacy /1, ablation, an unrecognized schema id) is incompatible.
     """
     from .ml_request_adapter import VARIABLE_REQUEST_FEATURE_SCHEMA, variable_schema_ok
     if getattr(bundle, 'unit', None) != REQUEST_UNIT:
@@ -42,9 +65,10 @@ def incompatible_reason(bundle) -> str | None:
             return 'bundle features differ from the request feature contract'
         return None
     if schema == VARIABLE_REQUEST_FEATURE_SCHEMA:
-        if not variable_schema_ok(list(bundle.features)):
+        names = list(bundle.features)
+        if not variable_schema_ok(names):
             return 'bundle declares a feature not in the known/computable feature registry'
-        return None
+        return _variable_schema_ops_problem(names)
     return 'bundle feature_schema is not a request-scorable contract'
 
 

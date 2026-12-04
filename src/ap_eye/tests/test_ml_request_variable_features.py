@@ -70,10 +70,31 @@ class VariableRowTests(unittest.TestCase):
 
 
 class ScoringCompatibilityTests(unittest.TestCase):
-    def test_variable_schema_bundle_with_known_subset_is_compatible(self):
-        bundle = _Bundle('request', VARIABLE_REQUEST_FEATURE_SCHEMA, ['owner_is_other', 'unique_targets_recent'])
+    """#291: structural validity (variable_schema_ok) is necessary but not sufficient for operational
+    activation/inference -- incompatible_reason/activation_problem additionally enforce owner_is_other
+    and reject unique_targets_recent for ANY variable-1 bundle, new or already set/active."""
+
+    def test_variable_schema_bundle_with_owner_is_other_and_no_unique_targets_recent_is_allowed(self):
+        bundle = _Bundle('request', VARIABLE_REQUEST_FEATURE_SCHEMA, ['owner_is_other', 'response_bytes'])
         self.assertIsNone(incompatible_reason(bundle))
         self.assertIsNone(activation_problem(bundle))
+
+    def test_variable_schema_bundle_missing_owner_is_other_is_rejected(self):
+        bundle = _Bundle('request', VARIABLE_REQUEST_FEATURE_SCHEMA, ['response_bytes'])
+        self.assertIsNotNone(incompatible_reason(bundle))
+        self.assertIsNotNone(activation_problem(bundle))
+
+    def test_variable_schema_bundle_declaring_unique_targets_recent_is_rejected(self):
+        bundle = _Bundle('request', VARIABLE_REQUEST_FEATURE_SCHEMA, ['owner_is_other', 'unique_targets_recent'])
+        self.assertIsNotNone(incompatible_reason(bundle))
+        self.assertIsNotNone(activation_problem(bundle))
+
+    def test_both_violations_report_the_owner_is_other_error_first(self):
+        # fixed error-priority order: structural error -> owner_is_other missing -> unique_targets_recent
+        bundle = _Bundle('request', VARIABLE_REQUEST_FEATURE_SCHEMA, ['unique_targets_recent'])
+        self.assertEqual('owner-aware production slot requires the owner_is_other feature',
+                         incompatible_reason(bundle))
+        self.assertEqual(incompatible_reason(bundle), activation_problem(bundle))
 
     def test_variable_schema_bundle_with_an_opaque_name_is_incompatible(self):
         bundle = _Bundle('request', VARIABLE_REQUEST_FEATURE_SCHEMA, ['f1', 'f2', 'f3', 'f4'])
@@ -87,6 +108,14 @@ class ScoringCompatibilityTests(unittest.TestCase):
     def test_unrecognized_schema_id_is_incompatible(self):
         bundle = _Bundle('request', 'made-up-schema/9', ['owner_is_other'])
         self.assertIsNotNone(incompatible_reason(bundle))
+
+    def test_a_previously_active_or_directly_injected_bundle_gets_the_same_verdict(self):
+        # no grandfathering: a bundle that is already set/active sees identical policy, not just new uploads
+        already_active = _Bundle('request', VARIABLE_REQUEST_FEATURE_SCHEMA, ['unique_targets_recent', 'owner_is_other'])
+        directly_injected = _Bundle('request', VARIABLE_REQUEST_FEATURE_SCHEMA, ['unique_targets_recent', 'owner_is_other'])
+        self.assertEqual(incompatible_reason(already_active), incompatible_reason(directly_injected))
+        self.assertEqual(activation_problem(already_active), activation_problem(directly_injected))
+        self.assertIsNotNone(incompatible_reason(already_active))
 
 
 class ProjectionCarriesExtraFeatureTests(unittest.TestCase):
