@@ -906,7 +906,12 @@ class OpsIntegrationTests(unittest.TestCase):
             updated = next(row for row in local.get('/api/operations').json()['analyses']
                            if row['id'] == alert['id'])
             self.assertEqual(updated['payload']['state'], 'reviewing')
-            self.assertTrue(updated['payload']['revised'])
+            # Appending one more matching request updates the evidence digest in place without
+            # flipping revised when the verdict and routing decision did not change (#290).
+            self.assertNotEqual(updated['payload']['input_digest'], alert['payload']['input_digest'])
+            self.assertEqual(updated['payload']['rule_result']['observed']['requests'],
+                             alert['payload']['rule_result']['observed']['requests'] + 1)
+            self.assertFalse(updated['payload']['revised'])
 
     def _assert_local_retention_preserves_alert(self, boundary):
         from fastapi.testclient import TestClient

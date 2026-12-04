@@ -20,7 +20,7 @@ from .ml_bundle import (SCHEMA_VERSION, THRESHOLD_SOURCE, BundleError, DetectorB
 from .ml_detectors import DETECTOR_NAMES, create_detector
 from collections import Counter
 
-from .ml_request_adapter import (ABLATION_FEATURE_SCHEMA, ESTIMATOR_FEATURES, LEGACY_REQUEST_FEATURE_SCHEMA,
+from .ml_request_adapter import (ABLATION_FEATURE_SCHEMA, ESTIMATOR_FEATURES, EXTRA_FEATURES, LEGACY_REQUEST_FEATURE_SCHEMA,
                                  PROJECTION_FIELDS, REQUEST_FEATURE_SCHEMA, REQUEST_FEATURES, REQUEST_UNIT,
                                  ablation_features, ablation_row, request_row, unscorable_reason)
 
@@ -40,7 +40,11 @@ def train_bundle(*, detector_name: str, features: list, api_id: str, baseline_wi
     import pyod
     import sklearn
 
-    params = {} if params is None else params
+    params = {} if params is None else dict(params)
+    if detector_name == "cblof" and "random_state" not in params:
+        # CBLOF wraps KMeans, whose seed defaults to None -> the same data can fit differently or fail run to
+        # run. Pin a default so a bundle is reproducible; callers can still override random_state in params (#297).
+        params["random_state"] = 0
     if unit == REQUEST_UNIT or feature_schema in (REQUEST_FEATURE_SCHEMA, ABLATION_FEATURE_SCHEMA,
                                                   LEGACY_REQUEST_FEATURE_SCHEMA):
         production = (unit == REQUEST_UNIT and feature_schema == REQUEST_FEATURE_SCHEMA
@@ -56,7 +60,18 @@ def train_bundle(*, detector_name: str, features: list, api_id: str, baseline_wi
     if output_path.exists() and not overwrite:
         raise FileExistsError(f"{output_path} already exists (pass overwrite/--force to replace it)")
     detector = create_detector(detector_name, params)
-    detector.fit(np.asarray(baseline_windows, dtype=float))
+    try:
+        detector.fit(np.asarray(baseline_windows, dtype=float))
+    except ValueError as exc:
+        if detector_name == "cblof" and "cluster separation" in str(exc).lower():
+            # CBLOF's KMeans can fail to separate clusters on some data/seed combinations even with a pinned
+            # seed; surface the cause instead of the bare sklearn message (#297).
+            raise ValueError(
+                "cblof could not form valid cluster separation on these baseline_windows "
+                f"(random_state={params.get('random_state')!r}); try more baseline rows or a different "
+                "random_state in params"
+            ) from exc
+        raise
     scores = np.asarray(getattr(detector, "decision_scores_", []), dtype=float)
     threshold = getattr(detector, "threshold_", None)
     if scores.size == 0 or not np.all(np.isfinite(scores)):
@@ -129,8 +144,10 @@ def validate_request_projections(requests: object, api_id: str) -> list[dict]:
         if item.get("api_id") != api_id:
             raise ValueError("training is single-API: every projection must have the declared api_id")
         features = item.get("features")
-        if not isinstance(features, dict) or set(features) != set(REQUEST_FEATURES):
-            raise ValueError(f"requests[{index}] features do not match the {REQUEST_FEATURE_SCHEMA} key set")
+        if not isinstance(features, dict) or set(features) - set(REQUEST_FEATURES) - set(EXTRA_FEATURES) \
+                or not set(REQUEST_FEATURES) <= set(features):
+            raise ValueError(f"requests[{index}] features do not match the {REQUEST_FEATURE_SCHEMA} key set"
+                             " (or an unrecognized extra key)")
     keys = [item["request_key"] for item in requests]
     if len(set(keys)) != len(keys):
         raise ValueError("duplicate request_key in training projections")
