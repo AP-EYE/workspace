@@ -1,0 +1,67 @@
+{
+  "requests": 109,
+  "labels": {
+    "pending": 37,
+    "bola": 33,
+    "normal": 39
+  },
+  "model_calls": 0,
+  "models": {
+    "jev_policy": {
+      "crosstab": {
+        "bola->insufficient": 14,
+        "bola->normal": 1,
+        "bola->suspect": 18,
+        "normal->insufficient": 2,
+        "normal->normal": 37,
+        "pending->insufficient": 21,
+        "pending->normal": 8,
+        "pending->suspect": 8
+      },
+      "to_stage2": 63,
+      "bola_missed_as_normal": 1,
+      "normal_filtered": 37,
+      "auc_not_normal_bola_vs_normal": 0.9767,
+      "median_latency_ms": 200.275
+    },
+    "semif_policy": {
+      "crosstab": {
+        "bola->suspect": 33,
+        "normal->suspect": 39,
+        "pending->suspect": 37
+      },
+      "to_stage2": 109,
+      "bola_missed_as_normal": 0,
+      "normal_filtered": 0,
+      "auc_not_normal_bola_vs_normal": 0.5439,
+      "median_latency_ms": 1263.2567000000563
+    },
+    "jev_no_policy": {
+      "crosstab": {
+        "bola->insufficient": 28,
+        "bola->suspect": 5,
+        "normal->insufficient": 23,
+        "normal->suspect": 16,
+        "pending->insufficient": 33,
+        "pending->suspect": 4
+      },
+      "to_stage2": 109,
+      "bola_missed_as_normal": 0,
+      "normal_filtered": 0,
+      "auc_not_normal_bola_vs_normal": 0.8019,
+      "median_latency_ms": 192.683
+    },
+    "semif_no_policy": {
+      "crosstab": {
+        "bola->suspect": 33,
+        "normal->suspect": 39,
+        "pending->suspect": 37
+      },
+      "to_stage2": 109,
+      "bola_missed_as_normal": 0,
+      "normal_filtered": 0,
+      "auc_not_normal_bola_vs_normal": 0.6939,
+      "median_latency_ms": 1089.4892000032996
+    }
+  }
+}
