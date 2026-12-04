@@ -18,7 +18,7 @@ import urllib.request
 from unittest.mock import patch
 
 from ap_eye.collector.exact_search import CollectionError
-from ap_eye.collector.masking import STAGE2_PREFIX_PREVIEWS_ENV, stage2_prefix_previews_enabled, without_prefix_previews
+from ap_eye.collector.masking import STAGE2_PREFIX_PREVIEWS_ENV, prepare_prefix_previews, stage2_prefix_previews_enabled
 from ap_eye.collector.session import es_search, group_session
 from ap_eye.model.backends.ollama import OllamaBackend
 from ap_eye.model.stage2 import analyze_stage2, prepare_input, prepare_session_input
@@ -147,7 +147,8 @@ def collect(args):
         url = endpoint(variant, 8080)
         ids = []
         for case in session_cases():
-            headers = {"Content-Type": case.get("type", "application/json"), **case.get("headers", {})}
+            headers = {"Content-Type": case.get("type", "application/json"),
+                       "User-Agent": "ap-eye-prefix-masking-e2e", **case.get("headers", {})}
             data = json.dumps(case["request"], ensure_ascii=False).encode() if "request" in case else None
             req = urllib.request.Request(url + case["uri"], data=data, headers=headers, method=case.get("method", "POST"))
             with urllib.request.urlopen(req, timeout=10) as reply:
@@ -175,21 +176,21 @@ def collect(args):
         assert len(events) == 3, (variant, len(events))
         with patch.dict(os.environ, {STAGE2_PREFIX_PREVIEWS_ENV: "0"}):
             default = prepare_session_input(FIRST, events=events)
-        assert "abc*****" not in json.dumps(default)
+        assert "abc***" not in json.dumps(default)
         with patch.dict(os.environ, {STAGE2_PREFIX_PREVIEWS_ENV: "1"}):
             prepared = (prepare_input(FIRST, session=old.summarize_session(events)) if variant == "before"
                         else prepare_session_input(FIRST, events=events))
         summaries = prepared["session"]["events"]
         if variant != "before":
-            assert summaries[0]["req"]["masked"]["/body/password"] == "abc*****"
-            assert summaries[1]["resp"]["masked"]["/body/password"] == "xyz*****"
-            assert summaries[2]["resp"]["masked"]["/body/password"] == "abc*****"
-            assert summaries[2]["req"]["masked"]["/query/0/password"] == "a&+****"
-            assert summaries[2]["req"]["masked"]["/headers/x-password"] == "hdr*****"
-            assert summaries[2]["resp"]["masked"]["/headers/x-secret"] == "res*****"
-            assert summaries[2]["resp"]["masked"]["/body/items/0/secret"] == "nes*********"
-            assert without_prefix_previews(prepared["session"]) == default["session"]
-            assert "abc*****" in json.dumps(docs)
+            assert summaries[0]["req"]["masked"]["/body/password"] == "abc***"
+            assert summaries[1]["resp"]["masked"]["/body/password"] == "xyz***"
+            assert summaries[2]["resp"]["masked"]["/body/password"] == "abc***"
+            assert summaries[2]["req"]["masked"]["/query/0/password"] == "a&+***"
+            assert summaries[2]["req"]["masked"]["/headers/x-password"] == "hdr***"
+            assert summaries[2]["resp"]["masked"]["/headers/x-secret"] == "res***"
+            assert summaries[2]["resp"]["masked"]["/body/items/0/secret"] == "nes***"
+            assert prepare_prefix_previews(prepared["session"], include_masked=False) == default["session"]
+            assert "abc***" in json.dumps(docs)
         mcp_modes = []
         if variant == "evidence":
             config = {"backend": "ollama", "model": "test:tool-selector", "endpoint": "http://127.0.0.1:11434",
@@ -199,7 +200,7 @@ def collect(args):
                     trace = {}
                     actual = enrich(prepare_input(FIRST), ids[-1], config, trace, backend=SessionSelector())
                     assert actual == expected
-                    assert ("abc*****" in json.dumps(actual)) == (flag == "1")
+                    assert ("abc***" in json.dumps(actual)) == (flag == "1")
                     mcp_modes.append({"opt_in": flag == "1", **trace})
         raw_log = (runtime / "logs" / variant / "access.log").read_text(encoding="utf-8")
         serialized = json.dumps([docs, events, prepared], ensure_ascii=False) + raw_log

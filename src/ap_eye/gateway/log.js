@@ -27,15 +27,17 @@ function print(text) {
     return key ? 'hmac:' + crypto.createHmac('sha256', key).update(text).digest('hex').slice(0, 16) : null;
 }
 
-// Unicode 코드 포인트 기준 3글자. 3글자 이하는 전부 가리고 빈 문자열은 유지한다.
+// Unicode 코드 포인트 기준 앞 3글자 + 고정 ***. 짧거나 손상된 값은 ***, 빈 값은 빈 문자열.
 function maskPrefix(value) {
     if (typeof value !== 'string') {
         return '***';
     }
+    if (!value) {
+        return '';
+    }
     const chars = value.match(/[\uD800-\uDBFF][\uDC00-\uDFFF]|[\s\S]/g) || [];
     const invalid = chars.some(function (char) { return char.length === 1 && /[\uD800-\uDFFF\uFFFD]/.test(char); });
-    const keep = chars.length > 3 && !invalid ? 3 : 0;
-    return chars.slice(0, keep).join('') + '*'.repeat(chars.length - keep);
+    return chars.length > 3 && !invalid ? chars.slice(0, 3).join('') + '***' : '***';
 }
 
 // #295 evidence.js도 같은 규칙을 쓴다. 본문 전체 대신 선택한 비밀번호류의 미리보기만 남긴다.

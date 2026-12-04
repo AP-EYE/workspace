@@ -16,15 +16,19 @@ def stage2_prefix_previews_enabled() -> bool:
     return os.environ.get(STAGE2_PREFIX_PREVIEWS_ENV) == "1"
 
 
-def without_prefix_previews(session: dict) -> dict:
-    """Remove previews from an already prepared session without changing the stored input."""
+def prepare_prefix_previews(session: dict, *, include_masked: bool) -> dict:
+    """Apply today's preview format or remove previews from a stored session snapshot."""
     events = []
     for event in session["events"]:
-        clean = {key: value for key, value in event.items() if key != "masked_omitted"}
+        clean = dict(event)
+        if not include_masked:
+            clean.pop("masked_omitted", None)
         for side in ("req", "resp"):
             part = clean.get(side)
             if isinstance(part, dict) and ("masked" in part or "masked_truncated" in part):
                 remaining = {key: value for key, value in part.items() if key not in ("masked", "masked_truncated")}
+                if include_masked:
+                    remaining.update(sanitize_previews(part))
                 if remaining:
                     clean[side] = remaining
                 else:
@@ -41,10 +45,11 @@ def mask_prefix(value) -> str:
     """Idempotent for gateway previews and legacy ***. Count Unicode code points like log.js."""
     if not isinstance(value, str):
         return "***"
+    if not value:
+        return ""
     # JSON may contain an unpaired surrogate. Never forward it to UTF-8 summary serialization.
     valid = not any(0xD800 <= ord(char) <= 0xDFFF or ord(char) == 0xFFFD for char in value)
-    keep = 3 if len(value) > 3 and valid else 0
-    return value[:keep] + "*" * (len(value) - keep)
+    return value[:3] + "***" if len(value) > 3 and valid else "***"
 
 
 def masked_headers(headers: dict) -> dict:

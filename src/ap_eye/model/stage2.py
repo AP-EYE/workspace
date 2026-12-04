@@ -14,7 +14,7 @@ from pathlib import Path
 import re
 from time import perf_counter
 
-from ap_eye.collector.masking import stage2_prefix_previews_enabled, without_prefix_previews
+from ap_eye.collector.masking import prepare_prefix_previews, stage2_prefix_previews_enabled
 from ap_eye.collector.session_summary import SCHEMA as SESSION_SCHEMA, summarize_session
 from ap_eye.screening.ownership import load_ownership_from_env
 from .connector import (ModelResponseError, ModelUnavailable, _model_identity,
@@ -195,8 +195,7 @@ def prepare_input(first: dict, *, evidence: list | tuple = (), generated: list |
         raise ValueError('invalid evidence summaries')
     if session is not None:
         _validate_session_summary(session)
-        if not stage2_prefix_previews_enabled():
-            session = without_prefix_previews(session)
+        session = prepare_prefix_previews(session, include_masked=stage2_prefix_previews_enabled())
     numeric = build_summary(first)
     # Insufficient windows may have no matched rule. Actual numeric observations
     # still explain what is present, without inventing an alert or a missing value.
@@ -316,10 +315,11 @@ def catalog(prepared: dict) -> dict:
 
 def render_stage2_prompt(prepared: dict) -> tuple[str, str]:
     include_masked = stage2_prefix_previews_enabled()
-    if not include_masked and 'session' in prepared:
-        prepared = {**prepared, 'session': without_prefix_previews(prepared['session'])}
+    if 'session' in prepared:
+        prepared = {**prepared, 'session': prepare_prefix_previews(prepared['session'], include_masked=include_masked)}
     preview_guidance = (
-        '- req.masked·resp.masked는 앞 3글자와 별표만 담은 실험용 미리보기다. 같은 미리보기도 다른 원래 값일 수 '
+        '- req.masked·resp.masked는 앞 3글자 뒤에 고정 ***를 붙인 실험용 미리보기다. 빈 값은 빈 문자열이고, '
+        '3글자 이하이거나 손상된 값은 ***다. 별표 수는 원래 길이를 나타내지 않는다. 같은 미리보기도 다른 원래 값일 수 '
         '있으므로 동일 사용자·자격 증명·접근 권한의 확정 근거로 쓰지 않는다. '
         'masked_truncated·masked_omitted는 미리보기 생략을 뜻한다.\n'
     ) if include_masked else ''
@@ -412,10 +412,10 @@ def analyze_stage2(prepared: dict, *, analysis_id=None, backend=None, config=Non
             return finish('skipped', 'skipped_disabled' if state == 'disabled' else 'skipped_no_alert')
         items = prepared['evidence']
         rebuilt = prepare_input({'status': 'ok', 'decision': state}, evidence=items, session=session)
-        if session is not None and not stage2_prefix_previews_enabled():
-            # A job may already have a session from a previous experiment. Validate the
-            # remaining snapshot and apply today's setting before the final HTTP request.
-            prepared = {**prepared, 'session': without_prefix_previews(session)}
+        if session is not None:
+            # Apply today's opt-in setting and marker format to previously queued jobs.
+            prepared = {**prepared, 'session': prepare_prefix_previews(
+                session, include_masked=stage2_prefix_previews_enabled())}
         if rebuilt != prepared:
             raise ValueError('invalid input')
         system, user = render_stage2_prompt(prepared)

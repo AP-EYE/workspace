@@ -100,19 +100,26 @@ class PrefixRulesTests(unittest.TestCase):
     def test_evidence_previews_are_allowlisted_and_remasked(self):
         self.assertEqual(sanitize_previews({"masked": {"/body/password": "abcdef12", "/body/email": "alice@example.test",
                                                         "/arbitrary/secret": "wrong-scope"}}),
-                         {"masked": {"/body/password": "abc*****"}})
+                         {"masked": {"/body/password": "abc***"}})
         self.assertEqual(sanitize_previews({"masked_truncated": True}), {"masked_truncated": True})
 
     def test_short_empty_unicode_and_legacy_values(self):
-        for value, expected in (("abcdef12", "abc*****"), ("abcother", "abc*****"), ("xyzdef12", "xyz*****"),
-                                ("a", "*"), ("ab", "**"), ("abc", "***"), ("", ""),
-                                ("가나다라마", "가나다**"), ("😀😃😄tail", "😀😃😄****"), (None, "***"),
+        for value, expected in (("abcdef12", "abc***"), ("abcother", "abc***"), ("xyzdef12", "xyz***"),
+                                ("a", "***"), ("ab", "***"), ("abc", "***"), ("", ""),
+                                ("가나다라마", "가나다***"), ("😀😃😄tail", "😀😃😄***"), (None, "***"),
                                 (1234, "***"), ({"nested": "secret"}, "***"), ("***", "***"),
-                                (chr(0xD800) + "abc", "****"), ("ab" + chr(0xDFFF) + "xyz", "******"),
-                                (chr(0xFFFD) + "abc", "****")):
+                                (chr(0xD800) + "abc", "***"), ("ab" + chr(0xDFFF) + "xyz", "***"),
+                                (chr(0xFFFD) + "abc", "***"), ("abc*****", "abc***")):
             with self.subTest(value=value):
                 self.assertEqual(mask_prefix(value), expected)
                 self.assertEqual(mask_prefix(expected), expected)
+
+    def test_masked_strings_do_not_encode_original_length(self):
+        for value in ("abcd", "abcdef12", "abcdefghijklmnop", "abc" + "x" * 1000):
+            with self.subTest(value_length=len(value)):
+                self.assertEqual(mask_prefix(value), "abc***")
+        for value in ("a", "ab", "abc"):
+            self.assertEqual(mask_prefix(value), "***")
 
     def test_legacy_mask_is_not_reconstructed_and_preview_does_not_confirm_identity(self):
         event = {"time": "2026-12-04T00:00:00Z", "method": "POST", "path": "/api/login", "status": 200,
@@ -129,7 +136,8 @@ class PrefixRulesTests(unittest.TestCase):
         self.assertEqual(len(out["masked"]), 8)
         self.assertTrue(out["masked_truncated"])
         event = {"time": "2026-12-04T00:00:00Z", "method": "POST", "path": "/api/login", "status": 200,
-                 "anchor": True, "request": {"logged": "full", "content": {"password": "abc" + "*" * 4000}}}
+                 "anchor": True, "request": {"logged": "full", "content": {
+                     "x" * 200 + f"{i}_password": "abcdef12" for i in range(8)}}}
         summary = summarize_session([event], max_bytes=1024, include_masked=True)
         self.assertLessEqual(len(json.dumps(summary).encode()), 1024)
         self.assertTrue(summary["events"][0]["masked_omitted"])
@@ -139,8 +147,8 @@ class PrefixRulesTests(unittest.TestCase):
 class GatewayPrefixTests(unittest.TestCase):
     def test_nested_aliases_and_json_pointer_paths(self):
         body = {"a/b~c": [{"Pass_Word": "abcdef12", "pass-wd": "xyzdef12", "PWD": "abc", "client_secret": "abcother"}]}
-        expected = {"/body/a~1b~0c/0/Pass_Word": "abc*****", "/body/a~1b~0c/0/pass-wd": "xyz*****",
-                    "/body/a~1b~0c/0/PWD": "***", "/body/a~1b~0c/0/client_secret": "abc*****"}
+        expected = {"/body/a~1b~0c/0/Pass_Word": "abc***", "/body/a~1b~0c/0/pass-wd": "xyz***",
+                    "/body/a~1b~0c/0/PWD": "***", "/body/a~1b~0c/0/client_secret": "abc***"}
         for module in ("log.js", "evidence.js"):
             with self.subTest(module=module):
                 record = gateway_records([{"request": body}], module=module)[0]
@@ -148,8 +156,10 @@ class GatewayPrefixTests(unittest.TestCase):
                 self.assertEqual(summary["events"][0]["req"]["masked"], expected)
 
     def test_gateway_and_python_agree_for_supported_values(self):
-        values = ["abcdef12", "abcother", "xyzdef12", "", "a", "ab", "abc", "가나다라마", "😀😃😄tail",
-                  "***", None, 1234, False, ["secret"], {"nested": "secret"}, chr(0xD800) + "abc", "ab" + chr(0xDFFF) + "xyz", chr(0xFFFD) + "abc"]
+        values = ["abcd", "abcdef12", "abcdefghijklmnop", "abc" + "x" * 1000, "abcother", "xyzdef12",
+                  "", "a", "ab", "abc", "가나다라마", "😀😃😄tail",
+                  "***", "abc*****", None, 1234, False, ["secret"], {"nested": "secret"},
+                  chr(0xD800) + "abc", "ab" + chr(0xDFFF) + "xyz", chr(0xFFFD) + "abc"]
         records = gateway_records([{"request": {"password": v}} for v in values])
         self.assertEqual([r["request"]["body"]["content"]["password"] for r in records],
                          [mask_prefix(v) for v in values])
@@ -161,19 +171,19 @@ class GatewayPrefixTests(unittest.TestCase):
         raw = urlencode([("pass%word", "public"), ("password", "a&+tail"), ("password", "가나다비밀"), ("pwd", "")])
         record = gateway_records([{"uri": "/api/login?" + raw, "request": raw,
                                    "type": "application/x-www-form-urlencoded"}])[0]
-        expected = [("pass%word", "public"), ("password", "a&+****"), ("password", "가나다**"), ("pwd", "")]
+        expected = [("pass%word", "public"), ("password", "a&+***"), ("password", "가나다***"), ("pwd", "")]
         self.assertEqual(parse_qsl(record["query"], keep_blank_values=True), expected)
         self.assertEqual(parse_qsl(record["request"]["body"]["content"], keep_blank_values=True), expected)
         event = to_event(to_record(es_document(record)))
         preview = summarize_session([event], include_masked=True)["events"][0]["req"]["masked"]
-        self.assertEqual(preview["/body/1/password"], "a&+****")
-        self.assertEqual(preview["/query/2/password"], "가나다**")
+        self.assertEqual(preview["/body/1/password"], "a&+***")
+        self.assertEqual(preview["/query/2/password"], "가나다***")
         evidence = gateway_records([{"uri": "/api/login?" + raw, "request": raw, "response": raw,
                                      "type": "application/x-www-form-urlencoded",
                                      "response_type": "application/x-www-form-urlencoded"}], module="evidence.js")[0]
-        self.assertEqual(evidence["request"]["masked"]["/body/1/password"], "a&+****")
-        self.assertEqual(evidence["request"]["masked"]["/query/2/password"], "가나다**")
-        self.assertEqual(evidence["response"]["masked"]["/body/1/password"], "a&+****")
+        self.assertEqual(evidence["request"]["masked"]["/body/1/password"], "a&+***")
+        self.assertEqual(evidence["request"]["masked"]["/query/2/password"], "가나다***")
+        self.assertEqual(evidence["response"]["masked"]["/body/1/password"], "a&+***")
         broken = gateway_records([{"uri": "/?bad%=abcdef&password=%E0%A4%A"}])[0]
         self.assertEqual(broken["query"], "bad%=***&password=***")
 
@@ -185,7 +195,7 @@ class GatewayPrefixTests(unittest.TestCase):
         self.assertEqual(token, records[2]["request"]["headers"]["authorization"])
         no_key = gateway_records(cases, key="")
         self.assertEqual(no_key[0]["response"]["body"]["content"]["token"], "***")
-        self.assertEqual(no_key[0]["request"]["body"]["content"]["password"], "abc*****")
+        self.assertEqual(no_key[0]["request"]["body"]["content"]["password"], "abc***")
         cookie = gateway_records([{"headers": {"Cookie": "secret=abcdef12"}}])[0]["request"]["headers"]["cookie"]["secret"]
         self.assertTrue(cookie.startswith("hmac:"))
 
@@ -204,16 +214,16 @@ class GatewayPrefixTests(unittest.TestCase):
             default = prepare_session_input(FIRST, events=events)
             os.environ[STAGE2_PREFIX_PREVIEWS_ENV] = "1"
             prepared = prepare_session_input(FIRST, events=events)
-        self.assertIn("abc*****", json.dumps(docs))
-        self.assertNotIn("abc*****", json.dumps(default))
+        self.assertIn("abc***", json.dumps(docs))
+        self.assertNotIn("abc***", json.dumps(default))
         summary = prepared["session"]
-        self.assertEqual(summary["events"][0]["req"]["masked"]["/body/password"], "abc*****")
-        self.assertEqual(summary["events"][1]["resp"]["masked"]["/body/password"], "xyz*****")
+        self.assertEqual(summary["events"][0]["req"]["masked"]["/body/password"], "abc***")
+        self.assertEqual(summary["events"][1]["resp"]["masked"]["/body/password"], "xyz***")
         anchor = summary["events"][2]
-        self.assertEqual(anchor["req"]["masked"]["/query/0/password"], "a&+****")
-        self.assertEqual(anchor["req"]["masked"]["/headers/x-password"], "hdr*****")
-        self.assertEqual(anchor["resp"]["masked"]["/headers/x-secret"], "res*****")
-        self.assertEqual(anchor["resp"]["masked"]["/body/items/0/secret"], "nes*********")
+        self.assertEqual(anchor["req"]["masked"]["/query/0/password"], "a&+***")
+        self.assertEqual(anchor["req"]["masked"]["/headers/x-password"], "hdr***")
+        self.assertEqual(anchor["resp"]["masked"]["/headers/x-secret"], "res***")
+        self.assertEqual(anchor["resp"]["masked"]["/body/items/0/secret"], "nes***")
         for stage in (records, docs, events, prepared):
             serialized = json.dumps(stage, ensure_ascii=False)
             for raw in (TOKEN, "abcdef12", "xyzdef12", "abcother", "nested-value", "hdr-tail", "res-tail", "a&+tail"):
@@ -244,6 +254,8 @@ class GatewayPrefixTests(unittest.TestCase):
         thread.start()
         try:
             config = {**CONFIG, "endpoint": f"http://127.0.0.1:{server.server_port}"}
+            legacy = deepcopy(prepared)
+            legacy["session"]["events"][0]["req"]["masked"]["/body/password"] = "abc***********"
             for value in (None, "true", "1"):
                 with self.subTest(switch=value), patch.dict(os.environ):
                     if value is None:
@@ -252,17 +264,18 @@ class GatewayPrefixTests(unittest.TestCase):
                         os.environ[STAGE2_PREFIX_PREVIEWS_ENV] = value
                     expected = prepared if value == "1" else default
                     # Simulate retrying a previously prepared experimental job after opt-out.
-                    result = analyze_stage2(prepared, config=config)
+                    result = analyze_stage2(legacy, config=config)
                     self.assertEqual((result["model_calls"], result["result"]["status"]), (1, "ok"))
                     messages = captured[-1]["messages"]
                     self.assertEqual(json.loads(messages[1]["content"])["input"], expected)
                     self.assertEqual("req.masked" in messages[0]["content"], value == "1")
-                    self.assertEqual("abc*****" in messages[1]["content"], value == "1")
+                    self.assertEqual("abc***" in messages[1]["content"], value == "1")
         finally:
             server.shutdown()
             server.server_close()
             thread.join(timeout=2)
-        self.assertEqual(summary["events"][0]["req"]["masked"]["/body/password"], "abc*****")
+        self.assertEqual(summary["events"][0]["req"]["masked"]["/body/password"], "abc***")
+        self.assertEqual(legacy["session"]["events"][0]["req"]["masked"]["/body/password"], "abc***********")
 
     def test_mcp_additional_lookup_follows_the_same_opt_in(self):
         from ap_eye.collector.es_mcp import fetch_session
@@ -274,7 +287,7 @@ class GatewayPrefixTests(unittest.TestCase):
                 ), patch("ap_eye.collector.es_mcp.es_search", return_value=FakeES(docs)):
                     result = fetch_session(ANCHOR)
                     self.assertEqual(result["status"], "ok")
-                    self.assertEqual("abc*****" in json.dumps(result["session"]), enabled == "1")
+                    self.assertEqual("abc***" in json.dumps(result["session"]), enabled == "1")
                     expected = prepare_session_input(FIRST, events=group_session(FakeES(docs), ANCHOR, through_anchor=True))
                     self.assertEqual(prepare_input(FIRST, session=result["session"]), expected)
 
@@ -292,8 +305,8 @@ class GatewayPrefixTests(unittest.TestCase):
         case = {"request": {"password": "abcdef12", "email": "private@example.test"},
                 "response": {"items": [{"secret": "nested-value"}], "memo": "private memo"}}
         record = gateway_records([case], module="evidence.js")[0]
-        self.assertEqual(record["request"]["masked"], {"/body/password": "abc*****"})
-        self.assertEqual(record["response"]["masked"], {"/body/items/0/secret": "nes*********"})
+        self.assertEqual(record["request"]["masked"], {"/body/password": "abc***"})
+        self.assertEqual(record["response"]["masked"], {"/body/items/0/secret": "nes***"})
         self.assertNotIn("content", record["request"]["body"])
         self.assertNotIn("content", record["response"]["body"])
         for raw in ("abcdef12", "nested-value", "private@example.test", "private memo"):
