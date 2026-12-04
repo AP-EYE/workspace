@@ -43,6 +43,11 @@ REQUEST_FEATURE_SCHEMA = 'ap-eye.ml-request-features/2'
 LEGACY_REQUEST_FEATURE_SCHEMA = 'ap-eye.ml-request-features/1'  # 4-feature contract: rejected (fail closed)
 # Owner-OUT ablations are experiments, never the production slot; they carry their own schema id.
 ABLATION_FEATURE_SCHEMA = 'ap-eye.ml-request-features/2-ablation'
+# #214 (12/4): a bundle may declare ANY ordered subset of KNOWN_FEATURES (count/order free), as long as
+# every base name it uses is a registered, well-defined feature -- never an opaque/undefined name. This is
+# NOT "arbitrary features": a name with no entry in KNOWN_FEATURES has no definition of how to compute it
+# from a request and can never be scored, uploaded-and-activated or not.
+VARIABLE_REQUEST_FEATURE_SCHEMA = 'ap-eye.ml-request-features/variable-1'
 REQUEST_UNIT = 'request'
 MISSING = -1
 
@@ -58,6 +63,22 @@ FEATURE_BOUNDS = {'response_bytes': (0, 1_000_000_000), 'response_object_count':
                   'query_param_count': (0, 100_000), 'record_sequential': (0, 1), 'owner_is_other': (0, 1)}
 _BINARY = ('record_sequential', 'owner_is_other')
 _INTEGER = ('response_object_count', 'status_class', 'query_param_count', 'record_sequential', 'owner_is_other')
+
+# #214 (12/4): one named feature NOT in the fixed /2 contract, added only so a variable-schema bundle has a
+# genuinely new (not just a subset of the 8) feature to reference. "Distinct record ids this actor requested
+# on this API in the preceding LOOKBACK window, not counting the current request." Computed batch-locally in
+# ``project_requests`` (see its docstring for the honest undercount caveat on small/frequent batches).
+UNIQUE_TARGETS_RECENT_LOOKBACK_SECONDS = 300
+EXTRA_FEATURES = ('unique_targets_recent',)
+EXTRA_BOUNDS = {'unique_targets_recent': (0, 100_000)}
+EXTRA_INTEGER = ('unique_targets_recent',)
+
+# The full registry a variable-schema bundle may draw its ordered feature list from: name -> (low, high).
+# A name absent here has no defined computation and can never be scored; this is what "variable feature
+# count" means in this codebase (any subset/order of KNOWN, computable features -- never opaque new names).
+KNOWN_FEATURES = {**FEATURE_BOUNDS, **EXTRA_BOUNDS}
+KNOWN_BINARY = set(_BINARY)
+KNOWN_INTEGER = set(_INTEGER) | set(EXTRA_INTEGER)
 
 
 def query_param_count(query: object) -> int | None:
@@ -112,9 +133,47 @@ def _hash(value: str) -> str:
     return hashlib.sha256(value.encode('utf-8')).hexdigest()[:32]
 
 
+def _unique_targets_recent(drafts: list[dict], record_ids: list) -> list[int]:
+    """Batch-local 'distinct record ids this actor requested on this api_id in the preceding
+    LOOKBACK window' (not counting the current request), one value per draft in input order.
+
+    Honest caveat: this is computed ONLY from ``drafts`` (one call's own batch), not the actor's
+    full history. A caller that re-invokes ``project_requests`` on small/frequent batches will
+    UNDERCOUNT (a target seen in an earlier call's batch is invisible to a later call's window) --
+    unlike ``record_sequential``/``owner_is_other``, this feature has no cross-call state yet.
+    -1 (missing) when the record id itself is unusable (unlike the others, 0 is a valid, real count:
+    "no other target seen yet" is a real answer, not an unknown).
+    """
+    from datetime import timedelta
+    from ap_eye.screening.features import stamp
+    order = sorted(range(len(drafts)), key=lambda i: stamp(drafts[i]['timestamp']))
+    out = [MISSING] * len(drafts)
+    recent: dict = {}
+    counts: dict = {}
+    for i in order:
+        draft, record_id = drafts[i], record_ids[i]
+        key = (draft['actor'], draft['api_id'])
+        if record_id is None or not draft['actor'] or not draft['api_id']:
+            out[i] = MISSING
+            continue
+        when = stamp(draft['timestamp'])
+        window_start = when - timedelta(seconds=UNIQUE_TARGETS_RECENT_LOOKBACK_SECONDS)
+        queue = recent.setdefault(key, [])
+        seen = counts.setdefault(key, {})
+        while queue and queue[0][0] <= window_start:
+            _, old = queue.pop(0)
+            seen[old] -= 1
+            if seen[old] == 0:
+                del seen[old]
+        out[i] = len(seen)  # BEFORE adding the current request
+        queue.append((when, record_id))
+        seen[record_id] = seen.get(record_id, 0) + 1
+    return out
+
+
 def project_requests(items: list[dict]) -> list[dict]:
-    """``items``: dicts with ``event`` (raw collector event), ``api_id``, pseudonymous ``actor`` and the derived
-    ``record_sequential`` / ``owner_is_other`` flags (default -1: unknown).
+    """``items``: dicts with ``event`` (raw collector event), ``api_id``, pseudonymous ``actor``, the derived
+    ``record_sequential`` / ``owner_is_other`` flags (default -1: unknown) and optional ``record_id``.
 
     Returns one projection per request, in input order. Keys never collapse: a request id seen twice
     or an id-less duplicate gets a distinct ``#n`` suffix, so duplicates stay separate samples.
@@ -127,6 +186,12 @@ def project_requests(items: list[dict]) -> list[dict]:
                        'timestamp': event['time'], 'api_id': item['api_id'], 'actor': item['actor'],
                        'features': safe_features(event, record_sequential=item.get('record_sequential', MISSING),
                                                  owner_is_other=item.get('owner_is_other', MISSING))})
+    # #214 (12/4): an EXTRA feature outside the fixed 8, merged in as a 9th key. The fixed /2 contract's
+    # unscorable_reason()/persisted_row() only ever read the original 8 names, so this extra key is
+    # invisible to (and cannot break) the committed production model.
+    extra_values = _unique_targets_recent(drafts, [item.get('record_id') for item in items])
+    for draft, value in zip(drafts, extra_values):
+        draft['features'] = {**draft['features'], 'unique_targets_recent': value}
     seen = Counter()
     out = []
     for draft in drafts:
@@ -142,8 +207,13 @@ def project_requests(items: list[dict]) -> list[dict]:
 
 
 def unscorable_reason(features: object) -> str | None:
-    """Why a persisted feature dict cannot be scored, or ``None``. Reasons are fixed words (no values)."""
-    if not isinstance(features, dict) or set(features) != set(REQUEST_FEATURES):
+    """Why a persisted feature dict cannot be scored, or ``None``. Reasons are fixed words (no values).
+
+    The fixed /2 contract tolerates exactly one kind of extra key: ``EXTRA_FEATURES`` (registered,
+    known features outside the 8, e.g. ``unique_targets_recent``) that a variable-schema bundle may
+    use. Any OTHER extra/unknown key still holds the request (never silently ignored)."""
+    if not isinstance(features, dict) or set(features) - set(REQUEST_FEATURES) - set(EXTRA_FEATURES) \
+            or not set(REQUEST_FEATURES) <= set(features):
         return 'invalid_feature'  # wrong/missing schema keys, or an extra key that could smuggle an identifier
     for name in REQUEST_FEATURES:
         value = features[name]
@@ -199,3 +269,60 @@ def request_to_vector(projection: dict) -> dict | None:
         return None
     return {'api_id': projection['api_id'], 'unit': REQUEST_UNIT, 'features': list(ESTIMATOR_FEATURES),
             'baseline_windows': [], 'observed_window': row}
+
+
+def variable_schema_ok(names: object) -> bool:
+    """True iff ``names`` is a non-empty list of distinct names, each either a KNOWN_FEATURES base
+    name or that name's ``_was_missing`` indicator. A bundle whose declared features all pass this
+    check may occupy the ``VARIABLE_REQUEST_FEATURE_SCHEMA`` slot: any subset/order of KNOWN,
+    computable features is allowed -- a name with no entry in KNOWN_FEATURES is never allowed,
+    there is no way to compute an undefined feature from a request.
+    """
+    if not isinstance(names, list) or not names or len(set(names)) != len(names):
+        return False
+    for name in names:
+        if not isinstance(name, str):
+            return False
+        base = name.removesuffix(MISSING_SUFFIX)
+        if base not in KNOWN_FEATURES:
+            return False
+    return True
+
+
+def unscorable_reason_variable(names: list[str], features: object) -> str | None:
+    """Generalization of ``unscorable_reason`` for a bundle that declares ``names`` (already
+    validated by ``variable_schema_ok``). Only the BASE features this particular bundle actually
+    uses are checked -- a feature it never references being unmeasured does not hold the request.
+    """
+    bases = sorted({name.removesuffix(MISSING_SUFFIX) for name in names})
+    if not isinstance(features, dict) or not set(bases) <= set(features):
+        return 'invalid_feature'
+    for name in bases:
+        value = features[name]
+        if type(value) not in (int, float) or not math.isfinite(value):
+            return 'invalid_feature'
+        if value == MISSING:
+            continue
+        low, high = KNOWN_FEATURES[name]
+        if not low <= value <= high or ((name in KNOWN_BINARY or name in KNOWN_INTEGER) and value != int(value)):
+            return 'invalid_feature'
+    # Mandatory only for bases this bundle actually declares: a model that never uses e.g.
+    # query_param_count is not held just because that value happens to be unmeasured.
+    if any(features[name] == MISSING for name in bases if name in MANDATORY_FEATURES):
+        return 'missing_feature'
+    return None
+
+
+def variable_request_row(names: list[str], features: object) -> list[float] | None:
+    """Build the estimator row for a bundle's own declared, ordered ``names`` (base and/or
+    ``_was_missing`` names freely mixed/subset/reordered), or ``None`` if unscorable."""
+    if unscorable_reason_variable(names, features) is not None:
+        return None
+    row = []
+    for name in names:
+        if name.endswith(MISSING_SUFFIX):
+            base = name.removesuffix(MISSING_SUFFIX)
+            row.append(1.0 if features[base] == MISSING else 0.0)
+        else:
+            row.append(0.0 if features[name] == MISSING else float(features[name]))
+    return row

@@ -324,7 +324,7 @@ def normalize_events(conn, events: list[dict], *, ownership=None, identity: dict
     if projected is not None:
         from ap_eye.analyzers.ml_request_adapter import project_requests
         projected.extend(project_requests([
-            {"event": event, "api_id": row["api_id"], "actor": row["actor"],
+            {"event": event, "api_id": row["api_id"], "actor": row["actor"], "record_id": row["record_id"],
              "record_sequential": row["record_sequential"], "owner_is_other": row.get("owner_is_other", -1)}
             for event, row in zip(sources, safe)]))
     return safe, anonymous

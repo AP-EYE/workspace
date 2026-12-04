@@ -27,14 +27,25 @@ CAVEAT = '미검증 임계값·탐지품질 평가 아님, BOLA 판정 아님'
 
 
 def incompatible_reason(bundle) -> str | None:
-    """Why ``bundle`` cannot score single requests, or ``None`` if it can."""
+    """Why ``bundle`` cannot score single requests, or ``None`` if it can.
+
+    Two schemas may score: the fixed ``/2`` contract (exact 16-dim ``ESTIMATOR_FEATURES``, unchanged
+    behavior) or ``VARIABLE_REQUEST_FEATURE_SCHEMA`` (any subset/order of ``KNOWN_FEATURES``, #214 12/4).
+    Anything else (legacy /1, ablation, an unrecognized schema id) is incompatible.
+    """
+    from .ml_request_adapter import VARIABLE_REQUEST_FEATURE_SCHEMA, variable_schema_ok
     if getattr(bundle, 'unit', None) != REQUEST_UNIT:
         return f'bundle unit {getattr(bundle, "unit", None)!r} is not {REQUEST_UNIT!r}'
-    if getattr(bundle, 'feature_schema', None) != REQUEST_FEATURE_SCHEMA:
-        return 'bundle feature_schema is not the request feature contract'
-    if list(bundle.features) != list(ESTIMATOR_FEATURES):
-        return 'bundle features differ from the request feature contract'
-    return None
+    schema = getattr(bundle, 'feature_schema', None)
+    if schema == REQUEST_FEATURE_SCHEMA:
+        if list(bundle.features) != list(ESTIMATOR_FEATURES):
+            return 'bundle features differ from the request feature contract'
+        return None
+    if schema == VARIABLE_REQUEST_FEATURE_SCHEMA:
+        if not variable_schema_ok(list(bundle.features)):
+            return 'bundle declares a feature not in the known/computable feature registry'
+        return None
+    return 'bundle feature_schema is not a request-scorable contract'
 
 
 def activation_problem(bundle) -> str | None:
@@ -93,6 +104,18 @@ def score_requests(bundle, requests: list[dict]) -> dict:
     if not requests:
         return {'status': 'insufficient_data', 'unit': REQUEST_UNIT, 'reason': 'no_requests', 'request_count': 0,
                 'requests': []}
+    variable = bundle.feature_schema != REQUEST_FEATURE_SCHEMA
+    if variable:
+        from .ml_request_adapter import unscorable_reason_variable, variable_request_row
+        names = list(bundle.features)
+
+        def _unscorable(features):
+            return unscorable_reason_variable(names, features)
+
+        def _row(features):
+            return variable_request_row(names, features)
+    else:
+        _unscorable, _row = unscorable_reason, request_row
     results = [None] * len(requests)
     pending, rows = [], []
     for index, item in enumerate(requests):
@@ -100,11 +123,11 @@ def score_requests(bundle, requests: list[dict]) -> dict:
         if item.get('api_id') != bundle.api_id:
             results[index] = {'request_key': key, 'status': 'unavailable', 'reason': 'api_mismatch'}
             continue
-        reason = unscorable_reason(item.get('features'))
+        reason = _unscorable(item.get('features'))
         if reason is not None:  # fixed words only: missing_feature (mandatory acquisition) / invalid_feature
             results[index] = {'request_key': key, 'status': 'insufficient_data', 'reason': reason}
             continue
-        row = request_row(item.get('features'))
+        row = _row(item.get('features'))
         pending.append(index)
         rows.append(row)
     threshold = float(bundle.model.threshold_)
@@ -157,7 +180,9 @@ def aggregate(results: list[dict], bundle, requests: list[dict] | None = None) -
               'trained_windows': bundle.trained_windows, 'trained_unit': bundle.unit,
               'feature_schema': bundle.feature_schema, 'threshold_source': bundle.threshold_source,
               'threshold_validated': bundle.threshold_validated, 'caveat': CAVEAT,
-              'feature_order': list(REQUEST_FEATURES), 'estimator_dim': len(ESTIMATOR_FEATURES)}
+              'feature_order': list(REQUEST_FEATURES) if bundle.feature_schema == REQUEST_FEATURE_SCHEMA
+                               else list(bundle.features),
+              'estimator_dim': len(bundle.features)}
     base = {'analyzer': NAME, 'version': VERSION, 'unit': REQUEST_UNIT, 'api_id': bundle.api_id,
             'request_count': len(results), 'scored_count': len(scored), 'anomalous_count': len(hits),
             'unscorable_count': len(results) - len(scored), 'requests_truncated': len(results) > MAX_REQUEST_ROWS,
