@@ -64,6 +64,30 @@ class ConfigTests(unittest.TestCase):
             self.assertEqual(caught.exception.status, 400)
             self.assertIn('GET /a' if 'owners' in config else 'POST /login', caught.exception.message)
 
+    def test_pr282_rules_are_accepted_and_selves_is_kept(self):
+        """#282 added query owners, owner_only and selves; a configuration using them must survive a save."""
+        folder = os.path.join(os.path.dirname(__file__), '..', '..', 'examples')
+        with open(os.path.join(folder, 'ownership-issue214.json'), encoding='utf-8') as handle:
+            config = json.load(handle)
+        normalized = ownership_settings.validate_config(config)
+        self.assertEqual((normalized['owners'], normalized['selves'], normalized['logins']),
+                         (config['owners'], config['selves'], {}))
+        self.assertEqual(len(Ownership(normalized).selves), 2)
+        self.assertNotIn('selves', ownership_settings.validate_config({'owners': {}}))  # never added
+        broken = {
+            'owner_only as text': {'owners': {'GET /a': {'query': 'username', 'owner_only': 'yes'}}},
+            'query with =': {'owners': {'GET /a': {'query': 'username=bob'}}},
+            'query with items': {'owners': {'GET /a': {'query': 'username', 'items': '/data'}}},
+            'owner and query': {'owners': {'GET /a': {'owner': '/id', 'query': 'username'}}},
+            'self user without slash': {'selves': {'GET /me': {'user': 'id'}}},
+            'self unknown key': {'selves': {'GET /me': {'user': '/id', 'token': '/token'}}},
+            'selves as list': {'selves': []},
+        }
+        for name, config in broken.items():
+            with self.assertRaises(ownership_settings.OwnershipError, msg=name) as caught:
+                ownership_settings.validate_config(config)
+            self.assertEqual(caught.exception.status, 400)
+
     def test_shipped_examples_pass(self):
         folder = os.path.join(os.path.dirname(__file__), '..', '..', 'examples')
         for name in ('ownership-vulnshop.json', 'ownership-memos.json'):
@@ -85,6 +109,13 @@ class SuggestionTests(unittest.TestCase):
         dumped = json.dumps(result)
         for raw in RAW:
             self.assertNotIn(raw, dumped)
+
+    def test_draft_keeps_self_rules(self):
+        selves = {'GET /api/profile': {'user': '/user/id'}}
+        result = ownership_settings.suggestions([to_event(record) for record in vulnshop()],
+                                                config={**LOGINS, 'selves': selves})
+        self.assertEqual(result['draft']['selves'], selves)
+        self.assertNotIn('selves', ownership_settings.suggestions([to_event(r) for r in vulnshop()], config=LOGINS)['draft'])
 
     def test_without_login_rules_nothing_is_confident(self):
         """#265: without the login match a per-user number can outscore the owner ID, so all go to review."""
@@ -168,6 +199,15 @@ class OwnershipApiTests(unittest.TestCase):
         self.assertNotEqual(second.json()['saved']['id'], saved['id'])
         self.assertEqual(self.audit().count(('root', 'ownership.save', 'ok')), 2)
         self.assertIsNone(self.app.state.ownership)  # saving never changes what the first stage uses (#288)
+
+    def test_saved_self_and_query_rules_round_trip(self):
+        """#282 rules saved from the dashboard come back unchanged (they were refused before)."""
+        config = {'owners': {'GET /api/getNote': {'query': 'username', 'owner_only': True}},
+                  'logins': {}, 'selves': {'GET /api/profile': {'user': '/user/username'}}}
+        response = self.admin.post(BASE, json={'config': config, 'revision': None})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(self.admin.get(BASE).json()['saved']['config'], config)
+        self.assertEqual(self.admin.post(f'{BASE}/check', json={'config': config}).json()['config'], config)
 
     def test_saved_login_rules_feed_the_next_suggestion(self):
         self.admin.post(BASE, json={'config': LOGINS, 'revision': None})

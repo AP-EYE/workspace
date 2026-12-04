@@ -233,8 +233,8 @@ def draft(results: list[dict], config: dict | None = None) -> tuple[dict, list[d
     per-user numeric field (card or phone number) outscores a string owner ID by the ID-shape weight
     (0.1, more than CLOSE), so it is not trusted for the draft. The draft is a file for a person to
     check and copy into AP_EYE_OWNERSHIP, never applied by itself: a wrong field silently swaps
-    "mine" and "someone else's" (#235). The login rules given with --config are kept so the draft is
-    a complete configuration.
+    "mine" and "someone else's" (#235). The login and self-endpoint rules (#282 `selves`) given with
+    --config are kept so the draft is a complete configuration.
     """
     owners, review = {}, []
     for api in results:
@@ -251,7 +251,10 @@ def draft(results: list[dict], config: dict | None = None) -> tuple[dict, list[d
             # decide without searching the full output; ties of three are common.
             review.append({"api_id": api["api_id"], "status": api["status"], "reason": reason,
                            "candidates": [{"rule": c["rule"], "score": c["score"]} for c in api["candidates"][:TOP]]})
-    return {"owners": owners, "logins": dict((config or {}).get("logins") or {})}, review
+    configuration = {"owners": owners, "logins": dict((config or {}).get("logins") or {})}
+    if (config or {}).get("selves"):
+        configuration["selves"] = dict(config["selves"])
+    return configuration, review
 
 
 def _rule_text(rule: dict) -> str:

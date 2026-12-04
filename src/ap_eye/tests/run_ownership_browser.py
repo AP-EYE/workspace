@@ -145,6 +145,16 @@ def main():
                 expect(page.locator('#owner-status')).to_contain_text('JSON Pointer')
                 page.reload()  # the saved version is still the one before
                 expect(page.locator('#owner-state')).to_contain_text('owners 2개')
+
+                # #282 rules (query owner, owner_only, selves) survive a save and a reload.
+                with282 = {'owners': {**picked['owners'], 'GET /api/getNote': {'query': 'username', 'owner_only': True}},
+                           'logins': picked['logins'], 'selves': {'GET /api/profile': {'user': '/user/username'}}}
+                page.locator('#owner-config').fill(json.dumps(with282))
+                page.locator('#owner-save').click()
+                expect(page.locator('#owner-status')).to_contain_text('저장했어요')
+                page.reload()
+                expect(page.locator('#owner-state')).to_contain_text('owners 3개')
+                assert json.loads(page.locator('#owner-config').input_value()) == with282
                 context.close()
 
                 # Mobile width: no sideways page scroll, table scrolls inside its wrapper.

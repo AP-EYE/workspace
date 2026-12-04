@@ -2400,7 +2400,10 @@ const opsOwnerReason = {close_to_next: '1·2순위 점수가 비슷함', no_logi
   insufficient_traffic: '트래픽 부족', no_candidates: '후보 없음'};
 const opsOwnerNote = {no_login_link: '로그인 근거 없음', close_to_next: '다음 후보와 비슷', same_for_all_requesters: '모든 요청자에게 같음',
   equals_path_id: '경로 ID와 같음'};
-const opsOwnerPointer = (rule) => (rule.items ? `${rule.items}[]${rule.owner}` : rule.owner);
+const opsOwnerPointer = (rule) => (rule.query ? `?${rule.query}` : rule.items ? `${rule.items}[]${rule.owner}` : rule.owner);
+// owners·logins always, selves (#282) only when the configuration has it, so a save or download keeps it.
+const opsOwnerConfig = (source) => ({owners: {...(source.owners || {})}, logins: {...(source.logins || {})},
+  ...(source.selves ? {selves: {...source.selves}} : {})});
 const opsOwnerSame = (left, right) => !!left && !!right && left.owner === right.owner && (left.items || '') === (right.items || '');
 
 function opsOwnerRow(api, index, current, review) {
@@ -2425,7 +2428,7 @@ async function renderOwnership(user) {
   let originals = {};  // each API's rule when the table was drawn (the "지금 설정" choice)
   let busy = false;
   const start = view.saved?.config || view.running || {owners: {}, logins: {}};
-  let config = {owners: {...(start.owners || {})}, logins: {...(start.logins || {})}};
+  let config = opsOwnerConfig(start);
   $('#page').innerHTML = `<div class="grid">${card('지금 상태', `<p id="owner-state" role="status"></p>`
       + `<p class="hint">저장해도 1차 선별기에는 바로 적용되지 않아요. 지금은 서버를 켤 때 읽는 AP_EYE_OWNERSHIP 파일을 씁니다. 저장한 설정을 재시작 없이 적용하는 기능은 #288에서 만듭니다. 그 전까지는 내려받은 파일을 AP_EYE_OWNERSHIP에 지정하세요.</p>`, {wide: true})}
     ${card('추천 받기', `<p class="hint">응답 본문이 남은 게이트웨이 로그(log.js)가 필요해요. 통합 서비스 게이트웨이(evidence.js)는 본문을 남기지 않아 추천할 수 없으니, log.js 형식 로그를 올려 주세요. 올린 로그는 저장하지 않아요.</p>
@@ -2535,7 +2538,7 @@ async function renderOwnership(user) {
     try {
       const saved = await opsPost(OPS_OWNERSHIP, {config: current, revision: view.saved?.id ?? null});
       view = {...view, saved: saved.saved};
-      config = {owners: {...saved.saved.config.owners}, logins: {...saved.saved.config.logins}};
+      config = opsOwnerConfig(saved.saved.config);
       showConfig();
       showState();
       say('저장했어요. 1차 선별기에는 아직 적용되지 않았어요(#288).');
