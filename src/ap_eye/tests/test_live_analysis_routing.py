@@ -167,5 +167,124 @@ class OwnerRuleRetentionTests(unittest.TestCase):
         self.assertEqual(1, evaluate.ml_calls)
 
 
+class InProgressWindowSelectionAndEnqueueTests(unittest.TestCase):
+    """#290 review fixes: newest window selection, coverage, completed-only enqueue, semantic revised."""
+
+    @staticmethod
+    def _batch_events(windows):
+        """windows: list of (start_iso, count)"""
+        from datetime import datetime, timedelta, timezone
+        from ap_eye.tests.test_default_analyzer import API as BATCH_API
+        events = []
+        for start_iso, count in windows:
+            origin = datetime.fromisoformat(start_iso.replace('Z', '+00:00')).astimezone(timezone.utc)
+            for idx in range(count):
+                when = (origin + timedelta(seconds=idx)).isoformat().replace('+00:00', 'Z')
+                events.append({'timestamp': when, 'api_id': BATCH_API, 'actor': 'alice',
+                               'record_id': f'r{idx}', 'status': 200})
+        return {'events': events, 'environment': 'test', 'source_id': 's', 'source_name': 'fixture',
+                'min_valid_start': None}
+
+    def _run_at(self, now_iso, windows, *, min_valid_start=None, rule_clear=False):
+        from datetime import datetime, timezone
+        now_dt = datetime.fromisoformat(now_iso.replace('Z', '+00:00')).astimezone(timezone.utc)
+
+        class Clock(datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return now_dt.astimezone(tz or timezone.utc)
+
+        batch = self._batch_events(windows)
+        batch['min_valid_start'] = min_valid_start
+        conn = Connection()
+        engine = clear_rule_engine if rule_clear else REAL_EVALUATE
+        with patch.object(live_analysis, 'datetime', Clock), \
+                patch.object(live_analysis, 'build_request_ml_result', return_value=ML_CLEAR), \
+                patch.object(live_analysis, 'evaluate_events', side_effect=engine), \
+                patch.object(live_analysis, 'first_stage_selector', return_value='rules'), \
+                patch.object(live_analysis, 'enqueue') as enqueued:
+            saved = live_analysis.evaluate_import(conn, 'b', batch, 'tester', fixed_rules(), None)
+        return saved, [row[1] for row in conn.rows], enqueued
+
+    def test_newest_in_progress_window_is_selected_even_when_completed_window_exists(self):
+        # Window A (00:00..00:05) is complete; window B (00:05..00:10) is in progress at 00:05:30.
+        saved, payloads, enqueued = self._run_at(
+            '2026-10-01T00:05:30Z',
+            [('2026-10-01T00:00:00Z', 3), ('2026-10-01T00:05:00Z', 2)],
+        )
+        self.assertEqual(saved, 1)
+        self.assertEqual(len(payloads), 1)
+        latest = payloads[0]
+        self.assertEqual(latest['start'], '2026-10-01T00:05:00Z')
+        self.assertIs(latest['window_complete'], False)
+        self.assertIs(latest['window_verified'], False)
+        self.assertEqual(latest['request_coverage'], {
+            'completed_windows': 1, 'evaluated_windows': 1, 'omitted_windows': 1,
+            'evaluated_requests': 2, 'omitted_requests': 3,
+        })
+        # Stage 2 must NOT be enqueued while the window is still open.
+        enqueued.assert_not_called()
+
+    def test_in_progress_rule_hit_never_enqueues_stage2(self):
+        saved, payloads, enqueued = self._run_at(
+            '2026-10-01T00:01:00Z',
+            [('2026-10-01T00:00:00Z', 25)],  # triggers burst/many_objects rule hit
+        )
+        self.assertEqual(saved, 1)
+        self.assertIs(payloads[0]['window_complete'], False)
+        self.assertIs(payloads[0]['rule_result']['alert'], True)
+        enqueued.assert_not_called()
+
+    def test_exact_boundary_end_marks_complete_and_excludes_future_and_cutoff_windows(self):
+        # 00:05:00Z is exact end of 00:00..00:05 (complete); 00:10:00Z is future (excluded).
+        saved, payloads, enqueued = self._run_at(
+            '2026-10-01T00:05:00Z',
+            [('2026-10-01T00:00:00Z', 2), ('2026-10-01T00:10:00Z', 4)],
+        )
+        self.assertEqual(saved, 1)
+        self.assertEqual(payloads[0]['start'], '2026-10-01T00:00:00Z')
+        self.assertIs(payloads[0]['window_complete'], True)
+        enqueued.assert_called_once()
+        # Cutoff excludes earlier window, empty eligible saves 0.
+        saved2, payloads2, enqueued2 = self._run_at(
+            '2026-10-01T00:05:00Z',
+            [('2026-10-01T00:00:00Z', 2)],
+            min_valid_start='2026-10-01T00:05:00Z',
+        )
+        self.assertEqual((saved2, len(payloads2)), (0, 0))
+        enqueued2.assert_not_called()
+
+    def test_decision_summary_ignores_counts_and_metadata_but_captures_verdict_and_routing(self):
+        base = {
+            'input_digest': 'a', 'batch_id': 'b1', 'window_complete': False, 'window_verified': False,
+            'anchor_request_id': 'req1', 'first_stage_selector': 'rules', 'rules_revision': 'r1',
+            'result': {'status': 'ok', 'decision': 'normal', 'alert': False, 'score': 0.1,
+                       'reason': '1 requests', 'observed': {'requests': 1},
+                       'observed_variables': {'requests': {'value': 1}},
+                       'signals': {'burst': {'matched': False, 'observed': {'requests': 1}}}},
+            'rule_result': {'status': 'ok', 'alert': False, 'observed': {'requests': 1},
+                            'signals': {'burst': {'matched': False, 'observed': {'requests': 1}}}},
+            'routing': {'state': 'no_signal', 'reason': 'both_clear', 'rule_state': 'clear', 'ml_state': 'clear'},
+        }
+        same_decision = {
+            **base,
+            'input_digest': 'z', 'batch_id': 'b2', 'window_complete': True, 'window_verified': True,
+            'anchor_request_id': 'req2', 'rules_revision': 'r2',
+            'result': {**base['result'], 'score': 0.25, 'reason': '5 requests',
+                       'observed': {'requests': 5}, 'observed_variables': {'requests': {'value': 5}},
+                       'signals': {'burst': {'matched': False, 'observed': {'requests': 5}}}},
+            'rule_result': {**base['rule_result'], 'observed': {'requests': 5},
+                            'signals': {'burst': {'matched': False, 'observed': {'requests': 5}}}},
+        }
+        self.assertEqual(live_analysis._decision_summary(base), live_analysis._decision_summary(same_decision))
+        hit = {**base, 'result': {**base['result'], 'alert': True,
+                                  'signals': {'burst': {'matched': True, 'observed': {'requests': 20}}}}}
+        self.assertNotEqual(live_analysis._decision_summary(base), live_analysis._decision_summary(hit))
+        owner_hit = {**base, 'result': {**base['result'], 'detail': {'owner_rule_triggered': True}}}
+        self.assertNotEqual(live_analysis._decision_summary(base), live_analysis._decision_summary(owner_hit))
+        routed = {**base, 'routing': {**base['routing'], 'reason': 'ml_hit', 'state': 'suspect', 'ml_state': 'hit'}}
+        self.assertNotEqual(live_analysis._decision_summary(base), live_analysis._decision_summary(routed))
+
+
 if __name__ == '__main__':
     unittest.main()
