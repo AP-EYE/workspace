@@ -158,10 +158,16 @@ VulnShop(`sr33jih/vulnshop`, API를 127.0.0.1에만 연 로컬 compose)을 `log.
   - `owner`·`items`·`visibility`·`user`·`token`은 `/`로 시작하는 JSON Pointer 문자열이어야 한다. 숫자 `items`는 적용하면 첫 응답에서 `AttributeError`가 났고, `/` 없는 `owner`(`user/id`)는 소유자를 찾지 못했다.
   - `public`은 문자열 목록이고 `visibility`와 함께 넣는다. `cookie`는 쿠키 이름 형식이다.
   - 규칙에 모르는 항목(예: `items` 대신 `item`)이 있으면 거부한다. 오타가 조용히 무시되면 잘못된 위치로 판정한다. #282의 `query`(쿼리 이름)·`owner_only`(참/거짓)와 `selves`의 `user`(JSON Pointer)도 같은 기준으로 검사한다(2026-12-04, #282 머지 후 반영). `query` 규칙은 화면에 `?username`처럼 보인다.
-- **경로의 식별자:** 명세 템플릿이 없는 경로에서는 이메일(`@`, `%40`)과 전화번호 모양(숫자와 `-`·`.` 8자 이상)의 경로 조각을 `{id}`로 묶는다. 전에는 `GET /api/users/user5@x.test`처럼 원문이 API 이름과 `owners` 키에 남았다. 사용자 이름(`/users/alice`)은 고정 경로(`/users/me`)와 구별할 수 없어 그대로 남는다. 이런 앱은 OpenAPI 명세를 등록해 템플릿으로 묶는다.
+- **경로의 식별자:** 명세 템플릿이 없는 경로에서는 이메일(`@`, `%40`)과 전화번호 모양(숫자와 `-`·`.` 8자 이상)의 경로 조각을 `{id}`로 묶는다. 전에는 `GET /api/users/user5@x.test`처럼 원문이 API 이름과 `owners` 키에 남았다.
+  - 사용자 이름(`/api/user/alice`)은 모양만으로는 고정 경로(`/users/me`)와 구별할 수 없다. 그래서 **경로 조각이 그 요청의 응답 본문에 값으로 들어 있으면** 식별자로 보고 `{id}`로 묶는다(`"username": "alice"`). 없는 사용자를 찔러 본 요청(`/api/user/ghost_probe`)처럼 응답에 그 값이 없어도, 응답으로 식별자임이 확인된 자리와 같은 위치면 같은 API로 묶는다. 숫자 ID 옆의 `/users/me`, 응답에 그 값이 없는 `/api/memo`는 그대로다.
+  - ARTEX 원본(10절)에서 DVAPI는 API 31개가 5개가 됐고 사용자 이름이 API 이름에 남지 않았다. crAPI 게시글 ID도 `{id}`로 묶였다. Memos·VulnShop·vuln-bank는 다른 API가 합쳐지지 않았다.
+  - 응답에 경로 조각과 같은 값이 우연히 있는 고정 경로는 잘못 묶일 수 있다. 명세를 등록하면 명세 템플릿을 그대로 쓴다. 인벤토리·트래픽 화면이 같이 쓰는 경로 묶기(`normalize_path`)는 바꾸지 않았다(후속).
 - **내장 시험 로그:** `AP_EYE_GATEWAY_LOG`가 compose 내장 test-api 로그(`src/.runtime/gateway/access.log`)를 가리키면 트래픽 가져오기처럼 추천에서도 서버 로그로 쓰지 않는다.
+- **고르기가 정책을 지운 문제(2차 리뷰):** 후보를 고르면 규칙을 통째로 바꿔 `visibility`·`public`(공개 글 예외)이 빠졌다. 같은 필드를 다시 고르면 사람이 쓴 규칙을 그대로 두고, 다른 필드를 고르면 `owner_only`와 (목록 위치 `items`가 같을 때) 공개 글 예외를 남긴다. 목록 위치가 바뀌어 예외가 빠지면 저장 전에 화면에 알린다.
+- **규칙 순서(2차 리뷰):** 1차 선별기와 게이트웨이는 처음 맞는 규칙을 쓴다. 그런데 저장소(JSONB)가 키 순서를 바꿔, `/api/users/profile`과 `/api/users/{id}`를 함께 두면 저장 전후로 다른 포인터를 읽었다. 저장·검사 때 고정 부분이 많은 경로를 앞에 두고(OpenAPI 규칙, 나머지는 적은 순서), 저장할 때 순서를 함께 남겨 다시 열거나 내려받아도 같다. 판정 코드(`screening/ownership.py`, `gateway/evidence.js`)는 바꾸지 않았다.
+- **배열 입력(2차 리뷰):** 화면이 `owners: []`를 `{}`로 바꿔 보내 기존 규칙이 빈 설정으로 저장됐다. 객체가 아닌 `owners`·`logins`·`selves`는 화면에서 거부한다.
 
 **확인**
 
-- `src/ap_eye/tests/test_ops_ownership_settings.py` 19개: 설정 검사(적용할 수 없는 규칙 9가지, 예시 설정 통과), #282 규칙(`query`·`owner_only`·`selves`) 통과와 잘못된 값 7가지 거부, 저장·내려받기 후 `selves` 유지, 초안의 `selves` 유지, 내려받기 검사, 내장 시험 로그 제외, `log.js` 로그 순위와 값 미포함, 로그인 없으면 확신 없음, `evidence.js` 로그는 `no_body`, 관리자 전용, 올린 로그 미저장, 서버 로그 사용, 버전 저장·동시 저장 거부·감사 기록·적용 안 됨, 저장한 `logins`로 다음 추천.
-- `src/ap_eye/tests/run_ownership_browser.py`(Chrome, `_test` DB, 합성 VulnShop·Memos 로그): 분석가 접근 거부, 링크 이동, 본문 없는 로그 안내, 로그인 없을 때 검토 표시, `logins`를 넣고 다시 추천하면 확신 2개, 고르기·되돌리기, 저장, 내려받기, 다시 열면 저장본, 깨진 JSON 안내, 모바일 너비(390px)에서 가로 스크롤 없음. 화면에 토큰·이메일 원문 없음.
+- `src/ap_eye/tests/test_ops_ownership_settings.py` 21개: 설정 검사(적용할 수 없는 규칙 9가지, 예시 설정 통과), 고정 경로 우선, 저장·다시 열기·내려받기 후 규칙 순서와 판정 유지, #282 규칙(`query`·`owner_only`·`selves`) 통과와 잘못된 값 7가지 거부, 저장·내려받기 후 `selves` 유지, 초안의 `selves` 유지, 내려받기 검사, 내장 시험 로그 제외, `log.js` 로그 순위와 값 미포함, 로그인 없으면 확신 없음, `evidence.js` 로그는 `no_body`, 관리자 전용, 올린 로그 미저장, 서버 로그 사용, 버전 저장·동시 저장 거부·감사 기록·적용 안 됨, 저장한 `logins`로 다음 추천.
+- `src/ap_eye/tests/run_ownership_browser.py`(Chrome, `_test` DB, 합성 VulnShop·Memos 로그): 분석가 접근 거부, 링크 이동, 본문 없는 로그 안내, 로그인 없을 때 검토 표시, `logins`를 넣고 다시 추천하면 확신 2개, 고르기·되돌리기, 저장, 내려받기, 다시 열면 저장본, 깨진 JSON 안내, 배열 입력 거부, 같은 필드를 다시 골라도 공개 글 예외 유지와 빠질 때 안내, 모바일 너비(390px)에서 가로 스크롤 없음. 화면에 토큰·이메일 원문 없음.

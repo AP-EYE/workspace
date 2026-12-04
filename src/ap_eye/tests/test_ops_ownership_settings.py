@@ -88,6 +88,15 @@ class ConfigTests(unittest.TestCase):
                 ownership_settings.validate_config(config)
             self.assertEqual(caught.exception.status, 400)
 
+    def test_fixed_routes_come_first(self):
+        """#292 review: the first matching rule wins, so /api/users/profile must come before /api/users/{id}."""
+        config = {'owners': {'GET /api/users/{id}': {'owner': '/recordOwner'},
+                             'GET /api/users/profile': {'owner': '/profileOwner'}}}
+        normalized = ownership_settings.validate_config(config)
+        self.assertEqual(list(normalized['owners']), ['GET /api/users/profile', 'GET /api/users/{id}'])
+        self.assertEqual(Ownership(normalized).owner_rule('GET', '/api/users/profile').owner, '/profileOwner')
+        self.assertEqual(Ownership(normalized).owner_rule('GET', '/api/users/7').owner, '/recordOwner')
+
     def test_shipped_examples_pass(self):
         folder = os.path.join(os.path.dirname(__file__), '..', '..', 'examples')
         for name in ('ownership-vulnshop.json', 'ownership-memos.json'):
@@ -208,6 +217,23 @@ class OwnershipApiTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(self.admin.get(BASE).json()['saved']['config'], config)
         self.assertEqual(self.admin.post(f'{BASE}/check', json={'config': config}).json()['config'], config)
+
+    def test_rule_order_and_matches_survive_save_reload_and_download(self):
+        """#292 review: JSONB reorders keys; a saved and reloaded configuration must match like the one sent."""
+        owners = {'GET /api/users/{id}': {'owner': '/recordOwner'}, 'GET /api/users/profile': {'owner': '/profileOwner'},
+                  # same number of fixed parts, both match /a/b/c: the order the person gave decides and is kept
+                  'GET /a/{x}/c': {'owner': '/x'}, 'GET /a/b/{y}': {'owner': '/y'}}
+        sent = {'owners': owners, 'logins': {}}
+        expected = list(ownership_settings.validate_config(sent)['owners'])
+        self.assertEqual(expected[:1], ['GET /api/users/profile'])
+        self.assertEqual(self.admin.post(BASE, json={'config': sent, 'revision': None}).status_code, 200)
+        reloaded = self.admin.get(BASE).json()['saved']['config']
+        downloaded = self.admin.post(f'{BASE}/check', json={'config': reloaded}).json()['config']
+        for config in (reloaded, downloaded):
+            self.assertEqual(list(config['owners']), expected)
+            rules = Ownership(config)
+            self.assertEqual((rules.owner_rule('GET', '/api/users/profile').owner, rules.owner_rule('GET', '/a/b/c').owner),
+                             ('/profileOwner', '/x'))
 
     def test_saved_login_rules_feed_the_next_suggestion(self):
         self.admin.post(BASE, json={'config': LOGINS, 'revision': None})

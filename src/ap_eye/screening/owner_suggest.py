@@ -49,14 +49,76 @@ UUID = re.compile(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-
 PERSONAL_SEGMENT = re.compile(r"[^/]*(?:@|%40)[^/]*|\+?\d[\d.\-]{6,}\d")
 
 
+PARAM = re.compile(r"\{[^/{}]+\}")
+
+
 def _api_template(path: str, templates) -> str:
     """The API path of a GET read: the spec template, else normalize_path with personal segments as {id}.
 
-    Without a spec template a username segment (/users/alice) cannot be told from a fixed one
-    (/users/me) and stays as it is; register the OpenAPI spec to group those.
+    One path alone cannot tell a username segment (/users/alice) from a fixed one (/users/me);
+    _value_segments() finds the ones the response itself shows to be a value.
     """
     template = normalize_path(path, templates, "GET")
     return "/".join("{id}" if PERSONAL_SEGMENT.fullmatch(part) else part for part in template.split("/"))
+
+
+def _scalar_texts(node: object, depth: int = 0, found: set | None = None) -> set:
+    """Text of every ID-like scalar in a JSON body (through objects and lists, MAX_DEPTH levels)."""
+    found = set() if found is None else found
+    if isinstance(node, dict):
+        node = list(node.values())
+    if isinstance(node, list):
+        if depth < MAX_DEPTH:
+            for item in node[:1000]:
+                _scalar_texts(item, depth + 1, found)
+        return found
+    text = _scalar(node)
+    if text is not None:
+        found.add(text)
+    return found
+
+
+def _value_segments(template: str, path: str, body: object) -> str:
+    """`template` with each literal segment that is also a value in this response replaced by {id}.
+
+    #292 review (DVAPI /api/user/<name>): normalize_path keeps a username segment, so the name reached
+    the API name. When the response carries that same text (`"username": "Alice"`), the segment is the
+    object's key, not a fixed route part; /api/memo, whose response has no value "memo", stays.
+    """
+    parts, raw = template.split("/"), path.split("/")
+    if len(parts) != len(raw):
+        return template
+    values = None
+    for i, (part, segment) in enumerate(zip(parts, raw)):
+        if i and part and part == segment and not PARAM.fullmatch(part):
+            values = _scalar_texts(body) if values is None else values
+            if segment in values:
+                parts[i] = "{id}"
+    return "/".join(parts)
+
+
+def _siblings(templates: set, valued: dict) -> dict:
+    """{template: grouped} for paths that differ from a response-proven {id} place only in that place.
+
+    DVAPI probes such as /api/user/invalid_user_123 get no matching value back, yet sit where
+    /api/user/<name> was shown to be a value; they are the same API. Only places proven by a response
+    (_value_segments) spread this way, so /api/users/me next to numeric /api/users/{id} stays.
+    """
+    proven = set()
+    for template, grouped in valued.items():
+        before, after = template.split("/"), grouped.split("/")
+        for i, (old, new) in enumerate(zip(before, after)):
+            if old != new:
+                proven.add((len(after), i, tuple(after[:i] + after[i + 1:])))
+    out = {}
+    for template in templates:
+        parts = valued.get(template, template).split("/")
+        for i, part in enumerate(parts):
+            if part and not PARAM.fullmatch(part) and (len(parts), i, tuple(parts[:i] + parts[i + 1:])) in proven:
+                parts[i] = "{id}"
+        if "/".join(parts) != template:
+            out[template] = "/".join(parts)
+    return out
 
 
 def _token(name: str) -> str:
@@ -137,6 +199,28 @@ def suggest(events: list[dict], *, ownership: Ownership | dict | None = None, te
     def fingerprint(text: str) -> str:
         return hmac.new(key, text.encode(), hashlib.sha256).hexdigest()
 
+    def readable(event: dict) -> dict | None:
+        response = event.get("response") or {}
+        body = response.get("content") if response.get("logged") == "full" else None
+        if event["method"] != "GET" or not event.get("actor") or not 200 <= event["status"] <= 299:
+            return None
+        return body if isinstance(body, dict) else None
+
+    # A literal segment seen as a value in any of its own responses is {id} for every read of that path.
+    patterns = [pattern for pattern, _, _ in templates]
+    grouped: dict = {}
+    unmatched: set = set()
+    for event in events:
+        body = readable(event)
+        if body is None or any(pattern.fullmatch(event["path"]) for pattern in patterns):
+            continue
+        template = _api_template(event["path"], templates)
+        unmatched.add(template)
+        valued = _value_segments(grouped.get(template, template), event["path"], body)
+        if valued != template:
+            grouped[template] = valued  # places found by earlier reads of the same path are kept
+    grouped.update(_siblings(unmatched, grouped))
+
     identity: dict = {}  # requester fingerprint -> user fingerprint, from logins seen so far
     apis: dict = {}
     for index in sorted(range(len(events)), key=lambda i: (stamp(events[i]["time"]), i)):
@@ -144,13 +228,12 @@ def suggest(events: list[dict], *, ownership: Ownership | dict | None = None, te
         login = login_identity(event, ownership.login_rule(event["method"], event["path"]))
         if login is not None:
             identity[fingerprint(login[0])] = fingerprint(login[1])
-        response = event.get("response") or {}
-        body = response.get("content") if response.get("logged") == "full" else None
-        actor = event.get("actor")
-        if (event["method"] != "GET" or not actor or not 200 <= event["status"] <= 299
-                or not isinstance(body, dict)):
+        body = readable(event)
+        if body is None:
             continue
+        actor = event.get("actor")
         template = _api_template(event["path"], templates)
+        template = grouped.get(template, template)
         api = apis.setdefault(f"GET {template}", _Api())
         actor = fingerprint(actor)
         api.reads[actor] = api.reads.get(actor, 0) + 1

@@ -108,6 +108,19 @@ def main():
                 assert after['owners'] == {'GET /api/memo': {'owner': '/creatorId', 'items': '/data'}}, after
                 page.locator('input[name="owner-1"][value="0"]').check()
 
+                # #292 review: picking the same field again keeps the public exception the person wrote.
+                memos_rule = {'owner': '/creatorId', 'items': '/data', 'visibility': '/visibility', 'public': ['PUBLIC']}
+                page.locator('#owner-config').fill(json.dumps({'owners': {'GET /api/memo': memos_rule}, **LOGINS}))
+                page.locator('#owner-pick-confident').click()
+                kept = json.loads(page.locator('#owner-config').input_value())
+                assert kept['owners']['GET /api/memo'] == memos_rule, kept
+                # A field in another list drops the exception, and the page says so before a save.
+                page.locator('#owner-config').fill(json.dumps({'owners': {'GET /api/memo': {**memos_rule, 'items': '/other'}}, **LOGINS}))
+                page.locator('#owner-config').dispatch_event('change')  # a rule no candidate matches redraws the table
+                page.locator('#owner-pick-confident').click()
+                expect(page.locator('#owner-status')).to_contain_text('공개 글 예외')
+                page.locator('#owner-config').fill(json.dumps(picked))
+
                 content = page.content()
                 for raw in RAW:
                     assert raw not in content, raw
@@ -135,6 +148,10 @@ def main():
                 page.locator('#owner-config').fill('{"owners": ')
                 page.locator('#owner-save').click()
                 expect(page.locator('#owner-config-error')).to_contain_text('설정 JSON을 읽을 수 없어요')
+                # #292 review: an array section is refused on the page, not sent as {} (which emptied the saved rules).
+                page.locator('#owner-config').fill(json.dumps({'owners': [], 'logins': picked['logins']}))
+                page.locator('#owner-save').click()
+                expect(page.locator('#owner-config-error')).to_contain_text('객체여야')
 
                 # A rule the first stage cannot apply is refused by download and save (#292 review).
                 page.locator('#owner-config').fill(json.dumps({'owners': {'GET /api/memo': {'owner': 'creatorId'}}}))

@@ -291,6 +291,29 @@ class TrafficAndInputTests(unittest.TestCase):
         self.assertIn("GET /api/users/me", run(fixed))
 
 
+class PathValueTests(unittest.TestCase):
+    """#292 review: a username in a path (DVAPI /api/user/<name>) must not become an API name."""
+
+    def test_segment_that_the_response_carries_becomes_id(self):
+        names = {5: "alice", 6: "bob", 7: "carol"}
+        records = [line(t, "GET", f"/api/user/{names[u]}", token=USERS[u], body={"user": {"username": names[u], "id": u}})
+                   for t in range(4) for u in USERS]
+        # a probe for a missing user gets no matching value back, but sits in the same place
+        records.append(line(20, "GET", "/api/user/ghost_probe", token=USERS[5], body={"error": "not found"}))
+        records += [line(30 + t, "GET", "/api/memo", token=USERS[u], body={"data": [{"creatorId": u}]})
+                    for t in range(4) for u in USERS]
+        result = suggest([to_event(r) for r in records], ownership=LOGINS)
+        self.assertEqual([api["api_id"] for api in result], ["GET /api/memo", "GET /api/user/{id}"])
+        text = json.dumps(result)
+        for raw in ("alice", "bob", "carol", "ghost_probe"):
+            self.assertNotIn(raw, text)
+
+    def test_fixed_part_next_to_numeric_ids_stays(self):
+        records = [line(t, "GET", f"/api/users/{u}", token=USERS[u], body=profile(u)) for t in range(4) for u in USERS]
+        records += [line(40 + t, "GET", "/api/users/me", token=USERS[u], body=profile(u)) for t in range(4) for u in USERS]
+        self.assertEqual(sorted(run(records)), ["GET /api/users/me", "GET /api/users/{id}"])
+
+
 class CliTests(unittest.TestCase):
     def test_cli_reads_a_gateway_log(self):
         with tempfile.TemporaryDirectory() as folder:

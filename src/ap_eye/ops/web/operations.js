@@ -2404,6 +2404,20 @@ const opsOwnerPointer = (rule) => (rule.query ? `?${rule.query}` : rule.items ? 
 // owners·logins always, selves (#282) only when the configuration has it, so a save or download keeps it.
 const opsOwnerConfig = (source) => ({owners: {...(source.owners || {})}, logins: {...(source.logins || {})},
   ...(source.selves ? {selves: {...source.selves}} : {})});
+// Picking a candidate replaces only the field (#292 review): the same field keeps the person's rule as it is, and a
+// new field keeps owner_only and, while the list (`items`) is the same, the public exception (visibility/public).
+// `dropped` names the exception the change removed, so the page can say so before a save.
+function opsOwnerPick(current, rule) {
+  if (opsOwnerSame(current, rule)) return {rule: {...current}, dropped: false};
+  const next = {...rule};
+  if (current && typeof current.owner_only === 'boolean') next.owner_only = current.owner_only;
+  const exception = !!current && (current.visibility !== undefined || current.public !== undefined);
+  const sameList = !!current && (current.items || '') === (rule.items || '');
+  if (exception && sameList) Object.assign(next, {visibility: current.visibility, public: current.public});
+  return {rule: next, dropped: exception && !sameList};
+}
+const opsOwnerDroppedNote = (apis) => (apis.length
+  ? `공개 글 예외(visibility·public)가 빠졌어요: ${apis.join(', ')}. 목록 위치가 바뀌어서예요. 저장 전에 설정 JSON을 확인하세요.` : '');
 const opsOwnerSame = (left, right) => !!left && !!right && left.owner === right.owner && (left.items || '') === (right.items || '');
 
 function opsOwnerRow(api, index, current, review) {
@@ -2455,6 +2469,13 @@ async function renderOwnership(user) {
     try {
       const parsed = JSON.parse(textarea.value);
       if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error();
+      // An array or other non-object section is refused here, not turned into {} (#292 review: owners: [] saved as empty).
+      const bad = ['owners', 'logins', 'selves'].filter((name) => parsed[name] !== undefined && parsed[name] !== null
+        && (typeof parsed[name] !== 'object' || Array.isArray(parsed[name])));
+      if (bad.length) {
+        $('#owner-config-error').textContent = `${bad.join(', ')}는 { }로 감싼 객체여야 해요.`;
+        return null;
+      }
       config = {...parsed, owners: {...(parsed.owners || {})}, logins: {...(parsed.logins || {})}};
       $('#owner-config-error').textContent = '';
       return config;
@@ -2481,12 +2502,22 @@ async function renderOwnership(user) {
       const row = result.apis[Number(input.name.slice('owner-'.length))];
       if (input.value === 'none') delete config.owners[row.api_id];
       else if (input.value === 'current') config.owners[row.api_id] = {...originals[row.api_id]};
-      else config.owners[row.api_id] = {...row.candidates[Number(input.value)].rule};
+      else {
+        const picked = opsOwnerPick(config.owners[row.api_id], row.candidates[Number(input.value)].rule);
+        config.owners[row.api_id] = picked.rule;
+        say(opsOwnerDroppedNote(picked.dropped ? [row.api_id] : []));
+      }
       showConfig();
     }));
     $('#owner-pick-confident')?.addEventListener('click', () => {
       if (!readConfig()) return;
-      Object.entries(result.draft.owners).forEach(([apiId, rule]) => { config.owners[apiId] = {...rule}; });
+      const dropped = [];
+      Object.entries(result.draft.owners).forEach(([apiId, rule]) => {
+        const picked = opsOwnerPick(config.owners[apiId], rule);
+        config.owners[apiId] = picked.rule;
+        if (picked.dropped) dropped.push(apiId);
+      });
+      say(opsOwnerDroppedNote(dropped));
       showConfig();
       drawTable();
     });

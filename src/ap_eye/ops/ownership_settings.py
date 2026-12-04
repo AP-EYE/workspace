@@ -75,6 +75,34 @@ def _rule_problem(section: str, rule: dict) -> str | None:
     return None
 
 
+PARAM = re.compile(r'\{[^/{}]+\}')
+
+
+def _literal_parts(route: str) -> int:
+    return sum(1 for part in route.partition(' ')[2].split('/') if part and not PARAM.fullmatch(part))
+
+
+def _fixed_first(section: dict) -> dict:
+    """Rules with more fixed path parts first, otherwise in the given order (#292 review).
+
+    The first stage and the gateway use the first rule whose route matches, so with /api/users/profile and
+    /api/users/{id} the order decides which pointer reads /api/users/profile. Fixed first is the OpenAPI
+    rule (inventory.traffic.spec_templates does the same) and does not depend on how a file was written.
+    """
+    return dict(sorted(section.items(), key=lambda item: -_literal_parts(item[0])))  # sorted() is stable
+
+
+def _in_order(config: dict, order: object) -> dict:
+    """`config` read back from JSONB (which reorders object keys) in the order recorded at save time."""
+    out = {}
+    for name, section in config.items():
+        keys = (order or {}).get(name) if isinstance(order, dict) else None
+        if isinstance(section, dict) and isinstance(keys, list) and sorted(keys) == sorted(section):
+            section = {key: section[key] for key in keys}
+        out[name] = _fixed_first(section) if isinstance(section, dict) else section
+    return out
+
+
 def validate_config(config) -> dict:
     """The ownership configuration as saved or downloaded: `owners`, `logins` and, when given, `selves`
     (#282), each readable by Ownership, with pointers and value types the first stage can apply (#292
@@ -95,7 +123,7 @@ def validate_config(config) -> dict:
             problem = _rule_problem(section, rule)
             if problem:
                 raise OwnershipError(400, f'{section}의 {key}: {problem}')
-    return normalized
+    return {name: _fixed_first(section) for name, section in normalized.items()}
 
 
 def with_body(events: list[dict]) -> int:
@@ -131,7 +159,7 @@ def latest(conn, context: dict) -> dict | None:
     if not row:
         return None
     return {'id': row['id'], 'username': row['username'], 'at': row['at'].astimezone(timezone.utc).isoformat(),
-            'config': row['payload']['config']}
+            'config': _in_order(row['payload']['config'], row['payload'].get('order'))}
 
 
 def save(conn, context: dict, username: str, config, expected_revision: str | None, audit) -> dict:
@@ -144,7 +172,10 @@ def save(conn, context: dict, username: str, config, expected_revision: str | No
             raise OwnershipError(409, '소유자 설정이 그사이 바뀌었습니다. 다시 불러와 확인한 뒤 저장하세요')
         key = secrets.token_hex(16)
         conn.execute('INSERT INTO ops_records(id, kind, username, payload) VALUES (%s,%s,%s,%s)',
-                     (key, KIND, username, Jsonb({'config': normalized, 'environment': context['environment'],
+                     (key, KIND, username, Jsonb({'config': normalized,
+                                                  # JSONB reorders object keys; the rule order decides matches
+                                                  'order': {name: list(section) for name, section in normalized.items()},
+                                                  'environment': context['environment'],
                                                   'source_name': context.get('source_name') or ''})))
         audit('ownership.save', key)
     return latest(conn, context)
