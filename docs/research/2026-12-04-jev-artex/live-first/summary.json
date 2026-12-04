@@ -1,0 +1,56 @@
+{
+  "completed": 656,
+  "choice_counts": {
+    "insufficient": 578,
+    "suspect": 46,
+    "normal": 32
+  },
+  "by_outcome": {
+    "inconclusive": {
+      "insufficient": 573,
+      "suspect": 45,
+      "normal": 32
+    },
+    "confirmed_exposure": {
+      "insufficient": 4,
+      "suspect": 1
+    },
+    "blocked": {
+      "insufficient": 1
+    }
+  },
+  "by_app": {
+    "vuln-bank": {
+      "insufficient": 166,
+      "suspect": 22,
+      "normal": 5
+    },
+    "crapi": {
+      "insufficient": 158,
+      "normal": 7,
+      "suspect": 1
+    },
+    "vulnshop": {
+      "insufficient": 149,
+      "normal": 15,
+      "suspect": 9
+    },
+    "dvapi": {
+      "insufficient": 105,
+      "normal": 5,
+      "suspect": 14
+    }
+  },
+  "confirmed_exposure_cases": 5,
+  "confirmed_exposure_suspect": 1,
+  "confirmed_exposure_insufficient": 4,
+  "confirmed_exposure_normal": 0,
+  "review_with_insufficient": 624,
+  "review_at_005": 656,
+  "known_input_tokens": 1269904,
+  "estimated_usage_usd": 0.053335968,
+  "accuracy": null,
+  "precision": null,
+  "false_positive_rate": null,
+  "metric_limit": "No verified normal cohort; inconclusive is not normal. Five positives are a pilot, not a benchmark."
+}

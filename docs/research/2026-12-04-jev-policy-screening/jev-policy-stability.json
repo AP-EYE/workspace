@@ -1,0 +1,206 @@
+{
+  "model_calls": 0,
+  "per_run_choices": {
+    "results": {
+      "insufficient": 37,
+      "normal": 46,
+      "suspect": 26
+    },
+    "results-r2": {
+      "insufficient": 37,
+      "normal": 47,
+      "suspect": 25
+    },
+    "results-r3": {
+      "insufficient": 37,
+      "normal": 47,
+      "suspect": 25
+    }
+  },
+  "per_run_bola_as_normal": {
+    "results": [
+      "88d3bc8a6b710255c811f2c888ed746c"
+    ],
+    "results-r2": [
+      "88d3bc8a6b710255c811f2c888ed746c"
+    ],
+    "results-r3": [
+      "88d3bc8a6b710255c811f2c888ed746c"
+    ]
+  },
+  "unstable_requests": 14,
+  "unstable_by_label": {
+    "bola": 8,
+    "normal": 2,
+    "pending": 4
+  },
+  "unstable_detail": [
+    {
+      "request_id": "8e43018350dc269d628ffff37bf5a285",
+      "label": "bola",
+      "choices": [
+        "suspect",
+        "insufficient",
+        "insufficient"
+      ]
+    },
+    {
+      "request_id": "9c766cd2423d3436394fdf8d62c5edf1",
+      "label": "normal",
+      "choices": [
+        "insufficient",
+        "normal",
+        "normal"
+      ]
+    },
+    {
+      "request_id": "31ec6adafe85124e4137192fa1689519",
+      "label": "bola",
+      "choices": [
+        "insufficient",
+        "suspect",
+        "insufficient"
+      ]
+    },
+    {
+      "request_id": "cd1416696dcc70e094d84ba2c88a12b1",
+      "label": "bola",
+      "choices": [
+        "insufficient",
+        "insufficient",
+        "suspect"
+      ]
+    },
+    {
+      "request_id": "0d9adeba85728225957af6e235812c4b",
+      "label": "bola",
+      "choices": [
+        "suspect",
+        "insufficient",
+        "insufficient"
+      ]
+    },
+    {
+      "request_id": "9a1bd96d258b795e72f6e08a21093107",
+      "label": "normal",
+      "choices": [
+        "normal",
+        "suspect",
+        "suspect"
+      ]
+    },
+    {
+      "request_id": "d2b3f8a406460253c52b2da68f513ad7",
+      "label": "pending",
+      "choices": [
+        "normal",
+        "normal",
+        "insufficient"
+      ]
+    },
+    {
+      "request_id": "1567825d3fa5dc9dec0a061aae094bbe",
+      "label": "pending",
+      "choices": [
+        "insufficient",
+        "normal",
+        "normal"
+      ]
+    },
+    {
+      "request_id": "f97fccf5c2309c10d195746399a59d2f",
+      "label": "bola",
+      "choices": [
+        "insufficient",
+        "insufficient",
+        "suspect"
+      ]
+    },
+    {
+      "request_id": "01d5ec121b70ea208e9c30bf5b152b3a",
+      "label": "bola",
+      "choices": [
+        "suspect",
+        "insufficient",
+        "insufficient"
+      ]
+    },
+    {
+      "request_id": "57103d64acf12606d8362b787093a1fd",
+      "label": "bola",
+      "choices": [
+        "suspect",
+        "suspect",
+        "insufficient"
+      ]
+    },
+    {
+      "request_id": "e519fd4773b9ff6b10c460af893c0c4b",
+      "label": "bola",
+      "choices": [
+        "suspect",
+        "insufficient",
+        "suspect"
+      ]
+    },
+    {
+      "request_id": "fca27898d3eb62c40bfe379d82276ee6",
+      "label": "pending",
+      "choices": [
+        "insufficient",
+        "insufficient",
+        "normal"
+      ]
+    },
+    {
+      "request_id": "69fca9d735677bd855c8f853cdab40ea",
+      "label": "pending",
+      "choices": [
+        "insufficient",
+        "suspect",
+        "insufficient"
+      ]
+    }
+  ],
+  "mismatch_rule": {
+    "flagged": 33,
+    "flagged_bola": 33
+  },
+  "jev_plus_rule": {
+    "results": {
+      "to_llm": 64,
+      "to_llm_pending": 29,
+      "to_llm_bola": 33,
+      "to_llm_normal": 2,
+      "bola_missed": []
+    },
+    "results-r2": {
+      "to_llm": 63,
+      "to_llm_pending": 28,
+      "to_llm_bola": 33,
+      "to_llm_normal": 2,
+      "bola_missed": []
+    },
+    "results-r3": {
+      "to_llm": 63,
+      "to_llm_pending": 28,
+      "to_llm_bola": 33,
+      "to_llm_normal": 2,
+      "bola_missed": []
+    }
+  },
+  "jev_only": {
+    "results": {
+      "to_llm": 63,
+      "bola_missed": 1
+    },
+    "results-r2": {
+      "to_llm": 62,
+      "bola_missed": 1
+    },
+    "results-r3": {
+      "to_llm": 62,
+      "bola_missed": 1
+    }
+  }
+}

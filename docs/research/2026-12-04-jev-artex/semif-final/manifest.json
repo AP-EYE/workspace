@@ -1,0 +1,14 @@
+{
+  "status": "completed",
+  "completed": 656,
+  "first_attempts": 656,
+  "first_errors": 6,
+  "retry_attempts": 6,
+  "final_errors": 0,
+  "context_note": "4096 tokens first; failed input-length rows only retried at 8192 tokens; no truncation",
+  "source_runs": {
+    "semif-first": "9e1f46fb600e535c5823d19151feda3b7b38f5f3f19fd88aaaf3d78652d88d39",
+    "semif-retry": "d059f936f1a3d622fc26e226200d61ab379419b1bd672bf653672d6065e330d2"
+  },
+  "results_sha256": "aaa6810bd052bb33033ea431760234ceeb645b8d3bca5e6beedac0bc3a3aa7ec"
+}

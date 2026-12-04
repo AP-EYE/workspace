@@ -1,0 +1,74 @@
+{
+  "ground_truth": {
+    "normal": 584,
+    "bola": 33,
+    "pending": 39
+  },
+  "model_calls": 0,
+  "models": {
+    "jev-1.14.0": {
+      "crosstab": {
+        "bola->insufficient": 28,
+        "bola->suspect": 5,
+        "normal->insufficient": 515,
+        "normal->normal": 32,
+        "normal->suspect": 37,
+        "pending->insufficient": 35,
+        "pending->suspect": 4
+      },
+      "suspect_only": {
+        "tp": 5,
+        "fn": 28,
+        "fp": 37,
+        "tn": 547,
+        "recall": 0.1515,
+        "precision": 0.119,
+        "false_positive_rate": 0.0634,
+        "flagged": 42,
+        "scored": 617
+      },
+      "suspect_or_insufficient": {
+        "tp": 33,
+        "fn": 0,
+        "fp": 552,
+        "tn": 32,
+        "recall": 1.0,
+        "precision": 0.0564,
+        "false_positive_rate": 0.9452,
+        "flagged": 585,
+        "scored": 617
+      },
+      "bola_missed_as_normal": []
+    },
+    "semif-qwen3-4b": {
+      "crosstab": {
+        "bola->suspect": 33,
+        "normal->suspect": 584,
+        "pending->suspect": 39
+      },
+      "suspect_only": {
+        "tp": 33,
+        "fn": 0,
+        "fp": 584,
+        "tn": 0,
+        "recall": 1.0,
+        "precision": 0.0535,
+        "false_positive_rate": 1.0,
+        "flagged": 617,
+        "scored": 617
+      },
+      "suspect_or_insufficient": {
+        "tp": 33,
+        "fn": 0,
+        "fp": 584,
+        "tn": 0,
+        "recall": 1.0,
+        "precision": 0.0535,
+        "false_positive_rate": 1.0,
+        "flagged": 617,
+        "scored": 617
+      },
+      "bola_missed_as_normal": []
+    }
+  }
+}
