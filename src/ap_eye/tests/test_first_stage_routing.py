@@ -93,7 +93,15 @@ class SequentialProducerTests(unittest.TestCase):
         result, route = sequential_first_stage(rule, run_ml)
         return result, route, len(calls)
 
+    def test_rule_hit_keeps_priority_over_a_simultaneous_semif_owner_hit(self):
+        ml, route = sequential_first_stage(RULE_HIT, lambda: ML_CLEAR, semif_owner_hit=True)
+        self.assertEqual(ml, {'status': 'not_run', 'reason': 'rule_hit'})
+        self.assertEqual((route['state'], route['reason'], route['rule_state'], route['ml_state']),
+                         ('suspect', 'rule_hit', 'hit', 'not_run'))
+        self.assertNotIn('semif_owner_hit', route)
+
     def test_rule_hit_short_circuits_ml_and_records_an_explicit_not_run(self):
+
         ml, route, calls = self.run_it(RULE_HIT, ML_HIT)
         self.assertEqual(calls, 0)
         self.assertEqual(ml, {'status': 'not_run', 'reason': 'rule_hit'})

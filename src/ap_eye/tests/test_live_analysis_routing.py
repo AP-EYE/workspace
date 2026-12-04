@@ -27,6 +27,8 @@ def tearDownModule():
 
 
 SEMIF = {'status': 'ok', 'decision': 'suspect', 'alert': True, 'detail': {'numeric_guard_triggered': True}}
+OWNER_SEMIF = {'status': 'ok', 'decision': 'suspect', 'alert': True,
+               'detail': {'owner_rule_triggered': True}}
 
 
 class Connection:
@@ -53,14 +55,14 @@ def clear_rule_engine(*args, **kwargs):
     return observed, dict(CLEAR_RULE), used
 
 
-def evaluate(ml, *, rule_clear=False, selector='rules', min_valid_start=None, rule_engine=None):
+def evaluate(ml, *, rule_clear=False, selector='rules', min_valid_start=None, rule_engine=None, semif=SEMIF):
     batch = {**event_batch(), 'environment': 'test', 'source_id': 's', 'source_name': 'fixture',
              'min_valid_start': min_valid_start}
     conn = Connection()
     engine = rule_engine or (clear_rule_engine if rule_clear else REAL_EVALUATE)
     with patch.object(live_analysis, 'build_request_ml_result', return_value=ml) as ml_producer, \
             patch.object(live_analysis, 'evaluate_events', side_effect=engine), \
-            patch.object(live_analysis, 'semif_result', return_value=(SEMIF, batch['events'])), \
+            patch.object(live_analysis, 'semif_result', return_value=(semif, batch['events'])), \
             patch.object(live_analysis, 'first_stage_selector', return_value=selector), \
             patch.object(live_analysis, 'enqueue') as enqueued:
         live_analysis.evaluate_import(conn, 'b', batch, 'tester', fixed_rules(), None)
@@ -140,6 +142,17 @@ class ImportRoutingTests(unittest.TestCase):
         # An independent clear rule branch still lets ML run even though SemIf says suspect.
         _, payload, _ = evaluate(ML_CLEAR, selector='semif', rule_clear=True)
         self.assertEqual((evaluate.ml_calls, payload['result'], payload['routing']['state']), (1, SEMIF, 'no_signal'))
+
+    def test_semif_owner_hit_goes_to_stage_two_without_running_ml(self):
+        _, payload, queued = evaluate(ML_CLEAR, selector='semif', rule_clear=True, semif=OWNER_SEMIF)
+        self.assertEqual(payload['result'], OWNER_SEMIF)
+        self.assertIs(payload['rule_result']['alert'], False)
+        self.assertEqual(evaluate.ml_calls, 0)
+        self.assertEqual(payload['ml_result'], {'status': 'not_run', 'reason': 'semif_owner_hit'})
+        self.assertEqual((payload['routing']['state'], payload['routing']['reason'], payload['routing']['rule_state'],
+                          payload['routing']['ml_state']), ('suspect', 'semif_owner_hit', 'clear', 'not_run'))
+        self.assertEqual(payload['routing']['version'], 'ap-eye.first-stage-routing/3')
+        self.assertEqual(queued['routing'], payload['routing'])
 
     def test_changed_rule_ml_or_route_revises_the_saved_record(self):
         statement, _, _ = evaluate(ML_CLEAR)

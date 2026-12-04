@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from math import isfinite
 
-ROUTING_VERSION = 'ap-eye.first-stage-routing/2'
+ROUTING_VERSION = 'ap-eye.first-stage-routing/3'
 ML_STATUS_STATES = {'insufficient_data': 'insufficient', 'error': 'error', 'unavailable': 'unavailable',
                     'disabled': 'disabled', 'not_run': 'not_run'}
 
@@ -68,23 +68,19 @@ def not_run_ml(reason: str) -> dict:
     return {'status': 'not_run', 'reason': reason}
 
 
-def route_first_stage(rule, ml, *, window_verified: bool = False) -> dict:
+def route_first_stage(rule, ml, *, window_verified: bool = False, semif_owner_hit: bool = False) -> dict:
     """Return {version, state, reason, rule_state, ml_state, window_verified}.
 
-    Sequential, short-circuiting policy (the rule is judged first, ML only after a valid rule clear):
-
-    * valid rule hit -> ``suspect``/``rule_hit``; ML is not consulted (``ml_state`` is ``not_run``).
-    * valid rule clear, then ML hit -> ``suspect``/``ml_hit``; ML clear -> ``no_signal``/``both_clear``;
-      ML missing, errored, insufficient, disabled, malformed or marked not_run -> ``insufficient``/``ml_unusable``.
-    * rule missing, errored, insufficient, disabled or malformed -> ``insufficient``/``rule_unusable``; an ML
-      result is never used to rescue it (``ml_state`` is ``not_run``).
-
-    ``window_verified`` records provenance only; it does not turn a valid clear into a hold.
+    The rule is always judged first. A valid rule hit goes straight to stage 2 as ``rule_hit``. After a valid rule
+    clear, a SemIf owner-rule hit goes straight to stage 2 as ``semif_owner_hit``; otherwise ML runs. An unusable
+    rule cannot be rescued by either signal. Window verification records provenance, not a routing gate.
     """
     verified = window_verified is True
     rule_state = rule_branch_state(rule)
     if rule_state == 'hit':
         state, reason, ml_state = 'suspect', 'rule_hit', 'not_run'
+    elif rule_state == 'clear' and semif_owner_hit:
+        state, reason, ml_state = 'suspect', 'semif_owner_hit', 'not_run'
     elif rule_state == 'clear':
         ml_state = ml_branch_state(ml)
         if ml_state == 'hit':
@@ -95,17 +91,24 @@ def route_first_stage(rule, ml, *, window_verified: bool = False) -> dict:
             state, reason = 'insufficient', 'ml_unusable'
     else:
         state, reason, ml_state = 'insufficient', 'rule_unusable', 'not_run'
-    return {'version': ROUTING_VERSION, 'state': state, 'reason': reason, 'rule_state': rule_state,
-            'ml_state': ml_state, 'window_verified': verified}
+    result = {'version': ROUTING_VERSION, 'state': state, 'reason': reason, 'rule_state': rule_state,
+              'ml_state': ml_state, 'window_verified': verified}
+    if reason == 'semif_owner_hit':
+        result['semif_owner_hit'] = True
+    return result
 
 
-def sequential_first_stage(rule, run_ml, *, window_verified: bool = False) -> tuple[object, dict]:
+def sequential_first_stage(rule, run_ml, *, window_verified: bool = False,
+                           semif_owner_hit: bool = False) -> tuple[object, dict]:
     """Producer entry point: return ``(ml_result, route)``, calling ``run_ml()`` only after a valid rule clear."""
     rule_state = rule_branch_state(rule)
     if rule_state == 'hit':
         ml = not_run_ml('rule_hit')
+    elif rule_state == 'clear' and semif_owner_hit:
+        ml = not_run_ml('semif_owner_hit')
     elif rule_state == 'clear':
         ml = run_ml()
     else:
         ml = not_run_ml('rule_not_clear')
-    return ml, route_first_stage(rule, ml, window_verified=window_verified)
+    return ml, route_first_stage(rule, ml, window_verified=window_verified,
+                                 semif_owner_hit=semif_owner_hit)

@@ -229,6 +229,7 @@ function opsMlModelLabel(ml) {
 }
 const opsMlNotRunNotes = {
   rule_hit: '규칙에서 이미 의심으로 잡혀 ML 점수는 계산하지 않았어요.',
+  semif_owner_hit: 'SemIf 소유자 규칙에서 의심 신호가 나와 ML 점수는 계산하지 않았어요.',
   rule_not_clear: '규칙 결과를 쓸 수 없어 ML 점수는 계산하지 않았어요.',
 };
 function opsMlNotRunNote(ml) {
@@ -290,7 +291,8 @@ function opsMlSummary(ml, describedBy) {
 // "신호 없음"은 선별에서 이상 신호가 없었다는 뜻일 뿐 안전이나 인가 준수를 입증하지 않는다.
 const opsRoutingNotice = '이 경로는 인가 위반 여부를 판정하지 않습니다.';
 const opsRoutingNotes = {
-  rule_hit: '규칙에서 의심으로 잡혀 2차 분석 대상이에요. ML 점수는 계산하지 않았어요.',
+  rule_hit: '규칙에서 의심 신호가 나와 2차 분석 대상으로 넘겼어요. ML 점수는 계산하지 않았어요.',
+  semif_owner_hit: 'SemIf 소유자 규칙에서 의심 신호가 나와 2차 분석 대상으로 넘겼어요. ML 점수는 계산하지 않았어요.',
   ml_hit: '규칙은 이상 없음, ML 이상 신호가 있어 2차 분석 대상입니다.',
   rule_unusable: '규칙 결과를 사용할 수 없어 ML을 실행하지 않고 판단을 보류합니다.',
   ml_unusable: '규칙은 이상 없었으나 ML 결과를 사용할 수 없어 판단을 보류합니다.',
@@ -300,10 +302,13 @@ const opsRoutingUnverified = '구간 전체가 수집됐는지 확인되지 않�
 // #234: with the SemIf first stage the card title shows the SemIf result, while the route is decided from the
 // rule and ML results only (#238/#239). Say so, so a SemIf suspect next to a held route does not look contradictory.
 const opsRoutingSemifNote = '제목의 판정은 1차 선별(SemIf) 결과이고, 2차 분석 경로는 규칙과 ML 결과로 정합니다.';
-function opsRoutingView(routing) {
+const opsRoutingSemifOwnerNote = 'SemIf 소유자 규칙 신호를 2차 분석 대상으로 전달합니다. 이 신호만으로 권한 위반이 확정되지는 않습니다.';
+function opsRoutingView(routing, selector, ownerConfirmed) {
   if (!routing || typeof routing !== 'object' || Array.isArray(routing)) return {key: 'unknown', label: '경로 기록 없음', color: 'gray', note: ''};
   const {state, reason, rule_state: ruleState, ml_state: mlState} = routing;
-  if (state === 'suspect' && ((reason === 'rule_hit' && ruleState === 'hit' && mlState === 'not_run')
+  if (state === 'suspect' && ((reason === 'semif_owner_hit' && selector === 'semif' && ownerConfirmed === true && routing.semif_owner_hit === true
+      && ruleState === 'clear' && mlState === 'not_run')
+      || (reason === 'rule_hit' && ruleState === 'hit' && mlState === 'not_run')
       || (reason === 'ml_hit' && ruleState === 'clear' && mlState === 'hit')))
     return {key: state, label: '2차 분석 대상', color: 'red', note: opsRoutingNotes[reason]};
   // 신호 없음은 규칙, ML 두 결과가 모두 유효한 이상 없음일 때만 표시한다. 구간 완전성은 별도 사실로 덧붙인다.
@@ -315,9 +320,12 @@ function opsRoutingView(routing) {
     return {key: state, label: '판단 보류', color: 'gray', note: opsRoutingNotes[reason]};
   return {key: 'unknown', label: '경로 상태 확인 필요', color: 'gray', note: ''};
 }
-function opsRoutingSummary(routing, selector) {
-  const view = opsRoutingView(routing);
-  return `<section class="routing-signal" data-routing-state="${view.key}" aria-label="2차 분석 경로"><span class="routing-badge ${view.color}">${view.label}</span>${view.note ? `<span class="routing-note">${safe(view.note)}</span>` : ''}${selector === 'semif' ? `<span class="routing-note" data-routing-semif>${opsRoutingSemifNote}</span>` : ''}<span class="routing-note">${opsRoutingNotice}</span></section>`;
+function opsRoutingSummary(routing, selector, ownerConfirmed) {
+  const view = opsRoutingView(routing, selector, ownerConfirmed);
+  // The owner-handoff note is only accurate when the route actually resolved to semif_owner_hit (view suspect);
+  // a rule_hit (rule priority) or a forged/unknown route does not carry the SemIf owner observation to the 2nd stage.
+  const ownerRoute = view.key === 'suspect' && routing?.reason === 'semif_owner_hit' && ownerConfirmed === true;
+  return `<section class="routing-signal" data-routing-state="${view.key}" aria-label="2차 분석 경로"><span class="routing-badge ${view.color}">${view.label}</span>${view.note ? `<span class="routing-note">${safe(view.note)}</span>` : ''}${selector === 'semif' ? `<span class="routing-note" data-routing-semif>${ownerRoute ? opsRoutingSemifOwnerNote : opsRoutingSemifNote}</span>` : ''}<span class="routing-note">${opsRoutingNotice}</span></section>`;
 }
 function opsMlRaw(value) {
   if (value === undefined || value === null) return '기록 없음';
@@ -719,7 +727,7 @@ function opsResults(rows, kind, user, ruleHistory = [], explanations = {}, optio
         + `<section class="drawer-section"><h3><span class="drawer-step">2</span>AI는 어떻게 봤나요?</h3><p class="drawer-lead">이 서버 안의 AI가 로그인부터 조회까지의 요청 흐름을 다시 읽고 남긴 의견이에요. 최종 판단은 담당자가 해요.</p>${opsStage2(row.id, stage2[row.id], user, result)}</section>`
         + `<section class="drawer-section"><h3><span class="drawer-step">3</span>확인했다면</h3><p class="drawer-lead">권한이 있는 접근이었는지 확인한 뒤, 카드 오른쪽 위의 조치 상태를 바꿔 주세요.</p></section>`
         + (explanations[row.id] ? `<section class="drawer-section"><h3>이전 평문 설명</h3>${opsExplain(row.id, explanations[row.id], user, result)}</section>` : '')
-        + `<details class="drawer-section drawer-tech"><summary>기술 기록 (문제가 생겼을 때 확인)</summary>${firstStage}${opsRoutingSummary(data.routing, data.first_stage_selector)}${opsMlSummary(ml, options.mlNotice)}${opsMcpContext(stage2[row.id]?.mcp)}${opsReputation(data.ip_reputation)}<p class="hint result-metadata">${metadata}</p></details>`
+        + `<details class="drawer-section drawer-tech"><summary>기술 기록 (문제가 생겼을 때 확인)</summary>${firstStage}${opsRoutingSummary(data.routing, data.first_stage_selector, data.result?.detail?.owner_rule_triggered === true)}${opsMlSummary(ml, options.mlNotice)}${opsMcpContext(stage2[row.id]?.mcp)}${opsReputation(data.ip_reputation)}<p class="hint result-metadata">${metadata}</p></details>`
         + '</div></dialog>';
       return `<article class="inventory-row result-row"><div class="inventory-heading"><strong class="result-icon-label">${opsLineIcon('analysis')}${safe(title)}</strong><span class="result-status">${safe(signalLabel)}</span>${control}<span class="save-status" role="status"></span></div><p class="result-time result-icon-label">${opsLineIcon('clock')}${safe(kst(row.at))}${data.revised ? ' 새 입력으로 재평가됨(조치 상태 재확인 필요)' : ''}</p>${observed}<div class="result-actions">${opsStage2Brief(stage2[row.id])}<button type="button" class="result-open" data-result-open aria-haspopup="dialog">상세 보기</button></div>${drawer}</article>`;
     }
@@ -2193,7 +2201,7 @@ function opsInvestigationDetail(row, job, user, archive = false, attempts = null
     }).join('')}</dl></section>
     <section class="iv-facts"><h3>로그에서 확인한 사실</h3><dl><div><dt>응답 상태</dt><dd>HTTP ${safe(event?.status ?? row.payload.gold_truth?.http_status ?? '미기록')}</dd></div><div><dt>인증 정보</dt><dd>${safe(event?.auth === 'none' ? '없음' : event?.auth === 'present' ? '있음' : '기록 없음')}</dd></div><div><dt>대상 객체</dt><dd>${safe(event?.object || '기록 없음')}</dd></div><div><dt>응답 본문 수집</dt><dd>${safe(event?.resp?.logged === 'full' ? '수집됨' : event?.resp?.logged || '기록 없음')}${event?.resp?.bytes !== undefined ? ` / ${safe(event.resp.bytes)} B` : ''}</dd></div></dl></section>
     <section class="iv-flow"><div class="iv-section-heading"><h3>세션 타임라인</h3><span>관측된 이벤트만 표시</span></div>${opsInvestigationSession(job)}</section>
-    ${replay ? '' : `<section class="iv-screening"><div class="iv-section-heading"><h3>1차 선별 근거</h3><span>${safe(opsInvestigationFirst(row))}</span></div>${opsRoutingSummary(row.payload.routing, row.payload.first_stage_selector)}${opsAnalysisEvidence(row.payload.rule_result || row.payload.result, row.payload.rule_info || {})}${opsMlEvidence(row.payload.ml_result, row.payload.result?.api_id, row.payload.ml_mode)}</section>`}
+    ${replay ? '' : `<section class="iv-screening"><div class="iv-section-heading"><h3>1차 선별 근거</h3><span>${safe(opsInvestigationFirst(row))}</span></div>${opsRoutingSummary(row.payload.routing, row.payload.first_stage_selector, row.payload.result?.detail?.owner_rule_triggered === true)}${opsAnalysisEvidence(row.payload.rule_result || row.payload.result, row.payload.rule_info || {})}${opsMlEvidence(row.payload.ml_result, row.payload.result?.api_id, row.payload.ml_mode)}</section>`}
     <section class="iv-citations"><h3>모델이 인용한 근거</h3>${analysis?.evidence?.length ? analysis.evidence.map(item => `<details data-evidence-ref="${safe(item.ref)}"><summary>${safe(opsInvestigationEvidenceLabel(item.ref))}</summary><p>${safe(item.reason)}</p></details>`).join('') : '<p class="iv-section-note">저장된 근거 설명이 없습니다</p>'}${analysis?.context?.limitations?.length ? `<details><summary>모델이 남긴 한계</summary><ul>${analysis.context.limitations.map(text => `<li>${safe(text)}</li>`).join('')}</ul></details>` : ''}</section>
     <section class="iv-source"><h3>원본 로그 대조</h3><p class="iv-section-note">위 타임라인은 원본 전체가 아닌 가명 처리 요약입니다. 아래 검색식으로 ES의 원본과 대조할 수 있습니다.</p>${row.payload.anchor_request_id ? `<div class="iv-code-block"><pre><code class="iv-request-id">${safe(row.payload.anchor_request_id)}</code></pre><button type="button" class="iv-copy-button" data-copy-es aria-label="ES 검색식 복사" title="ES 검색식 복사"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button></div><span id="iv-copy-status" role="status"></span>` : '<p>기준 요청 ID가 없어 원본 로그를 연결할 수 없습니다.</p>'}<details><summary>실행 및 입력 정보</summary><div class="iv-run-meta">${job?.result?.model ? `${safe(job.result.model)} / ${safe(job.model_calls ?? 0)}회 호출 / ${safe(Number(job.elapsed_seconds || 0).toFixed(1))}초` : 'LLM 실행 기록 없음'}${job?.saved_at ? ` / ${safe(kst(job.saved_at))}` : ''}</div><p class="iv-section-note">${safe(row.payload.source_name || '출처 미기록')} / ${safe(opsAnalysisOrigin[row.payload.origin] || '출처 미기록')}</p>${replay ? `<p>평가용 재생${truth ? ` / 평가 정답: ${safe(truth)}` : ''}. 2차 판정을 검증하기 위해 넣은 요청입니다. 실제 1차 선별 성능을 의미하지 않습니다.</p>` : ''}${opsJson({analysis_id:row.id, analyzer_version:job?.analyzer_version, rules_revision:row.payload.rules_revision, input_digest:job?.input_digest, saved_at:job?.saved_at})}${opsMcpContext(job?.mcp)}</details></section>
     ${opsResultFileHistory(attempts)}

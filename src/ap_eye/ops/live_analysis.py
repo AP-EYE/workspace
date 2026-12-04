@@ -284,7 +284,7 @@ def build_request_ml_result(requests: list[dict] | None, reason: str | None = No
 def route_window(rule_result, ml_requests, events: list[dict], *, api_id: str, actor: str, start: str,
                  seconds: int, conn, environment: str, source_name: str | None,
                  window_verified: bool = False, window: dict | None = None,
-                 ml_mode: str | None = None) -> tuple[dict, dict]:
+                 ml_mode: str | None = None, semif_owner_hit: bool = False) -> tuple[dict, dict]:
     """Rule -> ML for ONE window; the single selector shared by import and manual replay.
 
     ``ml_mode`` (default: ``ml_mode_selector()``) chooses ``window`` (``window`` = the rule observation, scored by
@@ -310,7 +310,8 @@ def route_window(rule_result, ml_requests, events: list[dict], *, api_id: str, a
             return {"status": "error", "unit": "request", "error": "projection unreadable"}
         return build_request_ml_result(requests, reason, conn=conn, environment=environment, source_name=source_name)
 
-    return sequential_first_stage(rule_result, run, window_verified=window_verified)
+    return sequential_first_stage(rule_result, run, window_verified=window_verified,
+                                  semif_owner_hit=semif_owner_hit)
 
 
 def retained_input_start(first_time: str, events: list[dict], previous: dict | None) -> str:
@@ -396,7 +397,9 @@ def evaluate_import(conn, batch_id: str, batch: dict, username: str, default_rul
                 start=start, seconds=seconds, config=rules, min_valid_start=batch.get('min_valid_start'),
                 path_query_routes=path_routes)
             # The rule branch is always the rule engine's own result; a selected SemIf first stage replaces
-            # only the displayed ``result`` and never stands in for the rule branch of the OR route.
+            # only the displayed ``result`` and never stands in for the rule branch. #258: a SemIf OWNER-rule
+            # suspicion is carried into routing as its own ``semif_owner_hit`` signal (never as the rule branch),
+            # so an owner hit still reaches the 2nd stage when the rule is clear and ML is clear or unusable.
             rule_result = {**decision,
                            'observed': {'requests': observed['requests'], 'distinct_ids': observed['distinct_ids']}}
             rule_result['observed_variables'] = observed_variables(observed, rules)
@@ -422,11 +425,15 @@ def evaluate_import(conn, batch_id: str, batch: dict, username: str, default_rul
                 if _utc(start) <= _utc(event['timestamp']) < _utc(start) + timedelta(seconds=seconds))
             # Sequential: ML runs only after a valid rule clear; a rule hit is routed with ML recorded as not_run.
             verified = False  # No producer-provided completeness watermark exists for this source.
+            # #258: an owner-rule SemIf suspicion routes straight to the 2nd stage (independent of the rule branch).
+            semif_detail = result.get('detail') if isinstance(result, dict) else None
+            semif_owner_hit = (selector == 'semif' and isinstance(semif_detail, dict)
+                               and semif_detail.get('owner_rule_triggered') is True)
             payload['ml_mode'] = ml_mode
             payload['ml_result'], payload['routing'] = route_window(
                 rule_result, batch.get('ml_requests'), scoped, api_id=api_id, actor=actor, start=start,
                 seconds=seconds, conn=conn, environment=batch['environment'], source_name=batch['source_name'],
-                window_verified=verified, window=observed, ml_mode=ml_mode)
+                window_verified=verified, window=observed, ml_mode=ml_mode, semif_owner_hit=semif_owner_hit)
             payload['rule_result'] = rule_result
             payload['window_verified'] = verified
             payload['request_coverage'] = coverage
