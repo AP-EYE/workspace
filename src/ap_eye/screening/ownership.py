@@ -32,17 +32,47 @@ is "name=fingerprint" of their session cookies (collector.gateway._actor), so th
 request carries that one session cookie. Requests that carry several session-named cookies, or whose
 session cookie name the actor rule does not recognise next to other cookies, stay unknown (-1).
 
+Self endpoints (#281): some apps issue tokens outside the logged traffic, so no login response links
+them. A reviewed `selves` rule names an endpoint that answers "who am I" from the credential alone,
+e.g. {"selves": {"GET /api/profile": {"user": "/user/username"}}}. Its 2xx response links the
+requester's credential to that user: this is the server's own view of the token after validating it,
+not a claim read from the token.
+
+Request owners (#281): when the response does not name the owner (DVAPI `GET /api/getNote` returns only
+the note), an owner rule may take it from a request query key instead: {"query": "username"}.
+`owner_only: true` records the reviewed policy that only the owner may read the object; stage 2 then
+reads a non-owner request as authorization=denied. Without it a mismatch stays a screening signal.
+
 Nothing here keeps raw owner values, user IDs, tokens or bodies; values are never null (11/16).
 """
 from __future__ import annotations
 
 import re
+import json
+import os
+import hashlib
 from dataclasses import dataclass, field
+from urllib.parse import parse_qsl
 
 from ap_eye.collector.gateway import EVIDENCE_SCHEMA
 from ap_eye.screening.features import MISSING, stamp
 
 OWNER_STATUSES = ("ok", "not_configured", "no_success", "no_body", "no_owner", "public")
+
+
+def load_ownership_from_env() -> 'Ownership | None':
+    """The same reviewed config used by stage 1; recommendations are not auto-adopted."""
+    path = os.environ.get('AP_EYE_OWNERSHIP', '').strip()
+    if not path:
+        return None
+    try:
+        with open(path, encoding='utf-8') as handle:
+            config = json.load(handle)
+        if not isinstance(config, dict):
+            raise ValueError('ownership config must be an object')
+        return Ownership(config)
+    except (OSError, ValueError, TypeError, KeyError) as error:
+        raise ValueError('invalid reviewed ownership configuration') from error
 
 
 def pointer_value(document: object, pointer: str) -> object:
@@ -77,10 +107,17 @@ def _route(key: str) -> tuple[str, re.Pattern]:
 
 @dataclass(frozen=True)
 class OwnerRule:
-    owner: str
+    owner: str | None  # response JSON Pointer; None when `query` names the owner
     items: str | None = None
     visibility: str | None = None
     public: frozenset = field(default_factory=frozenset)
+    query: str | None = None
+    owner_only: bool = False
+
+
+@dataclass(frozen=True)
+class SelfRule:
+    user: str
 
 
 @dataclass(frozen=True)
@@ -95,12 +132,20 @@ class Ownership:
 
     def __init__(self, config: dict | None = None):
         config = config or {}
-        self.owners, self.logins = [], []
+        self.revision = hashlib.sha256(json.dumps(config, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+        self.owners, self.logins, self.selves = [], [], []
         for key, rule in (config.get("owners") or {}).items():
-            if not isinstance(rule, dict) or not isinstance(rule.get("owner"), str):
-                raise ValueError(f"owner rule for {key!r} needs an 'owner' pointer")
-            self.owners.append((*_route(key), OwnerRule(rule["owner"], rule.get("items"), rule.get("visibility"),
-                                                        frozenset(rule.get("public") or ()))))
+            if (not isinstance(rule, dict)
+                    or [isinstance(rule.get(name), str) and bool(rule.get(name)) for name in ("owner", "query")].count(True) != 1
+                    or not isinstance(rule.get("owner_only", False), bool)):
+                raise ValueError(f"owner rule for {key!r} needs either an 'owner' pointer or a 'query' key")
+            self.owners.append((*_route(key), OwnerRule(rule.get("owner"), rule.get("items"), rule.get("visibility"),
+                                                        frozenset(rule.get("public") or ()), rule.get("query"),
+                                                        rule.get("owner_only", False))))
+        for key, rule in (config.get("selves") or {}).items():
+            if not isinstance(rule, dict) or not isinstance(rule.get("user"), str) or not rule["user"]:
+                raise ValueError(f"self rule for {key!r} needs a 'user' pointer")
+            self.selves.append((*_route(key), SelfRule(rule["user"])))
         for key, rule in (config.get("logins") or {}).items():
             if (not isinstance(rule, dict) or not isinstance(rule.get("user"), str)
                     or [isinstance(rule.get(name), str) and bool(rule.get(name)) for name in ("token", "cookie")].count(True) != 1
@@ -118,6 +163,9 @@ class Ownership:
 
     def login_rule(self, method: str, path: str) -> LoginRule | None:
         return self._find(self.logins, method.upper(), path)
+
+    def self_rule(self, method: str, path: str) -> SelfRule | None:
+        return self._find(self.selves, method.upper(), path)
 
 
 def _body(event: dict) -> object:
@@ -144,6 +192,24 @@ def response_owners(event: dict, rule: OwnerRule | None) -> tuple[list[str], str
         return [], "not_configured"
     if not 200 <= event["status"] <= 299:
         return [], "no_success"
+    if rule.query is not None:
+        query = event.get("query")
+        values = [value for key, value in parse_qsl(query.lstrip("?")) if key == rule.query] if isinstance(query, str) else []
+        owner = _scalar(values[0]) if len(values) == 1 and not values[0].startswith("hmac:") else None
+        if owner is None:
+            return [], "no_owner"
+        if rule.visibility and rule.public:
+            # The reviewed public exception still applies when the owner comes from the query (#282 review).
+            # Without a readable body it cannot be ruled out, so the owner is not claimed.
+            body = _body(event)
+            if not isinstance(body, dict):
+                return [], "no_body"
+            try:
+                if _scalar(pointer_value(body, rule.visibility)) in rule.public:
+                    return [], "public"
+            except LookupError:
+                pass
+        return [owner], "ok"
     evidence = _evidence(event)
     if evidence is not None:
         owners = evidence["owners"]
@@ -211,6 +277,21 @@ def login_identity(event: dict, rule: LoginRule | None) -> tuple[str, str] | Non
     return token, user
 
 
+def self_identity(event: dict, rule: SelfRule | None) -> tuple[str, str] | None:
+    """(requester credential, raw user ID) from a 2xx self-endpoint response the server answered for that credential."""
+    actor = event.get("actor")
+    if rule is None or not isinstance(actor, str) or not actor or not 200 <= event["status"] <= 299:
+        return None
+    body = _body(event)
+    if not isinstance(body, dict):
+        return None
+    try:
+        user = _scalar(pointer_value(body, rule.user))
+    except LookupError:
+        return None
+    return (actor, user) if user is not None and not user.startswith("hmac:") else None
+
+
 def mark_owners(events: list[dict], safe: list[dict], ownership: Ownership, pseudonym) -> None:
     """Add owners / owner_status / owner_is_other to each collector_events() row, in time order.
 
@@ -222,7 +303,8 @@ def mark_owners(events: list[dict], safe: list[dict], ownership: Ownership, pseu
     order = sorted(range(len(events)), key=lambda i: (stamp(events[i]["time"]), i))
     for i in order:
         event, row = events[i], safe[i]
-        login = login_identity(event, ownership.login_rule(event["method"], event["path"]))
+        login = (login_identity(event, ownership.login_rule(event["method"], event["path"]))
+                 or self_identity(event, ownership.self_rule(event["method"], event["path"])))
         if login is not None:
             identity[pseudonym(login[0])] = pseudonym(login[1])
         owners, status = response_owners(event, ownership.owner_rule(event["method"], event["path"]))

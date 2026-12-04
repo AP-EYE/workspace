@@ -44,7 +44,9 @@ class OllamaBackend:
         payload = {'model': self.model, 'stream': False, 'think': False, 'tools': [tool],
             'messages': [{'role': 'system', 'content': 'Retrieve the current analysis session using the provided read-only tool. Call it exactly once with no arguments. Do not judge authorization yet.'},
                          {'role': 'user', 'content': 'Read the ES session for this analysis.'}],
-            'options': {'temperature': 0, 'num_predict': 256, 'num_ctx': 2048}}
+            # Share the judgment runner's context size; alternating sizes reloads
+            # the local model and can exhaust the bounded tool-selection timeout.
+            'options': {'temperature': 0, 'num_predict': 256, 'num_ctx': 8192}}
         request = urllib.request.Request(f'{endpoint}/api/chat', data=json.dumps(payload).encode(),
             headers={'Content-Type': 'application/json'}, method='POST')
         body = self._open(request, self.timeout_seconds)

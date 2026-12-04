@@ -16,6 +16,9 @@ import sys
 from urllib.parse import parse_qsl
 
 from ap_eye.collector.session import es_search, group_session
+from ap_eye.collector.value_relations import value_relations
+from ap_eye.screening.ownership import (Ownership, login_identity, response_owners, load_ownership_from_env,
+                                        self_identity)
 
 SCHEMA = "ap-eye.session-summary/1"
 MAX_BYTES = 32 * 1024
@@ -152,7 +155,12 @@ def _field_object_kind(dot_key: str, endpoint_kind: str | None) -> str | None:
     """응답 필드가 가리키는 객체 종류를 정한다. 소유자/비-ID 필드는 None을 돌려 연결에서 뺀다."""
     parts = dot_key.split(".")
     leaf = parts[-1]
-    if _is_owner_key(leaf) or not (_is_id_key(leaf) or leaf.lower() == "uid"):
+    if _is_owner_key(leaf):
+        return None
+    # #281: 쿼리 객체로 인정한 사용자 지칭 키(username 등)는 응답에서도 같은 'user' 종류로 연결한다
+    if leaf.lower() in USER_REF_QUERY_KEYS:
+        return "user"
+    if not (_is_id_key(leaf) or leaf.lower() == "uid"):
         return None
     explicit = _id_key_kind(leaf)
     if explicit is not None:
@@ -348,8 +356,9 @@ class _ValuePseudonyms:
 
     def alias(self, value) -> str:
         text = str(value)
-        if text.startswith("hmac:"):
-            return self._actor_aliases.get(text, "hmac")
+        # 인증 지문은 A#로, 게이트웨이의 사용자·소유자 지문은 다른 값처럼 V#로 구분한다(#282 리뷰)
+        if text in self._actor_aliases:
+            return self._actor_aliases[text]
         if text not in self._values:
             self._values[text] = f"V{len(self._values) + 1}"
         return self._values[text]
@@ -358,8 +367,6 @@ class _ValuePseudonyms:
         leaf = dot_key.rsplit(".", 1)[-1]
         if isinstance(value, bool):
             return value
-        if isinstance(value, str) and value.startswith("hmac:"):
-            return self._actor_aliases.get(value, "hmac")
         if _is_flag_key(leaf) and isinstance(value, str):
             norm = value.strip().lower()
             if norm in SAFE_FLAG_VALUES:
@@ -457,7 +464,7 @@ def _strip_event_details(item: dict) -> None:
             item.pop("resp", None)
 
 
-def summarize_session(events: list[dict], *, max_bytes: int = MAX_BYTES) -> dict:
+def summarize_session(events: list[dict], *, max_bytes: int = MAX_BYTES, ownership: Ownership | None = None) -> dict:
     """세션 이벤트 목록을 32KB(max_bytes) 이내 요약 딕셔너리로 축약한다."""
     if isinstance(max_bytes, bool) or not isinstance(max_bytes, int) or max_bytes <= 0:
         raise ValueError("max_bytes must be a positive integer")
@@ -538,6 +545,19 @@ def summarize_session(events: list[dict], *, max_bytes: int = MAX_BYTES) -> dict
             phase = "other"
 
         raw_resp_fields = _extract_fields(resp_content)
+        configured_rule = ownership.login_rule(method, raw_path) if ownership else None
+        configured_login = login_identity(event, configured_rule) if configured_rule else None
+        if configured_rule or not 200 <= status < 300:
+            issues = None
+        # #281: a reviewed self endpoint names the requester when no logged login issued the token
+        self_rule = ownership.self_rule(method, raw_path) if ownership and not configured_login else None
+        if self_rule:
+            configured_rule, configured_login = self_rule, self_identity(event, self_rule)
+            issues = None
+        if configured_login:
+            credential, user_id = configured_login
+            issues = actor_aliases.get(credential)
+            raw_resp_fields = {configured_rule.user: user_id, **raw_resp_fields}
         list_key, list_count, all_list_ids = _extract_list(resp_content)
         raw_resp_records.append((raw_resp_fields, list_key, all_list_ids, endpoint_kind))
 
@@ -569,6 +589,18 @@ def summarize_session(events: list[dict], *, max_bytes: int = MAX_BYTES) -> dict
             }
         if issues:
             resp_dict["issues"] = issues
+            if configured_login:
+                resp_dict['identity_source'] = 'config'
+                resp_dict['identity_user'] = pseudonyms.alias(configured_login[1])
+        owner_rule = ownership.owner_rule(method, raw_path) if ownership else None
+        if owner_rule:
+            owners, owner_status = response_owners(event, owner_rule)
+            resp_dict.update(owners=[pseudonyms.alias(owner) for owner in owners[:MAX_LIST_IDS]],
+                             owner_status=owner_status, owner_source='config')
+            if owner_rule.owner_only:
+                resp_dict['owner_only'] = True
+                if owner_rule.items:
+                    resp_dict['owner_list'] = True  # 소유자 없는 항목은 건너뛰므로 목록이 완전한지 모른다
 
         req_dict = None
         if method != "GET":
@@ -638,17 +670,22 @@ def summarize_session(events: list[dict], *, max_bytes: int = MAX_BYTES) -> dict
             for prev_seq in range(first_seq - 1, 0, -1):
                 prev_item = full_items[prev_seq - 1]
                 issued_other = prev_item.get("resp", {}).get("issues")
-                if prev_item.get("basis") == "login" and (issued_other is None or issued_other == actor_alias):
+                if (prev_item.get("basis") == "login" and 200 <= prev_item['status'] < 300
+                        and (issued_other is None or issued_other == actor_alias)):
                     login_seq = prev_seq
                     break
         if login_seq is not None:
             login_fields = full_items[login_seq - 1].get("resp", {}).get("fields") or {}
             actors_summary[actor_alias] = {"login_seq": login_seq, "ids": dict(login_fields)}
+            login_resp = full_items[login_seq - 1].get('resp', {})
+            if login_resp.get('identity_source') == 'config' and login_resp.get('issues') == actor_alias:
+                actors_summary[actor_alias].update(source='config', user=login_resp['identity_user'])
 
     phases = [m["phase"] for m in meta]
     phase_counts = dict(Counter(phases))
     flow, flow_truncated = _build_flow(phases)
     total = len(full_items)
+    relations, relations_truncated = value_relations(events, pseudonyms.alias)
 
     def assemble(kept_indices: set[int]) -> dict:
         kept_list = [full_items[i] for i in sorted(kept_indices)]
@@ -662,9 +699,26 @@ def summarize_session(events: list[dict], *, max_bytes: int = MAX_BYTES) -> dict
         }
         if flow_truncated:
             out["flow_truncated"] = True
-        out["actors"] = actors_summary
+        out["actors"] = {key: info for key, info in actors_summary.items() if info['login_seq'] - 1 in kept_indices}
         out["events"] = kept_list
         out["omitted"] = omitted
+        if ownership:
+            out['ownership_revision'] = ownership.revision
+        # Relations are supplemental observations, pruned before required session facts.
+        retained = [link for link in relations if link['from']['seq'] - 1 in kept_indices
+                    and link['to']['seq'] - 1 in kept_indices]
+        if retained:
+            out['relations'] = {'kind': 'observation', 'meaning': 'value_reuse_candidates', 'items': [],
+                                'limits': {'links': 32, 'depth': 4, 'fields': 64, 'list_items': 10},
+                                'truncated': relations_truncated or len(retained) < len(relations)}
+            for link in retained:
+                out['relations']['items'].append(link)
+                if _byte_size(out) > max_bytes:
+                    out['relations']['items'].pop()
+                    out['relations']['truncated'] = True
+                    break
+            if not out['relations']['items']:
+                del out['relations']
         return out
 
     # 3) 축약 규칙 (1): 필수 보존 집합(must)
@@ -779,7 +833,7 @@ def main(argv: list[str]) -> int:
     if len(args) != 1 or args[0].startswith("-"):
         print("usage: python -m ap_eye.collector.session_summary <request_id> [--max-bytes N]", file=sys.stderr)
         return 2
-    summary = summarize_session(group_session(es_search(), args[0]), max_bytes=max_bytes)
+    summary = summarize_session(group_session(es_search(), args[0]), max_bytes=max_bytes, ownership=load_ownership_from_env())
     raw = json.dumps(summary, ensure_ascii=False, indent=1)
     print(raw)
     print(f"summary_bytes={_byte_size(summary)} kept={summary['counts']['kept']}/{summary['counts']['total']}",
