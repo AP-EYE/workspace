@@ -1,0 +1,16 @@
+{
+  "status": "completed",
+  "created_utc": "2026-12-03T16:56:59.780606+00:00",
+  "model": "jev-1.14.0",
+  "endpoint": "https://api.typesafe.ai/v1/systemone",
+  "selected": 656,
+  "runner_sha256": "fe37b3bcd326b741ae99b5686f44165b930995434281878fe0900311bcb21f70",
+  "prepared_requests_sha256": "ff30f32ba813b7cd7b5cd65d18b5a77a3b30c7587e6fc6742af16e9c9842fe89",
+  "attempted": 656,
+  "unaccounted_attempts": 0,
+  "error": null,
+  "retries": 0,
+  "input_usd_per_million": 0.042,
+  "price_source": "https://docs.typesafe.ai/models",
+  "results_sha256": "c8b1fa2e2e64887d758a5653785ede310ff15d509be388f89ce7f1de9aef1c94"
+}

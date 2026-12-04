@@ -1,0 +1,33 @@
+{
+  "status": "prepared_not_executed",
+  "private_sha256": "409d057a5af2f1af864d6455d0d52f7f4628df189776a124a16de8dbef84cf4a",
+  "public_sha256": "105266fa22c3a38ab69c19a1ce0a99c4e43092ee3a4038d824a6e3978fc13ba4",
+  "all_documents": 1338,
+  "selected_get_requests": 656,
+  "excluded_non_get_requests": 682,
+  "apps": {
+    "vuln-bank": 193,
+    "crapi": 166,
+    "vulnshop": 173,
+    "dvapi": 124
+  },
+  "outcomes": {
+    "inconclusive": 650,
+    "confirmed_exposure": 5,
+    "blocked": 1
+  },
+  "requests_sha256": "ff30f32ba813b7cd7b5cd65d18b5a77a3b30c7587e6fc6742af16e9c9842fe89",
+  "labels_sha256": "a61148adb68f5f1394cc9262b96101cf7ccd1cec0e694f330831a59676bfbe06",
+  "model": "jev-1.14.0",
+  "prompt_sha256": "21cd54547c76a04232c104e13acc7950e778e337d3d17bcee436d9bc1196737e",
+  "max_payload_bytes": 16000,
+  "max_requests": 656,
+  "limitations": [
+    "no ownership or policy oracle in model input",
+    "only GET classified",
+    "three past requests per run; not full session context",
+    "pseudonymized string values remove textual meaning",
+    "inconclusive outcome is not a normal gold label",
+    "no matched SemIf run on these inputs yet"
+  ]
+}
