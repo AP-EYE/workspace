@@ -56,7 +56,7 @@ def _api_template(path: str, templates) -> str:
     """The API path of a GET read: the spec template, else normalize_path with personal segments as {id}.
 
     One path alone cannot tell a username segment (/users/alice) from a fixed one (/users/me);
-    _value_segments() finds the ones the response itself shows to be a value.
+    _value_segments() and _group() find the ones the responses show to be a value.
     """
     template = normalize_path(path, templates, "GET")
     return "/".join("{id}" if PERSONAL_SEGMENT.fullmatch(part) else part for part in template.split("/"))
@@ -97,28 +97,92 @@ def _value_segments(template: str, path: str, body: object) -> str:
     return "/".join(parts)
 
 
-def _siblings(templates: set, valued: dict) -> dict:
-    """{template: grouped} for paths that differ from a response-proven {id} place only in that place.
+def _shape(body: dict) -> frozenset:
+    """Where a response keeps its scalar fields: pointers, and `items[]field` inside lists of objects."""
+    found = {pointer for pointer, _ in _leaves(body)}
+    for items, objects in _lists(body):
+        for item in objects[:50]:
+            found.update(f"{items}[]{pointer}" for pointer, _ in _leaves(item))
+    return frozenset(found)
 
-    DVAPI probes such as /api/user/invalid_user_123 get no matching value back, yet sit where
-    /api/user/<name> was shown to be a value; they are the same API. Only places proven by a response
-    (_value_segments) spread this way, so /api/users/me next to numeric /api/users/{id} stays.
+
+def _alike(left: frozenset, right: frozenset) -> bool:
+    """Same response structure: the shared fields are at least MIN_COVERAGE of the larger side."""
+    return bool(left and right) and len(left & right) >= MIN_COVERAGE * max(len(left), len(right))
+
+
+def _mainly(entry: dict) -> str | None:
+    """The requester who made more than half of a path's reads, if any.
+
+    A per-user path (/api/users/alice) is read mostly by its user; a route word (/api/memo) by everyone.
     """
-    proven = set()
+    actors = entry["actors"]
+    top = max(actors, key=actors.get) if actors else None
+    return top if top is not None and actors[top] * 2 > entry["reads"] else None
+
+
+def _place(parts: list, i: int) -> tuple:
+    return len(parts), i, tuple(parts[:i] + parts[i + 1:])
+
+
+def _group(seen: dict, valued: dict) -> tuple[dict, dict]:
+    """Which observed paths are one API, without a spec: ({template: grouped or None}, {grouped: left out}).
+
+    `seen` is {template: {"shape", "reads", "actors"}} for reads no spec template matched, `valued` the places
+    _value_segments() proved by a response. A literal segment is a value ({id}) where
+    - a response proved that place (DVAPI /api/user/<name> answering "username": "<name>"), or
+    - two or more different literals sit in the same place with the same response structure, each read
+      mostly by a different requester (#292 review: /api/users/<name> answering only a numeric id kept
+      the name in the API name). Route words such as /api/memo next to /api/note are read by everyone,
+      and /api/users/{id} next to /api/admins/{id} with one serializer would otherwise become /api/{id}/{id}.
+    The same place alone is not enough to be one API (#292 review: /api/users/me answering
+    /account/ownerId was folded into /api/users/{id} and lost its owner field, or got /user/id). So a
+    group keeps the paths whose response structure is like its anchor's (the proven or clustered path
+    with the most reads) and leaves the others out of the suggestion, by count only: a left-out path can
+    be a name, and naming it would show the value the grouping hides. A probe answered with an error
+    body (/api/user/invalid_user_123) is left out the same way. /api/users/me next to numeric
+    /api/users/{id}, where no literal was ever shown to be a value, stays an API of its own.
+    """
+    places, evidence = set(), set(valued)
     for template, grouped in valued.items():
-        before, after = template.split("/"), grouped.split("/")
-        for i, (old, new) in enumerate(zip(before, after)):
-            if old != new:
-                proven.add((len(after), i, tuple(after[:i] + after[i + 1:])))
-    out = {}
-    for template in templates:
+        after = grouped.split("/")
+        places.update(_place(after, i) for i, (old, new) in enumerate(zip(template.split("/"), after)) if old != new)
+    literals: dict = {}
+    for template in seen:
         parts = valued.get(template, template).split("/")
         for i, part in enumerate(parts):
-            if part and not PARAM.fullmatch(part) and (len(parts), i, tuple(parts[:i] + parts[i + 1:])) in proven:
-                parts[i] = "{id}"
-        if "/".join(parts) != template:
-            out[template] = "/".join(parts)
-    return out
+            if i and part and not PARAM.fullmatch(part):
+                literals.setdefault(_place(parts, i), {})[template] = part
+    for place, members in literals.items():
+        if place in places or len(set(members.values())) < 2:
+            continue
+        order = sorted(members, key=lambda t: (-seen[t]["reads"], t))
+        clusters = ([m for m in order if _alike(seen[m]["shape"], seen[t]["shape"])] for t in order)
+        cluster = max(clusters, key=lambda c: len({_mainly(seen[m]) for m in c} - {None}))
+        if len({members[m] for m in cluster}) >= 2 and len({_mainly(seen[m]) for m in cluster} - {None}) >= 2:
+            places.add(place)
+            evidence.update(cluster)
+    mapping: dict = {}
+    for template in seen:
+        parts = valued.get(template, template).split("/")
+        named = [("{id}" if i and part and not PARAM.fullmatch(part) and _place(parts, i) in places else part)
+                 for i, part in enumerate(parts)]
+        mapping[template] = "/".join(named)
+        if PARAM.search(template):
+            evidence.add(template)  # an id normalize_path or a personal-segment rule already put there
+    groups: dict = {}
+    for template, grouped in mapping.items():
+        groups.setdefault(grouped, []).append(template)
+    hidden: dict = {}
+    for grouped, members in groups.items():
+        if len(members) < 2:
+            continue
+        anchor = max(members, key=lambda t: (t in evidence, seen[t]["reads"], t))
+        for template in members:
+            if template != anchor and not _alike(seen[template]["shape"], seen[anchor]["shape"]):
+                mapping[template] = None
+                hidden[grouped] = hidden.get(grouped, 0) + 1
+    return mapping, hidden
 
 
 def _token(name: str) -> str:
@@ -189,8 +253,9 @@ def suggest(events: list[dict], *, ownership: Ownership | dict | None = None, te
     """Rank owner field candidates per GET API from read_gateway_log() events.
 
     `ownership` supplies the login rules for S3 (its `owners` are ignored). Returns one entry per API,
-    sorted by API: {"api_id", "status", "actors", "reads", "candidates": [...]} where status is
-    "ok", "low_confidence" (first score under CONFIDENT), "insufficient_traffic" or "no_candidates".
+    sorted by API: {"api_id", "status", "actors", "reads", "hidden_paths", "candidates": [...]} where status
+    is "ok", "low_confidence" (first score under CONFIDENT), "insufficient_traffic" or "no_candidates", and
+    hidden_paths counts paths of another response structure left out of the API (_group).
     """
     if not isinstance(ownership, Ownership):
         ownership = Ownership(ownership)
@@ -208,18 +273,21 @@ def suggest(events: list[dict], *, ownership: Ownership | dict | None = None, te
 
     # A literal segment seen as a value in any of its own responses is {id} for every read of that path.
     patterns = [pattern for pattern, _, _ in templates]
-    grouped: dict = {}
-    unmatched: set = set()
+    valued: dict = {}
+    seen: dict = {}  # template -> response structure and reads, for paths no spec template matched
     for event in events:
         body = readable(event)
         if body is None or any(pattern.fullmatch(event["path"]) for pattern in patterns):
             continue
         template = _api_template(event["path"], templates)
-        unmatched.add(template)
-        valued = _value_segments(grouped.get(template, template), event["path"], body)
-        if valued != template:
-            grouped[template] = valued  # places found by earlier reads of the same path are kept
-    grouped.update(_siblings(unmatched, grouped))
+        entry = seen.setdefault(template, {"shape": frozenset(), "reads": 0, "actors": {}})
+        entry["shape"] |= _shape(body)
+        entry["reads"] += 1
+        entry["actors"][event["actor"]] = entry["actors"].get(event["actor"], 0) + 1  # in memory only
+        proven = _value_segments(valued.get(template, template), event["path"], body)
+        if proven != template:
+            valued[template] = proven  # places found by earlier reads of the same path are kept
+    grouped, hidden = _group(seen, valued)
 
     identity: dict = {}  # requester fingerprint -> user fingerprint, from logins seen so far
     apis: dict = {}
@@ -234,6 +302,8 @@ def suggest(events: list[dict], *, ownership: Ownership | dict | None = None, te
         actor = event.get("actor")
         template = _api_template(event["path"], templates)
         template = grouped.get(template, template)
+        if template is None:
+            continue  # left out of its group: another response structure (see _group)
         api = apis.setdefault(f"GET {template}", _Api())
         actor = fingerprint(actor)
         api.reads[actor] = api.reads.get(actor, 0) + 1
@@ -259,13 +329,15 @@ def suggest(events: list[dict], *, ownership: Ownership | dict | None = None, te
                     if not items and path_id is not None:
                         candidate.path_checked += 1
                         candidate.path_equal += text == path_id
-    return [_rank(api_id, apis[api_id]) for api_id in sorted(apis)]
+    return [_rank(api_id, apis[api_id], hidden.get(api_id.partition(" ")[2], 0)) for api_id in sorted(apis)]
 
 
-def _rank(api_id: str, api: _Api) -> dict:
+def _rank(api_id: str, api: _Api, hidden: int = 0) -> dict:
     total = sum(api.reads.values())
     qualified = sum(1 for count in api.reads.values() if count >= MIN_PER_ACTOR)
-    result = {"api_id": api_id, "status": "ok", "actors": len(api.reads), "reads": total, "candidates": []}
+    # hidden_paths: paths in the same place left out for another response structure; the rule still covers them
+    result = {"api_id": api_id, "status": "ok", "actors": len(api.reads), "reads": total, "hidden_paths": hidden,
+              "candidates": []}
     if qualified < MIN_ACTORS or total < MIN_TOTAL:
         result["status"] = "insufficient_traffic"  # counts above say why
         return result
@@ -318,26 +390,68 @@ def draft(results: list[dict], config: dict | None = None) -> tuple[dict, list[d
     check and copy into AP_EYE_OWNERSHIP, never applied by itself: a wrong field silently swaps
     "mine" and "someone else's" (#235). The login and self-endpoint rules (#282 `selves`) given with
     --config are kept so the draft is a complete configuration.
+
+    A rule applies to every path its route matches, not only the reads it was ranked on (#292 review), so
+    two more cases go to review: "mixed_paths", when suggest() left paths of another response structure out
+    of the API (they would be read with this pointer), and "covers_other_api", when the route also matches
+    another API in the results that gets no rule of its own (GET /api/users/{id} also matches
+    /api/users/me; a fixed route's own rule goes first, so with one the wider rule is fine).
     """
-    owners, review = {}, []
+    reasons = {}
     for api in results:
         top = api["candidates"][0] if api["candidates"] else None
         notes = top["notes"] if top else []
-        if api["status"] == "ok" and top and "close_to_next" not in notes and "no_login_link" not in notes:
-            owners[api["api_id"]] = top["rule"]
-        else:
-            if api["status"] != "ok":
-                reason = api["status"]
-            else:
-                reason = "close_to_next" if "close_to_next" in notes else "no_login_link"
-            # The top candidates (up to TOP, as many as suggest() kept) go with the reason, so a person can
-            # decide without searching the full output; ties of three are common.
-            review.append({"api_id": api["api_id"], "status": api["status"], "reason": reason,
-                           "candidates": [{"rule": c["rule"], "score": c["score"]} for c in api["candidates"][:TOP]]})
+        if api["status"] != "ok" or not top:
+            reasons[api["api_id"]] = api["status"]
+        elif "close_to_next" in notes or "no_login_link" in notes:
+            reasons[api["api_id"]] = "close_to_next" if "close_to_next" in notes else "no_login_link"
+        elif api.get("hidden_paths"):
+            reasons[api["api_id"]] = "mixed_paths"
+    covers = {api["api_id"]: [other["api_id"] for other in results
+                              if other["api_id"] != api["api_id"] and _covers(api["api_id"], other["api_id"])]
+              for api in results}
+    changed = True
+    while changed:  # dropping a rule can leave another API's route covering it
+        changed = False
+        for api in results:
+            name = api["api_id"]
+            if name not in reasons and any(other in reasons for other in covers[name]):
+                reasons[name], changed = "covers_other_api", True
+    owners, review = {}, []
+    for api in results:
+        name = api["api_id"]
+        if name not in reasons:
+            owners[name] = api["candidates"][0]["rule"]
+            continue
+        # The top candidates (up to TOP, as many as suggest() kept) go with the reason, so a person can
+        # decide without searching the full output; ties of three are common.
+        item = {"api_id": name, "status": api["status"], "reason": reasons[name],
+                "candidates": [{"rule": c["rule"], "score": c["score"]} for c in api["candidates"][:TOP]]}
+        if reasons[name] == "covers_other_api":
+            item["covers"] = [other for other in covers[name] if other in reasons]
+        elif reasons[name] == "mixed_paths":
+            item["hidden_paths"] = api["hidden_paths"]
+        review.append(item)
+    # The first matching rule is used (first stage, gateway): fixed routes first, as a save orders them.
+    owners = dict(sorted(owners.items(), key=lambda item: -_literal_parts(item[0])))
     configuration = {"owners": owners, "logins": dict((config or {}).get("logins") or {})}
     if (config or {}).get("selves"):
         configuration["selves"] = dict(config["selves"])
     return configuration, review
+
+
+def _literal_parts(api_id: str) -> int:
+    return sum(1 for part in api_id.partition(" ")[2].split("/") if part and not PARAM.fullmatch(part))
+
+
+def _covers(api_id: str, other: str) -> bool:
+    """Whether a rule keyed `api_id` would also read `other`'s paths (ownership._route matching)."""
+    method, _, path = api_id.partition(" ")
+    other_method, _, other_path = other.partition(" ")
+    if method != other_method or _literal_parts(other) <= _literal_parts(api_id):
+        return False  # a rule with as many fixed parts or more is placed first and keeps its own paths
+    pattern = "".join("[^/]+" if PARAM.fullmatch(part) else re.escape(part) for part in re.split(r"(\{[^{}/]+\})", path))
+    return re.fullmatch(pattern, other_path) is not None
 
 
 def _rule_text(rule: dict) -> str:
@@ -375,7 +489,9 @@ def main(argv: list[str] | None = None) -> int:
               file=sys.stderr)
         for item in review:
             shown = ", ".join(f"{_rule_text(c['rule'])} {c['score']:.3f}" for c in item["candidates"])
-            print(f"review: {item['api_id']} ({item['reason']})" + (f" -> {shown}" if shown else ""), file=sys.stderr)
+            why = item["reason"] + (f": also {', '.join(item['covers'])}" if item.get("covers") else "") \
+                + (f": {item['hidden_paths']} path(s) of another structure" if item.get("hidden_paths") else "")
+            print(f"review: {item['api_id']} ({why})" + (f" -> {shown}" if shown else ""), file=sys.stderr)
     return 0
 
 

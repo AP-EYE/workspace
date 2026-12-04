@@ -2397,7 +2397,13 @@ const OPS_OWNERSHIP = '/api/analyzers/ownership';
 const OPS_OWNERSHIP_MAX_BYTES = 2_000_000;
 const opsOwnerStatus = {ok: '추천 가능', low_confidence: '확신 낮음', insufficient_traffic: '트래픽 부족', no_candidates: '후보 없음'};
 const opsOwnerReason = {close_to_next: '1·2순위 점수가 비슷함', no_login_link: '로그인 근거 없음', low_confidence: '확신 낮음',
-  insufficient_traffic: '트래픽 부족', no_candidates: '후보 없음'};
+  insufficient_traffic: '트래픽 부족', no_candidates: '후보 없음',
+  mixed_paths: '같은 자리에 응답 구조가 다른 경로가 있음', covers_other_api: '규칙이 다른 API 경로에도 적용됨'};
+// Why a rule would also read paths it was not ranked on (#292 review): the reason alone does not say which.
+const opsOwnerReach = (api, review) => [
+  api.hidden_paths ? `응답 구조가 달라 이 API에서 뺀 경로 ${api.hidden_paths}개가 있어요. 이 규칙을 넣으면 그 경로에도 적용돼요.` : '',
+  review?.covers?.length ? `이 규칙은 ${review.covers.join(', ')}에도 적용돼요. 그 API의 규칙을 먼저 정하세요.` : '',
+].filter(Boolean).map((text) => `<p class="hint owner-reason">${safe(text)}</p>`).join('');
 const opsOwnerNote = {no_login_link: '로그인 근거 없음', close_to_next: '다음 후보와 비슷', same_for_all_requesters: '모든 요청자에게 같음',
   equals_path_id: '경로 ID와 같음'};
 const opsOwnerPointer = (rule) => (rule.query ? `?${rule.query}` : rule.items ? `${rule.items}[]${rule.owner}` : rule.owner);
@@ -2421,7 +2427,8 @@ const opsOwnerDroppedNote = (apis) => (apis.length
 const opsOwnerSame = (left, right) => !!left && !!right && left.owner === right.owner && (left.items || '') === (right.items || '');
 
 function opsOwnerRow(api, index, current, review) {
-  const reason = review ? `<p class="hint owner-reason">검토 필요: ${safe(opsOwnerReason[review.reason] || review.reason)}</p>` : '';
+  const reason = (review ? `<p class="hint owner-reason">검토 필요: ${safe(opsOwnerReason[review.reason] || review.reason)}</p>` : '')
+    + opsOwnerReach(api, review);
   const options = api.candidates.map((candidate, at) => {
     const notes = candidate.notes.map((note) => opsOwnerNote[note] || note).join(', ');
     return `<label class="owner-option"><input type="radio" name="owner-${index}" value="${at}"${opsOwnerSame(candidate.rule, current) ? ' checked' : ''}>`

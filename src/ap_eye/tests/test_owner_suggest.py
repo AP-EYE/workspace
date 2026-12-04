@@ -9,7 +9,7 @@ from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 
 from ap_eye.collector.gateway import to_event
-from ap_eye.screening.owner_suggest import main, suggest
+from ap_eye.screening.owner_suggest import draft, main, suggest
 
 BASE = datetime(2026, 11, 25, tzinfo=timezone.utc)
 LOGINS = {"logins": {"POST /api/auth/login": {"token": "/token", "user": "/user/id"}}}
@@ -307,11 +307,80 @@ class PathValueTests(unittest.TestCase):
         text = json.dumps(result)
         for raw in ("alice", "bob", "carol", "ghost_probe"):
             self.assertNotIn(raw, text)
+        # the probe's error body is another structure: left out of the API, by count only
+        self.assertEqual(result[1]["hidden_paths"], 1)
+        self.assertEqual(result[1]["reads"], 12)
 
     def test_fixed_part_next_to_numeric_ids_stays(self):
         records = [line(t, "GET", f"/api/users/{u}", token=USERS[u], body=profile(u)) for t in range(4) for u in USERS]
         records += [line(40 + t, "GET", "/api/users/me", token=USERS[u], body=profile(u)) for t in range(4) for u in USERS]
         self.assertEqual(sorted(run(records)), ["GET /api/users/me", "GET /api/users/{id}"])
+
+
+LOGIN_LINES = [line(-10 + i, "POST", "/api/auth/login", body={"token": token, "user": {"id": user}})
+               for i, (user, token) in enumerate(USERS.items())]
+NAMES = {5: "alice", 6: "bob", 7: "carol"}
+
+
+def by_name(rounds, body):
+    return [line(t, "GET", f"/api/users/{NAMES[u]}", token=USERS[u], body=body(u)) for t in range(rounds) for u in USERS]
+
+
+def me(rounds, body=lambda u: {"account": {"ownerId": u, "plan": "free"}}):
+    return [line(100 + t, "GET", "/api/users/me", token=USERS[u], body=body(u)) for t in range(rounds) for u in USERS]
+
+
+class GroupingTests(unittest.TestCase):
+    """#292 3rd review: one place in the path is not enough to be one API, and names must not show."""
+
+    def results(self, records):
+        results = suggest([to_event(r) for r in records], ownership=LOGINS)
+        return {api["api_id"]: api for api in results}, draft(results, LOGINS)
+
+    def test_a_path_of_another_structure_is_not_folded_in(self):
+        named = lambda u: {"user": {"username": NAMES[u], "id": u}}
+        for rounds in (4, 1):  # /me as often as the names (folding lost every candidate) and less often (/user/id won)
+            with self.subTest(me_rounds=rounds):
+                apis, (configuration, review) = self.results(LOGIN_LINES + by_name(4, named) + me(rounds))
+                self.assertEqual(list(apis), ["GET /api/users/{id}"])
+                api = apis["GET /api/users/{id}"]
+                self.assertEqual((api["reads"], api["hidden_paths"]), (12, 1))
+                self.assertEqual(api["candidates"][0]["rule"], {"owner": "/user/id"})
+                # the rule would still read /api/users/me, so it is not drafted as confident
+                self.assertEqual(configuration["owners"], {})
+                self.assertEqual([(r["api_id"], r["reason"], r["hidden_paths"]) for r in review],
+                                 [("GET /api/users/{id}", "mixed_paths", 1)])
+                text = json.dumps([apis, review])
+                for raw in ("alice", "bob", "carol", "users/me"):
+                    self.assertNotIn(raw, text)
+
+    def test_names_the_response_does_not_carry_become_id(self):
+        """Each name read mostly by its own user, the same structure, no name in the body."""
+        apis, (configuration, review) = self.results(LOGIN_LINES + by_name(4, lambda u: {"user": {"id": u}}))
+        self.assertEqual(list(apis), ["GET /api/users/{id}"])
+        self.assertEqual(configuration["owners"], {"GET /api/users/{id}": {"owner": "/user/id"}})
+        for raw in ("alice", "bob", "carol"):
+            self.assertNotIn(raw, json.dumps([apis, review]))
+
+    def test_route_words_read_by_everyone_stay(self):
+        """Same structure, but every requester reads both: fixed routes, not values."""
+        body = lambda u: {"data": [{"id": 100 + u, "creatorId": u}]}
+        records = [line(10 * t + u, "GET", path, token=USERS[u], body=body(u))
+                   for t in range(4) for u in USERS for path in ("/api/memo", "/api/note")]
+        apis, _ = self.results(records)
+        self.assertEqual(sorted(apis), ["GET /api/memo", "GET /api/note"])
+
+    def test_a_rule_that_also_reads_another_api_goes_to_review(self):
+        numeric = [line(t, "GET", f"/api/users/{u}", token=USERS[u], body=profile(u)) for t in range(4) for u in USERS]
+        _, (configuration, review) = self.results(LOGIN_LINES + numeric + me(1))
+        self.assertEqual(configuration["owners"], {})
+        covers = {r["api_id"]: (r["reason"], r.get("covers")) for r in review}
+        self.assertEqual(covers["GET /api/users/{id}"], ("covers_other_api", ["GET /api/users/me"]))
+        # with its own confident rule, /api/users/me goes first and the wider rule is fine
+        _, (configuration, review) = self.results(LOGIN_LINES + numeric + me(4))
+        self.assertEqual(review, [])
+        self.assertEqual(list(configuration["owners"].items()),
+                         [("GET /api/users/me", {"owner": "/account/ownerId"}), ("GET /api/users/{id}", {"owner": "/user/id"})])
 
 
 class CliTests(unittest.TestCase):

@@ -21,7 +21,7 @@ from ap_eye.ops.server import create_app
 from ap_eye.tests.test_inventory_store import DSN
 from ap_eye.tests.test_ops import PASSWORD, OpsServerTests
 from ap_eye.tests.test_ops_ownership_settings import RAW, evidence_only, log_text
-from ap_eye.tests.test_owner_suggest import LOGINS, memos, vulnshop
+from ap_eye.tests.test_owner_suggest import LOGIN_LINES, LOGINS, NAMES, by_name, me, memos, vulnshop
 
 
 def main():
@@ -34,9 +34,12 @@ def main():
 
     args.output.mkdir(parents=True, exist_ok=True)
     OpsServerTests().setUp()  # empty *_test tables and the root/ana/view accounts
-    logs = {'full': args.output / 'vulnshop-memos.log', 'evidence': args.output / 'evidence.log'}
+    logs = {'full': args.output / 'vulnshop-memos.log', 'evidence': args.output / 'evidence.log',
+            'grouping': args.output / 'names-and-me.log'}
     logs['full'].write_text(log_text(vulnshop() + memos()), encoding='utf-8')
     logs['evidence'].write_text(log_text(evidence_only(vulnshop())), encoding='utf-8')
+    named = lambda u: {'user': {'username': NAMES[u], 'id': u}}
+    logs['grouping'].write_text(log_text(LOGIN_LINES + by_name(4, named) + me(1)), encoding='utf-8')
     listener = socket.socket()
     listener.bind(('127.0.0.1', 0))
     base = f'http://127.0.0.1:{listener.getsockname()[1]}'
@@ -172,6 +175,19 @@ def main():
                 page.reload()
                 expect(page.locator('#owner-state')).to_contain_text('owners 3개')
                 assert json.loads(page.locator('#owner-config').input_value()) == with282
+
+                # #292 3rd review: /api/users/me (another structure) is not folded into the name lookups, the
+                # group is left for review with the reason, and neither names nor /me show on the page.
+                page.locator('#owner-config').fill(json.dumps({'owners': {}, **LOGINS}))
+                page.locator('#owner-file').set_input_files(str(logs['grouping']))
+                expect(page.locator('#owner-table')).to_contain_text('GET /api/users/{id}')
+                expect(page.locator('#owner-table')).to_contain_text('같은 자리에 응답 구조가 다른 경로가 있음')
+                expect(page.locator('#owner-table')).to_contain_text('뺀 경로 1개')
+                expect(page.locator('#owner-pick-confident')).to_have_count(0)
+                table = page.locator('#owner-table').inner_text()
+                for raw in ('alice', 'bob', 'carol', '/api/users/me'):
+                    assert raw not in table, raw
+                page.screenshot(path=str(args.output / 'grouping.png'), full_page=True)
                 context.close()
 
                 # Mobile width: no sideways page scroll, table scrolls inside its wrapper.
