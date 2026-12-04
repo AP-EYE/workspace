@@ -41,6 +41,7 @@ jobs:
         run: >-
           python -m unittest
           ap_eye.tests.test_collector_gateway
+          ap_eye.tests.test_prefix_masking
           ap_eye.tests.test_collector_session
           ap_eye.tests.test_app_independent_context
           ap_eye.tests.test_session_summary

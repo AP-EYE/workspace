@@ -8,6 +8,7 @@ from datetime import datetime, timedelta
 from mcp.server.fastmcp import FastMCP
 
 from ap_eye.collector.gateway import OPAQUE_REQUEST_ID
+from ap_eye.collector.masking import stage2_prefix_previews_enabled
 from ap_eye.collector.session import es_search, group_session
 from ap_eye.collector.session_summary import summarize_session
 from ap_eye.screening.ownership import load_ownership_from_env
@@ -50,7 +51,8 @@ def fetch_session(request_id: str) -> dict:
     if not any(e.get('anchor') and e.get('request_id') == request_id for e in events):
         return {'status': 'empty', 'search_calls': calls}
     budget = max(2048, min(24576, int(os.environ.get('AP_EYE_MCP_BUDGET', '24576'))))
-    summary = summarize_session(events, max_bytes=budget, ownership=load_ownership_from_env())
+    summary = summarize_session(events, max_bytes=budget, ownership=load_ownership_from_env(),
+                                include_masked=stage2_prefix_previews_enabled())
     return {'status': 'ok', 'session': summary, 'search_calls': calls,
             'limits': {'index': 'filebeat-*', 'lookback_hours': 6, 'hits_per_search': 500}}
 

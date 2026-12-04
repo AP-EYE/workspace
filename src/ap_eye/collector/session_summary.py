@@ -15,6 +15,7 @@ import re
 import sys
 from urllib.parse import parse_qsl
 
+from ap_eye.collector.masking import stage2_prefix_previews_enabled, summarize_masked
 from ap_eye.collector.session import es_search, group_session
 from ap_eye.collector.value_relations import value_relations
 from ap_eye.screening.ownership import (Ownership, login_identity, response_owners, load_ownership_from_env,
@@ -66,7 +67,7 @@ GENERIC_SEGMENTS = frozenset({
     "list", "record", "records", "object", "objects", "response", "payload",
     "body", "content", "meta", "auth", "login", "signin", "sign-in", "me",
 })
-# ponytail: 키 이름 휴리스틱으로 비밀번호류 원문(***)만 필드 요약에서 뺀다
+# 비밀번호류는 식별자 fields에서 빼고, #295 실험에서만 별도 미리보기로 전달한다.
 SECRET_LEAF = re.compile(r"(password|passwd|pwd|secret)$")
 PHASE_DROP_RANK = {"recon": 0, "other": 1, "object": 2, "auth": 3}
 
@@ -455,16 +456,21 @@ def _build_omitted(total: int, kept_indices: set[int], meta: list[dict]) -> list
 
 
 def _strip_event_details(item: dict) -> None:
+    if any(item.get(side, {}).get("masked") or item.get(side, {}).get("masked_truncated") for side in ("req", "resp")):
+        item["masked_omitted"] = True
     item.pop("req", None)
     resp = item.get("resp")
     if isinstance(resp, dict):
         resp.pop("fields", None)
         resp.pop("list", None)
+        resp.pop("masked", None)
+        resp.pop("masked_truncated", None)
         if not resp:
             item.pop("resp", None)
 
 
-def summarize_session(events: list[dict], *, max_bytes: int = MAX_BYTES, ownership: Ownership | None = None) -> dict:
+def summarize_session(events: list[dict], *, max_bytes: int = MAX_BYTES, ownership: Ownership | None = None,
+                      include_masked: bool = False) -> dict:
     """세션 이벤트 목록을 32KB(max_bytes) 이내 요약 딕셔너리로 축약한다."""
     if isinstance(max_bytes, bool) or not isinstance(max_bytes, int) or max_bytes <= 0:
         raise ValueError("max_bytes must be a positive integer")
@@ -601,10 +607,12 @@ def summarize_session(events: list[dict], *, max_bytes: int = MAX_BYTES, ownersh
                 resp_dict['owner_only'] = True
                 if owner_rule.items:
                     resp_dict['owner_list'] = True  # 소유자 없는 항목은 건너뛰므로 목록이 완전한지 모른다
+        if include_masked:
+            resp_dict.update(summarize_masked(resp_part))
 
-        req_dict = None
+        req_part = event.get("request") if isinstance(event.get("request"), dict) else {}
+        req_dict = summarize_masked(req_part, raw_query) if include_masked else {}
         if method != "GET":
-            req_part = event.get("request") if isinstance(event.get("request"), dict) else {}
             req_content = req_part.get("content")
             if isinstance(req_content, dict):
                 raw_req_fields = _extract_fields(req_content)
@@ -613,7 +621,7 @@ def summarize_session(events: list[dict], *, max_bytes: int = MAX_BYTES, ownersh
                     for key, val in list(raw_req_fields.items())[:MAX_FIELDS]
                 }
                 if clipped_req_fields:
-                    req_dict = {"fields": clipped_req_fields}
+                    req_dict["fields"] = clipped_req_fields
 
         item: dict = {"seq": seq, "t": t_sec, "phase": phase}
         if basis:
@@ -643,7 +651,9 @@ def summarize_session(events: list[dict], *, max_bytes: int = MAX_BYTES, ownersh
         meta.append({
             "phase": phase,
             "pattern": f"{method} {safe_template} {status}",
-            "run_key": (phase, basis, actor_alias, client_alias, method, safe_template, status),
+            "run_key": (phase, basis, actor_alias, client_alias, method, safe_template, status,
+                        tuple(sorted(req_dict.get("masked", {}).items())),
+                        tuple(sorted(resp_dict.get("masked", {}).items()))),
             "is_anchor": is_anchor,
             "from_idx": (from_link["seq"] - 1) if from_link else None,
         })
@@ -833,7 +843,8 @@ def main(argv: list[str]) -> int:
     if len(args) != 1 or args[0].startswith("-"):
         print("usage: python -m ap_eye.collector.session_summary <request_id> [--max-bytes N]", file=sys.stderr)
         return 2
-    summary = summarize_session(group_session(es_search(), args[0]), max_bytes=max_bytes, ownership=load_ownership_from_env())
+    summary = summarize_session(group_session(es_search(), args[0]), max_bytes=max_bytes,
+                                ownership=load_ownership_from_env(), include_masked=stage2_prefix_previews_enabled())
     raw = json.dumps(summary, ensure_ascii=False, indent=1)
     print(raw)
     print(f"summary_bytes={_byte_size(summary)} kept={summary['counts']['kept']}/{summary['counts']['total']}",

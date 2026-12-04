@@ -1,0 +1,166 @@
+[
+  {
+    "time": "2026-12-03T19:07:42+00:00",
+    "request_id": "544abe13385ff2c9919dccc822a0ee93",
+    "client": {
+      "ip": "hmac:cd626c19af47a0d4",
+      "ip_kind": "private",
+      "ua": "hmac:7893c21c1b5f7370",
+      "ua_kind": "tool"
+    },
+    "connection": {
+      "id": "hmac:9bf40d5f9f89c5fd",
+      "seq": 1
+    },
+    "method": "POST",
+    "host": "127.0.0.1",
+    "path": "/api/login",
+    "query": "",
+    "status": 200,
+    "upstream_status": "200",
+    "duration_ms": 7,
+    "request": {
+      "headers": {
+        "accept-encoding": "identity",
+        "content-length": "24",
+        "host": "127.0.0.1:52569",
+        "user-agent": "hmac:7893c21c1b5f7370",
+        "content-type": "application/json",
+        "connection": "close"
+      },
+      "body": {
+        "bytes": 24,
+        "logged": "full",
+        "content": {
+          "password": "abc*****"
+        }
+      }
+    },
+    "response": {
+      "headers": {
+        "x-ap-eye-request-id": "544abe13385ff2c9919dccc822a0ee93",
+        "content-type": "application/json",
+        "content-length": "51"
+      },
+      "body": {
+        "bytes": 51,
+        "logged": "full",
+        "content": {
+          "token": "hmac:8dc5a7c29d64d70d",
+          "user": {
+            "id": 1
+          }
+        }
+      }
+    }
+  },
+  {
+    "time": "2026-12-03T19:07:42+00:00",
+    "request_id": "b7cc24d096693429506a774d43dda065",
+    "client": {
+      "ip": "hmac:cd626c19af47a0d4",
+      "ip_kind": "private",
+      "ua": "hmac:7893c21c1b5f7370",
+      "ua_kind": "tool"
+    },
+    "connection": {
+      "id": "hmac:3c9cca0df32c8017",
+      "seq": 1
+    },
+    "method": "GET",
+    "host": "127.0.0.1",
+    "path": "/api/users/1",
+    "query": "",
+    "status": 200,
+    "upstream_status": "200",
+    "duration_ms": 1,
+    "request": {
+      "headers": {
+        "accept-encoding": "identity",
+        "host": "127.0.0.1:52569",
+        "user-agent": "hmac:7893c21c1b5f7370",
+        "content-type": "application/json",
+        "authorization": "hmac:8dc5a7c29d64d70d",
+        "connection": "close"
+      },
+      "body": {
+        "bytes": 0,
+        "logged": "empty"
+      }
+    },
+    "response": {
+      "headers": {
+        "x-ap-eye-request-id": "b7cc24d096693429506a774d43dda065",
+        "content-type": "application/json",
+        "content-length": "45"
+      },
+      "body": {
+        "bytes": 45,
+        "logged": "full",
+        "content": {
+          "id": 1,
+          "owner": 1,
+          "password": "xyz*****"
+        }
+      }
+    }
+  },
+  {
+    "time": "2026-12-03T19:07:42+00:00",
+    "request_id": "f33112c05e9aeeffceec564dc3409556",
+    "client": {
+      "ip": "hmac:cd626c19af47a0d4",
+      "ip_kind": "private",
+      "ua": "hmac:7893c21c1b5f7370",
+      "ua_kind": "tool"
+    },
+    "connection": {
+      "id": "hmac:754721e14ebde7c2",
+      "seq": 1
+    },
+    "method": "GET",
+    "host": "127.0.0.1",
+    "path": "/api/users/2",
+    "query": "password=a%26%2B****&id=2",
+    "status": 200,
+    "upstream_status": "200",
+    "duration_ms": 1,
+    "request": {
+      "headers": {
+        "accept-encoding": "identity",
+        "host": "127.0.0.1:52569",
+        "user-agent": "hmac:7893c21c1b5f7370",
+        "content-type": "application/json",
+        "authorization": "hmac:8dc5a7c29d64d70d",
+        "x-password": "hdr*****",
+        "connection": "close"
+      },
+      "body": {
+        "bytes": 0,
+        "logged": "empty"
+      }
+    },
+    "response": {
+      "headers": {
+        "x-secret": "res*****",
+        "x-ap-eye-request-id": "f33112c05e9aeeffceec564dc3409556",
+        "content-type": "application/json",
+        "content-length": "84"
+      },
+      "body": {
+        "bytes": 84,
+        "logged": "full",
+        "content": {
+          "id": 2,
+          "owner": 2,
+          "password": "abc*****",
+          "items": [
+            {
+              "secret": "nes*********"
+            }
+          ]
+        }
+      }
+    }
+  }
+]
