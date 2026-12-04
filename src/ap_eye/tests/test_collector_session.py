@@ -34,6 +34,9 @@ def _match(doc, clause):
         return _get(doc, field) in values
     if kind == "exists":
         return _get(doc, body["field"]) is not None
+    if kind == "range" and "log.offset" in body:
+        found = _get(doc, "log.offset")
+        return found is not None and found > body["log.offset"]["gt"]
     if kind == "range":
         low, high = body["@timestamp"]["gte"], body["@timestamp"]["lte"]
         at = datetime.datetime.fromisoformat(doc["@timestamp"])

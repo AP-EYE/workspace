@@ -2,6 +2,8 @@
 
 [이슈 #295](https://github.com/AP-EYE/workspace/issues/295)의 최한림 교수님 피드백을 반영했다. 비밀번호류를 전부 `***`로 바꾸던 로깅과, 그 필드를 제외하던 세션 요약을 함께 수정했다.
 
+게이트웨이와 Elasticsearch에는 앞 3글자를 남긴 값을 저장한다. 2차 분석용 요약은 기본으로 이 값을 제외한다. 부분 마스킹이 모델 설명에 미치는 영향을 비교하는 실험에서만 `AP_EYE_STAGE2_PREFIX_PREVIEWS=1`로 전달을 켠다.
+
 ## 적용 범위와 규칙
 
 필드 이름을 소문자로 바꾸고 `-`, `_`를 제거했을 때 `password`, `passwd`, `pwd`, `secret`으로 끝나면 대상이다. JSON 중첩 객체·배열, 폼 본문, URL 쿼리, 요청·응답의 해당 헤더에 적용한다. `data`처럼 다른 이름에 숨은 민감값을 찾아내는 탐지 기능은 이 변경의 범위에 포함하지 않는다.
@@ -24,16 +26,20 @@
 ## 전달 경로
 
 1. 일반 게이트웨이 `log.js`는 파일에 기록하기 전에 부분 마스킹한다. 폼·쿼리 앞부분에 `&`, `+`, `=` 등이 있으면 다시 인코딩해 파라미터 구조를 보존한다.
-2. 통합 서비스의 `evidence.js`는 전체 본문을 저장하지 않는다. `AP_EYE_PREFIX_PREVIEWS=1`일 때 선택한 비밀번호류만 `request.masked`, `response.masked`로 추가한다. `docker-compose.service.yml`에서 활성화했다. 비활성 상태의 기존 증거 형식도 지원한다.
+2. 통합 서비스의 `evidence.js`는 `AP_EYE_PREFIX_PREVIEWS=1`일 때 선택한 비밀번호류만 `request.masked`, `response.masked`로 로그에 추가한다. `docker-compose.service.yml`에서 로그용으로 활성화했다.
 3. Filebeat는 두 미리보기 맵을 `flattened`로 저장한다. `session.to_record` → `gateway.to_event`에서 경로·필드 이름을 검증하고 다시 부분 마스킹한다.
-4. 세션 요약은 `req.masked`, `resp.masked`에 JSON Pointer 경로와 마스킹 결과를 넣는다. 예: `/body/items/0/secret`, `/query/0/password`, `/headers/x-password`. 사용자·객체 식별용 `fields`와 분리한다.
-5. `prepare_input` → Ollama HTTP 요청까지 같은 값을 전달한다. 추가 로그 조회도 실제 MCP `read_session` → 같은 세션 요약 경로를 사용한다.
+4. 실험 설정이 켜진 세션 요약의 `req.masked`, `resp.masked`에만 JSON Pointer 경로와 마스킹 결과를 넣는다. 예: `/body/items/0/secret`, `/query/0/password`, `/headers/x-password`. 사용자·객체 식별용 `fields`와 분리한다.
+5. 일반 2차 분석과 MCP `read_session`은 같은 실험 설정을 적용한다. 설정을 끈 뒤 예전에 준비한 분석 작업을 실행해도 최종 Ollama HTTP 요청에서는 미리보기를 걸러낸다.
+
+## 실험 설정
+
+통합 서비스는 기본값 `AP_EYE_STAGE2_PREFIX_PREVIEWS=0`으로 시작한다. 실험에서만 PowerShell에 `$env:AP_EYE_STAGE2_PREFIX_PREVIEWS = '1'`을 설정하고 저장소 루트에서 `python scripts/service.py up`을 실행한다. 실험 후 값을 `'0'`으로 바꾸고 `up`을 다시 실행하면 설정이 반영된 컨테이너가 시작된다. `restart`는 기존 컨테이너 환경을 재사용한다. 로컬 2차 분석 CLI도 같은 환경변수를 읽는다.
 
 요청·응답별 최대 8개, 탐색 깊이 8, 경로 길이 256, 기존 세션 요약 32 KiB 예산을 적용한다. 필드·깊이·경로 상한에 걸리면 `masked_truncated`, 예산 때문에 미리보기를 제거하면 `masked_omitted`를 남긴다. 반복 요청을 축약할 때도 미리보기의 변화 여부를 비교한다. 입력 예산에 맞춰 이벤트가 생략되는 기존 동작은 `omitted`로 알린다.
 
 모델 지침에는 같은 미리보기가 같은 비밀번호·사용자·접근 권한을 증명하지 않는다는 제한을 추가했다. 앞부분이 다르면 관측한 문자열이 다르다는 정보를 얻지만, 같으면 나머지 값이 같다고 판단할 수 없다. 별표 수는 원문 길이를 드러내며, 4글자 값은 3글자가 공개된다. 이는 앞 3글자를 남기는 이번 규칙의 성질이다.
 
-## 실제 저장본과 전후 입력 확인
+## 초기 실험의 실제 저장본과 전후 입력 확인
 
 기준 커밋: `02fecd97fd15048a4c01cce16ced8a617b953e70`. 전후 모두 같은 합성 로그인 → 자기 객체 조회 → 다른 객체 조회 3건을 사용했다. 세 변형이 ES에서 서로 섞이지 않도록 테스트용 HMAC 키만 각각 달리했다.
 
@@ -55,7 +61,7 @@ nginx `1.31.5-alpine`, Filebeat `9.5.6`, Elasticsearch `9.5.6`를 실제 실행�
 - Node 기반 전송 검사는 실제 `log.js`/`evidence.js`와 실제 Ollama HTTP 커넥터를 사용하되 ES와 응답 모델은 테스트 대역이다. 위 실제 nginx·Filebeat·ES 실행과 아래 로컬 모델 실행을 구분한다.
 - `.github/workflows/ci.yml`에 새 부분 마스킹 회귀를 포함했다.
 
-## 같은 모델·프롬프트 비교
+## 초기 실험의 같은 모델·프롬프트 비교
 
 `qwen3:1.7b` (digest `8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7`), temperature 0, 최대 출력 2048, context 8192로 비교했다. 네 번의 최종 판정 호출에서 시스템 프롬프트 SHA-256은 모두 `ee8f468ea1a0a2c4ba3439b605172c38ed53de5f6ffd270db584af416dc2f30b`였다. 모델 실행기가 실제 전송한 HTTP 요청을 기록하고 `messages[1].content.input.session`이 준비한 요약과 같은지 단언했다.
 
@@ -87,12 +93,14 @@ docker compose -f .runtime/295-prefix/compose.json up -d
 python -m ap_eye.tests.run_prefix_masking_e2e collect
 ```
 
-모델 단계는 테스트 Ollama와 같은 네트워크 공간에서 실행한다. `<src 절대경로>`와 `<evidence 절대경로>`는 이 체크아웃을 가리켜야 한다. `ap-eye-service-ops`는 프로젝트 의존성을 설치한 로컬 이미지다.
+`collect`는 실험과 기본값의 입력을 모두 검증하고 `.runtime/295-prefix/evidence`에 보존한다. 실제 stdio MCP를 통해 ES를 조회하는 검사도 포함하며 도구 선택 응답만 테스트에서 고정한다.
+
+모델 단계는 테스트 Ollama와 같은 네트워크 공간에서 실험 설정을 켜고 실행한다. `<src 절대경로>`와 `<evidence 절대경로>`는 이 체크아웃과 `collect` 결과 폴더를 가리켜야 한다. `ap-eye-service-ops`는 프로젝트 의존성을 설치한 로컬 이미지다.
 
 ```powershell
 docker run --rm --user 0 --network container:ap-eye-295-prefix-ollama-1 `
   -v <src 절대경로>:/app:ro -v <evidence 절대경로>:/results -w /app `
-  -e ES_HOST=http://es:9200 -e ES_PASSWORD=synthetic `
+  -e ES_HOST=http://es:9200 -e ES_PASSWORD=synthetic -e AP_EYE_STAGE2_PREFIX_PREVIEWS=1 `
   ap-eye-service-ops python -m ap_eye.tests.run_prefix_masking_e2e model --output /results --num-threads 4
 docker compose -f .runtime/295-prefix/compose.json down
 ```

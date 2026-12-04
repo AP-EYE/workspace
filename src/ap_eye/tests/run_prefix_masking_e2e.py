@@ -15,7 +15,10 @@ from pathlib import Path
 import subprocess
 import time
 import urllib.request
+from unittest.mock import patch
 
+from ap_eye.collector.exact_search import CollectionError
+from ap_eye.collector.masking import STAGE2_PREFIX_PREVIEWS_ENV, stage2_prefix_previews_enabled, without_prefix_previews
 from ap_eye.collector.session import es_search, group_session
 from ap_eye.model.backends.ollama import OllamaBackend
 from ap_eye.model.stage2 import analyze_stage2, prepare_input, prepare_session_input
@@ -110,6 +113,14 @@ def json_url(url, body=None):
 
 
 def collect(args):
+    from ap_eye.ops.mcp_context import enrich
+
+    class SessionSelector:
+        # Exercise the real stdio process and ES without requiring a model for tool selection.
+        def select_tool(self, tool):
+            assert tool["function"]["name"] == "read_session"
+            return {"tool_calls": [{"function": {"name": "read_session", "arguments": {}}}]}
+
     runtime, output = args.runtime.resolve(), args.output.resolve()
     compose = ["docker", "compose", "-f", str(runtime / "compose.json")]
 
@@ -127,12 +138,12 @@ def collect(args):
             if time.monotonic() > until:
                 raise
             time.sleep(1)
-    search = es_search(strict=True)
     spec = importlib.util.spec_from_file_location("prefix_before_summary", runtime / "before_summary.py")
     old = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(old)
     report = {"baseline": json.loads((runtime / "baseline.json").read_text()), "variants": {}}
     for variant in VARIANTS:
+        search = es_search(strict=True)
         url = endpoint(variant, 8080)
         ids = []
         for case in session_cases():
@@ -150,16 +161,24 @@ def collect(args):
                 if len(hits) == 3:
                     break
             except urllib.error.HTTPError as error:
-                if error.code != 404:
+                if error.code not in (404, 503):
+                    raise
+            except CollectionError as error:
+                if str(error) != "no index mappings available":
                     raise
             if time.monotonic() > until:
                 raise AssertionError("Filebeat did not persist all three requests")
             time.sleep(1)
         docs = [hit["_source"] for hit in sorted(hits, key=lambda hit: ids.index(hit["_source"]["http"]["request"]["id"]))]
-        events = group_session(search, ids[-1])
+        # Read mappings after this variant was indexed. The evidence gateway adds login fields.
+        events = group_session(es_search(strict=True), ids[-1], through_anchor=True)
         assert len(events) == 3, (variant, len(events))
-        prepared = (prepare_input(FIRST, session=old.summarize_session(events)) if variant == "before"
-                    else prepare_session_input(FIRST, events=events))
+        with patch.dict(os.environ, {STAGE2_PREFIX_PREVIEWS_ENV: "0"}):
+            default = prepare_session_input(FIRST, events=events)
+        assert "abc*****" not in json.dumps(default)
+        with patch.dict(os.environ, {STAGE2_PREFIX_PREVIEWS_ENV: "1"}):
+            prepared = (prepare_input(FIRST, session=old.summarize_session(events)) if variant == "before"
+                        else prepare_session_input(FIRST, events=events))
         summaries = prepared["session"]["events"]
         if variant != "before":
             assert summaries[0]["req"]["masked"]["/body/password"] == "abc*****"
@@ -169,15 +188,30 @@ def collect(args):
             assert summaries[2]["req"]["masked"]["/headers/x-password"] == "hdr*****"
             assert summaries[2]["resp"]["masked"]["/headers/x-secret"] == "res*****"
             assert summaries[2]["resp"]["masked"]["/body/items/0/secret"] == "nes*********"
+            assert without_prefix_previews(prepared["session"]) == default["session"]
+            assert "abc*****" in json.dumps(docs)
+        mcp_modes = []
+        if variant == "evidence":
+            config = {"backend": "ollama", "model": "test:tool-selector", "endpoint": "http://127.0.0.1:11434",
+                      "timeout_seconds": 30, "max_output_tokens": 2048, "temperature": 0, "data_scope": "summary"}
+            for flag, expected in (("0", default), ("1", prepared)):
+                with patch.dict(os.environ, {STAGE2_PREFIX_PREVIEWS_ENV: flag}):
+                    trace = {}
+                    actual = enrich(prepare_input(FIRST), ids[-1], config, trace, backend=SessionSelector())
+                    assert actual == expected
+                    assert ("abc*****" in json.dumps(actual)) == (flag == "1")
+                    mcp_modes.append({"opt_in": flag == "1", **trace})
         raw_log = (runtime / "logs" / variant / "access.log").read_text(encoding="utf-8")
         serialized = json.dumps([docs, events, prepared], ensure_ascii=False) + raw_log
         for secret in ("abcdef12", "xyzdef12", "abcother", "nested-value", "hdr-tail", "res-tail", "a&+tail", "token-295-synthetic"):
             assert secret not in serialized, (variant, secret)
         write(output / f"{variant}-stored.json", docs)
         write(output / f"{variant}-input.json", prepared)
+        write(output / f"{variant}-default-input.json", default)
         write(output / f"{variant}-gateway.json", [json.loads(line) for line in raw_log.splitlines() if line])
         report["variants"][variant] = {"anchor": ids[-1], "events": len(events), "stored_documents": len(docs),
-                                       "raw_values_absent": True, "input_bytes": len(json.dumps(prepared).encode())}
+                                       "raw_values_absent": True, "input_bytes": len(json.dumps(prepared).encode()),
+                                       "default_has_previews": False, "mcp_modes": mcp_modes}
         print(variant + ": gateway -> Filebeat -> ES -> session verified", flush=True)
     write(output / "transport.json", report)
 
@@ -201,6 +235,8 @@ class RecordedOllama(OllamaBackend):
 
 def model(args):
     from ap_eye.ops.mcp_context import enrich
+    if not stage2_prefix_previews_enabled():
+        raise SystemExit(f"Set {STAGE2_PREFIX_PREVIEWS_ENV}=1 to run the preview experiment")
     output = args.output.resolve()
     config = {"backend": "ollama", "model": args.model, "endpoint": "http://127.0.0.1:11434",
               "timeout_seconds": 300, "max_output_tokens": 2048, "temperature": 0, "data_scope": "summary"}
@@ -238,13 +274,15 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("mode", choices=("setup", "collect", "model"))
     parser.add_argument("--runtime", type=Path, default=SRC / ".runtime/295-prefix")
-    parser.add_argument("--output", type=Path, default=ROOT / "docs/research/2026-12-04-prefix-masking/evidence")
+    parser.add_argument("--output", type=Path)
     parser.add_argument("--baseline", default="02fecd97fd15048a4c01cce16ced8a617b953e70")
     parser.add_argument("--model-volume", default="ap-eye-service_ollama_data")
     parser.add_argument("--subnet", default="10.252.95.0/24")
     parser.add_argument("--model", default="qwen3:1.7b")
     parser.add_argument("--num-threads", type=int, default=4)
     args = parser.parse_args()
+    if args.output is None:
+        args.output = args.runtime / "evidence"
     {"setup": setup, "collect": collect, "model": model}[args.mode](args)
 
 

@@ -1,6 +1,7 @@
 """#295 prefix previews for password fields, shared by collection and session summaries."""
 from __future__ import annotations
 
+import os
 import re
 from urllib.parse import parse_qsl
 
@@ -8,6 +9,28 @@ PREFIX_FIELD = re.compile(r"(password|passwd|pwd|secret)$")
 MAX_MASKED_FIELDS = 8
 MAX_MASKED_DEPTH = 8
 MAX_MASKED_PATH = 256
+STAGE2_PREFIX_PREVIEWS_ENV = "AP_EYE_STAGE2_PREFIX_PREVIEWS"
+
+
+def stage2_prefix_previews_enabled() -> bool:
+    return os.environ.get(STAGE2_PREFIX_PREVIEWS_ENV) == "1"
+
+
+def without_prefix_previews(session: dict) -> dict:
+    """Remove previews from an already prepared session without changing the stored input."""
+    events = []
+    for event in session["events"]:
+        clean = {key: value for key, value in event.items() if key != "masked_omitted"}
+        for side in ("req", "resp"):
+            part = clean.get(side)
+            if isinstance(part, dict) and ("masked" in part or "masked_truncated" in part):
+                remaining = {key: value for key, value in part.items() if key not in ("masked", "masked_truncated")}
+                if remaining:
+                    clean[side] = remaining
+                else:
+                    del clean[side]
+        events.append(clean)
+    return {**session, "events": events}
 
 
 def prefix_field(name: str) -> bool:

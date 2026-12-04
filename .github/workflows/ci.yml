@@ -43,11 +43,15 @@ jobs:
           ap_eye.tests.test_collector_gateway
           ap_eye.tests.test_prefix_masking
           ap_eye.tests.test_collector_session
+          ap_eye.tests.test_app_independent_context
           ap_eye.tests.test_session_summary
           ap_eye.tests.test_session_context
           ap_eye.tests.test_service_enrichment
           ap_eye.tests.test_screening_features
           ap_eye.tests.test_ownership
+          ap_eye.tests.test_owner_suggest
+          ap_eye.tests.test_ownership_self_query
+          ap_eye.tests.test_stage2_session
           ap_eye.tests.test_live_semif
           ap_eye.tests.test_stage2_contract
           ap_eye.tests.test_stage2_generation

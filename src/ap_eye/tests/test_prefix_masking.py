@@ -18,7 +18,7 @@ from unittest.mock import patch
 from urllib.parse import parse_qsl, urlencode
 
 from ap_eye.collector.gateway import to_event
-from ap_eye.collector.masking import mask_prefix, sanitize_previews, summarize_masked
+from ap_eye.collector.masking import STAGE2_PREFIX_PREVIEWS_ENV, mask_prefix, sanitize_previews, summarize_masked
 from ap_eye.collector.session import group_session, to_record
 from ap_eye.collector.session_summary import summarize_session
 from ap_eye.model.stage2 import analyze_stage2, prepare_input, prepare_session_input, session_refs
@@ -116,8 +116,9 @@ class PrefixRulesTests(unittest.TestCase):
 
     def test_legacy_mask_is_not_reconstructed_and_preview_does_not_confirm_identity(self):
         event = {"time": "2026-12-04T00:00:00Z", "method": "POST", "path": "/api/login", "status": 200,
-                 "anchor": True, "response": {"logged": "full", "content": {"user_password": "***"}}}
-        summary = summarize_session([event])
+                 "anchor": True, "actor": "hmac:test-actor",
+                 "response": {"logged": "derived", "masked": {"/body/user_password": "***"}}}
+        summary = summarize_session([event], include_masked=True)
         self.assertEqual(summary["events"][0]["resp"]["masked"], {"/body/user_password": "***"})
         self.assertNotIn("ev:session:identity", session_refs(summary))
         self.assertNotIn("ev:session:access", session_refs(summary))
@@ -129,7 +130,7 @@ class PrefixRulesTests(unittest.TestCase):
         self.assertTrue(out["masked_truncated"])
         event = {"time": "2026-12-04T00:00:00Z", "method": "POST", "path": "/api/login", "status": 200,
                  "anchor": True, "request": {"logged": "full", "content": {"password": "abc" + "*" * 4000}}}
-        summary = summarize_session([event], max_bytes=1024)
+        summary = summarize_session([event], max_bytes=1024, include_masked=True)
         self.assertLessEqual(len(json.dumps(summary).encode()), 1024)
         self.assertTrue(summary["events"][0]["masked_omitted"])
 
@@ -143,7 +144,7 @@ class GatewayPrefixTests(unittest.TestCase):
         for module in ("log.js", "evidence.js"):
             with self.subTest(module=module):
                 record = gateway_records([{"request": body}], module=module)[0]
-                summary = summarize_session([to_event(to_record(es_document(record)))])
+                summary = summarize_session([to_event(to_record(es_document(record)))], include_masked=True)
                 self.assertEqual(summary["events"][0]["req"]["masked"], expected)
 
     def test_gateway_and_python_agree_for_supported_values(self):
@@ -164,7 +165,7 @@ class GatewayPrefixTests(unittest.TestCase):
         self.assertEqual(parse_qsl(record["query"], keep_blank_values=True), expected)
         self.assertEqual(parse_qsl(record["request"]["body"]["content"], keep_blank_values=True), expected)
         event = to_event(to_record(es_document(record)))
-        preview = summarize_session([event])["events"][0]["req"]["masked"]
+        preview = summarize_session([event], include_masked=True)["events"][0]["req"]["masked"]
         self.assertEqual(preview["/body/1/password"], "a&+****")
         self.assertEqual(preview["/query/2/password"], "가나다**")
         evidence = gateway_records([{"uri": "/api/login?" + raw, "request": raw, "response": raw,
@@ -198,7 +199,13 @@ class GatewayPrefixTests(unittest.TestCase):
         docs = [es_document(record) for record in records]
         events = group_session(FakeES(docs), ANCHOR)
         self.assertEqual(len(events), 3)
-        prepared = prepare_session_input(FIRST, events=events)
+        with patch.dict(os.environ):
+            os.environ.pop(STAGE2_PREFIX_PREVIEWS_ENV, None)
+            default = prepare_session_input(FIRST, events=events)
+            os.environ[STAGE2_PREFIX_PREVIEWS_ENV] = "1"
+            prepared = prepare_session_input(FIRST, events=events)
+        self.assertIn("abc*****", json.dumps(docs))
+        self.assertNotIn("abc*****", json.dumps(default))
         summary = prepared["session"]
         self.assertEqual(summary["events"][0]["req"]["masked"]["/body/password"], "abc*****")
         self.assertEqual(summary["events"][1]["resp"]["masked"]["/body/password"], "xyz*****")
@@ -216,7 +223,13 @@ class GatewayPrefixTests(unittest.TestCase):
         class Receiver(BaseHTTPRequestHandler):
             def do_POST(self):
                 captured.append(json.loads(self.rfile.read(int(self.headers["Content-Length"]))))
-                data = json.dumps({"done": True, "message": {"content": response()}}).encode()
+                user_payload = json.loads(captured[-1]["messages"][1]["content"])
+                analysis = json.loads(response())
+                for kind, state in user_payload["log_facts"].items():
+                    ref = "ev:session:" + kind
+                    analysis["basis"][kind] = {"state": state, "refs": [ref]}
+                    analysis["evidence"].append({"ref": ref, "reason": "합성 응답의 로그 근거를 확인했습니다."})
+                data = json.dumps({"done": True, "message": {"content": json.dumps(analysis)}}).encode()
                 self.send_response(200)
                 self.send_header("Content-Type", "application/json")
                 self.send_header("Content-Length", str(len(data)))
@@ -231,26 +244,49 @@ class GatewayPrefixTests(unittest.TestCase):
         thread.start()
         try:
             config = {**CONFIG, "endpoint": f"http://127.0.0.1:{server.server_port}"}
-            result = analyze_stage2(prepared, config=config)
+            for value in (None, "true", "1"):
+                with self.subTest(switch=value), patch.dict(os.environ):
+                    if value is None:
+                        os.environ.pop(STAGE2_PREFIX_PREVIEWS_ENV, None)
+                    else:
+                        os.environ[STAGE2_PREFIX_PREVIEWS_ENV] = value
+                    expected = prepared if value == "1" else default
+                    # Simulate retrying a previously prepared experimental job after opt-out.
+                    result = analyze_stage2(prepared, config=config)
+                    self.assertEqual((result["model_calls"], result["result"]["status"]), (1, "ok"))
+                    messages = captured[-1]["messages"]
+                    self.assertEqual(json.loads(messages[1]["content"])["input"], expected)
+                    self.assertEqual("req.masked" in messages[0]["content"], value == "1")
+                    self.assertEqual("abc*****" in messages[1]["content"], value == "1")
         finally:
             server.shutdown()
             server.server_close()
             thread.join(timeout=2)
-        self.assertEqual((result["model_calls"], result["result"]["status"]), (1, "ok"))
-        user = json.loads(captured[0]["messages"][1]["content"])
-        self.assertEqual(user["input"]["session"], summary)
+        self.assertEqual(summary["events"][0]["req"]["masked"]["/body/password"], "abc*****")
 
-    def test_mcp_additional_lookup_keeps_the_same_previews(self):
+    def test_mcp_additional_lookup_follows_the_same_opt_in(self):
         from ap_eye.collector.es_mcp import fetch_session
         for module in ("log.js", "evidence.js"):
-            with self.subTest(module=module):
-                docs = [es_document(r) for r in gateway_records(session_cases(), module=module)]
-                with patch("ap_eye.collector.es_mcp.es_search", return_value=FakeES(docs)):
+            docs = [es_document(r) for r in gateway_records(session_cases(), module=module)]
+            for enabled in ("0", "1"):
+                with self.subTest(module=module, enabled=enabled), patch.dict(
+                    os.environ, {STAGE2_PREFIX_PREVIEWS_ENV: enabled}
+                ), patch("ap_eye.collector.es_mcp.es_search", return_value=FakeES(docs)):
                     result = fetch_session(ANCHOR)
-                self.assertEqual(result["status"], "ok")
-                rebuilt = prepare_input(FIRST, session=result["session"])
-                expected = prepare_session_input(FIRST, events=group_session(FakeES(docs), ANCHOR))
-                self.assertEqual(rebuilt, expected)
+                    self.assertEqual(result["status"], "ok")
+                    self.assertEqual("abc*****" in json.dumps(result["session"]), enabled == "1")
+                    expected = prepare_session_input(FIRST, events=group_session(FakeES(docs), ANCHOR, through_anchor=True))
+                    self.assertEqual(prepare_input(FIRST, session=result["session"]), expected)
+
+    def test_password_prefix_does_not_create_a_value_relation(self):
+        records = gateway_records([
+            {"response": {"p_w_d": "abcdef12", "id": "verified-object"}},
+            {"uri": "/api/login?user-pwd=abcother&id=verified-object", "request": {"user_pwd": "abcother"}},
+        ])
+        events = [to_event(to_record(es_document(record))) for record in records]
+        for enabled in (False, True):
+            summary = summarize_session(events, include_masked=enabled)
+            self.assertEqual([item["from"]["pointer"] for item in summary["relations"]["items"]], ["/id"])
 
     def test_evidence_mode_still_discards_other_fields_and_can_disable_previews(self):
         case = {"request": {"password": "abcdef12", "email": "private@example.test"},

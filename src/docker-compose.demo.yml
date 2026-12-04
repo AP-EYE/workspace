@@ -69,6 +69,7 @@ services:
       AP_EYE_OPS_HOST: 0.0.0.0
       AP_EYE_OPS_PORT: "52180"
       AP_EYE_OPS_TEST_SOURCE: "AP-EYE demo"
+      AP_EYE_STAGE2_PREFIX_PREVIEWS: "${AP_EYE_STAGE2_PREFIX_PREVIEWS:-0}"
       ES_HOST: http://elasticsearch:9200
       ES_PASSWORD: *demo-es-password
     ports:

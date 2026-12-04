@@ -268,12 +268,14 @@ def separate_fields(anomaly: dict | None, model_result: dict | None, verdict: di
 # #176: the LLM's read-BOLA decision, not the independent evaluation label.
 # Published v1 traffic opinions are not implicitly converted into read-BOLA decisions.
 # v4 uses an out-of-range numeric sentinel for unknown confidence, never null/text.
-STAGE2_SCHEMA_VERSION = "ap-eye.stage2-analysis/4"
-STAGE2_RESULT_VERSION = "ap-eye.stage2-result/4"
+# v5 (#271): identity may be "anonymous" (no auth header or session cookie), and an
+# anonymous request that was actually blocked is 정상 without authorization evidence.
+STAGE2_SCHEMA_VERSION = "ap-eye.stage2-analysis/5"
+STAGE2_RESULT_VERSION = "ap-eye.stage2-result/5"
 STAGE2_CONFIDENCE_UNKNOWN = -1
 STAGE2_DECISIONS = ("정상", "보류", "BOLA")
 STAGE2_BASIS_STATES = {
-    "identity": ("confirmed", "unknown", "conflicting"),
+    "identity": ("confirmed", "anonymous", "unknown", "conflicting"),
     "object": ("confirmed", "unknown", "conflicting"),
     "authorization": ("allowed", "denied", "unknown", "conflicting"),
     "access": ("returned", "blocked", "unknown", "conflicting"),
@@ -283,11 +285,24 @@ _STAGE2_DECISION_BASES = {
     "정상": (
         {"identity": "confirmed", "object": "confirmed", "authorization": "allowed", "access": "returned"},
         {"identity": "confirmed", "object": "confirmed", "authorization": "denied", "access": "blocked"},
+        # Nothing was read and nobody was authenticated: no read-BOLA, whatever the object or policy.
+        {"identity": "anonymous", "access": "blocked"},
     ),
     "BOLA": (
         {"identity": "confirmed", "object": "confirmed", "authorization": "denied", "access": "returned"},
     ),
 }
+
+
+def stage2_combination_matches(states: dict, combination: dict) -> bool:
+    """A combination names only the basis items it depends on; the others may hold any state."""
+    return all(states.get(kind) == state for kind, state in combination.items())
+
+
+def stage2_decision_bases() -> dict:
+    return deepcopy(_STAGE2_DECISION_BASES)
+
+
 STAGE2_MAX_RESPONSE_BYTES = 65536
 STAGE2_MEANING = "LLM의 읽기 BOLA 판단 결과(정상·보류·BOLA)"
 STAGE2_ERROR_CODES = {
@@ -543,7 +558,8 @@ def validate_stage2_analysis(value: Any, *, evidence_catalog: Any, context_refs:
     if value["decision"] == "보류":
         if not context["limitations"]:
             raise Stage2ContractError("invalid_stage2_analysis", "$.context.limitations")
-    elif states not in _STAGE2_DECISION_BASES[value["decision"]]:
+    elif not any(stage2_combination_matches(states, combination)
+                 for combination in _STAGE2_DECISION_BASES[value["decision"]]):
         raise Stage2ContractError("invalid_stage2_analysis", "$.decision")
     return deepcopy(value)
 
