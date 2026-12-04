@@ -63,6 +63,7 @@ jobs:
           ap_eye.tests.test_first_stage_routing
           ap_eye.tests.test_gateway_request_metadata
           ap_eye.tests.test_service_request_evidence
+          ap_eye.tests.test_ml_screening
       - name: Test dashboard rendering
         run: |
           node ap_eye/tests/rule_editor_ui.mjs
