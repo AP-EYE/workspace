@@ -32,6 +32,7 @@ from ap_eye.analyzers.ml_window_adapter import window_to_vector
 from ap_eye.analyzers.rule_config import rule_info, validate_rules
 from ap_eye.screening.analyzers import GuardedSemIf
 from ap_eye.screening.features import Reference, window as feature_window
+from ap_eye.screening.ownership import load_ownership_from_env
 
 FIRST_STAGES = ('rules', 'semif')
 TRAINING_WINDOWS, CALIBRATION_WINDOWS = 8, 4  # Reference minimums (#172)
@@ -72,8 +73,20 @@ def resolve_ml_mode() -> str:
 OWNER_REASON = 'response owned by someone other than the requester'
 
 
-def owner_rule(observed: dict, history: list[dict]) -> dict | None:
-    """#233: a response owned by someone other than the (login-linked) requester is suspect on its own.
+def _is_owner_only_api(ownership, api_id: str) -> bool:
+    """True iff the reviewed ownership snapshot marks ``api_id`` as ``owner_only: true`` (#301)."""
+    if ownership is None or not isinstance(api_id, str):
+        return False
+    method, sep, path = api_id.partition(' ')
+    if not sep or not path.startswith('/'):
+        return False
+    rule = ownership.owner_rule(method, path)
+    return bool(rule is not None and rule.owner_only is True)
+
+
+def owner_rule(observed: dict, history: list[dict], *, owner_only: bool = True) -> dict | None:
+    """#233/#301: a response owned by someone other than the (login-linked) requester is suspect on its own
+    when the endpoint is reviewed ``owner_only: true``.
 
     It does not wait for a baseline: one read of another user's object is the read-BOLA case and a new
     user has no 12 earlier windows yet (11/13 feedback: missing an attack is worse than a false alarm).
@@ -83,6 +96,8 @@ def owner_rule(observed: dict, history: list[dict]) -> dict | None:
     excusing them would let a second window of reading others' objects fall to "insufficient baseline"
     (PR #237 review).
     """
+    if not owner_only:
+        return None
     ratio = observed['values'].get('owner_other_ratio', -1)
     if not isinstance(ratio, (int, float)) or ratio <= 0:
         return None
@@ -94,8 +109,66 @@ def owner_rule(observed: dict, history: list[dict]) -> dict | None:
             'support': {'owner_other_ratio': observed.get('support', {}).get('owner_other_ratio', 0)}}
 
 
+def _completed_history(scoped: list[dict], *, api_id: str, actor: str, begin: datetime, seconds: int,
+                       coverage_start: str, coverage_end: str) -> list[dict]:
+    """Latest 12 non-empty completed windows strictly before ``begin`` for this actor and API."""
+    floor = _utc(coverage_start)
+    earlier = sorted({datetime.fromtimestamp(int(_utc(event['timestamp']).timestamp()) // seconds * seconds,
+                                             timezone.utc) for event in scoped} - {begin})
+    history = [item for item in (
+        feature_window(scoped, api_id=api_id, actor=actor, start=_stamp(moment), seconds=seconds,
+                       coverage_start=coverage_start, coverage_end=coverage_end)
+        for moment in earlier if floor <= moment < begin
+    ) if item['requests']]
+    return history[-(TRAINING_WINDOWS + CALIBRATION_WINDOWS):]
+
+
+def _in_progress_owner_observed(scoped: list[dict], *, api_id: str, actor: str,
+                                begin: datetime, cutoff: datetime) -> dict:
+    """Aggregate known ``owner_is_other`` flags (0/1) in ``[begin, cutoff)``; unknown (-1) stays unknown."""
+    known = [event['owner_is_other'] for event in scoped
+             if event.get('api_id') == api_id and event.get('actor') == actor
+             and begin <= _utc(event['timestamp']) < cutoff
+             and event.get('owner_is_other') in (0, 1)]
+    if not known:
+        return {'values': {'owner_other_ratio': -1}, 'support': {'owner_other_ratio': 0}}
+    ratio = sum(1 for value in known if value == 1) / len(known)
+    return {'values': {'owner_other_ratio': ratio}, 'support': {'owner_other_ratio': len(known)}}
+
+
+def semif_in_progress_result(scoped: list[dict], *, api_id: str, actor: str, start: str, seconds: int,
+                             coverage_start: str, now: datetime,
+                             owner_only: bool = True) -> tuple[dict, list[dict]]:
+    """Immediate owner-rule observation for an in-progress window without invoking GuardedSemIf (#301).
+
+    Never fabricates a future ``coverage_end`` or a normal verdict while the window is still open: if an
+    ``owner_only: true`` other-owner read is already present (and not excused by routine-sharing history),
+    returns the standard ``owner_rule_triggered`` suspect result; otherwise returns an explicit pending/held
+    result so full SemIf waits until the window closes.
+    """
+    begin = _utc(start)
+    cutoff = min(now, begin + timedelta(seconds=seconds))
+    history = _completed_history(scoped, api_id=api_id, actor=actor, begin=begin, seconds=seconds,
+                                 coverage_start=coverage_start, coverage_end=_stamp(now))
+    lower = _utc(history[0]['start']) if history else begin
+    used = [event for event in scoped if lower <= _utc(event['timestamp']) < cutoff]
+    observed = _in_progress_owner_observed(scoped, api_id=api_id, actor=actor, begin=begin, cutoff=cutoff)
+    owner = owner_rule(observed, history, owner_only=owner_only)
+    if owner:
+        return ({'analyzer': GuardedSemIf.name, 'api_id': api_id, 'status': 'ok', 'decision': 'suspect',
+                 'alert': True, 'score': owner['observed']['owner_other_ratio'], 'threshold': 0.0,
+                 'reason': f'{OWNER_REASON}; window in progress',
+                 'signals': {'owner_is_other': owner},
+                 'detail': {'owner_rule_triggered': True, 'window_in_progress': True}}, used)
+    return ({'analyzer': GuardedSemIf.name, 'api_id': api_id, 'status': 'insufficient_data',
+             'decision': 'insufficient', 'alert': None,
+             'reason': 'window still in progress; full SemIf evaluation waits until window closes',
+             'signals': {}, 'detail': {'window_in_progress': True}}, used)
+
+
 def semif_result(scoped: list[dict], *, api_id: str, actor: str, start: str, seconds: int,
-                 coverage_start: str, coverage_end: str, case_id: str, scorer=None) -> tuple[dict, list[dict]]:
+                 coverage_start: str, coverage_end: str, case_id: str, scorer=None,
+                 owner_only: bool = True) -> tuple[dict, list[dict]]:
     """GuardedSemIf on the common screening features for one completed window (#172, #176).
 
     ponytail: the baseline is this actor's latest 12 earlier non-empty windows in the retained batch
@@ -108,10 +181,8 @@ def semif_result(scoped: list[dict], *, api_id: str, actor: str, start: str, sec
         return feature_window(scoped, api_id=api_id, actor=actor, start=_stamp(moment), seconds=seconds,
                               coverage_start=coverage, coverage_end=coverage_end)
 
-    earlier = sorted({datetime.fromtimestamp(int(_utc(event['timestamp']).timestamp()) // seconds * seconds, timezone.utc)
-                      for event in scoped} - {begin})
-    history = [item for item in (at(moment) for moment in earlier if floor <= moment < begin) if item['requests']]
-    history = history[-(TRAINING_WINDOWS + CALIBRATION_WINDOWS):]
+    history = _completed_history(scoped, api_id=api_id, actor=actor, begin=begin, seconds=seconds,
+                                 coverage_start=coverage_start, coverage_end=coverage_end)
     lower = _utc(history[0]['start']) if history else begin
     used = [event for event in scoped if lower <= _utc(event['timestamp']) < begin + timedelta(seconds=seconds)]
     reason = None
@@ -126,7 +197,7 @@ def semif_result(scoped: list[dict], *, api_id: str, actor: str, start: str, sec
     # The owner rule needs only positive evidence (a response owned by someone else), so a window the
     # capture started in the middle of is usable for it; the general judgment below keeps the declared
     # coverage. Without this, the first window of a new session (the demo case) would raise or be skipped.
-    owner = owner_rule(at(begin, _stamp(min(floor, begin))), history)
+    owner = owner_rule(at(begin, _stamp(min(floor, begin))), history, owner_only=owner_only)
     if reason:
         if owner:
             # The owner rule needs no baseline, so a missing baseline does not hide it (#233).
@@ -358,6 +429,7 @@ def evaluate_import(conn, batch_id: str, batch: dict, username: str, default_rul
     rules = validate_rules(default_rules)
     seconds = rules['window_seconds']
     path_routes = load_routes()  # one opt-in snapshot for every window of this evaluation
+    ownership = load_ownership_from_env()  # one reviewed policy snapshot for every window of this evaluation
     active_revision = rules_revision
     selector = first_stage_selector()
     ml_mode = resolve_ml_mode()  # one read per evaluation; recorded on every saved window
@@ -406,7 +478,8 @@ def evaluate_import(conn, batch_id: str, batch: dict, username: str, default_rul
             if selector == 'semif':
                 semif_coverage_start = batch.get('min_valid_start') or min(event['timestamp'] for event in full)
                 result, used = semif_result(full, api_id=api_id, actor=actor, start=start, seconds=seconds,
-                                            coverage_start=semif_coverage_start, coverage_end=_stamp(now), case_id=key)
+                                            coverage_start=semif_coverage_start, coverage_end=_stamp(now), case_id=key,
+                                            owner_only=_is_owner_only_api(ownership, api_id))
             else:
                 result = rule_result
             input_digest = _digest({'events': sorted(used, key=lambda event: json.dumps(event, sort_keys=True)),
