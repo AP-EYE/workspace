@@ -43,7 +43,7 @@ def _variable_schema_ops_problem(names: list[str]) -> str | None:
     """
     if 'owner_is_other' not in names:
         return 'owner-aware production slot requires the owner_is_other feature'
-    if 'unique_targets_recent' in names:
+    if 'unique_targets_recent' in names or 'unique_targets_recent_was_missing' in names:
         return 'unique_targets_recent has no cross-batch state support; this bundle cannot be activated/scored operationally'
     return None
 

@@ -85,9 +85,11 @@ class ScoringCompatibilityTests(unittest.TestCase):
         self.assertIsNotNone(activation_problem(bundle))
 
     def test_variable_schema_bundle_declaring_unique_targets_recent_is_rejected(self):
-        bundle = _Bundle('request', VARIABLE_REQUEST_FEATURE_SCHEMA, ['owner_is_other', 'unique_targets_recent'])
-        self.assertIsNotNone(incompatible_reason(bundle))
-        self.assertIsNotNone(activation_problem(bundle))
+        for feature in ('unique_targets_recent', 'unique_targets_recent_was_missing'):
+            with self.subTest(feature=feature):
+                bundle = _Bundle('request', VARIABLE_REQUEST_FEATURE_SCHEMA, ['owner_is_other', feature])
+                self.assertIsNotNone(incompatible_reason(bundle))
+                self.assertIsNotNone(activation_problem(bundle))
 
     def test_both_violations_report_the_owner_is_other_error_first(self):
         # fixed error-priority order: structural error -> owner_is_other missing -> unique_targets_recent
@@ -135,6 +137,18 @@ class ProjectionCarriesExtraFeatureTests(unittest.TestCase):
         projections = project_requests([item('r1', '5', 0), item('r2', '7', 1), item('r3', '5', 2)])
         self.assertEqual([0, 1, 2], [p['features']['unique_targets_recent'] for p in projections])
 
+
+    def test_idless_key_is_stable_when_batch_local_target_count_changes(self):
+        def item(second, record_id):
+            return {'event': {'time': f'2026-12-04T00:00:{second:02}+00:00',
+                              'status': 200, 'response': {'bytes': 1}, 'request': {}},
+                    'api_id': 'GET /x', 'actor': 'pseudonym', 'record_id': record_id}
+        previous, target = item(0, 'hashA'), item(1, 'hashB')
+        alone = project_requests([target])[0]
+        batched = project_requests([previous, target])[1]
+        self.assertNotEqual(alone['features']['unique_targets_recent'],
+                            batched['features']['unique_targets_recent'])
+        self.assertEqual(alone['request_key'], batched['request_key'])
 
 if __name__ == '__main__':
     unittest.main()

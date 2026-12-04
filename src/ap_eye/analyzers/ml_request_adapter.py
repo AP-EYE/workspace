@@ -197,7 +197,11 @@ def project_requests(items: list[dict]) -> list[dict]:
     for draft in drafts:
         base = draft['rid']
         if base is None:
-            body = {key: draft[key] for key in ('timestamp', 'api_id', 'actor', 'features')}
+            # Batch-local counts change when the same id-less event is projected with
+            # different neighbors. Keep them out of its stable fallback identity.
+            identity_features = {name: draft['features'][name] for name in REQUEST_FEATURES}
+            body = {key: draft[key] for key in ('timestamp', 'api_id', 'actor')}
+            body['features'] = identity_features
             base = 'anon:' + _hash(json.dumps(body, sort_keys=True, separators=(',', ':')))
         n = seen[base]
         seen[base] += 1
