@@ -72,6 +72,31 @@ class ProbingScanRuleTests(unittest.TestCase):
                                         seconds=300, config=PROBING_SCAN_RULE_CONFIG)
         self.assertFalse(result["alert"])
 
+    def test_short_burst_under_scope_count_is_insufficient_not_cleared(self):
+        # Only 3 total requests ever (scope needs 5) -- held as insufficient_data, never a false
+        # "clear". A real attacker making only 3 probes before giving up is invisible to this
+        # rule as configured; documented limitation, not a bug.
+        events = [event(0, status=404), event(1, status=404), event(2, status=404)]
+        _, result, _ = evaluate_events(events, api_id=API, actor="alice", start=START,
+                                        seconds=300, config=PROBING_SCAN_RULE_CONFIG)
+        self.assertIsNone(result["alert"])
+        self.assertEqual(result["status"], "insufficient_data")
+
+    def test_one_stray_old_error_mixed_with_recent_traffic_does_not_false_alert(self):
+        # An old, unrelated 404 from months earlier plus a couple of fresh 404s today: the old
+        # error ages out of the "last 5" window well before enough fresh errors accumulate, so
+        # the ratio never reaches 0.6 here. Confirms last_requests scoping does not silently
+        # combine stale noise with today's traffic into a false alert in this shape.
+        events = [
+            {"timestamp": "2026-10-01T00:00:00+00:00", "api_id": API, "actor": "alice",
+             "record_id": None, "status": 404},
+            event(0, status=200), event(1, status=200), event(2, status=200), event(3, status=200),
+            event(4, status=404), event(5, status=404),
+        ]
+        _, result, _ = evaluate_events(events, api_id=API, actor="alice", start=START,
+                                        seconds=300, config=PROBING_SCAN_RULE_CONFIG)
+        self.assertFalse(result["alert"])
+
     def test_one_actors_scan_does_not_flag_a_different_actor(self):
         scanning = [event(i, actor="mallory", status=404) for i in range(5)]
         clean = [event(i, actor="alice", status=200) for i in range(20)]
