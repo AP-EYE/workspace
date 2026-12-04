@@ -1,0 +1,24 @@
+{
+  "api_calls": 0,
+  "target_requests": 21,
+  "outcomes": {
+    "blocked": 3,
+    "confirmed_exposure": 4,
+    "inconclusive": 14
+  },
+  "newly_resolved_from_inconclusive": {
+    "blocked": 2,
+    "confirmed_exposure": 4
+  },
+  "raw_sha256": "409d057a5af2f1af864d6455d0d52f7f4628df189776a124a16de8dbef84cf4a",
+  "public_sha256": "105266fa22c3a38ab69c19a1ce0a99c4e43092ee3a4038d824a6e3978fc13ba4",
+  "policy_sha256": "99b9f21ae2dafc5a49dd44bd9c2788b4824d1b55536ac43b64a4ad3b9452f1b9",
+  "runner_sha256": "0c5a222ebd7740ef07de4e72d297fbc5b530e96edd3ae6efc021a56a8ef19f53",
+  "limitations": [
+    "ground truth is conditional on reviewed owner_only configuration",
+    "identity may be established by a later profile with the exact same token in the same run; retrospective labels only",
+    "no model outputs or Jev scores used; original labels unchanged",
+    "source is one application and generated campaigns, not independent real traffic",
+    "same-owner expected_access only concerns the note read, not other vulnerability classes"
+  ]
+}
