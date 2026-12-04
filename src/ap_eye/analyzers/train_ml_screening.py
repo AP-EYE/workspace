@@ -20,7 +20,7 @@ from .ml_bundle import (SCHEMA_VERSION, THRESHOLD_SOURCE, BundleError, DetectorB
 from .ml_detectors import DETECTOR_NAMES, create_detector
 from collections import Counter
 
-from .ml_request_adapter import (ABLATION_FEATURE_SCHEMA, ESTIMATOR_FEATURES, LEGACY_REQUEST_FEATURE_SCHEMA,
+from .ml_request_adapter import (ABLATION_FEATURE_SCHEMA, ESTIMATOR_FEATURES, EXTRA_FEATURES, LEGACY_REQUEST_FEATURE_SCHEMA,
                                  PROJECTION_FIELDS, REQUEST_FEATURE_SCHEMA, REQUEST_FEATURES, REQUEST_UNIT,
                                  ablation_features, ablation_row, request_row, unscorable_reason)
 
@@ -144,8 +144,10 @@ def validate_request_projections(requests: object, api_id: str) -> list[dict]:
         if item.get("api_id") != api_id:
             raise ValueError("training is single-API: every projection must have the declared api_id")
         features = item.get("features")
-        if not isinstance(features, dict) or set(features) != set(REQUEST_FEATURES):
-            raise ValueError(f"requests[{index}] features do not match the {REQUEST_FEATURE_SCHEMA} key set")
+        if not isinstance(features, dict) or set(features) - set(REQUEST_FEATURES) - set(EXTRA_FEATURES) \
+                or not set(REQUEST_FEATURES) <= set(features):
+            raise ValueError(f"requests[{index}] features do not match the {REQUEST_FEATURE_SCHEMA} key set"
+                             " (or an unrecognized extra key)")
     keys = [item["request_key"] for item in requests]
     if len(set(keys)) != len(keys):
         raise ValueError("duplicate request_key in training projections")

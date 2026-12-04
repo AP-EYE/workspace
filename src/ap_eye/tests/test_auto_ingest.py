@@ -114,7 +114,7 @@ class AutomaticIngestTests(unittest.TestCase):
     def test_request_projection_and_rule_rows_share_one_derivation_across_reads(self):
         """/2: gateway-evidence lines (no body content) -> ONE stateful derivation yields the rule rows and the ML
         projections. The login is in read 1, the foreign read in read 2; flags agree row by row, nothing raw is stored."""
-        from ap_eye.analyzers.ml_request_adapter import REQUEST_FEATURES, request_row
+        from ap_eye.analyzers.ml_request_adapter import EXTRA_FEATURES, REQUEST_FEATURES, request_row
         from ap_eye.ops.auto_ingest import ingest_once
         config = {"owners": {"GET /api/users/{id}": {"owner": "/user/id"}},
                   "logins": {"POST /api/auth/login": {"token": "/token", "user": "/user/id"}}}
@@ -149,7 +149,7 @@ class AutomaticIngestTests(unittest.TestCase):
             self.assertEqual((row['timestamp'], row['api_id'], row['actor']), (item['timestamp'], item['api_id'], item['actor']))
             self.assertEqual((row['owner_is_other'], row['record_sequential']),
                              (item['features']['owner_is_other'], item['features']['record_sequential']))
-            self.assertEqual(set(REQUEST_FEATURES), set(item['features']))
+            self.assertEqual(set(REQUEST_FEATURES) | set(EXTRA_FEATURES), set(item['features']))
             self.assertIsNotNone(request_row(item['features']))  # 80 B response, status 2xx, 0 query params, 0 B request
         # no OpenAPI spec is registered here, so auto-ingest masks the path ('/unmapped') and the object id is unknown: -1,
         # never a guess (test_sequential_flag_spans_reads_without_storing_numbers covers the registered-route case)

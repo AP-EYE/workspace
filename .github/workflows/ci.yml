@@ -63,6 +63,7 @@ jobs:
           ap_eye.tests.test_first_stage_routing
           ap_eye.tests.test_gateway_request_metadata
           ap_eye.tests.test_service_request_evidence
+          ap_eye.tests.test_vulnshop_request_bola_v1_asset
           ap_eye.tests.test_ml_screening
       - name: Test dashboard rendering
         run: |
