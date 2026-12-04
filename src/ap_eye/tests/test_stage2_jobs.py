@@ -19,6 +19,20 @@ class Stage2JobTests(unittest.TestCase):
     client = test_ops.OpsServerTests.client
     login = test_ops.OpsServerTests.login
 
+    def test_mapping_failure_is_terminal_without_model_or_false_empty_result(self):
+        from ap_eye.collector.exact_search import CollectionError
+        with connect(DSN) as conn, patch.dict('os.environ', AP_EYE_SESSION_ENRICHMENT='1', AP_EYE_ES_MCP='0'):
+            payload = self.seed(conn)
+            payload['anchor_request_id'] = 'a' * 32
+            conn.execute('UPDATE ops_records SET payload=%s WHERE id=%s', (Jsonb(payload), 'case-176'))
+            jobs.enqueue(conn, 'case-176', payload, 'ana', config=CONFIG)
+            backend = Backend()
+            with patch('ap_eye.ops.session_context.enrich', side_effect=CollectionError('unsupported exact mapping')):
+                jobs.process_one(conn, 'observed', backend=backend)
+            saved = jobs.current(conn, 'case-176', payload)
+            self.assertEqual((saved['state'], saved['reason']), ('failed', 'session_collection_failed'))
+            self.assertEqual(backend.calls, [])
+
     def test_mcp_failure_is_visible_without_direct_query_or_final_model_fallback(self):
         from ap_eye.ops.mcp_context import MCPContextError
         with connect(DSN) as conn, patch.dict('os.environ', AP_EYE_SESSION_ENRICHMENT='1', AP_EYE_ES_MCP='1'):

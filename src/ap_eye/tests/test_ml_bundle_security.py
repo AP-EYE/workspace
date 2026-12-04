@@ -33,7 +33,7 @@ PARAMS = {"iforest": {"contamination": 0.1, "random_state": 0}, "hbos": {"contam
           "gmm": {"contamination": 0.1}, "inne": {"contamination": 0.1, "random_state": 0},
           "kpca": {"contamination": 0.1}, "loda": {"contamination": 0.1}, "mcd": {"contamination": 0.1},
           "qmcd": {"contamination": 0.1}, "rgraph": {"contamination": 0.1},
-          "cblof": {"contamination": 0.1}}  # CBLOF: default constructor parameters only (the verified scope)
+          "cblof": {"contamination": 0.1, "random_state": 0}}  # CBLOF: pin the KMeans seed for determinism (#297); default random_state=None flakes (~4% fit failures on some 100x4 data)
 ADDED = ("gmm", "inne", "kpca", "loda", "mcd", "qmcd", "rgraph", "cblof")  # PyOD registry expansion (8)
 NEW_DETECTORS = ("ocsvm", "pca", "copod", "ecod") + ADDED
 EXPECTED_TRUSTED = {"iforest": ("pyod.models.iforest.IForest", "sklearn.tree._tree.Tree"),
@@ -891,9 +891,9 @@ class PyodExclusionTest(unittest.TestCase):
         self.assertIn("cblof", DETECTOR_NAMES)
         for rows in (5, 8):  # below the fit boundary; the production fixture has 24 rows
             with self.subTest(rows=rows), self.assertRaises(ValueError):
-                self.fit("cblof", "CBLOF", rows, 4)
-        for rows in (10, 24, 100):
-            model = self.fit("cblof", "CBLOF", rows, 4)
+                self.fit("cblof", "CBLOF", rows, 4, random_state=0)
+        for rows in (10, 24, 100):  # random_state=0 pinned: default None flakes (~4%) on 100x4 (#297)
+            model = self.fit("cblof", "CBLOF", rows, 4, random_state=0)
             self.assertEqual(self.types(model), {"pyod.models.cblof.CBLOF"})
             self.assertEqual(model.decision_function(np.random.RandomState(1).rand(1, 4)).shape, (1,))
 

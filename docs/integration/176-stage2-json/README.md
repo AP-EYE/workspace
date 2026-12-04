@@ -5,13 +5,14 @@
 ## 1. 리뷰 반영과 규격
 
 - 신뢰도 미확인은 #179·#172와 같은 **-1**로 통일했다. 0~1은 신뢰도다. 미확인 2인 v3와 의미가 달라 본문·서버 결과를 `/4`로 올렸다. 이전 기록은 원본 버전으로 보존하고 자동 변환하지 않는다.
+- 2026-11-28 [#271](https://github.com/AP-EYE/workspace/issues/271)에서 `/5`로 올렸다. `identity`에 `anonymous`(인증 헤더·세션 쿠키 없음)를 추가하고, `anonymous + blocked`를 객체·권한과 관계없는 정상 조합으로 넣었다. 판정 조합은 필요한 항목만 지정하고 나머지는 어떤 상태든 허용한다. v4 기록은 그대로 보존한다.
 - **숫자 결측 규칙은 `confidence`에 적용한다.** 서버 봉투의 `analysis=null`은 분석 결과 없음, `error_code=null`은 오류 없음, `analysis_id=null`은 호출자 ID 없음, `transfer_policy=null`은 전송 범위 미확인을 나타낸다. 이는 서버 계약의 설계 판단이며 교수님이 각 예외를 승인했다고 주장하지 않는다.
 - 중간 규격·검증 산출물 이후 실제 호출·자동 등록·저장·화면 표시를 추가했다.
 
 | 자료 | 역할 |
 |---|---|
-| [analysis.schema.json](analysis.schema.json) | `ap-eye.stage2-analysis/4`: LLM 판단 본문 |
-| [result.schema.json](result.schema.json) | `ap-eye.stage2-result/4`: 서버 결과 봉투 |
+| [analysis.schema.json](analysis.schema.json) | `ap-eye.stage2-analysis/5`: LLM 판단 본문 |
+| [result.schema.json](result.schema.json) | `ap-eye.stage2-result/5`: 서버 결과 봉투 |
 | [analysis.example.json](analysis.example.json) · [results.example.json](results.example.json) | 설명용 예시. 실제 모델 결과와 구분 |
 | [review-criteria.md](review-criteria.md) | 모델 답과 독립된 평가 정답 검토 기준 |
 | [independent-review.md](independent-review.md) | 36건 블라인드 검토 원답·오류·공식 근거 조정, 완료 조건 대응 |

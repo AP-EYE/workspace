@@ -600,23 +600,25 @@ assert.match(hostile, /&lt;script&gt;x&lt;\/script&gt;/);
 assert.doesNotThrow(() => context.opsResults([mlRow('n', {result: ruleResult, ml_result: {status: 'ok', anomalous: false, score: 1, threshold: 2}})], 'analysis', {role: 'viewer'}));
 assert.doesNotThrow(() => context.opsResults([mlRow('n2', {ml_result: {status: 'ok'}})], 'analysis', {role: 'viewer'}));
 
-// ---- /traffic 필터·개수·경고문 (최소 DOM 스텁으로 renderOps 실행) ----
+// ---- /traffic 시간순 목록의 기존 API AND ML 필터 유지 (#275) ----
 async function renderTraffic(analyses) {
   const els = new Map(); const calls = [];
-  const el = (sel) => { if (!els.has(sel)) els.set(sel, {value: 'all', textContent: '', innerHTML: '', listeners: {}, addEventListener(n, f) { this.listeners[n] = f; }}); return els.get(sel); };
+  const el = (sel) => { if (!els.has(sel)) els.set(sel, {value: sel === '#analysis-search' ? '' : 'all', textContent: '', innerHTML: '', listeners: {}, isConnected:true,
+    querySelectorAll:()=>[], querySelector:()=>null, contains:()=>true, addEventListener(n, f) { this.listeners[n] = f; }}); return els.get(sel); };
   const ctx = vm.createContext({safe, kst: String, opsTime: () => '방금', card: (title, html) => `<section data-card="${title}">${html}</section>`,
     $: el, api: async () => ({analyses, ingest: {state: 'stopped'}, input: {}, rule_history: [], explanations: {}}),
     trafficChartPanel: () => '', bindTrafficChart: () => calls.push('chart'), opsSecurityStatus: () => '',
     opsBindStates: () => calls.push('states'), opsBindExplain: () => calls.push('explain'),
-    opsBindStage2: () => {}, setTimeout: () => 0, location: {pathname: '/traffic'},
+    opsBindStage2: () => {}, setTimeout: () => 0, URLSearchParams, location: {pathname: '/traffic',search:''},
     opsPost: () => { throw new Error('unexpected POST'); }});
   vm.runInContext(code, ctx);
-  ctx.document = {querySelectorAll: () => [], addEventListener() {}};
+  ctx.document = {querySelectorAll: () => [], getElementById:id=>el('#'+id), addEventListener() {}};
   ctx.__stubs = {chart: () => calls.push('chart'), security: () => ''};
   vm.runInContext('trafficChartPanel = () => ""; bindTrafficChart = __stubs.chart; opsSecurityStatus = __stubs.security;', ctx);
   await ctx.renderOps({role: 'viewer'}, '/traffic');
   const apply = (id, value) => { el(id).value = value; el(id).listeners.change(); };
-  return {el, apply, rows: () => (el('#analysis-results').innerHTML.match(/<article class="inventory-row result-row">/g) || []).length,
+  return {el, apply, rows: () => (el('#analysis-results').innerHTML.match(/data-investigation-select=/g) || []).length,
+    ids:()=>[...el('#analysis-results').innerHTML.matchAll(/data-investigation-select="([^"]+)"/g)].map(m=>m[1]),
     page: () => el('#page').innerHTML, count: () => el('#analysis-count').textContent, calls};
 }
 const tRow = (id, api, result, ml) => ({id, at: '2026-11-01T00:00:00Z', username: 'u',
@@ -633,22 +635,18 @@ const trafficRows = [
 ];
 const trafficSnapshot = JSON.stringify(trafficRows);
 const traffic = await renderTraffic(trafficRows);
-const noticeCount = () => (traffic.page().match(/id="ml-screening-notice"/g) || []).length;
-assert.equal(noticeCount(), 1);
-assert.match(traffic.page(), /이상 징후와 판단 근거/);
-assert.match(traffic.page(), /BOLA 판정이 아닙니다\. 규칙 알림·조치 상태와 별개입니다\./);
-assert.ok(traffic.page().indexOf('ml-screening-notice') < traffic.page().indexOf('id="analysis-api"'));
+assert.match(traffic.page(), /시간순 요청/);
+assert.match(traffic.page(), /id="iv-detail"/);
 assert.doesNotMatch(traffic.page(), /학습 구간 수 24|24개 구간/);
 assert.equal(traffic.rows(), 8);
-assert.equal(traffic.count(), '평가 8건, ML 이상 2건');
+assert.equal(traffic.count(), '8건 표시');
 assert.equal((traffic.el('#analysis-results').innerHTML.match(/ML은 합성 기준 구간으로 만든/g) || []).length, 0);
-assert.equal((traffic.el('#analysis-results').innerHTML.match(/aria-describedby="ml-screening-notice"/g) || []).length, 8);
-assert.deepEqual([...traffic.page().matchAll(/<select id="analysis-api">(.*?)<\/select>/g)][0][1].match(/value="[^"]*"/g), ['value="all"', 'value="GET /notes"', 'value="GET /other"']);
+assert.deepEqual(traffic.el('#analysis-api').innerHTML.match(/value="[^"]*"/g), ['value="all"', 'value="GET /notes"', 'value="GET /other"']);
 assert.match(traffic.page(), /<select id="analysis-ml">(<option value="[a-z_]+">[^<]+<\/option>){9}<\/select>/);
 // 관측 전용 + ML 이상만 -> 이상 행만 (a1)
 traffic.apply('#analysis-outcome', 'observed'); traffic.apply('#analysis-ml', 'anomalous');
 assert.equal(traffic.rows(), 1);
-assert.equal(traffic.count(), '1건 표시, 전체 8건, ML 이상 1건');
+assert.equal(traffic.count(), '1건 표시');
 // 기존 alert 필터는 ML 이상만으로 행을 편입하지 않는다 (a8 은 alert 이므로 포함, a1 은 observed 라 제외)
 traffic.apply('#analysis-outcome', 'alert'); traffic.apply('#analysis-ml', 'all');
 assert.equal(traffic.rows(), 2);                      // a4, a8
@@ -660,9 +658,9 @@ const expectedByState = {all: 8, anomalous: 2, clear: 1, insufficient_data: 1, e
 for (const [state, n] of Object.entries(expectedByState)) {
   traffic.apply('#analysis-ml', state);
   assert.equal(traffic.rows(), n, state);
-  assert.match(traffic.count(), n === 8 ? /^평가 8건/ : new RegExp(`^${n}건 표시, 전체 8건`));
-  assert.equal(noticeCount(), 1);                     // 재렌더 후에도 공통 경고는 하나
-  if (state !== 'all') assert.equal((traffic.el('#analysis-results').innerHTML.match(new RegExp(`data-ml-state="${state}"`, 'g')) || []).length, n);
+  assert.equal(traffic.count(), `${n}건 표시`);
+  const expectedIds = {anomalous:['a1','a8'],clear:['a2'],insufficient_data:['a4'],error:['a3'],unavailable:['a5'],missing:['a6'],unknown:['a7']};
+  if (state !== 'all') assert.deepEqual(traffic.ids().sort(), expectedIds[state]);
 }
 // API AND ML 교차, 필터 0건
 traffic.apply('#analysis-ml', 'anomalous'); traffic.apply('#analysis-api', 'GET /other');
@@ -671,11 +669,11 @@ traffic.apply('#analysis-ml', 'clear');
 assert.equal(traffic.rows(), 0);
 assert.match(traffic.el('#analysis-results').innerHTML, /선택한 조건의 분석 결과가 없습니다/);
 assert.doesNotMatch(traffic.el('#analysis-results').innerHTML, /게이트웨이 로그를 반영/);
-assert.equal(traffic.count(), '0건 표시, 전체 8건, ML 이상 0건');
+assert.equal(traffic.count(), '0건 표시');
 // 실제 데이터 없음에서는 기존 안내 유지
 const emptyTraffic = await renderTraffic([]);
 assert.match(emptyTraffic.el('#analysis-results').innerHTML, /아직 분석한 트래픽이 없습니다/);
-assert.equal(emptyTraffic.count(), '평가 0건, ML 이상 0건');
+assert.equal(emptyTraffic.count(), '0건 표시');
 // ML 필터링은 입력 데이터를 바꾸지 않는다
 assert.equal(JSON.stringify(trafficRows), trafficSnapshot);
 // 필터가 있는 distinct(403 거부 객체 수) 설명

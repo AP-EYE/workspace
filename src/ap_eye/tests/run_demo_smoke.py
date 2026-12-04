@@ -7,6 +7,7 @@ from urllib.error import HTTPError
 from urllib.request import urlopen
 from uuid import uuid4
 
+from ap_eye.collector.exact_search import CollectionError
 from ap_eye.collector.gateway import to_event
 from ap_eye.collector.session import es_search, to_record
 
@@ -24,6 +25,7 @@ def main() -> None:
     search = es_search()
     query = {"size": 2, "query": {"term": {"url.query": marker}}}
     deadline = time.monotonic() + 60
+    pending = None
     while time.monotonic() < deadline:
         try:
             hits = search(query)
@@ -31,6 +33,8 @@ def main() -> None:
             if error.code not in (404, 503):  # The first data stream may not be searchable yet.
                 raise
             hits = []
+        except CollectionError as error:  # No mapping until Filebeat ships the first event.
+            pending, hits = error, []
         if hits:
             event = to_event(to_record(hits[0]["_source"]))
             if len(hits) != 1 or event["path"] != "/catalog.json" or event["status"] != 200 or not event["request_id"]:
@@ -38,7 +42,7 @@ def main() -> None:
             print(f"Dashboard HTTP 200, gateway HTTP 200, Elasticsearch event {event['request_id']}")
             return
         time.sleep(2)
-    raise RuntimeError("The demo catalog request did not reach Elasticsearch")
+    raise RuntimeError("The demo catalog request did not reach Elasticsearch") from pending
 
 
 if __name__ == "__main__":

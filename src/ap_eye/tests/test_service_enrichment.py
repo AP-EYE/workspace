@@ -81,7 +81,8 @@ class MCPTests(unittest.TestCase):
         def search(body):
             queries.append(body)
             return [{'_source': {'@timestamp':'2026-11-27T00:00:00Z'}}] if len(queries) == 1 else []
-        def grouped(search, request_id):
+        def grouped(search, request_id, *, through_anchor):
+            self.assertTrue(through_anchor)
             search({'query': {'term': {'http.request.id':request_id}}, 'size':1})
             search({'query': {'match_all': {}}, 'size':500})
             return []
@@ -117,6 +118,19 @@ class MCPTests(unittest.TestCase):
         self.assertEqual(raised.exception.code, 'mcp_not_called')
         self.assertIn('protocol', trace)
         self.assertEqual(trace['context_model_calls'], 1)
+
+    def test_tool_selection_keeps_configured_model_timeout(self):
+        from ap_eye.tests.test_stage2_connector import CONFIG
+        config = dict(CONFIG, timeout_seconds=300)
+        def stopped(coroutine):
+            coroutine.close()
+            raise mcp_context.MCPContextError('mcp_unavailable')
+        with patch.object(mcp_context, 'OllamaBackend') as backend, patch.object(
+                mcp_context.asyncio, 'run', side_effect=stopped):
+            with self.assertRaises(mcp_context.MCPContextError):
+                mcp_context.enrich(prepare_input({'status':'ok', 'decision':'suspect'}),
+                                   'a'*32, config, {})
+        self.assertEqual(backend.call_args.kwargs['timeout_seconds'], 300)
 
 
 if __name__ == '__main__':
