@@ -66,6 +66,24 @@ class MlScreeningTest(unittest.TestCase):
                 self.assertFalse(result["detail"]["threshold_validated"])
                 self.assertEqual(result["detail"]["trained_windows"], len(self.data["baseline_windows"]))
 
+    def test_cblof_training_is_reproducible_with_default_seed(self):
+        """CBLOF wraps KMeans (seed defaults to None); train_bundle pins random_state=0 so the same data
+        gives the same bundle run to run (#297)."""
+        first = self.train("cblof", filename="cblof-a.joblib")
+        second = self.train("cblof", filename="cblof-b.joblib")
+        self.assertEqual(first.params.get("random_state"), 0)
+        self.assertEqual(first.threshold, second.threshold)
+        self.assertEqual(list(first.model.decision_scores_), list(second.model.decision_scores_))
+
+    def test_cblof_fit_failure_names_the_cause(self):
+        """A pinned seed can still fail cluster separation on some data; the error should say why (#297)."""
+        from ap_eye.analyzers.ml_default_bundle import DEFAULT_API_ID, SYNTHETIC_BASELINE_WINDOWS
+        from ap_eye.analyzers.ml_window_adapter import WINDOW_FEATURES
+        with self.assertRaisesRegex(ValueError, "cluster separation"):
+            train_bundle(detector_name="cblof", features=list(WINDOW_FEATURES), api_id=DEFAULT_API_ID,
+                         baseline_windows=SYNTHETIC_BASELINE_WINDOWS, output_path=self.dir / "cblof-fail.joblib",
+                         params={"contamination": 0.1, "random_state": 131})
+
     def test_added_detectors_score_one_real_four_feature_window_end_to_end(self):
         """train_bundle -> save -> load -> create_ml_analyzer -> run_analyzer on the production 4-feature window row."""
         from ap_eye.analyzers.ml_default_bundle import DEFAULT_API_ID, SYNTHETIC_BASELINE_WINDOWS
