@@ -1,0 +1,8 @@
+{
+  "evidence_chains_verified": 7,
+  "new_evidence_chains": 6,
+  "original_private_and_public_hashes_verified": true,
+  "policy_configuration_hash_verified": true,
+  "original_fixture_policy_independently_verified": false,
+  "api_calls": 0
+}
