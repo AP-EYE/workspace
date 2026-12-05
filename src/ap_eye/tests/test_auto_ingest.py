@@ -114,7 +114,7 @@ class AutomaticIngestTests(unittest.TestCase):
     def test_request_projection_and_rule_rows_share_one_derivation_across_reads(self):
         """/2: gateway-evidence lines (no body content) -> ONE stateful derivation yields the rule rows and the ML
         projections. The login is in read 1, the foreign read in read 2; flags agree row by row, nothing raw is stored."""
-        from ap_eye.analyzers.ml_request_adapter import REQUEST_FEATURES, request_row
+        from ap_eye.analyzers.ml_request_adapter import EXTRA_FEATURES, REQUEST_FEATURES, request_row
         from ap_eye.ops.auto_ingest import ingest_once
         config = {"owners": {"GET /api/users/{id}": {"owner": "/user/id"}},
                   "logins": {"POST /api/auth/login": {"token": "/token", "user": "/user/id"}}}
@@ -149,7 +149,7 @@ class AutomaticIngestTests(unittest.TestCase):
             self.assertEqual((row['timestamp'], row['api_id'], row['actor']), (item['timestamp'], item['api_id'], item['actor']))
             self.assertEqual((row['owner_is_other'], row['record_sequential']),
                              (item['features']['owner_is_other'], item['features']['record_sequential']))
-            self.assertEqual(set(REQUEST_FEATURES), set(item['features']))
+            self.assertEqual(set(REQUEST_FEATURES) | set(EXTRA_FEATURES), set(item['features']))
             self.assertIsNotNone(request_row(item['features']))  # 80 B response, status 2xx, 0 query params, 0 B request
         # no OpenAPI spec is registered here, so auto-ingest masks the path ('/unmapped') and the object id is unknown: -1,
         # never a guess (test_sequential_flag_spans_reads_without_storing_numbers covers the registered-route case)
@@ -347,7 +347,7 @@ class AutomaticIngestTests(unittest.TestCase):
                         sleep(0.05)
                     self.assertEqual(count, 1)
 
-    def test_idle_tick_evaluates_a_window_after_it_closes(self):
+    def test_idle_tick_evaluates_the_in_progress_window_immediately_then_revises_it_on_close(self):
         from ap_eye.ops.auto_ingest import ingest_once
         from ap_eye.ops import live_analysis
         from datetime import datetime, timezone
@@ -364,13 +364,220 @@ class AutomaticIngestTests(unittest.TestCase):
             with patch.object(live_analysis, 'datetime', Clock):
                 ingest_once(DSN, path, 'trusted-gateway', test_source='auto-test')
                 with connect(DSN) as conn:
-                    self.assertEqual(conn.execute("SELECT count(*) AS n FROM ops_records WHERE kind='analysis'").fetchone()['n'], 0)
+                    rows = conn.execute("SELECT payload FROM ops_records WHERE kind='analysis'").fetchall()
+                # The window is still open (only 20s of 300s elapsed), but it is evaluated right
+                # away with whatever has arrived so far rather than held back until it closes.
+                self.assertEqual(len(rows), 1)
+                self.assertFalse(rows[0]['payload']['window_complete'])
                 Clock.current = start + 301
                 ingest_once(DSN, path, 'trusted-gateway', test_source='auto-test')
             with connect(DSN) as conn:
                 rows = conn.execute("SELECT payload FROM ops_records WHERE kind='analysis'").fetchall()
+            # Same window key, so the in-progress record is revised in place rather than
+            # duplicated once the window actually closes.
             self.assertEqual(len(rows), 1)
+            self.assertTrue(rows[0]['payload']['window_complete'])
             self.assertIsNone(rows[0]['payload']['result']['alert'])
+            self.assertFalse(rows[0]['payload']['revised'])
+
+    def test_continuous_traffic_closes_prior_in_progress_window_and_enqueues_stage2_once(self):
+        """#290: in-progress updates never enqueue stage2; when window A closes at the same time
+        window B starts, B is shown immediately (0 jobs) and A is finalized in place with 1 job,
+        preserving A's review state and keeping revised=False when verdicts did not change."""
+        from ap_eye.ops.auto_ingest import ingest_once
+        from ap_eye.ops import live_analysis
+        from ap_eye.tests.test_ops_integration import SPEC
+        from ap_eye.tests.test_ops import PASSWORD
+        from fastapi.testclient import TestClient
+        from datetime import datetime, timezone
+        from psycopg.types.json import Jsonb
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'access.log'
+            client = TestClient(create_app(DSN, test_source='auto-test'), base_url='http://127.0.0.1')
+            self.assertEqual(client.post('/api/login', json={'username': 'root', 'password': PASSWORD}).status_code, 200)
+            self.assertEqual(client.post('/api/inputs/spec', json={'text': json.dumps(SPEC)}).status_code, 200)
+            start_a = int(datetime.now(timezone.utc).timestamp() // 300) * 300 - 300
+            start_b = start_a + 300
+
+            class Clock(datetime):
+                current = start_a + 20
+
+                @classmethod
+                def now(cls, tz=None):
+                    return datetime.fromtimestamp(cls.current, tz or timezone.utc)
+
+            # 1) Window A opens with 20 requests -> rule hit, window_complete=False, 0 stage2 jobs, revised=False.
+            path.write_bytes(b''.join(
+                line(datetime.fromtimestamp(start_a + i, timezone.utc).isoformat(), i + 1) for i in range(20)
+            ))
+            with patch.object(live_analysis, 'datetime', Clock):
+                ingest_once(DSN, path, 'trusted-gateway', test_source='auto-test')
+                with connect(DSN) as conn:
+                    analyses = conn.execute("SELECT id, payload FROM ops_records WHERE kind='analysis'").fetchall()
+                    jobs = conn.execute("SELECT id, payload FROM ops_records WHERE kind='stage2_job'").fetchall()
+                self.assertEqual(len(analyses), 1)
+                self.assertEqual(len(jobs), 0)
+                a_id = analyses[0]['id']
+                self.assertFalse(analyses[0]['payload']['window_complete'])
+                self.assertFalse(analyses[0]['payload']['revised'])
+                self.assertIs(analyses[0]['payload']['rule_result']['alert'], True)
+                # Operator starts reviewing A while it is still open.
+                with connect(DSN) as conn:
+                    reviewed = {**analyses[0]['payload'], 'state': 'reviewing'}
+                    conn.execute("UPDATE ops_records SET payload=%s WHERE id=%s", (Jsonb(reviewed), a_id))
+
+                # 2) More requests arrive in A -> same hit verdict -> updated in place, still 0 jobs, revised=False.
+                Clock.current = start_a + 60
+                with path.open('ab') as output:
+                    output.write(line(datetime.fromtimestamp(start_a + 50, timezone.utc).isoformat(), 21))
+                ingest_once(DSN, path, 'trusted-gateway', test_source='auto-test')
+                with connect(DSN) as conn:
+                    a_row = conn.execute("SELECT payload FROM ops_records WHERE id=%s", (a_id,)).fetchone()['payload']
+                    jobs = conn.execute("SELECT id FROM ops_records WHERE kind='stage2_job'").fetchall()
+                self.assertEqual(a_row['rule_result']['observed']['requests'], 21)
+                self.assertFalse(a_row['window_complete'])
+                self.assertFalse(a_row['revised'])
+                self.assertEqual(a_row['state'], 'reviewing')
+                self.assertEqual(len(jobs), 0)
+
+                # 3) Time passes past A's end AND B's first request arrives simultaneously.
+                Clock.current = start_b + 10
+                with path.open('ab') as output:
+                    output.write(line(datetime.fromtimestamp(start_b + 5, timezone.utc).isoformat(), 101))
+                ingest_once(DSN, path, 'trusted-gateway', test_source='auto-test')
+                with connect(DSN) as conn:
+                    by_start = {r['payload']['start']: r for r in conn.execute(
+                        "SELECT id, payload FROM ops_records WHERE kind='analysis'").fetchall()}
+                    jobs = conn.execute("SELECT payload FROM ops_records WHERE kind='stage2_job'").fetchall()
+                a_iso = datetime.fromtimestamp(start_a, timezone.utc).isoformat().replace('+00:00', 'Z')
+                b_iso = datetime.fromtimestamp(start_b, timezone.utc).isoformat().replace('+00:00', 'Z')
+                self.assertEqual(set(by_start), {a_iso, b_iso})
+                # A closed in place with same id, review state preserved, 1 stage2 job, A-specific coverage.
+                self.assertEqual(by_start[a_iso]['id'], a_id)
+                self.assertTrue(by_start[a_iso]['payload']['window_complete'])
+                self.assertEqual(by_start[a_iso]['payload']['state'], 'reviewing')
+                self.assertFalse(by_start[a_iso]['payload']['revised'])
+                self.assertEqual(by_start[a_iso]['payload']['request_coverage']['evaluated_requests'], 21)
+                self.assertEqual(by_start[a_iso]['payload']['request_coverage']['omitted_windows'], 0)
+                # B evaluated immediately as in-progress with 0 jobs and A counted in omitted.
+                self.assertFalse(by_start[b_iso]['payload']['window_complete'])
+                self.assertEqual(by_start[b_iso]['payload']['request_coverage']['evaluated_requests'], 1)
+                self.assertEqual(by_start[b_iso]['payload']['request_coverage']['omitted_windows'], 1)
+                self.assertEqual(by_start[b_iso]['payload']['request_coverage']['omitted_requests'], 21)
+                self.assertEqual(len(jobs), 1)
+                self.assertEqual(jobs[0]['payload']['analysis_id'], a_id)
+
+                # 4) Idle tick repeats: no new changes, stage2 job count stays 1.
+                Clock.current = start_b + 30
+                idle = ingest_once(DSN, path, 'trusted-gateway', test_source='auto-test')
+                self.assertEqual(idle['evaluations_changed'], 0)
+                with connect(DSN) as conn:
+                    jobs_after = conn.execute("SELECT id FROM ops_records WHERE kind='stage2_job'").fetchall()
+                self.assertEqual(len(jobs_after), 1)
+
+    def test_cutoff_evicted_in_progress_window_is_not_finalized_or_enqueued(self):
+        """#290: if a previously saved in-progress window falls behind min_valid_start / retention,
+        it cannot be reconstructed and must not be finalized or enqueued with synthetic evidence."""
+        from ap_eye.ops.auto_ingest import ingest_once
+        from ap_eye.ops import live_analysis
+        from datetime import datetime, timezone
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'access.log'
+            start_a = int(datetime.now(timezone.utc).timestamp() // 300) * 300 - 600
+            start_b = start_a + 300
+
+            class Clock(datetime):
+                current = start_a + 20
+
+                @classmethod
+                def now(cls, tz=None):
+                    return datetime.fromtimestamp(cls.current, tz or timezone.utc)
+
+            with patch('ap_eye.ops.auto_ingest.MAX_EVENTS', 2), patch.object(live_analysis, 'datetime', Clock):
+                path.write_bytes(line(datetime.fromtimestamp(start_a + 1, timezone.utc).isoformat(), 1))
+                ingest_once(DSN, path, 'trusted-gateway', test_source='auto-test')
+                with connect(DSN) as conn:
+                    a_id = conn.execute("SELECT id FROM ops_records WHERE kind='analysis'").fetchone()['id']
+                # Push 2 events in B so MAX_EVENTS=2 evicts A's evidence and advances min_valid_start past A.
+                Clock.current = start_b + 20
+                with path.open('ab') as output:
+                    output.write(line(datetime.fromtimestamp(start_b + 1, timezone.utc).isoformat(), 2))
+                    output.write(line(datetime.fromtimestamp(start_b + 2, timezone.utc).isoformat(), 3))
+                ingest_once(DSN, path, 'trusted-gateway', test_source='auto-test')
+                with connect(DSN) as conn:
+                    a_row = conn.execute("SELECT payload FROM ops_records WHERE id=%s", (a_id,)).fetchone()['payload']
+                    jobs = conn.execute("SELECT payload FROM ops_records WHERE kind='stage2_job'").fetchall()
+                self.assertFalse(a_row['window_complete'])
+                self.assertEqual(len(jobs), 0)
+
+    def test_semantic_revised_transitions_and_legacy_row_without_summary(self):
+        """#290: revised flips True only on meaningful decision/routing changes, not growth or missing summary."""
+        from ap_eye.ops.auto_ingest import ingest_once
+        from ap_eye.ops import live_analysis
+        from ap_eye.tests.test_ops_integration import SPEC
+        from ap_eye.tests.test_ops import PASSWORD
+        from fastapi.testclient import TestClient
+        from datetime import datetime, timezone
+        from psycopg.types.json import Jsonb
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'access.log'
+            client = TestClient(create_app(DSN, test_source='auto-test'), base_url='http://127.0.0.1')
+            self.assertEqual(client.post('/api/login', json={'username': 'root', 'password': PASSWORD}).status_code, 200)
+            self.assertEqual(client.post('/api/inputs/spec', json={'text': json.dumps(SPEC)}).status_code, 200)
+            start_a = int(datetime.now(timezone.utc).timestamp() // 300) * 300 - 300
+
+            class Clock(datetime):
+                current = start_a + 20
+
+                @classmethod
+                def now(cls, tz=None):
+                    return datetime.fromtimestamp(cls.current, tz or timezone.utc)
+
+            with patch.object(live_analysis, 'datetime', Clock):
+                # Start with 2 requests (clear, alert=False).
+                path.write_bytes(b''.join(
+                    line(datetime.fromtimestamp(start_a + i, timezone.utc).isoformat(), i + 1) for i in range(2)
+                ))
+                ingest_once(DSN, path, 'trusted-gateway', test_source='auto-test')
+                with connect(DSN) as conn:
+                    row = conn.execute("SELECT id, payload FROM ops_records WHERE kind='analysis'").fetchone()
+                    a_id = row['id']
+                    # Simulate a legacy row stored before decision_summary existed, with same clear decision.
+                    legacy_payload = {k: v for k, v in row['payload'].items() if k != 'decision_summary'}
+                    legacy_payload['state'] = 'reviewing'
+                    conn.execute("UPDATE ops_records SET payload=%s WHERE id=%s", (Jsonb(legacy_payload), a_id))
+
+                # Add 1 more request (3 total -> still clear). Legacy row missing decision_summary must NOT flip revised!
+                Clock.current = start_a + 40
+                with path.open('ab') as output:
+                    output.write(line(datetime.fromtimestamp(start_a + 30, timezone.utc).isoformat(), 3))
+                ingest_once(DSN, path, 'trusted-gateway', test_source='auto-test')
+                with connect(DSN) as conn:
+                    after_growth = conn.execute("SELECT payload FROM ops_records WHERE id=%s", (a_id,)).fetchone()['payload']
+                self.assertFalse(after_growth['revised'])
+                self.assertEqual(after_growth['state'], 'reviewing')
+                self.assertIn('decision_summary', after_growth)
+
+                # Now add enough distinct-id requests to flip clear -> hit: revised MUST become True!
+                Clock.current = start_a + 80
+                with path.open('ab') as output:
+                    for i in range(3, 22):
+                        output.write(line(datetime.fromtimestamp(start_a + 50 + i, timezone.utc).isoformat(), i + 1))
+                ingest_once(DSN, path, 'trusted-gateway', test_source='auto-test')
+                with connect(DSN) as conn:
+                    after_flip = conn.execute("SELECT payload FROM ops_records WHERE id=%s", (a_id,)).fetchone()['payload']
+                self.assertIs(after_flip['rule_result']['alert'], True)
+                self.assertTrue(after_flip['revised'])
+                self.assertEqual(after_flip['state'], 'reviewing')
+
+                # Window closes with the SAME hit verdict: revised becomes False again (this update didn't change verdict).
+                Clock.current = start_a + 305
+                ingest_once(DSN, path, 'trusted-gateway', test_source='auto-test')
+                with connect(DSN) as conn:
+                    after_close = conn.execute("SELECT payload FROM ops_records WHERE id=%s", (a_id,)).fetchone()['payload']
+                self.assertTrue(after_close['window_complete'])
+                self.assertFalse(after_close['revised'])
+                self.assertEqual(after_close['state'], 'reviewing')
 
     def test_auto_source_never_persists_raw_path_tokens(self):
         from ap_eye.ops.auto_ingest import ingest_once
@@ -449,8 +656,8 @@ class AutomaticIngestTests(unittest.TestCase):
                 self.assertIsNotNone(row)
                 good = row['payload']['result']
                 stale = {**row['payload'], 'state': 'reviewing',
-                         'result': {**good, 'status': 'ok', 'alert': True,
-                                    'reason': 'old evaluator invented an alert'}}
+                         'result': {**good, 'status': 'ok', 'alert': not good['alert'],
+                                    'reason': 'old evaluator invented a wrong verdict'}}
                 conn.execute('UPDATE ops_records SET payload=%s WHERE id=%s', (Jsonb(stale), row['id']))
             self.assertGreater(ingest_once(DSN, path, 'trusted-gateway', test_source='auto-test')['evaluations_changed'], 0)
             with connect(DSN) as conn:

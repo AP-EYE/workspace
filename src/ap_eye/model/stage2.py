@@ -30,10 +30,12 @@ INPUT_VERSION = 'ap-eye.stage2-input/1'
 SESSION_INPUT_VERSION = 'ap-eye.stage2-input/2'
 ANALYZER_VERSION = 'ap-eye.stage2-analyzer/10'
 RULE_SOURCE_REF, ML_SOURCE_REF = 'first-stage-input', 'first-stage-ml'
-GENERATED_SOURCE_REFS = (RULE_SOURCE_REF, ML_SOURCE_REF)
+SEMIF_SOURCE_REF = 'first-stage-semif'
+GENERATED_SOURCE_REFS = (RULE_SOURCE_REF, ML_SOURCE_REF, SEMIF_SOURCE_REF)
 _SAFE_VERSION = re.compile(r'[A-Za-z0-9._-]{1,32}')
 _SAFE_ANALYZER = re.compile(r'[a-z0-9_]{1,40}')
 _SHA256 = re.compile(r'[0-9a-f]{64}')
+SEMIF_OBSERVED_KEYS = frozenset({'owner_other_ratio'})
 
 
 def load_stage2_config() -> dict:
@@ -274,7 +276,7 @@ def ml_observation(ml: object) -> dict | None:
 
 
 def prepare_routed_input(rule: object, ml: object, route: dict, *, evidence: list | tuple = (),
-                         session: dict | None = None) -> dict:
+                         session: dict | None = None, semif: object = None) -> dict:
     """Input snapshot for a server-derived sequential rule-then-ML route (``routing.route_first_stage``).
 
     The rule and ML branches become separate generated observations (source_ref ``first-stage-input``
@@ -292,6 +294,16 @@ def prepare_routed_input(rule: object, ml: object, route: dict, *, evidence: lis
         if numeric['suspected_rules'] or numeric['observed']:
             generated.append({'ref': 'ev:observation:1', 'kind': 'observation', 'source_ref': RULE_SOURCE_REF,
                               'text': json.dumps({'source': 'rule', **numeric}, ensure_ascii=False, allow_nan=False)})
+    if route.get('semif_owner_hit') is True and isinstance(semif, dict):
+        detail = semif.get('detail')
+        if isinstance(detail, dict) and detail.get('owner_rule_triggered') is True:
+            signals = semif.get('signals')
+            owner_signal = signals.get('owner_is_other') if isinstance(signals, dict) else None
+            observed = owner_signal.get('observed') if isinstance(owner_signal, dict) else None
+            bounded = {k: v for k, v in _numbers_only(observed).items() if k in SEMIF_OBSERVED_KEYS}
+            generated.append({'ref': 'ev:observation:3', 'kind': 'observation', 'source_ref': SEMIF_SOURCE_REF,
+                              'text': json.dumps({**bounded, 'source': 'semif', 'owner_rule_triggered': True},
+                                                 ensure_ascii=False, allow_nan=False)})
     # ML evidence exists only when ML was consulted (after a valid rule clear). A rule hit or an unusable rule
     # short-circuits it (route ml_state not_run), so a stored ML result is never copied in.
     observation = ml_observation(ml) if route.get('ml_state') != 'not_run' else None
@@ -334,7 +346,7 @@ evidence[].reason에서도 log_facts와 basis의 확인 상태를 뒤집거나 �
 세션에 실제로 없는 로그인·조회 단계, 객체 가명이나 순서를 만들어 쓰지 않는다. 관측된 이벤트만 설명한다.
 미확인/충돌/그 밖의 조합은 보류하고 context.limitations에 구체적인 부족 사유를 적는다.
 요청량, HTTP 200, 타인 소유, 높은 confidence만으로 위반을 확정하지 않는다.
-규칙 신호(source=rule)와 ML 신호(source=ml)는 선별 신호일 뿐 인가 근거가 아니다. 이상 신호만으로 denied나 BOLA를 확정하지 않는다.
+규칙 신호(source=rule), ML 신호(source=ml), 소유자 규칙 신호(source=semif)는 선별 신호일 뿐 인가 근거가 아니다. 이상 신호만으로 denied나 BOLA를 확정하지 않는다.
 basis의 refs는 해당 kind만 인용하며 그 ref를 evidence에도 한 번씩 설명한다.
 evidence에 ref와 reason을 쓰지 않은 항목은 basis.refs에 인용할 수 없다. evidence가 []이면 모든 basis.refs도 []이다.
 output_schema.evidence 순서대로 제공된 ref마다 reason을 하나씩 작성한다. 근거가 불충분하면 그 한계를 설명하며, 설명했다는 이유로 확인된 사실로 취급하지 않는다.

@@ -17,26 +17,8 @@ assert.match(html, /1건/);
 assert.match(html, /취약점 확정이 아닙니다/);
 assert.match(html, /시험 요청/);
 assert.match(context.opsSecurityStatus({security: null}, true), /이전 수집 세대/);
-const elements = new Map([
-  ['#chart-source', {value:'auto', addEventListener:()=>{}}],
-  ['#chart-summary', {textContent:''}],
-  ['#traffic-charts', {innerHTML:''}],
-  ['#traffic-security', {innerHTML:''}],
-]);
-let timer, securityCalls = 0;
-const live = vm.createContext({safe, kst:String, opsTime:()=> '방금',
-  $: selector => elements.get(selector),
-  api: async (url) => url.startsWith('/api/traffic/security')
-    ? {security: {evaluated: ++securityCalls, alert_count:securityCalls, unavailable:0, alerts:[]}, stale:false}
-    : {available:false, reason:'자료 없음'},
-  document: {querySelectorAll:()=>[], hidden:false},
-  window: {addEventListener:()=>{}},
-  setInterval: (callback) => {timer=callback;}, clearTimeout, setTimeout});
-vm.runInContext(code, live);
-live.bindTrafficChart();
-await new Promise(setImmediate);
-assert.match(elements.get('#traffic-security').innerHTML, /경로 탐색 시도 1건/);
-timer();
-await new Promise(setImmediate);
-assert.match(elements.get('#traffic-security').innerHTML, /경로 탐색 시도 2건/);
+// Note: the /traffic page's own "요청별 보안 징후" card (and its refreshSecurity polling of
+// #traffic-security) was removed — it only ever checked path-traversal, which is unrelated to
+// the BOLA rule/ML flow on that page and always showed "0건" there. The input-status card
+// (asserted above via opsInputStatus) is the surviving surface for this signal.
 console.log('filtered security UI ok');

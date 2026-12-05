@@ -34,6 +34,26 @@ def texts(value):
 
 
 class RoutedInputTests(unittest.TestCase):
+    def test_semif_owner_observation_allowlists_numbers_and_protects_fixed_fields(self):
+        from ap_eye.model.stage2 import SEMIF_OBSERVED_KEYS, render_stage2_prompt
+        rule = {**RULE_CLEAR, 'observed': {'requests': 1}}
+        semif = {'status': 'ok', 'decision': 'suspect', 'alert': True,
+                 'signals': {'owner_is_other': {'observed': {'owner_other_ratio': 0.43, 'owner_id': 8675309,
+                           'actor': 12345, 'owner_SECRETOWNER': 1, 'source': 17, 'owner_rule_triggered': 0}}},
+                 'detail': {'owner_rule_triggered': True}}
+        route = route_first_stage(rule, {'status': 'not_run'}, window_verified=True)
+        route['semif_owner_hit'] = True
+        prepared_input = prepare_routed_input(rule, {'status': 'not_run'}, route, semif=semif)
+        prompt = render_stage2_prompt(prepared_input)
+        self.assertEqual(SEMIF_OBSERVED_KEYS, frozenset({'owner_other_ratio'}))
+        body = next(json.loads(item['text']) for item in prepared_input['evidence']
+                    if item.get('source_ref') == 'first-stage-semif')
+        self.assertEqual(set(body), {'source', 'owner_rule_triggered', 'owner_other_ratio'})
+        self.assertEqual(body, {'source': 'semif', 'owner_rule_triggered': True, 'owner_other_ratio': 0.43})
+        rendered = '\\n'.join(prompt) if isinstance(prompt, tuple) else str(prompt)
+        for secret in ('owner_id', '8675309', '12345', 'SECRETOWNER'):
+            self.assertNotIn(secret, rendered)
+
     def test_source_signature_survives_jsonb_normalizing_negative_zero(self):
         payload = {'result': {'status': 'ok', 'alert': False},
                    'rule_result': {'status': 'ok', 'alert': False},
@@ -114,7 +134,32 @@ class RoutedQueueTests(unittest.TestCase):
                 pass
             return job, backend, jobs.current(conn, 'route-1', payload)
 
+    def test_semif_owner_hit_is_enqueued_and_revalidated_for_stage_two(self):
+        owner_semif = {'status': 'ok', 'decision': 'suspect', 'alert': True,
+                       'signals': {'owner_is_other': {'observed': {'owner_other_ratio': 1.0}}},
+                       'detail': {'owner_rule_triggered': True, 'owner_id': 'SECRET_OWNER', 'actor': 'SECRET_ACTOR'}}
+        not_run = {'status': 'not_run', 'reason': 'semif_owner_hit'}
+        with connect(DSN) as conn:
+            payload = self.seed(conn, rule={**RULE_CLEAR, 'observed': {'requests': 1}}, ml=not_run,
+                                first_stage_selector='semif', result=owner_semif)
+            job = jobs.enqueue(conn, 'route-1', payload, 'ana', config=CONFIG)
+            backend = Backend()
+            while jobs.process_one(conn, 'observed', backend=backend):
+                pass
+            current = jobs.current(conn, 'route-1', payload)
+        self.assertEqual((job['first_stage_state'], len(backend.calls), current['state']), ('suspect', 1, 'completed'),
+                         msg=f"reason={current.get('reason')!r}, validation_error={current.get('validation_error')!r}")
+        self.assertNotIn('first-stage-ml', backend.calls[0][1])
+        user_prompt = json.loads(backend.calls[0][1])
+        semif_evidence = [item for item in user_prompt['input']['evidence'] if item.get('source_ref') == 'first-stage-semif']
+        self.assertEqual(len(semif_evidence), 1)
+        semif_text = json.loads(semif_evidence[0]['text'])
+        self.assertEqual(semif_text, {'source': 'semif', 'owner_rule_triggered': True, 'owner_other_ratio': 1.0})
+        self.assertNotIn('SECRET_OWNER', backend.calls[0][1])
+        self.assertNotIn('SECRET_ACTOR', backend.calls[0][1])
+
     def test_rule_hit_without_ml_and_rule_clear_with_ml_hit_reach_the_fake_model(self):
+
         not_run = {'status': 'not_run', 'reason': 'rule_hit'}
         for rule, ml, has_ml_evidence in ((RULE_HIT, not_run, False), (RULE_CLEAR, ML_HIT, True)):
             with self.subTest(rule=rule['alert'], ml=ml.get('anomalous')):
@@ -348,6 +393,17 @@ class LegacyQueueCompatibilityTests(unittest.TestCase):
             backend = Backend()
             self.assertFalse(jobs.process_one(conn, 'observed', backend=backend))
             self.assertEqual(backend.calls, [])
+
+    def test_semif_owner_hit_routes_from_stored_semif_result_without_changing_rule_branch(self):
+        owner_semif = {'status': 'ok', 'decision': 'suspect', 'alert': True,
+                       'detail': {'owner_rule_triggered': True}}
+        payload = {'result': owner_semif, 'first_stage_selector': 'semif', 'rule_result': RULE_CLEAR,
+                   'ml_result': {'status': 'not_run', 'reason': 'semif_owner_hit'}, 'window_verified': False}
+        rule, ml, route = jobs.routing_inputs(payload)
+        self.assertEqual(rule, RULE_CLEAR)
+        self.assertEqual(ml, {'status': 'not_run', 'reason': 'semif_owner_hit'})
+        self.assertEqual((route['state'], route['reason'], route['rule_state'], route['ml_state']),
+                         ('suspect', 'semif_owner_hit', 'clear', 'not_run'))
 
     def test_routing_inputs_never_borrow_first_stage_or_result_for_the_rule_branch(self):
         for extra in ({'result': RULE_HIT}, {'first_stage': RULE_HIT}, {'result': RULE_HIT, 'first_stage': RULE_HIT}):

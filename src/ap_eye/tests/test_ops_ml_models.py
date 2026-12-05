@@ -296,6 +296,43 @@ class MlModelApiTests(unittest.TestCase):
         production = self.upload(name='owner-aware /2', request=True)
         self.assertEqual(self.admin.post(f"{BASE}/{production['id']}/activate", json={'active_revision': None}).status_code, 200)
 
+    def test_variable_schema_bundle_activation_follows_291_ops_policy(self):
+        """#291: a structurally-valid variable-1 bundle still needs owner_is_other to occupy the
+        owner-aware slot, and is refused if it declares unique_targets_recent (no cross-batch state
+        support yet) -- in both cases the previously-active model/slot must stay untouched."""
+        import dataclasses
+        from ap_eye.analyzers.ml_bundle import save_bundle
+        from ap_eye.analyzers.ml_request_adapter import VARIABLE_REQUEST_FEATURE_SCHEMA
+        from ap_eye.analyzers.train_ml_screening import train_bundle
+
+        def variable_bundle(path: Path, features: list) -> bytes:
+            rows = [[float((i + j) % 5) for j in range(len(features))] for i in range(30)]
+            window = train_bundle(detector_name='iforest', features=features, api_id='GET /notes/{id}',
+                                  baseline_windows=rows, params={'random_state': 0}, output_path=path.with_suffix('.tmp'))
+            variable = dataclasses.replace(window, unit='request', feature_schema=VARIABLE_REQUEST_FEATURE_SCHEMA,
+                                           features=features)
+            save_bundle(variable, path, overwrite=True)
+            return path.read_bytes()
+
+        with TemporaryDirectory() as tmp:
+            ok_bytes = variable_bundle(Path(tmp) / 'ok.skops', ['owner_is_other', 'response_bytes'])
+            missing_owner_bytes = variable_bundle(Path(tmp) / 'missing_owner.skops', ['response_bytes'])
+            both_bytes = variable_bundle(Path(tmp) / 'both.skops', ['owner_is_other', 'unique_targets_recent'])
+        ok = self.upload(name='variable ok', data=ok_bytes)
+        self.assertEqual(VARIABLE_REQUEST_FEATURE_SCHEMA, ok['feature_schema'])
+        self.assertEqual(self.admin.post(f"{BASE}/{ok['id']}/activate", json={'active_revision': None}).status_code, 200)
+        self.assertEqual(self.listing()['active_model_id'], ok['id'])
+
+        missing_owner = self.upload(name='variable no owner', data=missing_owner_bytes)
+        refused = self.admin.post(f"{BASE}/{missing_owner['id']}/activate", json={'active_revision': None})
+        self.assertEqual(refused.status_code, 400, refused.text)
+        self.assertEqual(self.listing()['active_model_id'], ok['id'])  # unchanged
+
+        both = self.upload(name='variable owner + unique_targets_recent', data=both_bytes)
+        refused = self.admin.post(f"{BASE}/{both['id']}/activate", json={'active_revision': None})
+        self.assertEqual(refused.status_code, 400, refused.text)
+        self.assertEqual(self.listing()['active_model_id'], ok['id'])  # still unchanged
+
     def test_real_api_id_model_is_activatable(self):
         model = self.upload(name='per api', data=make_request_bundle(api_id='GET /api/users/{id}'))
         self.assertEqual(model['api_id'], 'GET /api/users/{id}')

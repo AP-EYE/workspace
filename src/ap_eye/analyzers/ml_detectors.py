@@ -36,10 +36,14 @@ DETECTOR_NAMES = ("iforest", "hbos", "ocsvm", "pca", "copod", "ecod", "gmm", "in
 #   decision_function([observed])[0]); a valid fit/type footprint is not enough. Default cof fit succeeds but a
 #   single-row call raises IndexError; default sod fit succeeds (n>20) but a single-row call raises ValueError
 #   (n_neighbors=20 must be < n_samples_fit=1). Reproduced on 24x4 and 40x4 (test_ml_bundle_security.PyodExclusionTest).
-# - cblof IS registered, verified for the default parameters only (pyod 3.6.8 / sklearn 1.9.1 / skops 0.16.0): the exact
-#   production 24x4 baseline, the 60x3 fixture and random 10/24/40/200x4 data over 6 seeds fit, give the single type
-#   pyod.models.cblof.CBLOF, score one row finitely, and expose cluster_centers_ (8, n_features). Fit needs n>=10 rows
-#   (n=5, 8 fail). Non-default settings such as n_clusters=4 failed on one random 60x4 set, so they are not claimed.
+# - cblof IS registered, verified for the default constructor type/scoring footprint (pyod 3.6.8 / sklearn 1.9.1 /
+#   skops 0.16.0): the exact production 24x4 baseline, the 60x3 fixture and random 10/24/40/200x4 data over 6 data
+#   seeds (the np.random seed that generates the rows) fit, give the single type pyod.models.cblof.CBLOF, score one
+#   row finitely, and expose cluster_centers_ (8, n_features). Fit needs n>=10 rows (n=5, 8 fail). Non-default
+#   settings such as n_clusters=4 failed on one random 60x4 set, so they are not claimed. NOTE: those 6 seeds vary
+#   only the DATA, not CBLOF's own random_state (its KMeans seed), which defaults to None -> the same data can fit
+#   differently or fail run to run (~4% of model seeds fail on 100x4; #297). Pin random_state for reproducibility;
+#   train_ml_screening defaults it to 0 and the cblof security tests pin 0.
 # - lmdd: skops cannot serialize the fitted model at all (it holds a live generator: "cannot pickle 'generator'").
 # - mad: univariate only (ValueError for >1 feature); the window contract has 4 features.
 
