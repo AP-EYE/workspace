@@ -1,0 +1,214 @@
+"""Browser check of the owner field page (#286) against the real server and the separate *_test database.
+
+From src/: python -m ap_eye.tests.run_ownership_browser [--output .runtime/ownership-browser]
+Synthetic VulnShop/Memos logs only (ap_eye.tests.test_owner_suggest). Screenshots go to --output.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import socket
+import threading
+import time
+from pathlib import Path
+from unittest.mock import patch
+
+import uvicorn
+from psycopg.conninfo import conninfo_to_dict
+
+from ap_eye.ops.server import create_app
+from ap_eye.tests.test_inventory_store import DSN
+from ap_eye.tests.test_ops import PASSWORD, OpsServerTests
+from ap_eye.tests.test_ops_ownership_settings import RAW, evidence_only, log_text
+from ap_eye.tests.test_owner_suggest import LOGIN_LINES, LOGINS, NAMES, by_name, me, memos, vulnshop
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--output', type=Path, default=Path('.runtime/ownership-browser'))
+    args = parser.parse_args()
+    if not conninfo_to_dict(DSN).get('dbname', '').endswith('_test'):
+        raise SystemExit('Browser checks require a separate database whose name ends with _test')
+    from playwright.sync_api import expect, sync_playwright
+
+    args.output.mkdir(parents=True, exist_ok=True)
+    OpsServerTests().setUp()  # empty *_test tables and the root/ana/view accounts
+    logs = {'full': args.output / 'vulnshop-memos.log', 'evidence': args.output / 'evidence.log',
+            'grouping': args.output / 'names-and-me.log'}
+    logs['full'].write_text(log_text(vulnshop() + memos()), encoding='utf-8')
+    logs['evidence'].write_text(log_text(evidence_only(vulnshop())), encoding='utf-8')
+    named = lambda u: {'user': {'username': NAMES[u], 'id': u}}
+    logs['grouping'].write_text(log_text(LOGIN_LINES + by_name(4, named) + me(1)), encoding='utf-8')
+    listener = socket.socket()
+    listener.bind(('127.0.0.1', 0))
+    base = f'http://127.0.0.1:{listener.getsockname()[1]}'
+    errors, console, missing = [], [], []
+    with patch.dict(os.environ, {'AP_EYE_GATEWAY_LOG': '', 'AP_EYE_OWNERSHIP': ''}):
+        server = uvicorn.Server(uvicorn.Config(create_app(DSN), log_level='error'))
+        worker = threading.Thread(target=server.run, kwargs={'sockets': [listener]}, daemon=True)
+        worker.start()
+        try:
+            deadline = time.monotonic() + 10
+            while not server.started:
+                if time.monotonic() > deadline:
+                    raise RuntimeError('Browser test server did not start')
+                time.sleep(.05)
+            with sync_playwright() as p:
+                browser = p.chromium.launch(channel='chrome', headless=True)
+
+                def session(username, width=1440):
+                    context = browser.new_context(viewport={'width': width, 'height': 1000}, accept_downloads=True)
+                    response = context.request.post(base + '/api/login', data={'username': username, 'password': PASSWORD})
+                    assert response.ok, response.text()
+                    page = context.new_page()
+                    page.on('pageerror', lambda error: errors.append(str(error)))
+                    page.on('console', lambda message: console.append(message.text) if message.type == 'error'
+                            and 'Failed to load resource' not in message.text else None)
+                    page.on('response', lambda response: missing.append(response.url) if response.status == 404 else None)
+                    return context, page
+
+                # Not an admin: the page says so and the rules page has no link.
+                context, page = session('ana')
+                page.goto(base + '/analyzers/ownership')
+                expect(page.locator('#page')).to_contain_text('관리자만 소유자 필드를 관리할 수 있어요')
+                context.close()
+
+                context, page = session('root')
+                page.goto(base + '/analyzers')
+                page.get_by_role('link', name='소유자 필드').click()
+                page.wait_for_url(base + '/analyzers/ownership')
+                expect(page.locator('#owner-state')).to_contain_text('저장된 설정 없음')
+                expect(page.locator('#owner-state')).to_contain_text('AP_EYE_OWNERSHIP 미설정')
+                expect(page.locator('#owner-server')).to_be_disabled()
+                expect(page.locator('nav [data-nav="/analyzers"]')).to_have_class('active')
+
+                # The integrated service's evidence.js log has no bodies: the page says so.
+                page.locator('#owner-file').set_input_files(str(logs['evidence']))
+                expect(page.locator('#owner-table')).to_contain_text('응답 본문이 남은 줄이 없어')
+
+                # A log.js log without login rules: candidates show, none is confident.
+                page.locator('#owner-file').set_input_files(str(logs['full']))
+                expect(page.locator('#owner-table')).to_contain_text('GET /api/users/{id}')
+                expect(page.locator('#owner-table')).to_contain_text('검토 필요: 로그인 근거 없음')
+                expect(page.locator('#owner-pick-confident')).to_have_count(0)
+                page.screenshot(path=str(args.output / 'no-login.png'), full_page=True)
+
+                # Login rules in the JSON, suggest again: now both APIs are confident; picking is a click.
+                page.locator('#owner-config').fill(json.dumps({'owners': {}, **LOGINS}))
+                page.locator('#owner-file').set_input_files(str(logs['full']))
+                expect(page.locator('#owner-pick-confident')).to_contain_text('2개')
+                expect(page.locator('input[name="owner-0"][value="none"]')).to_be_checked()  # nothing chosen yet
+                page.locator('#owner-pick-confident').click()
+                picked = json.loads(page.locator('#owner-config').input_value())
+                assert picked['owners'] == {'GET /api/memo': {'owner': '/creatorId', 'items': '/data'},
+                                            'GET /api/users/{id}': {'owner': '/user/id'}}, picked
+                assert picked['logins'] == LOGINS['logins'], picked
+                expect(page.locator('input[name="owner-0"][value="0"]')).to_be_checked()
+                # One API back to "not included" by hand.
+                page.locator('input[name="owner-1"][value="none"]').check()
+                after = json.loads(page.locator('#owner-config').input_value())
+                assert after['owners'] == {'GET /api/memo': {'owner': '/creatorId', 'items': '/data'}}, after
+                page.locator('input[name="owner-1"][value="0"]').check()
+
+                # #292 review: picking the same field again keeps the public exception the person wrote.
+                memos_rule = {'owner': '/creatorId', 'items': '/data', 'visibility': '/visibility', 'public': ['PUBLIC']}
+                page.locator('#owner-config').fill(json.dumps({'owners': {'GET /api/memo': memos_rule}, **LOGINS}))
+                page.locator('#owner-pick-confident').click()
+                kept = json.loads(page.locator('#owner-config').input_value())
+                assert kept['owners']['GET /api/memo'] == memos_rule, kept
+                # A field in another list drops the exception, and the page says so before a save.
+                page.locator('#owner-config').fill(json.dumps({'owners': {'GET /api/memo': {**memos_rule, 'items': '/other'}}, **LOGINS}))
+                page.locator('#owner-config').dispatch_event('change')  # a rule no candidate matches redraws the table
+                page.locator('#owner-pick-confident').click()
+                expect(page.locator('#owner-status')).to_contain_text('공개 글 예외')
+                page.locator('#owner-config').fill(json.dumps(picked))
+
+                content = page.content()
+                for raw in RAW:
+                    assert raw not in content, raw
+                page.screenshot(path=str(args.output / 'picked.png'), full_page=True)
+
+                # Save: a version is kept, nothing is applied.
+                page.locator('#owner-save').click()
+                expect(page.locator('#owner-status')).to_contain_text('저장했어요')
+                expect(page.locator('#owner-state')).to_contain_text('1차 선별기에는 아직 적용되지 않음')
+
+                # Download the configuration file.
+                with page.expect_download() as caught:
+                    page.locator('#owner-download').click()
+                download = caught.value
+                assert download.suggested_filename == 'ownership.json'
+                saved_file = json.loads(Path(download.path()).read_text(encoding='utf-8'))
+                assert saved_file['owners'] == picked['owners'], saved_file
+
+                # Reopening shows the saved configuration.
+                page.reload()
+                expect(page.locator('#owner-state')).to_contain_text('owners 2개')
+                assert json.loads(page.locator('#owner-config').input_value())['owners'] == picked['owners']
+
+                # Broken JSON is reported instead of saved.
+                page.locator('#owner-config').fill('{"owners": ')
+                page.locator('#owner-save').click()
+                expect(page.locator('#owner-config-error')).to_contain_text('설정 JSON을 읽을 수 없어요')
+                # #292 review: an array section is refused on the page, not sent as {} (which emptied the saved rules).
+                page.locator('#owner-config').fill(json.dumps({'owners': [], 'logins': picked['logins']}))
+                page.locator('#owner-save').click()
+                expect(page.locator('#owner-config-error')).to_contain_text('객체여야')
+
+                # A rule the first stage cannot apply is refused by download and save (#292 review).
+                page.locator('#owner-config').fill(json.dumps({'owners': {'GET /api/memo': {'owner': 'creatorId'}}}))
+                page.locator('#owner-download').click()
+                expect(page.locator('#owner-status')).to_contain_text('JSON Pointer')
+                page.locator('#owner-status').evaluate('node => { node.textContent = ""; }')
+                page.locator('#owner-save').click()
+                expect(page.locator('#owner-status')).to_contain_text('JSON Pointer')
+                page.reload()  # the saved version is still the one before
+                expect(page.locator('#owner-state')).to_contain_text('owners 2개')
+
+                # #282 rules (query owner, owner_only, selves) survive a save and a reload.
+                with282 = {'owners': {**picked['owners'], 'GET /api/getNote': {'query': 'username', 'owner_only': True}},
+                           'logins': picked['logins'], 'selves': {'GET /api/profile': {'user': '/user/username'}}}
+                page.locator('#owner-config').fill(json.dumps(with282))
+                page.locator('#owner-save').click()
+                expect(page.locator('#owner-status')).to_contain_text('저장했어요')
+                page.reload()
+                expect(page.locator('#owner-state')).to_contain_text('owners 3개')
+                assert json.loads(page.locator('#owner-config').input_value()) == with282
+
+                # #292 3rd review: /api/users/me (another structure) is not folded into the name lookups, the
+                # group is left for review with the reason, and neither names nor /me show on the page.
+                page.locator('#owner-config').fill(json.dumps({'owners': {}, **LOGINS}))
+                page.locator('#owner-file').set_input_files(str(logs['grouping']))
+                expect(page.locator('#owner-table')).to_contain_text('GET /api/users/{id}')
+                expect(page.locator('#owner-table')).to_contain_text('같은 자리에 응답 구조가 다른 경로가 있음')
+                expect(page.locator('#owner-table')).to_contain_text('뺀 경로 1개')
+                expect(page.locator('#owner-pick-confident')).to_have_count(0)
+                table = page.locator('#owner-table').inner_text()
+                for raw in ('alice', 'bob', 'carol', '/api/users/me'):
+                    assert raw not in table, raw
+                page.screenshot(path=str(args.output / 'grouping.png'), full_page=True)
+                context.close()
+
+                # Mobile width: no sideways page scroll, table scrolls inside its wrapper.
+                context, page = session('root', width=390)
+                page.goto(base + '/analyzers/ownership')
+                page.locator('#owner-file').set_input_files(str(logs['full']))
+                expect(page.locator('#owner-table')).to_contain_text('GET /api/memo')
+                overflow = page.evaluate('document.documentElement.scrollWidth - document.documentElement.clientWidth')
+                assert overflow <= 0, f'page scrolls sideways by {overflow}px'
+                page.screenshot(path=str(args.output / 'mobile.png'), full_page=True)
+                context.close()
+                browser.close()
+        finally:
+            server.should_exit = True
+            worker.join(timeout=10)
+    assert not errors, errors
+    assert not console, console
+    # Only the browser's own favicon request may be missing; anything else the page asked for must exist.
+    assert all(url.endswith('/favicon.ico') for url in missing), missing
+    print(f'ownership browser check passed; screenshots in {args.output}')
+
+
+if __name__ == '__main__':
+    main()

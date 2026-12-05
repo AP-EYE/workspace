@@ -34,7 +34,7 @@ from ap_eye.guard import ScanBoundary, ScopeDenied
 from ap_eye.scanner.candidates import discover, build_plan
 from ap_eye.targets import parse_config
 from ap_eye.query_evidence import QueryKeys
-from . import auth, ml_models
+from . import auth, ml_models, ownership_settings
 from ap_eye.model.routing import sequential_first_stage
 from .live_analysis import evaluate_import, resolve_ml_mode, retained_input_start, route_window
 from .traffic_chart import read_local, summarize
@@ -83,6 +83,21 @@ class RuleSave(Body):
 class RuleApply(Body):
     config: dict
     rules_revision: str | None
+
+class OwnershipSuggest(Body):
+    """#286: rank owner fields from an uploaded log.js log (`text`) or, without it, the server's gateway log."""
+    text: str | None = Field(default=None, min_length=1, max_length=2_000_000)
+    config: dict | None = None  # login rules for the login-match signal; default: saved, else AP_EYE_OWNERSHIP
+
+
+class OwnershipSave(Body):
+    config: dict
+    revision: str | None  # the saved version the person started from (None: nothing saved yet)
+
+
+class OwnershipCheck(Body):
+    config: dict
+
 
 class RuleBackupRequest(Body):
     rules_revision: str | None
@@ -217,15 +232,23 @@ def inventory_signature(conn) -> str:
     return fingerprint(sorted((row['method'], row['path']) for row in list_apis(conn) if 'openapi' in row['sources']))
 
 
-def ownership_config():
-    """#233: AP_EYE_OWNERSHIP names a JSON file with the response owner and login pointers
-    (format in screening/ownership.py). None when unset: events then carry no owner keys."""
+def ownership_file() -> dict | None:
+    """The JSON object in the AP_EYE_OWNERSHIP file, or None when the variable is unset."""
     path = os.environ.get('AP_EYE_OWNERSHIP', '').strip()
     if not path:
         return None
-    from ap_eye.screening.ownership import Ownership
     with open(path, encoding='utf-8') as handle:
-        return Ownership(json.load(handle))
+        return json.load(handle)
+
+
+def ownership_config():
+    """#233: AP_EYE_OWNERSHIP names a JSON file with the response owner and login pointers
+    (format in screening/ownership.py). None when unset: events then carry no owner keys."""
+    config = ownership_file()
+    if config is None:
+        return None
+    from ap_eye.screening.ownership import Ownership
+    return Ownership(config)
 
 
 IDENTITY_LIMIT = 1000  # requester -> user links kept between auto-ingest reads (pseudonyms only)
@@ -386,7 +409,9 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
     # #233: read once here, so a wrong AP_EYE_OWNERSHIP file fails at startup, not on the first import.
     # The manual import and the auto-ingest worker (server.py) use this object for the server's life
     # (#244 review): editing or moving the file later does not stop ingestion; restart to apply a change.
-    ownership = ownership_config()
+    from ap_eye.screening.ownership import Ownership
+    ownership_source = ownership_file()  # also shown on the owner field page (#286)
+    ownership = Ownership(ownership_source) if ownership_source is not None else None
     app.state.ownership = ownership
     auto_enabled = os.environ.get('AP_EYE_AUTO_INGEST') == '1'
     auto_source = os.environ.get('AP_EYE_TRAFFIC_SOURCE', '').strip() if auto_enabled else ''
@@ -841,6 +866,59 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
         ml_call(lambda: ml_models.delete(conn, context, key,
                                          lambda action, target: auth.audit(conn, user['username'], action, 'ok', target)))
         return {'deleted': key}
+
+    # #286: owner field suggestions and the saved ownership configuration. Saving does not apply it (#288).
+    # Same log as the traffic import: the built-in test-api log (demo_path) is not this server's traffic (#292 review).
+    suggest_log = gateway_path
+
+    def ownership_call(action):
+        try:
+            return action()
+        except ownership_settings.OwnershipError as problem:
+            raise HTTPException(problem.status, problem.message) from None
+
+    @app.get('/api/analyzers/ownership')
+    def ownership_view(_user=Depends(require('admin')), conn=Depends(db)):
+        return {'saved': ownership_settings.latest(conn, context), 'running': ownership_source,
+                'server_log': suggest_log is not None, 'applied': False}
+
+    @app.post('/api/analyzers/ownership/suggest')
+    def ownership_suggest(body: OwnershipSuggest, _user=Depends(require('admin')), conn=Depends(db)):
+        if body.config is not None:
+            config = ownership_call(lambda: ownership_settings.validate_config(body.config))
+        else:
+            saved = ownership_settings.latest(conn, context)
+            config = saved['config'] if saved else ownership_source
+        if body.text is not None:
+            events, counts = read_gateway_log(body.text.splitlines())
+            source = {'kind': 'upload', 'parsed': counts['parsed'], 'failed': counts['failed'], 'truncated': False}
+        else:
+            if suggest_log is None:
+                raise HTTPException(409, '서버에 게이트웨이 로그 경로(AP_EYE_GATEWAY_LOG)가 없습니다. 로그를 올려 추천받으세요')
+            try:
+                events, counts = read_local(suggest_log)
+            except (OSError, UnicodeError, ValueError):
+                raise HTTPException(409, '서버 게이트웨이 로그를 읽을 수 없습니다. 로그를 올려 추천받으세요') from None
+            source = {'kind': 'server', 'parsed': counts['parsed'], 'failed': counts['failed'],
+                      'truncated': counts['truncated']}
+        templates = spec_templates([row for row in list_apis(conn) if 'openapi' in row['sources']])
+        try:
+            result = ownership_settings.suggestions(events, config=config, templates=templates)
+        except (ValueError, TypeError, KeyError):
+            raise HTTPException(400, '로그를 해석할 수 없습니다') from None
+        return {**result, 'source': source}
+
+    @app.post('/api/analyzers/ownership')
+    def ownership_save(body: OwnershipSave, user=Depends(require('admin')), conn=Depends(db)):
+        saved = ownership_call(lambda: ownership_settings.save(
+            conn, context, user['username'], body.config, body.revision,
+            lambda action, target: auth.audit(conn, user['username'], action, 'ok', target)))
+        return {'saved': saved, 'applied': False}
+
+    @app.post('/api/analyzers/ownership/check')
+    def ownership_check(body: OwnershipCheck, _user=Depends(require('admin'))):
+        """The configuration as a download would write it, after the same checks as a save (#292 review)."""
+        return {'config': ownership_call(lambda: ownership_settings.validate_config(body.config))}
 
     @app.post("/api/scans/preview")
     def preview_scan(body: ScanPlan, user=Depends(require("admin")), conn=Depends(db)):

@@ -2389,6 +2389,216 @@ function opsMountInvestigation(user, initialData) {
   updateApis(); draw(); setTimeout(poll,2000);
 }
 
+// #286: owner field suggestions (#235) on the dashboard. A person picks; saving stores a version and does not
+// apply it to the first stage (#288). Only field pointers and scores come from the server, never values.
+const OPS_OWNERSHIP = '/api/analyzers/ownership';
+const OPS_OWNERSHIP_MAX_BYTES = 2_000_000;
+const opsOwnerStatus = {ok: '추천 가능', low_confidence: '확신 낮음', insufficient_traffic: '트래픽 부족', no_candidates: '후보 없음'};
+const opsOwnerReason = {close_to_next: '1·2순위 점수가 비슷함', no_login_link: '로그인 근거 없음', low_confidence: '확신 낮음',
+  insufficient_traffic: '트래픽 부족', no_candidates: '후보 없음',
+  mixed_paths: '같은 자리에 응답 구조가 다른 경로가 있음', covers_other_api: '규칙이 다른 API 경로에도 적용됨'};
+// Why a rule would also read paths it was not ranked on (#292 review): the reason alone does not say which.
+const opsOwnerReach = (api, review) => [
+  api.hidden_paths ? `응답 구조가 달라 이 API에서 뺀 경로 ${api.hidden_paths}개가 있어요. 이 규칙을 넣으면 그 경로에도 적용돼요.` : '',
+  review?.covers?.length ? `이 규칙은 ${review.covers.join(', ')}에도 적용돼요. 그 API의 규칙을 먼저 정하세요.` : '',
+].filter(Boolean).map((text) => `<p class="hint owner-reason">${safe(text)}</p>`).join('');
+const opsOwnerNote = {no_login_link: '로그인 근거 없음', close_to_next: '다음 후보와 비슷', same_for_all_requesters: '모든 요청자에게 같음',
+  equals_path_id: '경로 ID와 같음'};
+const opsOwnerPointer = (rule) => (rule.query ? `?${rule.query}` : rule.items ? `${rule.items}[]${rule.owner}` : rule.owner);
+// owners·logins always, selves (#282) only when the configuration has it, so a save or download keeps it.
+const opsOwnerConfig = (source) => ({owners: {...(source.owners || {})}, logins: {...(source.logins || {})},
+  ...(source.selves ? {selves: {...source.selves}} : {})});
+// Picking a candidate replaces only the field (#292 review): the same field keeps the person's rule as it is, and a
+// new field keeps owner_only and, while the list (`items`) is the same, the public exception (visibility/public).
+// `dropped` names the exception the change removed, so the page can say so before a save.
+function opsOwnerPick(current, rule) {
+  if (opsOwnerSame(current, rule)) return {rule: {...current}, dropped: false};
+  const next = {...rule};
+  if (current && typeof current.owner_only === 'boolean') next.owner_only = current.owner_only;
+  const exception = !!current && (current.visibility !== undefined || current.public !== undefined);
+  const sameList = !!current && (current.items || '') === (rule.items || '');
+  if (exception && sameList) Object.assign(next, {visibility: current.visibility, public: current.public});
+  return {rule: next, dropped: exception && !sameList};
+}
+const opsOwnerDroppedNote = (apis) => (apis.length
+  ? `공개 글 예외(visibility·public)가 빠졌어요: ${apis.join(', ')}. 목록 위치가 바뀌어서예요. 저장 전에 설정 JSON을 확인하세요.` : '');
+const opsOwnerSame = (left, right) => !!left && !!right && left.owner === right.owner && (left.items || '') === (right.items || '');
+
+function opsOwnerRow(api, index, current, review) {
+  const reason = (review ? `<p class="hint owner-reason">검토 필요: ${safe(opsOwnerReason[review.reason] || review.reason)}</p>` : '')
+    + opsOwnerReach(api, review);
+  const options = api.candidates.map((candidate, at) => {
+    const notes = candidate.notes.map((note) => opsOwnerNote[note] || note).join(', ');
+    return `<label class="owner-option"><input type="radio" name="owner-${index}" value="${at}"${opsOwnerSame(candidate.rule, current) ? ' checked' : ''}>`
+      + `<code>${safe(opsOwnerPointer(candidate.rule))}</code> <span>점수 ${safe(candidate.score.toFixed(3))}</span>${notes ? ` <span class="hint-inline">${safe(notes)}</span>` : ''}</label>`;
+  });
+  const kept = current && !api.candidates.some((candidate) => opsOwnerSame(candidate.rule, current))
+    ? `<label class="owner-option"><input type="radio" name="owner-${index}" value="current" checked><code>${safe(opsOwnerPointer(current))}</code> <span class="hint-inline">지금 설정(후보에 없음)</span></label>` : '';
+  return `<tr><th scope="row"><code>${safe(api.api_id)}</code><p class="hint">${safe(opsOwnerStatus[api.status] || api.status)} · 요청자 ${safe(api.actors)}명 · 조회 ${safe(api.reads)}건</p>${reason}</th>`
+    + `<td><fieldset class="owner-choices"><legend class="sr-only">${safe(api.api_id)} 소유자 필드</legend>`
+    + `<label class="owner-option"><input type="radio" name="owner-${index}" value="none"${current ? '' : ' checked'}>넣지 않음</label>${kept}${options.join('')}</fieldset></td></tr>`;
+}
+
+async function renderOwnership(user) {
+  if (user.role !== 'admin') { $('#page').textContent = '관리자만 소유자 필드를 관리할 수 있어요.'; return; }
+  $('#page-title').textContent = '소유자 필드';
+  let view = await api(OPS_OWNERSHIP);
+  let result = null;
+  let originals = {};  // each API's rule when the table was drawn (the "지금 설정" choice)
+  let busy = false;
+  const start = view.saved?.config || view.running || {owners: {}, logins: {}};
+  let config = opsOwnerConfig(start);
+  $('#page').innerHTML = `<div class="grid">${card('지금 상태', `<p id="owner-state" role="status"></p>`
+      + `<p class="hint">저장해도 1차 선별기에는 바로 적용되지 않아요. 지금은 서버를 켤 때 읽는 AP_EYE_OWNERSHIP 파일을 씁니다. 저장한 설정을 재시작 없이 적용하는 기능은 #288에서 만듭니다. 그 전까지는 내려받은 파일을 AP_EYE_OWNERSHIP에 지정하세요.</p>`, {wide: true})}
+    ${card('추천 받기', `<p class="hint">응답 본문이 남은 게이트웨이 로그(log.js)가 필요해요. 통합 서비스 게이트웨이(evidence.js)는 본문을 남기지 않아 추천할 수 없으니, log.js 형식 로그를 올려 주세요. 올린 로그는 저장하지 않아요.</p>
+      <div class="backup-actions"><button type="button" id="owner-server"${view.server_log ? '' : ' disabled title="서버에 AP_EYE_GATEWAY_LOG가 없어요"'}>서버 로그로 추천</button>
+      <button type="button" id="owner-select">로그 파일 올려 추천</button><input type="file" id="owner-file" class="sr-only" accept=".log,.jsonl,.json,text/plain"></div>
+      <p id="owner-source" role="status"></p>`, {wide: true})}
+    ${card('API별 후보', '<div id="owner-table"><p class="hint">추천을 받으면 API마다 후보 최대 3개와 점수가 보여요. 점수와 표시는 참고용이고, 고르는 것은 사람이에요.</p></div>', {wide: true})}
+    ${card('소유자 설정', `<p class="hint">후보를 고르면 owners가 바뀌어요. logins(로그인 응답 위치)는 직접 고칠 수 있고, 다시 추천받을 때 로그인 근거로 쓰여요.</p>
+      <label for="owner-config">설정 JSON</label><textarea id="owner-config" class="ops-json" rows="14" spellcheck="false"></textarea>
+      <p id="owner-config-error" class="form-error" role="alert"></p>
+      <div class="backup-actions"><button type="button" id="owner-save">서버에 저장</button><button type="button" id="owner-download">설정 파일 내려받기</button></div>
+      <p id="owner-status" role="status"></p>`, {wide: true})}</div>`;
+  const textarea = $('#owner-config');
+  const say = (text) => { $('#owner-status').textContent = text; };
+  const showConfig = () => { textarea.value = JSON.stringify(config, null, 2); $('#owner-config-error').textContent = ''; };
+  const showState = () => {
+    const saved = view.saved
+      ? `저장된 설정: ${kst(view.saved.at)} · ${view.saved.username} · owners ${Object.keys(view.saved.config.owners || {}).length}개 (버전 ${String(view.saved.id).slice(0, 8)}) · 1차 선별기에는 아직 적용되지 않음`
+      : '저장된 설정 없음';
+    const running = view.running ? `지금 1차 선별기가 쓰는 설정: AP_EYE_OWNERSHIP 파일 · owners ${Object.keys(view.running.owners || {}).length}개` : '지금 1차 선별기가 쓰는 소유자 설정 없음(AP_EYE_OWNERSHIP 미설정)';
+    $('#owner-state').textContent = `${saved}. ${running}.`;
+  };
+  const readConfig = () => {
+    try {
+      const parsed = JSON.parse(textarea.value);
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error();
+      // An array or other non-object section is refused here, not turned into {} (#292 review: owners: [] saved as empty).
+      const bad = ['owners', 'logins', 'selves'].filter((name) => parsed[name] !== undefined && parsed[name] !== null
+        && (typeof parsed[name] !== 'object' || Array.isArray(parsed[name])));
+      if (bad.length) {
+        $('#owner-config-error').textContent = `${bad.join(', ')}는 { }로 감싼 객체여야 해요.`;
+        return null;
+      }
+      config = {...parsed, owners: {...(parsed.owners || {})}, logins: {...(parsed.logins || {})}};
+      $('#owner-config-error').textContent = '';
+      return config;
+    } catch {
+      $('#owner-config-error').textContent = '설정 JSON을 읽을 수 없어요. 괄호와 쉼표를 확인하세요.';
+      return null;
+    }
+  };
+  const drawTable = () => {
+    if (!result) return;
+    if (result.status === 'no_body') {
+      $('#owner-table').innerHTML = '<p class="hint">이 로그에는 응답 본문이 남은 줄이 없어 추천할 수 없어요. 통합 서비스(evidence.js) 로그라면 log.js 형식 로그를 올려 주세요.</p>';
+      return;
+    }
+    if (!result.apis.length) { $('#owner-table').innerHTML = '<p class="hint">본문이 남은 성공 GET 조회가 없어 후보를 낼 API가 없어요.</p>'; return; }
+    const review = Object.fromEntries(result.review.map((row) => [row.api_id, row]));
+    originals = Object.fromEntries(result.apis.map((row) => [row.api_id, config.owners[row.api_id]]));
+    const confident = Object.keys(result.draft.owners).length;
+    $('#owner-table').innerHTML = (confident ? `<div class="backup-actions"><button type="button" id="owner-pick-confident">확신 있는 후보 ${confident}개 모두 고르기</button></div>` : '')
+      + `<div class="table-wrap" tabindex="0"><table class="owner-table"><thead><tr><th scope="col">API</th><th scope="col">소유자 필드 후보</th></tr></thead><tbody>`
+      + result.apis.map((row, index) => opsOwnerRow(row, index, config.owners[row.api_id], review[row.api_id])).join('') + '</tbody></table></div>';
+    $('#owner-table').querySelectorAll('input[type="radio"]').forEach((input) => input.addEventListener('change', () => {
+      if (!readConfig()) { input.checked = false; return; }
+      const row = result.apis[Number(input.name.slice('owner-'.length))];
+      if (input.value === 'none') delete config.owners[row.api_id];
+      else if (input.value === 'current') config.owners[row.api_id] = {...originals[row.api_id]};
+      else {
+        const picked = opsOwnerPick(config.owners[row.api_id], row.candidates[Number(input.value)].rule);
+        config.owners[row.api_id] = picked.rule;
+        say(opsOwnerDroppedNote(picked.dropped ? [row.api_id] : []));
+      }
+      showConfig();
+    }));
+    $('#owner-pick-confident')?.addEventListener('click', () => {
+      if (!readConfig()) return;
+      const dropped = [];
+      Object.entries(result.draft.owners).forEach(([apiId, rule]) => {
+        const picked = opsOwnerPick(config.owners[apiId], rule);
+        config.owners[apiId] = picked.rule;
+        if (picked.dropped) dropped.push(apiId);
+      });
+      say(opsOwnerDroppedNote(dropped));
+      showConfig();
+      drawTable();
+    });
+  };
+  const run = async (body, label) => {
+    if (busy) return;
+    const current = readConfig();
+    if (!current) return;
+    busy = true;
+    $('#owner-source').textContent = `${label}: 추천 계산 중…`;
+    try {
+      result = await opsPost(`${OPS_OWNERSHIP}/suggest`, {...body, config: current});
+      const source = result.source;
+      $('#owner-source').textContent = `${label}: 읽은 줄 ${source.parsed}개(해석 실패 ${source.failed}개${source.truncated ? ', 최근 부분만' : ''}) · 본문이 남은 줄 ${result.log.with_body}개 · API ${result.apis.length}개`
+        + (result.status === 'ok' ? ` · 확신 있는 API ${Object.keys(result.draft.owners).length}개, 검토 필요 ${result.review.length}개` : '');
+      drawTable();
+    } catch (error) {
+      $('#owner-source').textContent = `${label}: ${error.message}`;
+    } finally { busy = false; }
+  };
+  $('#owner-server').addEventListener('click', () => run({}, '서버 로그'));
+  $('#owner-select').addEventListener('click', () => $('#owner-file').click());
+  $('#owner-file').addEventListener('change', async () => {
+    const file = $('#owner-file').files[0];
+    $('#owner-file').value = '';
+    if (!file) return;
+    if (file.size > OPS_OWNERSHIP_MAX_BYTES) { $('#owner-source').textContent = '올린 로그는 2MB 이하여야 해요. 최근 부분만 잘라 올려 주세요.'; return; }
+    await run({text: await file.text()}, `올린 로그(${file.name})`);
+  });
+  // Editing the JSON (e.g. logins) only moves the radio marks. Redrawing the table here would replace a button
+  // the person is about to click, because the textarea's change event fires as focus leaves it.
+  const syncChoices = () => {
+    if (!result || result.status !== 'ok') return true;
+    return result.apis.every((row, index) => {
+      const rule = config.owners[row.api_id];
+      const at = row.candidates.findIndex((candidate) => opsOwnerSame(candidate.rule, rule));
+      const value = !rule ? 'none' : at >= 0 ? String(at) : opsOwnerSame(rule, originals[row.api_id]) ? 'current' : '';
+      const input = $('#owner-table').querySelector(`input[name="owner-${index}"][value="${value}"]`);
+      if (input) input.checked = true;
+      return !!input;
+    });
+  };
+  textarea.addEventListener('change', () => { if (readConfig() && !syncChoices()) drawTable(); });
+  $('#owner-save').addEventListener('click', async () => {
+    const current = readConfig();
+    if (!current || busy) return;
+    busy = true;
+    say('저장 중…');
+    try {
+      const saved = await opsPost(OPS_OWNERSHIP, {config: current, revision: view.saved?.id ?? null});
+      view = {...view, saved: saved.saved};
+      config = opsOwnerConfig(saved.saved.config);
+      showConfig();
+      showState();
+      say('저장했어요. 1차 선별기에는 아직 적용되지 않았어요(#288).');
+    } catch (error) { say(error.message); } finally { busy = false; }
+  });
+  // The file goes to AP_EYE_OWNERSHIP until #288, so it passes the same server checks as a save first.
+  $('#owner-download').addEventListener('click', async () => {
+    const current = readConfig();
+    if (!current || busy) return;
+    busy = true;
+    try {
+      const checked = await opsPost(`${OPS_OWNERSHIP}/check`, {config: current});
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(new Blob([JSON.stringify(checked.config, null, 2) + '\n'], {type: 'application/json'}));
+      link.download = 'ownership.json';
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+      say('설정 파일을 내려받았어요.');
+    } catch (error) { say(error.message); } finally { busy = false; }
+  });
+  showConfig();
+  showState();
+}
+
 async function renderOps(user, path) {
   const data = await api('/api/operations');
   if (path === '/traffic') {
@@ -2400,7 +2610,7 @@ async function renderOps(user, path) {
     const sameRules = draft && opsSameConfig(activeRules || data.rules, draft);
     const otherChanges = changeSummary === '추가: 없음, 수정: 없음, 삭제: 없음, 기준값, 변수, 구간 설정: 동일';
     $('#page').innerHTML = (draft ? `<div id="ops-loaded-backup" class="backup-loaded" role="status"><strong>백업 불러옴, ${safe(sourceName)}</strong><p>현재 적용본과 비교한 ${sameRules ? '변경 없음' : `변경 사항: ${otherChanges ? '기타 설정이 다릅니다' : safe(changeSummary)}`}</p><span>아직 적용되지 않았습니다. 내용을 확인한 뒤 ‘규칙 적용’을 누르고 경고를 확인해야 적용됩니다.</span></div>` : '')
-      + (user.role === 'admin' ? `<nav class="page-links" aria-label="규칙 관련 화면"><span class="backup-shortcut"><a href="/analyzers/backups">규칙 백업</a></span><span class="backup-shortcut"><a href="/analyzers/ml-models">ML 모델</a></span></nav>` : '')
+      + (user.role === 'admin' ? `<nav class="page-links" aria-label="규칙 관련 화면"><span class="backup-shortcut"><a href="/analyzers/backups">규칙 백업</a></span><span class="backup-shortcut"><a href="/analyzers/ml-models">ML 모델</a></span><span class="backup-shortcut"><a href="/analyzers/ownership">소유자 필드</a></span></nav>` : '')
       + (notice ? `<p class="form-error" role="status">${safe(notice)}</p>` : '')
       + (user.role === 'viewer' ? card('현재 규칙', opsRuleList(data.rules, false)) : opsReplayForm(user, draft ? {...data, rules: draft} : data, user.role === 'admin'))
       + `<div id="ops-rule-history">${opsRuleHistory(data.rule_history)}</div>`
