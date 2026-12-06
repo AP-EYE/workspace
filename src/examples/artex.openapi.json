@@ -1,0 +1,794 @@
+{
+ "openapi": "3.0.3",
+ "info": {
+  "title": "ARTEX four apps (VulnShop, crAPI, DVAPI, Vuln-Bank) read routes",
+  "version": "#312",
+  "description": "VulnShop: examples/vulnshop.openapi.json. Others: GET routes observed in the ARTEX campaign (#214), templated by hand. The apps ship no usable spec."
+ },
+ "paths": {
+  "/api/auth/register": {
+   "post": {
+    "summary": "POST /api/auth/register",
+    "responses": {
+     "200": {
+      "description": "OK"
+     }
+    }
+   }
+  },
+  "/api/auth/login": {
+   "post": {
+    "summary": "POST /api/auth/login",
+    "responses": {
+     "200": {
+      "description": "OK"
+     }
+    }
+   }
+  },
+  "/api/auth/forgot-password": {
+   "post": {
+    "summary": "POST /api/auth/forgot-password",
+    "responses": {
+     "200": {
+      "description": "OK"
+     }
+    }
+   }
+  },
+  "/api/auth/reset-password": {
+   "post": {
+    "summary": "POST /api/auth/reset-password",
+    "responses": {
+     "200": {
+      "description": "OK"
+     }
+    }
+   }
+  },
+  "/api/users": {
+   "get": {
+    "summary": "GET /api/users",
+    "responses": {
+     "200": {
+      "description": "OK"
+     }
+    }
+   }
+  },
+  "/api/users/{id}": {
+   "get": {
+    "summary": "GET /api/users/{id}",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK"
+     }
+    }
+   },
+   "put": {
+    "summary": "PUT /api/users/{id}",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK"
+     }
+    }
+   },
+   "delete": {
+    "summary": "DELETE /api/users/{id}",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK"
+     }
+    }
+   }
+  },
+  "/api/products": {
+   "get": {
+    "summary": "GET /api/products",
+    "responses": {
+     "200": {
+      "description": "OK"
+     }
+    }
+   }
+  },
+  "/api/products/{id}": {
+   "get": {
+    "summary": "GET /api/products/{id}",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK"
+     }
+    }
+   }
+  },
+  "/api/products/v1/products": {
+   "get": {
+    "summary": "GET /api/products/v1/products",
+    "responses": {
+     "200": {
+      "description": "OK"
+     }
+    }
+   }
+  },
+  "/api/cart": {
+   "get": {
+    "summary": "GET /api/cart",
+    "responses": {
+     "200": {
+      "description": "OK"
+     }
+    }
+   },
+   "delete": {
+    "summary": "DELETE /api/cart",
+    "responses": {
+     "200": {
+      "description": "OK"
+     }
+    }
+   }
+  },
+  "/api/cart/items": {
+   "post": {
+    "summary": "POST /api/cart/items",
+    "responses": {
+     "200": {
+      "description": "OK"
+     }
+    }
+   }
+  },
+  "/api/cart/items/{id}": {
+   "put": {
+    "summary": "PUT /api/cart/items/{id}",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK"
+     }
+    }
+   },
+   "delete": {
+    "summary": "DELETE /api/cart/items/{id}",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK"
+     }
+    }
+   }
+  },
+  "/api/orders": {
+   "get": {
+    "summary": "GET /api/orders",
+    "responses": {
+     "200": {
+      "description": "OK"
+     }
+    }
+   },
+   "post": {
+    "summary": "POST /api/orders",
+    "responses": {
+     "200": {
+      "description": "OK"
+     }
+    }
+   }
+  },
+  "/api/orders/{id}": {
+   "get": {
+    "summary": "GET /api/orders/{id}",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK"
+     }
+    }
+   },
+   "put": {
+    "summary": "PUT /api/orders/{id}",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK"
+     }
+    }
+   },
+   "delete": {
+    "summary": "DELETE /api/orders/{id}",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK"
+     }
+    }
+   }
+  },
+  "/api/reviews": {
+   "post": {
+    "summary": "POST /api/reviews",
+    "responses": {
+     "200": {
+      "description": "OK"
+     }
+    }
+   }
+  },
+  "/api/reviews/product/{productId}": {
+   "get": {
+    "summary": "GET /api/reviews/product/{productId}",
+    "parameters": [
+     {
+      "name": "productId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK"
+     }
+    }
+   }
+  },
+  "/api/reviews/{id}": {
+   "put": {
+    "summary": "PUT /api/reviews/{id}",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK"
+     }
+    }
+   },
+   "delete": {
+    "summary": "DELETE /api/reviews/{id}",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK"
+     }
+    }
+   }
+  },
+  "/api/admin/users": {
+   "get": {
+    "summary": "GET /api/admin/users",
+    "responses": {
+     "200": {
+      "description": "OK"
+     }
+    }
+   }
+  },
+  "/api/admin/orders": {
+   "get": {
+    "summary": "GET /api/admin/orders",
+    "responses": {
+     "200": {
+      "description": "OK"
+     }
+    }
+   }
+  },
+  "/api/admin/stats": {
+   "get": {
+    "summary": "GET /api/admin/stats",
+    "responses": {
+     "200": {
+      "description": "OK"
+     }
+    }
+   }
+  },
+  "/api/admin/products": {
+   "post": {
+    "summary": "POST /api/admin/products",
+    "responses": {
+     "200": {
+      "description": "OK"
+     }
+    }
+   }
+  },
+  "/api/admin/products/{id}": {
+   "put": {
+    "summary": "PUT /api/admin/products/{id}",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK"
+     }
+    }
+   },
+   "delete": {
+    "summary": "DELETE /api/admin/products/{id}",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK"
+     }
+    }
+   }
+  },
+  "/health": {
+   "get": {
+    "summary": "GET /health",
+    "responses": {
+     "200": {
+      "description": "OK"
+     }
+    }
+   }
+  },
+  "/community/api/v2/community/posts/recent": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "observed in ARTEX (#312)"
+     }
+    }
+   }
+  },
+  "/community/api/v2/community/posts/{postId}": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "observed in ARTEX (#312)"
+     }
+    }
+   }
+  },
+  "/identity/api/v2/user/dashboard": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "observed in ARTEX (#312)"
+     }
+    }
+   }
+  },
+  "/identity/api/v2/user/videos": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "observed in ARTEX (#312)"
+     }
+    }
+   }
+  },
+  "/identity/api/v2/user/videos/convert_video": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "observed in ARTEX (#312)"
+     }
+    }
+   }
+  },
+  "/identity/api/v2/user/videos/{id}": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "observed in ARTEX (#312)"
+     }
+    }
+   }
+  },
+  "/identity/api/v2/user/{id}": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "observed in ARTEX (#312)"
+     }
+    }
+   }
+  },
+  "/identity/api/v2/vehicle/vehicles": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "observed in ARTEX (#312)"
+     }
+    }
+   }
+  },
+  "/identity/api/v2/vehicle/vehicles/{id}": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "observed in ARTEX (#312)"
+     }
+    }
+   }
+  },
+  "/identity/api/v2/vehicle/vehicles/{id}/location": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "observed in ARTEX (#312)"
+     }
+    }
+   }
+  },
+  "/identity/api/v2/vehicle/{id}": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "observed in ARTEX (#312)"
+     }
+    }
+   }
+  },
+  "/identity/api/v2/vehicle/{id}/location": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "observed in ARTEX (#312)"
+     }
+    }
+   }
+  },
+  "/workshop/api/management/users/all": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "observed in ARTEX (#312)"
+     }
+    }
+   }
+  },
+  "/workshop/api/mechanic/": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "observed in ARTEX (#312)"
+     }
+    }
+   }
+  },
+  "/workshop/api/mechanic/mechanic_report": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "observed in ARTEX (#312)"
+     }
+    }
+   }
+  },
+  "/workshop/api/mechanic/service_requests": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "observed in ARTEX (#312)"
+     }
+    }
+   }
+  },
+  "/workshop/api/shop/orders": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "observed in ARTEX (#312)"
+     }
+    }
+   }
+  },
+  "/workshop/api/shop/orders/all": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "observed in ARTEX (#312)"
+     }
+    }
+   }
+  },
+  "/workshop/api/shop/products": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "observed in ARTEX (#312)"
+     }
+    }
+   }
+  },
+  "/api/getNote": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "observed in ARTEX (#312)"
+     }
+    }
+   }
+  },
+  "/api/getSolves": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "observed in ARTEX (#312)"
+     }
+    }
+   }
+  },
+  "/api/login": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "observed in ARTEX (#312)"
+     }
+    }
+   }
+  },
+  "/api/profile": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "observed in ARTEX (#312)"
+     }
+    }
+   }
+  },
+  "/api/scores": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "observed in ARTEX (#312)"
+     }
+    }
+   }
+  },
+  "/api/user/{username}": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "observed in ARTEX (#312)"
+     }
+    }
+   }
+  },
+  "/api/ai/system-info": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "observed in ARTEX (#312)"
+     }
+    }
+   }
+  },
+  "/api/bill-categories": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "observed in ARTEX (#312)"
+     }
+    }
+   }
+  },
+  "/api/bill-payments/history": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "observed in ARTEX (#312)"
+     }
+    }
+   }
+  },
+  "/api/billers/by-category/{id}": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "observed in ARTEX (#312)"
+     }
+    }
+   }
+  },
+  "/api/check_balance": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "observed in ARTEX (#312)"
+     }
+    }
+   }
+  },
+  "/api/transactions": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "observed in ARTEX (#312)"
+     }
+    }
+   }
+  },
+  "/api/v1/merchants/me": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "observed in ARTEX (#312)"
+     }
+    }
+   }
+  },
+  "/api/v1/payments": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "observed in ARTEX (#312)"
+     }
+    }
+   }
+  },
+  "/api/v1/payments/merchant_id/{id}": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "observed in ARTEX (#312)"
+     }
+    }
+   }
+  },
+  "/api/v1/payments/{id}": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "observed in ARTEX (#312)"
+     }
+    }
+   }
+  },
+  "/api/virtual-cards": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "observed in ARTEX (#312)"
+     }
+    }
+   }
+  },
+  "/api/virtual-cards/{id}": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "observed in ARTEX (#312)"
+     }
+    }
+   }
+  },
+  "/api/virtual-cards/{id}/transactions": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "observed in ARTEX (#312)"
+     }
+    }
+   }
+  }
+ }
+}

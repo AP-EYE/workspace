@@ -202,7 +202,7 @@ def verify_stored(conn, context: dict, key: str) -> dict:
     # four-feature request models and owner-ablation experiment bundles must never become active.
     if activation_problem(bundle) is not None:
         raise MlModelError(400, '이 모델은 owner-aware 요청 단위 특징 계약(' + REQUEST_FEATURE_SCHEMA
-                           + ')과 달라 활성화할 수 없습니다(예전 창·/1 요청 모델, 소유자 제외 실험 모델 불가)')
+                           + ')과 달라 활성화할 수 없습니다(예전 시간 구간·/1 요청 모델, 소유자 제외 실험 모델 불가)')
     return payload
 
 

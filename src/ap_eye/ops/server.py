@@ -34,6 +34,11 @@ PAGES = ("/", "/inventory", "/traffic", "/scan", "/analyzers", "/analyzers/backu
 ML_UPLOAD_GATE = 9_000_000  # base64 of MAX_UPLOAD_BYTES (6 MB) is 8 MB; only the ML upload route may exceed 3 MB
 ASSETS = {"/app.css": WEB / "app.css", "/app.js": WEB / "app.js", "/login.js": WEB / "login.js", "/logo.png": LOGO}
 ASSETS["/operations.js"] = WEB / "operations.js"
+ASSETS["/map.js"] = WEB / "map.js"
+ASSETS["/world-50m.json"] = WEB / "world-50m.json"  # built by scripts/build_world_map.py
+ASSETS.update({f"/vendor/{file.name}": file for file in (WEB / "vendor").glob("*.js")})  # d3-array 3.2.4, d3-geo 3.1.1 (ISC)
+# flag-icons 7.6.0 4x3 SVGs (MIT, web/flags/LICENSE); fixed file list, no path parameter
+ASSETS.update({f"/flags/{file.name}": file for file in (WEB / "flags").glob("*.svg")})
 ASSETS['/environment.js'] = WEB / 'environment.js'
 ASSETS["/fonts/NotoSansKRVariable.woff2"] = WEB / "fonts" / "NotoSansKRVariable.woff2"
 # 로그인 실패 제한: 같은 계정으로 15분 안에 5번 틀리면 15분 동안 막는다

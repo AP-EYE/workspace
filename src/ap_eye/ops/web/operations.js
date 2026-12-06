@@ -95,10 +95,8 @@ function drawTrafficChart(data) {
     $('#traffic-charts').innerHTML = window.opsTestMode ? '<div class="empty"><strong>시험 요청 자료 없음</strong><p>Memos 게이트웨이를 통해 요청하면 표시됩니다.</p></div>' : '<div class="empty"><strong>실제 트래픽 미연결</strong><p>실제 API의 로그를 연결하면 표시됩니다. 데모, 테스트 데이터는 표시하지 않습니다.</p></div>';
     return;
   }
-  const status = data.statuses || {};
   const breakdown = Boolean($('#chart-status-breakdown')?.checked);
-  if ($('#traffic-last-seen')) $('#traffic-last-seen').textContent = kst(data.latest_at).slice(5, 16);
-  $('#chart-summary').textContent = `요청 ${data.total}건, API ${data.api_count}개${breakdown ? `, 요청 거절 또는 요청 오류 ${status['4xx'] || 0}건, 서버 오류 ${status['5xx'] || 0}건` : ''}${data.environment === 'test' ? `, ${data.source_name} 시험 요청` : ''}${data.observation_stale ? ', 2분 넘게 수신 없음' : ''}`;
+  $('#chart-summary').textContent = '';  // 오류 안내만 이 자리에 쓴다
   const max = Math.max(...data.timeline.map((row) => row.requests || 0), 1);
   const ceiling = Math.max(4, Math.ceil(max / 4) * 4);
   const containerWidth = $('#traffic-charts').clientWidth;
@@ -1252,7 +1250,7 @@ function opsRuleEditForm(config, name, template = '') {
     <label>규칙 설명 · 어떤 상황을 찾나요?<input name="description" maxlength="200" required value="${safe(template ? '' : rule.description || opsRuleNames[name] || name)}" placeholder="예: 짧은 시간에 요청이 많을 때"></label>
     <div class="rule-choice-grid"><label><input name="enabled" type="checkbox"${rule.enabled ? ' checked' : ''}> 이 규칙 사용 <small>새 규칙은 확인 전까지 꺼져 있습니다.</small></label>
     <label>조건이 맞으면<select name="alert"><option value="true"${rule.alert ? ' selected' : ''}>이상 알림</option><option value="false"${!rule.alert ? ' selected' : ''}>관찰만 (알림 없음)</option></select></label></div>
-    <div class="inventory-tools"><label>평가 범위<select name="scope_type"><option value="default"${!rule.scope ? ' selected' : ''}>공통 시간 창 (${safe(config.window_seconds)}초)</option><option value="time_window"${rule.scope?.type === 'time_window' ? ' selected' : ''}>규칙별 시간 창 (초)</option><option value="last_requests"${rule.scope?.type === 'last_requests' ? ' selected' : ''}>최근 요청 N건 (1건 = 단일 요청)</option></select></label>
+    <div class="inventory-tools"><label>평가 범위<select name="scope_type"><option value="default"${!rule.scope ? ' selected' : ''}>공통 시간 구간 (${safe(config.window_seconds)}초)</option><option value="time_window"${rule.scope?.type === 'time_window' ? ' selected' : ''}>규칙별 시간 구간 (초)</option><option value="last_requests"${rule.scope?.type === 'last_requests' ? ' selected' : ''}>최근 요청 N건 (1건 = 단일 요청)</option></select></label>
     <label>초 또는 요청 건수<input name="scope_value" type="number" min="1" step="1" value="${safe(rule.scope?.seconds ?? rule.scope?.count ?? config.window_seconds)}"></label></div>
     ${tree ? `<p class="hint">각 블록의 AND/OR는 바로 앞 블록과의 연결에만 적용됩니다. 왼쪽부터 계산하며, 조건 묶음은 괄호처럼 우선합니다. 하위 묶음에는 조건이 2개 이상 필요합니다.</p>${opsRuleGroupEditor(config, tree, true)}`
       : '<p class="hint">이 규칙은 복합 조건입니다. 현재 화면에서는 설명·사용·알림·평가 범위만 수정할 수 있고 조건식은 유지됩니다.</p>'}
@@ -1830,13 +1828,13 @@ async function opsRequest(url, method) {
 }
 
 function opsMlModelScope(model) {
-  return model.api_id === opsMlPlaceholderApi ? `공유 · 모든 API 창에 적용 (${model.api_id})` : `API 전용 · ${model.api_id}`;
+  return model.api_id === opsMlPlaceholderApi ? `공유 · 모든 API에 적용 (${model.api_id})` : `API 전용 · ${model.api_id}`;
 }
 
 function opsMlTrainedLabel(model) {
   const n = model.trained_windows;
   if (model.unit === 'request') return `학습 요청 표본 ${n}개`;
-  if (model.unit === 'window') return `학습 구간 ${n}개 (예전 창 모델)`;
+  if (model.unit === 'window') return `학습 구간 ${n}개 (예전 시간 구간 모델)`;
   return `학습 표본 ${n}개 (단위 기록 없음)`;
 }
 
@@ -2198,6 +2196,13 @@ function opsInvestigationDetail(row, job, user, archive = false, attempts = null
     <footer class="iv-detail-actions"><div class="iv-action-state">${controls}</div>${!archive && user.role !== 'viewer' ? `<button type="button" id="iv-rerun"${canAnalyze ? '' : ' disabled'}>${status.key === 'busy' ? '분석 중' : job ? '다시 분석' : '2차 분석 요청'}</button>` : ''}<span id="iv-action-status" role="status"></span></footer>`;
 }
 
+function opsInvestigationVisibleRows(data) {
+  if (!data.findings?.selected_analysis_ids) return data.analyses;
+  const ids = new Set(data.findings.selected_analysis_ids);
+  // Evaluation history stays visible; only duplicate live/reanalysis rows are collapsed.
+  return data.analyses.filter(row => ids.has(row.id) || opsInvestigationReplay(row));
+}
+
 function opsMountInvestigation(user, initialData) {
   $('#page-title').textContent = '트래픽 분석';
   document.title = '트래픽 분석 | AP-EYE';
@@ -2213,17 +2218,21 @@ function opsMountInvestigation(user, initialData) {
   const workspace = $('#iv-workspace');
   const current = () => location.pathname === '/traffic' && workspace.isConnected && page.contains(workspace);
   const jobOf = row => data.stage2?.[row.id];
+  const scopedRows = () => {
+    return archive ? data.analyses : opsInvestigationVisibleRows(data);
+  };
   const rowsOf = () => {
     const search = $('#analysis-search').value.trim().toLowerCase();
     const apiFilter = $('#analysis-api').value, first = $('#analysis-outcome').value, ml = $('#analysis-ml').value;
-    return data.analyses.filter(row => {
+    return scopedRows().filter(row => {
       const endpoint = opsInvestigationEndpoint(row, jobOf(row));
       const isReplay = opsInvestigationReplay(row);
       const firstKey = isReplay ? 'replay' : row.payload.result?.status === 'disabled' ? 'observed' : row.payload.routing?.state === 'suspect' || row.payload.result?.alert === true ? 'alert' : row.payload.result?.alert === false ? 'clear' : 'hold';
       return (!search || `${endpoint} ${row.id} ${row.payload.anchor_request_id || ''} ${row.payload.result?.api_id || ''}`.toLowerCase().includes(search))
         && (apiFilter === 'all' || endpoint === apiFilter) && (first === 'all' || first === firstKey)
         && (ml === 'all' || opsMlState(row.payload.ml_result).key === ml)
-        && (verdictFilter === 'all' || opsInvestigationStatus(jobOf(row)).key === verdictFilter);
+        && (verdictFilter === 'all' || (verdictFilter === 'evaluation' ? isReplay :
+            opsInvestigationStatus(jobOf(row)).key === verdictFilter));
     }).sort((a,b) => {
       const time = row => Date.parse(opsInvestigationTime(row, jobOf(row))) || 0;
       return ($('#analysis-order').value === 'asc' ? 1 : -1) * (time(a) - time(b)) || a.id.localeCompare(b.id);
@@ -2231,9 +2240,11 @@ function opsMountInvestigation(user, initialData) {
   };
   function drawCounts() {
     const filters = [['all','전체'],['BOLA','BOLA'],['보류','보류'],['정상','정상'],['not_run','미실행'],['busy','실행 중'],['error','오류']];
-    if (data.analyses.some(row => opsInvestigationStatus(jobOf(row)).key === 'legacy')) filters.push(['legacy','이전 형식']);
+    if (!archive && scopedRows().some(opsInvestigationReplay)) filters.push(['evaluation','평가 이력']);
+    if (scopedRows().some(row => opsInvestigationStatus(jobOf(row)).key === 'legacy')) filters.push(['legacy','이전 형식']);
     $('#iv-counts').innerHTML = filters.map(([key,label]) => {
-      const count = key === 'all' ? data.analyses.length : data.analyses.filter(row => opsInvestigationStatus(jobOf(row)).key === key).length;
+      const counted = scopedRows().filter(row => $('#analysis-outcome').value !== 'replay' || opsInvestigationReplay(row));
+      const count = key === 'all' ? scopedRows().length : key === 'evaluation' ? scopedRows().filter(opsInvestigationReplay).length : counted.filter(row => opsInvestigationStatus(jobOf(row)).key === key).length;
       if (!['all','BOLA','보류','정상'].includes(key) && count === 0 && verdictFilter !== key) return '';
       return `<button type="button" data-verdict-filter="${key}" aria-pressed="${verdictFilter === key}"><span>${label}</span><strong>${count}</strong></button>`;
     }).join('');
@@ -2264,10 +2275,11 @@ function opsMountInvestigation(user, initialData) {
     drawCounts();
     const rows = rowsOf();
     if (!rows.some(row => row.id === selected)) selected = rows[0]?.id;
-    $('#analysis-count').textContent = `${rows.length}건 표시`;
+    const evaluationCount = archive ? 0 : rows.filter(opsInvestigationReplay).length;
+    $('#analysis-count').textContent = `${rows.length}건 표시${evaluationCount ? ` · 평가 이력 ${evaluationCount}건 포함` : ''}`;
     $('#analysis-results').innerHTML = rows.length ? rows.map(row => {
       const job = jobOf(row), status = opsInvestigationStatus(job);
-      return `<li><button type="button" class="iv-request${row.id === selected ? ' is-selected' : ''}" data-investigation-select="${safe(row.id)}" aria-pressed="${row.id === selected}" aria-controls="iv-detail"><span class="iv-request-time">${opsInvestigationCase(row) ? `<span class="iv-case">${safe(opsInvestigationCase(row))}</span>` : ''}${safe(kst(opsInvestigationTime(row, job)))}</span><span class="iv-request-endpoint">${safe(opsInvestigationEndpoint(row, job))}</span><span class="iv-request-states"><span>${opsInvestigationReplay(row) ? '' : safe(opsInvestigationFirst(row))}</span>${opsInvestigationBadge(status)}</span></button></li>`;
+      return `<li><button type="button" class="iv-request${row.id === selected ? ' is-selected' : ''}" data-investigation-select="${safe(row.id)}" aria-pressed="${row.id === selected}" aria-controls="iv-detail"><span class="iv-request-time">${opsInvestigationCase(row) ? `<span class="iv-case">${safe(opsInvestigationCase(row))}</span>` : ''}${safe(kst(opsInvestigationTime(row, job)))}</span><span class="iv-request-endpoint">${safe(opsInvestigationEndpoint(row, job))}</span><span class="iv-request-states"><span>${opsInvestigationReplay(row) ? '평가 이력' : safe(opsInvestigationFirst(row))}</span>${opsInvestigationBadge(status)}</span></button></li>`;
     }).join('') : `<li class="iv-no-results">${data.analyses.length ? '선택한 조건의 분석 결과가 없습니다' : '아직 분석한 트래픽이 없습니다'}</li>`;
     drawDetail(rows.find(row => row.id === selected));
     if (focusedFilter) [...$('#iv-counts').querySelectorAll('button')].find(e => e.dataset.verdictFilter === focusedFilter)?.focus({preventScroll:true});

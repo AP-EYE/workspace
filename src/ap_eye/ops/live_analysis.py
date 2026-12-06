@@ -47,6 +47,7 @@ def first_stage_selector() -> str:
 
 
 ML_MODES = ('window', 'request')
+JEV_CHOICES = ('suspect', 'insufficient', 'normal')  # stored Jev answers; error / not_run carry no evidence
 
 
 def ml_mode_selector() -> str:
@@ -445,7 +446,8 @@ def build_request_ml_result(requests: list[dict] | None, reason: str | None = No
 def route_window(rule_result, ml_requests, events: list[dict], *, api_id: str, actor: str, start: str,
                  seconds: int, conn, environment: str, source_name: str | None,
                  window_verified: bool = False, window: dict | None = None,
-                 ml_mode: str | None = None, semif_owner_hit: bool = False) -> tuple[dict, dict]:
+                 ml_mode: str | None = None, semif_owner_hit: bool = False,
+                 screen: dict | None = None) -> tuple[dict, dict]:
     """Rule -> ML for ONE window; the single selector shared by import and manual replay.
 
     ``ml_mode`` (default: ``ml_mode_selector()``) chooses ``window`` (``window`` = the rule observation, scored by
@@ -472,7 +474,22 @@ def route_window(rule_result, ml_requests, events: list[dict], *, api_id: str, a
         return build_request_ml_result(requests, reason, conn=conn, environment=environment, source_name=source_name)
 
     return sequential_first_stage(rule_result, run, window_verified=window_verified,
-                                  semif_owner_hit=semif_owner_hit)
+                                  semif_owner_hit=semif_owner_hit, screen=screen)
+
+
+def window_screen(events: list[dict], start: str, seconds: int) -> dict | None:
+    """#312 request screening counts for one window (routing.screen_state), or None when no event was screened.
+
+    Any request passing the prefilter keeps the window (default for window vs request granularity). An event
+    stored before screening was configured has no ``prefilter`` key and counts as passed, never as dropped.
+    """
+    begin = _utc(start)
+    inside = [event for event in events if begin <= _utc(event['timestamp']) < begin + timedelta(seconds=seconds)]
+    if not any('prefilter' in event for event in inside):
+        return None
+    passed = [event for event in inside if event.get('prefilter', 'pass') == 'pass']
+    kept = [event for event in passed if event.get('jev') != 'normal' or event.get('owner_is_other') == 1]
+    return {'prefilter_passed': len(passed), 'jev_kept': len(kept)}
 
 
 def retained_input_start(first_time: str, events: list[dict], previous: dict | None) -> str:
@@ -488,7 +505,8 @@ def retained_input_start(first_time: str, events: list[dict], previous: dict | N
         # that shares the five contract keys and differs only in IP/UA cannot stand in for a lost one.
         # owner_is_other and record_sequential are left out: they depend on which logins and earlier
         # requests the read saw (#233, #234), not on the request itself.
-        stored = set().union(*map(set, previous['events'])) - {'owner_is_other', 'record_sequential'}
+        # jev (#312) is a hosted model answer that can differ between two reads of the same request.
+        stored = set().union(*map(set, previous['events'])) - {'owner_is_other', 'record_sequential', 'jev', 'jev_p'}
         # A route opted in or out between two reads of the same log changes whether events carry the
         # path/query flag at all; the same request read again must still match, not look like lost
         # evidence. Compare without the flag only when its presence differs between the two sides.
@@ -603,6 +621,9 @@ def evaluate_import(conn, batch_id: str, batch: dict, username: str, default_rul
             from ap_eye.collector.ip_reputation import summarize
             payload['ip_reputation'] = summarize(event.get('ip_reputation') for event in full
                 if _utc(start) <= _utc(event['timestamp']) < _utc(start) + timedelta(seconds=seconds))
+            from ap_eye.collector.geoip import summarize as geo_summary
+            payload['geo'] = geo_summary(event.get('geo') for event in full
+                if _utc(start) <= _utc(event['timestamp']) < _utc(start) + timedelta(seconds=seconds))
             # Sequential: ML runs only after a valid rule clear; a rule hit is routed with ML recorded as not_run.
             verified = False  # No producer-provided completeness watermark exists for this source.
             # #258: an owner-rule SemIf suspicion routes straight to the 2nd stage (independent of the rule branch).
@@ -610,10 +631,14 @@ def evaluate_import(conn, batch_id: str, batch: dict, username: str, default_rul
             semif_owner_hit = (selector == 'semif' and isinstance(semif_detail, dict)
                                and semif_detail.get('owner_rule_triggered') is True)
             payload['ml_mode'] = ml_mode
+            screen = window_screen(full, start, seconds)
+            if screen is not None:
+                payload['screen'] = screen
             payload['ml_result'], payload['routing'] = route_window(
                 rule_result, batch.get('ml_requests'), scoped, api_id=api_id, actor=actor, start=start,
                 seconds=seconds, conn=conn, environment=batch['environment'], source_name=batch['source_name'],
-                window_verified=verified, window=observed, ml_mode=ml_mode, semif_owner_hit=semif_owner_hit)
+                window_verified=verified, window=observed, ml_mode=ml_mode, semif_owner_hit=semif_owner_hit,
+                screen=screen)
             payload['rule_result'] = rule_result
             payload['window_verified'] = verified
             payload['window_complete'] = window_complete
@@ -623,7 +648,14 @@ def evaluate_import(conn, batch_id: str, batch: dict, username: str, default_rul
                        and _utc(start) <= _utc(event['timestamp']) < _utc(start) + timedelta(seconds=seconds)]
             if anchors:
                 preferred = [event for event in anchors if event.get('owner_is_other') == 1]
-                payload['anchor_request_id'] = max(preferred or anchors, key=lambda event: event['timestamp'])['request_id']
+                # #312: next, a request Jev kept (passed the prefilter, answer not normal), not a dropped neighbour.
+                screened = [event for event in anchors if event.get('prefilter', 'pass') == 'pass'
+                            and event.get('jev') not in (None, 'normal')]
+                anchor = max(preferred or screened or anchors, key=lambda event: event['timestamp'])
+                payload['anchor_request_id'] = anchor['request_id']
+                if screen is not None and anchor.get('jev') in JEV_CHOICES:
+                    payload['screen'] = {**screen, 'anchor_jev': {
+                        'choice': anchor['jev'], 'probabilities': anchor.get('jev_p'), 'rule': anchor.get('jev_rule')}}
             with conn.transaction():
                 created = conn.execute("INSERT INTO ops_records(id,kind,username,payload) VALUES (%s,'analysis',%s,%s) "
                                        "ON CONFLICT (id) DO UPDATE SET payload = "

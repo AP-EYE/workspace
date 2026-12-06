@@ -689,8 +689,6 @@ body:not(.login-body) > .test-environment { margin-left: 216px; }
 }
 .home-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 @media (max-width: 900px) { .home-grid { grid-template-columns: 1fr; } }
-.hello-title { margin: 0; font-size: 1.75rem; font-weight: 650; letter-spacing: -0.02em; }
-.hello-sub { margin: 4px 0 0; color: var(--sub); font-size: 15px; }
 .card-detail { font-size: 13px; padding: 3px 10px; border-radius: 999px; background: var(--bg); color: var(--sub); }
 .card-detail:hover { text-decoration: none; color: var(--accent); }
 .info { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--bg); color: var(--sub); font-size: 12px; cursor: help; }
@@ -709,7 +707,8 @@ body:not(.login-body) > .test-environment { margin-left: 216px; }
 .flow strong { text-align: right; color: var(--text); font-size: 1rem; font-variant-numeric: tabular-nums; }
 .flow-track { height: 8px; border-radius: 4px; background: var(--bg); overflow: hidden; }
 .flow-track span { display: block; height: 100%; border-radius: 4px; background: var(--accent); }
-.flow li:last-child .flow-track span { background: var(--red); }
+.flow li[data-status="bola"] .flow-track span { background: var(--red); }
+.flow li[data-status="normal"] .flow-track span { background: var(--teal); }
 .page-status { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-weight: 600; }
 .hint-inline { color: var(--sub); font-weight: 400; font-size: 14px; }
 .ml-notice { padding: 0; border: 0; background: none; margin: 0 0 12px; }
@@ -965,3 +964,87 @@ button.inventory-endpoint:hover code { color: var(--accent); text-decoration: un
 .chart-legend .legend-http-other::before { background: var(--chart-http-other); }
 .chart-legend .legend-http-client::before { background: var(--chart-http-client); }
 .chart-legend .legend-http-server::before { background: var(--chart-http-server); }
+
+/* 공격 지도. Astryx data 토큰: 요청량은 blue 순차 ramp(1 밝음 -> 4 진함), 상태는 red-4 / orange-4 범주색,
+   바탕과 국경은 gray ramp. 지표는 세로 구분선 한 줄, 출발 국가는 구분선 있는 목록 */
+.attack-map-wrap {
+  --color-data-blue-1: #DBECFF; --color-data-blue-2: #78BEFF; --color-data-blue-3: #2694FE; --color-data-blue-4: #004CBC;
+  --color-data-red-1: #FEE4E6; --color-data-red-4: #D31130; --color-data-orange-1: #FFE6CF; --color-data-orange-4: #D66100;
+  --color-data-gray-1: #F1F4F7; --color-data-gray-2: #CCD3DB; --color-data-gray-3: #AFB9C4; --color-data-gray-4: #5D6C7B;
+  --map-bola: var(--color-data-red-4); --map-suspect: var(--color-data-orange-4); --map-normal: var(--color-data-blue-3);
+  display: grid; gap: var(--space-4);
+}
+/* 지표는 목록 위 2x2 격자(목록과 같은 칸 안) */
+.map-metrics { display: grid; grid-template-columns: 1fr 1fr; border-bottom: 1px solid var(--line); margin-bottom: var(--space-3); }
+.map-metric { display: grid; align-content: start; gap: 2px; min-width: 0; padding: 10px 4px; }
+.map-metric:nth-child(odd) { border-right: 1px solid var(--line); }
+.map-metric:nth-child(even) { padding-left: var(--space-3); }
+.map-metric:nth-child(-n+2) { border-bottom: 1px solid var(--line); }
+.map-metric-label { font-size: var(--text-sm); color: var(--sub); }
+.map-metric-value { font-size: 1.375rem; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--text); }
+.map-metric-value.is-bola { color: var(--map-bola); }
+.map-metric-value.is-suspect { color: var(--map-suspect); }
+.map-metric-note { font-size: .75rem; color: var(--faint); }
+.map-layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: var(--space-4); align-items: stretch; }
+/* 목록은 지도 높이 안에서 스크롤한다(행 높이는 지도가 정한다) */
+.map-rail { contain: size; overflow-y: auto; display: flex; flex-direction: column; min-width: 0; }
+@media (max-width: 1100px) { .map-layout { grid-template-columns: 1fr; } .map-rail { contain: none; overflow: visible; } }
+.map-stage { position: relative; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--color-data-gray-1); }
+.attack-map { width: 100%; height: auto; display: block; cursor: grab; touch-action: none; user-select: none; }
+.attack-map:active { cursor: grabbing; }
+.map-land, .map-flow, .map-comet, .map-server, .map-origin, .map-pulse { vector-effect: non-scaling-stroke; }
+.map-ocean { fill: #FFFFFF; stroke: var(--color-data-gray-2); stroke-width: .8; vector-effect: non-scaling-stroke; }
+.map-graticule { fill: none; stroke: #E4E9EF; stroke-width: .5; vector-effect: non-scaling-stroke; }
+.map-land { fill: #E4E9EF; stroke: #FFFFFF; stroke-width: .6; transition: fill .2s; }
+.map-land-normal, .map-land-suspect, .map-land-bola { fill: color-mix(in srgb, var(--color-data-blue-4) calc(var(--level, .4) * 100%), var(--color-data-blue-1)); }
+.map-land-server { stroke: var(--color-data-gray-4); stroke-width: 1; }
+.map-land:hover, .map-land.is-focus { filter: brightness(.92); }
+.map-flow { fill: none; stroke-linecap: round; opacity: .35; }
+.map-flow-normal { stroke: var(--map-normal); } .map-flow-suspect { stroke: var(--map-suspect); opacity: .5; } .map-flow-bola { stroke: var(--map-bola); opacity: .6; }
+.map-comet { fill: none; stroke-linecap: round; stroke-dasharray: 6 94; animation: map-comet 3s linear infinite; }
+.map-comet-normal { stroke: var(--map-normal); } .map-comet-suspect { stroke: var(--map-suspect); animation-duration: 2.4s; } .map-comet-bola { stroke: var(--map-bola); animation-duration: 1.8s; }
+@keyframes map-comet { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
+.has-focus .map-flow-group:not(.is-focus) { opacity: .2; }
+.map-flow-group.is-focus .map-flow { opacity: .9; }
+.map-origin { stroke: none; }
+.map-origin-normal { fill: var(--map-normal); } .map-origin-suspect { fill: var(--map-suspect); } .map-origin-bola { fill: var(--map-bola); }
+.map-server { fill: var(--bar); stroke: #FFFFFF; stroke-width: 2; }
+.map-key-server::before { background: var(--bar); box-shadow: 0 0 0 2px var(--card), 0 0 0 3px var(--bar); }
+.map-pulse { fill: none; stroke: var(--bar); stroke-width: 1.2; transform-box: fill-box; transform-origin: center; animation: map-pulse 2.6s ease-out infinite; }
+.map-pulse-late { animation-delay: 1.3s; }
+.map-pulse-bola { stroke: var(--map-bola); animation-duration: 1.8s; }
+@keyframes map-pulse { from { transform: scale(1); opacity: .7; } to { transform: scale(3); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .map-comet, .map-pulse { animation: none; } .map-comet { display: none; } .map-pulse { opacity: 0; } }
+.map-zoom { position: absolute; top: var(--space-2); right: var(--space-2); display: grid; gap: 4px; }
+.map-zoom button { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--text); cursor: pointer; }
+.map-zoom svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.map-zoom button:hover { background: var(--bg); }
+.map-zoom button:focus-visible { outline: var(--focus-ring); }
+.map-tip { position: absolute; z-index: 2; display: grid; gap: 4px; max-width: 260px; padding: var(--space-2) var(--space-3); background: var(--card); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 4px 16px rgb(20 30 50 / 12%); font-size: var(--text-sm); pointer-events: none; }
+.map-tip strong { display: flex; align-items: center; gap: 6px; }
+.map-rail-head { display: flex; align-items: baseline; justify-content: space-between; padding-bottom: var(--space-2); border-bottom: 1px solid var(--line); }
+.map-rail-head h3 { margin: 0; font-size: var(--text-base); font-weight: 600; }
+.map-rank { list-style: none; margin: 0; padding: 0; }
+.map-item { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; align-items: center; gap: var(--space-3); padding: 10px 4px; border-bottom: 1px solid var(--line); }
+.map-item:hover, .map-item.is-focus { background: var(--bg); }
+.map-item .flag { width: 22px; height: auto; border-radius: 2px; box-shadow: 0 0 0 1px var(--line); }
+.map-item-icon { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--bg); color: var(--sub); font-size: .75rem; font-weight: 700; }
+.map-item-text { display: grid; gap: 1px; min-width: 0; }
+.map-item-label { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.map-item-label em { font-style: normal; font-weight: 400; font-size: .75rem; color: var(--faint); margin-left: 4px; }
+.map-item-status { font-size: .8125rem; font-weight: 600; }
+.map-item-status.is-bola { color: var(--map-bola); }
+.map-item-status.is-suspect { color: var(--map-suspect); }
+.map-item-status.is-normal { color: var(--faint); font-weight: 400; }
+.map-item-value { font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+.map-item-empty { padding: var(--space-4) 4px; color: var(--sub); font-size: var(--text-sm); border-bottom: 1px solid var(--line); }
+.map-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); }
+.map-legend { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); font-size: .8125rem; color: var(--sub); }
+.map-key::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
+.map-key-bola::before { background: var(--map-bola); } .map-key-suspect::before { background: var(--map-suspect); } .map-key-normal::before { background: var(--map-normal); }
+.map-scale { display: inline-flex; align-items: center; gap: 6px; }
+.map-scale i { width: 72px; height: 8px; border-radius: 2px; background: linear-gradient(90deg, var(--color-data-blue-1), var(--color-data-blue-4)); }
+.map-status { font-weight: 600; }
+.map-status-bola { color: var(--map-bola); }
+.map-status-suspect { color: #8a4100; }
+.map-status-normal { color: var(--color-data-gray-4); }

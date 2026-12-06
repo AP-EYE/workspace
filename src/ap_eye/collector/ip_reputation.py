@@ -162,11 +162,14 @@ class Reputation:
 
 
 def main():
+    from .geoip import GeoIP
     reputation = Reputation(os.environ.get('AP_EYE_REPUTATION_CACHE', '/data'))
+    geo = GeoIP(os.environ.get('AP_EYE_REPUTATION_CACHE', '/data'))
 
     def update():
         while True:
             reputation.refresh()
+            geo.refresh()
             time.sleep(REFRESH)
 
     threading.Thread(target=update, daemon=True).start()
@@ -185,7 +188,8 @@ def main():
                 size = int(self.headers.get('Content-Length', 0))
                 if self.path != '/lookup' or not 1 <= size <= 64:
                     raise ValueError()
-                result = reputation.lookup(self.rfile.read(size).decode('ascii'))
+                address = self.rfile.read(size).decode('ascii')
+                result = {**reputation.lookup(address), 'geo': geo.lookup(address)}
                 body = json.dumps(result).encode()
             except (ValueError, UnicodeError, OSError):
                 self.send_error(400)

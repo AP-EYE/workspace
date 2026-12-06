@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import os
 import re
 import secrets
@@ -36,9 +37,10 @@ from ap_eye.targets import parse_config
 from ap_eye.query_evidence import QueryKeys
 from . import auth, ml_models
 from ap_eye.model.routing import sequential_first_stage
-from .live_analysis import evaluate_import, resolve_ml_mode, retained_input_start, route_window
+from .live_analysis import evaluate_import, resolve_ml_mode, retained_input_start, route_window, window_screen
 from .traffic_chart import read_local, summarize
 from . import stage2_jobs
+from . import finding_summary
 
 
 def cancelled_result(boundary) -> dict:
@@ -172,6 +174,65 @@ def real_analyses(conn, *, test_source: str | None = None) -> list[dict]:
     return [{**row, 'at': row['at'].astimezone(timezone.utc).isoformat()} for row in rows]
 
 
+def stage2_overview(conn, environment: str, *, flagged_limit: int = 100) -> tuple[dict, list[str]]:
+    """#312: totals over the latest attempt of every analysis' stage-2 job, and the analyses decided BOLA or 보류.
+
+    The dashboard lists only the 50 newest windows; a verdict on an older window must still be counted and listed.
+    """
+    rows = conn.execute(
+        "SELECT DISTINCT ON (payload->>'analysis_id') payload->>'analysis_id' AS id, payload->>'state' AS state, "
+        "payload->'result'->'analysis'->>'decision' AS decision, at FROM ops_records "
+        "WHERE kind='stage2_job' AND payload->>'environment'=%s "
+        "ORDER BY payload->>'analysis_id', (payload->>'attempt')::integer DESC, at DESC", (environment,)).fetchall()
+    totals = {'BOLA': 0, '보류': 0, '정상': 0, 'failed': 0, 'waiting': 0}
+    for row in rows:
+        if row['state'] == 'completed' and row['decision'] in totals:
+            totals[row['decision']] += 1
+        elif row['state'] == 'failed':
+            totals['failed'] += 1
+        elif row['state'] in ('pending', 'running'):
+            totals['waiting'] += 1
+    flagged = sorted((row for row in rows if row['state'] == 'completed' and row['decision'] in ('BOLA', '보류')),
+                     key=lambda row: (row['decision'] != 'BOLA', -row['at'].timestamp()))
+    return totals, [row['id'] for row in flagged[:flagged_limit]]
+
+
+def analyses_by_id(conn, ids: list[str], *, test_source: str | None = None) -> list[dict]:
+    rows = conn.execute("SELECT a.id, a.username, a.payload, a.at FROM ops_records a JOIN ops_records t ON t.id=a.payload->>'batch_id' AND t.kind='traffic' WHERE a.kind='analysis' AND a.id = ANY(%s) AND "
+                        + traffic_scope(test_source, 't.') + " AND length(trim(t.payload->>'source_name')) > 0 ORDER BY a.at DESC, a.id DESC", (ids,))
+    return [{**row, 'at': row['at'].astimezone(timezone.utc).isoformat()} for row in rows]
+
+
+def geo_flows(conn, analyses: list[dict], scans=()) -> dict:
+    """Source country -> this server, per recent analysis window. A country line is BOLA when the 2nd stage said so."""
+    from ap_eye.collector.geoip import PROVIDER
+    jobs = {row['id']: stage2_jobs.current(conn, row['id'], row['payload']) for row in analyses}
+    selected, _, _ = finding_summary.select_traffic(analyses, jobs)
+    totals = finding_summary.summarize(analyses, jobs, scans)
+    flows, unknown = {}, 0
+    for row, job in selected:
+        payload = row['payload']
+        geo = payload.get('geo') or {}
+        unknown += geo.get('unknown', 0) if type(geo.get('unknown')) is int else 0
+        countries = geo.get('countries') if isinstance(geo.get('countries'), dict) else {}
+        if not countries:
+            continue
+        decision = finding_summary.decision(job)
+        suspect = (payload.get('result') or {}).get('alert') is True
+        for country, count in countries.items():
+            flow = flows.setdefault(country, {'country': country, 'requests': 0, 'windows': 0, 'suspect': 0,
+                                              'bola': 0, 'apis': set()})
+            flow['requests'] += count
+            flow['windows'] += 1
+            flow['suspect'] += suspect
+            flow['bola'] += decision == 'BOLA'
+            flow['apis'].add(payload.get('api_id'))
+    rows = sorted(({**flow, 'apis': sorted(a for a in flow['apis'] if a)} for flow in flows.values()),
+                  key=lambda flow: (-flow['bola'], -flow['suspect'], -flow['requests']))
+    return {'provider': PROVIDER, 'credit': 'IP Geolocation by DB-IP (CC BY 4.0)', 'windows': len(selected),
+            'unknown_requests': unknown, 'flows': rows, 'findings': totals}
+
+
 def explanations(conn, analyses: list[dict]) -> dict:
     """LLM explanations saved for the listed analyses, keyed by analysis ID (#99)."""
     rows = conn.execute("SELECT payload, at FROM ops_records WHERE kind='explanation' AND id = ANY(%s)",
@@ -229,12 +290,53 @@ def ownership_config():
 
 
 IDENTITY_LIMIT = 1000  # requester -> user links kept between auto-ingest reads (pseudonyms only)
+
+
+def screening_config() -> dict | None:
+    """#312: AP_EYE_PREFILTER (reviewed path lists) and AP_EYE_JEV_POLICY + TYPESAFE_API_KEY. None when neither is set.
+
+    The returned dict also carries the per-source memory (``users``, ``history``) that callers copy per read.
+    """
+    from ap_eye.screening.jev import Projection, load_jev_from_env
+    from ap_eye.screening.prefilter import load_prefilter_from_env
+    prefilter, jev = load_prefilter_from_env(), load_jev_from_env()
+    if prefilter is None and jev is None:
+        return None
+    return {"prefilter": prefilter, "jev": jev, "projection": Projection(), "users": {}, "history": {}}
+
+
+def screen_event(row: dict, event: dict, screening: dict) -> None:
+    """Set ``prefilter`` / ``jev`` on one stored row from its raw event (original path). Never raises for Jev."""
+    from ap_eye.screening.jev import HISTORY, NO_POLICY, build_payload
+    reason = screening["prefilter"].drop_reason(event) if screening["prefilter"] is not None else None
+    row["prefilter"] = reason or "pass"
+    history = screening["history"].setdefault(row["actor"], [])
+    if reason is None and screening["jev"] is not None:
+        if event["method"] != "GET":
+            row["jev"] = "not_run"  # read BOLA scope; kept for stage 2 like any non-normal answer
+        else:
+            policy, client = screening["jev"]
+            rule = policy.policy_for(event["path"])
+            if rule != NO_POLICY:
+                row["jev_rule"] = rule["rule"]  # reviewed policy text (operator config), cited in stage 2
+            try:
+                payload = build_payload(event, history, rule,
+                                        screening["users"].get(row["actor"]), screening["projection"],
+                                        "up to three past requests of this requester; no future events")
+                answer = client.screen(payload)
+                row["jev"] = answer["choice"]
+                row["jev_p"] = {key: round(float(value), 3) for key, value in answer["probabilities"].items()}
+            except Exception as error:  # network, budget, contract: keep the request for stage 2, never clear it
+                logging.getLogger(__name__).warning("Jev screening failed: %s", type(error).__name__)
+                row["jev"] = "error"
+    history[:] = [*history, event][-HISTORY:]
+    screening["history"][row["actor"]] = screening["history"].pop(row["actor"])  # most recent requester last
 SEQUENCE_LIMIT = 5000  # raw object numbers kept in memory for the sequential flag (#234), never stored
 
 
 def normalize_events(conn, events: list[dict], *, ownership=None, identity: dict | None = None,
                      rule_paths: list[str] | None = None, sequence: list | None = None,
-                     projected: list | None = None) -> tuple[list[dict], int]:
+                     projected: list | None = None, screening: dict | None = None) -> tuple[list[dict], int]:
     """Discard headers/bodies/query; ambiguous or absent object IDs remain null.
 
     Routes listed in analyzers/path_query_routes.json (none by default) get a derived `path_query_conflict`
@@ -263,20 +365,30 @@ def normalize_events(conn, events: list[dict], *, ownership=None, identity: dict
     ``owner_is_other``, same ``identity``/``sequence`` state) is appended to it as one safe projection per
     identified-actor request. There is no second, independent computation: rule events and ML projections cannot
     disagree about ownership or enumeration order.
+
+    Request screening (#312): with ``screening`` (see ``screening_config``), each event gets ``prefilter``
+    ("pass" or the drop reason) and each passing request also ``jev`` (normal/suspect/insufficient, or "error" when
+    the hosted call failed). Without a prefilter, a non-GET request gets ``jev`` "not_run" (kept for stage 2).
+    Jev reads the body here, before it is discarded, with up to three earlier requests of the same requester (``screening["history"]``) and the requester's raw user ID
+    (``screening["users"]``). Both live only in the caller's memory and are never stored.
     """
     templates = spec_templates([row for row in list_apis(conn) if "openapi" in row["sources"]])
     routes = load_path_query_routes()
     if ownership is not None:
-        from ap_eye.screening.ownership import login_identity, response_owners
+        from ap_eye.screening.ownership import login_identity, response_owners, self_identity
         identity = {} if identity is None else identity
     safe, sources, anonymous = [], [], 0
     for index, event in enumerate(events):
         if ownership is not None:
             route = rule_paths[index] if rule_paths is not None else event["path"]
-            login = login_identity(event, ownership.login_rule(event["method"], route))
+            login = (login_identity(event, ownership.login_rule(event["method"], route))
+                     or self_identity(event, ownership.self_rule(event["method"], route)))
             if login is not None:
                 identity.pop(fingerprint(login[0]), None)  # newest login last, so trimming keeps it
                 identity[fingerprint(login[0])] = fingerprint(login[1])
+                if screening is not None:
+                    screening["users"].pop(fingerprint(login[0]), None)
+                    screening["users"][fingerprint(login[0])] = login[1]  # raw, memory only, for Jev
         if not event["actor"]:
             anonymous += 1
             continue
@@ -290,6 +402,7 @@ def normalize_events(conn, events: list[dict], *, ownership=None, identity: dict
                "ip": fingerprint(event["client_ip"]) if event.get("client_ip") else "",
                "ip_kind": event.get("client_ip_kind") or "unknown",
                "ip_reputation": event.get("ip_reputation", {}),
+               "geo": event.get("geo", {}),
                "ua": fingerprint(event["user_agent"]) if event.get("user_agent") else "",
                "ua_kind": event.get("user_agent_kind") or "unknown"}
         # Only gateway-generated opaque IDs are persisted for the ES session handoff.
@@ -305,11 +418,18 @@ def normalize_events(conn, events: list[dict], *, ownership=None, identity: dict
             own = identity.get(actor)
             row["owner_is_other"] = (int(any(owner != own for owner in row["owners"]))
                                      if row["owners"] and own is not None else -1)
+        if screening is not None:
+            screen_event(row, {**event, "path": rule_paths[index] if rule_paths is not None else event["path"]},
+                         screening)
         safe.append(row)
         sources.append(event)
     if ownership is not None:
         for stale in list(identity)[:-IDENTITY_LIMIT]:
             del identity[stale]
+    if screening is not None:
+        for name in ("users", "history"):
+            for stale in list(screening[name])[:-IDENTITY_LIMIT]:
+                del screening[name][stale]
     from ap_eye.screening.features import NUMERIC_ID, WARMUP_SECONDS, sequential_flags, stamp
     earlier = [dict(item) for item in (sequence or [])]  # copies: their flags were set in an earlier read
     sequential_flags(earlier + safe, [item["record_id"] for item in earlier] + [row["record_id"] for row in safe])
@@ -448,6 +568,18 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
         except (ValueError, OSError):
             raise HTTPException(409, '로그가 바뀌었거나 완전한 줄에서 끝나지 않습니다. 확인 후 다시 시도하세요') from None
 
+    def dashboard_analyses(conn):
+        """Newest windows plus every window stage 2 decided BOLA or 보류 (#312), so home and map count the same set."""
+        analyses = real_analyses(conn, test_source=test_source)
+        stage2_totals, flagged = stage2_overview(conn, context['environment'])
+        listed = {row['id'] for row in analyses}
+        analyses += analyses_by_id(conn, [key for key in flagged if key not in listed], test_source=test_source)
+        return analyses, stage2_totals
+
+    @app.get('/api/traffic/geo')
+    def traffic_geo(_user=Depends(require('viewer')), conn=Depends(db)):
+        return geo_flows(conn, dashboard_analyses(conn)[0], records(conn, 'scan'))
+
     @app.get('/api/traffic/chart')
     def traffic_chart(minutes: int = 60, source: str = 'auto', _user=Depends(require('viewer')), conn=Depends(db)):
         if minutes not in {0, 60, 360, 1440} or source not in {'auto', 'local', 'imported'}:
@@ -491,7 +623,7 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
         except (ValueError, TypeError, KeyError, OverflowError, RecursionError):
             # A legacy saved config (e.g. old baseline/limit keys) must not crash the dashboard.
             active_config, active_revision = load_rules(), None
-        analyses = real_analyses(conn, test_source=test_source)
+        analyses, stage2_totals = dashboard_analyses(conn)
         ingest = read_ingest_status(conn, batch['id'] if batch else None)
         traffic = ({**batch, "payload": {k: v for k, v in batch["payload"].items()
                                        if k not in {"events", "chart_events"}}, "stale": stale,
@@ -500,6 +632,8 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
             # Preserve the historical DB row, but do not present its previous
             # generation's alert count as the current collector snapshot.
             traffic['payload']['security'] = None
+        jobs = {row['id']: stage2_jobs.current(conn, row['id'], row['payload']) for row in analyses}
+        scans = records(conn, 'scan')
         return {"environment": context['environment'], "source_name": test_source,
                 "ingest": ingest,
                 "local_gateway_available": gateway_path is not None and gateway_path.is_file(),
@@ -508,8 +642,10 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
                 "rules_revision": active_revision,
                 "rule_history": rule_history,
                 "analyses": analyses, "explanations": explanations(conn, analyses),
-                "stage2": {row['id']: stage2_jobs.current(conn, row['id'], row['payload']) for row in analyses},
-                "scans": records(conn, "scan"),
+                "stage2": jobs,
+                "stage2_totals": stage2_totals,
+                "scans": scans,
+                "findings": finding_summary.summarize(analyses, jobs, scans),
                 "analyzers": [{"name": "baseline-rules", "status": "available", "meaning": "정규화 이벤트 규칙 분석"},
                               {"name": "조직 ML 분석기", "status": "unavailable", "meaning": "연결된 실제 분석기 없음"}]}
 
@@ -623,15 +759,19 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
         # Same sequential policy as a live import: request selection and ML run only after a valid rule clear.
         # Replay has no completeness watermark; keep that metadata false without changing the clear route.
         ml_mode = resolve_ml_mode()
+        screen = window_screen([event for event in batch["payload"]["events"]
+                                if event["api_id"] == body.api_id and event["actor"] == body.actor],
+                               body.observed_start, config["window_seconds"])
         ml_result, routing = route_window(
             result, batch["payload"].get("ml_requests"), batch["payload"]["events"], api_id=body.api_id,
             actor=body.actor, start=body.observed_start, seconds=config["window_seconds"], conn=conn,
             environment=batch["payload"].get("environment", "observed"),
-            source_name=batch["payload"].get("source_name"), window_verified=False, window=observed, ml_mode=ml_mode)
+            source_name=batch["payload"].get("source_name"), window_verified=False, window=observed, ml_mode=ml_mode,
+            screen=screen)
         with conn.transaction():
             key = save(conn, "analysis", user, {"origin": "manual_replay", "result": result,
                                                 "rule_result": result, "ml_result": ml_result, "ml_mode": ml_mode, "window_verified": False,
-                                                "routing": routing,
+                                                "routing": routing, **({"screen": screen} if screen else {}),
                                                 "batch_id": batch["id"], "state": "open",
                                                 "input_digest": input_digest,
                                                 "rule_info": rule_info(config),

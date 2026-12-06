@@ -29,17 +29,18 @@ async function renderHome(user) {
   const alerts = automatic.filter((row) => row.payload.result?.alert === true).length;
   const findings = operations.scans.flatMap((row) => row.payload.result?.findings || []);
   const count = (label) => findings.filter((row) => row.verdict === label).length;
+  const unified = operations.findings || {total_bola: 0, items: []};
+  const bolaHref = unified.items?.[0]?.href || '/traffic';
   const lastSeen = kst(operations.input.traffic?.payload.last_seen);
-  const ingest = operations.ingest?.state === 'running' ? '자동 수집 중' : operations.ingest?.state === 'waiting' ? '요청 대기 중' : '자동 수집 꺼짐';
+  const verdicts = operations.stage2_totals || {};
   const todos = [
-    count('BOLA') && ['/scan', 'BOLA 의심', count('BOLA'), '건', 'red'],
+    unified.total_bola && [bolaHref, `BOLA 판정 확인${unified.evaluation_bola ? ` (평가 ${unified.evaluation_bola}건 포함)` : ''}`, unified.total_bola, '건', 'red'],
     alerts && ['/traffic', '이상 징후 확인', alerts, '건', 'amber'],
     !lastSeen && ['/inventory#inputs', '트래픽 로그 연결', '', '', 'amber'],
     summary.traffic_only && ['/inventory', '명세에 없는 API 검토', summary.traffic_only, '개', 'blue'],
+    verdicts['보류'] && ['/traffic', '2차 판정 보류', verdicts['보류'], '건', 'gray'],
     count('보류') && ['/scan', '보류된 검사 결과', count('보류'), '건', 'gray'],
   ].filter(Boolean);
-  const headline = todos.length ? `확인할 일 ${todos.length}가지가 있습니다` : '지금 확인할 일이 없습니다';
-  const sub = `${ingest} · 마지막 관측 `;
   const queue = todos.length
     ? `<ol class="queue">${todos.map(([href, text, n, unit, tone]) => `<li><a href="${safe(href)}"><span class="dot dot-${tone}"></span><span class="queue-text">${safe(text)}</span><strong>${safe(n)}${safe(unit)}</strong><span class="arrow" aria-hidden="true">›</span></a></li>`).join('')}</ol>`
     : '<div class="empty"><strong>모두 처리됨</strong></div>';
@@ -47,17 +48,21 @@ async function renderHome(user) {
     ['/inventory', 'API', summary.apis],
     ['/traffic', '자동 평가', automatic.length],
     ['/traffic', '이상 징후', alerts],
-    ['/traffic', '2차 분석', Object.keys(operations.stage2 || {}).length],
+    ['/traffic', '2차 분석', operations.stage2_totals
+      ? verdicts.BOLA + verdicts['보류'] + verdicts['정상'] + verdicts.failed + verdicts.waiting
+      : Object.keys(operations.stage2 || {}).length],
     ['/scan', '능동 검사', operations.scans.length],
-    ['/scan', 'BOLA 의심', count('BOLA')],
+    [bolaHref, 'BOLA 판정', unified.total_bola, 'bola'],
+    ['/traffic', '정상 판정', unified.total_normal || 0, 'normal'],
   ];
   const top = Math.max(...stages.map((row) => row[2]), 1);
-  const flow = `<ol class="flow">${stages.map(([href, label, n]) => `<li><a href="${safe(href)}"><span>${safe(label)}</span><span class="flow-track"><span style="width:${n ? Math.max(n / top * 100, 2) : 0}%"></span></span><strong>${safe(n)}</strong></a></li>`).join('')}</ol>`;
+  const flow = `<ol class="flow">${stages.map(([href, label, n, status = 'neutral']) => `<li data-status="${safe(status)}"><a href="${safe(href)}"><span>${safe(label)}</span><span class="flow-track"><span style="width:${n ? Math.max(n / top * 100, 2) : 0}%"></span></span><strong>${safe(n)}</strong></a></li>`).join('')}</ol>`;
   const audit = user.role === 'admin' ? card('최근 감사 이력', auditTable((await api('/api/audit')).slice(0, 5)), { period: '전체 보기', href: '/audit', wide: true }) : '';
-  $('#page').innerHTML = `<div class="hello"><p class="hello-title">${safe(headline)}</p><p class="hello-sub">${safe(sub)}<span id="traffic-last-seen">${safe(lastSeen ? lastSeen.slice(5, 16) : '없음')}</span></p></div>
-    <div class="grid home-grid">${card('할 일', queue)}${card('탐지 흐름', flow, { info: '수집한 API에서 BOLA 의심까지 단계별 개수입니다. 이상 징후는 BOLA 확정 판정이 아니며, 능동 검사는 자동 실행되지 않습니다.' })}
+  $('#page').innerHTML = `<div class="grid home-grid">${card('국가별 접속 현황', attackMapPanel(), { wide: true, info: MAP_CREDIT })}
+    ${card('할 일', queue)}${card('탐지 흐름', flow, { info: '현재 탐지와 과거 평가 이력을 합친 판정입니다. 같은 요청의 재분석은 최신 유효 판정 한 건으로 셉니다. 정상에는 실제 접근 차단도 포함되며 이상 징후는 최종 BOLA 판정이 아닙니다.' })}
     ${card('요청 추이', trafficChartPanel(), { wide: true, info: '최근 최대 5000줄·2MB 로그. 빈 구간은 관측 자료 없음이며 0건이 아닙니다. 15초마다 다시 읽고, 분석·검사는 실행하지 않습니다.' })}${audit}</div>`;
   bindTrafficChart();
+  bindAttackMap().catch(() => { $('#attack-map').innerHTML = '<p class="empty">지도를 불러오지 못했습니다</p>'; });
 }
 
 const resultLabel = { ok: '성공', completed: '완료', pending: '대기 중', running: '진행 중', failed: '실패', denied: '거부', locked: '잠김', skipped: '생략' };
