@@ -1,0 +1,21 @@
+{
+  "owners": {
+    "GET /api/getNote": {"query": "username", "owner_only": true},
+    "GET /api/getSolves": {"owner": "/username", "owner_only": true},
+    "GET /api/user/{username}": {"owner": "/user/username"},
+    "GET /api/users/{id}": {"owner": "/user/id", "owner_only": true},
+    "GET /api/orders/{id}": {"owner": "/order/user_id", "owner_only": true},
+    "GET /api/v1/payments/{id}": {"owner": "/payment/merchant_id", "owner_only": true},
+    "GET /api/v1/payments/merchant_id/{id}": {"owner": "/merchant_id", "owner_only": true},
+    "GET /identity/api/v2/vehicle/{id}/location": {"owner": "/email", "owner_only": true}
+  },
+  "logins": {
+    "POST /api/auth/login": {"token": "/token", "user": "/user/id"},
+    "POST /api/v1/merchants/login": {"token": "/token", "user": "/merchant/id"}
+  },
+  "selves": {
+    "GET /api/profile": {"user": "/user/username"},
+    "GET /identity/api/v2/user/dashboard": {"user": "/email"},
+    "GET /api/v1/merchants/me": {"user": "/merchant/id"}
+  }
+}

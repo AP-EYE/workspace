@@ -709,7 +709,8 @@ class AutomaticIngestTests(unittest.TestCase):
                 self.assertEqual(snapshot['events_retained'], 2)
                 self.assertEqual(len(snapshot['chart_events']), 2)
                 self.assertIsNotNone(snapshot['min_valid_start'])
-                self.assertEqual(conn.execute("SELECT count(*) AS n FROM ops_records WHERE kind='analysis'").fetchone()['n'], 1)
+                # #312: both retained windows are evaluated, not only the newest; the dropped one is not.
+                self.assertEqual(conn.execute("SELECT count(*) AS n FROM ops_records WHERE kind='analysis'").fetchone()['n'], 2)
 
     def test_real_read_bound_handles_more_than_five_thousand_short_requests(self):
         from ap_eye.ops.auto_ingest import ingest_once, MAX_READ, MAX_EVENTS

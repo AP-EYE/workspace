@@ -829,15 +829,14 @@ button.inventory-endpoint:hover code { color: var(--accent); text-decoration: un
 .iv-request-list { list-style: none; padding: 0; overflow: auto; scrollbar-gutter: auto; overscroll-behavior: contain; border-end-start-radius: inherit; border-end-end-radius: inherit; }
 #analysis-results.iv-request-list { background: var(--card); padding: 0; border: 0; border-radius: 0; }
 .iv-request-list > li + li { border-block-start: 1px solid var(--line); }
-.iv-request { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: var(--space-2); min-block-size: 5rem; inline-size: 100%; padding: var(--space-4); text-align: start; background: var(--iv-surface); color: var(--text); border: 0; border-inline-start: 3px solid transparent; border-radius: 0; }
+.iv-request { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: var(--space-2); inline-size: 100%; padding: var(--space-4); text-align: start; background: var(--iv-surface); color: var(--text); border: 0; border-inline-start: 3px solid transparent; border-radius: 0; }
 .iv-request:hover:not(.is-selected) { background: var(--iv-subtle); }
 .iv-request.is-selected { background: var(--iv-selected); border-inline-start-color: var(--accent); }
 .iv-request-time { display: flex; flex-wrap: wrap; gap: var(--space-2); grid-column: 1; grid-row: 2; font-size: var(--iv-text-meta); color: var(--faint); font-variant-numeric: tabular-nums; }
 .iv-case { color: var(--sub); }
 .iv-request-endpoint { grid-column: 1; grid-row: 1; font-size: var(--iv-text-path); font-weight: 500; overflow-wrap: anywhere; line-height: 1.5; }
 .iv-request-states { display: contents; }
-.iv-request-states > span:first-child { grid-column: 2; grid-row: 2; align-self: center; color: var(--faint); font-size: var(--iv-text-meta); }
-.iv-request-states .iv-badge { grid-column: 2; grid-row: 1; align-self: start; }
+.iv-request-states .iv-badge { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
 .iv-badge { display: inline-flex; align-items: center; gap: .375rem; flex: 0 0 auto; font-size: var(--iv-text-body); line-height: 1.5; padding: .25rem .5rem; border-radius: .375rem; background: var(--bg); color: var(--sub); font-weight: 500; white-space: nowrap; }
 .iv-badge > span { inline-size: .375rem; block-size: .375rem; border-radius: 50%; background: currentColor; }
 .iv-badge.iv-good { background: var(--iv-good-bg); color: var(--teal); }

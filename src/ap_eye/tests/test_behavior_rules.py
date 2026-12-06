@@ -254,8 +254,9 @@ class ReplayTests(unittest.TestCase):
         conn = Connection()
         from unittest.mock import patch
         with patch('ap_eye.ops.live_analysis.enqueue') as scheduled:
-            self.assertEqual(evaluate_import(conn, 'batch', batch, 'tester', config, None), 1)
-            self.assertEqual(scheduled.call_count, 1)
+            # #312: the prior event's own window is evaluated too; the current window is still the last row.
+            self.assertEqual(evaluate_import(conn, 'batch', batch, 'tester', config, None), 2)
+            self.assertEqual(scheduled.call_count, 2)
         first = conn.rows[-1]
         self.assertEqual((first['result']['status'], first['result']['alert']), ('ok', True))
         self.assertEqual(first['result']['signals']['prior']['observed']['fixed_status_404_count'], 1)

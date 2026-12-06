@@ -316,11 +316,11 @@ _SQL_LEGACY_DECISION_SUMMARY = (
 )
 
 
-def _pending_incomplete_starts(conn, *, environment: str, source_id: str, api_id: str, actor: str,
-                               seconds: int, candidate_starts: list[str]) -> list[str]:
-    """Previously saved in-progress windows for this scope that have now closed and remain reconstructable."""
+def _saved_complete_starts(conn, *, environment: str, source_id: str, api_id: str, actor: str,
+                           seconds: int, candidate_starts: list[str]) -> set[str]:
+    """Windows of this scope already saved as complete; they are not evaluated again."""
     if not candidate_starts or not hasattr(conn, 'cursor'):
-        return []
+        return set()
     candidates = set(candidate_starts)
     rows = conn.execute(
         "SELECT payload->>'start' AS start FROM ops_records "
@@ -330,11 +330,11 @@ def _pending_incomplete_starts(conn, *, environment: str, source_id: str, api_id
         "AND payload->>'api_id' = %s "
         "AND payload->>'actor' = %s "
         "AND (payload->>'duration_seconds')::integer = %s "
-        "AND (payload->>'window_complete')::boolean IS FALSE",
+        "AND (payload->>'window_complete')::boolean IS TRUE",
         (environment, source_id, api_id, actor, seconds),
     ).fetchall()
     found = {(row['start'] if isinstance(row, dict) else row[0]) for row in rows}
-    return [start for start in candidate_starts if start in found and start in candidates]
+    return found & candidates
 
 
 def _named_model(conn, environment: str, source_name: str | None) -> dict | None:
@@ -532,7 +532,7 @@ def retained_input_start(first_time: str, events: list[dict], previous: dict | N
 def evaluate_import(conn, batch_id: str, batch: dict, username: str, default_rules: dict,
                     rules_revision: str | None,
                     *, origin: str = 'import_window') -> int:
-    """Evaluate the newest eligible window immediately and finalize any previously saved open windows."""
+    """Evaluate the newest eligible window immediately and every completed window not yet saved as complete."""
     events = batch['events']
     rules = validate_rules(default_rules)
     seconds = rules['window_seconds']
@@ -558,14 +558,15 @@ def evaluate_import(conn, batch_id: str, batch: dict, username: str, default_rul
         completed = [start for start in eligible if _utc(start) + timedelta(seconds=seconds) <= now]
         # Always evaluate the newest eligible window (in-progress or completed) so live traffic shows up immediately.
         selected = eligible[-1:]
-        # Previously saved in-progress windows that have now closed (and remain in retained input) are finalized
-        # separately so continuous traffic never starves their completion or stage-2 enqueue.
+        # #312: every completed window not yet saved as complete is evaluated too: saved in-progress windows that
+        # have now closed, and windows a bulk read (backfill, replay) never saw before. Evaluating only the newest
+        # one dropped the older windows of a bulk read, including an owner mismatch in the replay.
         prior_completed = [start for start in completed if start not in selected]
-        to_close = _pending_incomplete_starts(
+        done = _saved_complete_starts(
             conn, environment=batch['environment'], source_id=batch['source_id'],
             api_id=api_id, actor=actor, seconds=seconds, candidate_starts=prior_completed,
         )
-        targets = [*to_close, *selected]
+        targets = [*(start for start in prior_completed if start not in done), *selected]
 
         def _count(starts_):
             return sum(1 for event in scoped if _stamp(datetime.fromtimestamp(
