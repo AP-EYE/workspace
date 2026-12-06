@@ -38,7 +38,7 @@ Jev만 쓰면 624건, 규칙만 쓰면 109건이다. 규칙 뒤에 Jev를 붙여
 
 ## 규칙 통과 109건에 정책·요청자 신원을 넣어 Jev 재실행 (2026-12-04)
 
-기존 실행과 같은 모델(jev-1.14.0)·가명화·직전 3건 문맥·선택지 기준을 썼다. 바꾼 것은 `state.policy`(엔드포인트 접근 규칙과 소유자 위치), `state.ownership`(같은 실행 자기 조회로 확인한 요청자 가명 ID), 지시문의 "정책 미제공" 문장뿐이다. 109건 호출, 입력 257,518토큰, 예상 $0.0108. 코드: [jev_policy_run.py](jev_policy_run.py), 결과: [jev-policy/results.jsonl](jev-policy/results.jsonl).
+기존 실행과 같은 모델(jev-1.14.0)·가명화·직전 3건 문맥·선택지 기준을 썼다. 바꾼 것은 `state.policy`(엔드포인트 접근 규칙과 소유자 위치), `state.ownership`(같은 실행 자기 조회로 확인한 요청자 가명 ID), 지시문의 "정책 미제공" 문장뿐이다. 같은 가명화를 써서 경로 변수 값이 그대로 나간 문제도 같다. 109건 중 22건(`/api/user/{username}`)의 사용자명이 가명 없이 전송됐다([2026-12-04-jev-artex README](../2026-12-04-jev-artex/README.md) 방법 2 참고). 109건 호출, 입력 257,518토큰, 예상 $0.0108. 코드: [jev_policy_run.py](jev_policy_run.py), 결과: [jev-policy/results.jsonl](jev-policy/results.jsonl).
 
 같은 109건의 정답 대비 비교:
 

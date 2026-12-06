@@ -302,7 +302,9 @@ def screening_config() -> dict | None:
     prefilter, jev = load_prefilter_from_env(), load_jev_from_env()
     if prefilter is None and jev is None:
         return None
-    return {"prefilter": prefilter, "jev": jev, "projection": Projection(), "users": {}, "history": {}}
+    # Path words sent to Jev: policy literals here, OpenAPI template literals added per read (see normalize_events).
+    static = jev[0].static_segments() if jev is not None else ()
+    return {"prefilter": prefilter, "jev": jev, "projection": Projection(static=static), "users": {}, "history": {}}
 
 
 def screen_event(row: dict, event: dict, screening: dict) -> None:
@@ -373,6 +375,9 @@ def normalize_events(conn, events: list[dict], *, ownership=None, identity: dict
     (``screening["users"]``). Both live only in the caller's memory and are never stored.
     """
     templates = spec_templates([row for row in list_apis(conn) if "openapi" in row["sources"]])
+    if screening is not None:
+        from ap_eye.screening.jev import literal_segments
+        screening["projection"].static |= literal_segments(template for _, template, _ in templates)
     routes = load_path_query_routes()
     if ownership is not None:
         from ap_eye.screening.ownership import login_identity, response_owners, self_identity

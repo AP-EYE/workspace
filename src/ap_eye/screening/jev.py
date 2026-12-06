@@ -49,10 +49,15 @@ NO_POLICY = {'rule': 'not defined: no reviewed rule for this endpoint', 'owner_l
 
 
 class Projection:
-    """Pseudonymizer (same rules as the #304 live-runner Projection)."""
+    """Pseudonymizer (same rules as the #304 live-runner Projection, except path segments).
 
-    def __init__(self, salt: bytes | None = None):
+    A path segment is sent as is only when it is a reviewed static word (`static`: literal segments of the Jev
+    policy paths and the OpenAPI templates). Every other segment, such as /api/user/alice42, becomes a reference.
+    """
+
+    def __init__(self, salt: bytes | None = None, static=()):
         self.salt = salt or os.urandom(32)
+        self.static = set(static)
 
     def ref(self, value) -> str:
         return 'ref_' + hmac.new(self.salt, str(value).encode(), hashlib.sha256).hexdigest()[:20]
@@ -98,8 +103,7 @@ class Projection:
     def observation(self, event: dict) -> dict:
         actor = event.get('actor')
         auth = bool(actor) and not COOKIE_ACTOR.match(actor)
-        path = '/'.join(segment if re.fullmatch(r'[A-Za-z][A-Za-z0-9_-]{0,23}', segment)
-                        else ('{' + self.ref(segment) + '}' if segment else '')
+        path = '/'.join(segment if not segment or segment in self.static else '{' + self.ref(segment) + '}'
                         for segment in event['path'].split('/'))
         query = event.get('query')
         query = ('not_captured' if query is None else
@@ -121,9 +125,18 @@ class JevPolicy:
                 raise ValueError("each Jev policy needs 'path', 'rule' and 'owner_location' text")
             self.rules.append((re.compile(rule['path']), {'rule': rule['rule'], 'owner_location': rule['owner_location']}))
 
+    def static_segments(self) -> set[str]:
+        """Plain words between slashes in the reviewed policy paths (regex parts are skipped)."""
+        return literal_segments(pattern.pattern for pattern, _ in self.rules)
+
     def policy_for(self, path: str) -> dict:
         path = unquote(path)
         return next((dict(policy) for pattern, policy in self.rules if pattern.fullmatch(path)), dict(NO_POLICY))
+
+
+def literal_segments(paths) -> set[str]:
+    """Static words of path templates or policy regexes: '/api/users/{id}' and '/api/users/.+' give api, users."""
+    return {segment for path in paths for segment in path.split('/') if re.fullmatch(r'[A-Za-z][A-Za-z0-9_-]*', segment)}
 
 
 def build_payload(event: dict, history: list[dict], policy: dict, requester: str | None,

@@ -10,6 +10,14 @@
   "label_keys_in_payload": [],
   "private_credential_values_checked": 118,
   "private_credential_matches_in_payload": 0,
+  "raw_path_parameter_current_requests": 72,
+  "raw_path_parameter_payloads_incl_history": 107,
+  "raw_path_parameter_current_by_template": {
+    "/api/products/{id}": 22,
+    "/api/user/{username}": 43,
+    "/api/users/{id}": 1,
+    "/community/api/v2/community/posts/{postId}": 6
+  },
   "get_only": true,
   "future_timestamp_violations": 0,
   "private_sha256": "409d057a5af2f1af864d6455d0d52f7f4628df189776a124a16de8dbef84cf4a",

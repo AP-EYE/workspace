@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from unittest.mock import MagicMock, patch
 
-from ap_eye.screening.jev import JevClient, JevPolicy, Projection, build_payload, load_jev_from_env
+from ap_eye.screening.jev import JevClient, JevPolicy, Projection, build_payload, literal_segments, load_jev_from_env
 from ap_eye.research.jev_probe import MODEL
 
 RAW_USER, OTHER = 'user-alice', 'user-bob'
@@ -45,6 +45,15 @@ class JevScreeningTests(unittest.TestCase):
         self.assertEqual(state['current_request']['response_body']['json']['order']['user_id'], self.projection.ref(OTHER))
         self.assertEqual(state['policy']['rule'], 'owner_only')
         self.assertTrue(state['current_request']['authorization_header_present'])
+
+    def test_path_values_never_sent(self):
+        # #316 review: a word-like ID (/api/user/alice42) used to pass as a static segment.
+        projection = Projection(b'k' * 32, static=self.policy.static_segments() | literal_segments(['/api/user/{username}']))
+        payload = build_payload(event(path='/api/user/alice42'), [event(path='/api/orders/ord-77')], {}, None, projection, 's')
+        self.assertNotIn('alice42', json.dumps(payload))
+        self.assertNotIn('ord-77', json.dumps(payload))
+        self.assertEqual(payload['state']['current_request']['path'], '/api/user/{%s}' % projection.ref('alice42'))
+        self.assertEqual(Projection(b'k' * 32).observation(event(path='/api/user/alice42'))['path'].count('{ref_'), 3)
 
     def test_requester_states(self):
         anon = build_payload(event(actor=None), [], {}, RAW_USER, self.projection, 's')
