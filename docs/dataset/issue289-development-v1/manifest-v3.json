@@ -1,0 +1,60 @@
+{
+  "ai_run_count": 408,
+  "files": {
+    "attack-process.jsonl.gz": {
+      "bytes": 113539,
+      "rows": 823,
+      "sha256": "f4bee4dee4d21ed1fff794d7c0b73147d9060b34eaca3f6be5b625ba5e8657cd"
+    },
+    "calibration-input.jsonl.gz": {
+      "bytes": 1310059,
+      "rows": 10528,
+      "sha256": "a27551a957a49128f38817421ae9550fc87e1f9eb187918196236213ffd113f4"
+    },
+    "calibration-truth.jsonl.gz": {
+      "bytes": 470088,
+      "rows": 10528,
+      "sha256": "78842ddeb4a0827c61282db81a96e8b7333636c927438686eef8d10031909bc9"
+    },
+    "development-input.jsonl.gz": {
+      "bytes": 1456768,
+      "rows": 11461,
+      "sha256": "d67aa21612175d4ae9a41b747e66b025830d7a6d6950f97ae3ec6d69443a60c0"
+    },
+    "development-truth.jsonl.gz": {
+      "bytes": 483238,
+      "rows": 11461,
+      "sha256": "e1c750df03d428dec40c0d34a9943abed6a00b37610a7e26c9743fc31c66ea6d"
+    },
+    "train-input.jsonl.gz": {
+      "bytes": 6565405,
+      "rows": 52632,
+      "sha256": "f92ca7c963e9db1e10d02f6f1164727636596dfcc24f4e9bdd1e4e8b3989cdef"
+    },
+    "train-truth.jsonl.gz": {
+      "bytes": 2334146,
+      "rows": 52632,
+      "sha256": "c60042370d8194a3a4b5cd0c5e6d5d505058f7d0a6fb2dc1a4cccb631ebf7e89"
+    }
+  },
+  "final_eligible": null,
+  "input_is_label_free": true,
+  "name": "development-v1",
+  "policy_observation_config_sha256": "d767a4a62dcb4c611e6066213cfad9ecf983a13b626d8344fe27a9fa1eeb7f47",
+  "prior_manifest_sha256": "c97f267b426e61db3e2daaf55d17bec2ab6a66388816d90f6e0a6ee62a891ce9",
+  "prior_manifest_v2_sha256": "3756cb3a770e5680013bd295c96e7f7877d576936ec89ef42856275a3f8e3370",
+  "private_key_sha256": "e8083a0cd16a49714ac638930100738688e7d237e31338d726a227a6ce403335",
+  "protected_candidate": false,
+  "raw_source_sha256": {
+    "crapi": "061784d0121738aaa8a4d80969df82d05c9e19807033a418c903e2b48a7a7fc2",
+    "dvapi": "b83eaeb1fc0dbef0c06b78a271f4069069e99ac315bf95e36556ecbf27000d78",
+    "vuln-bank": "47a873dbb235d1244a1ca6f485446fea87753a44a033aa888180c2c637cc1a43",
+    "vulnshop": "2b6b3c8b0d001fd69103b1f2f12453789d603dab874dfe79c688dca59aebdf70"
+  },
+  "redaction": "HMAC-SHA256 private key, secret fields omitted, first 64 leaves retained",
+  "schema": "ap-eye.issue289.safe-handoff/3",
+  "selected_requests": 74621,
+  "source_link_sha256": "1ecba5a2de05d0e612d6c3cd717e2080ffe4f1750dc0ec01895cf22e900042f9",
+  "source_observation_sha256": "0bb1da2c465517c9bf2f60ddf1ae0e91f2e6ebfeaa4d1a868ad971025422c811",
+  "source_truth_sha256": "2a87f7e947047775ce9782777384792b91435908e9bac343f7e1f543158daf11"
+}
