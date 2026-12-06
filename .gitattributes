@@ -1,0 +1,3 @@
+# Hashed run evidence: keep exact bytes, manifests record SHA-256 of these files as written (CRLF)
+docs/research/2026-12-04-jev-artex/**/*.jsonl -text
+docs/research/2026-12-04-jev-policy-screening/jev-policy/**/*.jsonl -text

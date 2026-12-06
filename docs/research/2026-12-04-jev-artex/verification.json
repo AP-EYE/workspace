@@ -18,5 +18,11 @@
   "semif_results_sha256": "aaa6810bd052bb33033ea431760234ceeb645b8d3bca5e6beedac0bc3a3aa7ec",
   "jev_source_snapshot_matches": true,
   "semif_source_snapshot_matches": true,
-  "semif_retry_source_snapshot_matches": true
+  "semif_retry_source_snapshot_matches": true,
+  "file_hashes_match_manifests": {
+    "prepared/requests.jsonl": true,
+    "prepared/labels.jsonl": true,
+    "live-first/results.jsonl": true,
+    "semif-final/results.jsonl": true
+  }
 }

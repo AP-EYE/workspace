@@ -20,9 +20,24 @@ def rows(*names):
     return [json.loads(x) for n in names for x in (OUT / f'{n}.jsonl').read_text(encoding='utf-8').splitlines()]
 
 
+def payments_owner(js, me):
+    """Merchant list: a foreign merchant_id if any item has one, me if every item is mine and none were cut, else None."""
+    pays = js.get('payments') or {}
+    items = pays.get('items') if isinstance(pays, dict) else pays
+    owners = {x.get('merchant_id') for x in items or [] if isinstance(x, dict)}
+    foreign = sorted(o for o in owners if isinstance(o, str) and o != me)
+    if foreign:
+        return foreign[0]
+    complete = isinstance(pays, dict) and not pays.get('omitted_items') and None not in owners
+    return me if owners and complete else None  # empty, truncated or missing owner field: not confirmed
+
+
 def owner_ref(state):
     """Owner value as Jev saw it, or None when the endpoint has no single owner field."""
     cur, loc = state['current_request'], state['policy']['owner_location']
+    if loc.endswith('looked_up_by_merchant/id') or '/payments/items/merchant_id' in loc:
+        # looked_up_by_merchant is the caller, not the owner; compare the returned payments instead (#304 review).
+        return payments_owner(cur['response_body'].get('json') or {}, state['ownership']['requester_identity'])
     js = cur['response_body'].get('json') or {}
     q = {k: v for d in cur['query'] for k, v in d.items()} if isinstance(cur['query'], list) else {}
     if loc == 'query parameter username':

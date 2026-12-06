@@ -58,7 +58,7 @@ python -m ap_eye.research.jev_artex execute --prepared docs/research/2026-12-04-
 python docs/research/2026-12-04-jev-artex/verify.py --private-raw D:/SJH_Data/Projects/workspace/.runtime/private-datasets/issue214/PRIVATE-raw-filebeat-bulk.ndjson
 ```
 
-Jev 실행 시작 당시 소스는 provenance/live-runner.py, 최초 SemIf 비교 소스는 provenance/comparison-runner.py, 문맥 재시도 소스는 provenance/retry-runner.py에 보존했다. 각 해시를 실행 manifest와 대조했다. 사본은 실행 당시 증거이며 실행 진입점은 src/ap_eye/research/jev_artex.py다.
+Jev 실행 시작 당시 소스는 provenance/live-runner.py, 최초 SemIf 비교 소스는 provenance/comparison-runner.py, 문맥 재시도 소스는 provenance/retry-runner.py에 보존했다. 각 해시를 실행 manifest와 대조했다. manifest의 파일 해시는 Windows에서 쓴 CRLF 파일 기준이라, 루트 `.gitattributes`로 이 폴더와 정책 재실행 폴더의 `*.jsonl`을 줄바꿈 변환 없이 저장한다. LF 환경이나 GitHub ZIP에서도 같은 바이트가 나오고, `verify.py`가 파일 해시와 manifest를 직접 비교한다. 사본은 실행 당시 증거이며 실행 진입점은 src/ap_eye/research/jev_artex.py다.
 
 검증 스크립트로 두 모델의 656개 ID 집합과 입력 해시 일치, 라벨 유출 없음, 미래 시각 유입 0건, 원문 민감값 118개와 전송 입력의 일치 0건을 확인했다. 입력 변환·사용량·오류 처리 관련 테스트 9개도 통과했다.
 

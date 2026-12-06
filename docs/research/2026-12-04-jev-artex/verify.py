@@ -71,6 +71,14 @@ def main():
         'semif_source_snapshot_matches': sha(root / 'provenance/comparison-runner.py') == json.loads((root / 'semif-first/manifest.json').read_text())['runner_sha256'],
         'semif_retry_source_snapshot_matches': sha(root / 'provenance/retry-runner.py') == json.loads((root / 'semif-retry/manifest.json').read_text())['runner_sha256'],
     }
+    # Files on disk vs the hashes frozen in the manifests (catches line-ending or content changes).
+    prep = json.loads((root / 'prepared/manifest.json').read_text())
+    report['file_hashes_match_manifests'] = {
+        'prepared/requests.jsonl': report['requests_sha256'] == prep['requests_sha256'],
+        'prepared/labels.jsonl': sha(root / 'prepared/labels.jsonl') == prep['labels_sha256'],
+        'live-first/results.jsonl': report['jev_results_sha256'] == json.loads((root / 'live-first/manifest.json').read_text())['results_sha256'],
+        'semif-final/results.jsonl': report['semif_results_sha256'] == json.loads((root / 'semif-final/manifest.json').read_text())['results_sha256'],
+    }
     (root / 'verification.json').write_text(json.dumps(report, indent=2), encoding='utf-8')
     print(json.dumps(report, indent=2))
     assert report['all_sets_match'] and len(record_ids) == 656
@@ -79,6 +87,7 @@ def main():
     assert report['jev_source_snapshot_matches'] and report['semif_source_snapshot_matches']
     assert report['semif_retry_source_snapshot_matches']
     assert report['future_timestamp_violations'] == 0
+    assert all(report['file_hashes_match_manifests'].values()), report['file_hashes_match_manifests']
 
 
 if __name__ == '__main__':
