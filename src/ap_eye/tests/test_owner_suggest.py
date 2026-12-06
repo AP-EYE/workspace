@@ -3,13 +3,16 @@ import contextlib
 import io
 import json
 import os
+import random
 import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 
 from ap_eye.collector.gateway import to_event
-from ap_eye.screening.owner_suggest import draft, main, suggest
+from ap_eye.inventory.traffic import normalize_path, spec_templates
+from ap_eye.screening.owner_suggest import MIN_ACTORS, MIN_COVERAGE, MIN_PER_ACTOR, draft, main, rank, suggest
+from ap_eye.screening.ownership import Ownership, pointer_value, response_owners
 
 BASE = datetime(2026, 11, 25, tzinfo=timezone.utc)
 LOGINS = {"logins": {"POST /api/auth/login": {"token": "/token", "user": "/user/id"}}}
@@ -166,7 +169,7 @@ class DraftTests(unittest.TestCase):
                    {"api_id": "GET /d", "status": "insufficient_traffic", "candidates": []},
                    # PR #265 review: without a login link a per-user number can outscore the owner ID.
                    {"api_id": "GET /e", "status": "ok", "candidates": [{"rule": {"owner": "/card"}, "score": 0.9, "notes": ["no_login_link"]}]}]
-        configuration, review = draft(results)
+        configuration, review = draft(results, events=None)  # the reasons alone, no log to check against
         self.assertEqual(configuration, {"owners": {"GET /a": {"owner": "/x"}}, "logins": {}})
         self.assertEqual([(r["api_id"], r["reason"]) for r in review],
                          [("GET /b", "close_to_next"), ("GET /c", "low_confidence"), ("GET /d", "insufficient_traffic"),
@@ -179,7 +182,7 @@ class DraftTests(unittest.TestCase):
                     "candidates": [{"rule": {"owner": "/creatorId", "items": "/data"}, "score": 0.755, "notes": []},
                                    {"rule": {"owner": "/workspaceId", "items": "/data"}, "score": 0.391, "notes": []},
                                    {"rule": {"owner": "/id", "items": "/data"}, "score": 0.1, "notes": []}]}]
-        _, review = draft(results)
+        _, review = draft(results, events=None)
         self.assertEqual(review[0]["candidates"], [{"rule": {"owner": "/creatorId", "items": "/data"}, "score": 0.755},
                                                    {"rule": {"owner": "/workspaceId", "items": "/data"}, "score": 0.391},
                                                    {"rule": {"owner": "/id", "items": "/data"}, "score": 0.1}])
@@ -191,7 +194,10 @@ class DraftTests(unittest.TestCase):
             err = io.StringIO()
             with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
                 main([log, "--draft", out])
-        self.assertIn("review: GET /api/users/{id} (insufficient_traffic)\n", err.getvalue())  # no candidates: no arrow
+        # too little traffic and no spec: the path is counted, not named (#292 4th review)
+        self.assertIn("hidden: 1 path(s), 2 read(s) without a spec template", err.getvalue())
+        self.assertIn("1 with too little traffic, 0 with a segment equal to a user's name", err.getvalue())
+        self.assertNotIn("review:", err.getvalue())
 
     def test_without_login_rules_the_review_lines_carry_the_candidates(self):
         """PR #265 review: main() prints the arrow and list-item pointers (/data[]/...) when candidates exist."""
@@ -249,12 +255,16 @@ class TrafficAndInputTests(unittest.TestCase):
         self.assertLess(api["candidates"][0]["score"], 0.8)
 
     def test_too_few_requesters_or_reads_is_not_suggested(self):
+        """Without a spec such an API is counted, not named (#292 4th review); with one it shows as too little."""
         one = [line(t, "GET", "/api/users/5", token=USERS[5], body=profile(5)) for t in range(12)]
-        api = run(one)["GET /api/users/{id}"]
-        self.assertEqual((api["status"], api["actors"], api["reads"], api["candidates"]),
-                         ("insufficient_traffic", 1, 12, []))
         few = [line(t, "GET", f"/api/users/{u}", token=USERS[u], body=profile(u)) for t in range(3) for u in (5, 6)]
-        self.assertEqual(run(few)["GET /api/users/{id}"]["status"], "insufficient_traffic")  # 6 < 10 reads
+        for records, reads in ((one, 12), (few, 6)):  # one requester; 6 < 10 reads
+            report = rank([to_event(r) for r in records], ownership=LOGINS)
+            self.assertEqual(report, {"apis": [], "hidden": {"paths": 1, "reads": reads, "named_paths": 0}})
+        templates = spec_templates([{"method": "GET", "path": "/api/users/{id}"}])
+        api, = suggest([to_event(r) for r in one], ownership=LOGINS, templates=templates)
+        self.assertEqual((api["api_id"], api["status"], api["actors"], api["reads"], api["candidates"]),
+                         ("GET /api/users/{id}", "insufficient_traffic", 1, 12, []))
 
     def test_ignored_reads(self):
         records = vulnshop()
@@ -280,9 +290,11 @@ class TrafficAndInputTests(unittest.TestCase):
     def test_personal_path_segments_become_id_in_the_api_name(self):
         """#292 review: without a spec template an e-mail in the path stayed in api_id (and in owners keys)."""
         paths = {5: "/api/users/user5@x.test", 6: "/api/users/user6%40x.test", 7: "/api/phones/010-1234-5678"}
-        records = [line(t, "GET", paths[u], token=USERS[u], body=profile(u)) for t in range(4) for u in USERS]
-        result = suggest([to_event(r) for r in records], ownership=LOGINS)
-        self.assertEqual([api["api_id"] for api in result], ["GET /api/phones/{id}", "GET /api/users/{id}"])
+        records = [line(t, "GET", paths[u], token=USERS[u], body=profile(u)) for t in range(6) for u in USERS]
+        report = rank([to_event(r) for r in records], ownership=LOGINS)
+        result = report["apis"]
+        self.assertEqual([api["api_id"] for api in result], ["GET /api/users/{id}"])
+        self.assertEqual(report["hidden"], {"paths": 1, "reads": 6, "named_paths": 0})  # the phone path: one requester
         text = json.dumps(result)
         for raw in ("user5", "user6", "x.test", "1234"):
             self.assertNotIn(raw, text)
@@ -334,8 +346,9 @@ class GroupingTests(unittest.TestCase):
     """#292 3rd review: one place in the path is not enough to be one API, and names must not show."""
 
     def results(self, records):
-        results = suggest([to_event(r) for r in records], ownership=LOGINS)
-        return {api["api_id"]: api for api in results}, draft(results, LOGINS)
+        events = [to_event(r) for r in records]
+        results = suggest(events, ownership=LOGINS)
+        return {api["api_id"]: api for api in results}, draft(results, LOGINS, events=events)
 
     def test_a_path_of_another_structure_is_not_folded_in(self):
         named = lambda u: {"user": {"username": NAMES[u], "id": u}}
@@ -355,10 +368,15 @@ class GroupingTests(unittest.TestCase):
                     self.assertNotIn(raw, text)
 
     def test_names_the_response_does_not_carry_become_id(self):
-        """Each name read mostly by its own user, the same structure, no name in the body."""
+        """Each name read mostly by its own user, the same structure, no name in the body.
+
+        Only a guess joined the names into one API, so the candidate goes to a person (#292 4th review)."""
         apis, (configuration, review) = self.results(LOGIN_LINES + by_name(4, lambda u: {"user": {"id": u}}))
         self.assertEqual(list(apis), ["GET /api/users/{id}"])
-        self.assertEqual(configuration["owners"], {"GET /api/users/{id}": {"owner": "/user/id"}})
+        self.assertTrue(apis["GET /api/users/{id}"]["inferred"])
+        self.assertEqual(configuration["owners"], {})
+        self.assertEqual([(r["api_id"], r["reason"], r["candidates"][0]["rule"]) for r in review],
+                         [("GET /api/users/{id}", "inferred_path", {"owner": "/user/id"})])
         for raw in ("alice", "bob", "carol"):
             self.assertNotIn(raw, json.dumps([apis, review]))
 
@@ -372,15 +390,293 @@ class GroupingTests(unittest.TestCase):
 
     def test_a_rule_that_also_reads_another_api_goes_to_review(self):
         numeric = [line(t, "GET", f"/api/users/{u}", token=USERS[u], body=profile(u)) for t in range(4) for u in USERS]
-        _, (configuration, review) = self.results(LOGIN_LINES + numeric + me(1))
+        shared = me(4, lambda u: {"account": {"ownerId": 1, "plan": "free"}})  # shown, but no owner pattern
+        _, (configuration, review) = self.results(LOGIN_LINES + numeric + shared)
         self.assertEqual(configuration["owners"], {})
         covers = {r["api_id"]: (r["reason"], r.get("covers")) for r in review}
         self.assertEqual(covers["GET /api/users/{id}"], ("covers_other_api", ["GET /api/users/me"]))
+        # /api/users/me read too little to be named: the log check still finds the rule reads no owner there
+        apis, (configuration, review) = self.results(LOGIN_LINES + numeric + me(1))
+        self.assertEqual((list(apis), configuration["owners"]), (["GET /api/users/{id}"], {}))
+        self.assertEqual([(r["api_id"], r["reason"], r["failed_paths"]) for r in review],
+                         [("GET /api/users/{id}", "fails_on_paths", 1)])
+        self.assertNotIn("users/me", json.dumps([apis, review]))
         # with its own confident rule, /api/users/me goes first and the wider rule is fine
         _, (configuration, review) = self.results(LOGIN_LINES + numeric + me(4))
         self.assertEqual(review, [])
         self.assertEqual(list(configuration["owners"].items()),
                          [("GET /api/users/me", {"owner": "/account/ownerId"}), ("GET /api/users/{id}", {"owner": "/user/id"})])
+
+
+COMMON = {"success": "yes", "version": "v1", "plan": "free", "region": "kr"}
+
+
+def suggest_and_draft(records, config=LOGINS):
+    """What the dashboard gets: the ranked APIs, hidden paths, and the draft checked against the same log."""
+    events = [to_event(r) for r in records]
+    report = rank(events, ownership=config)
+    configuration, review = draft(report["apis"], config, events=events)
+    return report, configuration, review
+
+
+def owner_results(configuration, records):
+    """Each read's owner status when the draft is applied by the first stage's own code, by raw path.
+
+    Every successful GET of a known requester with a kept body counts, a list body too: that is where the
+    first stage compares the owner with the requester (mark_owners)."""
+    ownership = Ownership(configuration)
+    found: dict = {}
+    for event in (to_event(r) for r in records):
+        rule = ownership.owner_rule(event["method"], event["path"])
+        body = (event.get("response") or {}).get("content")
+        if (rule is None or event["method"] != "GET" or not 200 <= event["status"] <= 299 or body is None
+                or not event.get("actor")):
+            continue
+        try:
+            if rule.items and pointer_value(body, rule.items) == []:
+                continue  # an empty list names no owner, right or wrong
+        except LookupError:
+            pass
+        found.setdefault(event["path"], []).append(response_owners(event, rule)[1])
+    return found
+
+
+def foreign_reads(configuration, records):
+    """Reads of a known requester that a draft rule applies to but that belong to another API (another
+    observed path than its own): there a wrong owner would be compared with the requester."""
+    ownership = Ownership(configuration)
+    keys = list(configuration["owners"])
+    out = []
+    for event in (to_event(r) for r in records):
+        if event["method"] != "GET" or not 200 <= event["status"] <= 299 or not event.get("actor"):
+            continue
+        hit = next((key for key, (_, pattern, _) in zip(keys, ownership.owners) if pattern.match(event["path"])), None)
+        if hit is not None and normalize_path(event["path"], (), "GET") != hit.partition(" ")[2]:
+            out.append((hit, event["path"]))
+    return out
+
+
+class FourthReviewTests(unittest.TestCase):
+    """#292 4th review: a draft rule must read the owner on every path it applies to, and no name shows."""
+
+    def test_paths_with_another_owner_field_are_not_drafted(self):
+        """Names answering /id and /me answering /ownerId share four fields, so they looked like one API."""
+        records = (LOGIN_LINES + by_name(4, lambda u: {**COMMON, "id": u})
+                   + me(1, lambda u: {**COMMON, "ownerId": u}))
+        report, configuration, review = suggest_and_draft(records)
+        for path, statuses in owner_results(configuration, records).items():
+            with self.subTest(path=path):
+                self.assertGreaterEqual(statuses.count("ok"), 0.8 * len(statuses))
+        self.assertNotIn({"owner": "/id"}, configuration["owners"].values())
+        reasons = {r["api_id"]: r["reason"] for r in review}
+        self.assertTrue(reasons, "the folded API goes to a person")
+        text = json.dumps([report, configuration, review])
+        for raw in ("alice", "bob", "carol"):
+            self.assertNotIn(raw, text)
+
+    def test_a_candidate_missing_on_some_paths_says_how_many(self):
+        records = (LOGIN_LINES + by_name(4, lambda u: {**COMMON, "id": u})
+                   + me(1, lambda u: {**COMMON, "ownerId": u}))
+        report, _, review = suggest_and_draft(records)
+        candidates = {c["rule"]["owner"]: c for api in report["apis"] for c in api["candidates"]}
+        self.assertIn("missing_on_paths", candidates["/id"]["notes"])
+        self.assertEqual(candidates["/id"]["missing_paths"], 1)  # /api/users/me
+        self.assertEqual([(r["reason"], r["missing_paths"]) for r in review], [("missing_on_paths", 1)])
+
+    def test_a_wide_rule_over_a_hidden_path_goes_to_review(self):
+        """Self-review: hiding a low-traffic /me took it out of covers_other_api. /me answering another `id`
+        reads a wrong owner, not none, so only the log check that the rule reads another API's path finds it."""
+        numeric = [line(t, "GET", f"/api/users/{u}", token=USERS[u], body={"id": u, "plan": "free"})
+                   for t in range(4) for u in USERS]
+        other = me(2, lambda u: {"id": 900 + u, "plan": "free"})
+        records = LOGIN_LINES + numeric + other
+        report, configuration, review = suggest_and_draft(records)
+        self.assertEqual([a["api_id"] for a in report["apis"]], ["GET /api/users/{id}"])  # /me is hidden
+        self.assertEqual(configuration["owners"], {})
+        self.assertEqual([(r["reason"], r["covers"], r["covered_paths"]) for r in review],
+                         [("covers_other_api", [], 1)])
+        self.assertNotIn("users/me", json.dumps([report, review]))
+
+    def test_a_name_the_log_shows_as_an_identity_never_shows(self):
+        """Residual of the traffic bar: alice and bob each read /api/users/alice five times (it answers a numeric
+        id only). Their login responses carry "username", so the segment is a user's name whatever the traffic."""
+        named_logins = [line(-10 + i, "POST", "/api/auth/login",
+                             body={"token": t, "user": {"id": u, "user_name": NAMES[u]}})
+                        for i, (u, t) in enumerate(USERS.items())]
+        reads = [line(50 + t, "GET", path, token=USERS[r], body={"id": 5, "plan": "free"})
+                 for t in range(5) for r in (5, 6) for path in ("/api/users/alice", "/api/users/al%69ce")]
+        memo = [line(80 + t, "GET", "/api/memo", token=USERS[u], body={"data": [{"creatorId": u}]})
+                for t in range(4) for u in USERS]
+        report, configuration, review = suggest_and_draft(named_logins + reads + memo)
+        text = json.dumps([report, configuration, review])
+        self.assertNotIn("alice", text)
+        self.assertNotIn("al%69ce", text)
+        self.assertEqual(report["hidden"], {"paths": 2, "reads": 20, "named_paths": 2})
+        self.assertEqual([api["api_id"] for api in report["apis"]], ["GET /api/memo"])  # no user is called "memo"
+        # Exact field names only: "alice" as a file name does not make the path a user's. Without an identity
+        # in the log the reads still show: the documented residual.
+        files = [line(90 + t, "GET", "/api/files", token=USERS[u], body={"data": [{"filename": "alice"}]})
+                 for t in range(4) for u in USERS]
+        plain, _, _ = suggest_and_draft(LOGIN_LINES + reads[::2] + memo + files)
+        self.assertIn("GET /api/users/alice", [api["api_id"] for api in plain["apis"]])
+
+    def test_an_anonymous_read_of_another_path_keeps_a_good_rule(self):
+        """Self-review: one anonymous 200 on /api/users/me, read correctly, sent the rule to review."""
+        records = vulnshop() + [line(900, "GET", "/api/users/me", body={"user": {"id": 5}})]
+        _, configuration, review = suggest_and_draft(records)
+        self.assertEqual(configuration["owners"], {"GET /api/users/{id}": {"owner": "/user/id"}})
+        self.assertEqual(review, [])
+
+    def test_list_bodies_are_checked_and_anonymous_reads_are_not(self):
+        """Self-review: the gateway applies a rule to a JSON array body too. An anonymous read is never compared
+        with a requester (mark_owners), so even 12 of them that read no owner keep a good rule, and so does
+        one anonymous probe of another path (pre-push review)."""
+        numeric = [line(t, "GET", f"/api/users/{u}", token=USERS[u], body=profile(u)) for t in range(4) for u in USERS]
+        listing = [line(100 + t, "GET", "/api/users/all", token=USERS[u], body=[profile(5), profile(6)])
+                   for t in range(4) for u in USERS]
+        _, configuration, review = suggest_and_draft(LOGIN_LINES + numeric + listing)
+        self.assertEqual(configuration["owners"], {})
+        self.assertEqual([(r["api_id"], r["reason"]) for r in review], [("GET /api/users/{id}", "fails_on_paths")])
+        anonymous = [line(200 + t, "GET", "/api/users/guest", body={"account": {"ownerId": 0}}) for t in range(12)]
+        probe = [line(300, "GET", "/api/users/health", body={"status": "up"})]
+        for extra in (anonymous, probe):
+            with self.subTest(path=extra[0]["path"]):
+                _, configuration, review = suggest_and_draft(LOGIN_LINES + numeric + extra)
+                self.assertEqual(configuration["owners"], {"GET /api/users/{id}": {"owner": "/user/id"}})
+                self.assertEqual(review, [])
+
+    def test_only_user_records_name_users(self):
+        """Pre-push review: {"name": "api"} in a health check hid every API, a tag {"name": "memo"} hid
+        /api/memo. A name counts only inside an object with a user field; /api itself is never a name; case
+        and spaces do not matter."""
+        noise = [line(400, "GET", "/health", token=USERS[5], body={"name": "api", "status": "up"}),
+                 line(401, "GET", "/api/tags", token=USERS[5], body={"data": [{"name": "memo", "slug": "memo"}]}),
+                 line(402, "GET", "/api/me", token=USERS[5], body={"user": {"login": " API "}})]  # a user called api
+        report, configuration, _ = suggest_and_draft(vulnshop() + memos() + noise)
+        self.assertEqual([api["api_id"] for api in report["apis"]], ["GET /api/memo", "GET /api/users/{id}"])
+        self.assertIn("GET /api/memo", configuration["owners"])
+        # ... but a user record names its user, whatever the case in the path
+        alice = [line(500, "GET", "/api/me", token=USERS[5], body={"id": 5, "email": "a@x.test", "name": "alice"})]
+        reads = [line(510 + t, "GET", "/api/users/Alice", token=USERS[r], body={"id": 5}) for t in range(5) for r in (5, 6)]
+        report, _, _ = suggest_and_draft(LOGIN_LINES + alice + reads)
+        self.assertNotIn("lice", json.dumps(report))
+        self.assertEqual(report["hidden"]["named_paths"], 1)
+
+    def test_names_read_by_one_requester_never_show(self):
+        """One requester (an attacker sweeping names, or a single user) gives no sign that a segment is fixed."""
+        sweep = [line(10 * t + i, "GET", f"/api/users/{name}", token=USERS[5], body={"id": 50 + i})
+                 for t in range(4) for i, name in enumerate(("alice", "bob", "carol"))]
+        single = [line(t, "GET", "/api/users/alice", token=USERS[5], body={"id": 5}) for t in range(12)]
+        for label, records in (("sweep", sweep), ("single", single)):
+            with self.subTest(label):
+                report, configuration, review = suggest_and_draft(LOGIN_LINES + records)
+                text = json.dumps([report, configuration, review])
+                for raw in ("alice", "bob", "carol"):
+                    self.assertNotIn(raw, text)
+                self.assertEqual(report["hidden"]["reads"], len(records))
+        # the command line prints nothing of them either
+        with tempfile.TemporaryDirectory() as folder:
+            log, out = os.path.join(folder, "access.log"), os.path.join(folder, "draft.json")
+            with open(log, "w", encoding="utf-8") as handle:
+                handle.write("".join(json.dumps(r) + "\n" for r in LOGIN_LINES + sweep))
+            printed, err = io.StringIO(), io.StringIO()
+            with contextlib.redirect_stdout(printed), contextlib.redirect_stderr(err):
+                self.assertEqual(main([log, "--draft", out]), 0)
+            with open(out, encoding="utf-8") as handle:
+                written = handle.read()
+        for raw in ("alice", "bob", "carol"):
+            self.assertNotIn(raw, printed.getvalue() + err.getvalue() + written)
+
+
+class InvariantTests(unittest.TestCase):
+    """Seeded random logs instead of one example per review: the two rules must hold for every one of them.
+
+    1. A path segment read by fewer than MIN_ACTORS requesters with MIN_PER_ACTOR reads each never shows,
+       nor does one that a response of the log carries as a user's identity (here a login's "username").
+    2. Every rule in the draft, applied by the first stage's own code to the same log, reads an owner on
+       at least MIN_COVERAGE of the reads of every path it applies to (list bodies and anonymous reads too),
+       and reads no path of another API (where it would read a wrong owner, not none).
+    """
+
+    CASES = 1000  # with the log check off in draft(), about 50 of these break rule 2
+
+    def logs(self):
+        rng = random.Random(292)
+        letters = "bdfghjkmnpqrstvwxz"
+        for case in range(self.CASES):
+            users = list(USERS)[: rng.choice((2, 3))]
+            records = list(LOGIN_LINES) if rng.random() < 0.8 else []
+            readers: dict = {}  # name -> {requester: reads}, the ground truth for rule 1
+            announced: set = set()  # names a profile response carries as an identity
+            common = dict(list(COMMON.items())[: rng.randint(0, 4)])
+            owner_field = rng.choice(("id", "ownerId"))
+            me_field = rng.choice(("id", "ownerId", "account"))
+            with_name = rng.random() < 0.3
+            t = 0
+            for n in range(rng.randint(0, 4)):
+                name = "zq" + "".join(rng.choice(letters) for _ in range(6))
+                holder = rng.choice(users)
+                for requester in users:
+                    reads = rng.choice((0, 0, 1, 3, 4, 5)) if requester != holder else rng.choice((0, 2, 4, 6))
+                    for _ in range(reads):
+                        t += 1
+                        body = {**common, owner_field: holder, **({"username": name} if with_name else {})}
+                        if rng.random() < 0.05:
+                            body = {"error": "not found"}
+                        records.append(line(t, "GET", f"/api/users/{name}", token=USERS[requester], body=body))
+                    if reads:
+                        readers.setdefault(name, {})[requester] = reads
+                if rng.random() < 0.4:  # the holder's profile elsewhere in the log names them
+                    t += 1
+                    records.append(line(t, "GET", "/api/profile", token=USERS[holder],
+                                        body={"profile": {"user_name": name, "id": holder}}))
+                    announced.add(name)
+            # numeric IDs: one API by normalize_path, so a wide rule can reach the draft; some objects may keep
+            # their owner elsewhere, and the rule must then stay out of it
+            odd = rng.choice([None, None] + users)
+            for holder in users if rng.random() < 0.6 else []:
+                for requester in users:
+                    for _ in range(rng.choice((3, 4, 5)) if requester == holder else rng.choice((0, 0, 0, 1))):
+                        t += 1
+                        body = ({**common, "profile": {"ownerId": holder}} if holder == odd
+                                else {**common, owner_field: holder})
+                        records.append(line(t, "GET", f"/api/users/{100 + holder}", token=USERS[requester], body=body))
+            for requester in users:
+                for _ in range(rng.choice((0, 1, 2, 4))):
+                    t += 1
+                    body = ({**common, "account": {"ownerId": requester}} if me_field == "account"
+                            else {**common, me_field: requester if rng.random() < 0.5 else 900 + requester})
+                    records.append(line(t, "GET", "/api/users/me", token=USERS[requester], body=body))
+            if rng.random() < 0.2:  # a JSON array body and anonymous reads in the same place
+                for requester in users:
+                    t += 1
+                    records.append(line(t, "GET", "/api/users/all", token=USERS[requester],
+                                        body=[{owner_field: u} for u in users]))
+            if rng.random() < 0.2:
+                for _ in range(rng.choice((1, 3, 6))):
+                    t += 1
+                    records.append(line(t, "GET", "/api/users/guest", body={"guest": True}))
+            if rng.random() < 0.5:
+                for requester in users:
+                    for _ in range(rng.choice((2, 4))):
+                        t += 1
+                        records.append(line(t, "GET", "/api/memo", token=USERS[requester],
+                                            body={"data": [{"id": 1000 + t, "creatorId": requester}]}))
+            yield case, records, readers, announced
+
+    def test_rules_hold_on_random_logs(self):
+        for case, records, readers, announced in self.logs():
+            with self.subTest(case=case):
+                report, configuration, review = suggest_and_draft(records)
+                text = json.dumps([report, configuration, review])
+                for name, reads in readers.items():
+                    qualified = sum(1 for count in reads.values() if count >= MIN_PER_ACTOR)
+                    if qualified < MIN_ACTORS or name in announced:
+                        self.assertNotIn(name, text)
+                for path, statuses in owner_results(configuration, records).items():
+                    good = sum(1 for status in statuses if status in ("ok", "public"))
+                    self.assertGreaterEqual(good, MIN_COVERAGE * len(statuses), f"{path}: {statuses}")
+                self.assertEqual(foreign_reads(configuration, records), [])
 
 
 class CliTests(unittest.TestCase):

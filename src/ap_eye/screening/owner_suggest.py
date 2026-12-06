@@ -30,10 +30,11 @@ import re
 import secrets
 import sys
 from dataclasses import dataclass, field
+from urllib.parse import unquote
 
 from ap_eye.inventory.traffic import ID_SEGMENT, normalize_path
 from ap_eye.screening.features import MISSING, stamp
-from ap_eye.screening.ownership import Ownership, _scalar, login_identity
+from ap_eye.screening.ownership import Ownership, _scalar, login_identity, pointer_value, response_owners
 
 MIN_ACTORS = 2  # requesters with at least MIN_PER_ACTOR successful reads
 MIN_PER_ACTOR = 3
@@ -126,7 +127,8 @@ def _place(parts: list, i: int) -> tuple:
 
 
 def _group(seen: dict, valued: dict) -> tuple[dict, dict]:
-    """Which observed paths are one API, without a spec: ({template: grouped or None}, {grouped: left out}).
+    """Which observed paths are one API, without a spec: ({template: grouped or None},
+    {grouped: (paths left out, their reads)}).
 
     `seen` is {template: {"shape", "reads", "actors"}} for reads no spec template matched, `valued` the places
     _value_segments() proved by a response. A literal segment is a value ({id}) where
@@ -181,8 +183,63 @@ def _group(seen: dict, valued: dict) -> tuple[dict, dict]:
         for template in members:
             if template != anchor and not _alike(seen[template]["shape"], seen[anchor]["shape"]):
                 mapping[template] = None
-                hidden[grouped] = hidden.get(grouped, 0) + 1
+                paths, reads = hidden.get(grouped, (0, 0))
+                hidden[grouped] = (paths + 1, reads + seen[template]["reads"])
     return mapping, hidden
+
+
+# Response fields that say who a user is (#292 4th review follow-up), by exact name ignoring case, "_" and "-"
+# (`filename`, `ownerType` do not count). USER_KEYS name a user on their own; NAME_KEYS only inside an object
+# that also has a USER_KEYS text, so a tag or a health check ({"name": "api"}) is not taken for a user.
+USER_KEYS = frozenset({"username", "login", "loginid", "loginname", "nickname", "nick", "handle", "screenname",
+                       "email", "mail", "user", "owner", "ownername", "author", "authorname", "creator", "creatorname",
+                       "accountname"})
+NAME_KEYS = frozenset({"name", "displayname", "fullname", "realname"})
+KEY_MARKS = re.compile(r"[_\-]")
+
+
+def _same_text(text: str) -> str:
+    return text.strip().casefold()
+
+
+def _identity_values(events: list[dict], fingerprint) -> set:
+    """Fingerprints of users' names and e-mails in any kept response of the log (logins too), case-folded.
+
+    A path segment equal to one of them is a user's name, read by enough requesters or not: alice's
+    login or profile answers "username": "alice" even when /api/users/alice answers a numeric id only.
+    """
+    found: set = set()
+
+    def walk(node: object, depth: int) -> None:
+        if isinstance(node, list) and depth <= MAX_DEPTH:
+            for item in node[:1000]:
+                walk(item, depth + 1)
+        if not isinstance(node, dict) or depth > MAX_DEPTH:
+            return
+        texts = {KEY_MARKS.sub("", str(name)).lower(): value for name, value in node.items()
+                 if isinstance(value, str) and 0 < len(value) <= 128}
+        if any(key in USER_KEYS for key in texts):
+            found.update(fingerprint(_same_text(value)) for key, value in texts.items() if key in USER_KEYS | NAME_KEYS)
+        for value in node.values():
+            if isinstance(value, (dict, list)):
+                walk(value, depth + 1)
+
+    for event in events:
+        response = event.get("response") or {}
+        if response.get("logged") == "full":
+            walk(response.get("content"), 0)
+    return found
+
+
+def _literals(api_id: str) -> list[str]:
+    """The fixed segments of an API path (not {params})."""
+    return [part for part in api_id.partition(" ")[2].split("/") if part and not PARAM.fullmatch(part)]
+
+
+def _named(api_id: str, names: set, fingerprint) -> bool:
+    """Whether a fixed segment past the first one (/api is a prefix, not a name) is a user's name."""
+    parts = api_id.partition(" ")[2].split("/")[2:]
+    return any(fingerprint(_same_text(unquote(part))) in names for part in parts if part and not PARAM.fullmatch(part))
 
 
 def _token(name: str) -> str:
@@ -200,14 +257,19 @@ def _leaves(node: dict, prefix: str = "", depth: int = 0):
             yield pointer, value
 
 
-def _lists(node: dict, prefix: str = "", depth: int = 0):
-    """(pointer, list of objects) for lists of objects inside a JSON object (e.g. Memos `/data`)."""
+def _lists(node: dict, prefix: str = "", depth: int = 0, *, empty: bool = False):
+    """(pointer, list of objects) for lists of objects inside a JSON object (e.g. Memos `/data`).
+
+    With `empty`, the pointers alone, of empty lists too (a reply with no memos still has `/data`).
+    """
     for name, value in node.items():
         pointer = f"{prefix}/{_token(str(name))}"
         if isinstance(value, list) and value and all(isinstance(item, dict) for item in value):
-            yield pointer, value
+            yield pointer if empty else (pointer, value)
+        elif empty and value == []:
+            yield pointer
         elif isinstance(value, dict) and depth + 1 < MAX_DEPTH:
-            yield from _lists(value, pointer, depth + 1)
+            yield from _lists(value, pointer, depth + 1, empty=empty)
 
 
 def _usable(value: object) -> str | None:
@@ -233,6 +295,7 @@ class _Candidate:
     matched: int = 0
     path_checked: int = 0
     path_equal: int = 0
+    per_path: dict = field(default_factory=dict)  # observed path -> objects that carry the field
 
 
 @dataclass
@@ -240,6 +303,23 @@ class _Api:
     reads: dict = field(default_factory=dict)  # actor -> successful reads with a JSON object body
     slots: dict = field(default_factory=dict)  # items pointer -> number of objects seen there
     candidates: dict = field(default_factory=dict)  # (items, owner) -> _Candidate
+    path_slots: dict = field(default_factory=dict)  # (items, observed path) -> objects seen there
+    paths: dict = field(default_factory=dict)  # observed path -> list pointers its responses had (empty too)
+    inferred: bool = False  # a literal path segment became {id} by _group, not by a spec or normalize_path
+    spec: bool = False  # the API name is a spec template
+
+
+def _kept_body(event: dict) -> object:
+    """The JSON body of a successful response the gateway kept (`logged: full`), else None."""
+    response = event.get("response") or {}
+    body = response.get("content") if response.get("logged") == "full" else None
+    return body if 200 <= event["status"] <= 299 and isinstance(body, (dict, list)) else None
+
+
+def _readable(event: dict) -> dict | None:
+    """The body suggest() learns from: a successful GET of a known requester answered with a JSON object."""
+    body = _kept_body(event)
+    return body if event["method"] == "GET" and event.get("actor") and isinstance(body, dict) else None
 
 
 def _path_id(template: str, path: str) -> str | None:
@@ -250,12 +330,29 @@ def _path_id(template: str, path: str) -> str | None:
 
 
 def suggest(events: list[dict], *, ownership: Ownership | dict | None = None, templates=()) -> list[dict]:
+    """The APIs of rank(): one entry per API that may be shown, sorted by API."""
+    return rank(events, ownership=ownership, templates=templates)["apis"]
+
+
+def rank(events: list[dict], *, ownership: Ownership | dict | None = None, templates=()) -> dict:
     """Rank owner field candidates per GET API from read_gateway_log() events.
 
-    `ownership` supplies the login rules for S3 (its `owners` are ignored). Returns one entry per API,
-    sorted by API: {"api_id", "status", "actors", "reads", "hidden_paths", "candidates": [...]} where status
-    is "ok", "low_confidence" (first score under CONFIDENT), "insufficient_traffic" or "no_candidates", and
-    hidden_paths counts paths of another response structure left out of the API (_group).
+    `ownership` supplies the login rules for S3 (its `owners` are ignored). Returns {"apis": [...], "hidden":
+    {"paths", "reads"}}. Each API entry is {"api_id", "status", "actors", "reads", "hidden_paths", "inferred",
+    "candidates": [...]} where status is "ok", "low_confidence" (first score under CONFIDENT),
+    "insufficient_traffic" or "no_candidates", hidden_paths counts paths of another response structure left
+    out of the API (_group), and inferred says a literal path segment was taken for a value ({id}) without a
+    spec. Each candidate counts in `missing_paths` the observed paths of the API that lack the field.
+
+    Without a spec, a literal path segment may be a name (/api/users/alice) and nothing in one path tells it
+    from a route word (/api/memo): the same log fits both (#292 4th review). So an API not named by a spec
+    template is shown only when it has the traffic a suggestion needs (MIN_ACTORS requesters with
+    MIN_PER_ACTOR reads, MIN_TOTAL reads): those are the only APIs a person could pick a candidate for. The
+    others are counted in "hidden", by paths and reads, never named. One more sign hides an API whatever its
+    traffic: a fixed segment equal to a user's identity anywhere in the log (_identity_values, e.g.
+    "username": "alice" in a login response while /api/users/alice answers a numeric id only). What still
+    shows: a name that MIN_ACTORS requesters each read MIN_PER_ACTOR times and that no response of the log
+    carries as an identity; a spec template names it {id}.
     """
     if not isinstance(ownership, Ownership):
         ownership = Ownership(ownership)
@@ -264,19 +361,12 @@ def suggest(events: list[dict], *, ownership: Ownership | dict | None = None, te
     def fingerprint(text: str) -> str:
         return hmac.new(key, text.encode(), hashlib.sha256).hexdigest()
 
-    def readable(event: dict) -> dict | None:
-        response = event.get("response") or {}
-        body = response.get("content") if response.get("logged") == "full" else None
-        if event["method"] != "GET" or not event.get("actor") or not 200 <= event["status"] <= 299:
-            return None
-        return body if isinstance(body, dict) else None
-
     # A literal segment seen as a value in any of its own responses is {id} for every read of that path.
     patterns = [pattern for pattern, _, _ in templates]
     valued: dict = {}
     seen: dict = {}  # template -> response structure and reads, for paths no spec template matched
     for event in events:
-        body = readable(event)
+        body = _readable(event)
         if body is None or any(pattern.fullmatch(event["path"]) for pattern in patterns):
             continue
         template = _api_template(event["path"], templates)
@@ -296,22 +386,26 @@ def suggest(events: list[dict], *, ownership: Ownership | dict | None = None, te
         login = login_identity(event, ownership.login_rule(event["method"], event["path"]))
         if login is not None:
             identity[fingerprint(login[0])] = fingerprint(login[1])
-        body = readable(event)
+        body = _readable(event)
         if body is None:
             continue
         actor = event.get("actor")
-        template = _api_template(event["path"], templates)
-        template = grouped.get(template, template)
+        observed = _api_template(event["path"], templates)  # the path before _group, for per-path checks
+        template = grouped.get(observed, observed)
         if template is None:
             continue  # left out of its group: another response structure (see _group)
         api = apis.setdefault(f"GET {template}", _Api())
+        api.spec |= any(pattern.fullmatch(event["path"]) for pattern in patterns)
+        api.inferred |= template != observed
         actor = fingerprint(actor)
         api.reads[actor] = api.reads.get(actor, 0) + 1
         own = identity.get(actor)
         path_id = _path_id(template, event["path"])
         groups = [("", [body])] + list(_lists(body))
+        api.paths.setdefault(observed, set()).update(_lists(body, empty=True))
         for items, objects in groups:
             api.slots[items] = api.slots.get(items, 0) + len(objects)
+            api.path_slots[(items, observed)] = api.path_slots.get((items, observed), 0) + len(objects)
             for item in objects:
                 for owner, raw in _leaves(item):
                     text = _usable(raw)
@@ -322,6 +416,7 @@ def suggest(events: list[dict], *, ownership: Ownership | dict | None = None, te
                     counts = candidate.per_actor.setdefault(actor, {})
                     counts[value] = counts.get(value, 0) + 1
                     candidate.present += 1
+                    candidate.per_path[observed] = candidate.per_path.get(observed, 0) + 1
                     candidate.id_shaped &= _id_shaped(text)
                     if own is not None:
                         candidate.linked += 1
@@ -329,7 +424,20 @@ def suggest(events: list[dict], *, ownership: Ownership | dict | None = None, te
                     if not items and path_id is not None:
                         candidate.path_checked += 1
                         candidate.path_equal += text == path_id
-    return [_rank(api_id, apis[api_id], hidden.get(api_id.partition(" ")[2], 0)) for api_id in sorted(apis)]
+    names = _identity_values(events, fingerprint)
+    # "named_paths": hidden for a user's name, which more traffic will not change (only a spec does)
+    shown, masked = [], {"paths": 0, "reads": 0, "named_paths": 0}
+    for api_id in sorted(apis):
+        left_out, left_reads = hidden.get(api_id.partition(" ")[2], (0, 0))
+        result = _rank(api_id, apis[api_id], left_out)
+        named = not apis[api_id].spec and _named(api_id, names, fingerprint)
+        if apis[api_id].spec or (result["status"] != "insufficient_traffic" and not named):
+            shown.append(result)
+            continue
+        masked["paths"] += len(apis[api_id].paths) + left_out
+        masked["reads"] += result["reads"] + left_reads
+        masked["named_paths"] += (len(apis[api_id].paths) + left_out) if named else 0
+    return {"apis": shown, "hidden": masked}
 
 
 def _rank(api_id: str, api: _Api, hidden: int = 0) -> dict:
@@ -337,7 +445,7 @@ def _rank(api_id: str, api: _Api, hidden: int = 0) -> dict:
     qualified = sum(1 for count in api.reads.values() if count >= MIN_PER_ACTOR)
     # hidden_paths: paths in the same place left out for another response structure; the rule still covers them
     result = {"api_id": api_id, "status": "ok", "actors": len(api.reads), "reads": total, "hidden_paths": hidden,
-              "candidates": []}
+              "inferred": api.inferred, "candidates": []}
     if qualified < MIN_ACTORS or total < MIN_TOTAL:
         result["status"] = "insufficient_traffic"  # counts above say why
         return result
@@ -360,11 +468,19 @@ def _rank(api_id: str, api: _Api, hidden: int = 0) -> dict:
             notes.append("same_for_all_requesters")  # workspaceId, tenantId, visibility ...
         if candidate.path_checked and candidate.path_equal >= MIN_COVERAGE * candidate.path_checked:
             notes.append("equals_path_id")  # usually the object ID; the owner only for user objects
+        # #292 4th review: an API grouped from several paths must have the field on each of them, or the rule
+        # reads no owner there (/api/users/me answering /ownerId inside /api/users/{id} answering /id).
+        # A path whose lists were all empty says nothing either way; one without the list at all lacks it.
+        missing = sum(1 for path, lists in api.paths.items()
+                      if (candidate.items and candidate.items not in lists)
+                      or candidate.per_path.get(path, 0) < MIN_COVERAGE * api.path_slots.get((candidate.items, path), 0))
+        if missing:
+            notes.append("missing_on_paths")
         rule = {"owner": candidate.owner, **({"items": candidate.items} if candidate.items else {})}
         ranked.append({"rule": rule, "score": round(score, 3),
                        "signals": {"consistency": round(s1, 3), "distinctness": round(s2, 3),
                                    "login_match": round(s3, 3), "id_shape": s4},
-                       "notes": notes})
+                       "notes": notes, "missing_paths": missing})
     ranked.sort(key=lambda c: (-c["score"], c["rule"].get("items", ""), c["rule"]["owner"]))
     for upper, lower in zip(ranked, ranked[1:]):
         if round(upper["score"] - lower["score"], 3) < CLOSE:  # patterns cannot choose; a person must
@@ -379,7 +495,8 @@ def _rank(api_id: str, api: _Api, hidden: int = 0) -> dict:
     return result
 
 
-def draft(results: list[dict], config: dict | None = None) -> tuple[dict, list[dict]]:
+def draft(results: list[dict], config: dict | None = None, *, events: list[dict] | None,
+          templates=()) -> tuple[dict, list[dict]]:
     """An ownership configuration draft from confident suggestions, and the APIs a person must decide.
 
     Only an API whose status is "ok" (first score at least CONFIDENT) and whose first candidate is
@@ -396,8 +513,22 @@ def draft(results: list[dict], config: dict | None = None) -> tuple[dict, list[d
     of the API (they would be read with this pointer), and "covers_other_api", when the route also matches
     another API in the results that gets no rule of its own (GET /api/users/{id} also matches
     /api/users/me; a fixed route's own rule goes first, so with one the wider rule is fine).
+
+    #292 4th review: those cases were found one example at a time, so the draft is now checked against the
+    log itself. "missing_on_paths" and "inferred_path" send an API to review when its first candidate lacks
+    the field on one of the API's paths, or when the API joined literal path segments into {id} with no spec
+    (a guess that they are one API, even when a response showed the segment to be a value). And `events`
+    (the log the results came from; None only to skip the check, as unit tests of the reasons above do):
+    every draft rule is applied, in the order a save keeps, to every read the first stage compares with its
+    requester (_gateway_reads) by the first stage's own code (ownership.response_owners). A rule that reads
+    an owner (or a public item) on less than MIN_COVERAGE of one path's reads goes to review as
+    "fails_on_paths"; one that reads paths of another API, shown or hidden (rank() leaves low-traffic and
+    named paths unnamed), goes as "covers_other_api" with "covered_paths", a count.
     """
-    reasons = {}
+    reasons, failed, covered = {}, {}, {}
+    rules = {api["api_id"]: api["candidates"][0]["rule"] for api in results if api["candidates"]}
+    order = list(fixed_first(rules))
+    matches = _matches(order, rules, _gateway_reads(events, templates)) if events is not None else None
     for api in results:
         top = api["candidates"][0] if api["candidates"] else None
         notes = top["notes"] if top else []
@@ -407,21 +538,37 @@ def draft(results: list[dict], config: dict | None = None) -> tuple[dict, list[d
             reasons[api["api_id"]] = "close_to_next" if "close_to_next" in notes else "no_login_link"
         elif api.get("hidden_paths"):
             reasons[api["api_id"]] = "mixed_paths"
+        elif "missing_on_paths" in notes:
+            reasons[api["api_id"]] = "missing_on_paths"
+        elif api.get("inferred"):
+            reasons[api["api_id"]] = "inferred_path"
     covers = {api["api_id"]: [other["api_id"] for other in results
                               if other["api_id"] != api["api_id"] and _covers(api["api_id"], other["api_id"])]
               for api in results}
-    changed = True
-    while changed:  # dropping a rule can leave another API's route covering it
-        changed = False
-        for api in results:
-            name = api["api_id"]
-            if name not in reasons and any(other in reasons for other in covers[name]):
-                reasons[name], changed = "covers_other_api", True
+    while True:
+        changed = True
+        while changed:  # dropping a rule can leave another API's route covering it
+            changed = False
+            for api in results:
+                name = api["api_id"]
+                if name not in reasons and any(other in reasons for other in covers[name]):
+                    reasons[name], changed = "covers_other_api", True
+        if matches is None:
+            break
+        failing, foreign = _check([name not in reasons for name in order], order, matches)
+        if not failing and not foreign:
+            break
+        # dropping one rule changes which rule reads the others' paths, so check again
+        for name, paths in failing.items():
+            reasons[name], failed[name] = "fails_on_paths", paths
+        for name, paths in foreign.items():
+            if name not in reasons:
+                reasons[name], covered[name] = "covers_other_api", paths
     owners, review = {}, []
     for api in results:
         name = api["api_id"]
         if name not in reasons:
-            owners[name] = api["candidates"][0]["rule"]
+            owners[name] = rules[name]
             continue
         # The top candidates (up to TOP, as many as suggest() kept) go with the reason, so a person can
         # decide without searching the full output; ties of three are common.
@@ -429,19 +576,97 @@ def draft(results: list[dict], config: dict | None = None) -> tuple[dict, list[d
                 "candidates": [{"rule": c["rule"], "score": c["score"]} for c in api["candidates"][:TOP]]}
         if reasons[name] == "covers_other_api":
             item["covers"] = [other for other in covers[name] if other in reasons]
+            if covered.get(name):
+                item["covered_paths"] = covered[name]  # by count: a hidden path may hold a name
         elif reasons[name] == "mixed_paths":
             item["hidden_paths"] = api["hidden_paths"]
+        elif reasons[name] == "missing_on_paths":
+            item["missing_paths"] = api["candidates"][0]["missing_paths"]
+        elif reasons[name] == "fails_on_paths":
+            item["failed_paths"] = failed[name]
         review.append(item)
-    # The first matching rule is used (first stage, gateway): fixed routes first, as a save orders them.
-    owners = dict(sorted(owners.items(), key=lambda item: -_literal_parts(item[0])))
-    configuration = {"owners": owners, "logins": dict((config or {}).get("logins") or {})}
+    configuration = {"owners": fixed_first(owners), "logins": dict((config or {}).get("logins") or {})}
     if (config or {}).get("selves"):
         configuration["selves"] = dict(config["selves"])
     return configuration, review
 
 
+def fixed_first(owners: dict) -> dict:
+    """Rules with more fixed path parts first, otherwise in the given order (#292 review).
+
+    The first stage and the gateway use the first rule whose route matches, so with /api/users/profile and
+    /api/users/{id} the order decides which pointer reads /api/users/profile. Fixed first is the OpenAPI
+    rule (inventory.traffic.spec_templates does the same) and does not depend on how a file was written.
+    A save (ops.ownership_settings) and the draft use this one order.
+    """
+    return dict(sorted(owners.items(), key=lambda item: -_literal_parts(item[0])))  # sorted() is stable
+
+
+def _gateway_reads(events: list[dict], templates=()) -> list[tuple]:
+    """(event, observed path) of every read whose owner the first stage compares with its requester: a
+    successful GET of a known requester whose JSON body was kept, an object or a list (#292 4th review: a
+    list body is not ranked, but the gateway reads it with the rule). Without a requester mark_owners leaves
+    owner_is_other missing, so an anonymous read neither proves nor breaks a rule (one anonymous 200 on
+    another path sent a good rule to review)."""
+    return [(event, _api_template(event["path"], templates)) for event in events
+            if event["method"] == "GET" and event.get("actor") and _kept_body(event) is not None]
+
+
+def _matches(order: list[str], rules: dict, reads: list[tuple]) -> list[tuple]:
+    """For each read, (event, observed path, [(index in `order`, OwnerRule, status)] of every rule whose route
+    matches, in order). Computed once; _check then takes the first one still in the draft.
+
+    A read whose list (`items`) is empty names no owner either way, so that rule's match is left out.
+    """
+    if not order:
+        return []
+    parsed = Ownership({"owners": {name: rules[name] for name in order}}).owners  # same order as `order`
+    out = []
+    for event, observed in reads:
+        body = _kept_body(event)
+        hits = []
+        for index, (verb, pattern, rule) in enumerate(parsed):
+            if verb != "GET" or not pattern.match(event["path"]):
+                continue
+            try:
+                if rule.items and pointer_value(body, rule.items) == []:
+                    hits.append((index, rule, None))
+                    continue
+            except LookupError:
+                pass
+            hits.append((index, rule, response_owners(event, rule)[1]))
+        if hits:
+            out.append((event, observed, hits))
+    return out
+
+
+def _check(drafted: list[bool], order: list[str], matches: list[tuple]) -> tuple[dict, dict]:
+    """Apply the drafted rules (`drafted[i]` for `order[i]`) to the reads: ({key: paths it reads an owner on
+    less than MIN_COVERAGE of the reads}, {key: paths of another API it reads}).
+
+    Paths are observed paths (normalize_path, so /api/users/5 and /api/users/6 are one). A drafted API never
+    joined paths by a guess (those go to review as "inferred_path"), so its own reads have its own path; any
+    other path its rule reads belongs to another API that has no earlier rule.
+    """
+    counts: dict = {}  # (key, path) -> [good, reads]
+    for event, observed, hits in matches:
+        hit = next(((index, status) for index, _, status in hits if drafted[index]), None)
+        if hit is None or hit[1] is None:
+            continue
+        count = counts.setdefault((order[hit[0]], observed), [0, 0])
+        count[0] += hit[1] in ("ok", "public")
+        count[1] += 1
+    failing, foreign = {}, {}
+    for (key, path), (good, total) in counts.items():
+        if good < MIN_COVERAGE * total:
+            failing[key] = failing.get(key, 0) + 1
+        if path != key.partition(" ")[2]:
+            foreign[key] = foreign.get(key, 0) + 1
+    return failing, foreign
+
+
 def _literal_parts(api_id: str) -> int:
-    return sum(1 for part in api_id.partition(" ")[2].split("/") if part and not PARAM.fullmatch(part))
+    return len(_literals(api_id))
 
 
 def _covers(api_id: str, other: str) -> bool:
@@ -473,11 +698,17 @@ def main(argv: list[str] | None = None) -> int:
             config = json.load(handle)
     with open(args.log, encoding="utf-8") as handle:
         events, _ = read_gateway_log(handle)
-    results = suggest(events, ownership=config)
+    report = rank(events, ownership=config)
+    results = report["apis"]
     json.dump(results, sys.stdout, ensure_ascii=False, indent=2)
     sys.stdout.write("\n")
+    hidden = report["hidden"]
+    if hidden["paths"]:
+        print(f"hidden: {hidden['paths']} path(s), {hidden['reads']} read(s) without a spec template, not shown "
+              f"because a segment may be a name: {hidden['paths'] - hidden['named_paths']} with too little traffic, "
+              f"{hidden['named_paths']} with a segment equal to a user's name in the log", file=sys.stderr)
     if args.draft:
-        configuration, review = draft(results, config)
+        configuration, review = draft(results, config, events=events)
         try:
             with open(args.draft, "x", encoding="utf-8") as handle:  # "x": an existing file is kept
                 json.dump(configuration, handle, ensure_ascii=False, indent=2)
@@ -490,7 +721,10 @@ def main(argv: list[str] | None = None) -> int:
         for item in review:
             shown = ", ".join(f"{_rule_text(c['rule'])} {c['score']:.3f}" for c in item["candidates"])
             why = item["reason"] + (f": also {', '.join(item['covers'])}" if item.get("covers") else "") \
-                + (f": {item['hidden_paths']} path(s) of another structure" if item.get("hidden_paths") else "")
+                + (f": {item['hidden_paths']} path(s) of another structure" if item.get("hidden_paths") else "") \
+                + (f": {item['missing_paths']} path(s) without the field" if item.get("missing_paths") else "") \
+                + (f": no owner read on {item['failed_paths']} path(s)" if item.get("failed_paths") else "") \
+                + (f": also reads {item['covered_paths']} path(s) of other APIs" if item.get("covered_paths") else "")
             print(f"review: {item['api_id']} ({why})" + (f" -> {shown}" if shown else ""), file=sys.stderr)
     return 0
 

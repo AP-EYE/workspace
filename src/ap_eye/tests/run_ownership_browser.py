@@ -21,7 +21,7 @@ from ap_eye.ops.server import create_app
 from ap_eye.tests.test_inventory_store import DSN
 from ap_eye.tests.test_ops import PASSWORD, OpsServerTests
 from ap_eye.tests.test_ops_ownership_settings import RAW, evidence_only, log_text
-from ap_eye.tests.test_owner_suggest import LOGIN_LINES, LOGINS, NAMES, by_name, me, memos, vulnshop
+from ap_eye.tests.test_owner_suggest import COMMON, LOGIN_LINES, LOGINS, NAMES, USERS, by_name, line, me, memos, vulnshop
 
 
 def main():
@@ -40,6 +40,15 @@ def main():
     logs['evidence'].write_text(log_text(evidence_only(vulnshop())), encoding='utf-8')
     named = lambda u: {'user': {'username': NAMES[u], 'id': u}}
     logs['grouping'].write_text(log_text(LOGIN_LINES + by_name(4, named) + me(1)), encoding='utf-8')
+    # #292 4th review: /me answering /ownerId next to names answering /id with four shared fields, and one
+    # requester sweeping names next to the VulnShop/Memos log.
+    logs['owner-field'] = args.output / 'names-and-me-owner-field.log'
+    logs['owner-field'].write_text(log_text(LOGIN_LINES + by_name(4, lambda u: {**COMMON, 'id': u})
+                                            + me(1, lambda u: {**COMMON, 'ownerId': u})), encoding='utf-8')
+    sweep = [line(10 * t + i, 'GET', f'/api/users/{name}', token=USERS[5], body={'id': 50 + i})
+             for t in range(4) for i, name in enumerate(('alice', 'bob', 'carol'))]
+    logs['sweep'] = args.output / 'sweep.log'
+    logs['sweep'].write_text(log_text(vulnshop() + memos() + sweep), encoding='utf-8')
     listener = socket.socket()
     listener.bind(('127.0.0.1', 0))
     base = f'http://127.0.0.1:{listener.getsockname()[1]}'
@@ -188,6 +197,28 @@ def main():
                 for raw in ('alice', 'bob', 'carol', '/api/users/me'):
                     assert raw not in table, raw
                 page.screenshot(path=str(args.output / 'grouping.png'), full_page=True)
+
+                # #292 4th review (1): the first candidate lacks the field on /me, folded in by four shared
+                # fields. It goes to review and the candidate says on how many paths it is missing.
+                page.locator('#owner-file').set_input_files(str(logs['owner-field']))
+                expect(page.locator('#owner-table')).to_contain_text('1순위 필드가 없는 경로가 있음')
+                expect(page.locator('#owner-table')).to_contain_text('이 필드가 없는 경로 1개')
+                expect(page.locator('#owner-pick-confident')).to_have_count(0)
+                table = page.locator('#owner-table').inner_text()
+                for raw in ('alice', 'bob', 'carol', '/api/users/me'):
+                    assert raw not in table, raw
+                page.screenshot(path=str(args.output / 'missing-on-paths.png'), full_page=True)
+
+                # #292 4th review (2): one requester sweeping names. The paths are counted, never named, and
+                # the /api/users/{id} rule, which would read them too, goes to review from the log check.
+                page.locator('#owner-file').set_input_files(str(logs['sweep']))
+                expect(page.locator('[data-owner-hidden]')).to_contain_text('경로 3개(조회 12건)')
+                expect(page.locator('#owner-table')).to_contain_text('소유자를 읽지 못하는 경로가 있음')
+                expect(page.locator('#owner-pick-confident')).to_contain_text('1개')  # GET /api/memo only
+                content = page.content()
+                for raw in ('alice', 'bob', 'carol'):
+                    assert raw not in content, raw
+                page.screenshot(path=str(args.output / 'hidden-names.png'), full_page=True)
                 context.close()
 
                 # Mobile width: no sideways page scroll, table scrolls inside its wrapper.

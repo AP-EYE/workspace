@@ -2396,14 +2396,33 @@ const OPS_OWNERSHIP_MAX_BYTES = 2_000_000;
 const opsOwnerStatus = {ok: '추천 가능', low_confidence: '확신 낮음', insufficient_traffic: '트래픽 부족', no_candidates: '후보 없음'};
 const opsOwnerReason = {close_to_next: '1·2순위 점수가 비슷함', no_login_link: '로그인 근거 없음', low_confidence: '확신 낮음',
   insufficient_traffic: '트래픽 부족', no_candidates: '후보 없음',
-  mixed_paths: '같은 자리에 응답 구조가 다른 경로가 있음', covers_other_api: '규칙이 다른 API 경로에도 적용됨'};
+  mixed_paths: '같은 자리에 응답 구조가 다른 경로가 있음', covers_other_api: '규칙이 다른 API 경로에도 적용됨',
+  missing_on_paths: '1순위 필드가 없는 경로가 있음', inferred_path: '명세 없이 경로 조각을 {id}로 묶음',
+  fails_on_paths: '이 로그에 적용하면 소유자를 읽지 못하는 경로가 있음'};
 // Why a rule would also read paths it was not ranked on (#292 review): the reason alone does not say which.
 const opsOwnerReach = (api, review) => [
   api.hidden_paths ? `응답 구조가 달라 이 API에서 뺀 경로 ${api.hidden_paths}개가 있어요. 이 규칙을 넣으면 그 경로에도 적용돼요.` : '',
   review?.covers?.length ? `이 규칙은 ${review.covers.join(', ')}에도 적용돼요. 그 API의 규칙을 먼저 정하세요.` : '',
+  review?.covered_paths ? `이 규칙은 이 로그에서 다른 API의 경로 ${review.covered_paths}개에도 적용돼요(보이지 않는 경로 포함).` : '',
+  review?.failed_paths ? `1순위 규칙을 이 로그에 적용하면 경로 ${review.failed_paths}개에서 소유자를 읽지 못해요(다른 API 경로 포함).` : '',
+  review?.reason === 'inferred_path' ? '서로 다른 경로를 같은 API로 본 것은 추정이에요. OpenAPI 명세를 등록하면 확실해져요.' : '',
 ].filter(Boolean).map((text) => `<p class="hint owner-reason">${safe(text)}</p>`).join('');
 const opsOwnerNote = {no_login_link: '로그인 근거 없음', close_to_next: '다음 후보와 비슷', same_for_all_requesters: '모든 요청자에게 같음',
   equals_path_id: '경로 ID와 같음'};
+// #292 4th review: a candidate missing on some paths of its API reads no owner there.
+const opsOwnerNotes = (candidate) => candidate.notes.map((note) => (note === 'missing_on_paths'
+  ? `이 필드가 없는 경로 ${candidate.missing_paths}개` : opsOwnerNote[note] || note)).join(', ');
+// Paths with no spec template are counted, never named, when they may hold a user's name (#292 4th review):
+// too little traffic (more traffic shows them) or a segment equal to a user's name in the log (only a spec does).
+const opsOwnerHidden = (hidden) => {
+  if (!hidden?.paths) return '';
+  const named = hidden.named_paths || 0;
+  const few = hidden.paths - named;
+  return `<p class="hint" data-owner-hidden>명세가 없는 경로 ${safe(hidden.paths)}개(조회 ${safe(hidden.reads)}건)는 경로에 사용자 이름이 들어 있을 수 있어 보여 주지 않아요.`
+    + (few ? ` 읽은 사람이 적은 경로 ${safe(few)}개는 후보를 낼 만큼 트래픽이 쌓이면 보여요.` : '')
+    + (named ? ` 로그의 사용자 이름과 같은 조각이 있는 경로 ${safe(named)}개는 트래픽과 상관없이 가려요.` : '')
+    + ' OpenAPI 명세를 등록하면 모두 보여요.</p>';
+};
 const opsOwnerPointer = (rule) => (rule.query ? `?${rule.query}` : rule.items ? `${rule.items}[]${rule.owner}` : rule.owner);
 // owners·logins always, selves (#282) only when the configuration has it, so a save or download keeps it.
 const opsOwnerConfig = (source) => ({owners: {...(source.owners || {})}, logins: {...(source.logins || {})},
@@ -2428,7 +2447,7 @@ function opsOwnerRow(api, index, current, review) {
   const reason = (review ? `<p class="hint owner-reason">검토 필요: ${safe(opsOwnerReason[review.reason] || review.reason)}</p>` : '')
     + opsOwnerReach(api, review);
   const options = api.candidates.map((candidate, at) => {
-    const notes = candidate.notes.map((note) => opsOwnerNote[note] || note).join(', ');
+    const notes = opsOwnerNotes(candidate);
     return `<label class="owner-option"><input type="radio" name="owner-${index}" value="${at}"${opsOwnerSame(candidate.rule, current) ? ' checked' : ''}>`
       + `<code>${safe(opsOwnerPointer(candidate.rule))}</code> <span>점수 ${safe(candidate.score.toFixed(3))}</span>${notes ? ` <span class="hint-inline">${safe(notes)}</span>` : ''}</label>`;
   });
@@ -2495,13 +2514,18 @@ async function renderOwnership(user) {
       $('#owner-table').innerHTML = '<p class="hint">이 로그에는 응답 본문이 남은 줄이 없어 추천할 수 없어요. 통합 서비스(evidence.js) 로그라면 log.js 형식 로그를 올려 주세요.</p>';
       return;
     }
-    if (!result.apis.length) { $('#owner-table').innerHTML = '<p class="hint">본문이 남은 성공 GET 조회가 없어 후보를 낼 API가 없어요.</p>'; return; }
+    if (!result.apis.length) {
+      $('#owner-table').innerHTML = (result.hidden?.paths ? '' : '<p class="hint">본문이 남은 성공 GET 조회가 없어 후보를 낼 API가 없어요.</p>')
+        + opsOwnerHidden(result.hidden);
+      return;
+    }
     const review = Object.fromEntries(result.review.map((row) => [row.api_id, row]));
     originals = Object.fromEntries(result.apis.map((row) => [row.api_id, config.owners[row.api_id]]));
     const confident = Object.keys(result.draft.owners).length;
     $('#owner-table').innerHTML = (confident ? `<div class="backup-actions"><button type="button" id="owner-pick-confident">확신 있는 후보 ${confident}개 모두 고르기</button></div>` : '')
       + `<div class="table-wrap" tabindex="0"><table class="owner-table"><thead><tr><th scope="col">API</th><th scope="col">소유자 필드 후보</th></tr></thead><tbody>`
-      + result.apis.map((row, index) => opsOwnerRow(row, index, config.owners[row.api_id], review[row.api_id])).join('') + '</tbody></table></div>';
+      + result.apis.map((row, index) => opsOwnerRow(row, index, config.owners[row.api_id], review[row.api_id])).join('') + '</tbody></table></div>'
+      + opsOwnerHidden(result.hidden);
     $('#owner-table').querySelectorAll('input[type="radio"]').forEach((input) => input.addEventListener('change', () => {
       if (!readConfig()) { input.checked = false; return; }
       const row = result.apis[Number(input.name.slice('owner-'.length))];

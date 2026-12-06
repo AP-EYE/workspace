@@ -22,7 +22,8 @@ from datetime import timezone
 
 from psycopg.types.json import Jsonb
 
-from ap_eye.screening.owner_suggest import draft, suggest
+from ap_eye.screening.owner_suggest import draft, rank
+from ap_eye.screening.owner_suggest import fixed_first as _fixed_first  # one order for a save and the draft
 from ap_eye.screening.ownership import Ownership
 
 KIND = 'ownership'
@@ -75,23 +76,6 @@ def _rule_problem(section: str, rule: dict) -> str | None:
     return None
 
 
-PARAM = re.compile(r'\{[^/{}]+\}')
-
-
-def _literal_parts(route: str) -> int:
-    return sum(1 for part in route.partition(' ')[2].split('/') if part and not PARAM.fullmatch(part))
-
-
-def _fixed_first(section: dict) -> dict:
-    """Rules with more fixed path parts first, otherwise in the given order (#292 review).
-
-    The first stage and the gateway use the first rule whose route matches, so with /api/users/profile and
-    /api/users/{id} the order decides which pointer reads /api/users/profile. Fixed first is the OpenAPI
-    rule (inventory.traffic.spec_templates does the same) and does not depend on how a file was written.
-    """
-    return dict(sorted(section.items(), key=lambda item: -_literal_parts(item[0])))  # sorted() is stable
-
-
 def _in_order(config: dict, order: object) -> dict:
     """`config` read back from JSONB (which reorders object keys) in the order recorded at save time."""
     out = {}
@@ -136,14 +120,19 @@ def suggestions(events: list[dict], *, config: dict | None, templates=()) -> dic
 
     `config` supplies the login rules (the login match is the strongest signal); its owners are
     not used for ranking. With no kept response body the result says so instead of ranking nothing.
+    `hidden` counts the paths (and reads) left unnamed: no spec template, and too little traffic or a segment
+    equal to a user's name in the log (`named_paths`, rank()).
     """
     kept = with_body(events)
     log = {'events': len(events), 'with_body': kept}
     if not kept:
-        return {'status': 'no_body', 'log': log, 'apis': [], 'draft': None, 'review': []}
-    results = suggest(events, ownership=config, templates=templates)
-    configuration, review = draft(results, config)
-    return {'status': 'ok', 'log': log, 'apis': results, 'draft': configuration, 'review': review}
+        return {'status': 'no_body', 'log': log, 'apis': [], 'hidden': {'paths': 0, 'reads': 0, 'named_paths': 0},
+                'draft': None, 'review': []}
+    report = rank(events, ownership=config, templates=templates)
+    # The draft is checked against the same log by the first stage's own code (owner_suggest.draft).
+    configuration, review = draft(report['apis'], config, events=events, templates=templates)
+    return {'status': 'ok', 'log': log, 'apis': report['apis'], 'hidden': report['hidden'], 'draft': configuration,
+            'review': review}
 
 
 def _scope(context: dict) -> tuple[str, tuple]:
