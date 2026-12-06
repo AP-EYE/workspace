@@ -1,0 +1,76 @@
+{
+  "crapi": {
+    "owners": {
+      "GET /identity/api/v2/vehicle/{id}/location": {
+        "owner": "/email",
+        "owner_only": true
+      }
+    },
+    "selves": {
+      "GET /identity/api/v2/user/dashboard": {
+        "user": "/email"
+      }
+    }
+  },
+  "dvapi": {
+    "owners": {
+      "GET /api/getNote": {
+        "owner_only": true,
+        "query": "username"
+      },
+      "GET /api/user/{username}": {
+        "owner": "/user/username",
+        "owner_only": false
+      }
+    },
+    "selves": {
+      "GET /api/profile": {
+        "user": "/user/username"
+      }
+    }
+  },
+  "vuln-bank": {
+    "logins": {
+      "POST /api/v1/merchants/login": {
+        "token": "/token",
+        "user": "/merchant/id"
+      }
+    },
+    "owners": {
+      "GET /api/v1/payments/merchant_id/{id}": {
+        "owner": "/merchant_id",
+        "owner_only": true
+      },
+      "GET /api/v1/payments/{paymentId}": {
+        "owner": "/payment/merchant_id",
+        "owner_only": true
+      }
+    }
+  },
+  "vulnshop": {
+    "logins": {
+      "POST /api/auth/login": {
+        "token": "/token",
+        "user": "/user/id"
+      }
+    },
+    "owners": {
+      "GET /api/cart": {
+        "owner_only": true,
+        "query": "user_id"
+      },
+      "GET /api/orders": {
+        "owner_only": true,
+        "query": "user_id"
+      },
+      "GET /api/orders/{id}": {
+        "owner": "/order/user_id",
+        "owner_only": true
+      },
+      "GET /api/users/{id}": {
+        "owner": "/user/id",
+        "owner_only": true
+      }
+    }
+  }
+}
