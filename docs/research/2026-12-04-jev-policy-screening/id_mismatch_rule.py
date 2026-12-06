@@ -12,6 +12,12 @@ ROOT = HERE.parents[2]
 GT = ROOT / 'docs/research/2026-12-04-artex-ground-truth'  # #302 ground truth
 OUT = HERE / 'jev-policy'
 RUNS = ['results', 'results-r2', 'results-r3']
+# 109 sent first + 18 added after the #302 policy fix; run n of the extra set is f'results-extra{suffix}'.
+EXTRA = {'results': 'results-extra', 'results-r2': 'results-extra-r2', 'results-r3': 'results-extra-r3'}
+
+
+def rows(*names):
+    return [json.loads(x) for n in names for x in (OUT / f'{n}.jsonl').read_text(encoding='utf-8').splitlines()]
 
 
 def owner_ref(state):
@@ -21,6 +27,8 @@ def owner_ref(state):
     q = {k: v for d in cur['query'] for k, v in d.items()} if isinstance(cur['query'], list) else {}
     if loc == 'query parameter username':
         return q.get('username')
+    if loc == 'query parameter user_id, else the caller':
+        return q.get('user_id')  # no query: the caller's own cart or orders
     if loc.endswith('/user/id'):
         return (js.get('user') or {}).get('id')
     if loc.endswith('/order/user_id'):
@@ -38,8 +46,9 @@ def owner_ref(state):
 
 def main():
     gt = {g['request_id']: g['label'] for g in map(json.loads, (GT / 'ground-truth-656.jsonl').read_text(encoding='utf-8').splitlines())}
-    reqs = {r['request_id']: r['payload']['state'] for r in map(json.loads, (OUT / 'requests.jsonl').read_text(encoding='utf-8').splitlines())}
-    runs = {n: {r['request_id']: r['choice'] for r in map(json.loads, (OUT / f'{n}.jsonl').read_text(encoding='utf-8').splitlines())} for n in RUNS}
+    reqs = {r['request_id']: r['payload']['state'] for r in rows('requests', 'requests-extra')}
+    runs = {n: {r['request_id']: r['choice'] for r in rows(n, EXTRA[n])} for n in RUNS}
+    assert all(set(runs[n]) == set(reqs) for n in RUNS) and len(reqs) == 127
 
     flips = [rid for rid in reqs if len({runs[n][rid] for n in RUNS}) > 1]
     mismatch = {}

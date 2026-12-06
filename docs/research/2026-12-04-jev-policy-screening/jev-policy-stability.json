@@ -2,18 +2,18 @@
   "model_calls": 0,
   "per_run_choices": {
     "results": {
-      "insufficient": 37,
-      "normal": 46,
+      "insufficient": 40,
+      "normal": 61,
       "suspect": 26
     },
     "results-r2": {
-      "insufficient": 37,
-      "normal": 47,
+      "insufficient": 40,
+      "normal": 62,
       "suspect": 25
     },
     "results-r3": {
-      "insufficient": 37,
-      "normal": 47,
+      "insufficient": 40,
+      "normal": 62,
       "suspect": 25
     }
   },
@@ -31,8 +31,7 @@
   "unstable_requests": 14,
   "unstable_by_label": {
     "bola": 8,
-    "normal": 2,
-    "pending": 4
+    "normal": 6
   },
   "unstable_detail": [
     {
@@ -91,7 +90,7 @@
     },
     {
       "request_id": "d2b3f8a406460253c52b2da68f513ad7",
-      "label": "pending",
+      "label": "normal",
       "choices": [
         "normal",
         "normal",
@@ -100,7 +99,7 @@
     },
     {
       "request_id": "1567825d3fa5dc9dec0a061aae094bbe",
-      "label": "pending",
+      "label": "normal",
       "choices": [
         "insufficient",
         "normal",
@@ -145,7 +144,7 @@
     },
     {
       "request_id": "fca27898d3eb62c40bfe379d82276ee6",
-      "label": "pending",
+      "label": "normal",
       "choices": [
         "insufficient",
         "insufficient",
@@ -154,7 +153,7 @@
     },
     {
       "request_id": "69fca9d735677bd855c8f853cdab40ea",
-      "label": "pending",
+      "label": "normal",
       "choices": [
         "insufficient",
         "suspect",
@@ -168,38 +167,38 @@
   },
   "jev_plus_rule": {
     "results": {
-      "to_llm": 64,
-      "to_llm_pending": 29,
-      "to_llm_bola": 33,
-      "to_llm_normal": 2,
+      "to_llm": 67,
+      "to_llm_normal": 28,
+      "to_llm_pending": 4,
+      "to_llm_bola": 35,
       "bola_missed": []
     },
     "results-r2": {
-      "to_llm": 63,
-      "to_llm_pending": 28,
-      "to_llm_bola": 33,
-      "to_llm_normal": 2,
+      "to_llm": 66,
+      "to_llm_normal": 27,
+      "to_llm_pending": 4,
+      "to_llm_bola": 35,
       "bola_missed": []
     },
     "results-r3": {
-      "to_llm": 63,
-      "to_llm_pending": 28,
-      "to_llm_bola": 33,
-      "to_llm_normal": 2,
+      "to_llm": 66,
+      "to_llm_normal": 27,
+      "to_llm_pending": 4,
+      "to_llm_bola": 35,
       "bola_missed": []
     }
   },
   "jev_only": {
     "results": {
-      "to_llm": 63,
+      "to_llm": 66,
       "bola_missed": 1
     },
     "results-r2": {
-      "to_llm": 62,
+      "to_llm": 65,
       "bola_missed": 1
     },
     "results-r3": {
-      "to_llm": 62,
+      "to_llm": 65,
       "bola_missed": 1
     }
   }

@@ -11,12 +11,15 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 GT = ROOT / 'docs/research/2026-12-04-artex-ground-truth'
 OLD = ROOT / 'docs/research/2026-12-04-jev-artex'
-RUNS = {'jev_policy': HERE / 'jev-policy/results.jsonl', 'semif_policy': HERE / 'jev-policy/semif-run/results.jsonl',
+# Policy runs: 109 sent first + 18 added after the #302 policy fix (same runner and model).
+RUNS = {'jev_policy': [HERE / 'jev-policy/results.jsonl', HERE / 'jev-policy/results-extra.jsonl'],
+        'semif_policy': [HERE / 'jev-policy/semif-run/results.jsonl', HERE / 'jev-policy/semif-run-extra/results.jsonl'],
         'jev_no_policy': OLD / 'live-first/results.jsonl', 'semif_no_policy': OLD / 'semif-final/results.jsonl'}
 
 
-def load(p):
-    return {r['request_id']: r for r in map(json.loads, p.read_text(encoding='utf-8').splitlines())}
+def load(paths):
+    paths = paths if isinstance(paths, list) else [paths]
+    return {r['request_id']: r for p in paths for r in map(json.loads, p.read_text(encoding='utf-8').splitlines())}
 
 
 def auc(pos, neg):
