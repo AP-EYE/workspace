@@ -97,7 +97,7 @@ def main():
                        'owner_write_request_id': seed[1] if seed else None,
                        'response_note_matches_prior_owner_write': content_matches,
                        'note_returned': bool(note_returned),
-                       'policy_source': str(POLICY), 'policy_entry': 'owners.GET /api/getNote',
+                       'policy_source': POLICY.relative_to(ROOT).as_posix(), 'policy_entry': 'owners.GET /api/getNote',
                        'policy_status': 'existing reviewed configuration, not independently recovered original fixture',
                        'review_status': 'evidence_derived_requires_independent_review_before_benchmark_freeze'})
     assert len({r['request_id'] for r in output}) == len(output)
@@ -107,7 +107,8 @@ def main():
                'newly_resolved_from_inconclusive': dict(Counter(r['recovered_outcome'] for r in output
                     if r['old_outcome'] == 'inconclusive' and r['recovered_outcome'] != 'inconclusive')),
                'raw_sha256': RAW_SHA, 'public_sha256': sha(PUBLIC), 'policy_sha256': sha(POLICY),
-               'runner_sha256': sha(Path(__file__)),
+               # LF-normalized so a CRLF checkout gives the same runner hash.
+               'runner_sha256': hashlib.sha256(Path(__file__).read_bytes().replace(b'\r\n', b'\n')).hexdigest(),
                'limitations': ['ground truth is conditional on reviewed owner_only configuration',
                     'identity may be established by a later profile with the exact same token in the same run; retrospective labels only',
                     'no model outputs or Jev scores used; original labels unchanged',

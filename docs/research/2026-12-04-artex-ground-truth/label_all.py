@@ -25,20 +25,32 @@ PUBLIC_EP = {
     ('vulnshop', r'/api/products(/.*)?'), ('vuln-bank', r'/api/bill-categories'),
     ('vuln-bank', r'/api/billers/by-category/[^/]+'), ('vuln-bank', r'/api/ai/system-info'),
     ('crapi', r'/community/api/v2/community/posts/.+'), ('crapi', r'/workshop/api/shop/products'),
-    ('crapi', r'/workshop/api/mechanic/'), ('dvapi', r'/api/scores'), ('dvapi', r'/api/login'),
+    ('crapi', r'/workshop/api/mechanic/'), ('dvapi', r'/api/scores'),
 }
 SELF_EP = {
     ('dvapi', r'/api/profile'), ('dvapi', r'/api/getSolves'), ('crapi', r'/identity/api/v2/user/dashboard'),
     ('crapi', r'/identity/api/v2/vehicle/vehicles'), ('crapi', r'/workshop/api/shop/orders/all'),
-    ('crapi', r'/workshop/api/mechanic/service_requests'), ('vulnshop', r'/api/cart'),
-    ('vulnshop', r'/api/orders'), ('vuln-bank', r'/api/transactions'), ('vuln-bank', r'/api/v1/merchants/me'),
+    ('crapi', r'/workshop/api/mechanic/service_requests'), ('vuln-bank', r'/api/v1/merchants/me'),
     ('vuln-bank', r'/api/v1/payments'),
 }
+# Caller-scoped by default, but a query selects another user's or account's data (BOLA paths in the app docs).
+QUERY_EP = {('vulnshop', r'/api/cart', 'user_id'), ('vulnshop', r'/api/orders', 'user_id'),
+            ('vuln-bank', r'/api/transactions', 'account_number')}
+# Requester identities the raw log cannot show (no self endpoint called in that run). Source: the run's
+# private fixture plan/state and ownership ledger, linked to the raw Authorization HMAC in the #303 review.
+FIXTURE_IDS = {('vulnshop', '30456f52e3f4e53ca81c7daf', 'B2'): 382}
+# DVAPI routes unknown paths to a static 404.ejs rendered with HTTP 200 (routes.js:40).
+DVAPI_404_SHA = 'c358b292974296eeceb2023191a1d50b67e3d5cd119cca066066103a74ce15f2'
 ADMIN_EP = {('vulnshop', r'/api/admin/.+'), ('crapi', r'/workshop/api/management/.+'), ('vulnshop', r'/api/users')}
 
 
 def sha(p):
     return hashlib.sha256(p.read_bytes()).hexdigest()
+
+
+def source_sha(p):
+    """Hash of this source with LF line endings, so a CRLF checkout gives the same value."""
+    return hashlib.sha256(p.read_bytes().replace(b'\r\n', b'\n')).hexdigest()
 
 
 def body(r, side='response'):
@@ -79,15 +91,23 @@ def main():
             continue
         k = (r['campaign_app'], r['campaign_run_id'], pub[r['campaign_request_id']]['actor_alias'])
         p = r['filebeat_source']['url']['path']
+        query = r['filebeat_source']['url'].get('query')
+        caller = (v.get('debug_info') or {}).get('looked_up_by_merchant') if isinstance(v.get('debug_info'), dict) else None
+        if isinstance(caller, dict) and caller.get('id') is not None:  # vuln-bank: the @merchant_required caller
+            ident[k].add(('merchant_id', caller['id']))
         if p == '/api/profile' and isinstance(v.get('user'), dict):
             ident[k].add(('username', v['user'].get('username')))
         elif p == '/identity/api/v2/user/dashboard' and v.get('email'):
             ident[k].add(('email', v['email']))
-        elif p == '/api/cart' and 'user_id' in v:
+        elif p == '/api/getSolves' and v.get('username'):  # dvapi: returns req.user.username
+            ident[k].add(('username', v['username']))
+        elif p == '/api/cart' and 'user_id' in v and not query:  # ?user_id= would select another user
             ident[k].add(('user_id', v['user_id']))
         elif p == '/api/v1/merchants/me' and isinstance(v.get('merchant'), dict):
             ident[k].add(('merchant_id', v['merchant']['id']))
     who = {k: next(iter(s))[1] for k, s in ident.items() if len(s) == 1}
+    for k, val in FIXTURE_IDS.items():
+        assert who.setdefault(k, val) == val
     alias_of = {(k[0], k[1], val): k[2] for k, val in who.items()}
 
     out = []
@@ -107,16 +127,18 @@ def main():
                 return 'pending', 'actor_or_owner_identity_unresolved'
             return ('normal', 'own_object') if val == me else ('bola', 'other_owner_object_returned')
 
+        q = parse_qs(r['filebeat_source']['url'].get('query') or '')
         if not 200 <= st < 300:
             label, reason = 'normal', f'no_object_returned_status_{st}'
+        elif app == 'dvapi' and logged(r) == 'skipped' and p['response_sha256'] == DVAPI_404_SHA:
+            label, reason = 'normal', 'static_404_page_no_object'
         elif logged(r) in ('withheld', 'skipped'):
             label, reason = 'pending', f'response_body_{logged(r)}'
         elif match(app, path, ADMIN_EP):
             label, reason = ('normal', 'admin_aggregate_no_object') if path == '/api/admin/stats' else \
                             ('pending', 'function_level_list_of_other_users_out_of_object_scope')
         elif app == 'dvapi' and path == '/api/getNote':
-            q = parse_qs(r['filebeat_source']['url'].get('query') or '')
-            note = v.get('note') or v.get('message') if isinstance(v, dict) else None
+            note = v.get('note') if isinstance(v, dict) else None
             if not (isinstance(v, dict) and v.get('status') == 'success' and note):
                 label, reason = 'normal', 'no_note_returned'
             else:
@@ -127,8 +149,8 @@ def main():
                 label, reason = 'normal', 'no_user_object_returned'
             else:
                 label, reason = owner_cmp(u.get('username'))
-                if label == 'bola':  # same fields as public scoreboard plus solves; owner_only not established
-                    label, reason = 'pending', 'other_user_profile_returned_policy_not_owner_only'
+                if label != 'normal':  # app spec 0xa5: profiles are shared; password/secretNote are excluded
+                    label, reason = 'normal', 'shared_profile_allowed'
         elif app == 'vulnshop' and re.fullmatch(r'/api/users/.+', path):
             u = v.get('user') if isinstance(v, dict) else None
             label, reason = owner_cmp(u.get('id')) if isinstance(u, dict) else ('normal', 'no_user_object_returned')
@@ -138,10 +160,21 @@ def main():
         elif app == 'crapi' and re.fullmatch(r'/identity/api/v2/vehicle/[^/]+/location', path):
             label, reason = owner_cmp(v.get('email')) if isinstance(v, dict) and v.get('email') else ('normal', 'no_location_returned')
         elif app == 'vuln-bank' and re.fullmatch(r'/api/v1/payments/(merchant_id/)?[^/]+', path):
-            looked = ((v or {}).get('debug_info') or {}).get('looked_up_by_merchant') or {}
-            pay = (v or {}).get('payment') or {}
-            m = pay.get('merchant_id', looked.get('id'))
-            label, reason = owner_cmp(m) if m is not None else ('normal', 'no_payment_returned')
+            # Owner = merchant_id of the returned payments; looked_up_by_merchant is the caller, not the owner.
+            pays = [x for x in [(v or {}).get('payment'), *((v or {}).get('payments') or [])] if isinstance(x, dict)]
+            owners = {x.get('merchant_id') for x in pays}
+            if not pays:
+                label, reason = 'normal', 'no_payment_data_returned'
+            else:
+                verdicts = [owner_cmp(m) for m in owners]
+                label, reason = next((x for x in verdicts if x[0] == 'bola'), None) or next((x for x in verdicts if x[0] == 'pending'), verdicts[0])
+        elif m := next((qk for a, rx, qk in QUERY_EP if a == app and re.fullmatch(rx, path)), None):
+            if not q.get(m):
+                label, reason = 'normal', 'caller_scoped_resource'
+            elif not has_data({k: x for k, x in v.items() if k != m} if isinstance(v, dict) else v):  # echoed query is not data
+                label, reason = 'normal', 'no_data_returned_for_query_target'
+            else:
+                label, reason = 'pending', 'query_target_owner_unobservable'
         elif app == 'vuln-bank' and re.fullmatch(r'/api/virtual-cards/[^/]+/transactions', path):
             label, reason = ('normal', 'no_transaction_data_returned') if not has_data(v) else ('pending', 'card_owner_unobservable')
         elif match(app, path, PUBLIC_EP):
@@ -150,23 +183,25 @@ def main():
             label, reason = 'normal', 'caller_scoped_resource'
             if app == 'dvapi' and path == '/api/getSolves' and isinstance(v, dict) and v.get('username') and me:
                 label, reason = owner_cmp(v['username'])
-            if app == 'vuln-bank' and path == '/api/v1/payments':
-                looked = ((v or {}).get('debug_info') or {}).get('looked_up_by_merchant') or {}
-                if looked.get('id') is not None:
-                    label, reason = owner_cmp(looked['id'])
+            if app == 'vuln-bank' and path == '/api/v1/payments':  # SQL scopes to the caller; check what came back
+                owners = {x.get('merchant_id') for x in (v or {}).get('payments') or [] if isinstance(x, dict)}
+                for m in owners:
+                    label, reason = owner_cmp(m)
+                    if label != 'normal':
+                        break
         else:
             label, reason = 'pending', 'endpoint_not_in_policy_table'
 
         out.append({'request_id': t['request_id'], 'app': app, 'run_id': run, 'method': 'GET',
                     'path': p['url_path'], 'http_status': st, 'actor_alias': actor,
-                    'owner_alias': owner if label in ('bola', 'normal') and owner else None,
+                    'owner_alias': owner or None,
                     'old_outcome': t['outcome'], 'label': label, 'reason': reason})
     assert len(out) == len(target) == 656
     summary = {'api_calls': 0, 'requests': len(out), 'labels': dict(Counter(o['label'] for o in out)),
                'by_app': {a: dict(Counter(o['label'] for o in out if o['app'] == a)) for a in sorted({o['app'] for o in out})},
                'reasons': dict(Counter(f"{o['label']}:{o['reason']}" for o in out).most_common()),
                'old_vs_new': dict(Counter(f"{o['old_outcome']}->{o['label']}" for o in out)),
-               'raw_sha256': RAW_SHA, 'public_sha256': sha(PUBLIC), 'runner_sha256': sha(Path(__file__))}
+               'raw_sha256': RAW_SHA, 'public_sha256': sha(PUBLIC), 'runner_sha256': source_sha(Path(__file__))}
     (HERE / 'ground-truth-656.jsonl').write_text(''.join(json.dumps(o) + '\n' for o in out), encoding='utf-8')
     import csv
     with open(HERE / 'ground-truth-656.csv', 'w', newline='', encoding='utf-8-sig') as f:

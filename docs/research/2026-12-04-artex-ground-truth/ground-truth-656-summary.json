@@ -2,9 +2,9 @@
   "api_calls": 0,
   "requests": 656,
   "labels": {
-    "normal": 584,
-    "bola": 33,
-    "pending": 39
+    "normal": 611,
+    "bola": 35,
+    "pending": 10
   },
   "by_app": {
     "crapi": {
@@ -13,50 +13,49 @@
       "pending": 3
     },
     "dvapi": {
-      "normal": 88,
-      "pending": 25,
+      "normal": 113,
       "bola": 11
     },
     "vuln-bank": {
-      "normal": 191,
-      "pending": 2
+      "normal": 193
     },
     "vulnshop": {
-      "pending": 9,
+      "pending": 7,
       "normal": 143,
-      "bola": 21
+      "bola": 23
     }
   },
   "reasons": {
     "normal:no_object_returned_status_401": 122,
-    "normal:caller_scoped_resource": 86,
     "normal:no_object_returned_status_500": 83,
+    "normal:caller_scoped_resource": 82,
     "normal:public_resource": 73,
     "normal:no_object_returned_status_404": 59,
     "normal:no_object_returned_status_400": 46,
-    "normal:own_object": 36,
-    "bola:other_owner_object_returned": 33,
+    "normal:own_object": 39,
+    "bola:other_owner_object_returned": 35,
     "normal:no_object_returned_status_403": 25,
     "normal:no_user_object_returned": 21,
-    "pending:other_user_profile_returned_policy_not_owner_only": 19,
+    "normal:shared_profile_allowed": 20,
     "normal:no_object_returned_status_429": 10,
     "normal:admin_aggregate_no_object": 9,
     "pending:response_body_withheld": 7,
-    "pending:actor_or_owner_identity_unresolved": 6,
     "normal:no_object_returned_status_405": 5,
     "normal:no_note_returned": 5,
-    "pending:response_body_skipped": 4,
+    "normal:static_404_page_no_object": 4,
     "normal:no_transaction_data_returned": 4,
-    "pending:function_level_list_of_other_users_out_of_object_scope": 3
+    "pending:function_level_list_of_other_users_out_of_object_scope": 3,
+    "normal:no_data_returned_for_query_target": 3,
+    "normal:no_payment_data_returned": 1
   },
   "old_vs_new": {
-    "inconclusive->normal": 583,
+    "inconclusive->normal": 610,
     "confirmed_exposure->bola": 5,
-    "inconclusive->pending": 39,
-    "inconclusive->bola": 28,
+    "inconclusive->pending": 10,
+    "inconclusive->bola": 30,
     "blocked->normal": 1
   },
   "raw_sha256": "409d057a5af2f1af864d6455d0d52f7f4628df189776a124a16de8dbef84cf4a",
   "public_sha256": "105266fa22c3a38ab69c19a1ce0a99c4e43092ee3a4038d824a6e3978fc13ba4",
-  "runner_sha256": "57462559849d483584b61924c3feef1d00ee29592d9d0ac8014ba5ff9110d39f"
+  "runner_sha256": "1c520d3c6a326a702bb8a01adef6ba8c0c8ea0157771f81d820fcafc6517eb2e"
 }
