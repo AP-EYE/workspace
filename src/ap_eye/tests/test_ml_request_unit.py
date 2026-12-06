@@ -15,8 +15,8 @@ import skops.io as skops_io
 
 from ap_eye.analyzers import ml_bundle
 from ap_eye.analyzers.ml_bundle import BundleError, load_bundle, load_bundle_bytes
-from ap_eye.analyzers.ml_request_adapter import (ESTIMATOR_FEATURES, REQUEST_FEATURE_SCHEMA, REQUEST_FEATURES,
-                                                 project_requests, request_row, request_to_vector)
+from ap_eye.analyzers.ml_request_adapter import (ESTIMATOR_FEATURES, EXTRA_FEATURES, REQUEST_FEATURE_SCHEMA,
+                                                 REQUEST_FEATURES, project_requests, request_row, request_to_vector)
 from ap_eye.analyzers.ml_request_scoring import score_requests, window_requests
 from ap_eye.analyzers.ml_window_adapter import WINDOW_FEATURES
 from ap_eye.analyzers.train_ml_screening import main as train_cli
@@ -437,7 +437,9 @@ class Request2ContractTests(unittest.TestCase):
     def test_one_order_everywhere_export_training_bundle_serving_and_metadata(self):
         """The persisted order and the post-expansion estimator order are identical on every path (shared test)."""
         projection = project([raw('a', query='x=1')])[0]
-        self.assertEqual(PERSISTED, list(projection['features']))                      # export / projection keys
+        # #214 (12/4): projections also carry EXTRA_FEATURES (e.g. unique_targets_recent), appended after
+        # the frozen 8 -- a variable-schema bundle may use them; the fixed /2 contract below ignores them.
+        self.assertEqual(PERSISTED + list(EXTRA_FEATURES), list(projection['features']))  # export / projection keys
         row = request_row(projection['features'])
         persisted = [float(projection['features'][name]) for name in PERSISTED]
         self.assertEqual([0.0 if v == -1 else v for v in persisted] + [1.0 if v == -1 else 0.0 for v in persisted], row)  # -1 -> 0 + indicators
@@ -529,7 +531,7 @@ class Request2ContractTests(unittest.TestCase):
     def test_nothing_identifying_is_a_feature_or_survives_in_the_projection(self):
         event = {**raw('rid-xyz', query='token=SECRETQ'), 'path': '/notes/42', 'actor': 'bearer-SECRET'}
         projection = project([event], actor='pseudo-actor')[0]
-        self.assertEqual(set(REQUEST_FEATURES), set(projection['features']))
+        self.assertEqual(set(REQUEST_FEATURES) | set(EXTRA_FEATURES), set(projection['features']))
         text = json.dumps(projection)
         for secret in ('SECRETQ', 'bearer-SECRET', 'rid-xyz', '/notes/42', 'SECRET-BODY'):
             self.assertNotIn(secret, text)
@@ -820,11 +822,16 @@ class CausalOrderTests(unittest.TestCase):
         events = [login('l', 0, ALICE, 'alice')] + [
             read_user(f'r{i}', 10 + 20 * i, ALICE, 100 + i, 'alice' if i % 3 else 'bob') for i in range(12)]
         whole = derive(events)[1]
+        # unique_targets_recent is explicitly batch-local (#214 12/4, no cross-call state yet): it is EXCLUDED
+        # from this invariant on purpose, not because the test is loose -- splitting a batch genuinely can
+        # change its value. record_sequential/owner_is_other keep the full invariant via identity/sequence.
+        def stable(features):
+            return {k: v for k, v in features.items() if k != 'unique_targets_recent'}
         for cut in (1, 2, 5, 7, 12):
             identity, sequence = {}, []
             parts = derive(events[:cut], identity=identity, sequence=sequence)[1] + \
                 derive(events[cut:], identity=identity, sequence=sequence)[1]
-            self.assertEqual([p['features'] for p in whole], [p['features'] for p in parts], cut)
+            self.assertEqual([stable(p['features']) for p in whole], [stable(p['features']) for p in parts], cut)
 
     def test_sequence_state_keeps_at_least_the_600_second_warmup(self):
         from ap_eye.screening.features import LOOKBACK_SECONDS, WARMUP_SECONDS

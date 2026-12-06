@@ -32,6 +32,7 @@ from ap_eye.analyzers.ml_window_adapter import window_to_vector
 from ap_eye.analyzers.rule_config import rule_info, validate_rules
 from ap_eye.screening.analyzers import GuardedSemIf
 from ap_eye.screening.features import Reference, window as feature_window
+from ap_eye.screening.ownership import load_ownership_from_env
 
 FIRST_STAGES = ('rules', 'semif')
 TRAINING_WINDOWS, CALIBRATION_WINDOWS = 8, 4  # Reference minimums (#172)
@@ -72,8 +73,20 @@ def resolve_ml_mode() -> str:
 OWNER_REASON = 'response owned by someone other than the requester'
 
 
-def owner_rule(observed: dict, history: list[dict]) -> dict | None:
-    """#233: a response owned by someone other than the (login-linked) requester is suspect on its own.
+def _is_owner_only_api(ownership, api_id: str) -> bool:
+    """True iff the reviewed ownership snapshot marks ``api_id`` as ``owner_only: true`` (#301)."""
+    if ownership is None or not isinstance(api_id, str):
+        return False
+    method, sep, path = api_id.partition(' ')
+    if not sep or not path.startswith('/'):
+        return False
+    rule = ownership.owner_rule(method, path)
+    return bool(rule is not None and rule.owner_only is True)
+
+
+def owner_rule(observed: dict, history: list[dict], *, owner_only: bool = True) -> dict | None:
+    """#233/#301: a response owned by someone other than the (login-linked) requester is suspect on its own
+    when the endpoint is reviewed ``owner_only: true``.
 
     It does not wait for a baseline: one read of another user's object is the read-BOLA case and a new
     user has no 12 earlier windows yet (11/13 feedback: missing an attack is worse than a false alarm).
@@ -83,6 +96,8 @@ def owner_rule(observed: dict, history: list[dict]) -> dict | None:
     excusing them would let a second window of reading others' objects fall to "insufficient baseline"
     (PR #237 review).
     """
+    if not owner_only:
+        return None
     ratio = observed['values'].get('owner_other_ratio', -1)
     if not isinstance(ratio, (int, float)) or ratio <= 0:
         return None
@@ -94,8 +109,66 @@ def owner_rule(observed: dict, history: list[dict]) -> dict | None:
             'support': {'owner_other_ratio': observed.get('support', {}).get('owner_other_ratio', 0)}}
 
 
+def _completed_history(scoped: list[dict], *, api_id: str, actor: str, begin: datetime, seconds: int,
+                       coverage_start: str, coverage_end: str) -> list[dict]:
+    """Latest 12 non-empty completed windows strictly before ``begin`` for this actor and API."""
+    floor = _utc(coverage_start)
+    earlier = sorted({datetime.fromtimestamp(int(_utc(event['timestamp']).timestamp()) // seconds * seconds,
+                                             timezone.utc) for event in scoped} - {begin})
+    history = [item for item in (
+        feature_window(scoped, api_id=api_id, actor=actor, start=_stamp(moment), seconds=seconds,
+                       coverage_start=coverage_start, coverage_end=coverage_end)
+        for moment in earlier if floor <= moment < begin
+    ) if item['requests']]
+    return history[-(TRAINING_WINDOWS + CALIBRATION_WINDOWS):]
+
+
+def _in_progress_owner_observed(scoped: list[dict], *, api_id: str, actor: str,
+                                begin: datetime, cutoff: datetime) -> dict:
+    """Aggregate known ``owner_is_other`` flags (0/1) in ``[begin, cutoff)``; unknown (-1) stays unknown."""
+    known = [event['owner_is_other'] for event in scoped
+             if event.get('api_id') == api_id and event.get('actor') == actor
+             and begin <= _utc(event['timestamp']) < cutoff
+             and event.get('owner_is_other') in (0, 1)]
+    if not known:
+        return {'values': {'owner_other_ratio': -1}, 'support': {'owner_other_ratio': 0}}
+    ratio = sum(1 for value in known if value == 1) / len(known)
+    return {'values': {'owner_other_ratio': ratio}, 'support': {'owner_other_ratio': len(known)}}
+
+
+def semif_in_progress_result(scoped: list[dict], *, api_id: str, actor: str, start: str, seconds: int,
+                             coverage_start: str, now: datetime,
+                             owner_only: bool = True) -> tuple[dict, list[dict]]:
+    """Immediate owner-rule observation for an in-progress window without invoking GuardedSemIf (#301).
+
+    Never fabricates a future ``coverage_end`` or a normal verdict while the window is still open: if an
+    ``owner_only: true`` other-owner read is already present (and not excused by routine-sharing history),
+    returns the standard ``owner_rule_triggered`` suspect result; otherwise returns an explicit pending/held
+    result so full SemIf waits until the window closes.
+    """
+    begin = _utc(start)
+    cutoff = min(now, begin + timedelta(seconds=seconds))
+    history = _completed_history(scoped, api_id=api_id, actor=actor, begin=begin, seconds=seconds,
+                                 coverage_start=coverage_start, coverage_end=_stamp(now))
+    lower = _utc(history[0]['start']) if history else begin
+    used = [event for event in scoped if lower <= _utc(event['timestamp']) < cutoff]
+    observed = _in_progress_owner_observed(scoped, api_id=api_id, actor=actor, begin=begin, cutoff=cutoff)
+    owner = owner_rule(observed, history, owner_only=owner_only)
+    if owner:
+        return ({'analyzer': GuardedSemIf.name, 'api_id': api_id, 'status': 'ok', 'decision': 'suspect',
+                 'alert': True, 'score': owner['observed']['owner_other_ratio'], 'threshold': 0.0,
+                 'reason': f'{OWNER_REASON}; window in progress',
+                 'signals': {'owner_is_other': owner},
+                 'detail': {'owner_rule_triggered': True, 'window_in_progress': True}}, used)
+    return ({'analyzer': GuardedSemIf.name, 'api_id': api_id, 'status': 'insufficient_data',
+             'decision': 'insufficient', 'alert': None,
+             'reason': 'window still in progress; full SemIf evaluation waits until window closes',
+             'signals': {}, 'detail': {'window_in_progress': True}}, used)
+
+
 def semif_result(scoped: list[dict], *, api_id: str, actor: str, start: str, seconds: int,
-                 coverage_start: str, coverage_end: str, case_id: str, scorer=None) -> tuple[dict, list[dict]]:
+                 coverage_start: str, coverage_end: str, case_id: str, scorer=None,
+                 owner_only: bool = True) -> tuple[dict, list[dict]]:
     """GuardedSemIf on the common screening features for one completed window (#172, #176).
 
     ponytail: the baseline is this actor's latest 12 earlier non-empty windows in the retained batch
@@ -108,10 +181,8 @@ def semif_result(scoped: list[dict], *, api_id: str, actor: str, start: str, sec
         return feature_window(scoped, api_id=api_id, actor=actor, start=_stamp(moment), seconds=seconds,
                               coverage_start=coverage, coverage_end=coverage_end)
 
-    earlier = sorted({datetime.fromtimestamp(int(_utc(event['timestamp']).timestamp()) // seconds * seconds, timezone.utc)
-                      for event in scoped} - {begin})
-    history = [item for item in (at(moment) for moment in earlier if floor <= moment < begin) if item['requests']]
-    history = history[-(TRAINING_WINDOWS + CALIBRATION_WINDOWS):]
+    history = _completed_history(scoped, api_id=api_id, actor=actor, begin=begin, seconds=seconds,
+                                 coverage_start=coverage_start, coverage_end=coverage_end)
     lower = _utc(history[0]['start']) if history else begin
     used = [event for event in scoped if lower <= _utc(event['timestamp']) < begin + timedelta(seconds=seconds)]
     reason = None
@@ -126,7 +197,7 @@ def semif_result(scoped: list[dict], *, api_id: str, actor: str, start: str, sec
     # The owner rule needs only positive evidence (a response owned by someone else), so a window the
     # capture started in the middle of is usable for it; the general judgment below keeps the declared
     # coverage. Without this, the first window of a new session (the demo case) would raise or be skipped.
-    owner = owner_rule(at(begin, _stamp(min(floor, begin))), history)
+    owner = owner_rule(at(begin, _stamp(min(floor, begin))), history, owner_only=owner_only)
     if reason:
         if owner:
             # The owner rule needs no baseline, so a missing baseline does not hide it (#233).
@@ -173,6 +244,96 @@ def _stamp(moment: datetime) -> str:
 def _digest(value: object) -> str:
     return hashlib.sha256(json.dumps(value, sort_keys=True, ensure_ascii=False,
                                      separators=(',', ':'), allow_nan=False).encode('utf-8')).hexdigest()
+
+
+def _result_decision(result: object) -> dict:
+    if not isinstance(result, dict):
+        return {'status': None, 'decision': None, 'alert': None,
+                'owner_rule_triggered': False, 'signals': {}}
+    signals = result.get('signals')
+    matched = {}
+    if isinstance(signals, dict):
+        for name in sorted(signals):
+            entry = signals[name]
+            matched[name] = entry.get('matched') if isinstance(entry, dict) else None
+    detail = result.get('detail')
+    owner_triggered = bool(isinstance(detail, dict) and detail.get('owner_rule_triggered') is True)
+    return {'status': result.get('status'), 'decision': result.get('decision'),
+            'alert': result.get('alert'), 'owner_rule_triggered': owner_triggered, 'signals': matched}
+
+
+def _routing_decision(routing: object) -> dict:
+    if not isinstance(routing, dict):
+        return {'state': None, 'reason': None, 'rule_state': None, 'ml_state': None}
+    return {'state': routing.get('state'), 'reason': routing.get('reason'),
+            'rule_state': routing.get('rule_state'), 'ml_state': routing.get('ml_state')}
+
+
+def _decision_summary(payload: dict) -> dict:
+    """Meaningful verdict/routing projection used to decide whether an update sets revised=True."""
+    return {'result': _result_decision(payload.get('result')),
+            'rule_result': _result_decision(payload.get('rule_result')),
+            'routing': _routing_decision(payload.get('routing'))}
+
+
+def _sql_result_decision(expr: str) -> str:
+    return (
+        f"CASE WHEN jsonb_typeof({expr}) = 'object' THEN jsonb_build_object("
+        f"'status', COALESCE({expr}->'status', 'null'::jsonb), "
+        f"'decision', COALESCE({expr}->'decision', 'null'::jsonb), "
+        f"'alert', COALESCE({expr}->'alert', 'null'::jsonb), "
+        f"'owner_rule_triggered', to_jsonb(CASE WHEN jsonb_typeof({expr}->'detail') = 'object' "
+        f"THEN ({expr}->'detail'->'owner_rule_triggered' IS NOT DISTINCT FROM 'true'::jsonb) ELSE false END), "
+        f"'signals', COALESCE((SELECT jsonb_object_agg(k, CASE WHEN jsonb_typeof(v) = 'object' "
+        f"THEN COALESCE(v->'matched', 'null'::jsonb) ELSE 'null'::jsonb END) "
+        f"FROM jsonb_each(CASE WHEN jsonb_typeof({expr}->'signals') = 'object' "
+        f"THEN {expr}->'signals' ELSE '{{}}'::jsonb END) AS s(k, v)), '{{}}'::jsonb)"
+        f") ELSE jsonb_build_object("
+        f"'status', 'null'::jsonb, 'decision', 'null'::jsonb, 'alert', 'null'::jsonb, "
+        f"'owner_rule_triggered', 'false'::jsonb, 'signals', '{{}}'::jsonb) END"
+    )
+
+
+def _sql_routing_decision(expr: str) -> str:
+    return (
+        f"CASE WHEN jsonb_typeof({expr}) = 'object' THEN jsonb_build_object("
+        f"'state', COALESCE({expr}->'state', 'null'::jsonb), "
+        f"'reason', COALESCE({expr}->'reason', 'null'::jsonb), "
+        f"'rule_state', COALESCE({expr}->'rule_state', 'null'::jsonb), "
+        f"'ml_state', COALESCE({expr}->'ml_state', 'null'::jsonb)"
+        f") ELSE jsonb_build_object("
+        f"'state', 'null'::jsonb, 'reason', 'null'::jsonb, "
+        f"'rule_state', 'null'::jsonb, 'ml_state', 'null'::jsonb) END"
+    )
+
+
+_SQL_LEGACY_DECISION_SUMMARY = (
+    "jsonb_build_object("
+    "'result', " + _sql_result_decision("ops_records.payload->'result'") + ", "
+    "'rule_result', " + _sql_result_decision("ops_records.payload->'rule_result'") + ", "
+    "'routing', " + _sql_routing_decision("ops_records.payload->'routing'") + ")"
+)
+
+
+def _pending_incomplete_starts(conn, *, environment: str, source_id: str, api_id: str, actor: str,
+                               seconds: int, candidate_starts: list[str]) -> list[str]:
+    """Previously saved in-progress windows for this scope that have now closed and remain reconstructable."""
+    if not candidate_starts or not hasattr(conn, 'cursor'):
+        return []
+    candidates = set(candidate_starts)
+    rows = conn.execute(
+        "SELECT payload->>'start' AS start FROM ops_records "
+        "WHERE kind = 'analysis' "
+        "AND payload->>'environment' = %s "
+        "AND payload->>'source_id' = %s "
+        "AND payload->>'api_id' = %s "
+        "AND payload->>'actor' = %s "
+        "AND (payload->>'duration_seconds')::integer = %s "
+        "AND (payload->>'window_complete')::boolean IS FALSE",
+        (environment, source_id, api_id, actor, seconds),
+    ).fetchall()
+    found = {(row['start'] if isinstance(row, dict) else row[0]) for row in rows}
+    return [start for start in candidate_starts if start in found and start in candidates]
 
 
 def _named_model(conn, environment: str, source_name: str | None) -> dict | None:
@@ -284,7 +445,7 @@ def build_request_ml_result(requests: list[dict] | None, reason: str | None = No
 def route_window(rule_result, ml_requests, events: list[dict], *, api_id: str, actor: str, start: str,
                  seconds: int, conn, environment: str, source_name: str | None,
                  window_verified: bool = False, window: dict | None = None,
-                 ml_mode: str | None = None) -> tuple[dict, dict]:
+                 ml_mode: str | None = None, semif_owner_hit: bool = False) -> tuple[dict, dict]:
     """Rule -> ML for ONE window; the single selector shared by import and manual replay.
 
     ``ml_mode`` (default: ``ml_mode_selector()``) chooses ``window`` (``window`` = the rule observation, scored by
@@ -310,7 +471,8 @@ def route_window(rule_result, ml_requests, events: list[dict], *, api_id: str, a
             return {"status": "error", "unit": "request", "error": "projection unreadable"}
         return build_request_ml_result(requests, reason, conn=conn, environment=environment, source_name=source_name)
 
-    return sequential_first_stage(rule_result, run, window_verified=window_verified)
+    return sequential_first_stage(rule_result, run, window_verified=window_verified,
+                                  semif_owner_hit=semif_owner_hit)
 
 
 def retained_input_start(first_time: str, events: list[dict], previous: dict | None) -> str:
@@ -352,11 +514,12 @@ def retained_input_start(first_time: str, events: list[dict], previous: dict | N
 def evaluate_import(conn, batch_id: str, batch: dict, username: str, default_rules: dict,
                     rules_revision: str | None,
                     *, origin: str = 'import_window') -> int:
-    """Evaluate completed imported windows; a repeated import cannot reset a review state."""
+    """Evaluate the newest eligible window immediately and finalize any previously saved open windows."""
     events = batch['events']
     rules = validate_rules(default_rules)
     seconds = rules['window_seconds']
     path_routes = load_routes()  # one opt-in snapshot for every window of this evaluation
+    ownership = load_ownership_from_env()  # one reviewed policy snapshot for every window of this evaluation
     active_revision = rules_revision
     selector = first_stage_selector()
     ml_mode = resolve_ml_mode()  # one read per evaluation; recorded on every saved window
@@ -371,20 +534,30 @@ def evaluate_import(conn, batch_id: str, batch: dict, username: str, default_rul
         scoped = [_core(event) for event in full]
         starts = sorted({_stamp(datetime.fromtimestamp(int(_utc(event['timestamp']).timestamp()) // seconds * seconds,
                                                   timezone.utc)) for event in scoped})
-        complete = [start for start in starts if _utc(start) + timedelta(seconds=seconds) <= now]
+        eligible = [start for start in starts if _utc(start) <= now]
         if batch.get('min_valid_start'):
-            complete = [start for start in complete if _utc(start) >= _utc(batch['min_valid_start'])]
-        # Coverage limit (explicit, never "all requests"): only the latest completed window is evaluated, so older
-        # completed windows are not scored. The omitted counts are recorded on the saved record.
+            eligible = [start for start in eligible if _utc(start) >= _utc(batch['min_valid_start'])]
+        completed = [start for start in eligible if _utc(start) + timedelta(seconds=seconds) <= now]
+        # Always evaluate the newest eligible window (in-progress or completed) so live traffic shows up immediately.
+        selected = eligible[-1:]
+        # Previously saved in-progress windows that have now closed (and remain in retained input) are finalized
+        # separately so continuous traffic never starves their completion or stage-2 enqueue.
+        prior_completed = [start for start in completed if start not in selected]
+        to_close = _pending_incomplete_starts(
+            conn, environment=batch['environment'], source_id=batch['source_id'],
+            api_id=api_id, actor=actor, seconds=seconds, candidate_starts=prior_completed,
+        )
+        targets = [*to_close, *selected]
+
         def _count(starts_):
             return sum(1 for event in scoped if _stamp(datetime.fromtimestamp(
                 int(_utc(event['timestamp']).timestamp()) // seconds * seconds, timezone.utc)) in starts_)
-        omitted_starts = set(complete[:-1])
-        coverage = {'completed_windows': len(complete), 'evaluated_windows': len(complete[-1:]),
-                    'omitted_windows': len(omitted_starts), 'evaluated_requests': _count(set(complete[-1:])),
-                    'omitted_requests': _count(omitted_starts)}
-        complete = complete[-1:]
-        for start in complete:
+
+        for start in targets:
+            omitted_starts = set(completed) - {start}
+            coverage = {'completed_windows': len(completed), 'evaluated_windows': 1,
+                        'omitted_windows': len(omitted_starts), 'evaluated_requests': _count({start}),
+                        'omitted_requests': _count(omitted_starts)}
             validate_input(build_event_input(scoped, api_id=api_id, actor=actor, observed_start=start))
             # One review record per source/window. New evidence revises the same record,
             # rather than creating a second open alert beside a reviewed one.
@@ -396,14 +569,24 @@ def evaluate_import(conn, batch_id: str, batch: dict, username: str, default_rul
                 start=start, seconds=seconds, config=rules, min_valid_start=batch.get('min_valid_start'),
                 path_query_routes=path_routes)
             # The rule branch is always the rule engine's own result; a selected SemIf first stage replaces
-            # only the displayed ``result`` and never stands in for the rule branch of the OR route.
+            # only the displayed ``result`` and never stands in for the rule branch. #258: a SemIf OWNER-rule
+            # suspicion is carried into routing as its own ``semif_owner_hit`` signal (never as the rule branch),
+            # so an owner hit still reaches the 2nd stage when the rule is clear and ML is clear or unusable.
             rule_result = {**decision,
                            'observed': {'requests': observed['requests'], 'distinct_ids': observed['distinct_ids']}}
             rule_result['observed_variables'] = observed_variables(observed, rules)
+            window_complete = _utc(start) + timedelta(seconds=seconds) <= now
             if selector == 'semif':
                 semif_coverage_start = batch.get('min_valid_start') or min(event['timestamp'] for event in full)
-                result, used = semif_result(full, api_id=api_id, actor=actor, start=start, seconds=seconds,
-                                            coverage_start=semif_coverage_start, coverage_end=_stamp(now), case_id=key)
+                owner_only = _is_owner_only_api(ownership, api_id)
+                if window_complete:
+                    result, used = semif_result(full, api_id=api_id, actor=actor, start=start, seconds=seconds,
+                                                coverage_start=semif_coverage_start, coverage_end=_stamp(now), case_id=key,
+                                                owner_only=owner_only)
+                else:
+                    result, used = semif_in_progress_result(full, api_id=api_id, actor=actor, start=start, seconds=seconds,
+                                                            coverage_start=semif_coverage_start, now=now,
+                                                            owner_only=owner_only)
             else:
                 result = rule_result
             input_digest = _digest({'events': sorted(used, key=lambda event: json.dumps(event, sort_keys=True)),
@@ -422,14 +605,20 @@ def evaluate_import(conn, batch_id: str, batch: dict, username: str, default_rul
                 if _utc(start) <= _utc(event['timestamp']) < _utc(start) + timedelta(seconds=seconds))
             # Sequential: ML runs only after a valid rule clear; a rule hit is routed with ML recorded as not_run.
             verified = False  # No producer-provided completeness watermark exists for this source.
+            # #258: an owner-rule SemIf suspicion routes straight to the 2nd stage (independent of the rule branch).
+            semif_detail = result.get('detail') if isinstance(result, dict) else None
+            semif_owner_hit = (selector == 'semif' and isinstance(semif_detail, dict)
+                               and semif_detail.get('owner_rule_triggered') is True)
             payload['ml_mode'] = ml_mode
             payload['ml_result'], payload['routing'] = route_window(
                 rule_result, batch.get('ml_requests'), scoped, api_id=api_id, actor=actor, start=start,
                 seconds=seconds, conn=conn, environment=batch['environment'], source_name=batch['source_name'],
-                window_verified=verified, window=observed, ml_mode=ml_mode)
+                window_verified=verified, window=observed, ml_mode=ml_mode, semif_owner_hit=semif_owner_hit)
             payload['rule_result'] = rule_result
             payload['window_verified'] = verified
+            payload['window_complete'] = window_complete
             payload['request_coverage'] = coverage
+            payload['decision_summary'] = _decision_summary(payload)
             anchors = [event for event in full if event.get('request_id')
                        and _utc(start) <= _utc(event['timestamp']) < _utc(start) + timedelta(seconds=seconds)]
             if anchors:
@@ -439,7 +628,9 @@ def evaluate_import(conn, batch_id: str, batch: dict, username: str, default_rul
                 created = conn.execute("INSERT INTO ops_records(id,kind,username,payload) VALUES (%s,'analysis',%s,%s) "
                                        "ON CONFLICT (id) DO UPDATE SET payload = "
                                        "jsonb_set(jsonb_set(EXCLUDED.payload, '{state}', ops_records.payload->'state'), "
-                                       "'{revised}', 'true'::jsonb) "
+                                       "'{revised}', to_jsonb("
+                                       f"({_SQL_LEGACY_DECISION_SUMMARY}) "
+                                       "IS DISTINCT FROM EXCLUDED.payload->'decision_summary')) "
                                        "WHERE ops_records.payload->>'input_digest' IS DISTINCT FROM EXCLUDED.payload->>'input_digest' "
                                        "OR ops_records.payload->>'rules_digest' IS DISTINCT FROM EXCLUDED.payload->>'rules_digest' "
                                        "OR ops_records.payload->>'rules_revision' IS DISTINCT FROM EXCLUDED.payload->>'rules_revision' "
@@ -450,10 +641,12 @@ def evaluate_import(conn, batch_id: str, batch: dict, username: str, default_rul
                                        "OR ops_records.payload->'rule_result' IS DISTINCT FROM EXCLUDED.payload->'rule_result' "
                                        "OR ops_records.payload->'routing' IS DISTINCT FROM EXCLUDED.payload->'routing' "
                                        "OR ops_records.payload->'window_verified' IS DISTINCT FROM EXCLUDED.payload->'window_verified' "
+                                       "OR ops_records.payload->'window_complete' IS DISTINCT FROM EXCLUDED.payload->'window_complete' "
+                                       "OR ops_records.payload->'request_coverage' IS DISTINCT FROM EXCLUDED.payload->'request_coverage' "
                                        "OR ops_records.payload->>'anchor_request_id' IS DISTINCT FROM EXCLUDED.payload->>'anchor_request_id' "
                                        "RETURNING id",
                                        (key, username, Jsonb(payload))).fetchone()
-                if created is not None:
+                if created is not None and window_complete:
                     enqueue(conn, key, payload, username)
             saved += int(created is not None)
     return saved
