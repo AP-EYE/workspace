@@ -50,7 +50,7 @@ async function bindAttackMap() {
   const byCode = Object.fromEntries(world.countries.filter((c) => c.c).map((c) => [c.c, c]));
   const land = world.countries.map((c) => `<path class="map-land" data-code="${safe(c.c || '')}" d="${mapPath(c.p)}"></path>`).join('');
   const [sx, sy] = mapXY(SERVER.point);
-  root.innerHTML = `<div class="map-layout"><div class="map-stage"><svg class="attack-map" viewBox="0 0 ${MAP_W} ${MAP_H}" role="img" aria-label="접속 국가에서 서버로 들어온 요청 지도">
+  root.innerHTML = `<div class="map-layout"><div class="map-stage"><svg class="attack-map" viewBox="0 0 ${MAP_W} ${MAP_H}" role="img" aria-label="요청 출발 국가에서 서버로 들어온 요청 지도">
       <path class="map-ocean" d="${mapGeoPath({ type: 'Sphere' })}"></path><path class="map-graticule" d="${mapGeoPath(d3.geoGraticule10())}"></path><g class="map-lands">${land}</g><g class="map-flows"></g><g class="map-markers"></g>
       <g class="map-marker" data-x="${sx}" data-y="${sy}"><circle class="map-pulse" r="7"></circle><circle class="map-pulse map-pulse-late" r="7"></circle><circle class="map-server" r="5.5"></circle></g></svg>
     <div class="map-zoom" role="group" aria-label="지도 확대"><button type="button" data-zoom="in" aria-label="확대" title="확대"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><button type="button" data-zoom="out" aria-label="축소" title="축소"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M5 12h14"/></svg></button><button type="button" data-zoom="reset" aria-label="전체 보기" title="전체 보기"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></div>
@@ -124,7 +124,7 @@ async function bindAttackMap() {
     const max = Math.max(1, ...geo.flows.map((flow) => flow.requests));
     const level = (n) => Math.log1p(n) / Math.log1p(max);  // 0..1, 로그 척도
     root.querySelector('#map-kpis').innerHTML = [
-      mapKpi('접속 국가', `${geo.flows.length}개국`),
+      mapKpi('요청 국가', `${geo.flows.length}개국`),
       mapKpi('국가 확인 요청', `${nf.format(requests)}건`),
       mapKpi('1차 의심', `${nf.format(geo.flows.reduce((sum, flow) => sum + flow.suspect, 0))}건`, '', 'suspect'),
       mapKpi('BOLA 판정', `${nf.format(totals.total_bola ?? 0)}건`, '', 'bola'),

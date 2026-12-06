@@ -58,7 +58,7 @@ async function renderHome(user) {
   const top = Math.max(...stages.map((row) => row[2]), 1);
   const flow = `<ol class="flow">${stages.map(([href, label, n, status = 'neutral']) => `<li data-status="${safe(status)}"><a href="${safe(href)}"><span>${safe(label)}</span><span class="flow-track"><span style="width:${n ? Math.max(n / top * 100, 2) : 0}%"></span></span><strong>${safe(n)}</strong></a></li>`).join('')}</ol>`;
   const audit = user.role === 'admin' ? card('최근 감사 이력', auditTable((await api('/api/audit')).slice(0, 5)), { period: '전체 보기', href: '/audit', wide: true }) : '';
-  $('#page').innerHTML = `<div class="grid home-grid">${card('국가별 접속 현황', attackMapPanel(), { wide: true, info: MAP_CREDIT })}
+  $('#page').innerHTML = `<div class="grid home-grid">${card('국가별 트래픽', attackMapPanel(), { wide: true, info: MAP_CREDIT })}
     ${card('할 일', queue)}${card('탐지 흐름', flow, { info: '현재 탐지와 과거 평가 이력을 합친 판정입니다. 같은 요청의 재분석은 최신 유효 판정 한 건으로 셉니다. 정상에는 실제 접근 차단도 포함되며 이상 징후는 최종 BOLA 판정이 아닙니다.' })}
     ${card('요청 추이', trafficChartPanel(), { wide: true, info: '최근 최대 5000줄·2MB 로그. 빈 구간은 관측 자료 없음이며 0건이 아닙니다. 15초마다 다시 읽고, 분석·검사는 실행하지 않습니다.' })}${audit}</div>`;
   bindTrafficChart();
