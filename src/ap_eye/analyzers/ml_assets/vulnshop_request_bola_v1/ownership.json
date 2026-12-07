@@ -1,0 +1,1 @@
+{"owners":{"GET /api/users/{id}":{"owner":"/user/id"}},"logins":{"POST /api/auth/login":{"token":"/token","user":"/user/id"}}}
