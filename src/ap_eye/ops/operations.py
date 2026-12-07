@@ -39,6 +39,7 @@ from ap_eye.model.routing import sequential_first_stage
 from .live_analysis import evaluate_import, resolve_ml_mode, retained_input_start, route_window
 from .traffic_chart import read_local, summarize
 from . import stage2_jobs
+from . import finding_summary
 
 
 def cancelled_result(boundary) -> dict:
@@ -187,6 +188,36 @@ def real_analyses(conn, *, test_source: str | None = None) -> list[dict]:
     return [{**row, 'at': row['at'].astimezone(timezone.utc).isoformat()} for row in rows]
 
 
+def geo_flows(conn, analyses: list[dict], scans=()) -> dict:
+    """Source country -> this server, per recent analysis window. A country line is BOLA when the 2nd stage said so."""
+    from ap_eye.collector.geoip import PROVIDER
+    jobs = {row['id']: stage2_jobs.current(conn, row['id'], row['payload']) for row in analyses}
+    selected, _, _ = finding_summary.select_traffic(analyses, jobs)
+    totals = finding_summary.summarize(analyses, jobs, scans)
+    flows, unknown = {}, 0
+    for row, job in selected:
+        payload = row['payload']
+        geo = payload.get('geo') or {}
+        unknown += geo.get('unknown', 0) if type(geo.get('unknown')) is int else 0
+        countries = geo.get('countries') if isinstance(geo.get('countries'), dict) else {}
+        if not countries:
+            continue
+        decision = finding_summary.decision(job)
+        suspect = (payload.get('result') or {}).get('alert') is True
+        for country, count in countries.items():
+            flow = flows.setdefault(country, {'country': country, 'requests': 0, 'windows': 0, 'suspect': 0,
+                                              'bola': 0, 'apis': set()})
+            flow['requests'] += count
+            flow['windows'] += 1
+            flow['suspect'] += suspect
+            flow['bola'] += decision == 'BOLA'
+            flow['apis'].add(payload.get('api_id'))
+    rows = sorted(({**flow, 'apis': sorted(a for a in flow['apis'] if a)} for flow in flows.values()),
+                  key=lambda flow: (-flow['bola'], -flow['suspect'], -flow['requests']))
+    return {'provider': PROVIDER, 'credit': 'IP Geolocation by DB-IP (CC BY 4.0)', 'windows': len(selected),
+            'unknown_requests': unknown, 'flows': rows, 'findings': totals}
+
+
 def explanations(conn, analyses: list[dict]) -> dict:
     """LLM explanations saved for the listed analyses, keyed by analysis ID (#99)."""
     rows = conn.execute("SELECT payload, at FROM ops_records WHERE kind='explanation' AND id = ANY(%s)",
@@ -313,6 +344,7 @@ def normalize_events(conn, events: list[dict], *, ownership=None, identity: dict
                "ip": fingerprint(event["client_ip"]) if event.get("client_ip") else "",
                "ip_kind": event.get("client_ip_kind") or "unknown",
                "ip_reputation": event.get("ip_reputation", {}),
+               "geo": event.get("geo", {}),
                "ua": fingerprint(event["user_agent"]) if event.get("user_agent") else "",
                "ua_kind": event.get("user_agent_kind") or "unknown"}
         # Only gateway-generated opaque IDs are persisted for the ES session handoff.
@@ -473,6 +505,10 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
         except (ValueError, OSError):
             raise HTTPException(409, '로그가 바뀌었거나 완전한 줄에서 끝나지 않습니다. 확인 후 다시 시도하세요') from None
 
+    @app.get('/api/traffic/geo')
+    def traffic_geo(_user=Depends(require('viewer')), conn=Depends(db)):
+        return geo_flows(conn, real_analyses(conn, test_source=test_source), records(conn, 'scan'))
+
     @app.get('/api/traffic/chart')
     def traffic_chart(minutes: int = 60, source: str = 'auto', _user=Depends(require('viewer')), conn=Depends(db)):
         if minutes not in {0, 60, 360, 1440} or source not in {'auto', 'local', 'imported'}:
@@ -525,6 +561,8 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
             # Preserve the historical DB row, but do not present its previous
             # generation's alert count as the current collector snapshot.
             traffic['payload']['security'] = None
+        jobs = {row['id']: stage2_jobs.current(conn, row['id'], row['payload']) for row in analyses}
+        scans = records(conn, 'scan')
         return {"environment": context['environment'], "source_name": test_source,
                 "ingest": ingest,
                 "local_gateway_available": gateway_path is not None and gateway_path.is_file(),
@@ -533,8 +571,9 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
                 "rules_revision": active_revision,
                 "rule_history": rule_history,
                 "analyses": analyses, "explanations": explanations(conn, analyses),
-                "stage2": {row['id']: stage2_jobs.current(conn, row['id'], row['payload']) for row in analyses},
-                "scans": records(conn, "scan"),
+                "stage2": jobs,
+                "scans": scans,
+                "findings": finding_summary.summarize(analyses, jobs, scans),
                 "analyzers": [{"name": "baseline-rules", "status": "available", "meaning": "정규화 이벤트 규칙 분석"},
                               {"name": "조직 ML 분석기", "status": "unavailable", "meaning": "연결된 실제 분석기 없음"}]}
 

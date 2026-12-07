@@ -603,6 +603,11 @@ def summarize_session(events: list[dict], *, max_bytes: int = MAX_BYTES, ownersh
             owners, owner_status = response_owners(event, owner_rule)
             resp_dict.update(owners=[pseudonyms.alias(owner) for owner in owners[:MAX_LIST_IDS]],
                              owner_status=owner_status, owner_source='config')
+            # 게이트웨이는 본문을 버리고 소유자만 남긴다(logged=derived). 완전한 응답 본문에서 소유자를 읽었으면
+            # 객체가 실제로 반환된 것이다. query 규칙의 소유자는 본문이 아니라 요청에서 오므로 제외한다
+            if (resp_part.get("logged") == "derived" and owner_rule.query is None and owner_status == "ok" and owners
+                    and "content" not in resp_dict):
+                resp_dict["content"] = "present"
             if owner_rule.owner_only:
                 resp_dict['owner_only'] = True
                 if owner_rule.items:

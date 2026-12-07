@@ -2198,6 +2198,13 @@ function opsInvestigationDetail(row, job, user, archive = false, attempts = null
     <footer class="iv-detail-actions"><div class="iv-action-state">${controls}</div>${!archive && user.role !== 'viewer' ? `<button type="button" id="iv-rerun"${canAnalyze ? '' : ' disabled'}>${status.key === 'busy' ? '분석 중' : job ? '다시 분석' : '2차 분석 요청'}</button>` : ''}<span id="iv-action-status" role="status"></span></footer>`;
 }
 
+function opsInvestigationVisibleRows(data) {
+  if (!data.findings?.selected_analysis_ids) return data.analyses;
+  const ids = new Set(data.findings.selected_analysis_ids);
+  // Evaluation history stays visible; only duplicate live/reanalysis rows are collapsed.
+  return data.analyses.filter(row => ids.has(row.id) || opsInvestigationReplay(row));
+}
+
 function opsMountInvestigation(user, initialData) {
   $('#page-title').textContent = '트래픽 분석';
   document.title = '트래픽 분석 | AP-EYE';
@@ -2213,17 +2220,21 @@ function opsMountInvestigation(user, initialData) {
   const workspace = $('#iv-workspace');
   const current = () => location.pathname === '/traffic' && workspace.isConnected && page.contains(workspace);
   const jobOf = row => data.stage2?.[row.id];
+  const scopedRows = () => {
+    return archive ? data.analyses : opsInvestigationVisibleRows(data);
+  };
   const rowsOf = () => {
     const search = $('#analysis-search').value.trim().toLowerCase();
     const apiFilter = $('#analysis-api').value, first = $('#analysis-outcome').value, ml = $('#analysis-ml').value;
-    return data.analyses.filter(row => {
+    return scopedRows().filter(row => {
       const endpoint = opsInvestigationEndpoint(row, jobOf(row));
       const isReplay = opsInvestigationReplay(row);
       const firstKey = isReplay ? 'replay' : row.payload.result?.status === 'disabled' ? 'observed' : row.payload.routing?.state === 'suspect' || row.payload.result?.alert === true ? 'alert' : row.payload.result?.alert === false ? 'clear' : 'hold';
       return (!search || `${endpoint} ${row.id} ${row.payload.anchor_request_id || ''} ${row.payload.result?.api_id || ''}`.toLowerCase().includes(search))
         && (apiFilter === 'all' || endpoint === apiFilter) && (first === 'all' || first === firstKey)
         && (ml === 'all' || opsMlState(row.payload.ml_result).key === ml)
-        && (verdictFilter === 'all' || opsInvestigationStatus(jobOf(row)).key === verdictFilter);
+        && (verdictFilter === 'all' || (verdictFilter === 'evaluation' ? isReplay :
+            opsInvestigationStatus(jobOf(row)).key === verdictFilter));
     }).sort((a,b) => {
       const time = row => Date.parse(opsInvestigationTime(row, jobOf(row))) || 0;
       return ($('#analysis-order').value === 'asc' ? 1 : -1) * (time(a) - time(b)) || a.id.localeCompare(b.id);
@@ -2231,9 +2242,11 @@ function opsMountInvestigation(user, initialData) {
   };
   function drawCounts() {
     const filters = [['all','전체'],['BOLA','BOLA'],['보류','보류'],['정상','정상'],['not_run','미실행'],['busy','실행 중'],['error','오류']];
-    if (data.analyses.some(row => opsInvestigationStatus(jobOf(row)).key === 'legacy')) filters.push(['legacy','이전 형식']);
+    if (!archive && scopedRows().some(opsInvestigationReplay)) filters.push(['evaluation','평가 이력']);
+    if (scopedRows().some(row => opsInvestigationStatus(jobOf(row)).key === 'legacy')) filters.push(['legacy','이전 형식']);
     $('#iv-counts').innerHTML = filters.map(([key,label]) => {
-      const count = key === 'all' ? data.analyses.length : data.analyses.filter(row => opsInvestigationStatus(jobOf(row)).key === key).length;
+      const counted = scopedRows().filter(row => $('#analysis-outcome').value !== 'replay' || opsInvestigationReplay(row));
+      const count = key === 'all' ? scopedRows().length : key === 'evaluation' ? scopedRows().filter(opsInvestigationReplay).length : counted.filter(row => opsInvestigationStatus(jobOf(row)).key === key).length;
       if (!['all','BOLA','보류','정상'].includes(key) && count === 0 && verdictFilter !== key) return '';
       return `<button type="button" data-verdict-filter="${key}" aria-pressed="${verdictFilter === key}"><span>${label}</span><strong>${count}</strong></button>`;
     }).join('');
@@ -2264,10 +2277,11 @@ function opsMountInvestigation(user, initialData) {
     drawCounts();
     const rows = rowsOf();
     if (!rows.some(row => row.id === selected)) selected = rows[0]?.id;
-    $('#analysis-count').textContent = `${rows.length}건 표시`;
+    const evaluationCount = archive ? 0 : rows.filter(opsInvestigationReplay).length;
+    $('#analysis-count').textContent = `${rows.length}건 표시${evaluationCount ? ` · 평가 이력 ${evaluationCount}건 포함` : ''}`;
     $('#analysis-results').innerHTML = rows.length ? rows.map(row => {
       const job = jobOf(row), status = opsInvestigationStatus(job);
-      return `<li><button type="button" class="iv-request${row.id === selected ? ' is-selected' : ''}" data-investigation-select="${safe(row.id)}" aria-pressed="${row.id === selected}" aria-controls="iv-detail"><span class="iv-request-time">${opsInvestigationCase(row) ? `<span class="iv-case">${safe(opsInvestigationCase(row))}</span>` : ''}${safe(kst(opsInvestigationTime(row, job)))}</span><span class="iv-request-endpoint">${safe(opsInvestigationEndpoint(row, job))}</span><span class="iv-request-states"><span>${opsInvestigationReplay(row) ? '' : safe(opsInvestigationFirst(row))}</span>${opsInvestigationBadge(status)}</span></button></li>`;
+      return `<li><button type="button" class="iv-request${row.id === selected ? ' is-selected' : ''}" data-investigation-select="${safe(row.id)}" aria-pressed="${row.id === selected}" aria-controls="iv-detail"><span class="iv-request-time">${opsInvestigationCase(row) ? `<span class="iv-case">${safe(opsInvestigationCase(row))}</span>` : ''}${safe(kst(opsInvestigationTime(row, job)))}</span><span class="iv-request-endpoint">${safe(opsInvestigationEndpoint(row, job))}</span><span class="iv-request-states"><span>${opsInvestigationReplay(row) ? '평가 이력' : safe(opsInvestigationFirst(row))}</span>${opsInvestigationBadge(status)}</span></button></li>`;
     }).join('') : `<li class="iv-no-results">${data.analyses.length ? '선택한 조건의 분석 결과가 없습니다' : '아직 분석한 트래픽이 없습니다'}</li>`;
     drawDetail(rows.find(row => row.id === selected));
     if (focusedFilter) [...$('#iv-counts').querySelectorAll('button')].find(e => e.dataset.verdictFilter === focusedFilter)?.focus({preventScroll:true});

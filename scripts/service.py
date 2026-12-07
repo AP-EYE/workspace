@@ -118,8 +118,8 @@ def run_ml_smoke(compose, env):
 
 def main():
     command = sys.argv[1] if len(sys.argv) == 2 else ''
-    if command not in ('up', 'stop', 'status', 'logs', 'verify', 'verify-ml', 'restart'):
-        raise SystemExit('python scripts/service.py [up|stop|status|logs|verify|verify-ml|restart]')
+    if command not in ('up', 'stop', 'status', 'logs', 'verify', 'verify-ml', 'restart', 'geo-demo'):
+        raise SystemExit('python scripts/service.py [up|stop|status|logs|verify|verify-ml|restart|geo-demo]')
     try:
         env = settings()
     except ValueError as error:
@@ -149,6 +149,11 @@ def main():
         run([*compose, 'exec', '-T', 'ops', 'python', '-m', 'ap_eye.tests.run_service_smoke'], env=env)
         run([*compose, 'cp', 'ops:/tmp/ap-eye-service-check.json', str(STATE / 'last-check.json')], env=env)
         run_ml_smoke(compose, env)
+    elif command == 'geo-demo':
+        # Recreates the gateway with the demo-only XFF trust, then replays scenarios from assumed public IPs.
+        demo = [*compose, '-f', 'src/docker-compose.geo-demo.yml']
+        run([*demo, 'up', '-d', '--no-build', '--wait', '--wait-timeout', '120', 'gateway'], env=env)
+        run([*demo, '--profile', 'geo-demo', 'run', '--rm', 'geo-client'], env=env)
     elif command == 'verify-ml':
         run_ml_smoke(compose, env)
     else:

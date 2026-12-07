@@ -603,6 +603,9 @@ def evaluate_import(conn, batch_id: str, batch: dict, username: str, default_rul
             from ap_eye.collector.ip_reputation import summarize
             payload['ip_reputation'] = summarize(event.get('ip_reputation') for event in full
                 if _utc(start) <= _utc(event['timestamp']) < _utc(start) + timedelta(seconds=seconds))
+            from ap_eye.collector.geoip import summarize as geo_summary
+            payload['geo'] = geo_summary(event.get('geo') for event in full
+                if _utc(start) <= _utc(event['timestamp']) < _utc(start) + timedelta(seconds=seconds))
             # Sequential: ML runs only after a valid rule clear; a rule hit is routed with ML recorded as not_run.
             verified = False  # No producer-provided completeness watermark exists for this source.
             # #258: an owner-rule SemIf suspicion routes straight to the 2nd stage (independent of the rule branch).

@@ -709,7 +709,8 @@ body:not(.login-body) > .test-environment { margin-left: 216px; }
 .flow strong { text-align: right; color: var(--text); font-size: 1rem; font-variant-numeric: tabular-nums; }
 .flow-track { height: 8px; border-radius: 4px; background: var(--bg); overflow: hidden; }
 .flow-track span { display: block; height: 100%; border-radius: 4px; background: var(--accent); }
-.flow li:last-child .flow-track span { background: var(--red); }
+.flow li[data-status="bola"] .flow-track span { background: var(--red); }
+.flow li[data-status="normal"] .flow-track span { background: var(--teal); }
 .page-status { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-weight: 600; }
 .hint-inline { color: var(--sub); font-weight: 400; font-size: 14px; }
 .ml-notice { padding: 0; border: 0; background: none; margin: 0 0 12px; }
@@ -981,3 +982,48 @@ button.inventory-endpoint:hover code { color: var(--accent); text-decoration: un
   .owner-table tr, .owner-table th[scope="row"], .owner-table td { display: block; min-width: 0; }
   .owner-table td { padding-top: 0; }
 }
+
+/* 공격 지도(/map). BOLA는 --red, 1차 의심은 amber, 정상 흐름은 accent. 색과 함께 글자 상태를 같이 쓴다 */
+.map-stage { position: relative; }
+.attack-map { width: 100%; height: auto; display: block; background: #eef2f8; border-radius: var(--radius-sm); cursor: grab; touch-action: none; user-select: none; }
+.attack-map:active { cursor: grabbing; }
+.map-land, .map-flow, .map-server, .map-origin { vector-effect: non-scaling-stroke; }
+.map-land:hover { filter: brightness(.94); }
+.map-zoom { position: absolute; top: var(--space-2); right: var(--space-2); display: grid; gap: 4px; }
+.map-zoom button { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--text); cursor: pointer; }
+.map-zoom svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.map-zoom button:hover { background: var(--bg); }
+.map-zoom button:focus-visible { outline: var(--focus-ring); }
+.map-tip { position: absolute; z-index: 2; display: grid; gap: 4px; max-width: 260px; padding: var(--space-2) var(--space-3); background: var(--card); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 4px 16px rgb(20 30 50 / 12%); font-size: var(--text-sm); pointer-events: none; }
+.map-tip strong { display: flex; align-items: center; gap: 6px; }
+.flag { width: 20px; height: 15px; border-radius: 2px; box-shadow: 0 0 0 1px rgb(0 0 0 / 8%); vertical-align: middle; }
+.map-origins { list-style: none; display: flex; flex-wrap: wrap; gap: var(--space-2); margin: var(--space-3) 0 0; padding: 0; }
+.map-origin-chip { display: flex; align-items: center; gap: 6px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; font-size: var(--text-sm); }
+.map-origin-chip-bola { border-color: var(--red); background: #fdf0f0; }
+.map-origin-chip-suspect { border-color: #e8b860; background: #fdf6ea; }
+.map-land { fill: #d7dce6; stroke: #fff; stroke-width: .4; }
+.map-land-normal { fill: #c3cdf2; }
+.map-land-suspect { fill: #f6d9a8; }
+.map-land-bola { fill: #f3b8ba; }
+.map-land-server { fill: #9fb0ec; }
+.map-flow { fill: none; stroke-linecap: round; opacity: .85; }
+.map-flow-normal { stroke: var(--accent); opacity: .55; }
+.map-flow-suspect { stroke: #d98a00; }
+.map-flow-bola { stroke: var(--red); stroke-dasharray: 10 6; animation: map-dash 1.2s linear infinite; }
+.map-origin { stroke: #fff; stroke-width: 1.5; }
+.map-origin-normal { fill: var(--accent); }
+.map-origin-suspect { fill: #d98a00; }
+.map-origin-bola { fill: var(--red); }
+.map-server { fill: var(--bar); stroke: #fff; stroke-width: 2; }
+@keyframes map-dash { to { stroke-dashoffset: -16; } }
+@media (prefers-reduced-motion: reduce) { .map-flow-bola { animation: none; } }
+.map-legend { display: flex; flex-wrap: wrap; gap: var(--space-4); margin: var(--space-3) 0 0; font-size: var(--text-sm); color: var(--sub); }
+.map-key::before { content: ""; display: inline-block; width: 18px; height: 4px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
+.map-key-bola::before { background: var(--red); }
+.map-key-suspect::before { background: #d98a00; }
+.map-key-normal::before { background: var(--accent); }
+.map-key-server::before { width: 10px; height: 10px; border-radius: 50%; background: var(--bar); }
+.map-status { font-weight: 600; }
+.map-status-bola { color: var(--red); }
+.map-status-suspect { color: #a86a00; }
+.map-status-normal { color: var(--accent); }
