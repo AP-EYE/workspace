@@ -20,7 +20,7 @@ from pathlib import Path
 
 from psycopg.types.json import Jsonb
 
-from ap_eye.model.routing import sequential_first_stage
+from ap_eye.model.routing import route_first_stage, sequential_first_stage
 from .stage2_jobs import enqueue
 
 from ap_eye.analyzers.behavior_rules import evaluate_events, observed_variables
@@ -506,7 +506,8 @@ def retained_input_start(first_time: str, events: list[dict], previous: dict | N
         # owner_is_other and record_sequential are left out: they depend on which logins and earlier
         # requests the read saw (#233, #234), not on the request itself.
         # jev (#312) is a hosted model answer that can differ between two reads of the same request.
-        stored = set().union(*map(set, previous['events'])) - {'owner_is_other', 'record_sequential', 'jev', 'jev_p'}
+        stored = set().union(*map(set, previous['events'])) - {
+            'owner_is_other', 'record_sequential', 'jev', 'jev_p', 'jev_rule'}
         # A route opted in or out between two reads of the same log changes whether events carry the
         # path/query flag at all; the same request read again must still match, not look like lost
         # evidence. Compare without the flag only when its presence differs between the two sides.
@@ -531,7 +532,7 @@ def retained_input_start(first_time: str, events: list[dict], previous: dict | N
 
 def evaluate_import(conn, batch_id: str, batch: dict, username: str, default_rules: dict,
                     rules_revision: str | None,
-                    *, origin: str = 'import_window') -> int:
+                    *, origin: str = 'import_window', pending_jev: dict | None = None) -> int:
     """Evaluate the newest eligible window immediately and every completed window not yet saved as complete."""
     events = batch['events']
     rules = validate_rules(default_rules)
@@ -633,28 +634,38 @@ def evaluate_import(conn, batch_id: str, batch: dict, username: str, default_rul
                                and semif_detail.get('owner_rule_triggered') is True)
             payload['ml_mode'] = ml_mode
             screen = window_screen(full, start, seconds)
-            if screen is not None:
-                payload['screen'] = screen
             payload['ml_result'], payload['routing'] = route_window(
                 rule_result, batch.get('ml_requests'), scoped, api_id=api_id, actor=actor, start=start,
                 seconds=seconds, conn=conn, environment=batch['environment'], source_name=batch['source_name'],
                 window_verified=verified, window=observed, ml_mode=ml_mode, semif_owner_hit=semif_owner_hit,
                 screen=screen)
+            window_end = _utc(start) + timedelta(seconds=seconds)
+            window_events = [event for event in full if _utc(start) <= _utc(event['timestamp']) < window_end]
+            if pending_jev and payload['routing']['reason'] in ('jev_kept', 'jev_normal'):
+                for event in window_events:
+                    call = pending_jev.pop(id(event), None)
+                    if call is not None:
+                        call()
+                screen = window_screen(window_events, start, seconds)
+                payload['routing'] = route_first_stage(rule_result, payload['ml_result'], window_verified=verified,
+                                                       semif_owner_hit=semif_owner_hit, screen=screen)
+            if screen is not None:
+                payload['screen'] = screen
             payload['rule_result'] = rule_result
             payload['window_verified'] = verified
             payload['window_complete'] = window_complete
             payload['request_coverage'] = coverage
             payload['decision_summary'] = _decision_summary(payload)
-            anchors = [event for event in full if event.get('request_id')
-                       and _utc(start) <= _utc(event['timestamp']) < _utc(start) + timedelta(seconds=seconds)]
+            anchors = [event for event in window_events if event.get('request_id')] or window_events
             if anchors:
                 preferred = [event for event in anchors if event.get('owner_is_other') == 1]
                 # #312: next, a request Jev kept (passed the prefilter, answer not normal), not a dropped neighbour.
                 screened = [event for event in anchors if event.get('prefilter', 'pass') == 'pass'
                             and event.get('jev') not in (None, 'normal')]
                 anchor = max(preferred or screened or anchors, key=lambda event: event['timestamp'])
-                payload['anchor_request_id'] = anchor['request_id']
-                if screen is not None and anchor.get('jev') in JEV_CHOICES:
+                if anchor.get('request_id'):
+                    payload['anchor_request_id'] = anchor['request_id']
+                if screen is not None and (anchor.get('jev') in JEV_CHOICES or anchor.get('jev') == 'error'):
                     payload['screen'] = {**screen, 'anchor_jev': {
                         'choice': anchor['jev'], 'probabilities': anchor.get('jev_p'), 'rule': anchor.get('jev_rule')}}
             with conn.transaction():
@@ -673,6 +684,7 @@ def evaluate_import(conn, batch_id: str, batch: dict, username: str, default_rul
                                        "OR ops_records.payload->'ml_result' IS DISTINCT FROM EXCLUDED.payload->'ml_result' "
                                        "OR ops_records.payload->'rule_result' IS DISTINCT FROM EXCLUDED.payload->'rule_result' "
                                        "OR ops_records.payload->'routing' IS DISTINCT FROM EXCLUDED.payload->'routing' "
+                                       "OR ops_records.payload->'screen' IS DISTINCT FROM EXCLUDED.payload->'screen' "
                                        "OR ops_records.payload->'window_verified' IS DISTINCT FROM EXCLUDED.payload->'window_verified' "
                                        "OR ops_records.payload->'window_complete' IS DISTINCT FROM EXCLUDED.payload->'window_complete' "
                                        "OR ops_records.payload->'request_coverage' IS DISTINCT FROM EXCLUDED.payload->'request_coverage' "

@@ -904,7 +904,7 @@ button.inventory-endpoint:hover code { color: var(--accent); text-decoration: un
 .iv-source { border-block-start: 1px solid var(--line); padding-block-start: var(--space-5); }
 .iv-code-block { position: relative; inline-size: fit-content; max-inline-size: 100%; margin-block: var(--space-3); background: var(--bg); border: 1px solid var(--line); border-radius: .375rem; }
 .iv-file-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
-.iv-filters .iv-file-actions { flex: 0 0 auto; flex-wrap: nowrap; gap: var(--space-2); }
+.iv-filters .iv-file-actions { flex: 0 1 auto; gap: var(--space-2); }
 .iv-filters .iv-file-label { flex: 0 0 auto; white-space: nowrap; }
 .iv-filters .iv-file-actions :where(button,.iv-file-label) { min-block-size: 2.25rem; padding: .375rem var(--space-3); font-size: var(--iv-text-body); }
 .iv-file-actions button, .iv-file-label, .iv-file-notice button { border: 1px solid var(--line); border-radius: .375rem; padding: var(--space-2) var(--space-3); background: var(--card); color: var(--text); font: inherit; cursor: pointer; }

@@ -11,7 +11,7 @@ const opsJson = (value) => `<pre class="ops-json">${safe(JSON.stringify(value, n
 const opsTime = (record) => record ? kst(record.at) : '미입력';
 const opsState = { open: '미검토', reviewing: '검토 중', resolved: '조치 완료' };
 const opsStatus = { ok: '평가 완료', insufficient_data: '자료 부족', disabled: '알림 기준 없음, 관측 전용', completed: '검사 완료', failed: '검사 실패', running: '검사 중', queued: '준비 대기', stopping: '종료 확인 중', cancelled: '취소됨', timed_out: '기한 초과', interrupted: '재시작으로 중단', termination_unconfirmed: '실제 종료 미확인' };
-const opsAnalysisOrigin = { manual_replay: '수동 재생 검증', import_window: '수집 반영 시 평가', auto_window: '자동 수집 평가' };
+const opsAnalysisOrigin = { manual_replay: '수동 재생 검증', import_window: '수집 반영 시 평가', auto_window: '자동 수집 평가', log_replay: '로그 재분석' };
 opsStatus.cancelled = '검사 중단';
 opsStatus.starting = '실행 요청 중';
 let opsScanList = null;
@@ -686,18 +686,19 @@ function opsFunnel(data, job) {
   const screen = data.screen || {};
   const ml = opsMlState(data.ml_result).key;
   const jev = screen.anchor_jev;
-  const jevNames = {suspect: '의심', normal: '정상', insufficient: '판단 불가'};
+  const jevNames = {suspect: '의심', normal: '정상', insufficient: '판단 불가', error: '실행 오류'};
   const decision = job?.state === 'completed' && job.result?.status === 'ok' ? job.result.analysis?.decision : null;
   const byFacts = job?.result?.model === 'log-facts';
   const tone = (d) => d === 'BOLA' ? 'bola' : d === '보류' ? 'hold' : 'pass';
   const steps = [
-    ['규칙 필터', screen.prefilter_passed === 1 ? ['통과', 'pass'] : screen.prefilter_passed === 0 ? ['걸러짐', 'drop'] : ['기록 없음', 'none']],
+    ['규칙 필터', screen.prefilter_passed > 0 ? [`${screen.prefilter_passed}건 통과`, 'pass'] : screen.prefilter_passed === 0 ? ['걸러짐', 'drop'] : ['기록 없음', 'none']],
     ['ML', ml === 'anomalous' ? ['이상', 'pass'] : ml === 'clear' ? ['정상 범위', 'drop']
       : ['unavailable', 'not_run', 'insufficient_data'].includes(ml) ? ['건너뜀', 'skip'] : ['기록 없음', 'none']],
-    ['Jev', jev?.choice ? [`${jevNames[jev.choice] || jev.choice}${typeof jev.probabilities?.[jev.choice] === 'number' ? ' ' + jev.probabilities[jev.choice].toFixed(2) : ''}`, jev.choice === 'normal' && screen.jev_kept !== 1 ? 'drop' : 'pass']
+    ['Jev', jev?.choice ? [`${jevNames[jev.choice] || jev.choice}${typeof jev.probabilities?.[jev.choice] === 'number' ? ' ' + jev.probabilities[jev.choice].toFixed(2) : ''}`, jev.choice === 'error' ? 'none' : jev.choice === 'normal' && screen.jev_kept !== 1 ? 'drop' : 'pass']
       : ['미호출', 'skip']],
-    ['규칙 사실', byFacts && decision ? [decision, tone(decision)] : decision ? ['해당 없음', 'skip'] : ['미실행', 'none']],
-    ['판정 LLM', byFacts ? ['생략', 'skip'] : decision ? [decision, tone(decision)] : job ? ['진행 중', 'none'] : ['미요청', 'none']],
+    ['규칙 판정', byFacts && decision ? [decision, tone(decision)] : decision ? ['해당 없음', 'skip'] : ['미실행', 'none']],
+    ['판정 LLM', byFacts || job?.state === 'skipped' ? ['생략', 'skip'] : decision ? [decision, tone(decision)]
+      : ['pending', 'running'].includes(job?.state) ? ['진행 중', 'none'] : job?.state === 'failed' ? ['오류', 'none'] : ['미요청', 'none']],
   ];
   return `<ol class="funnel-steps" aria-label="이 요청이 거친 단계">${steps.map(([name, [value, cls]], i) =>
     `<li class="funnel-step ${cls}"><span class="funnel-dot">${i + 1}</span><strong>${safe(name)}</strong><span>${safe(value)}</span></li>`).join('')}</ol>`;
@@ -2242,20 +2243,27 @@ function opsMountInvestigation(user, initialData) {
   $('#page-title').textContent = '트래픽 분석';
   document.title = '트래픽 분석 | AP-EYE';
   let data = initialData;
-  let archive = null, fileBusy = false;
+  let archive = null, logReplay = null, fileBusy = false;
   let selected = new URLSearchParams(location.search).get('analysis');
   let requestGeneration = 0;
   const page = $('#page');
+  const replayControl = initialData.log_replay && user.role !== 'viewer'
+    ? '<label class="iv-file-label" for="iv-replay">로그 다시 분석<input id="iv-replay" type="file" accept=".log,.jsonl,.ndjson,.txt" aria-describedby="iv-replay-help iv-file-status" aria-invalid="false"></label>'
+    : '';
   page.innerHTML = `<section class="iv-workspace" id="iv-workspace"><header class="iv-page-head"><div><h2>트래픽 분석</h2><p>요청별 판정과 세션 기록</p></div></header><div id="iv-file-notice" class="iv-file-notice" hidden><span id="iv-file-name"></span><button type="button" id="iv-file-close">현재 결과로 돌아가기</button></div><p id="iv-file-status" role="status"></p><div id="iv-counts" class="iv-counts" role="group" aria-label="최근 조회한 평가의 2차 상태"></div>
     <form class="iv-filters" id="iv-filter-form"><label for="analysis-search">요청 검색<input id="analysis-search" type="search" placeholder="API 경로 또는 요청 ID"></label><label for="analysis-api">API<select id="analysis-api"><option value="all">모든 API</option></select></label><details class="iv-more-filters"><summary>추가 필터</summary><div><label for="analysis-outcome">1차 선별<select id="analysis-outcome"><option value="all">전체</option><option value="replay">평가용 재생</option><option value="observed">관측 전용</option><option value="alert">선별됨</option><option value="clear">신호 없음</option><option value="hold">자료 부족</option></select></label><label for="analysis-ml">ML 신호<select id="analysis-ml">${[['all','전체'],['anomalous','이상 신호'],['clear','이상 신호 없음'],['not_run','미실행'],['insufficient_data','자료 부족'],['error','오류'],['unavailable','사용 불가'],['missing','기록 없음'],['unknown','상태 확인 필요']].map(([key,name]) => `<option value="${key}">${name}</option>`).join('')}</select></label></div></details><label for="analysis-order">시간 순서<select id="analysis-order"><option value="desc">최신순</option><option value="asc">과거순</option></select></label><button type="button" id="analysis-clear">초기화</button><div class="iv-file-actions"><button type="button" id="iv-export">결과 저장</button><label class="iv-file-label" for="iv-import">결과 불러오기<input id="iv-import" type="file" accept=".json,application/json"></label></div></form>
     <div class="iv-context"><span id="analysis-count" role="status"></span><span id="iv-refresh-status" role="status" hidden></span></div><div class="iv-layout"><section class="iv-list-pane" aria-labelledby="iv-list-title"><header><h3 id="iv-list-title">시간순 요청</h3><span>2차 판정</span></header><ol id="analysis-results" class="iv-request-list"></ol></section><article class="iv-detail-pane" id="iv-detail" aria-labelledby="iv-detail-title" tabindex="-1"></article></div></section>`;
+  if (replayControl) {
+    $('#iv-import').closest('.iv-file-actions').insertAdjacentHTML('beforeend', replayControl);
+    $('#iv-filter-form').insertAdjacentHTML('afterend', `<p class="hint" id="iv-replay-help">게이트웨이 로그 2 MB 이하 · 시험 분석${initialData.log_replay_hosted ? ' · Jev 단계에서 가명 처리한 요청을 외부로 전송합니다' : ''}</p>`);
+  }
   // A link to a skipped row opens its own tab; the default worklist hides skipped rows.
   let verdictFilter = opsInvestigationStatus(data.stage2?.[selected]).key === 'skipped' ? 'skipped' : 'all';
   const workspace = $('#iv-workspace');
   const current = () => location.pathname === '/traffic' && workspace.isConnected && page.contains(workspace);
   const jobOf = row => data.stage2?.[row.id];
   const scopedRows = () => {
-    return archive ? data.analyses : opsInvestigationVisibleRows(data);
+    return archive || logReplay ? data.analyses : opsInvestigationVisibleRows(data);
   };
   const rowsOf = () => {
     const search = $('#analysis-search').value.trim().toLowerCase();
@@ -2268,7 +2276,7 @@ function opsMountInvestigation(user, initialData) {
         && (apiFilter === 'all' || endpoint === apiFilter) && (first === 'all' || first === firstKey)
         && (ml === 'all' || opsMlState(row.payload.ml_result).key === ml)
         // 'all' is the stage-2 worklist: rows the first stage skipped open only from their own tab.
-        && (verdictFilter === 'all' ? opsInvestigationStatus(jobOf(row)).key !== 'skipped' : verdictFilter === 'evaluation' ? isReplay :
+        && (verdictFilter === 'all' ? Boolean(logReplay) || opsInvestigationStatus(jobOf(row)).key !== 'skipped' : verdictFilter === 'evaluation' ? isReplay :
             opsInvestigationStatus(jobOf(row)).key === verdictFilter);
     }).sort((a,b) => {
       const time = row => Date.parse(opsInvestigationTime(row, jobOf(row))) || 0;
@@ -2276,12 +2284,12 @@ function opsMountInvestigation(user, initialData) {
     });
   };
   function drawCounts() {
-    const filters = [['all','2차 대상'],['BOLA','BOLA'],['보류','보류'],['정상','정상'],['skipped','2차 생략'],['not_run','미실행'],['busy','실행 중'],['error','오류']];
+    const filters = [['all',logReplay ? '전체' : '2차 대상'],['BOLA','BOLA'],['보류','보류'],['정상','정상'],['skipped','2차 생략'],['not_run','미실행'],['busy','실행 중'],['error','오류']];
     if (!archive && scopedRows().some(opsInvestigationReplay)) filters.push(['evaluation','평가 이력']);
     if (scopedRows().some(row => opsInvestigationStatus(jobOf(row)).key === 'legacy')) filters.push(['legacy','이전 형식']);
     $('#iv-counts').innerHTML = filters.map(([key,label]) => {
       const counted = scopedRows().filter(row => $('#analysis-outcome').value !== 'replay' || opsInvestigationReplay(row));
-      const count = key === 'all' ? scopedRows().filter(row => opsInvestigationStatus(jobOf(row)).key !== 'skipped').length : key === 'evaluation' ? scopedRows().filter(opsInvestigationReplay).length : counted.filter(row => opsInvestigationStatus(jobOf(row)).key === key).length;
+      const count = key === 'all' ? scopedRows().filter(row => logReplay || opsInvestigationStatus(jobOf(row)).key !== 'skipped').length : key === 'evaluation' ? scopedRows().filter(opsInvestigationReplay).length : counted.filter(row => opsInvestigationStatus(jobOf(row)).key === key).length;
       if (!['all','BOLA','보류','정상'].includes(key) && count === 0 && verdictFilter !== key) return '';
       return `<button type="button" data-verdict-filter="${key}" aria-pressed="${verdictFilter === key}"><span>${label}</span><strong>${count}</strong></button>`;
     }).join('');
@@ -2290,8 +2298,8 @@ function opsMountInvestigation(user, initialData) {
   function drawDetail(row) {
     const detail = $('#iv-detail');
     if (!row) { detail.innerHTML = '<h2 id="iv-detail-title">표시할 요청이 없습니다</h2><p>검색 조건을 바꾸거나 필터를 초기화하세요.</p>'; return; }
-    detail.innerHTML = opsInvestigationDetail(row, jobOf(row), user, Boolean(archive), archive?.history[row.id] ?? null);
-    if (!archive) opsBindStates(detail);
+    detail.innerHTML = opsInvestigationDetail(row, jobOf(row), user, Boolean(archive || logReplay), archive?.history[row.id] ?? null);
+    if (!archive && !logReplay) opsBindStates(detail);
     detail.querySelector('[data-result-state]')?.addEventListener('change', event => {
       // The existing state handler owns persistence; polling reloads the saved value.
       event.target.addEventListener('blur', () => refresh().catch(() => {}), {once:true});
@@ -2312,7 +2320,7 @@ function opsMountInvestigation(user, initialData) {
     drawCounts();
     const rows = rowsOf();
     if (!rows.some(row => row.id === selected)) selected = rows[0]?.id;
-    const evaluationCount = archive ? 0 : rows.filter(opsInvestigationReplay).length;
+    const evaluationCount = archive || logReplay ? 0 : rows.filter(opsInvestigationReplay).length;
     $('#analysis-count').textContent = `${rows.length}건 표시${evaluationCount ? ` · 평가 이력 ${evaluationCount}건 포함` : ''}`;
     $('#analysis-results').innerHTML = rows.length ? rows.map(row => {
       const job = jobOf(row), status = opsInvestigationStatus(job);
@@ -2323,7 +2331,7 @@ function opsMountInvestigation(user, initialData) {
     if (focusedRequest) [...$('#analysis-results').querySelectorAll('button')].find(e => e.dataset.investigationSelect === focusedRequest)?.focus({preventScroll:true});
     $('#analysis-results').querySelectorAll('[data-investigation-select]').forEach(button => button.addEventListener('click', () => {
       selected = button.dataset.investigationSelect;
-      if (!archive) { const url = new URL(location.href); url.searchParams.set('analysis', selected); history.replaceState(null,'',url); }
+      if (!archive && !logReplay) { const url = new URL(location.href); url.searchParams.set('analysis', selected); history.replaceState(null,'',url); }
       draw();
       const replacement = [...$('#analysis-results').querySelectorAll('button')].find(e => e.dataset.investigationSelect === selected);
       if (matchMedia('(max-width: 1000px)').matches) { $('#iv-detail').focus({preventScroll:true}); $('#iv-detail').scrollIntoView({block:'start',behavior:'instant'}); }
@@ -2339,7 +2347,7 @@ function opsMountInvestigation(user, initialData) {
   async function refresh() {
     if (!current() || document.hidden || archive || fileBusy) return;
     const generation = ++requestGeneration;
-    const fresh = await api('/api/operations');
+    const fresh = await api(logReplay ? `/api/traffic/log-replays/${encodeURIComponent(logReplay)}` : '/api/operations');
     if (!current() || archive || fileBusy || generation !== requestGeneration) return;
     if (JSON.stringify([fresh.analyses,fresh.stage2]) !== JSON.stringify([data.analyses,data.stage2])) {
       const detail = $('#iv-detail'), scroll = detail.scrollTop;
@@ -2363,12 +2371,45 @@ function opsMountInvestigation(user, initialData) {
   $('#analysis-search').addEventListener('input',draw);
   $('#analysis-clear').addEventListener('click', () => { $('#analysis-search').value=''; ['analysis-api','analysis-outcome','analysis-ml'].forEach(id => {document.getElementById(id).value='all';}); verdictFilter='all'; draw(); });
   const fileStatus = $('#iv-file-status');
+  const replayInput = replayControl ? $('#iv-replay') : null;
   const setFileBusy = busy => {
     fileBusy = busy;
     $('#iv-export').disabled = busy;
     $('#iv-import').disabled = busy;
     $('#iv-file-close').disabled = busy;
+    if (replayInput) replayInput.disabled = busy;
   };
+  replayInput?.addEventListener('change', async event => {
+    const file = event.target.files?.[0];
+    if (!file || fileBusy) return;
+    setFileBusy(true); ++requestGeneration;
+    replayInput.setAttribute('aria-invalid', 'false');
+    try {
+      if (!file.size || file.size > 2_000_000) throw new Error('2 MB 이하의 게이트웨이 로그를 선택하세요');
+      fileStatus.textContent = '게이트웨이 로그를 읽고 있습니다';
+      const body = {text: await file.text()};
+      fileStatus.textContent = '1차 선별 실행 중 · 규칙 필터, ML, Jev를 설정에 따라 적용합니다';
+      const run = await opsPost('/api/traffic/log-replays', body);
+      const fresh = await api(`/api/traffic/log-replays/${encodeURIComponent(run.id)}`);
+      if (!current()) return;
+      archive = null; logReplay = run.id; data = fresh; selected = null;
+      verdictFilter = 'all'; $('#analysis-search').value = '';
+      ['analysis-api','analysis-outcome','analysis-ml'].forEach(id => {document.getElementById(id).value='all';});
+      updateApis(); draw();
+      $('#iv-file-name').textContent = `로그 재분석 / ${file.name}`;
+      $('#iv-file-notice').hidden = false;
+      const shown = fresh.evaluated > fresh.analyses.length ? ` 최신 ${fresh.analyses.length}개를 표시합니다.` : '';
+      fileStatus.textContent = `요청 ${fresh.parsed}건으로 분석 구간 ${fresh.evaluated}개를 새로 평가했습니다.${shown} 2차 판정은 완료되는 대로 표시됩니다.`;
+    } catch (error) {
+      if (current()) {
+        replayInput.setAttribute('aria-invalid', 'true');
+        fileStatus.textContent = error.message;
+      }
+    } finally {
+      event.target.value = '';
+      if (current()) setFileBusy(false);
+    }
+  });
   $('#iv-export').addEventListener('click', async () => {
     if (fileBusy) return;
     setFileBusy(true); ++requestGeneration;
@@ -2377,10 +2418,12 @@ function opsMountInvestigation(user, initialData) {
       const rows = structuredClone(rowsOf()), stage2 = structuredClone(data.stage2 || {}), picked = selected;
       if (!rows.length) throw new Error('저장할 요청이 없습니다');
       const attempts = Object.create(null);
+      const replayHistory = logReplay
+        ? (await api(`/api/traffic/log-replays/${encodeURIComponent(logReplay)}?history=true`)).history : null;
       // Capture displayed current results before fetching history. Later attempts remain historical,
       // never replace the verdict the operator chose to export.
       for (const row of rows) {
-        if (archive) attempts[row.id] = archive.history[row.id];
+        if (archive || replayHistory) attempts[row.id] = (archive?.history ?? replayHistory)[row.id];
         else {
           const result = await api(`/api/results/${encodeURIComponent(row.id)}/stage2`);
           if (!Array.isArray(result.history)) throw new Error('실행 이력을 확인하지 못해 저장을 중단했습니다');
@@ -2410,7 +2453,7 @@ function opsMountInvestigation(user, initialData) {
       // Render offscreen strings first. Malformed nested legacy records must not replace the view.
       for (const row of snapshot.analyses) opsInvestigationDetail(row, snapshot.stage2[row.id], {role:'viewer'}, true, snapshot.history[row.id]);
       if (!current()) return;
-      archive = snapshot; data = snapshot; selected = snapshot.selected_id;
+      archive = snapshot; logReplay = null; data = snapshot; selected = snapshot.selected_id;
       verdictFilter = 'all'; $('#analysis-search').value = '';
       ['analysis-api','analysis-outcome','analysis-ml'].forEach(id => {document.getElementById(id).value='all';});
       updateApis(); draw();
@@ -2427,7 +2470,7 @@ function opsMountInvestigation(user, initialData) {
     try {
       const fresh = await api('/api/operations');
       if (!current()) return;
-      archive = null; data = fresh; selected = new URLSearchParams(location.search).get('analysis');
+      archive = null; logReplay = null; data = fresh; selected = new URLSearchParams(location.search).get('analysis');
       verdictFilter = opsInvestigationStatus(fresh.stage2?.[selected]).key === 'skipped' ? 'skipped' : 'all'; $('#analysis-search').value = '';
       ['analysis-api','analysis-outcome','analysis-ml'].forEach(id => {document.getElementById(id).value='all';});
       updateApis(); draw(); $('#iv-file-notice').hidden = true;

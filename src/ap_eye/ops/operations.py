@@ -11,6 +11,7 @@ import threading
 import time
 from datetime import datetime, timedelta, timezone
 from contextlib import contextmanager
+from functools import partial
 from pathlib import Path
 from typing import Literal
 from zoneinfo import ZoneInfo
@@ -198,6 +199,9 @@ def stage2_overview(conn, environment: str, *, flagged_limit: int = 100) -> tupl
         "SELECT DISTINCT ON (payload->>'analysis_id') payload->>'analysis_id' AS id, payload->>'state' AS state, "
         "payload->'result'->'analysis'->>'decision' AS decision, at FROM ops_records "
         "WHERE kind='stage2_job' AND payload->>'environment'=%s "
+        "AND NOT EXISTS (SELECT 1 FROM ops_records replay_analysis "
+        "WHERE replay_analysis.id=ops_records.payload->>'analysis_id' "
+        "AND replay_analysis.payload->>'origin'='log_replay') "
         "ORDER BY payload->>'analysis_id', (payload->>'attempt')::integer DESC, at DESC", (environment,)).fetchall()
     totals = {'BOLA': 0, '보류': 0, '정상': 0, 'failed': 0, 'waiting': 0}
     for row in rows:
@@ -325,14 +329,28 @@ def screening_config() -> dict | None:
     prefilter, jev = load_prefilter_from_env(), load_jev_from_env()
     if prefilter is None and jev is None:
         return None
-    # Path words sent to Jev: policy literals here, OpenAPI template literals added per read (see normalize_events).
-    static = jev[0].static_segments() if jev is not None else ()
-    return {"prefilter": prefilter, "jev": jev, "projection": Projection(static=static), "users": {}, "history": {}}
+    return {"prefilter": prefilter, "jev": jev, "projection": Projection(), "users": {}, "history": {}}
 
 
-def screen_event(row: dict, event: dict, screening: dict) -> None:
-    """Set ``prefilter`` / ``jev`` on one stored row from its raw event (original path). Never raises for Jev."""
-    from ap_eye.screening.jev import HISTORY, NO_POLICY, build_payload
+def run_jev(row, event, history, requester, projection, policy, client) -> None:
+    from ap_eye.screening.jev import NO_POLICY, build_payload
+    rule = policy.policy_for(event["path"])
+    if rule != NO_POLICY:
+        row["jev_rule"] = rule["rule"]
+    try:
+        payload = build_payload(event, history, rule, requester, projection,
+                                "up to three past requests of this requester; no future events")
+        answer = client.screen(payload)
+        row["jev"] = answer["choice"]
+        row["jev_p"] = {key: round(float(value), 3) for key, value in answer["probabilities"].items()}
+    except Exception as error:  # Network, budget or contract failure keeps the request for review.
+        logging.getLogger(__name__).warning("Jev screening failed: %s", type(error).__name__)
+        row["jev"] = "error"
+
+
+def screen_event(row: dict, event: dict, screening: dict, pending_jev: dict) -> None:
+    """Apply the prefilter and capture the causal context for a possible later Jev call."""
+    from ap_eye.screening.jev import HISTORY
     reason = screening["prefilter"].drop_reason(event) if screening["prefilter"] is not None else None
     row["prefilter"] = reason or "pass"
     history = screening["history"].setdefault(row["actor"], [])
@@ -340,20 +358,9 @@ def screen_event(row: dict, event: dict, screening: dict) -> None:
         if event["method"] != "GET":
             row["jev"] = "not_run"  # read BOLA scope; kept for stage 2 like any non-normal answer
         else:
-            policy, client = screening["jev"]
-            rule = policy.policy_for(event["path"])
-            if rule != NO_POLICY:
-                row["jev_rule"] = rule["rule"]  # reviewed policy text (operator config), cited in stage 2
-            try:
-                payload = build_payload(event, history, rule,
-                                        screening["users"].get(row["actor"]), screening["projection"],
-                                        "up to three past requests of this requester; no future events")
-                answer = client.screen(payload)
-                row["jev"] = answer["choice"]
-                row["jev_p"] = {key: round(float(value), 3) for key, value in answer["probabilities"].items()}
-            except Exception as error:  # network, budget, contract: keep the request for stage 2, never clear it
-                logging.getLogger(__name__).warning("Jev screening failed: %s", type(error).__name__)
-                row["jev"] = "error"
+            pending_jev[id(row)] = partial(run_jev, row, event, list(history),
+                                           screening["users"].get(row["actor"]), screening["projection"],
+                                           *screening["jev"])
     history[:] = [*history, event][-HISTORY:]
     screening["history"][row["actor"]] = screening["history"].pop(row["actor"])  # most recent requester last
 SEQUENCE_LIMIT = 5000  # raw object numbers kept in memory for the sequential flag (#234), never stored
@@ -361,7 +368,8 @@ SEQUENCE_LIMIT = 5000  # raw object numbers kept in memory for the sequential fl
 
 def normalize_events(conn, events: list[dict], *, ownership=None, identity: dict | None = None,
                      rule_paths: list[str] | None = None, sequence: list | None = None,
-                     projected: list | None = None, screening: dict | None = None) -> tuple[list[dict], int]:
+                     projected: list | None = None, screening: dict | None = None,
+                     pending_jev: dict | None = None) -> tuple[list[dict], int]:
     """Discard headers/bodies/query; ambiguous or absent object IDs remain null.
 
     Routes listed in analyzers/path_query_routes.json (none by default) get a derived `path_query_conflict`
@@ -392,15 +400,16 @@ def normalize_events(conn, events: list[dict], *, ownership=None, identity: dict
     disagree about ownership or enumeration order.
 
     Request screening (#312): with ``screening`` (see ``screening_config``), each event gets ``prefilter``
-    ("pass" or the drop reason) and each passing request also ``jev`` (normal/suspect/insufficient, or "error" when
-    the hosted call failed). Without a prefilter, a non-GET request gets ``jev`` "not_run" (kept for stage 2).
-    Jev reads the body here, before it is discarded, with up to three earlier requests of the same requester (``screening["history"]``) and the requester's raw user ID
-    (``screening["users"]``). Both live only in the caller's memory and are never stored.
+    ("pass" or the drop reason). Passing GETs can supply an in-memory Jev call in ``pending_jev``
+    for analysis after rule/ML routing. It captures the body, the previous requests and the requester
+    identity at this event. Those values never enter the normalized rows.
     """
     templates = spec_templates([row for row in list_apis(conn) if "openapi" in row["sources"]])
     if screening is not None:
-        from ap_eye.screening.jev import literal_segments
-        screening["projection"].static |= literal_segments(template for _, template, _ in templates)
+        from ap_eye.screening.jev import Projection
+        screening["projection"] = Projection(screening["projection"].salt, templates)
+        if pending_jev is None:
+            pending_jev = {}
     routes = load_path_query_routes()
     if ownership is not None:
         from ap_eye.screening.ownership import login_identity, response_owners, self_identity
@@ -448,7 +457,7 @@ def normalize_events(conn, events: list[dict], *, ownership=None, identity: dict
                                      if row["owners"] and own is not None else -1)
         if screening is not None:
             screen_event(row, {**event, "path": rule_paths[index] if rule_paths is not None else event["path"]},
-                         screening)
+                         screening, pending_jev)
         safe.append(row)
         sources.append(event)
     if ownership is not None:
@@ -499,6 +508,13 @@ def chart_events(conn, events: list[dict]) -> list[dict]:
              'status': event['status']} for event in events]
 
 
+def mask_unregistered_paths(conn, events: list[dict]) -> list[dict]:
+    templates = spec_templates(row for row in list_apis(conn) if 'openapi' in row['sources'])
+    return [event if any(method == event['method'] and pattern.fullmatch(event['path'])
+                         for pattern, _, method in templates)
+            else {**event, 'path': '/unmapped'} for event in events]
+
+
 def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
     scan_lock = threading.Lock()
     active_scans = {}
@@ -540,6 +556,7 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
     app.state.ownership = ownership
     auto_enabled = os.environ.get('AP_EYE_AUTO_INGEST') == '1'
     auto_source = os.environ.get('AP_EYE_TRAFFIC_SOURCE', '').strip() if auto_enabled else ''
+    replay_lock = threading.Lock()
 
     def read_ingest_status(conn, batch_id=None):
         from .auto_ingest import _cursor_id
@@ -665,6 +682,8 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
         jobs = {row['id']: stage2_jobs.current(conn, row['id'], row['payload']) for row in analyses}
         scans = records(conn, 'scan')
         return {"environment": context['environment'], "source_name": test_source,
+                "log_replay": bool(test_source),
+                "log_replay_hosted": bool(test_source and os.environ.get('AP_EYE_JEV_POLICY', '').strip()),
                 "ingest": ingest,
                 "local_gateway_available": gateway_path is not None and gateway_path.is_file(),
                 "input": {"spec": latest(conn, "spec"), "traffic": traffic},
@@ -702,6 +721,62 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
         # re-imported idempotently, but an edited upload is a separate source.
         source_id = 'upload:' + hashlib.sha256(body.text.encode('utf-8')).hexdigest()
         return import_gateway(body, user, conn, source_id)
+
+    @app.post('/api/traffic/log-replays')
+    def replay_log(body: TextInput, user=Depends(require('analyst')), conn=Depends(db)):
+        if not test_source:
+            raise HTTPException(403, '로그 다시 분석은 시험 환경에서 사용할 수 있습니다')
+        events, counts = read_gateway_log(body.text.splitlines())
+        if counts['failed'] or not 1 <= len(events) <= 5000:
+            raise HTTPException(400, '완전한 게이트웨이 로그 1~5000건을 선택하세요')
+        if not replay_lock.acquire(blocking=False):
+            raise HTTPException(409, '다른 로그를 분석 중입니다')
+        try:
+            with conn.transaction():
+                projected, pending_jev = [], {}
+                safe_events = mask_unregistered_paths(conn, events)
+                rows, anonymous = normalize_events(
+                    conn, safe_events, ownership=ownership, projected=projected,
+                    rule_paths=[event['path'] for event in events],
+                    screening=screening_config(), pending_jev=pending_jev,
+                )
+                if not rows:
+                    raise HTTPException(400, '요청자를 확인할 수 있는 로그가 없습니다')
+                batch_id = secrets.token_hex(16)
+                for row in rows:
+                    if row['record_id'] is not None:
+                        row['record_id'] = hashlib.sha256(
+                            (batch_id + '\0' + row['api_id'] + '\0' + row['record_id']).encode()).hexdigest()
+                batch = {**context, **counts, 'source_id': 'log-replay:' + batch_id,
+                         'anonymous': anonymous, 'events': rows, 'ml_requests': projected}
+                rules, revision = rule_snapshot(conn)
+                evaluated = evaluate_import(conn, batch_id, batch, user['username'], rules, revision,
+                                            origin='log_replay', pending_jev=pending_jev)
+                metadata = {**context, 'parsed': counts['parsed'], 'evaluated': evaluated}
+                put(conn, 'traffic_replay', user, metadata, record_id=batch_id)
+                auth.audit(conn, user['username'], 'traffic.log_replay', 'ok', batch_id, metadata)
+        finally:
+            replay_lock.release()
+        return {'id': batch_id}
+
+    @app.get('/api/traffic/log-replays/{batch_id}')
+    def log_replay_results(batch_id: str, history: bool = False, user=Depends(require('analyst')), conn=Depends(db)):
+        if not test_source:
+            raise HTTPException(404, '로그 재분석 결과가 없습니다')
+        run = conn.execute("SELECT username, payload FROM ops_records WHERE kind='traffic_replay' AND id=%s",
+                           (batch_id,)).fetchone()
+        if not run or (run['username'] != user['username'] and user['role'] != 'admin'):
+            raise HTTPException(404, '로그 재분석 결과가 없습니다')
+        analyses = conn.execute(
+            "SELECT id, username, at, payload FROM ops_records WHERE kind='analysis' "
+            "AND payload->>'batch_id'=%s ORDER BY payload->>'start' DESC, id LIMIT 500",
+            (batch_id,)).fetchall()
+        jobs = {row['id']: stage2_jobs.current(conn, row['id'], row['payload']) for row in analyses}
+        result = {**run['payload'], 'analyses': analyses, 'stage2': jobs}
+        if history:
+            result['history'] = {row['id']: [stage2_jobs.public(job) for job in stage2_jobs._rows(conn, row['id'])]
+                                 for row in analyses}
+        return result
 
     def import_gateway(body: GatewayInput, user: dict, conn, source_id: str, *, truncated_start: bool = False):
         if test_source and body.confirmed_real:

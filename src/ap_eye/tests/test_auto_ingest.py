@@ -3,12 +3,12 @@ import json
 import tempfile
 from pathlib import Path
 
-from ap_eye.inventory.store import connect
+from ap_eye.inventory.store import connect, upsert_api
 from ap_eye.ops.server import create_app
 from ap_eye.tests.test_inventory_store import DSN, database_up
 from ap_eye.tests import test_ops
 from ap_eye.tests.sample_rules import fixed_rules as legacy_rules
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 import unittest
 
 
@@ -27,6 +27,100 @@ class AutomaticIngestTests(unittest.TestCase):
         test_ops.OpsServerTests.setUp(self)
     client = test_ops.OpsServerTests.client
     login = test_ops.OpsServerTests.login
+
+    def test_uploaded_log_replays_the_pipeline_without_replacing_observed_results(self):
+        from fastapi.testclient import TestClient
+        from ap_eye.screening.jev import JevPolicy, Projection
+        from ap_eye.screening.prefilter import Prefilter
+
+        api = TestClient(create_app(DSN, test_source='replay-test'), base_url='http://127.0.0.1')
+        self.assertEqual(api.post('/api/login', json={'username': 'ana', 'password': test_ops.PASSWORD}).status_code, 200)
+        with connect(DSN) as conn:
+            upsert_api(conn, 'GET', '/api/records/{id}', 'openapi')
+        order = []
+
+        def score(*args, **kwargs):
+            order.append('ml')
+            return {'status': 'ok', 'anomalous': True, 'score': 2, 'threshold': 1}
+
+        def jev(payload):
+            order.append('jev')
+            self.assertRegex(payload['state']['current_request']['path'], r'^/api/records/\{ref_[a-f0-9]{20}\}$')
+            return {'choice': 'normal', 'probabilities': {'normal': 1}}
+
+        client = Mock()
+        client.screen.side_effect = jev
+        screening = {'prefilter': Prefilter(), 'jev': (JevPolicy(), client),
+                     'projection': Projection(), 'users': {}, 'history': {}}
+        text = (line('2026-11-03T01:00:00Z', 1)
+                + line('2026-11-03T01:05:00Z', 2).replace(b'"status": 200', b'"status": 403')).decode()
+        endpoint = '/api/traffic/log-replays'
+        with patch.dict('os.environ', {'AP_EYE_FIRST_STAGE': 'rules', 'AP_EYE_ML_MODE': 'window'}), \
+             patch('ap_eye.ops.operations.screening_config', return_value=screening), \
+             patch('ap_eye.ops.live_analysis.build_ml_result', side_effect=score):
+            first = api.post(endpoint, json={'text': text})
+            second = api.post(endpoint, json={'text': text})
+        self.assertEqual(first.status_code, 200, first.text)
+        self.assertEqual(second.status_code, 200, second.text)
+        self.assertNotEqual(first.json()['id'], second.json()['id'])
+        self.assertEqual(order, ['ml', 'jev', 'ml', 'jev'])
+        run = api.get(endpoint + '/' + first.json()['id'], params={'history': 'true'}).json()
+        self.assertEqual((run['parsed'], run['evaluated']), (2, 2))
+        self.assertEqual([row['payload']['routing']['reason'] for row in run['analyses']],
+                         ['prefilter_drop', 'jev_normal'])
+        self.assertEqual(run['analyses'][1]['payload']['screen']['anchor_jev']['choice'], 'normal')
+        self.assertEqual(set(run['history']), {row['id'] for row in run['analyses']})
+        self.assertEqual(api.get('/api/operations').json()['analyses'], [])
+        with connect(DSN) as conn:
+            self.assertEqual(conn.execute("SELECT count(*) AS n FROM ops_records WHERE kind='ingest_cursor'").fetchone()['n'], 0)
+
+    def test_jev_runs_after_ml_and_only_for_remaining_requests(self):
+        from ap_eye.ops.auto_ingest import ingest_once
+        from ap_eye.screening.jev import JevPolicy, Projection
+        from ap_eye.screening.prefilter import Prefilter
+
+        order = []
+
+        def ml_result(*args, **kwargs):
+            order.append('ml')
+            score = 0 if len(order) == 1 else 2
+            return {'status': 'ok', 'anomalous': score > 1, 'score': score, 'threshold': 1}
+
+        def jev_result(payload):
+            order.append('jev')
+            self.assertEqual(payload['state']['current_request']['timestamp'], '2026-11-03T01:10:00Z')
+            return {'choice': 'normal', 'probabilities': {'normal': 1}}
+
+        client = Mock()
+        client.screen.side_effect = jev_result
+        screening = {'prefilter': Prefilter(), 'jev': (JevPolicy(), client),
+                     'projection': Projection(), 'users': {}, 'history': {}}
+        with connect(DSN) as conn:
+            upsert_api(conn, 'GET', '/api/records/{id}', 'openapi')
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'access.log'
+            path.write_bytes(
+                b''.join(line('2026-11-03T01:00:00Z', i) for i in range(1, 11))
+                + line('2026-11-03T01:05:00Z', 11)
+                + line('2026-11-03T01:10:00Z', 12)
+                + line('2026-11-03T01:15:00Z', 13).replace(b'"status": 200', b'"status": 403')
+            )
+            with patch.dict('os.environ', {'AP_EYE_FIRST_STAGE': 'rules', 'AP_EYE_ML_MODE': 'window'}), \
+                 patch('ap_eye.ops.live_analysis.build_ml_result', side_effect=ml_result):
+                ingest_once(DSN, path, 'trusted-gateway', test_source='auto-test', screening=screening)
+                ingest_once(DSN, path, 'trusted-gateway', test_source='auto-test', screening=screening)
+        self.assertEqual(order, ['ml', 'ml', 'jev'])
+        self.assertEqual(client.screen.call_count, 1)
+        with connect(DSN) as conn:
+            reasons = conn.execute(
+                "SELECT payload->'routing'->>'reason' AS reason FROM ops_records "
+                "WHERE kind='analysis' ORDER BY payload->>'start'").fetchall()
+            self.assertEqual([r['reason'] for r in reasons], ['rule_hit', 'both_clear', 'jev_normal', 'prefilter_drop'])
+            for kind in ('traffic', 'ingest_cursor'):
+                stored = conn.execute('SELECT payload FROM ops_records WHERE kind=%s', (kind,)).fetchone()['payload']
+                self.assertEqual([event.get('jev') for event in stored['events']], [None] * 11 + ['normal', None])
+                self.assertNotIn('previous_requests_same_run', str(stored))
+
     def test_incremental_ingest_survives_restart_and_partial_line(self):
         from ap_eye.ops.auto_ingest import ingest_once
         with tempfile.TemporaryDirectory() as directory:

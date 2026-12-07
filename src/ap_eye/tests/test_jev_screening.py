@@ -7,7 +7,8 @@ import tempfile
 import unittest
 from unittest.mock import MagicMock, patch
 
-from ap_eye.screening.jev import JevClient, JevPolicy, Projection, build_payload, literal_segments, load_jev_from_env
+from ap_eye.inventory.traffic import spec_templates
+from ap_eye.screening.jev import JevClient, JevPolicy, Projection, build_payload, load_jev_from_env
 from ap_eye.research.jev_probe import MODEL
 
 RAW_USER, OTHER = 'user-alice', 'user-bob'
@@ -47,13 +48,26 @@ class JevScreeningTests(unittest.TestCase):
         self.assertTrue(state['current_request']['authorization_header_present'])
 
     def test_path_values_never_sent(self):
-        # #316 review: a word-like ID (/api/user/alice42) used to pass as a static segment.
-        projection = Projection(b'k' * 32, static=self.policy.static_segments() | literal_segments(['/api/user/{username}']))
-        payload = build_payload(event(path='/api/user/alice42'), [event(path='/api/orders/ord-77')], {}, None, projection, 's')
-        self.assertNotIn('alice42', json.dumps(payload))
-        self.assertNotIn('ord-77', json.dumps(payload))
-        self.assertEqual(payload['state']['current_request']['path'], '/api/user/{%s}' % projection.ref('alice42'))
-        self.assertEqual(Projection(b'k' * 32).observation(event(path='/api/user/alice42'))['path'].count('{ref_'), 3)
+        templates = spec_templates([
+            {'method': 'GET', 'path': '/api/user/{username}'},
+            {'method': 'GET', 'path': '/api/orders/{id}'},
+            {'method': 'POST', 'path': '/api/user/orders'},
+        ])
+        projection = Projection(b'k' * 32, templates)
+        payload = build_payload(event(path='/api/user/orders'), [event(path='/api/orders/%75ser')],
+                                {}, None, projection, 's')
+        state = payload['state']
+        self.assertEqual(state['current_request']['path'], '/api/user/{%s}' % projection.ref('orders'))
+        self.assertEqual(state['previous_requests_same_run'][0]['path'], '/api/orders/{%s}' % projection.ref('user'))
+        self.assertEqual(projection.path('/api/unregistered/orders', 'GET').count('{ref_'), 3)
+
+    def test_conflicting_templates_mask_an_ambiguous_literal(self):
+        templates = spec_templates([
+            {'method': 'GET', 'path': '/api/user/search'},
+            {'method': 'GET', 'path': '/api/user/{username}'},
+        ])
+        projection = Projection(b'k' * 32, templates)
+        self.assertEqual(projection.path('/api/user/search', 'GET'), '/api/user/{%s}' % projection.ref('search'))
 
     def test_requester_states(self):
         anon = build_payload(event(actor=None), [], {}, RAW_USER, self.projection, 's')

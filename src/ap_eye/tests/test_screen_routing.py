@@ -100,18 +100,24 @@ class ScreenEventTests(unittest.TestCase):
         policy.policy_for.return_value = {'rule': 'owner_only', 'owner_location': 'x'}
         self.screening = {'prefilter': Prefilter({'self': ['/api/profile']}), 'jev': (policy, self.client),
                           'projection': Projection(b'k' * 32), 'users': {'A': 'user-1'}, 'history': {}}
+        self.pending = {}
 
     def test_drop_does_not_call_jev(self):
         row = {'actor': 'A'}
-        screen_event(row, raw(status=403), self.screening)
+        screen_event(row, raw(status=403), self.screening, self.pending)
         self.assertEqual(row, {'actor': 'A', 'prefilter': 'non_2xx'})
+        self.assertFalse(self.pending)
         self.client.screen.assert_not_called()
 
     def test_pass_calls_jev_with_history_and_requester(self):
         for i in range(4):
-            screen_event({'actor': 'A'}, raw(path='/api/profile', time=f't{i}'), self.screening)
+            screen_event({'actor': 'A'}, raw(path='/api/profile', time=f't{i}'), self.screening, self.pending)
         row = {'actor': 'A'}
-        screen_event(row, raw(), self.screening)
+        screen_event(row, raw(), self.screening, self.pending)
+        self.client.screen.assert_not_called()
+        self.screening['users']['A'] = 'later-user'
+        screen_event({'actor': 'A'}, raw(path='/api/profile', time='later'), self.screening, self.pending)
+        self.pending.pop(id(row))()
         self.assertEqual((row['prefilter'], row['jev']), ('pass', 'suspect'))
         self.assertEqual((row['jev_p']['suspect'], row['jev_rule']), (0.812, 'owner_only'))
         state = self.client.screen.call_args[0][0]['state']
@@ -122,18 +128,19 @@ class ScreenEventTests(unittest.TestCase):
     def test_failures_and_methods(self):
         self.client.screen.side_effect = RuntimeError('budget')
         row = {'actor': 'A'}
-        screen_event(row, raw(), self.screening)
+        screen_event(row, raw(), self.screening, self.pending)
+        self.pending.pop(id(row))()
         self.assertEqual(row['jev'], 'error')
         row = {'actor': 'A'}
-        screen_event(row, raw(method='POST'), self.screening)
+        screen_event(row, raw(method='POST'), self.screening, self.pending)
         self.assertEqual(row, {'actor': 'A', 'prefilter': 'not_read'})  # read BOLA scope
         self.screening['prefilter'] = None
         row = {'actor': 'A'}
-        screen_event(row, raw(method='POST'), self.screening)
+        screen_event(row, raw(method='POST'), self.screening, self.pending)
         self.assertEqual(row['jev'], 'not_run')
         self.screening['jev'] = None
         row = {'actor': 'A'}
-        screen_event(row, raw(), self.screening)
+        screen_event(row, raw(), self.screening, self.pending)
         self.assertEqual(row, {'actor': 'A', 'prefilter': 'pass'})
 
 
