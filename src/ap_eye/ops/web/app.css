@@ -965,3 +965,19 @@ button.inventory-endpoint:hover code { color: var(--accent); text-decoration: un
 .chart-legend .legend-http-other::before { background: var(--chart-http-other); }
 .chart-legend .legend-http-client::before { background: var(--chart-http-client); }
 .chart-legend .legend-http-server::before { background: var(--chart-http-server); }
+
+/* #286 owner field page */
+.owner-table th[scope="row"] { vertical-align: top; text-align: left; min-width: 14rem; }
+.owner-table th[scope="row"] code { overflow-wrap: anywhere; }
+.owner-table .hint { margin-top: var(--space-1); }
+.owner-reason { color: #9a5b00; }
+.owner-choices { display: grid; gap: var(--space-2); border: 0; margin: 0; padding: 0; min-width: 0; }
+.owner-option { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; overflow-wrap: anywhere; }
+.owner-option code { overflow-wrap: anywhere; }
+.hint-inline { color: var(--faint); font-size: var(--text-sm); }
+#owner-config { width: 100%; box-sizing: border-box; min-height: 14rem; resize: vertical; border: 1px solid var(--line); border-radius: 6px; }
+@media (max-width: 600px) {
+  .owner-table thead { display: none; }
+  .owner-table tr, .owner-table th[scope="row"], .owner-table td { display: block; min-width: 0; }
+  .owner-table td { padding-top: 0; }
+}

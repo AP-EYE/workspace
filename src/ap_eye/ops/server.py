@@ -30,7 +30,8 @@ from .operations import mount
 WEB = Path(__file__).resolve().parent / "web"
 LOGO = Path(__file__).resolve().parent.parent / "dashboard" / "web" / "logo.png"
 COOKIE = "ap_eye_session"
-PAGES = ("/", "/inventory", "/traffic", "/scan", "/analyzers", "/analyzers/backups", "/analyzers/ml-models", "/audit")
+PAGES = ("/", "/inventory", "/traffic", "/scan", "/analyzers", "/analyzers/backups", "/analyzers/ml-models",
+         "/analyzers/ownership", "/audit")
 ML_UPLOAD_GATE = 9_000_000  # base64 of MAX_UPLOAD_BYTES (6 MB) is 8 MB; only the ML upload route may exceed 3 MB
 ASSETS = {"/app.css": WEB / "app.css", "/app.js": WEB / "app.js", "/login.js": WEB / "login.js", "/logo.png": LOGO}
 ASSETS["/operations.js"] = WEB / "operations.js"
