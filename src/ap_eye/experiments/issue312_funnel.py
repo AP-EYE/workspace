@@ -112,6 +112,9 @@ def main() -> int:
     ml = ml_flags(by_id, gt)
     jev_plain = {r['request_id']: r['choice'] for r in jsonl(JEV_PLAIN)}
     jev_policy = {n: {r['request_id']: r['choice'] for r in jsonl(JEV_POLICY / f'{n}.jsonl')} for n in RUNS}
+    EXTRA = {'results': 'results-extra', 'results-r2': 'results-extra-r2', 'results-r3': 'results-extra-r3', 'results-r4': 'results-extra'}
+    for n, e in EXTRA.items():  # #302 수정(12/06)으로 규칙 필터를 새로 통과한 18건. r4는 추가 실행이 없어 1회차를 붙인다(3회 결과 동일)
+        jev_policy[n].update({r['request_id']: r['choice'] for r in jsonl(JEV_POLICY / f'{e}.jsonl')})
     mismatch = id_mismatch()
     facts = fact_decided(docs, by_id, [rid for rid in gt if rule_pass[rid]], Ownership(json.loads(OWNERSHIP.read_text(encoding='utf-8'))))
 

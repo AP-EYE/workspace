@@ -6,29 +6,29 @@
    {
     "step": "ARTEX GET",
     "total": 656,
-    "bola": 33,
-    "normal": 584,
-    "pending": 39
+    "bola": 35,
+    "normal": 611,
+    "pending": 10
    },
    {
     "step": "ML",
     "total": 462,
-    "bola": 33,
-    "normal": 395,
-    "pending": 34,
+    "bola": 35,
+    "normal": 417,
+    "pending": 10,
     "dropped": {
      "total": 194,
      "bola": 0,
-     "normal": 189,
-     "pending": 5
+     "normal": 194,
+     "pending": 0
     }
    },
    {
     "step": "Jev(정책 없음)",
     "total": 439,
-    "bola": 33,
-    "normal": 372,
-    "pending": 34,
+    "bola": 35,
+    "normal": 394,
+    "pending": 10,
     "dropped": {
      "total": 23,
      "bola": 0,
@@ -41,55 +41,55 @@
    {
     "step": "ARTEX GET",
     "total": 656,
-    "bola": 33,
-    "normal": 584,
-    "pending": 39
+    "bola": 35,
+    "normal": 611,
+    "pending": 10
    },
    {
     "step": "규칙 필터",
-    "total": 109,
-    "bola": 33,
-    "normal": 39,
-    "pending": 37,
+    "total": 127,
+    "bola": 35,
+    "normal": 82,
+    "pending": 10,
     "dropped": {
-     "total": 547,
+     "total": 529,
      "bola": 0,
-     "normal": 545,
-     "pending": 2
+     "normal": 529,
+     "pending": 0
     }
    },
    {
     "step": "ML",
-    "total": 101,
-    "bola": 33,
-    "normal": 35,
-    "pending": 33,
+    "total": 115,
+    "bola": 35,
+    "normal": 70,
+    "pending": 10,
     "dropped": {
-     "total": 8,
+     "total": 12,
      "bola": 0,
-     "normal": 4,
-     "pending": 4
+     "normal": 12,
+     "pending": 0
     }
    },
    {
     "step": "Jev(정책)+ID 불일치 [results-r4]",
-    "total": 60,
-    "bola": 33,
-    "normal": 2,
-    "pending": 25,
+    "total": 61,
+    "bola": 35,
+    "normal": 22,
+    "pending": 4,
     "dropped": {
-     "total": 41,
+     "total": 54,
      "bola": 0,
-     "normal": 33,
-     "pending": 8
+     "normal": 48,
+     "pending": 6
     }
    },
    {
     "step": "규칙 사실로 판정되면 LLM 생략",
-    "total": 48,
-    "bola": 21,
-    "normal": 2,
-    "pending": 25,
+    "total": 49,
+    "bola": 23,
+    "normal": 22,
+    "pending": 4,
     "dropped": {
      "total": 12,
      "bola": 12,
@@ -102,42 +102,42 @@
    {
     "step": "ARTEX GET",
     "total": 656,
-    "bola": 33,
-    "normal": 584,
-    "pending": 39
+    "bola": 35,
+    "normal": 611,
+    "pending": 10
    },
    {
     "step": "규칙 필터",
-    "total": 109,
-    "bola": 33,
-    "normal": 39,
-    "pending": 37,
+    "total": 127,
+    "bola": 35,
+    "normal": 82,
+    "pending": 10,
     "dropped": {
-     "total": 547,
+     "total": 529,
      "bola": 0,
-     "normal": 545,
-     "pending": 2
+     "normal": 529,
+     "pending": 0
     }
    },
    {
     "step": "Jev(정책)+ID 불일치 [results-r4]",
-    "total": 63,
-    "bola": 33,
-    "normal": 2,
-    "pending": 28,
+    "total": 66,
+    "bola": 35,
+    "normal": 27,
+    "pending": 4,
     "dropped": {
-     "total": 46,
+     "total": 61,
      "bola": 0,
-     "normal": 37,
-     "pending": 9
+     "normal": 55,
+     "pending": 6
     }
    },
    {
     "step": "규칙 사실로 판정되면 LLM 생략",
-    "total": 51,
-    "bola": 21,
-    "normal": 2,
-    "pending": 28,
+    "total": 54,
+    "bola": 23,
+    "normal": 27,
+    "pending": 4,
     "dropped": {
      "total": 12,
      "bola": 12,
@@ -149,28 +149,28 @@
  },
  "jev_policy_runs_to_llm": {
   "results-r4": {
-   "total": 48,
-   "bola": 21,
-   "normal": 2,
-   "pending": 25
+   "total": 49,
+   "bola": 23,
+   "normal": 22,
+   "pending": 4
   },
   "results": {
-   "total": 48,
-   "bola": 21,
-   "normal": 2,
-   "pending": 25
+   "total": 49,
+   "bola": 23,
+   "normal": 22,
+   "pending": 4
   },
   "results-r2": {
-   "total": 47,
-   "bola": 21,
-   "normal": 2,
-   "pending": 24
+   "total": 48,
+   "bola": 23,
+   "normal": 21,
+   "pending": 4
   },
   "results-r3": {
-   "total": 47,
-   "bola": 21,
-   "normal": 2,
-   "pending": 24
+   "total": 48,
+   "bola": 23,
+   "normal": 21,
+   "pending": 4
   }
  },
  "fact_decisions": {
@@ -188,6 +188,7 @@
   }
  },
  "llm": {
+  "basis": "#302 수정 전 정답표(12/04)와 Jev 뒤 60건 기준, 12/07 재계산에서는 다시 돌리지 않음",
   "model": "qwen3.5:4b",
   "cases": 60,
   "by_label": {
