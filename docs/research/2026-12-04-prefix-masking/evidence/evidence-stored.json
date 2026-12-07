@@ -1,0 +1,283 @@
+[
+  {
+    "@timestamp": "2026-12-03T19:07:57.000Z",
+    "agent": {
+      "id": "c27e97b5-f730-4692-af36-180d731af816",
+      "name": "b70b09295c88",
+      "type": "filebeat",
+      "version": "9.5.6",
+      "ephemeral_id": "d4cc6e61-a8b9-4c71-99b0-bb7abbeee01b"
+    },
+    "http": {
+      "request": {
+        "body": {
+          "bytes": 24
+        },
+        "id": "90fcba164a47b059b67e91d9f2fd3167",
+        "method": "POST"
+      },
+      "response": {
+        "body": {
+          "bytes": 51
+        },
+        "status_code": 200
+      }
+    },
+    "url": {
+      "domain": "127.0.0.1",
+      "path": "/api/login"
+    },
+    "ap_eye": {
+      "client": {
+        "ua_kind": "tool",
+        "ip": "hmac:2b3f1500d1e7638c",
+        "ip_kind": "private",
+        "ua": "hmac:335ff7c556873f5f"
+      },
+      "connection": {
+        "id": "hmac:ad2eb6bb447c2c4e",
+        "seq": 1
+      },
+      "duration_ms": 8,
+      "request": {
+        "headers": {},
+        "body": {
+          "bytes": 24,
+          "logged": "derived"
+        },
+        "masked": {
+          "/body/password": "abc*****"
+        }
+      },
+      "response": {
+        "body": {
+          "bytes": 51,
+          "logged": "derived"
+        }
+      },
+      "evidence": {
+        "response": {
+          "objects": 1
+        },
+        "owners": {
+          "status": "not_configured",
+          "ids": []
+        },
+        "login": {
+          "user": "hmac:64474aeb10f78639",
+          "token": "hmac:2b65fea213dd5c9a"
+        },
+        "schema": "ap-eye.request-evidence/1",
+        "request": {
+          "query_params": 0
+        }
+      }
+    },
+    "log": {
+      "offset": 0,
+      "file": {
+        "device_id": "66",
+        "inode": "12384898978607620",
+        "fingerprint": "05316a166d7fdebe4bfffbdad047934903221bc60ec5ae17e57f5ee521693c7d",
+        "path": "/var/log/ap_eye/evidence/access.log"
+      }
+    },
+    "ecs": {
+      "version": "8.0.0"
+    },
+    "host": {
+      "name": "b70b09295c88"
+    },
+    "input": {
+      "type": "filestream"
+    }
+  },
+  {
+    "@timestamp": "2026-12-03T19:07:57.000Z",
+    "ecs": {
+      "version": "8.0.0"
+    },
+    "host": {
+      "name": "b70b09295c88"
+    },
+    "agent": {
+      "version": "9.5.6",
+      "ephemeral_id": "d4cc6e61-a8b9-4c71-99b0-bb7abbeee01b",
+      "id": "c27e97b5-f730-4692-af36-180d731af816",
+      "name": "b70b09295c88",
+      "type": "filebeat"
+    },
+    "ap_eye": {
+      "request": {
+        "body": {
+          "bytes": 0,
+          "logged": "derived"
+        },
+        "headers": {
+          "authorization": "hmac:2b65fea213dd5c9a"
+        }
+      },
+      "response": {
+        "body": {
+          "bytes": 45,
+          "logged": "derived"
+        },
+        "masked": {
+          "/body/password": "xyz*****"
+        }
+      },
+      "evidence": {
+        "response": {
+          "objects": 1
+        },
+        "owners": {
+          "ids": [],
+          "status": "not_configured"
+        },
+        "schema": "ap-eye.request-evidence/1",
+        "request": {
+          "query_params": 0
+        }
+      },
+      "client": {
+        "ua": "hmac:335ff7c556873f5f",
+        "ua_kind": "tool",
+        "ip": "hmac:2b3f1500d1e7638c",
+        "ip_kind": "private"
+      },
+      "connection": {
+        "id": "hmac:d7fb89041e9cf6df",
+        "seq": 1
+      },
+      "duration_ms": 1
+    },
+    "input": {
+      "type": "filestream"
+    },
+    "http": {
+      "request": {
+        "body": {
+          "bytes": 0
+        },
+        "id": "847bf87e635a9d5cbdac787192767c83",
+        "method": "GET"
+      },
+      "response": {
+        "body": {
+          "bytes": 45
+        },
+        "status_code": 200
+      }
+    },
+    "url": {
+      "domain": "127.0.0.1",
+      "path": "/api/users/1"
+    },
+    "log": {
+      "offset": 705,
+      "file": {
+        "path": "/var/log/ap_eye/evidence/access.log",
+        "device_id": "66",
+        "inode": "12384898978607620",
+        "fingerprint": "05316a166d7fdebe4bfffbdad047934903221bc60ec5ae17e57f5ee521693c7d"
+      }
+    }
+  },
+  {
+    "@timestamp": "2026-12-03T19:07:57.000Z",
+    "log": {
+      "offset": 1389,
+      "file": {
+        "fingerprint": "05316a166d7fdebe4bfffbdad047934903221bc60ec5ae17e57f5ee521693c7d",
+        "path": "/var/log/ap_eye/evidence/access.log",
+        "device_id": "66",
+        "inode": "12384898978607620"
+      }
+    },
+    "input": {
+      "type": "filestream"
+    },
+    "agent": {
+      "ephemeral_id": "d4cc6e61-a8b9-4c71-99b0-bb7abbeee01b",
+      "id": "c27e97b5-f730-4692-af36-180d731af816",
+      "name": "b70b09295c88",
+      "type": "filebeat",
+      "version": "9.5.6"
+    },
+    "ecs": {
+      "version": "8.0.0"
+    },
+    "host": {
+      "name": "b70b09295c88"
+    },
+    "http": {
+      "request": {
+        "method": "GET",
+        "body": {
+          "bytes": 0
+        },
+        "id": "38d620ebe81b42834072365206fa873b"
+      },
+      "response": {
+        "status_code": 200,
+        "body": {
+          "bytes": 84
+        }
+      }
+    },
+    "url": {
+      "domain": "127.0.0.1",
+      "path": "/api/users/2"
+    },
+    "ap_eye": {
+      "response": {
+        "body": {
+          "logged": "derived",
+          "bytes": 84
+        },
+        "masked": {
+          "/body/password": "abc*****",
+          "/body/items/0/secret": "nes*********",
+          "/headers/x-secret": "res*****"
+        }
+      },
+      "evidence": {
+        "request": {
+          "query_params": 2
+        },
+        "response": {
+          "objects": 1
+        },
+        "owners": {
+          "status": "not_configured",
+          "ids": []
+        },
+        "schema": "ap-eye.request-evidence/1"
+      },
+      "client": {
+        "ip": "hmac:2b3f1500d1e7638c",
+        "ip_kind": "private",
+        "ua": "hmac:335ff7c556873f5f",
+        "ua_kind": "tool"
+      },
+      "connection": {
+        "seq": 1,
+        "id": "hmac:ecf43b213302ee88"
+      },
+      "duration_ms": 1,
+      "request": {
+        "body": {
+          "logged": "derived",
+          "bytes": 0
+        },
+        "masked": {
+          "/headers/x-password": "hdr*****",
+          "/query/0/password": "a&+****"
+        },
+        "headers": {
+          "authorization": "hmac:2b65fea213dd5c9a"
+        }
+      }
+    }
+  }
+]

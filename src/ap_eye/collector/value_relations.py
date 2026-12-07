@@ -4,9 +4,15 @@ from __future__ import annotations
 import re
 from urllib.parse import parse_qsl, unquote
 
+from ap_eye.collector.masking import prefix_field
+
 SAFE_KEY = re.compile(r'^[A-Za-z_][A-Za-z0-9_.-]{0,63}$')
 SECRET = re.compile(r'password|passwd|secret|token|authorization|cookie|api.?key', re.I)
 LIMIT = 32
+
+
+def _safe_key(key: str) -> bool:
+    return SAFE_KEY.fullmatch(key) is not None and not SECRET.search(key) and not prefix_field(key)
 
 
 def _values(node, pointer='', depth=0):
@@ -14,7 +20,7 @@ def _values(node, pointer='', depth=0):
         return
     if isinstance(node, dict):
         for key, value in list(node.items())[:64]:
-            if isinstance(key, str) and SAFE_KEY.fullmatch(key) and not SECRET.search(key):
+            if isinstance(key, str) and _safe_key(key):
                 yield from _values(value, pointer + '/' + key, depth + 1)
     elif isinstance(node, list):
         for n, value in enumerate(node[:10]):
@@ -44,7 +50,7 @@ def value_relations(events, pseudonym):
         query = event.get('query')
         if isinstance(query, str):
             inputs.extend(('query', '/' + k, v) for k, v in parse_qsl(query)
-                          if SAFE_KEY.fullmatch(k) and not SECRET.search(k) and len(v) <= 256)
+                          if _safe_key(k) and len(v) <= 256)
         request = event.get('request') or {}
         if request.get('logged') == 'full':
             inputs.extend(('request', pointer, value) for pointer, value in _values(request.get('content')))
