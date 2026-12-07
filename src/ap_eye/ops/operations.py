@@ -99,6 +99,10 @@ class OwnershipCheck(Body):
     config: dict
 
 
+class OwnershipSwitch(Body):
+    enabled: bool  # #288: use the newest saved version in the first stage (off by default)
+
+
 class RuleBackupRequest(Body):
     rules_revision: str | None
 
@@ -270,8 +274,10 @@ def normalize_events(conn, events: list[dict], *, ownership=None, identity: dict
 
     Response owners (#233): with an `ownership` configuration, the response body is read here, before
     it is discarded, and each event gets `owners` (fingerprinted owner IDs, [] when unknown),
-    `owner_status` and `owner_is_other` (1/0/-1). A login response (even an anonymous request) links
-    its token fingerprint to the user ID in `identity`, which callers keep between reads; only reads
+    `owner_status`, `owner_is_other` (1/0/-1) and `owner_config` (#288: the first characters of the
+    configuration's revision, so the post-apply check counts only reads made with it). A login response
+    (even an anonymous request) links its token fingerprint to the user ID in `identity`, which callers
+    keep between reads; only reads
     after the login use it. `rule_paths` are the original paths for matching the configured routes
     when `events` had unregistered paths masked; they are never stored.
 
@@ -328,6 +334,7 @@ def normalize_events(conn, events: list[dict], *, ownership=None, identity: dict
             own = identity.get(actor)
             row["owner_is_other"] = (int(any(owner != own for owner in row["owners"]))
                                      if row["owners"] and own is not None else -1)
+            row["owner_config"] = ownership_settings.config_mark(ownership.revision)  # #288: which rules made these
         safe.append(row)
         sources.append(event)
     if ownership is not None:
@@ -407,12 +414,15 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
     if gateway_path == demo_path.resolve():
         gateway_path = None  # This known log belongs to compose's built-in test-api.
     # #233: read once here, so a wrong AP_EYE_OWNERSHIP file fails at startup, not on the first import.
-    # The manual import and the auto-ingest worker (server.py) use this object for the server's life
-    # (#244 review): editing or moving the file later does not stop ingestion; restart to apply a change.
+    # Editing or moving the file later does not stop ingestion; restart to apply a change to the file (#244 review).
+    # #288: the manual import, the auto-ingest worker (server.py) and their evaluations ask `active_ownership`
+    # for every import and read instead, so a saved version applies without a restart while the switch is on.
     from ap_eye.screening.ownership import Ownership
     ownership_source = ownership_file()  # also shown on the owner field page (#286)
-    ownership = Ownership(ownership_source) if ownership_source is not None else None
-    app.state.ownership = ownership
+    app.state.ownership = Ownership(ownership_source) if ownership_source is not None else None  # the file's rules
+    active_ownership = ownership_settings.Active(context, ownership_source,
+                                                 os.environ.get('AP_EYE_OWNERSHIP_SHARE', '').strip() or None)
+    app.state.active_ownership = active_ownership
     auto_enabled = os.environ.get('AP_EYE_AUTO_INGEST') == '1'
     auto_source = os.environ.get('AP_EYE_TRAFFIC_SOURCE', '').strip() if auto_enabled else ''
 
@@ -572,10 +582,11 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
             raise HTTPException(400, "1~5000개의 해석 가능한 요청이 필요합니다")
         with conn.transaction():
             projected: list[dict] = []
+            ownership, applied = active_ownership.resolve(conn)  # #288: what the first stage uses now
             normalized, anonymous = normalize_events(conn, events, ownership=ownership, projected=projected)
             record_traffic(conn, events)
             payload = {**counts, "anonymous": anonymous, "analyzable": len(normalized), "events": normalized,
-                       "ml_requests": projected,
+                       "ml_requests": projected, "ownership": ownership_settings.provenance(applied),
                        "security": summarize_security(events),
                        "source_name": test_source or body.source_name.strip(), "source_id": source_id,
                        "confirmed_real": not bool(test_source),
@@ -591,7 +602,8 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
                     events[0]['time'], normalized, previous['payload'] if previous else None)
             key = save(conn, "traffic", user, payload)
             rules, revision = rule_snapshot(conn)
-            evaluations = evaluate_import(conn, key, {**payload, **context}, user['username'], rules, revision)
+            evaluations = evaluate_import(conn, key, {**payload, **context}, user['username'], rules, revision,
+                                          ownership=ownership)
             auth.audit(conn, user["username"], "gateway.import", "ok", key,
                        {**counts, "anonymous": anonymous, "analyzable": len(normalized), "evaluations": evaluations})
         return {"id": key, **counts, "anonymous": anonymous, "analyzable": len(normalized),
@@ -867,7 +879,8 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
                                          lambda action, target: auth.audit(conn, user['username'], action, 'ok', target)))
         return {'deleted': key}
 
-    # #286: owner field suggestions and the saved ownership configuration. Saving does not apply it (#288).
+    # #286: owner field suggestions and the saved ownership configuration. #288: saving alone does not apply it;
+    # with the switch on, the newest saved version is used from the next ingested request on.
     # Same log as the traffic import: the built-in test-api log (demo_path) is not this server's traffic (#292 review).
     suggest_log = gateway_path
 
@@ -877,10 +890,31 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
         except ownership_settings.OwnershipError as problem:
             raise HTTPException(problem.status, problem.message) from None
 
+    def ownership_state(conn, saved=None) -> dict:
+        saved = saved if saved is not None else ownership_settings.latest(conn, context)
+        _, applied = active_ownership.resolve(conn)
+        batch = current_traffic(conn)
+        return {'saved': saved, 'running': ownership_source, 'server_log': suggest_log is not None,
+                'switch': ownership_settings.switch(conn, context),
+                'active': ownership_settings.provenance(applied),
+                'applied': applied['source'] == 'saved' and saved is not None and applied['version'] == saved['id'],
+                'gateway': active_ownership.gateway,
+                'check': ownership_settings.check(batch['payload'].get('events', []) if batch else [], applied['revision']),
+                'limits': {'reads': ownership_settings.MIN_READS, 'requesters': ownership_settings.MIN_REQUESTERS,
+                           'other': ownership_settings.OTHER_LIMIT, 'no_owner': ownership_settings.MISSING_LIMIT}}
+
     @app.get('/api/analyzers/ownership')
     def ownership_view(_user=Depends(require('admin')), conn=Depends(db)):
-        return {'saved': ownership_settings.latest(conn, context), 'running': ownership_source,
-                'server_log': suggest_log is not None, 'applied': False}
+        return ownership_state(conn)
+
+    @app.post('/api/analyzers/ownership/switch')
+    def ownership_switch(body: OwnershipSwitch, user=Depends(require('admin')), conn=Depends(db)):
+        """#288: turn the use of the saved version on or off. Every change is audited."""
+        ownership_call(lambda: ownership_settings.set_switch(
+            conn, context, user['username'], body.enabled,
+            lambda action, target: auth.audit(conn, user['username'], action, 'ok', target)))
+        active_ownership.publish(conn)
+        return ownership_state(conn)
 
     @app.post('/api/analyzers/ownership/suggest')
     def ownership_suggest(body: OwnershipSuggest, _user=Depends(require('admin')), conn=Depends(db)):
@@ -913,7 +947,8 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
         saved = ownership_call(lambda: ownership_settings.save(
             conn, context, user['username'], body.config, body.revision,
             lambda action, target: auth.audit(conn, user['username'], action, 'ok', target)))
-        return {'saved': saved, 'applied': False}
+        active_ownership.publish(conn)  # with the switch on, the new version is the one in use (#288)
+        return ownership_state(conn, saved)
 
     @app.post('/api/analyzers/ownership/check')
     def ownership_check(body: OwnershipCheck, _user=Depends(require('admin'))):

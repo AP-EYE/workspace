@@ -96,6 +96,7 @@ def create_app(dsn: str, *, test_source: str | None = None, stage2_backend=None)
     async def lifespan(_app):
         with connect(dsn) as conn:
             auth.ensure_schema(conn)
+            _app.state.active_ownership.publish(conn)  # #288: the gateway starts from the version in use
         _app.state.artex_runs.recover()
         stopped = threading.Event()
         from .stage2_jobs import run_worker as run_stage2_worker
@@ -108,7 +109,7 @@ def create_app(dsn: str, *, test_source: str | None = None, stage2_backend=None)
             from .auto_ingest import run_worker
             worker = threading.Thread(target=run_worker,
                                       args=(dsn, gateway_log, source_id, stopped),
-                                      kwargs={'test_source': test_source, 'ownership': _app.state.ownership},
+                                      kwargs={'test_source': test_source, 'ownership': _app.state.active_ownership},
                                       name='ap-eye-gateway-ingest', daemon=True)
             worker.start()
         try:

@@ -131,6 +131,7 @@ jobs:
           ap_eye.tests.test_ops_integration
           ap_eye.tests.test_ops_ml_models
           ap_eye.tests.test_ops_ownership_settings
+          ap_eye.tests.test_ops_ownership_apply
 
   demo-smoke:
     name: Demo startup and log ingestion

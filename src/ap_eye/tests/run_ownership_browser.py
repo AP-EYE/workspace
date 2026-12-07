@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import socket
 import threading
 import time
@@ -88,7 +89,7 @@ def main():
                 page.get_by_role('link', name='소유자 필드').click()
                 page.wait_for_url(base + '/analyzers/ownership')
                 expect(page.locator('#owner-state')).to_contain_text('저장된 설정 없음')
-                expect(page.locator('#owner-state')).to_contain_text('AP_EYE_OWNERSHIP 미설정')
+                expect(page.locator('#owner-state')).to_contain_text('없음(소유자 판정 안 함)')  # #288 wording
                 expect(page.locator('#owner-server')).to_be_disabled()
                 expect(page.locator('nav [data-nav="/analyzers"]')).to_have_class('active')
 
@@ -141,19 +142,20 @@ def main():
                 # Save: a version is kept, nothing is applied.
                 page.locator('#owner-save').click()
                 expect(page.locator('#owner-status')).to_contain_text('저장했어요')
-                expect(page.locator('#owner-state')).to_contain_text('1차 선별기에는 아직 적용되지 않음')
+                expect(page.locator('#owner-state')).to_contain_text('적용 안 됨')  # #288: the switch is off
 
                 # Download the configuration file.
                 with page.expect_download() as caught:
                     page.locator('#owner-download').click()
                 download = caught.value
-                assert download.suggested_filename == 'ownership.json'
+                # #288: named by the download time (KST), e.g. ownership-2026-12-07-1405.json
+                assert re.fullmatch(r'ownership-\d{4}-\d{2}-\d{2}-\d{4}\.json', download.suggested_filename), download.suggested_filename
                 saved_file = json.loads(Path(download.path()).read_text(encoding='utf-8'))
                 assert saved_file['owners'] == picked['owners'], saved_file
 
                 # Reopening shows the saved configuration.
                 page.reload()
-                expect(page.locator('#owner-state')).to_contain_text('owners 2개')
+                expect(page.locator('#owner-state')).to_contain_text('API 2개')
                 assert json.loads(page.locator('#owner-config').input_value())['owners'] == picked['owners']
 
                 # Broken JSON is reported instead of saved.
@@ -173,7 +175,7 @@ def main():
                 page.locator('#owner-save').click()
                 expect(page.locator('#owner-status')).to_contain_text('JSON Pointer')
                 page.reload()  # the saved version is still the one before
-                expect(page.locator('#owner-state')).to_contain_text('owners 2개')
+                expect(page.locator('#owner-state')).to_contain_text('API 2개')
 
                 # #282 rules (query owner, owner_only, selves) survive a save and a reload.
                 with282 = {'owners': {**picked['owners'], 'GET /api/getNote': {'query': 'username', 'owner_only': True}},
@@ -182,7 +184,7 @@ def main():
                 page.locator('#owner-save').click()
                 expect(page.locator('#owner-status')).to_contain_text('저장했어요')
                 page.reload()
-                expect(page.locator('#owner-state')).to_contain_text('owners 3개')
+                expect(page.locator('#owner-state')).to_contain_text('API 3개')
                 assert json.loads(page.locator('#owner-config').input_value()) == with282
 
                 # #292 3rd review: /api/users/me (another structure) is not folded into the name lookups, the

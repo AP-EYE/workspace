@@ -23,6 +23,9 @@ services:
       # The gateway reads the ownership config as a JSON STRING (not a file path, unlike ops below).
       # scripts/service.py validates examples/ownership-vulnshop.json and passes it through the environment.
       AP_EYE_OWNERSHIP: ${AP_EYE_SERVICE_GATEWAY_OWNERSHIP:?Run scripts/service.py up}
+      # #288: ops writes the dashboard-saved version here while the ownership switch is on and removes it otherwise;
+      # evidence.js reads it on every request and falls back to AP_EYE_OWNERSHIP above when it is missing.
+      AP_EYE_OWNERSHIP_FILE: /etc/ap-eye/ownership/active.json
     # Host side only (container stays 8080). Replaces the demo file's fixed 58083 so Windows excluded ranges can be avoided.
     ports: !override
       - "127.0.0.1:${AP_EYE_SERVICE_GATEWAY_PORT:-58083}:8080"
@@ -36,6 +39,7 @@ services:
       - ./ap_eye/gateway/reputation.conf:/etc/nginx/ap-eye-http.d/reputation.conf:ro
       - ./ap_eye/gateway/reputation-location.conf:/etc/nginx/ap-eye-location.d/reputation.conf:ro
       - ./ap_eye/gateway/reputation-server.conf:/etc/nginx/ap-eye-server.d/reputation.conf:ro
+      - ownership_share:/etc/ap-eye/ownership:ro
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/api/products"]
       interval: 10s
@@ -113,6 +117,7 @@ services:
       # Test-scope model selection keys on source_name; ingestion and UI must use the same value.
       AP_EYE_TRAFFIC_SOURCE: VulnShop integrated service
       AP_EYE_OWNERSHIP: /config/ownership-vulnshop.json
+      AP_EYE_OWNERSHIP_SHARE: /var/lib/ap_eye/ownership/active.json  # #288: read by the gateway (see above)
       # Demo: AP_EYE_FIRST_STAGE=semif turns on the response-owner (read BOLA) rule (#233).
       AP_EYE_FIRST_STAGE: ${AP_EYE_FIRST_STAGE:-rules}
       AP_EYE_SESSION_ENRICHMENT: "1"
@@ -126,6 +131,7 @@ services:
       - ./examples/vulnshop.openapi.json:/config/openapi.json:ro
       - ./examples/service-rules.json:/config/rules.json:ro
       - ./examples/service-stage2.json:/config/stage2.json:ro
+      - ownership_share:/var/lib/ap_eye/ownership
 
   reputation:
     build:
@@ -163,6 +169,7 @@ services:
 volumes:
   vulnshop_data:
   ollama_data:
+  ownership_share:  # #288: ops (writer, uid 65534 from Dockerfile.ops) -> gateway (read-only)
 
 networks:
   default:

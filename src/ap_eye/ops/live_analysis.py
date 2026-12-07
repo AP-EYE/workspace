@@ -487,8 +487,10 @@ def retained_input_start(first_time: str, events: list[dict], previous: dict | N
         # again after an upgrade still match. Stored keys are compared whole, so a different request
         # that shares the five contract keys and differs only in IP/UA cannot stand in for a lost one.
         # owner_is_other and record_sequential are left out: they depend on which logins and earlier
-        # requests the read saw (#233, #234), not on the request itself.
-        stored = set().union(*map(set, previous['events'])) - {'owner_is_other', 'record_sequential'}
+        # requests the read saw (#233, #234), not on the request itself. So do owners, owner_status and
+        # owner_config: since #288 the ownership rules can change between two reads without a restart.
+        stored = set().union(*map(set, previous['events'])) - {'owner_is_other', 'record_sequential', 'owners',
+                                                               'owner_status', 'owner_config'}
         # A route opted in or out between two reads of the same log changes whether events carry the
         # path/query flag at all; the same request read again must still match, not look like lost
         # evidence. Compare without the flag only when its presence differs between the two sides.
@@ -511,15 +513,23 @@ def retained_input_start(first_time: str, events: list[dict], previous: dict | N
     return _stamp(cutoff)
 
 
+_FROM_ENV = object()
+
+
 def evaluate_import(conn, batch_id: str, batch: dict, username: str, default_rules: dict,
                     rules_revision: str | None,
-                    *, origin: str = 'import_window') -> int:
-    """Evaluate the newest eligible window immediately and finalize any previously saved open windows."""
+                    *, origin: str = 'import_window', ownership=_FROM_ENV) -> int:
+    """Evaluate the newest eligible window immediately and finalize any previously saved open windows.
+
+    `ownership` is the configuration the caller used for this batch (#288: the server's `Active` choice), so
+    the owner-only rule (#301) reads the same rules that set `owner_is_other`. Without it, AP_EYE_OWNERSHIP.
+    """
     events = batch['events']
     rules = validate_rules(default_rules)
     seconds = rules['window_seconds']
     path_routes = load_routes()  # one opt-in snapshot for every window of this evaluation
-    ownership = load_ownership_from_env()  # one reviewed policy snapshot for every window of this evaluation
+    if ownership is _FROM_ENV:
+        ownership = load_ownership_from_env()  # one reviewed policy snapshot for every window of this evaluation
     active_revision = rules_revision
     selector = first_stage_selector()
     ml_mode = resolve_ml_mode()  # one read per evaluation; recorded on every saved window
@@ -619,6 +629,8 @@ def evaluate_import(conn, batch_id: str, batch: dict, username: str, default_rul
             payload['window_complete'] = window_complete
             payload['request_coverage'] = coverage
             payload['decision_summary'] = _decision_summary(payload)
+            if isinstance(batch.get('ownership'), dict):  # #288: the ownership configuration of this batch's last read
+                payload['ownership'] = batch['ownership']
             anchors = [event for event in full if event.get('request_id')
                        and _utc(start) <= _utc(event['timestamp']) < _utc(start) + timedelta(seconds=seconds)]
             if anchors:
@@ -644,6 +656,7 @@ def evaluate_import(conn, batch_id: str, batch: dict, username: str, default_rul
                                        "OR ops_records.payload->'window_complete' IS DISTINCT FROM EXCLUDED.payload->'window_complete' "
                                        "OR ops_records.payload->'request_coverage' IS DISTINCT FROM EXCLUDED.payload->'request_coverage' "
                                        "OR ops_records.payload->>'anchor_request_id' IS DISTINCT FROM EXCLUDED.payload->>'anchor_request_id' "
+                                       "OR ops_records.payload->'ownership' IS DISTINCT FROM EXCLUDED.payload->'ownership' "
                                        "RETURNING id",
                                        (key, username, Jsonb(payload))).fetchone()
                 if created is not None and window_complete:

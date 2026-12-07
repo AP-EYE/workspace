@@ -6,12 +6,14 @@
 //   소유자·로그인 사용자 가명(같은 가명 도메인), 공개/공유 제외 상태, IP·UA 지문과 종류, 불투명한 상관 ID.
 // 버리는 것: 본문 내용, 쿼리 값·이름, 이메일·메모·카드·비밀번호·해시, 원본 소유자 ID, 좌표, 임의 헤더, 응답 헤더 전부.
 // record_sequential은 여기서 계산하지 않는다: 원본 숫자 ID가 필요하므로 경로에서 수집기(screening.features)가 계산한다.
-// 설정: AP_EYE_LOG_KEY(지문 키, 없으면 지문·소유자 증거는 null/no_owner), AP_EYE_OWNERSHIP(ownership.py와 같은 JSON, 선택).
+// 설정: AP_EYE_LOG_KEY(지문 키, 없으면 지문·소유자 증거는 null/no_owner), AP_EYE_OWNERSHIP(ownership.py와 같은 JSON, 선택),
+//   AP_EYE_OWNERSHIP_FILE(#288, 선택: 운영 서버가 쓰는 공유 파일 경로. 파일이 있으면 AP_EYE_OWNERSHIP 대신 이 파일을 쓴다).
 // 형식은 collector.gateway.EVIDENCE_SCHEMA가 다시 검증한다. 설정 예: nginx.evidence.conf
 
 import origin from 'origin.js';  // IP·UA 지문과 종류(#188)
 
 const crypto = require('crypto');
+const fs = require('fs');
 
 const EVIDENCE_SCHEMA = 'ap-eye.request-evidence/1';
 const BODY_LIMIT = 65536;  // 응답 본문을 읽는 최대 길이. 넘으면 객체 수·소유자는 알 수 없다(null / no_body), 바이트 수는 안다
@@ -146,8 +148,7 @@ function findRule(table, method, path) {
     return null;
 }
 
-function loadOwnership() {
-    const text = process.env.AP_EYE_OWNERSHIP;
+function parseOwnership(text) {
     if (!text) return {};
     try {
         const config = JSON.parse(text);
@@ -155,6 +156,24 @@ function loadOwnership() {
     } catch (e) {
         return {};  // 설정이 깨졌으면 소유권 증거 없음(not_configured). 추측하지 않는다
     }
+}
+
+// #288: 운영 서버는 대시보드에서 저장한 설정을 쓰는 동안(소유자 판정 스위치 켬) 그 설정을 AP_EYE_OWNERSHIP_FILE에 쓰고,
+// 쓰지 않을 때는 파일을 지운다. 요청마다 파일을 읽으므로 nginx를 다시 띄우지 않아도 다음 요청부터 바뀐다.
+// 파일이 없으면 지금처럼 AP_EYE_OWNERSHIP을 쓴다. 운영 서버는 임시 파일을 쓴 뒤 이름을 바꾸므로 반쯤 쓴 파일은 읽지 않는다.
+const OWNERSHIP_FILE_LIMIT = 65536;
+function loadOwnership() {
+    const path = process.env.AP_EYE_OWNERSHIP_FILE;
+    if (path) {
+        let text = null;
+        try {
+            text = fs.readFileSync(path, 'utf8');
+        } catch (e) {
+            text = null;  // 파일이 없으면(스위치 끔) 환경 변수 설정
+        }
+        if (text !== null) return text.length <= OWNERSHIP_FILE_LIMIT ? parseOwnership(text) : {};
+    }
+    return parseOwnership(process.env.AP_EYE_OWNERSHIP);
 }
 
 // 로그인 응답이 발급한 세션 쿠키 값. 설정한 이름의 Set-Cookie가 정확히 하나이고 형식이 맞을 때만, 아니면 null(알 수 없음)
