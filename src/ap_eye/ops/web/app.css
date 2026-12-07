@@ -1047,3 +1047,22 @@ button.inventory-endpoint:hover code { color: var(--accent); text-decoration: un
 .map-status-bola { color: var(--map-bola); }
 .map-status-suspect { color: #8a4100; }
 .map-status-normal { color: var(--color-data-gray-4); }
+
+/* #312: stage funnel in the traffic detail */
+.funnel-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.funnel-step { position: relative; display: grid; justify-items: center; gap: 4px; text-align: center; font-size: 13px; color: var(--sub); min-width: 0; }
+.funnel-step strong { color: var(--text); font-size: 13px; }
+.funnel-step:not(:last-child)::after { content: ""; position: absolute; top: 22px; left: calc(50% + 28px); right: calc(-50% + 24px); border-top: 2px solid var(--line); }
+.funnel-step:not(:last-child)::before { content: ""; position: absolute; top: 17px; right: calc(-50% + 22px); border: 6px solid transparent; border-left-color: var(--line); }
+.funnel-dot { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; border: 2px solid var(--line); background: var(--card); color: var(--sub); font-weight: 700; }
+.funnel-step.pass .funnel-dot { border-color: var(--accent); background: var(--accent); color: #fff; }
+.funnel-step.drop .funnel-dot { border-color: var(--gray); background: var(--gray); color: #fff; }
+.funnel-step.skip .funnel-dot { border-style: dashed; border-color: var(--gray); }
+.funnel-step.bola .funnel-dot { border-color: var(--red); background: var(--red); color: #fff; }
+.funnel-step.bola > span:last-child { color: var(--red); font-weight: 700; }
+.funnel-step.hold .funnel-dot { border-color: #b7791f; background: #b7791f; color: #fff; }
+@media (max-width: 560px) {
+  .funnel-steps { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .funnel-step { grid-template-columns: 44px auto minmax(0, 1fr); justify-items: start; align-items: center; text-align: left; column-gap: 12px; }
+  .funnel-step::before, .funnel-step::after { display: none; }
+}

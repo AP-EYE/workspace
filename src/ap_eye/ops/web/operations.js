@@ -681,6 +681,28 @@ function opsObservedSummary(data, ruleInfo) {
   return `<section class="observation-summary${positive ? ' is-suspect' : ''}" data-observation-summary aria-label="요청 패턴과 선별 근거"><p class="observation-eyebrow">${positive ? '확인된 요청 패턴' : '현재 확인된 내용'}</p><h3>${safe(title)}</h3><p>${safe(note)}</p>${facts.length ? `<dl class="observation-facts">${facts.map(([name, value]) => `<div><dt>${safe(name)}</dt><dd>${safe(value)}</dd></div>`).join('')}</dl>` : ''}</section>`;
 }
 
+// #312: one circle per funnel stage, from what the analysis and its stage-2 job recorded.
+function opsFunnel(data, job) {
+  const screen = data.screen || {};
+  const ml = opsMlState(data.ml_result).key;
+  const jev = screen.anchor_jev;
+  const jevNames = {suspect: '의심', normal: '정상', insufficient: '판단 불가'};
+  const decision = job?.state === 'completed' && job.result?.status === 'ok' ? job.result.analysis?.decision : null;
+  const byFacts = job?.result?.model === 'log-facts';
+  const tone = (d) => d === 'BOLA' ? 'bola' : d === '보류' ? 'hold' : 'pass';
+  const steps = [
+    ['규칙 필터', screen.prefilter_passed === 1 ? ['통과', 'pass'] : screen.prefilter_passed === 0 ? ['걸러짐', 'drop'] : ['기록 없음', 'none']],
+    ['ML', ml === 'anomalous' ? ['이상', 'pass'] : ml === 'clear' ? ['정상 범위', 'drop']
+      : ['unavailable', 'not_run', 'insufficient_data'].includes(ml) ? ['건너뜀', 'skip'] : ['기록 없음', 'none']],
+    ['Jev', jev?.choice ? [`${jevNames[jev.choice] || jev.choice}${typeof jev.probabilities?.[jev.choice] === 'number' ? ' ' + jev.probabilities[jev.choice].toFixed(2) : ''}`, jev.choice === 'normal' && screen.jev_kept !== 1 ? 'drop' : 'pass']
+      : ['미호출', 'skip']],
+    ['규칙 사실', byFacts && decision ? [decision, tone(decision)] : decision ? ['해당 없음', 'skip'] : ['미실행', 'none']],
+    ['판정 LLM', byFacts ? ['생략', 'skip'] : decision ? [decision, tone(decision)] : job ? ['진행 중', 'none'] : ['미요청', 'none']],
+  ];
+  return `<ol class="funnel-steps" aria-label="이 요청이 거친 단계">${steps.map(([name, [value, cls]], i) =>
+    `<li class="funnel-step ${cls}"><span class="funnel-dot">${i + 1}</span><strong>${safe(name)}</strong><span>${safe(value)}</span></li>`).join('')}</ol>`;
+}
+
 function opsResults(rows, kind, user, ruleHistory = [], explanations = {}, options = {}, stage2 = {}) {
   if (!rows.length) return '<p class="hint">아직 결과가 없습니다.</p>';
   return rows.map((row) => {
@@ -2194,6 +2216,7 @@ function opsInvestigationDetail(row, job, user, archive = false, attempts = null
   const controls = archive || user.role === 'viewer' ? `<span>조치 상태: ${safe(opsState[row.payload.state || 'open'])}</span>`
     : `<label for="iv-action-state">조치 상태</label><select id="iv-action-state" data-result-state="${safe(row.id)}">${Object.entries(opsState).map(([key, name]) => `<option value="${key}"${(row.payload.state || 'open') === key ? ' selected' : ''}>${name}</option>`).join('')}</select><span class="save-status" role="status"></span>`;
   return `<header class="iv-detail-head"><div><p class="iv-eyebrow">${safe(opsInvestigationCase(row) || '선택한 요청')} / ${safe(kst(opsInvestigationTime(row, job)))}</p><h2 id="iv-detail-title">${safe(opsInvestigationEndpoint(row, job))}</h2></div>${opsInvestigationBadge(status)}</header>
+    ${replay ? '' : `<section class="iv-funnel">${opsFunnel(row.payload, job)}</section>`}
     <section class="iv-verdict iv-${safe(status.tone)}"><h3>2차 분석 ${safe(status.label)}</h3><p>${safe(reason)}</p>${status.key === '보류' && missing.length ? `<p class="iv-missing"><strong>확인되지 않은 근거</strong> ${safe(missing.join(' / '))}</p>` : ''}</section>
     <section class="iv-basis-section"><h3>판정에 필요한 네 가지 근거</h3><dl class="iv-basis">${Object.entries(basisNames).map(([key, name]) => {
       const value = basis[key], known = value && !['unknown', 'conflicting'].includes(value.state);
