@@ -134,7 +134,7 @@ VulnShop(`sr33jih/vulnshop`, API를 127.0.0.1에만 연 로컬 compose)을 `log.
 | 단계 | 화면 | 서버 API |
 |---|---|---|
 | 지금 상태 | 저장된 설정(시각·사용자·버전), 지금 1차 선별기가 쓰는 설정(`AP_EYE_OWNERSHIP`) | `GET /api/analyzers/ownership` |
-| 추천 받기 | "서버 로그로 추천" 또는 "로그 파일 올려 추천" | `POST /api/analyzers/ownership/suggest` |
+| 소유자 필드 추천 받기 | "서버 로그로 추천" 또는 "로그 파일 올려 추천" | `POST /api/analyzers/ownership/suggest` |
 | 고르기 | API마다 "넣지 않음"과 후보 최대 3개(점수·표시). "확신 있는 후보 모두 고르기"는 `--draft`와 같은 기준으로 고른다 | 없음(브라우저) |
 | 서버에 저장 | 설정 JSON(owners·logins)을 버전으로 저장 | `POST /api/analyzers/ownership` |
 | 내려받기 | 지금 화면의 설정을 저장과 같은 검사를 거쳐 `ownership.json`으로 받는다 | `POST /api/analyzers/ownership/check` |

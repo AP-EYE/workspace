@@ -2471,7 +2471,7 @@ const opsOwnerApis = (config) => Object.keys(config?.owners || {}).length;
 // A saved version by its order and time, not its random id (#288).
 const opsOwnerName = (saved) => `${saved.number}번째 저장본(${kst(saved.at).slice(5, 16)})`;
 const OPS_OWNER_GUIDE = `<aside class="owner-guide" aria-label="사용 방법"><details id="owner-guide-box"><summary>사용 방법</summary><ol>
-  <li><strong>추천 받기</strong><span>로그로 후보를 받아요</span></li>
+  <li><strong>소유자 필드 추천 받기</strong><span>로그로 후보를 받아요</span></li>
   <li><strong>후보 고르기</strong><span>API마다 필드를 골라요</span></li>
   <li><strong>서버에 저장</strong><span>저장만으론 바뀌지 않아요</span></li>
   <li><strong>소유자 판정 켜기</strong><span>다음 수집부터 적용돼요</span></li>
@@ -2516,7 +2516,7 @@ async function renderOwnership(user) {
       + `<p id="owner-gateway-error" class="form-error" role="alert"></p><p id="owner-switch-status" class="hint" role="status"></p>`
       + `<details class="owner-more"><summary>기록 보기</summary><ul id="owner-state" class="owner-state"></ul></details>`, {wide: true})}
     ${card('적용 후 확인', '<div id="owner-check"></div>', {wide: true})}
-    ${card('추천 받기', `<div class="backup-actions"><button type="button" id="owner-server"${view.server_log ? '' : ' disabled title="서버에 AP_EYE_GATEWAY_LOG가 없어요"'}>서버 로그로 추천</button>
+    ${card('소유자 필드 추천 받기', `<div class="backup-actions"><button type="button" id="owner-server"${view.server_log ? '' : ' disabled title="서버에 AP_EYE_GATEWAY_LOG가 없어요"'}>서버 로그로 추천</button>
       <button type="button" id="owner-select">로그 파일 올려 추천</button><input type="file" id="owner-file" class="sr-only" accept=".log,.jsonl,.json,text/plain"></div>
       <p id="owner-source" role="status"></p>`, {wide: true})}
     ${card('API별 후보', '<div id="owner-table"><p class="hint">추천을 받으면 API마다 후보 최대 3개와 점수가 보여요. 점수는 참고용이고, 고르는 것은 사람이에요.</p></div>', {wide: true})}
