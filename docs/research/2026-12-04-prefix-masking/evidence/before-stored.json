@@ -1,0 +1,289 @@
+[
+  {
+    "@timestamp": "2026-12-03T19:07:17.000Z",
+    "agent": {
+      "id": "c27e97b5-f730-4692-af36-180d731af816",
+      "name": "b70b09295c88",
+      "type": "filebeat",
+      "version": "9.5.6",
+      "ephemeral_id": "d4cc6e61-a8b9-4c71-99b0-bb7abbeee01b"
+    },
+    "ecs": {
+      "version": "8.0.0"
+    },
+    "http": {
+      "request": {
+        "body": {
+          "bytes": 24
+        },
+        "id": "6343b45e46de81948992db984701d631",
+        "method": "POST"
+      },
+      "response": {
+        "body": {
+          "bytes": 51
+        },
+        "status_code": 200
+      }
+    },
+    "url": {
+      "domain": "127.0.0.1",
+      "path": "/api/login",
+      "query": ""
+    },
+    "log": {
+      "offset": 0,
+      "file": {
+        "fingerprint": "99ac5823fa571eefffb000ecfb0007f2ce0783b0c9459b4e9b8251cdd913b79c",
+        "path": "/var/log/ap_eye/before/access.log",
+        "device_id": "66",
+        "inode": "26740122788767835"
+      }
+    },
+    "host": {
+      "name": "b70b09295c88"
+    },
+    "ap_eye": {
+      "client": {
+        "ip_kind": "private",
+        "ua": "hmac:4778cb14bc7aa275",
+        "ua_kind": "tool",
+        "ip": "hmac:e2efdc7d4b4ab2f9"
+      },
+      "connection": {
+        "id": "hmac:98183a6315c75846",
+        "seq": 1
+      },
+      "duration_ms": 16,
+      "upstream_status": "200",
+      "request": {
+        "headers": {
+          "host": "127.0.0.1:52568",
+          "user-agent": "hmac:4778cb14bc7aa275",
+          "content-type": "application/json",
+          "connection": "close",
+          "accept-encoding": "identity",
+          "content-length": "24"
+        },
+        "body": {
+          "bytes": 24,
+          "logged": "full",
+          "content": {
+            "password": "***"
+          }
+        }
+      },
+      "response": {
+        "headers": {
+          "x-ap-eye-request-id": "6343b45e46de81948992db984701d631",
+          "content-type": "application/json",
+          "content-length": "51"
+        },
+        "body": {
+          "content": {
+            "token": "hmac:6fe4148933d64e70",
+            "user": {
+              "id": 1
+            }
+          },
+          "bytes": 51,
+          "logged": "full"
+        }
+      }
+    },
+    "input": {
+      "type": "filestream"
+    }
+  },
+  {
+    "@timestamp": "2026-12-03T19:07:17.000Z",
+    "log": {
+      "file": {
+        "path": "/var/log/ap_eye/before/access.log",
+        "device_id": "66",
+        "inode": "26740122788767835",
+        "fingerprint": "99ac5823fa571eefffb000ecfb0007f2ce0783b0c9459b4e9b8251cdd913b79c"
+      },
+      "offset": 854
+    },
+    "agent": {
+      "name": "b70b09295c88",
+      "type": "filebeat",
+      "version": "9.5.6",
+      "ephemeral_id": "d4cc6e61-a8b9-4c71-99b0-bb7abbeee01b",
+      "id": "c27e97b5-f730-4692-af36-180d731af816"
+    },
+    "input": {
+      "type": "filestream"
+    },
+    "ecs": {
+      "version": "8.0.0"
+    },
+    "host": {
+      "name": "b70b09295c88"
+    },
+    "http": {
+      "request": {
+        "body": {
+          "bytes": 0
+        },
+        "id": "85d953022a6029d5356a0e5a8f0e4809",
+        "method": "GET"
+      },
+      "response": {
+        "body": {
+          "bytes": 45
+        },
+        "status_code": 200
+      }
+    },
+    "url": {
+      "path": "/api/users/1",
+      "query": "",
+      "domain": "127.0.0.1"
+    },
+    "ap_eye": {
+      "request": {
+        "headers": {
+          "user-agent": "hmac:4778cb14bc7aa275",
+          "content-type": "application/json",
+          "authorization": "hmac:6fe4148933d64e70",
+          "connection": "close",
+          "accept-encoding": "identity",
+          "host": "127.0.0.1:52568"
+        },
+        "body": {
+          "bytes": 0,
+          "logged": "empty"
+        }
+      },
+      "response": {
+        "body": {
+          "content": {
+            "password": "***",
+            "id": 1,
+            "owner": 1
+          },
+          "bytes": 45,
+          "logged": "full"
+        },
+        "headers": {
+          "x-ap-eye-request-id": "85d953022a6029d5356a0e5a8f0e4809",
+          "content-type": "application/json",
+          "content-length": "45"
+        }
+      },
+      "client": {
+        "ua": "hmac:4778cb14bc7aa275",
+        "ua_kind": "tool",
+        "ip": "hmac:e2efdc7d4b4ab2f9",
+        "ip_kind": "private"
+      },
+      "connection": {
+        "id": "hmac:7a8e091f30a28f69",
+        "seq": 1
+      },
+      "duration_ms": 2,
+      "upstream_status": "200"
+    }
+  },
+  {
+    "@timestamp": "2026-12-03T19:07:17.000Z",
+    "log": {
+      "file": {
+        "path": "/var/log/ap_eye/before/access.log",
+        "device_id": "66",
+        "inode": "26740122788767835",
+        "fingerprint": "99ac5823fa571eefffb000ecfb0007f2ce0783b0c9459b4e9b8251cdd913b79c"
+      },
+      "offset": 1683
+    },
+    "input": {
+      "type": "filestream"
+    },
+    "host": {
+      "name": "b70b09295c88"
+    },
+    "agent": {
+      "ephemeral_id": "d4cc6e61-a8b9-4c71-99b0-bb7abbeee01b",
+      "id": "c27e97b5-f730-4692-af36-180d731af816",
+      "name": "b70b09295c88",
+      "type": "filebeat",
+      "version": "9.5.6"
+    },
+    "ap_eye": {
+      "client": {
+        "ip": "hmac:e2efdc7d4b4ab2f9",
+        "ip_kind": "private",
+        "ua": "hmac:4778cb14bc7aa275",
+        "ua_kind": "tool"
+      },
+      "connection": {
+        "id": "hmac:0b2ab47a93a82f32",
+        "seq": 1
+      },
+      "duration_ms": 3,
+      "upstream_status": "200",
+      "request": {
+        "headers": {
+          "host": "127.0.0.1:52568",
+          "user-agent": "hmac:4778cb14bc7aa275",
+          "content-type": "application/json",
+          "authorization": "hmac:6fe4148933d64e70",
+          "x-password": "***",
+          "connection": "close",
+          "accept-encoding": "identity"
+        },
+        "body": {
+          "bytes": 0,
+          "logged": "empty"
+        }
+      },
+      "response": {
+        "headers": {
+          "content-type": "application/json",
+          "content-length": "84",
+          "x-secret": "***",
+          "x-ap-eye-request-id": "d92cb59221e52763538215609f683478"
+        },
+        "body": {
+          "logged": "full",
+          "content": {
+            "id": 2,
+            "owner": 2,
+            "password": "***",
+            "items": [
+              {
+                "secret": "***"
+              }
+            ]
+          },
+          "bytes": 84
+        }
+      }
+    },
+    "ecs": {
+      "version": "8.0.0"
+    },
+    "http": {
+      "request": {
+        "body": {
+          "bytes": 0
+        },
+        "id": "d92cb59221e52763538215609f683478",
+        "method": "GET"
+      },
+      "response": {
+        "body": {
+          "bytes": 84
+        },
+        "status_code": 200
+      }
+    },
+    "url": {
+      "domain": "127.0.0.1",
+      "path": "/api/users/2",
+      "query": "password=***&id=2"
+    }
+  }
+]

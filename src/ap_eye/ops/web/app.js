@@ -181,7 +181,7 @@ async function main() {
   $('#user-name').textContent = user.username;
   $('#user-role').textContent = roleLabel[user.role] || user.role;
   document.querySelectorAll('[data-role="admin"]').forEach((link) => { link.hidden = user.role !== 'admin'; });
-  document.querySelectorAll('[data-nav]').forEach((link) => link.classList.toggle('active', link.dataset.nav === path || (['/analyzers/backups', '/analyzers/ml-models'].includes(path) && link.dataset.nav === '/analyzers')));
+  document.querySelectorAll('[data-nav]').forEach((link) => link.classList.toggle('active', link.dataset.nav === path || (['/analyzers/backups', '/analyzers/ml-models', '/analyzers/ownership'].includes(path) && link.dataset.nav === '/analyzers')));
   const tick = () => { $('#now').textContent = kst(new Date().toISOString()); };
   tick();
   setInterval(tick, 1000);  // 시계는 1초마다 갱신
@@ -189,6 +189,7 @@ async function main() {
   if (path === '/inventory') return renderInventory(user);
   if (path === '/analyzers/backups') return renderRuleBackups(user);
   if (path === '/analyzers/ml-models') return renderMlModels(user);
+  if (path === '/analyzers/ownership') return renderOwnership(user);
   if (['/traffic', '/scan', '/analyzers'].includes(path)) return renderOps(user, path);
   if (path === '/audit') {
     $('#page-title').textContent = '감사 이력';

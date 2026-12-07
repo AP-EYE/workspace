@@ -1,0 +1,28 @@
+{
+  "baseline": {
+    "commit": "02fecd97fd15048a4c01cce16ced8a617b953e70"
+  },
+  "variants": {
+    "before": {
+      "anchor": "d92cb59221e52763538215609f683478",
+      "events": 3,
+      "stored_documents": 3,
+      "raw_values_absent": true,
+      "input_bytes": 1442
+    },
+    "after": {
+      "anchor": "f33112c05e9aeeffceec564dc3409556",
+      "events": 3,
+      "stored_documents": 3,
+      "raw_values_absent": true,
+      "input_bytes": 1738
+    },
+    "evidence": {
+      "anchor": "38d620ebe81b42834072365206fa873b",
+      "events": 3,
+      "stored_documents": 3,
+      "raw_values_absent": true,
+      "input_bytes": 1520
+    }
+  }
+}

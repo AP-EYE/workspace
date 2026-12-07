@@ -1,0 +1,35 @@
+{
+  "completed": 18,
+  "choice_counts": {
+    "suspect": 18
+  },
+  "by_outcome": {
+    "inconclusive": {
+      "suspect": 18
+    }
+  },
+  "by_app": {
+    "vuln-bank": {
+      "suspect": 3
+    },
+    "vulnshop": {
+      "suspect": 14
+    },
+    "dvapi": {
+      "suspect": 1
+    }
+  },
+  "confirmed_exposure_cases": 0,
+  "confirmed_exposure_suspect": 0,
+  "confirmed_exposure_insufficient": 0,
+  "confirmed_exposure_normal": 0,
+  "review_with_insufficient": 18,
+  "review_at_005": 18,
+  "known_input_tokens": 30426,
+  "estimated_usage_usd": null,
+  "accuracy": null,
+  "precision": null,
+  "false_positive_rate": null,
+  "metric_limit": "No verified normal cohort; inconclusive is not normal. Five positives are a pilot, not a benchmark.",
+  "local_inference_no_api_charge": true
+}

@@ -2,9 +2,9 @@
   "model_calls": 0,
   "all": {
     "total": 656,
-    "normal": 584,
-    "bola": 33,
-    "pending": 39
+    "normal": 611,
+    "bola": 35,
+    "pending": 10
   },
   "dropped_by_stage": {
     "1_non_2xx": {
@@ -12,47 +12,51 @@
       "normal": 350
     },
     "2_public_or_self_endpoint": {
-      "total": 167,
-      "normal": 165,
-      "pending": 2
+      "total": 143,
+      "normal": 143
     },
     "3_no_object_data": {
-      "total": 30,
-      "normal": 30
+      "total": 36,
+      "normal": 36
     }
   },
   "rules_only_to_llm": {
-    "total": 109,
-    "bola": 33,
-    "pending": 37,
-    "normal": 39
+    "total": 127,
+    "bola": 35,
+    "pending": 10,
+    "normal": 82
   },
   "jev_only_to_llm": {
     "total": 624,
-    "normal": 552,
-    "bola": 33,
-    "pending": 39
+    "normal": 579,
+    "bola": 35,
+    "pending": 10
   },
   "rules_then_jev_to_llm": {
-    "total": 109,
-    "bola": 33,
-    "pending": 37,
-    "normal": 39
+    "total": 125,
+    "bola": 35,
+    "pending": 10,
+    "normal": 80
   },
   "jev_normal_after_rules": {
-    "total": 0
+    "total": 2,
+    "normal": 2
   },
   "rules_left_by_endpoint": {
     "dvapi /api/user/{x}": 25,
     "vulnshop /api/users/{opaque}": 21,
     "vuln-bank /api/v1/payments/{opaque}": 16,
     "dvapi /api/getNote": 13,
+    "vulnshop /api/cart": 13,
     "vulnshop /api/admin/stats": 9,
     "dvapi /api/getSolves": 8,
     "vulnshop /api/users": 7,
     "vuln-bank /api/v1/payments/merchant_id/{opaque}": 4,
     "crapi /workshop/api/management/users/all": 3,
+    "vuln-bank /api/transactions": 3,
     "vulnshop /api/orders/{opaque}": 2,
-    "crapi /identity/api/v2/vehicle/24cfe396-643e-43fe-b828-c8bdc721abb9/location": 1
+    "crapi /identity/api/v2/vehicle/24cfe396-643e-43fe-b828-c8bdc721abb9/location": 1,
+    "dvapi /api/login": 1,
+    "vulnshop /api/orders": 1
   }
 }

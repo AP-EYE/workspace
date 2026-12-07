@@ -7,6 +7,8 @@ import json
 import re
 from typing import Iterable
 
+from .masking import masked_headers, sanitize_previews
+
 SOURCE = "gateway"
 REQUIRED = ("time", "method", "path", "status")
 MAX_FAILURES = 100  # 줄 번호와 이유를 남기는 실패 수. failed는 끝까지 센다
@@ -82,6 +84,10 @@ def _part(part, field: str) -> dict:
         "logged": body.get("logged", "none"),
         "content": body.get("content"),
     }
+    previews = masked_headers(headers)
+    if previews:
+        result["masked_headers"] = previews
+    result.update(sanitize_previews(part))
     if field == "response":
         result["set_cookie"] = _issued_cookies(headers.get("set-cookie"))
     return result

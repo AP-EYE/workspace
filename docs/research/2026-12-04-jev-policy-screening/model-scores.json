@@ -1,72 +1,71 @@
 {
   "ground_truth": {
-    "normal": 584,
-    "bola": 33,
-    "pending": 39
+    "normal": 611,
+    "bola": 35,
+    "pending": 10
   },
   "model_calls": 0,
   "models": {
     "jev-1.14.0": {
       "crosstab": {
-        "bola->insufficient": 28,
+        "bola->insufficient": 30,
         "bola->suspect": 5,
-        "normal->insufficient": 515,
+        "normal->insufficient": 538,
         "normal->normal": 32,
-        "normal->suspect": 37,
-        "pending->insufficient": 35,
-        "pending->suspect": 4
+        "normal->suspect": 41,
+        "pending->insufficient": 10
       },
       "suspect_only": {
         "tp": 5,
-        "fn": 28,
-        "fp": 37,
-        "tn": 547,
-        "recall": 0.1515,
-        "precision": 0.119,
-        "false_positive_rate": 0.0634,
-        "flagged": 42,
-        "scored": 617
+        "fn": 30,
+        "fp": 41,
+        "tn": 570,
+        "recall": 0.1429,
+        "precision": 0.1087,
+        "false_positive_rate": 0.0671,
+        "flagged": 46,
+        "scored": 646
       },
       "suspect_or_insufficient": {
-        "tp": 33,
+        "tp": 35,
         "fn": 0,
-        "fp": 552,
+        "fp": 579,
         "tn": 32,
         "recall": 1.0,
-        "precision": 0.0564,
-        "false_positive_rate": 0.9452,
-        "flagged": 585,
-        "scored": 617
+        "precision": 0.057,
+        "false_positive_rate": 0.9476,
+        "flagged": 614,
+        "scored": 646
       },
       "bola_missed_as_normal": []
     },
     "semif-qwen3-4b": {
       "crosstab": {
-        "bola->suspect": 33,
-        "normal->suspect": 584,
-        "pending->suspect": 39
+        "bola->suspect": 35,
+        "normal->suspect": 611,
+        "pending->suspect": 10
       },
       "suspect_only": {
-        "tp": 33,
+        "tp": 35,
         "fn": 0,
-        "fp": 584,
+        "fp": 611,
         "tn": 0,
         "recall": 1.0,
-        "precision": 0.0535,
+        "precision": 0.0542,
         "false_positive_rate": 1.0,
-        "flagged": 617,
-        "scored": 617
+        "flagged": 646,
+        "scored": 646
       },
       "suspect_or_insufficient": {
-        "tp": 33,
+        "tp": 35,
         "fn": 0,
-        "fp": 584,
+        "fp": 611,
         "tn": 0,
         "recall": 1.0,
-        "precision": 0.0535,
+        "precision": 0.0542,
         "false_positive_rate": 1.0,
-        "flagged": 617,
-        "scored": 617
+        "flagged": 646,
+        "scored": 646
       },
       "bola_missed_as_normal": []
     }

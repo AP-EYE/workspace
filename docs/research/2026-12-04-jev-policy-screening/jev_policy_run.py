@@ -3,7 +3,10 @@
 Same projection, history window, criteria and model as the live-first run
 (workspace-293-jev provenance/live-runner.py). Only changes: state.policy, state.ownership,
 and the instruction sentence that said no policy is supplied.
-Usage: python jev_policy_run.py prepare | python jev_policy_run.py execute --key-file PATH
+Usage: python jev_policy_run.py prepare [--extra] [--out FILE] | python jev_policy_run.py execute --key-file PATH [--requests FILE]
+prepare never overwrites: committed requests*.jsonl are run evidence, so a fresh prepare needs --out (e.g. requests-new.jsonl).
+--extra (2026-12-06): after the #302 review fixed the policy table, 18 more requests pass the rules.
+Only those are prepared, into requests-extra.jsonl; the 109 already sent stay unchanged.
 """
 import argparse
 from collections import Counter, defaultdict, deque
@@ -49,8 +52,13 @@ POLICY = [
     ('vulnshop', r'/api/admin/.+', 'admin_only function: aggregate statistics, no per-user object', 'not object specific'),
     ('crapi', r'/workshop/api/management/.+', 'admin_only function: list of all users', 'not object specific'),
     ('crapi', r'/identity/api/v2/vehicle/[^/]+/location', 'owner_only: a vehicle location may be read only by its owner', 'response /email'),
-    ('vuln-bank', r'/api/v1/payments/merchant_id/.+', 'owner_only: a merchant may read only its own payments', 'path merchant id and response /debug_info/looked_up_by_merchant/id'),
+    ('vuln-bank', r'/api/v1/payments/merchant_id/.+', 'owner_only: a merchant may read only its own payments', 'response /payments/items/merchant_id (every item)'),
     ('vuln-bank', r'/api/v1/payments/.+', 'owner_only: a payment may be read only by its merchant', 'response /payment/merchant_id'),
+    # Added with --extra (#302 review): these were wrongly treated as caller-scoped before.
+    ('vulnshop', r'/api/cart', 'owner_only: a cart may be read only by its owner; query user_id selects whose cart is returned', 'query parameter user_id, else the caller'),
+    ('vulnshop', r'/api/orders', 'owner_only: an order list may be read only by its buyer; query user_id selects whose orders are returned', 'query parameter user_id, else the caller'),
+    ('vuln-bank', r'/api/transactions', 'owner_only: account transactions may be read only by the account holder', 'query parameter account_number'),
+    ('dvapi', r'/api/login', 'no GET API: unknown paths render a static 404 page', 'not object specific'),
 ]
 
 
@@ -81,7 +89,8 @@ def identities(raw, pub):
     return {k: next(iter(s)) for k, s in ident.items() if len(s) == 1}
 
 
-def prepare():
+def prepare(extra=False, out=None):
+    sent = {json.loads(x)['request_id'] for x in (OUT / 'requests.jsonl').read_text(encoding='utf-8').splitlines()} if extra else set()
     pub = {r['request_id']: r for r in map(json.loads, live.DATASET.joinpath('request-records.jsonl').read_text(encoding='utf-8').splitlines())}
     raw = [json.loads(x) for x in RAW.read_text(encoding='utf-8').splitlines()[1::2]]
     who = identities(raw, pub)
@@ -91,7 +100,7 @@ def prepare():
     for record in sorted(raw, key=lambda r: (r['campaign_run_id'], r['@timestamp'], r['campaign_request_id'])):
         current = projector.observation(record['filebeat_source'])
         history = histories[record['campaign_run_id']]
-        if current['method'] == 'GET' and stage(record) is None:
+        if current['method'] == 'GET' and stage(record) is None and record['campaign_request_id'] not in sent:
             app = record['campaign_app']
             me = who.get((record['campaign_run_id'], pub[record['campaign_request_id']]['actor_alias']))
             auth = current['authorization_header_present']
@@ -112,16 +121,22 @@ def prepare():
             rows.append({'request_id': record['campaign_request_id'], 'app': app, 'payload_sha256': digest(enc), 'payload': payload})
         history.append(current)
     OUT.mkdir(exist_ok=True)
-    (OUT / 'requests.jsonl').write_text(''.join(json.dumps(r, ensure_ascii=False) + '\n' for r in rows), encoding='utf-8')
+    if extra:  # every request sent before must still pass the rules
+        passed = {r['campaign_request_id'] for r in raw if r['http_method'] == 'GET' and stage(r) is None}
+        assert sent <= passed, sorted(sent - passed)
+    with (OUT / (out or ('requests-extra.jsonl' if extra else 'requests.jsonl'))).open('x', encoding='utf-8') as fh:
+        fh.write(''.join(json.dumps(r, ensure_ascii=False) + '\n' for r in rows))
     print(json.dumps({'prepared': len(rows), 'apps': dict(Counter(r['app'] for r in rows)),
                       'requester_known': sum(r['payload']['state']['ownership']['requester_identity'].startswith('ref_') for r in rows),
                       'max_bytes': max(len(json.dumps(r['payload'], ensure_ascii=False).encode()) for r in rows)}))
 
 
-def execute(key_file, name='results'):
+def execute(key_file, name='results', requests='requests.jsonl'):
     key = Path(key_file).read_text(encoding='utf-8').strip()
-    rows = [json.loads(x) for x in (OUT / 'requests.jsonl').read_text(encoding='utf-8').splitlines()]
-    assert len(rows) == 109
+    rows = [json.loads(x) for x in (OUT / requests).read_text(encoding='utf-8').splitlines()]
+    # Any prepared file is accepted (109 + 18 committed, 127 from a fresh prepare); each payload must match its frozen hash.
+    assert rows and len({r['request_id'] for r in rows}) == len(rows)
+    assert all(digest(json.dumps(r['payload'], ensure_ascii=False, allow_nan=False).encode()) == r['payload_sha256'] for r in rows)
     opener, results, tokens = build_opener(NoRedirect()), [], 0
     with (OUT / f'{name}.jsonl').open('x', encoding='utf-8') as fh:
         for item in rows:
@@ -148,5 +163,8 @@ if __name__ == '__main__':
     ap.add_argument('command', choices=['prepare', 'execute'])
     ap.add_argument('--key-file')
     ap.add_argument('--name', default='results')
+    ap.add_argument('--requests', default='requests.jsonl')
+    ap.add_argument('--extra', action='store_true')
+    ap.add_argument('--out')
     a = ap.parse_args()
-    prepare() if a.command == 'prepare' else execute(a.key_file, a.name)
+    prepare(a.extra, a.out) if a.command == 'prepare' else execute(a.key_file, a.name, a.requests)

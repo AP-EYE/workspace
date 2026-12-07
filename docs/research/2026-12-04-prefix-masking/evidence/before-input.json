@@ -1,0 +1,114 @@
+{
+  "schema_version": "ap-eye.stage2-input/2",
+  "first_stage_state": "suspect",
+  "evidence": [
+    {
+      "ref": "ev:observation:1",
+      "kind": "observation",
+      "text": "{\"suspected_rules\": [{\"rule\": \"many_objects\", \"observed\": {\"distinct_ids\": 20}, \"limits\": {\"distinct_ids\": 6}}], \"observed\": {}}",
+      "source_ref": "first-stage-input"
+    }
+  ],
+  "session": {
+    "schema_version": "ap-eye.session-summary/1",
+    "start": "2026-12-03T19:07:17Z",
+    "anchor_seq": 3,
+    "counts": {
+      "total": 3,
+      "kept": 3,
+      "phases": {
+        "auth": 1,
+        "object": 2
+      }
+    },
+    "flow": [
+      [
+        "auth",
+        1
+      ],
+      [
+        "object",
+        2
+      ]
+    ],
+    "actors": {
+      "A1": {
+        "login_seq": 1,
+        "ids": {
+          "user.id": "V1"
+        }
+      }
+    },
+    "events": [
+      {
+        "seq": 1,
+        "t": 0,
+        "phase": "auth",
+        "basis": "login",
+        "client": "C1",
+        "method": "POST",
+        "path": "/api/login",
+        "status": 200,
+        "resp": {
+          "bytes": 51,
+          "logged": "full",
+          "fields": {
+            "user.id": "V1"
+          },
+          "issues": "A1"
+        }
+      },
+      {
+        "seq": 2,
+        "t": 0,
+        "phase": "object",
+        "basis": "token",
+        "actor": "A1",
+        "client": "C1",
+        "method": "GET",
+        "path": "/api/users/{id}",
+        "object": "V1",
+        "from": {
+          "seq": 1,
+          "field": "user.id"
+        },
+        "status": 200,
+        "resp": {
+          "bytes": 45,
+          "logged": "full",
+          "fields": {
+            "id": "V1",
+            "owner": "V1"
+          }
+        }
+      },
+      {
+        "seq": 3,
+        "t": 0,
+        "phase": "object",
+        "basis": "token",
+        "anchor": true,
+        "actor": "A1",
+        "client": "C1",
+        "method": "GET",
+        "path": "/api/users/{id}",
+        "object": "V2",
+        "status": 200,
+        "resp": {
+          "bytes": 84,
+          "logged": "full",
+          "fields": {
+            "id": "V2",
+            "owner": "V2"
+          },
+          "list": {
+            "key": "items",
+            "count": 1,
+            "ids": []
+          }
+        }
+      }
+    ],
+    "omitted": []
+  }
+}

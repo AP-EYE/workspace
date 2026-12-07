@@ -12,15 +12,38 @@ ROOT = HERE.parents[2]
 GT = ROOT / 'docs/research/2026-12-04-artex-ground-truth'  # #302 ground truth
 OUT = HERE / 'jev-policy'
 RUNS = ['results', 'results-r2', 'results-r3']
+# 109 sent first + 18 added after the #302 policy fix; run n of the extra set is f'results-extra{suffix}'.
+EXTRA = {'results': 'results-extra', 'results-r2': 'results-extra-r2', 'results-r3': 'results-extra-r3'}
+
+
+def rows(*names):
+    return [json.loads(x) for n in names for x in (OUT / f'{n}.jsonl').read_text(encoding='utf-8').splitlines()]
+
+
+def payments_owner(js, me):
+    """Merchant list: a foreign merchant_id if any item has one, me if every item is mine and none were cut, else None."""
+    pays = js.get('payments') or {}
+    items = pays.get('items') if isinstance(pays, dict) else pays
+    owners = {x.get('merchant_id') for x in items or [] if isinstance(x, dict)}
+    foreign = sorted(o for o in owners if isinstance(o, str) and o != me)
+    if foreign:
+        return foreign[0]
+    complete = isinstance(pays, dict) and not pays.get('omitted_items') and None not in owners
+    return me if owners and complete else None  # empty, truncated or missing owner field: not confirmed
 
 
 def owner_ref(state):
     """Owner value as Jev saw it, or None when the endpoint has no single owner field."""
     cur, loc = state['current_request'], state['policy']['owner_location']
+    if loc.endswith('looked_up_by_merchant/id') or '/payments/items/merchant_id' in loc:
+        # looked_up_by_merchant is the caller, not the owner; compare the returned payments instead (#304 review).
+        return payments_owner(cur['response_body'].get('json') or {}, state['ownership']['requester_identity'])
     js = cur['response_body'].get('json') or {}
     q = {k: v for d in cur['query'] for k, v in d.items()} if isinstance(cur['query'], list) else {}
     if loc == 'query parameter username':
         return q.get('username')
+    if loc == 'query parameter user_id, else the caller':
+        return q.get('user_id')  # no query: the caller's own cart or orders
     if loc.endswith('/user/id'):
         return (js.get('user') or {}).get('id')
     if loc.endswith('/order/user_id'):
@@ -38,8 +61,9 @@ def owner_ref(state):
 
 def main():
     gt = {g['request_id']: g['label'] for g in map(json.loads, (GT / 'ground-truth-656.jsonl').read_text(encoding='utf-8').splitlines())}
-    reqs = {r['request_id']: r['payload']['state'] for r in map(json.loads, (OUT / 'requests.jsonl').read_text(encoding='utf-8').splitlines())}
-    runs = {n: {r['request_id']: r['choice'] for r in map(json.loads, (OUT / f'{n}.jsonl').read_text(encoding='utf-8').splitlines())} for n in RUNS}
+    reqs = {r['request_id']: r['payload']['state'] for r in rows('requests', 'requests-extra')}
+    runs = {n: {r['request_id']: r['choice'] for r in rows(n, EXTRA[n])} for n in RUNS}
+    assert all(set(runs[n]) == set(reqs) for n in RUNS) and len(reqs) == 127
 
     flips = [rid for rid in reqs if len({runs[n][rid] for n in RUNS}) > 1]
     mismatch = {}
