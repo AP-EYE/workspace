@@ -276,9 +276,9 @@ def normalize_events(conn, events: list[dict], *, ownership=None, identity: dict
     it is discarded, and each event gets `owners` (fingerprinted owner IDs, [] when unknown),
     `owner_status`, `owner_is_other` (1/0/-1) and `owner_config` (#288: the first characters of the
     configuration's revision, so the post-apply check counts only reads made with it). A login response
-    (even an anonymous request) links its token fingerprint to the user ID in `identity`, which callers
-    keep between reads; only reads
-    after the login use it. `rule_paths` are the original paths for matching the configured routes
+    (even an anonymous request) or an authenticated self lookup links its credential fingerprint to the
+    user ID in `identity`, which callers keep between reads. Only that request and later reads use it.
+    `rule_paths` are the original paths for matching the configured routes
     when `events` had unregistered paths masked; they are never stored.
 
     Sequential object access (#189, #234): every event gets `record_sequential` (1/0/-1), computed here
@@ -296,13 +296,14 @@ def normalize_events(conn, events: list[dict], *, ownership=None, identity: dict
     templates = spec_templates([row for row in list_apis(conn) if "openapi" in row["sources"]])
     routes = load_path_query_routes()
     if ownership is not None:
-        from ap_eye.screening.ownership import login_identity, response_owners
+        from ap_eye.screening.ownership import login_identity, response_owners, self_identity
         identity = {} if identity is None else identity
     safe, sources, anonymous = [], [], 0
     for index, event in enumerate(events):
         if ownership is not None:
             route = rule_paths[index] if rule_paths is not None else event["path"]
-            login = login_identity(event, ownership.login_rule(event["method"], route))
+            login = (login_identity(event, ownership.login_rule(event["method"], route))
+                     or self_identity(event, ownership.self_rule(event["method"], route)))
             if login is not None:
                 identity.pop(fingerprint(login[0]), None)  # newest login last, so trimming keeps it
                 identity[fingerprint(login[0])] = fingerprint(login[1])
