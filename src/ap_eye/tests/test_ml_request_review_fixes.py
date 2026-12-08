@@ -243,9 +243,10 @@ class CoverageTests(unittest.TestCase):
         self.assertEqual({'completed_windows': 3, 'evaluated_windows': 1, 'omitted_windows': 2,
                           'evaluated_requests': 4, 'omitted_requests': 5}, conn.rows[-1][1]['request_coverage'])
 
-    def test_only_latest_completed_window_is_evaluated_and_the_limit_is_recorded(self):
+    def test_every_completed_window_is_evaluated_and_coverage_stays_per_record(self):
+        # #312: a bulk read evaluates all three windows; coverage still describes each record's own window.
         saved, payloads = run_import(batch_with((3, 2, 4)), origin='auto_window')
-        self.assertEqual(1, saved)
+        self.assertEqual(3, saved)
         coverage = payloads[-1]['request_coverage']
         self.assertEqual({'completed_windows': 3, 'evaluated_windows': 1, 'omitted_windows': 2,
                           'evaluated_requests': 4, 'omitted_requests': 5}, coverage)

@@ -1,8 +1,10 @@
 """Verify external-input projection and honest evaluation of weak ARTEX labels."""
+import importlib.util
 import json
+from pathlib import Path
 import unittest
 
-from ap_eye.research.jev_artex import Projection, summarize
+from ap_eye.research.jev_artex import Projection, artex_templates, summarize
 
 
 class ProjectionTests(unittest.TestCase):
@@ -29,6 +31,25 @@ class ProjectionTests(unittest.TestCase):
         body = self.project.value(list(range(10)))
         self.assertEqual(len(body['items']), 4)
         self.assertEqual(body['omitted_items'], 6)
+
+    def test_artifact_verifier_detects_a_dynamic_path_value_in_history(self):
+        root = Path(__file__).resolve().parents[3]
+        path = root / 'docs/research/2026-12-04-jev-artex/verify.py'
+        spec = importlib.util.spec_from_file_location('verify_jev_artifacts', path)
+        verifier = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(verifier)
+        raw_path = '/api/user/orders'
+        source = {'url': {'path': raw_path}, 'http': {'request': {'method': 'GET'}}, '@timestamp': 't'}
+        safe = {'path': self.project.paths.path(raw_path, 'GET'), 'method': 'GET', 'timestamp': 't'}
+        previous = {**safe, 'path': raw_path}
+        rows = [{'request_id': 'one', 'payload': {'state': {
+            'current_request': safe, 'previous_requests_same_run': [previous],
+        }}}]
+        sources = {'one': (source, [source])}
+        templates = artex_templates()
+        self.assertEqual(verifier.unsafe_path_observations(rows, sources, templates), 1)
+        previous['path'] = safe['path']
+        self.assertEqual(verifier.unsafe_path_observations(rows, sources, templates), 0)
 
     def test_uncertain_labels_not_counted_as_normals(self):
         labels = [{'request_id': 'a', 'app': 'demo', 'outcome': 'confirmed_exposure'},

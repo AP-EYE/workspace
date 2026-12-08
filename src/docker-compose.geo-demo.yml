@@ -1,0 +1,30 @@
+# Geo demo: replay scenarios with assumed public source IPs (demo only, never for real traffic).
+#   python scripts/service.py geo-demo
+services:
+  gateway:
+    networks:
+      default: {}
+      geo-demo:
+        ipv4_address: 172.31.250.2
+    volumes:
+      - ./ap_eye/gateway/geo-demo.conf:/etc/nginx/ap-eye-server.d/geo-demo.conf:ro
+
+  geo-client:
+    image: python:3.11-slim
+    profiles: [geo-demo]
+    networks:
+      geo-demo:
+        ipv4_address: 172.31.250.10
+    environment:
+      AP_EYE_DEMO_GATEWAY: http://gateway:8080
+      # Assumed origins per scenario. DB-IP decides the country shown; these are well-known public resolvers.
+      AP_EYE_DEMO_ORIGINS: '{"normal": "168.126.63.1", "single": "77.88.8.8", "burst": "114.114.114.114", "mixed": "8.8.8.8"}'
+    volumes:
+      - ../scripts/demo_bola_traffic.py:/app/demo.py:ro
+    command: ["python", "/app/demo.py"]
+
+networks:
+  geo-demo:
+    ipam:
+      config:
+        - subnet: 172.31.250.0/24

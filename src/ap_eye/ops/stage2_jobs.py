@@ -98,7 +98,7 @@ def routing_inputs(payload: dict) -> tuple[object, object, dict]:
     semif_owner_hit = (payload.get('first_stage_selector') == 'semif' and isinstance(detail, dict)
                        and detail.get('owner_rule_triggered') is True)
     return rule, ml, route_first_stage(rule, ml, window_verified=payload.get('window_verified') is True,
-                                       semif_owner_hit=semif_owner_hit)
+                                       semif_owner_hit=semif_owner_hit, screen=payload.get('screen'))
 
 
 def _rows(conn, analysis_id):
@@ -170,7 +170,7 @@ def enqueue(conn, analysis_id: str, payload: dict, username: str, *, retry=False
         rule, ml, route = routing_inputs(payload)
         try:
             prepared = prepare_routed_input(rule, ml, route, evidence=evidence, session=session,
-                                               semif=payload.get('result'))
+                                               semif=payload.get('result'), screen=payload.get('screen'))
         except ValueError as error:
             # Persist a terminal attempt alongside the first-stage record.
             prepared = None
