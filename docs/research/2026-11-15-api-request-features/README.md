@@ -617,6 +617,20 @@ IP·UA는 원문을 남기지 않으면서도 "같은 값인지"는 알아야 �
 - 같은 토큰을 여러 사용자가 공유하거나 토큰이 갱신되면 짝이 바뀐다(정할 것 5). 지금은 가장 최근 로그인을 쓴다.
 - 소유자 필드 위치는 사람이 설정한다. 게이트웨이 로그로 후보를 추천하는 도구는 #235(`screening/owner_suggest.py`, [`2026-11-25-owner-field-suggestion`](../2026-11-25-owner-field-suggestion/README.md))이고, 자동으로 적용하지는 않는다.
 
+### 2차 세션 요약 연결 (#259)
+
+2차 LLM 세션 요약(`collector/session_summary.py`)과 2차 입력·프롬프트(`model/stage2.py`)도 1차와 같은 `AP_EYE_OWNERSHIP` 설정(`screening/ownership.py`, PR #261 쿠키 로그인 및 PR #282 `selves`·`query`·`owner_only` 포함)을 쓰도록 연결했다.
+
+- **제안 1 (설정이 있는 API):** `Ownership.owner_rule`·`login_rule`·`self_rule`으로 필드 이름(`FIELD_KEYWORDS`)과 무관하게 소유자와 로그인 사용자를 뽑는다. `writer`, `memberNo`, `jwt`, `query` 소유자처럼 이름 목록에 없는 필드도 `resp.fields`·`resp.owners`(중복 제거 후 최대 `MAX_LIST_IDS`)·`actors.<alias>.user`에 세션 가명(`V1`, `V2`, …)으로 들어가며 `resp.owner_source: "config"`, `resp.owner_status`, `actors.<alias>.source: "config"`, `ownership_revision`을 함께 남긴다. 깊이 3 초과나 `MAX_FIELDS`(8개) 초과 시에도 설정된 `owner`·`user`·`visibility` 키를 우선 보존한다.
+- **제안 2 (설정이 없는 API — 후보 구분):** `owner_rule`이 없는 비인증·비자기조회 `2xx` 응답은 기존 이름 목록 휴리스틱으로 후보를 뽑아 `resp.owner_candidates`와 `resp.owner_source: "name"`을 남긴다. 최신 코드(`#282`)의 계약에 맞춰 `resp.owners`·`owner_status`·`owner_is_other`·`owner_only`에는 채택하지 않으며, `session_facts`의 확정 소유자나 `authorization` 근거로도 쓰지 않는다. `login_rule`·`self_rule`이 없는 로그인은 본문 토큰·`response.set_cookie` 발급(`resp.issues`)과 직전 2xx `basis="login"` 순서로 연결한다.
+- **제안 3 결정 — 채택 (`owner_is_other` 전달, `owner_only` 정책 근거와 분리):** 설정된 API의 각 응답에 1차(`screening/ownership.py:mark_owners`)와 같은 시간순 인과 규칙(그 요청 이전·동시 `login_rule`·`self_rule` 로그인만 사용, `visibility`/`public` 제외)으로 `resp.owner_is_other`(`1`=타인 소유 포함, `0`=모두 요청자 소유, `-1`=미확인)를 계산해 넘긴다. `session_facts`·`render_stage2_prompt`는 `owner_is_other=1`과 `owner_candidates`를 **관측 정보**로만 다루며, `ev:session:authorization`과 `#312` `log-facts` 판정은 여전히 검토된 `owner_only: true` 정책 및 인과 로그인(`login_seq <= anchor.seq`)이 확인될 때만 결정한다(`owner_list`는 `allowed` 미확정).
+- **제안 4 결정 — 미채택 (#235 추천 1순위 자동 표시 안 함):** 설정이 없는 API에 `owner_suggest.py` 추천 1순위를 "추천, 사람 미확인"으로 붙이는 방안은 구현하지 않는다. 이유는 세 가지다.
+  1. `group_session`은 기준 요청의 **단일 사용자 세션**(보통 행위자 1명)만 모으므로 `owner_suggest.py` 기준(`MIN_ACTORS=2`, `MIN_PER_ACTOR=3`, `MIN_TOTAL=10`)을 채울 수 없어 대부분 `insufficient_traffic`이 된다.
+  2. 2차 보강(특히 ES MCP 단일 세션 조회)에서 다른 사용자 트래픽까지 ES로 넓혀 조회하면 최소 권한 경계에 어긋난다.
+  3. VulnShop 시험에서 동점(`close_to_next`)과 낮은 신뢰도(`low_confidence`) 후보가 나왔고, 미확인 후보를 소형 로컬 모델에 넘기면 `workspaceId`·객체 `id` 같은 오답 필드에 고착될 위험이 있다. `#235`·`#286`·`#288`처럼 사람이 확인·적용하는 원칙을 유지한다.
+- **1차와 2차의 설정 일치 및 #288 연동:** `ops/server.py`가 기동 시 읽은 `app.state.ownership` 스냅샷(`#244`)을 1차(`normalize_events`, `auto_ingest`, `live_analysis.evaluate_import`)와 2차(`stage2_jobs.run_worker` → `process_one` → `session_context.enrich` / `mcp_context.enrich` → `es_mcp` `AP_EYE_OWNERSHIP_JSON`)가 함께 사용한다. 기동 뒤 `AP_EYE_OWNERSHIP` 파일을 수정해도 1차와 2차가 같은 스냅샷을 유지하며, `stage2_jobs.process_one`은 `.resolve(conn)` 호출을 지원해 열린 `#288`(PR #317)의 `ownership_settings.Active`와도 호환된다. CLI(`collector.session_summary`, `model.stage2_session`)는 `--ownership` 또는 `AP_EYE_OWNERSHIP`을 읽는다.
+- **확인:** `test_session_summary`, `test_app_independent_context`, `test_stage2_session`, `test_session_context`, `test_service_enrichment`, `test_ops_owner` 등 `#259` 관련 6개 모듈 88건, CI Python 테스트 포함 29개 모듈 658건(7건 Docker·DB·`skops` 조건부 건너뜀), `test_live_analysis_routing`·`test_stage2_routing_jobs` 비-DB 24건(PostgreSQL 20건 건너뜀), 대시보드 UI 8종으로 VulnShop·Memos 회귀, `owner_candidates` 후보 구분, 32KB 축약·가명화·원문 미포함, 기동 후 설정 파일 수정 시 1차/2차 스냅샷 일치(합성 입력)를 확인했다(실제 앱 기동, PostgreSQL 통합 DB, 실모델 LLM 호출은 미실행).
+
 ## 한계
 
 - 추출 코드 검증은 레포 시험 로그와 합성 이벤트로 했다. 실제 운영 트래픽으로는 아직 계산해 보지 않았다.

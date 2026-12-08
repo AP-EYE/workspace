@@ -2,11 +2,15 @@
 
 import io
 import json
+import os
+from pathlib import Path
+import tempfile
 import unittest
 from unittest.mock import patch
 
 from ap_eye.collector.session import group_session
-from ap_eye.collector.session_summary import MAX_BYTES, SCHEMA, main, summarize_session
+from ap_eye.collector.session_summary import MAX_BYTES, MAX_FIELDS, MAX_LIST_IDS, SCHEMA, main, summarize_session
+from ap_eye.screening.ownership import Ownership
 from ap_eye.tests.test_collector_session import JANE, JOHN, FakeES, at, doc
 
 
@@ -283,6 +287,424 @@ class EdgeCaseTests(unittest.TestCase):
         parsed = json.loads(buf_out.getvalue())
         self.assertEqual(parsed["schema_version"], SCHEMA)
         self.assertIn("summary_bytes=", buf_err.getvalue())
+
+
+EXAMPLES = Path(__file__).resolve().parents[2] / "examples"
+
+
+class OwnershipConfigSummaryTests(unittest.TestCase):
+    """#259: 운영 소유자 설정(AP_EYE_OWNERSHIP) 우선 추출, 이름 기반 후보 구분, owner_is_other 및 안전장치."""
+
+    @staticmethod
+    def _nonstandard_events():
+        return [
+            {
+                "time": "2026-11-27T01:00:00Z", "method": "POST", "path": "/api/signin",
+                "status": 200, "basis": "login",
+                "response": {"logged": "full", "content": {"jwt": JOHN, "memberNo": 10}},
+            },
+            {
+                "time": "2026-11-27T01:00:10Z", "method": "GET", "path": "/api/docs/1",
+                "status": 200, "actor": JOHN, "basis": "token",
+                "response": {"logged": "full", "content": {"id": 1, "writer": 10}},
+            },
+            {
+                "time": "2026-11-27T01:00:20Z", "method": "GET", "path": "/api/docs/2",
+                "status": 200, "actor": JOHN, "basis": "token", "anchor": True,
+                "response": {"logged": "full", "content": {"id": 2, "writer": 20}},
+            },
+        ]
+
+    @staticmethod
+    def _nonstandard_config():
+        return {
+            "owners": {"GET /api/docs/{id}": {"owner": "/writer"}},
+            "logins": {"POST /api/signin": {"token": "/jwt", "user": "/memberNo"}},
+        }
+
+    def test_nonstandard_owner_writer_and_member_no_before_and_after_config(self):
+        events = self._nonstandard_events()
+        without_cfg = summarize_session(events)
+        self.assertEqual(without_cfg["actors"]["A1"]["ids"], {})
+        self.assertNotIn("user", without_cfg["actors"]["A1"])
+        self.assertNotIn("owners", without_cfg["events"][1].get("resp", {}))
+        self.assertNotIn("owners", without_cfg["events"][2].get("resp", {}))
+        self.assertNotIn("owner_candidates", without_cfg["events"][2].get("resp", {}))
+        self.assertNotIn("writer", without_cfg["events"][2]["resp"]["fields"])
+
+        cfg = self._nonstandard_config()
+        with_cfg = summarize_session(events, ownership=cfg)
+        a1 = with_cfg["actors"]["A1"]
+        self.assertEqual(a1["login_seq"], 1)
+        self.assertEqual(a1["source"], "config")
+        self.assertTrue(a1["user"].startswith("V"))
+        self.assertEqual(a1["ids"]["/memberNo"], a1["user"])
+        self.assertEqual(with_cfg["events"][0]["resp"]["issues"], "A1")
+        self.assertEqual(with_cfg["ownership_revision"], Ownership(cfg).revision)
+
+        own_resp = with_cfg["events"][1]["resp"]
+        other_resp = with_cfg["events"][2]["resp"]
+        self.assertEqual(own_resp["owner_source"], "config")
+        self.assertEqual(own_resp["owner_status"], "ok")
+        self.assertEqual(own_resp["owner_is_other"], 0)
+        self.assertEqual(own_resp["owners"], [a1["user"]])
+        self.assertEqual(own_resp["fields"]["writer"], a1["user"])
+
+        self.assertEqual(other_resp["owner_source"], "config")
+        self.assertEqual(other_resp["owner_status"], "ok")
+        self.assertEqual(other_resp["owner_is_other"], 1)
+        self.assertEqual(other_resp["owners"], [other_resp["fields"]["writer"]])
+        self.assertNotEqual(other_resp["owners"][0], a1["user"])
+
+        raw = json.dumps(with_cfg, ensure_ascii=False)
+        for secret in (JOHN, "hmac:", '"10"', '"20"'):
+            self.assertNotIn(secret, raw)
+
+    def test_mixed_session_uses_config_for_configured_api_and_name_candidate_for_unconfigured(self):
+        cfg = {
+            "owners": {"GET /api/docs/{id}": {"owner": "/writer"}},
+            "logins": {"POST /api/signin": {"token": "/jwt", "user": "/memberNo"}},
+        }
+        events = [
+            *self._nonstandard_events()[:2],
+            {
+                "time": "2026-11-27T01:00:30Z", "method": "GET", "path": "/api/notes/5",
+                "status": 200, "actor": JOHN, "basis": "token", "anchor": True,
+                "response": {"logged": "full", "content": {"id": 5, "creatorId": 77}},
+            },
+        ]
+        summary = summarize_session(events, ownership=cfg)
+        doc_resp = summary["events"][1]["resp"]
+        note_resp = summary["events"][2]["resp"]
+        self.assertEqual(doc_resp["owner_source"], "config")
+        self.assertEqual(doc_resp["owner_is_other"], 0)
+        self.assertEqual(note_resp["owner_source"], "name")
+        self.assertEqual(note_resp["owner_candidates"], [note_resp["fields"]["creatorId"]])
+        self.assertNotIn("owners", note_resp)
+        self.assertNotIn("owner_is_other", note_resp)
+        self.assertNotIn("owner_status", note_resp)
+        self.assertNotIn("owner_only", note_resp)
+
+    def test_vulnshop_regression_with_and_without_example_config(self):
+        cfg = json.loads((EXAMPLES / "ownership-vulnshop.json").read_text(encoding="utf-8"))
+        events = [
+            {
+                "time": "2026-11-27T02:00:00Z", "method": "POST", "path": "/api/auth/login",
+                "status": 200, "basis": "login",
+                "response": {"logged": "full", "content": {"token": JOHN, "user": {"id": 2, "email": "john@x.test"}}},
+            },
+            {
+                "time": "2026-11-27T02:00:10Z", "method": "GET", "path": "/api/users/2",
+                "status": 200, "actor": JOHN, "basis": "token",
+                "response": {"logged": "full", "content": {"user": {"id": 2, "email": "john@x.test"}}},
+            },
+            {
+                "time": "2026-11-27T02:00:20Z", "method": "GET", "path": "/api/users/3",
+                "status": 200, "actor": JOHN, "basis": "token",
+                "response": {"logged": "full", "content": {"user": {"id": 3, "email": "jane@x.test"}}},
+            },
+            {
+                "time": "2026-11-27T02:00:30Z", "method": "GET", "path": "/api/orders",
+                "status": 200, "actor": JOHN, "basis": "token", "anchor": True,
+                "response": {"logged": "full", "content": {"orders": [{"id": 10, "user_id": 2}, {"id": 11, "user_id": 5}]}},
+            },
+        ]
+        fallback = summarize_session(events)
+        self.assertEqual(fallback["events"][1]["resp"]["owner_source"], "name")
+        self.assertEqual(fallback["events"][1]["resp"]["owner_candidates"],
+                         [fallback["events"][1]["resp"]["fields"]["user.id"]])
+        self.assertNotIn("owners", fallback["events"][1]["resp"])
+        self.assertNotIn("owners", fallback["events"][3]["resp"])
+        self.assertNotIn("owner_candidates", fallback["events"][3]["resp"])
+
+        configured = summarize_session(events, ownership=cfg)
+        a1 = configured["actors"]["A1"]
+        self.assertEqual(a1["source"], "config")
+        self.assertEqual(configured["events"][1]["resp"]["owner_is_other"], 0)
+        self.assertEqual(configured["events"][1]["resp"]["owners"], [a1["user"]])
+        self.assertTrue(configured["events"][1]["resp"]["owner_only"])
+        self.assertEqual(configured["events"][2]["resp"]["owner_is_other"], 1)
+        orders_resp = configured["events"][3]["resp"]
+        self.assertEqual(orders_resp["owner_source"], "config")
+        self.assertEqual(orders_resp["owner_status"], "ok")
+        self.assertEqual(orders_resp["owner_is_other"], 1)
+        self.assertEqual(len(orders_resp["owners"]), 2)
+        self.assertIn(a1["user"], orders_resp["owners"])
+        self.assertNotIn("owner_only", orders_resp)
+        dumped = json.dumps(configured, ensure_ascii=False)
+        for forbidden in ("john@x.test", "jane@x.test", "hmac:"):
+            self.assertNotIn(forbidden, dumped)
+
+    def test_memos_cookie_login_and_visibility_regression(self):
+        cfg = json.loads((EXAMPLES / "ownership-memos.json").read_text(encoding="utf-8"))
+        cookie_actor = "memos_session=hmac:alice-s"
+        events = [
+            {
+                "time": "2026-11-27T03:00:00Z", "method": "POST", "path": "/api/auth/signin",
+                "status": 200, "basis": "login",
+                "response": {
+                    "logged": "full",
+                    "set_cookie": {"memos_session": "hmac:alice-s"},
+                    "content": {"data": {"id": 1, "role": "USER"}},
+                },
+            },
+            {
+                "time": "2026-11-27T03:00:10Z", "method": "GET", "path": "/api/memo",
+                "status": 200, "actor": cookie_actor, "basis": "cookie",
+                "response": {
+                    "logged": "full",
+                    "content": {"data": [{"id": 10, "creatorId": 2, "visibility": "PUBLIC"},
+                                         {"id": 11, "creatorId": 3, "visibility": "PRIVATE"}]},
+                },
+            },
+            {
+                "time": "2026-11-27T03:00:20Z", "method": "GET", "path": "/api/memo/1",
+                "status": 200, "actor": cookie_actor, "basis": "cookie",
+                "response": {"logged": "full", "content": {"data": {"id": 1, "creatorId": 1, "visibility": "PRIVATE"}}},
+            },
+            {
+                "time": "2026-11-27T03:00:30Z", "method": "GET", "path": "/api/memo/4",
+                "status": 200, "actor": cookie_actor, "basis": "cookie",
+                "response": {"logged": "full", "content": {"data": {"id": 4, "creatorId": 2, "visibility": "PUBLIC"}}},
+            },
+            {
+                "time": "2026-11-27T03:00:40Z", "method": "GET", "path": "/api/memo/6",
+                "status": 200, "actor": cookie_actor, "basis": "cookie", "anchor": True,
+                "response": {"logged": "full", "content": {"data": {"id": 6, "creatorId": 2, "visibility": "PRIVATE"}}},
+            },
+        ]
+        fallback = summarize_session(events)
+        self.assertEqual(fallback["actors"]["A1"]["login_seq"], 1)
+        self.assertEqual(fallback["events"][0]["resp"]["issues"], "A1")
+        self.assertEqual(fallback["events"][4]["resp"]["owner_source"], "name")
+        self.assertEqual(fallback["events"][4]["resp"]["owner_candidates"],
+                         [fallback["events"][4]["resp"]["fields"]["data.creatorId"]])
+        self.assertNotIn("owners", fallback["events"][4]["resp"])
+        self.assertEqual(fallback["events"][4]["resp"]["fields"]["data.visibility"], "private")
+
+        configured = summarize_session(events, ownership=cfg)
+        a1 = configured["actors"]["A1"]
+        self.assertEqual(a1["login_seq"], 1)
+        self.assertEqual(a1["source"], "config")
+        self.assertEqual(configured["events"][0]["resp"]["issues"], "A1")
+        self.assertEqual(configured["events"][1]["resp"]["owner_status"], "ok")
+        self.assertEqual(configured["events"][1]["resp"]["owner_is_other"], 1)
+        self.assertEqual(len(configured["events"][1]["resp"]["owners"]), 1)  # PUBLIC creatorId=2 제외
+        self.assertEqual((configured["events"][2]["resp"]["owner_status"], configured["events"][2]["resp"]["owner_is_other"]), ("ok", 0))
+        self.assertEqual(configured["events"][2]["resp"]["owners"], [a1["user"]])
+        self.assertEqual((configured["events"][3]["resp"]["owner_status"], configured["events"][3]["resp"]["owners"],
+                          configured["events"][3]["resp"]["owner_is_other"]), ("public", [], -1))
+        self.assertEqual((configured["events"][4]["resp"]["owner_status"], configured["events"][4]["resp"]["owner_is_other"]), ("ok", 1))
+        self.assertNotIn("alice-s", json.dumps(configured, ensure_ascii=False))
+
+    def test_security_and_edge_cases(self):
+        cfg = self._nonstandard_config()
+        # 1) 위조 토큰은 A1 로그인을 상속하지 않고 owner_is_other == -1 유지
+        forged_events = [
+            self._nonstandard_events()[0],
+            {
+                "time": "2026-11-27T01:00:10Z", "method": "GET", "path": "/api/docs/2",
+                "status": 200, "actor": "hmac:forged", "basis": "token", "anchor": True,
+                "response": {"logged": "full", "content": {"id": 2, "writer": 10}},
+            },
+        ]
+        forged = summarize_session(forged_events, ownership=cfg)
+        self.assertEqual(forged["events"][1]["resp"]["owner_is_other"], -1)
+        self.assertNotIn("A2", forged["actors"])
+
+        # 2) 조회 뒤 로그인은 과거 요청에 쓰지 않는다 (시간 인과 보장)
+        late_login = [
+            {
+                "time": "2026-11-27T01:00:00Z", "method": "GET", "path": "/api/docs/1",
+                "status": 200, "actor": JOHN, "basis": "token", "anchor": True,
+                "response": {"logged": "full", "content": {"id": 1, "writer": 10}},
+            },
+            {
+                "time": "2026-11-27T01:00:10Z", "method": "POST", "path": "/api/signin",
+                "status": 200, "basis": "login",
+                "response": {"logged": "full", "content": {"jwt": JOHN, "memberNo": 10}},
+            },
+        ]
+        self.assertEqual(summarize_session(late_login, ownership=cfg)["events"][0]["resp"]["owner_is_other"], -1)
+
+        # 3) 설정된 쿠키 로그인 응답에 유효한 set_cookie가 없으면 actors 미생성, owner_is_other == -1
+        memos_cfg = json.loads((EXAMPLES / "ownership-memos.json").read_text(encoding="utf-8"))
+        for bad_set_cookie in (None, {}, {"memos_session": ""}, {"memos_session": "***"}):
+            cookie_fail = [
+                {
+                    "time": "2026-11-27T03:00:00Z", "method": "POST", "path": "/api/auth/signin",
+                    "status": 200, "basis": "login",
+                    "response": {
+                        "logged": "full",
+                        **({"set_cookie": bad_set_cookie} if bad_set_cookie is not None else {}),
+                        "content": {"data": {"id": 1}},
+                    },
+                },
+                {
+                    "time": "2026-11-27T03:00:10Z", "method": "GET", "path": "/api/memo/1",
+                    "status": 200, "actor": "memos_session=hmac:alice-s", "basis": "cookie", "anchor": True,
+                    "response": {"logged": "full", "content": {"data": {"id": 1, "creatorId": 1, "visibility": "PRIVATE"}}},
+                },
+            ]
+            res = summarize_session(cookie_fail, ownership=memos_cfg)
+            self.assertEqual(res["actors"], {})
+            self.assertEqual(res["events"][1]["resp"]["owner_is_other"], -1)
+
+        # 4) logged="skipped" -> no_body, 403 -> no_success
+        status_cases = [
+            self._nonstandard_events()[0],
+            {
+                "time": "2026-11-27T01:00:10Z", "method": "GET", "path": "/api/docs/1",
+                "status": 200, "actor": JOHN, "basis": "token",
+                "response": {"logged": "skipped", "bytes": 40},
+            },
+            {
+                "time": "2026-11-27T01:00:20Z", "method": "GET", "path": "/api/docs/2",
+                "status": 403, "actor": JOHN, "basis": "token", "anchor": True,
+                "response": {"logged": "skipped", "bytes": 40},
+            },
+        ]
+        status_summary = summarize_session(status_cases, ownership=cfg)
+        self.assertEqual((status_summary["events"][1]["resp"]["owner_status"],
+                          status_summary["events"][1]["resp"]["owners"],
+                          status_summary["events"][1]["resp"]["owner_is_other"]), ("no_body", [], -1))
+        self.assertEqual((status_summary["events"][2]["resp"]["owner_status"],
+                          status_summary["events"][2]["resp"]["owners"],
+                          status_summary["events"][2]["resp"]["owner_is_other"]), ("no_success", [], -1))
+
+        # 5) 10명 초과 목록에서 중복 제거 후 MAX_LIST_IDS 상한 적용 + 13번째 타인 소유자도 owner_is_other=1 유지
+        list_cfg = {
+            "owners": {"GET /api/items": {"items": "/items", "owner": "/writer"}},
+            "logins": {"POST /api/signin": {"token": "/jwt", "user": "/memberNo"}},
+        }
+        items = [{"id": i, "writer": 10} for i in range(12)] + [{"id": 99, "writer": 999}]
+        dedup_summary = summarize_session([
+            self._nonstandard_events()[0],
+            {
+                "time": "2026-11-27T01:00:10Z", "method": "GET", "path": "/api/items",
+                "status": 200, "actor": JOHN, "basis": "token", "anchor": True,
+                "response": {"logged": "full", "content": {"items": items}},
+            },
+        ], ownership=list_cfg)
+        dedup_resp = dedup_summary["events"][1]["resp"]
+        self.assertEqual(len(dedup_resp["owners"]), 2)
+        self.assertEqual(dedup_resp["owner_is_other"], 1)
+
+        extra_owners = [{"id": 100 + i, "writer": 200 + i} for i in range(15)]
+        many_summary = summarize_session([
+            self._nonstandard_events()[0],
+            {
+                "time": "2026-11-27T01:00:10Z", "method": "GET", "path": "/api/items",
+                "status": 200, "actor": JOHN, "basis": "token", "anchor": True,
+                "response": {"logged": "full", "content": {"items": items + extra_owners}},
+            },
+        ], ownership=list_cfg)
+        many_resp = many_summary["events"][1]["resp"]
+        self.assertEqual(len(many_resp["owners"]), MAX_LIST_IDS)
+        self.assertEqual(many_resp["owner_is_other"], 1)
+
+        # 6) 깊이 4 설정 소유자와 8개 초과 응답 필드에서도 설정 소유자가 보존된다
+        deep_cfg = {
+            "owners": {"GET /api/deep/{id}": {"owner": "/a/b/c/writer"}},
+            "logins": {"POST /api/signin": {"token": "/jwt", "user": "/memberNo"}},
+        }
+        many_fields_body = {f"owner_{i}": i for i in range(10)}
+        many_fields_body["a"] = {"b": {"c": {"writer": 20}}}
+        deep_events = [
+            self._nonstandard_events()[0],
+            {
+                "time": "2026-11-27T01:00:10Z", "method": "GET", "path": "/api/deep/1",
+                "status": 200, "actor": JOHN, "basis": "token", "anchor": True,
+                "response": {"logged": "full", "content": many_fields_body},
+            },
+        ]
+        deep_summary = summarize_session(deep_events, ownership=deep_cfg)
+        deep_resp = deep_summary["events"][1]["resp"]
+        self.assertLessEqual(len(deep_resp["fields"]), MAX_FIELDS)
+        self.assertIn("a.b.c.writer", deep_resp["fields"])
+        self.assertEqual(deep_resp["owners"], [deep_resp["fields"]["a.b.c.writer"]])
+        self.assertEqual(deep_resp["owner_is_other"], 1)
+
+        # 7) selves + query 소유자 규칙에서도 인과 순서를 지켜 owner_is_other를 0/1/-1로 계산한다
+        self_query_cfg = {
+            "owners": {"GET /api/getNote": {"query": "username", "owner_only": True}},
+            "selves": {"GET /api/profile": {"user": "/user/username"}},
+        }
+        sq_events = [
+            {
+                "time": "2026-11-27T01:00:00Z", "method": "GET", "path": "/api/getNote", "query": "username=alice",
+                "status": 200, "actor": JOHN, "basis": "token",
+                "response": {"logged": "full", "content": {"note": "before"}},
+            },
+            {
+                "time": "2026-11-27T01:00:05Z", "method": "GET", "path": "/api/profile",
+                "status": 200, "actor": JOHN, "basis": "token",
+                "response": {"logged": "full", "content": {"user": {"username": "alice"}}},
+            },
+            {
+                "time": "2026-11-27T01:00:10Z", "method": "GET", "path": "/api/getNote", "query": "username=alice",
+                "status": 200, "actor": JOHN, "basis": "token",
+                "response": {"logged": "full", "content": {"note": "mine"}},
+            },
+            {
+                "time": "2026-11-27T01:00:15Z", "method": "GET", "path": "/api/getNote", "query": "username=bob",
+                "status": 200, "actor": JOHN, "basis": "token", "anchor": True,
+                "response": {"logged": "full", "content": {"note": "theirs"}},
+            },
+        ]
+        sq_summary = summarize_session(sq_events, ownership=self_query_cfg)
+        self.assertEqual([e["resp"]["owner_is_other"] for e in sq_summary["events"] if "owner_is_other" in e["resp"]],
+                         [-1, 0, 1])
+        self.assertNotIn("owner_candidates", sq_summary["events"][1]["resp"])
+        self.assertNotIn("owner_source", sq_summary["events"][1]["resp"])
+
+    def test_large_and_tight_compaction_with_ownership_stays_within_budget(self):
+        cfg = json.loads((EXAMPLES / "ownership-vulnshop.json").read_text(encoding="utf-8"))
+        big_events = BudgetAndCompactionTests()._big_session()
+        summary = summarize_session(big_events, ownership=Ownership(cfg))
+        self.assertLessEqual(_size(summary), MAX_BYTES)
+        self.assertNotIn("hmac:", json.dumps(summary, ensure_ascii=False))
+        self.assertEqual(summary, summarize_session(big_events, ownership=Ownership(cfg)))
+
+        tight_events = [self._nonstandard_events()[0]] + [
+            {
+                "time": f"2026-11-27T01:{i // 60:02d}:{i % 60:02d}Z",
+                "method": "GET", "path": f"/api/docs/{i}", "status": 200,
+                "actor": JOHN, "basis": "token", "anchor": i == 59,
+                "response": {"logged": "full", "bytes": 100, "content": {"id": i, "writer": 100 + i}},
+            }
+            for i in range(1, 60)
+        ]
+        tight = summarize_session(tight_events, max_bytes=2048, ownership=self._nonstandard_config())
+        self.assertLessEqual(_size(tight), 2048)
+        self.assertTrue(any(e.get("anchor") for e in tight["events"]))
+        self.assertIn("A1", tight["actors"])
+
+    def test_cli_main_supports_ownership_flag_and_env(self):
+        events = self._nonstandard_events()
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg_path = Path(tmp) / "ownership.json"
+            cfg_path.write_text(json.dumps(self._nonstandard_config()), encoding="utf-8")
+
+            buf_out, buf_err = io.StringIO(), io.StringIO()
+            with patch("ap_eye.collector.session_summary.es_search", return_value=lambda b: []), \
+                 patch("ap_eye.collector.session_summary.group_session", return_value=events), \
+                 patch("sys.stdout", buf_out), patch("sys.stderr", buf_err):
+                code = main(["req-1", "--ownership", str(cfg_path)])
+            self.assertEqual(code, 0)
+            parsed = json.loads(buf_out.getvalue())
+            self.assertEqual(parsed["actors"]["A1"]["source"], "config")
+            self.assertEqual(parsed["events"][2]["resp"]["owner_source"], "config")
+            self.assertEqual(parsed["events"][2]["resp"]["owner_is_other"], 1)
+
+            buf_env, buf_env_err = io.StringIO(), io.StringIO()
+            with patch.dict(os.environ, {"AP_EYE_OWNERSHIP": str(cfg_path)}), \
+                 patch("ap_eye.collector.session_summary.es_search", return_value=lambda b: []), \
+                 patch("ap_eye.collector.session_summary.group_session", return_value=events), \
+                 patch("sys.stdout", buf_env), patch("sys.stderr", buf_env_err):
+                code2 = main(["req-1"])
+            self.assertEqual(code2, 0)
+            self.assertEqual(json.loads(buf_env.getvalue()), parsed)
 
 
 if __name__ == "__main__":

@@ -162,7 +162,8 @@ def ingest_once(dsn: str, path: Path, source_id: str, *, test_source: str | None
                         if batch:
                             rules, revision = rule_snapshot(conn)
                             changed = evaluate_import(conn, previous['batch_id'], batch['payload'],
-                                                      'gateway-worker', rules, revision, origin='auto_window')
+                                                      'gateway-worker', rules, revision, origin='auto_window',
+                                                      ownership=ownership)
                     state = {**previous, 'environment': environment, 'source_name': source_id,
                              'source_id': file_source_id, 'file_id': identity, 'offset': offset,
                              'tail_digest': tail_digest,
@@ -253,7 +254,7 @@ def ingest_once(dsn: str, path: Path, source_id: str, *, test_source: str | None
             batch = previous_batch or secrets.token_hex(16)
             rules, revision = rule_snapshot(conn)
             changed = evaluate_import(conn, batch, payload, 'gateway-worker', rules, revision, origin='auto_window',
-                                      pending_jev=pending_jev)
+                                      pending_jev=pending_jev, ownership=ownership)
             if previous_batch:
                 updated = conn.execute("UPDATE ops_records SET payload=%s, at=now() WHERE id=%s AND kind='traffic' RETURNING id",
                                        (Jsonb(payload), batch)).fetchone()

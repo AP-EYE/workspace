@@ -751,7 +751,7 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
                          'anonymous': anonymous, 'events': rows, 'ml_requests': projected}
                 rules, revision = rule_snapshot(conn)
                 evaluated = evaluate_import(conn, batch_id, batch, user['username'], rules, revision,
-                                            origin='log_replay', pending_jev=pending_jev)
+                                            origin='log_replay', pending_jev=pending_jev, ownership=ownership)
                 metadata = {**context, 'parsed': counts['parsed'], 'evaluated': evaluated}
                 put(conn, 'traffic_replay', user, metadata, record_id=batch_id)
                 auth.audit(conn, user['username'], 'traffic.log_replay', 'ok', batch_id, metadata)
@@ -807,7 +807,8 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
                     events[0]['time'], normalized, previous['payload'] if previous else None)
             key = save(conn, "traffic", user, payload)
             rules, revision = rule_snapshot(conn)
-            evaluations = evaluate_import(conn, key, {**payload, **context}, user['username'], rules, revision)
+            evaluations = evaluate_import(conn, key, {**payload, **context}, user['username'], rules, revision,
+                                          ownership=ownership)
             auth.audit(conn, user["username"], "gateway.import", "ok", key,
                        {**counts, "anonymous": anonymous, "analyzable": len(normalized), "evaluations": evaluations})
         return {"id": key, **counts, "anonymous": anonymous, "analyzable": len(normalized),
