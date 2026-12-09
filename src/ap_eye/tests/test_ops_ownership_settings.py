@@ -127,10 +127,28 @@ class SuggestionTests(unittest.TestCase):
         self.assertNotIn('selves', ownership_settings.suggestions([to_event(r) for r in vulnshop()], config=LOGINS)['draft'])
 
     def test_without_login_rules_nothing_is_confident(self):
-        """#265: without the login match a per-user number can outscore the owner ID, so all go to review."""
-        result = ownership_settings.suggestions([to_event(record) for record in vulnshop() + memos()], config=None)
+        """#265: without the login match a per-user number can outscore the owner ID, so all go to review.
+        The log has no login either, so none can be inferred (#309)."""
+        result = ownership_settings.suggestions([to_event(record) for record in vulnshop(logins=False) + memos()],
+                                                config=None)
         self.assertEqual(result['draft']['owners'], {})
         self.assertTrue(result['review'])
+        self.assertEqual(result['logins'], {'source': 'none', 'suggested': []})
+
+    def test_without_login_rules_the_log_logins_are_inferred_and_shown(self):
+        """#309: the login the log shows is used, returned for a person to check, and carried by the draft."""
+        result = ownership_settings.suggestions([to_event(record) for record in vulnshop() + memos()], config=None)
+        self.assertEqual(result['logins']['source'], 'inferred')
+        self.assertEqual(result['logins']['suggested'][0]['rule'], LOGINS['logins']['POST /api/auth/login'])
+        self.assertEqual(result['draft']['logins'], LOGINS['logins'])
+        self.assertEqual(result['draft']['owners'].get('GET /api/users/{id}'), {'owner': '/user/id'})
+        for raw in RAW:
+            self.assertNotIn(raw, json.dumps(result))
+
+    def test_given_login_rules_are_kept(self):
+        result = ownership_settings.suggestions([to_event(record) for record in vulnshop()], config=LOGINS)
+        self.assertEqual(result['logins']['source'], 'given')
+        self.assertEqual(result['draft']['logins'], LOGINS['logins'])
 
     def test_evidence_gateway_log_says_there_is_no_body(self):
         events = [to_event(record) for record in evidence_only(vulnshop())]

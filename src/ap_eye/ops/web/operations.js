@@ -2398,7 +2398,8 @@ const opsOwnerReason = {close_to_next: '1·2순위 점수가 비슷함', no_logi
   insufficient_traffic: '트래픽 부족', no_candidates: '후보 없음',
   mixed_paths: '같은 자리에 응답 구조가 다른 경로가 있음', covers_other_api: '규칙이 다른 API 경로에도 적용됨',
   missing_on_paths: '1순위 필드가 없는 경로가 있음', inferred_path: '명세 없이 경로 조각을 {id}로 묶음',
-  fails_on_paths: '이 로그에 적용하면 소유자를 읽지 못하는 경로가 있음'};
+  fails_on_paths: '이 로그에 적용하면 소유자를 읽지 못하는 경로가 있음',
+  echoes_requester: '후보가 모두 요청자 자신의 ID라 소유자가 아님'};
 // Why a rule would also read paths it was not ranked on (#292 review): the reason alone does not say which.
 const opsOwnerReach = (api, review) => [
   api.hidden_paths ? `응답 구조가 달라 이 API에서 뺀 경로 ${api.hidden_paths}개가 있어요. 이 규칙을 넣으면 그 경로에도 적용돼요.` : '',
@@ -2408,7 +2409,7 @@ const opsOwnerReach = (api, review) => [
   review?.reason === 'inferred_path' ? '서로 다른 경로를 같은 API로 본 것은 추정이에요. OpenAPI 명세를 등록하면 확실해져요.' : '',
 ].filter(Boolean).map((text) => `<p class="hint owner-reason">${safe(text)}</p>`).join('');
 const opsOwnerNote = {no_login_link: '로그인 근거 없음', close_to_next: '다음 후보와 비슷', same_for_all_requesters: '모든 요청자에게 같음',
-  equals_path_id: '경로 ID와 같음'};
+  equals_path_id: '경로 ID와 같음', echoes_requester: '요청자 자신의 ID(소유자 아님)'};
 // #292 4th review: a candidate missing on some paths of its API reads no owner there.
 const opsOwnerNotes = (candidate) => candidate.notes.map((note) => (note === 'missing_on_paths'
   ? `이 필드가 없는 경로 ${candidate.missing_paths}개` : opsOwnerNote[note] || note)).join(', ');

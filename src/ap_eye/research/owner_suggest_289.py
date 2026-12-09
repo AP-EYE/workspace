@@ -1,6 +1,6 @@
 """Score the owner field suggestion (#235) on the #289 dataset: a baseline for #309 and the re-test of #308.
 
-From src/: python -m ap_eye.research.owner_suggest_289 [--split train] [--sessions 300] [--json out.json]
+From src/: python -m ap_eye.research.owner_suggest_289 [--split train] [--sessions 300] [--half tune] [--json out.json]
 
 The #289 files keep no response text: each response is a list of pseudonymized leaves (JSON pointer, kind,
 value_key). Equal values share a value_key, which is all the suggestion needs. This module rebuilds log.js-shaped
@@ -11,11 +11,18 @@ collection, not a BOLA label).
 Two choices here are this adapter's, not facts of the dataset:
 * Login responses lost their token (removed as sensitive) and their path (OTHER_CONFIG_UNMAPPED). A POST whose
   leaves hold the app's configured login user pointer is taken as the login, and its token is the auth
-  fingerprint the same session's later requests carry (session_key grouping).
+  fingerprint the same session's later requests carry (session_key grouping). Likewise a masked, authorized
+  GET whose leaves hold the configured self-endpoint user pointer (`selves`, crAPI's dashboard `/email`) is
+  taken as that self endpoint.
 * Paths are rebuilt from `api_id`: each `{name}` becomes the first 24 characters of the request's `path_key`
   (a pseudonym). Masked paths (OTHER_CONFIG_UNMAPPED) are dropped except the logins above. The configured APIs are
   passed as spec templates, as on a server with the OpenAPI spec registered: without one the dashboard hides fixed
   paths with little per-requester traffic (#292), which would leave e.g. `GET /api/cart` unscored.
+
+`--half` splits the rows into "tune", used while improving the suggestion (#309), and "report", kept for the
+final comparison (#308) so the numbers are not fitted to it. The unit is the run (`run_key`, a stable hash), so
+an attack run never lands in both halves; a run of more than BIG_RUN sessions (the development split keeps all
+its 100 normal sessions per app in one run) is split by session instead, or one half would have no normal use.
 
 Truth labels (`*-truth`) are never read. Synthetic apps only; this is no detection measurement.
 """
@@ -23,6 +30,7 @@ from __future__ import annotations
 
 import argparse
 import gzip
+import hashlib
 import json
 import re
 from collections import defaultdict
@@ -30,12 +38,13 @@ from pathlib import Path
 
 from ap_eye.collector.gateway import read_gateway_log
 from ap_eye.inventory.traffic import spec_templates
-from ap_eye.screening.owner_suggest import draft, rank
+from ap_eye.screening.owner_suggest import draft, inferred_logins, rank
 
 ROOT = Path(__file__).resolve().parents[3]
 DATASET = ROOT / 'docs' / 'dataset' / 'issue289-development-v1'
 MASKED = 'OTHER_CONFIG_UNMAPPED'
 LOGIN_PATH = '/__login__'  # stands in for the masked login path; the login rule below uses the same key
+SELF_PATH = '/__self__'  # likewise for the masked self endpoint
 
 
 def _body(leaves: list[dict]):
@@ -72,9 +81,14 @@ def _login_user(config: dict) -> str | None:
     return next(iter(logins.values()))['user'] if len(logins) == 1 else None
 
 
+def _self_user(config: dict) -> str | None:
+    selves = config.get('selves') or {}
+    return next(iter(selves.values()))['user'] if len(selves) == 1 else None
+
+
 def records(rows: list[dict], config: dict) -> list[dict]:
     """log.js-shaped records for one app, in time order (see the module docstring for the two adapter choices)."""
-    user = _login_user(config)
+    user, self_user = _login_user(config), _self_user(config)
     sessions: dict[str, list[dict]] = defaultdict(list)
     for row in rows:
         sessions[row['session_key']].append(row)
@@ -87,9 +101,13 @@ def records(rows: list[dict], config: dict) -> list[dict]:
             fields = {leaf['field'] for leaf in leaves}
             headers = {'authorization': 'hmac:' + row['auth_key'][:16]} if row.get('auth_key') else {}
             if row['api_id'] == MASKED:
-                if not (user and row['method'] == 'POST' and 200 <= row['status'] < 300 and user in fields and auth):
+                ok = 200 <= row['status'] < 300
+                if user and row['method'] == 'POST' and ok and user in fields and auth:
+                    path, content, headers = LOGIN_PATH, {**_body(leaves), 'token': 'hmac:' + auth[:16]}, {}
+                elif self_user and row['method'] == 'GET' and ok and self_user in fields and headers:
+                    path, content = SELF_PATH, _body(leaves)
+                else:
                     continue
-                path, content, headers = LOGIN_PATH, {**_body(leaves), 'token': 'hmac:' + auth[:16]}, {}
             else:
                 path, content = _path(row['api_id'], row.get('path_key')), (_body(leaves) if leaves else None)
             body = {'bytes': (row.get('features') or {}).get('response_bytes') or 0,
@@ -122,15 +140,39 @@ def same_value(rows: list[dict], api_id: str, left: str, right: str) -> bool | N
     return True if both else None
 
 
+BIG_RUN = 20
+
+
+def half(key: str) -> str:
+    """'tune' or 'report' for a run (or a session of a big run), fixed by a stable hash."""
+    return 'tune' if hashlib.sha256(key.encode()).digest()[0] % 2 == 0 else 'report'
+
+
+def halves(rows: list[dict]) -> list[str]:
+    """The half of each row: by run, or by session inside a run of more than BIG_RUN sessions."""
+    sessions: dict = defaultdict(set)
+    for row in rows:
+        sessions[(row['app'], row['run_key'])].add(row['session_key'])
+    return [half(row['session_key'] if len(sessions[(row['app'], row['run_key'])]) > BIG_RUN else row['run_key'])
+            for row in rows]
+
+
 def _pointer(rule: dict) -> str:
     return (rule.get('items') or '') + (rule.get('owner') or '?' + str(rule.get('query')))
 
 
-def score(app: str, rows: list[dict], config: dict, *, with_logins: bool) -> list[dict]:
+def score(app: str, rows: list[dict], config: dict, *, logins_mode: str) -> list[dict]:
     """One line per owner API of the app's configuration: truth, first candidate, confident or not."""
     events, counts = read_gateway_log([json.dumps(record) for record in records(rows, config)])
-    user = _login_user(config)
-    logins = {'logins': {f'POST {LOGIN_PATH}': {'token': '/token', 'user': user}}} if with_logins and user else None
+    user, self_user = _login_user(config), _self_user(config)
+    logins = {}
+    if logins_mode == 'given' and user:
+        logins['logins'] = {f'POST {LOGIN_PATH}': {'token': '/token', 'user': user}}
+    if logins_mode == 'given' and self_user:
+        logins['selves'] = {f'GET {SELF_PATH}': {'user': self_user}}
+    logins = logins or None
+    if logins_mode == 'inferred':  # #309: what the log itself shows, as the dashboard does with no rules
+        logins = inferred_logins(events)
     templates = spec_templates([{'method': key.split(' ', 1)[0], 'path': key.split(' ', 1)[1]}
                                 for key in config.get('owners') or {}])
     report = rank(events, ownership=logins, templates=templates)
@@ -157,7 +199,9 @@ def score(app: str, rows: list[dict], config: dict, *, with_logins: bool) -> lis
                       'top_same_value': bool(same),
                       'confident': chosen is not None,
                       'confident_wrong': chosen is not None and not chosen_same,
-                      'review': reviewed.get(api_id), 'login_rule': bool(logins)})
+                      'review': reviewed.get(api_id), 'login_rule': logins_mode,
+                      'login_found': json.dumps((logins or {}).get('logins') or {}, ensure_ascii=False)
+                      if logins_mode == 'inferred' else ''})
     return lines
 
 
@@ -165,26 +209,30 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--split', default='train', choices=('train', 'calibration', 'development'))
     parser.add_argument('--sessions', type=int, default=300, help='sessions per app (sorted by key), 0 = all')
+    parser.add_argument('--half', default='all', choices=('all', 'tune', 'report'))
     parser.add_argument('--json', type=Path)
     args = parser.parse_args()
     policy = json.loads((DATASET / 'policy-observation-config.json').read_text(encoding='utf-8'))
     with gzip.open(DATASET / f'{args.split}-input.jsonl.gz', 'rt', encoding='utf-8') as stream:
         rows = [json.loads(line) for line in stream]
+    if args.half != 'all':
+        rows = [row for row, part in zip(rows, halves(rows)) if part == args.half]
     results = []
     for app, config in sorted(policy.items()):
         app_rows = [row for row in rows if row['app'] == app]
         if args.sessions:
             keep = set(sorted({row['session_key'] for row in app_rows})[:args.sessions])
             app_rows = [row for row in app_rows if row['session_key'] in keep]
-        for with_logins in (True, False):
-            results += score(app, app_rows, config, with_logins=with_logins)
+        for mode in ('given', 'inferred', 'none'):
+            results += score(app, app_rows, config, logins_mode=mode)
     header = ('app', 'api_id', 'login_rule', 'truth', 'top', 'top_score', 'top_correct', 'top_same_value', 'confident',
-              'confident_wrong', 'status', 'review', 'actors', 'reads')
+              'confident_wrong', 'status', 'review', 'actors', 'reads', 'login_found')
     print('\t'.join(header))
     for line in results:
         print('\t'.join(str(line[key]) for key in header))
     if args.json:
-        args.json.write_text(json.dumps({'split': args.split, 'sessions': args.sessions, 'results': results},
+        args.json.write_text(json.dumps({'split': args.split, 'sessions': args.sessions, 'half': args.half,
+                                         'results': results},
                                         ensure_ascii=False, indent=2), encoding='utf-8')
 
 
