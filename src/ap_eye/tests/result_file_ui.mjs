@@ -87,7 +87,7 @@ vm.runInContext('opsPost = replayPost;',browser);
 await el('#iv-replay').listeners.change({target:{files:[{size:16,name:'sample.log',text:async()=>'gateway test log'}],value:'sample.log'}});
 assert.match(el('#iv-file-name').textContent,/로그 재분석/);
 assert.match(el('#iv-detail').innerHTML,/GET \/replay/);
-assert.match(el('#iv-detail').innerHTML,/미호출/);
+assert.match(el('#iv-detail').innerHTML,/판정 LLM<\/strong><span class="iv-path-result">생략<\/span>/);
 assert.match(el('#iv-counts').innerHTML,/전체/);
 await el('#iv-export').listeners.click();
 assert.equal(JSON.parse(await downloads[1].text()).analyses[0].id,replayRow.id);
