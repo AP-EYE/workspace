@@ -1,6 +1,7 @@
 """Score the owner field suggestion (#235) on the #289 dataset: a baseline for #309 and the re-test of #308.
 
-From src/: python -m ap_eye.research.owner_suggest_289 [--split train] [--sessions 300] [--half tune] [--json out.json]
+From src/: python -m ap_eye.research.owner_suggest_289 [--split train] [--sessions 300] [--half tune] [--before old.py]
+           [--json out.json]
 
 The #289 files keep no response text: each response is a list of pseudonymized leaves (JSON pointer, kind,
 value_key). Equal values share a value_key, which is all the suggestion needs. This module rebuilds log.js-shaped
@@ -24,6 +25,9 @@ final comparison (#308) so the numbers are not fitted to it. The unit is the run
 an attack run never lands in both halves; a run of more than BIG_RUN sessions (the development split keeps all
 its 100 normal sessions per app in one run) is split by session instead, or one half would have no normal use.
 
+`--before` scores another owner_suggest.py instead (e.g. `git show 62489e6:src/ap_eye/screening/owner_suggest.py`, the
+code before #309), with the given and no login rules only: it has no login inference.
+
 Truth labels (`*-truth`) are never read. Synthetic apps only; this is no detection measurement.
 """
 from __future__ import annotations
@@ -31,8 +35,10 @@ from __future__ import annotations
 import argparse
 import gzip
 import hashlib
+import importlib.util
 import json
 import re
+import sys
 from collections import defaultdict
 from pathlib import Path
 
@@ -45,6 +51,15 @@ DATASET = ROOT / 'docs' / 'dataset' / 'issue289-development-v1'
 MASKED = 'OTHER_CONFIG_UNMAPPED'
 LOGIN_PATH = '/__login__'  # stands in for the masked login path; the login rule below uses the same key
 SELF_PATH = '/__self__'  # likewise for the masked self endpoint
+
+
+def load_module(path: Path):
+    """An owner_suggest.py from another commit, loaded under its own name (dataclasses need it in sys.modules)."""
+    spec = importlib.util.spec_from_file_location(f'owner_suggest_{path.stem}', path)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
 
 
 def _body(leaves: list[dict]):
@@ -161,7 +176,7 @@ def _pointer(rule: dict) -> str:
     return (rule.get('items') or '') + (rule.get('owner') or '?' + str(rule.get('query')))
 
 
-def score(app: str, rows: list[dict], config: dict, *, logins_mode: str) -> list[dict]:
+def score(app: str, rows: list[dict], config: dict, *, logins_mode: str, module=None) -> list[dict]:
     """One line per owner API of the app's configuration: truth, first candidate, confident or not."""
     events, counts = read_gateway_log([json.dumps(record) for record in records(rows, config)])
     user, self_user = _login_user(config), _self_user(config)
@@ -175,8 +190,9 @@ def score(app: str, rows: list[dict], config: dict, *, logins_mode: str) -> list
         logins = inferred_logins(events)
     templates = spec_templates([{'method': key.split(' ', 1)[0], 'path': key.split(' ', 1)[1]}
                                 for key in config.get('owners') or {}])
-    report = rank(events, ownership=logins, templates=templates)
-    configuration, review = draft(report['apis'], logins, events=events, templates=templates)
+    ranker, drafter = (module.rank, module.draft) if module is not None else (rank, draft)
+    report = ranker(events, ownership=logins, templates=templates)
+    configuration, review = drafter(report['apis'], logins, events=events, templates=templates)
     by_api = {api['api_id']: api for api in report['apis']}
     reviewed = {item['api_id']: item.get('reason') for item in review}
     lines = []
@@ -211,8 +227,10 @@ def main():
     parser.add_argument('--split', default='train', choices=('train', 'calibration', 'development'))
     parser.add_argument('--sessions', type=int, default=300, help='sessions per app (sorted by key), 0 = all')
     parser.add_argument('--half', default='all', choices=('all', 'tune', 'report'))
+    parser.add_argument('--before', type=Path, help='another owner_suggest.py to score, e.g. the code before #309')
     parser.add_argument('--json', type=Path)
     args = parser.parse_args()
+    module = load_module(args.before) if args.before else None
     policy = json.loads((DATASET / 'policy-observation-config.json').read_text(encoding='utf-8'))
     with gzip.open(DATASET / f'{args.split}-input.jsonl.gz', 'rt', encoding='utf-8') as stream:
         rows = [json.loads(line) for line in stream]
@@ -224,8 +242,8 @@ def main():
         if args.sessions:
             keep = set(sorted({row['session_key'] for row in app_rows})[:args.sessions])
             app_rows = [row for row in app_rows if row['session_key'] in keep]
-        for mode in ('given', 'inferred', 'none'):
-            results += score(app, app_rows, config, logins_mode=mode)
+        for mode in ('given', 'none') if module else ('given', 'inferred', 'none'):
+            results += score(app, app_rows, config, logins_mode=mode, module=module)
     header = ('app', 'api_id', 'login_rule', 'truth', 'top', 'top_score', 'top_correct', 'top_same_value', 'confident',
               'confident_wrong', 'status', 'review', 'actors', 'reads', 'login_found', 'others_owned')
     print('\t'.join(header))
@@ -233,7 +251,7 @@ def main():
         print('\t'.join(str(line[key]) for key in header))
     if args.json:
         args.json.write_text(json.dumps({'split': args.split, 'sessions': args.sessions, 'half': args.half,
-                                         'results': results},
+                                         'before': str(args.before or ''), 'results': results},
                                         ensure_ascii=False, indent=2), encoding='utf-8')
 
 
