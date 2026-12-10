@@ -6,6 +6,7 @@ its query. No raw token or body leaves the summary.
 """
 import json
 import unittest
+from unittest.mock import patch
 
 from ap_eye.collector.session_summary import summarize_session
 from ap_eye.model.stage2 import analyze_stage2, catalog, input_facts, prepare_input
@@ -58,13 +59,19 @@ class RuleTests(unittest.TestCase):
 
 
 class Stage2FactTests(unittest.TestCase):
-    def test_foreign_owner_only_read_is_denied_and_offers_bola(self):
+    def test_foreign_owner_only_read_is_denied_and_decided_bola(self):
         summary = session("bob")
         self.assertNotIn("alice", json.dumps(summary))  # raw usernames stay out of the summary
-        self.assertEqual(facts(summary), {"identity": "confirmed", "authorization": "denied", "access": "returned"})
+        # #312: owners read at the reviewed object location also confirm the object.
+        self.assertEqual(facts(summary), {"identity": "confirmed", "authorization": "denied", "object": "confirmed",
+                                          "access": "returned"})
         prepared = prepare_input({"status": "ok", "decision": "suspect"}, session=summary)
         self.assertEqual(generation_schema(catalog(prepared), input_facts(prepared))["properties"]["decision"]["enum"],
-                         ["보류", "BOLA"])
+                         ["BOLA"])
+        run = analyze_stage2(prepared, config=MODEL_CONFIG, backend=Replies())
+        self.assertEqual((run["model_calls"], run["result"]["model"], run["result"]["analysis"]["decision"]),
+                         (0, "log-facts", "BOLA"))
+        self.assertEqual(run["result"]["analysis"]["reason"], REASONS["denied_returned"])
 
     def test_foreign_query_with_error_or_empty_body_is_not_returned(self):
         # #282 review: an error envelope or empty list at 2xx is not evidence that bob's object came back
@@ -92,6 +99,8 @@ class Stage2FactTests(unittest.TestCase):
         self.assertEqual(facts(summary)["authorization"], "allowed")
         prepared = prepare_input({"status": "ok", "decision": "suspect"}, session=summary)
         self.assertNotIn("BOLA", generation_schema(catalog(prepared), input_facts(prepared))["properties"]["decision"]["enum"])
+        run = analyze_stage2(prepared, config=MODEL_CONFIG, backend=Replies())  # #312: facts decide, no model call
+        self.assertEqual((run["model_calls"], run["result"]["analysis"]["decision"]), (0, "정상"))
 
     def test_username_from_an_earlier_response_links_the_queried_object(self):
         # #214 #5: /api/user/{id} returned the username just before getNote?username= read it
@@ -162,7 +171,13 @@ class ConsistencyRetryTests(unittest.TestCase):
         self.bola = answer(self.prepared, "BOLA", basis, REASONS["denied_returned"])
 
     def run_model(self, backend):
-        return analyze_stage2(self.prepared, config=MODEL_CONFIG, backend=backend)
+        # The model path only: since #312 the object fact completes the BOLA facts and skips the model, so these
+        # retries use the pre-#312 facts (object left to the model).
+        from ap_eye.model import stage2
+        original = stage2.input_facts
+        with patch("ap_eye.model.stage2.input_facts",
+                   lambda prepared: {k: v for k, v in original(prepared).items() if k != "object"}):
+            return analyze_stage2(self.prepared, config=MODEL_CONFIG, backend=backend)
 
     def test_inconsistent_hold_is_asked_once_more_with_a_note(self):
         backend = Replies(self.hold, self.bola)
@@ -181,3 +196,24 @@ class ConsistencyRetryTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DerivedGatewayEvidenceTests(unittest.TestCase):
+    """The integrated gateway drops the body (logged=derived) but keeps owners read from the complete body."""
+
+    def resp(self, config, owners, path='/api/users/2', query=None):
+        from ap_eye.model.stage2 import _session_anchor
+        from ap_eye.screening.ownership import EVIDENCE_SCHEMA
+        anchor = {"time": "2026-12-04T00:00:00Z", "method": "GET", "path": path, "query": query, "status": 200,
+                  "actor": TOKEN, "basis": "token", "anchor": True,
+                  "response": {"logged": "derived", "bytes": 308},
+                  "evidence": {"schema": EVIDENCE_SCHEMA, "owners": {"ids": owners, "status": "ok" if owners else "no_owner"}}}
+        return _session_anchor(summarize_session([anchor], ownership=Ownership(config)))['resp']
+
+    def test_owner_from_body_counts_as_returned_content(self):
+        config = {"owners": {"GET /api/users/{id}": {"owner": "/user/id", "owner_only": True}}}
+        self.assertEqual(self.resp(config, ["hmac:v5"]).get('content'), 'present')
+        self.assertNotIn('content', self.resp(config, []))
+
+    def test_query_owner_does_not_prove_content(self):
+        self.assertNotIn('content', self.resp(CONFIG, [], path='/api/getNote', query='username=bob'))

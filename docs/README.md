@@ -17,6 +17,7 @@ CCIT-2 API 인가 취약점 진단 프로젝트 폴더의 안내 문서다. 2026
 
 ## 먼저 볼 것
 
+- [구성도에서 실험·검증 결과 찾기](results/README.md) - 단계별 대표 결과, 근거, 팀원용 기록 방법
 - 11/15 미탐 보완: [응답 크기 미탐·수치 가드·GPU 검증](research/2026-11-15-semif-miss-gpu/README.md) - #174 피처 초안 비교, 최대값 보완, 실제 CUDA 실행
 - 11/15 공통 선별 구현: [피처·규칙·ML·SemIf와 2차 연결](research/2026-11-15-common-screening/README.md) - 임시 계약, 시간 분리, 실제 로컬 모델 통합 실행
 - SemIf 처음 사용: [API 트래픽 1차 분류 사용 설명서](guides/semif-first-stage-manual.md) - 원리 그림, 예제 실행, 결과 읽기와 오류 조치

@@ -13,6 +13,10 @@ import urllib.request
 
 from ..connector import ModelResponseError, ModelUnavailable, validate_local_endpoint
 
+# Shared by tool selection and judgment so Ollama keeps one loaded context. #312: an 8192 window let
+# ~7.8k-token session prompts leave only a few hundred output tokens and the reply was cut off.
+NUM_CTX = 16384
+
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, request, response, code, message, headers, new_url):
@@ -46,7 +50,7 @@ class OllamaBackend:
                          {'role': 'user', 'content': 'Read the ES session for this analysis.'}],
             # Share the judgment runner's context size; alternating sizes reloads
             # the local model and can exhaust the bounded tool-selection timeout.
-            'options': {'temperature': 0, 'num_predict': 256, 'num_ctx': 8192}}
+            'options': {'temperature': 0, 'num_predict': 256, 'num_ctx': NUM_CTX}}
         request = urllib.request.Request(f'{endpoint}/api/chat', data=json.dumps(payload).encode(),
             headers={'Content-Type': 'application/json'}, method='POST')
         body = self._open(request, self.timeout_seconds)
@@ -66,7 +70,7 @@ class OllamaBackend:
         if schema is not None:
             payload['format'] = schema
             payload['think'] = False
-            payload['options']['num_ctx'] = 8192
+            payload['options']['num_ctx'] = NUM_CTX
         request = urllib.request.Request(
             f"{endpoint}/api/chat",
             data=json.dumps(payload).encode("utf-8"),

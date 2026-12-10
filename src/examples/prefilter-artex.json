@@ -1,0 +1,13 @@
+{
+  "public": [
+    "/api/products(/.*)?", "/api/bill-categories", "/api/billers/by-category/[^/]+", "/api/ai/system-info",
+    "/community/api/v2/community/posts/.+", "/workshop/api/shop/products", "/workshop/api/mechanic/",
+    "/api/scores", "/api/login"
+  ],
+  "self": [
+    "/api/profile", "/identity/api/v2/user/dashboard", "/identity/api/v2/vehicle/vehicles",
+    "/workshop/api/shop/orders/all", "/workshop/api/mechanic/service_requests", "/api/cart", "/api/orders",
+    "/api/transactions", "/api/v1/merchants/me", "/api/v1/payments"
+  ],
+  "admin": ["/api/admin/.+", "/workshop/api/management/.+", "/api/users"]
+}

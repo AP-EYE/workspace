@@ -13,6 +13,7 @@ import anyio
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
+from ap_eye.collector.masking import STAGE2_PREFIX_PREVIEWS_ENV
 from ap_eye.model.backends.ollama import OllamaBackend
 from ap_eye.model.stage2 import prepare_input, validate_stage2_config, session_budget
 
@@ -24,7 +25,8 @@ class MCPContextError(ValueError):
 
 
 async def _read(request_id, backend, trace, budget, *, timeout_seconds=90):
-    env = {key: os.environ[key] for key in ('PATH', 'PYTHONPATH', 'ES_HOST', 'ES_PASSWORD', 'ES_API_KEY', 'AP_EYE_OWNERSHIP')
+    env = {key: os.environ[key] for key in ('PATH', 'PYTHONPATH', 'ES_HOST', 'ES_PASSWORD', 'ES_API_KEY',
+                                          'AP_EYE_OWNERSHIP', STAGE2_PREFIX_PREVIEWS_ENV)
            if key in os.environ}
     env['AP_EYE_MCP_ANCHOR'] = request_id
     env['AP_EYE_MCP_BUDGET'] = str(budget)

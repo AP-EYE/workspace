@@ -29,6 +29,7 @@ spec = importlib.util.spec_from_file_location('live_runner', JEV_ROOT / 'docs/re
 live = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(live)
 from ap_eye.research.jev_probe import ENDPOINT, INPUT_USD_PER_MILLION, MODEL, NoRedirect, digest, read_answer  # noqa: E402
+from ap_eye.research.jev_artex import Projection  # noqa: E402
 sys.path.insert(0, str(GT))
 from label_all import RAW  # noqa: E402
 from prefilter import stage  # noqa: E402
@@ -94,7 +95,7 @@ def prepare(extra=False, out=None):
     pub = {r['request_id']: r for r in map(json.loads, live.DATASET.joinpath('request-records.jsonl').read_text(encoding='utf-8').splitlines())}
     raw = [json.loads(x) for x in RAW.read_text(encoding='utf-8').splitlines()[1::2]]
     who = identities(raw, pub)
-    projector = live.Projection(os.urandom(32))
+    projector = Projection(os.urandom(32))
     histories = defaultdict(lambda: deque(maxlen=3))
     rows = []
     for record in sorted(raw, key=lambda r: (r['campaign_run_id'], r['@timestamp'], r['campaign_request_id'])):

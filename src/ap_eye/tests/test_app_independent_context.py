@@ -20,7 +20,7 @@ class MappingTests(unittest.TestCase):
             backend.select_tool({'type':'function','function':{'name':'read_session','parameters':{}}})
             backend.generate_structured('system','user',{'type':'object'})
             contexts=[json.loads(call.args[0].data)['options']['num_ctx'] for call in opened.call_args_list]
-        self.assertEqual(contexts,[8192,8192])
+        self.assertEqual(contexts,[16384,16384])
 
     def test_keyword_text_and_custom_exact_subfields(self):
         for definition, expected in (({'type':'keyword'}, 'f'),

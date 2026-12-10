@@ -20,7 +20,7 @@ from pathlib import Path
 
 from psycopg.types.json import Jsonb
 
-from ap_eye.model.routing import sequential_first_stage
+from ap_eye.model.routing import route_first_stage, sequential_first_stage
 from .stage2_jobs import enqueue
 
 from ap_eye.analyzers.behavior_rules import evaluate_events, observed_variables
@@ -47,6 +47,7 @@ def first_stage_selector() -> str:
 
 
 ML_MODES = ('window', 'request')
+JEV_CHOICES = ('suspect', 'insufficient', 'normal')  # stored Jev answers; error / not_run carry no evidence
 
 
 def ml_mode_selector() -> str:
@@ -315,11 +316,11 @@ _SQL_LEGACY_DECISION_SUMMARY = (
 )
 
 
-def _pending_incomplete_starts(conn, *, environment: str, source_id: str, api_id: str, actor: str,
-                               seconds: int, candidate_starts: list[str]) -> list[str]:
-    """Previously saved in-progress windows for this scope that have now closed and remain reconstructable."""
+def _saved_complete_starts(conn, *, environment: str, source_id: str, api_id: str, actor: str,
+                           seconds: int, candidate_starts: list[str]) -> set[str]:
+    """Windows of this scope already saved as complete; they are not evaluated again."""
     if not candidate_starts or not hasattr(conn, 'cursor'):
-        return []
+        return set()
     candidates = set(candidate_starts)
     rows = conn.execute(
         "SELECT payload->>'start' AS start FROM ops_records "
@@ -329,11 +330,11 @@ def _pending_incomplete_starts(conn, *, environment: str, source_id: str, api_id
         "AND payload->>'api_id' = %s "
         "AND payload->>'actor' = %s "
         "AND (payload->>'duration_seconds')::integer = %s "
-        "AND (payload->>'window_complete')::boolean IS FALSE",
+        "AND (payload->>'window_complete')::boolean IS TRUE",
         (environment, source_id, api_id, actor, seconds),
     ).fetchall()
     found = {(row['start'] if isinstance(row, dict) else row[0]) for row in rows}
-    return [start for start in candidate_starts if start in found and start in candidates]
+    return found & candidates
 
 
 def _named_model(conn, environment: str, source_name: str | None) -> dict | None:
@@ -445,7 +446,8 @@ def build_request_ml_result(requests: list[dict] | None, reason: str | None = No
 def route_window(rule_result, ml_requests, events: list[dict], *, api_id: str, actor: str, start: str,
                  seconds: int, conn, environment: str, source_name: str | None,
                  window_verified: bool = False, window: dict | None = None,
-                 ml_mode: str | None = None, semif_owner_hit: bool = False) -> tuple[dict, dict]:
+                 ml_mode: str | None = None, semif_owner_hit: bool = False,
+                 screen: dict | None = None) -> tuple[dict, dict]:
     """Rule -> ML for ONE window; the single selector shared by import and manual replay.
 
     ``ml_mode`` (default: ``ml_mode_selector()``) chooses ``window`` (``window`` = the rule observation, scored by
@@ -472,7 +474,22 @@ def route_window(rule_result, ml_requests, events: list[dict], *, api_id: str, a
         return build_request_ml_result(requests, reason, conn=conn, environment=environment, source_name=source_name)
 
     return sequential_first_stage(rule_result, run, window_verified=window_verified,
-                                  semif_owner_hit=semif_owner_hit)
+                                  semif_owner_hit=semif_owner_hit, screen=screen)
+
+
+def window_screen(events: list[dict], start: str, seconds: int) -> dict | None:
+    """#312 request screening counts for one window (routing.screen_state), or None when no event was screened.
+
+    Any request passing the prefilter keeps the window (default for window vs request granularity). An event
+    stored before screening was configured has no ``prefilter`` key and counts as passed, never as dropped.
+    """
+    begin = _utc(start)
+    inside = [event for event in events if begin <= _utc(event['timestamp']) < begin + timedelta(seconds=seconds)]
+    if not any('prefilter' in event for event in inside):
+        return None
+    passed = [event for event in inside if event.get('prefilter', 'pass') == 'pass']
+    kept = [event for event in passed if event.get('jev') != 'normal' or event.get('owner_is_other') == 1]
+    return {'prefilter_passed': len(passed), 'jev_kept': len(kept)}
 
 
 def retained_input_start(first_time: str, events: list[dict], previous: dict | None) -> str:
@@ -489,8 +506,10 @@ def retained_input_start(first_time: str, events: list[dict], previous: dict | N
         # owner_is_other and record_sequential are left out: they depend on which logins and earlier
         # requests the read saw (#233, #234), not on the request itself. So do owners, owner_status and
         # owner_config: since #288 the ownership rules can change between two reads without a restart.
-        stored = set().union(*map(set, previous['events'])) - {'owner_is_other', 'record_sequential', 'owners',
-                                                               'owner_status', 'owner_config'}
+        # jev (#312) is a hosted model answer that can differ between two reads of the same request.
+        stored = set().union(*map(set, previous['events'])) - {
+            'owner_is_other', 'record_sequential', 'owners', 'owner_status', 'owner_config',
+            'jev', 'jev_p', 'jev_rule'}
         # A route opted in or out between two reads of the same log changes whether events carry the
         # path/query flag at all; the same request read again must still match, not look like lost
         # evidence. Compare without the flag only when its presence differs between the two sides.
@@ -518,8 +537,9 @@ _FROM_ENV = object()
 
 def evaluate_import(conn, batch_id: str, batch: dict, username: str, default_rules: dict,
                     rules_revision: str | None,
-                    *, origin: str = 'import_window', ownership=_FROM_ENV) -> int:
-    """Evaluate the newest eligible window immediately and finalize any previously saved open windows.
+                    *, origin: str = 'import_window', ownership=_FROM_ENV,
+                    pending_jev: dict | None = None) -> int:
+    """Evaluate the newest eligible window immediately and every completed window not yet saved as complete.
 
     `ownership` is the configuration the caller used for this batch (#288: the server's `Active` choice), so
     the owner-only rule (#301) reads the same rules that set `owner_is_other`. Without it, AP_EYE_OWNERSHIP.
@@ -550,14 +570,15 @@ def evaluate_import(conn, batch_id: str, batch: dict, username: str, default_rul
         completed = [start for start in eligible if _utc(start) + timedelta(seconds=seconds) <= now]
         # Always evaluate the newest eligible window (in-progress or completed) so live traffic shows up immediately.
         selected = eligible[-1:]
-        # Previously saved in-progress windows that have now closed (and remain in retained input) are finalized
-        # separately so continuous traffic never starves their completion or stage-2 enqueue.
+        # #312: every completed window not yet saved as complete is evaluated too: saved in-progress windows that
+        # have now closed, and windows a bulk read (backfill, replay) never saw before. Evaluating only the newest
+        # one dropped the older windows of a bulk read, including an owner mismatch in the replay.
         prior_completed = [start for start in completed if start not in selected]
-        to_close = _pending_incomplete_starts(
+        done = _saved_complete_starts(
             conn, environment=batch['environment'], source_id=batch['source_id'],
             api_id=api_id, actor=actor, seconds=seconds, candidate_starts=prior_completed,
         )
-        targets = [*to_close, *selected]
+        targets = [*(start for start in prior_completed if start not in done), *selected]
 
         def _count(starts_):
             return sum(1 for event in scoped if _stamp(datetime.fromtimestamp(
@@ -613,6 +634,9 @@ def evaluate_import(conn, batch_id: str, batch: dict, username: str, default_rul
             from ap_eye.collector.ip_reputation import summarize
             payload['ip_reputation'] = summarize(event.get('ip_reputation') for event in full
                 if _utc(start) <= _utc(event['timestamp']) < _utc(start) + timedelta(seconds=seconds))
+            from ap_eye.collector.geoip import summarize as geo_summary
+            payload['geo'] = geo_summary(event.get('geo') for event in full
+                if _utc(start) <= _utc(event['timestamp']) < _utc(start) + timedelta(seconds=seconds))
             # Sequential: ML runs only after a valid rule clear; a rule hit is routed with ML recorded as not_run.
             verified = False  # No producer-provided completeness watermark exists for this source.
             # #258: an owner-rule SemIf suspicion routes straight to the 2nd stage (independent of the rule branch).
@@ -620,10 +644,24 @@ def evaluate_import(conn, batch_id: str, batch: dict, username: str, default_rul
             semif_owner_hit = (selector == 'semif' and isinstance(semif_detail, dict)
                                and semif_detail.get('owner_rule_triggered') is True)
             payload['ml_mode'] = ml_mode
+            screen = window_screen(full, start, seconds)
             payload['ml_result'], payload['routing'] = route_window(
                 rule_result, batch.get('ml_requests'), scoped, api_id=api_id, actor=actor, start=start,
                 seconds=seconds, conn=conn, environment=batch['environment'], source_name=batch['source_name'],
-                window_verified=verified, window=observed, ml_mode=ml_mode, semif_owner_hit=semif_owner_hit)
+                window_verified=verified, window=observed, ml_mode=ml_mode, semif_owner_hit=semif_owner_hit,
+                screen=screen)
+            window_end = _utc(start) + timedelta(seconds=seconds)
+            window_events = [event for event in full if _utc(start) <= _utc(event['timestamp']) < window_end]
+            if pending_jev and payload['routing']['reason'] in ('jev_kept', 'jev_normal'):
+                for event in window_events:
+                    call = pending_jev.pop(id(event), None)
+                    if call is not None:
+                        call()
+                screen = window_screen(window_events, start, seconds)
+                payload['routing'] = route_first_stage(rule_result, payload['ml_result'], window_verified=verified,
+                                                       semif_owner_hit=semif_owner_hit, screen=screen)
+            if screen is not None:
+                payload['screen'] = screen
             payload['rule_result'] = rule_result
             payload['window_verified'] = verified
             payload['window_complete'] = window_complete
@@ -631,11 +669,18 @@ def evaluate_import(conn, batch_id: str, batch: dict, username: str, default_rul
             payload['decision_summary'] = _decision_summary(payload)
             if isinstance(batch.get('ownership'), dict):  # #288: the ownership configuration of this batch's last read
                 payload['ownership'] = batch['ownership']
-            anchors = [event for event in full if event.get('request_id')
-                       and _utc(start) <= _utc(event['timestamp']) < _utc(start) + timedelta(seconds=seconds)]
+            anchors = [event for event in window_events if event.get('request_id')] or window_events
             if anchors:
                 preferred = [event for event in anchors if event.get('owner_is_other') == 1]
-                payload['anchor_request_id'] = max(preferred or anchors, key=lambda event: event['timestamp'])['request_id']
+                # #312: next, a request Jev kept (passed the prefilter, answer not normal), not a dropped neighbour.
+                screened = [event for event in anchors if event.get('prefilter', 'pass') == 'pass'
+                            and event.get('jev') not in (None, 'normal')]
+                anchor = max(preferred or screened or anchors, key=lambda event: event['timestamp'])
+                if anchor.get('request_id'):
+                    payload['anchor_request_id'] = anchor['request_id']
+                if screen is not None and (anchor.get('jev') in JEV_CHOICES or anchor.get('jev') == 'error'):
+                    payload['screen'] = {**screen, 'anchor_jev': {
+                        'choice': anchor['jev'], 'probabilities': anchor.get('jev_p'), 'rule': anchor.get('jev_rule')}}
             with conn.transaction():
                 created = conn.execute("INSERT INTO ops_records(id,kind,username,payload) VALUES (%s,'analysis',%s,%s) "
                                        "ON CONFLICT (id) DO UPDATE SET payload = "
@@ -652,6 +697,7 @@ def evaluate_import(conn, batch_id: str, batch: dict, username: str, default_rul
                                        "OR ops_records.payload->'ml_result' IS DISTINCT FROM EXCLUDED.payload->'ml_result' "
                                        "OR ops_records.payload->'rule_result' IS DISTINCT FROM EXCLUDED.payload->'rule_result' "
                                        "OR ops_records.payload->'routing' IS DISTINCT FROM EXCLUDED.payload->'routing' "
+                                       "OR ops_records.payload->'screen' IS DISTINCT FROM EXCLUDED.payload->'screen' "
                                        "OR ops_records.payload->'window_verified' IS DISTINCT FROM EXCLUDED.payload->'window_verified' "
                                        "OR ops_records.payload->'window_complete' IS DISTINCT FROM EXCLUDED.payload->'window_complete' "
                                        "OR ops_records.payload->'request_coverage' IS DISTINCT FROM EXCLUDED.payload->'request_coverage' "
