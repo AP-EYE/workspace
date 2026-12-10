@@ -651,7 +651,7 @@ class EchoTests(unittest.TestCase):
         one candidate (_same_value) shown at the shallower pointer, the echo listed beside it."""
         ranked = self.candidates(payments(attacks=False))
         self.assertNotIn("echoes_requester", ranked["/merchant_id"]["notes"])
-        self.assertEqual(ranked["/merchant_id"]["same_value"], ["/debug/looked_up_by/id"])
+        self.assertEqual(ranked["/merchant_id"]["same_value"], [{"owner": "/debug/looked_up_by/id"}])
         self.assertNotIn("/debug/looked_up_by/id", ranked)
 
     def test_one_victim_read_again_and_again_decides_nothing(self):
@@ -680,7 +680,7 @@ class SameValueTests(unittest.TestCase):
         api = run(self.memos_twice())["GET /api/memo"]
         first = api["candidates"][0]
         self.assertEqual(first["rule"], {"owner": "/creatorId", "items": "/data"})
-        self.assertEqual(first["same_value"], ["/creator/id"])
+        self.assertEqual(first["same_value"], [{"owner": "/creator/id", "items": "/data"}])
         self.assertNotIn("close_to_next", first["notes"])
         self.assertNotIn("/creator/id", [c["rule"]["owner"] for c in api["candidates"]])
         events = [to_event(r) for r in self.memos_twice()]
@@ -698,6 +698,34 @@ class SameValueTests(unittest.TestCase):
         records = self.memos_twice()
         del records[-1]["response"]["body"]["content"]["data"][0]["creator"]
         self.assertEqual({c["rule"]["owner"]: c for c in suggest_all(records, LOGINS)}["/creatorId"]["same_value"], [])
+
+
+class SameValueAcrossListTests(unittest.TestCase):
+    """#289 VulnBank: /merchant_id at the top and /payments[]/merchant_id in every item tied (close_to_next)."""
+    API = "GET /api/merchants/{id}/payments"
+
+    def merchants(self, other_in_list=False):
+        records = list(LOGIN_LINES)
+        for t in range(4):
+            for user, token in USERS.items():
+                payments = [{"id": 100 * user + n, "merchant_id": user, "amount": n} for n in range(2)]
+                if other_in_list and t == 3 and user == 5:
+                    payments[1]["merchant_id"] = 6
+                records.append(line(10 * t + user, "GET", f"/api/merchants/{user}/payments", token=token,
+                                    body={"merchant_id": user, "payments": payments}))
+        return records
+
+    def test_a_list_field_equal_to_the_top_field_goes_under_it(self):
+        api = run(self.merchants())[self.API]
+        first = api["candidates"][0]
+        self.assertEqual(first["rule"], {"owner": "/merchant_id"})
+        self.assertEqual(first["same_value"], [{"owner": "/merchant_id", "items": "/payments"}])
+        self.assertNotIn("close_to_next", first["notes"])
+        self.assertNotIn({"owner": "/merchant_id", "items": "/payments"}, [c["rule"] for c in api["candidates"]])
+
+    def test_one_item_of_another_owner_keeps_them_apart(self):
+        rules = [c["rule"] for c in suggest_all(self.merchants(other_in_list=True), LOGINS)]
+        self.assertIn({"owner": "/merchant_id", "items": "/payments"}, rules)
 
 
 class SelfEndpointTests(unittest.TestCase):

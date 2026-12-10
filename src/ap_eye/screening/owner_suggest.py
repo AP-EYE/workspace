@@ -327,7 +327,7 @@ class _Api:
     path_slots: dict = field(default_factory=dict)  # (items, observed path) -> objects seen there
     paths: dict = field(default_factory=dict)  # observed path -> list pointers its responses had (empty too)
     inferred: bool = False  # a literal path segment became {id} by _group, not by a spec or normalize_path
-    item_values: list = field(default_factory=list)  # (items, requester, {pointer: value}) per object (#309)
+    item_values: list = field(default_factory=list)  # (items, requester, {pointer: value}, response) per object (#309)
     spec: bool = False  # the API name is a spec template
 
 
@@ -365,7 +365,7 @@ def rank(events: list[dict], *, ownership: Ownership | dict | None = None, templ
     "insufficient_traffic" or "no_candidates", hidden_paths counts paths of another response structure left
     out of the API (_group), and inferred says a literal path segment was taken for a value ({id}) without a
     spec. Each candidate counts in `missing_paths` the observed paths of the API that lack the field, and lists
-    in `same_value` the fields of its list with the same value on every object (_same_value, #309).
+    in `same_value` the rules of the fields with the same value on every object (_same_value, #309).
 
     Without a spec, a literal path segment may be a name (/api/users/alice) and nothing in one path tells it
     from a route word (/api/memo): the same log fits both (#292 4th review). So an API not named by a spec
@@ -423,6 +423,7 @@ def rank(events: list[dict], *, ownership: Ownership | dict | None = None, templ
         api.inferred |= template != observed
         actor = fingerprint(actor)
         api.reads[actor] = api.reads.get(actor, 0) + 1
+        response = sum(api.reads.values())  # numbers this API's responses, for _same_value
         own = identity.get(actor)
         path_id = _path_id(template, event["path"])
         groups = [("", [body])] + list(_lists(body))
@@ -433,7 +434,7 @@ def rank(events: list[dict], *, ownership: Ownership | dict | None = None, templ
             for item in objects:
                 fields = [(owner, text) for owner, raw in _leaves(item) if (text := _usable(raw)) is not None]
                 values = {owner: fingerprint(text) for owner, text in fields}
-                api.item_values.append((items, actor, values))  # fingerprints only, in memory (#309)
+                api.item_values.append((items, actor, values, response))  # fingerprints only, in memory (#309)
                 for owner, text in fields:
                     candidate = api.candidates.setdefault((items, owner), _Candidate(items, owner))
                     value = values[owner]
@@ -465,25 +466,38 @@ def rank(events: list[dict], *, ownership: Ownership | dict | None = None, templ
 
 
 def _same_value(api: _Api) -> dict:
-    """Each shown field -> the other fields of its list with the same value on every object of the API (#309).
+    """Each shown field -> the rules of other fields with the same value on every object of the API (#309).
 
     Memos answers both /creatorId and /creator/id: the scores tie, so neither could be drafted, though either
-    names the owner. Fields present on the same objects with equal values there are one candidate, shown at
-    the shallowest pointer (fewest parts, then shortest, then by name); the others are its "same_value"
-    list. Fields left out of this map are such others. A log cannot tell such fields apart, whatever they
-    mean: with own reads only, a field echoing the requester equals the owner field too (docs section 12).
+    names the owner. Fields of one list present on the same objects with equal values there are one candidate,
+    shown at the shallowest pointer (fewest parts, then shortest, then by name); the others are its
+    "same_value" list. So is a list item field equal, on every item, to a field at the top of the same response
+    (#289 VulnBank: /payments[]/merchant_id and /merchant_id): it goes under the top-level field, which also
+    reads an owner when the list is empty. Fields left out of this map are such others. A log cannot tell
+    such fields apart, whatever they mean: with own reads only, a field echoing the requester equals the owner
+    field too (docs section 12).
     """
     signatures: dict = {}
-    for index, (items, _actor, values) in enumerate(api.item_values):
+    for index, (items, _actor, values, _response) in enumerate(api.item_values):
         for owner, value in values.items():
             signatures.setdefault((items, owner), []).append((index, value))
     groups: dict = {}
     for (items, owner), signature in signatures.items():
         groups.setdefault((items, tuple(signature)), []).append(owner)
-    shown = {}
+    shown: dict = {}
     for (items, _signature), owners in groups.items():
         owners.sort(key=lambda owner: (owner.count("/"), len(owner), owner))
-        shown[(items, owners[0])] = owners[1:]
+        shown[(items, owners[0])] = [{"owner": owner, **({"items": items} if items else {})} for owner in owners[1:]]
+    top = {response: values for items, _actor, values, response in api.item_values if not items}
+    tops = sorted((owner for items, owner in shown if not items), key=lambda owner: (owner.count("/"), len(owner), owner))
+    for items, owner in [key for key in shown if key[0]]:
+        entries = [(values, response) for group, _actor, values, response in api.item_values if group == items]
+        if not entries or any(owner not in values for values, _response in entries):
+            continue
+        match = next((name for name in tops if all(top.get(response, {}).get(name) == values[owner]
+                                                   for values, response in entries)), None)
+        if match is not None:
+            shown[("", match)] += [{"owner": owner, "items": items}] + shown.pop((items, owner))
     return shown
 
 
@@ -506,7 +520,7 @@ def _rank(api_id: str, api: _Api, hidden: int = 0) -> dict:
     for items, owner in peers:
         rivals = [name for group, name in peers if group == items and name != owner]
         kept = rival_kept = disagreeing = 0
-        for group, actor, values in api.item_values:
+        for group, actor, values, _response in api.item_values:
             if group != items or owner not in values:
                 continue
             for rival in rivals:

@@ -2414,7 +2414,7 @@ const opsOwnerNote = {no_login_link: '로그인 근거 없음', close_to_next: '
 // #309: fields with the same value on every object are one candidate; the others are listed as alternatives.
 const opsOwnerNotes = (candidate) => [...candidate.notes.map((note) => (note === 'missing_on_paths'
   ? `이 필드가 없는 경로 ${candidate.missing_paths}개` : opsOwnerNote[note] || note)),
-  ...(candidate.same_value?.length ? [`값이 늘 같은 위치: ${candidate.same_value.map((owner) => opsOwnerPointer({...candidate.rule, owner})).join(', ')}`] : [])].join(', ');
+  ...(candidate.same_value?.length ? [`값이 늘 같은 위치: ${candidate.same_value.map(opsOwnerPointer).join(', ')}`] : [])].join(', ');
 // Paths with no spec template are counted, never named, when they may hold a user's name (#292 4th review):
 // too little traffic (more traffic shows them) or a segment equal to a user's name in the log (only a spec does).
 const opsOwnerHidden = (hidden) => {
