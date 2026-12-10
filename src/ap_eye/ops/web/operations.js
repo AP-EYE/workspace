@@ -2411,8 +2411,10 @@ const opsOwnerReach = (api, review) => [
 const opsOwnerNote = {no_login_link: '로그인 근거 없음', close_to_next: '다음 후보와 비슷', same_for_all_requesters: '모든 요청자에게 같음',
   equals_path_id: '경로 ID와 같음', echoes_requester: '요청자 자신의 ID(소유자 아님)'};
 // #292 4th review: a candidate missing on some paths of its API reads no owner there.
-const opsOwnerNotes = (candidate) => candidate.notes.map((note) => (note === 'missing_on_paths'
-  ? `이 필드가 없는 경로 ${candidate.missing_paths}개` : opsOwnerNote[note] || note)).join(', ');
+// #309: fields with the same value on every object are one candidate; the others are listed as alternatives.
+const opsOwnerNotes = (candidate) => [...candidate.notes.map((note) => (note === 'missing_on_paths'
+  ? `이 필드가 없는 경로 ${candidate.missing_paths}개` : opsOwnerNote[note] || note)),
+  ...(candidate.same_value?.length ? [`값이 늘 같은 위치: ${candidate.same_value.map((owner) => opsOwnerPointer({...candidate.rule, owner})).join(', ')}`] : [])].join(', ');
 // Paths with no spec template are counted, never named, when they may hold a user's name (#292 4th review):
 // too little traffic (more traffic shows them) or a segment equal to a user's name in the log (only a spec does).
 const opsOwnerHidden = (hidden) => {
@@ -2423,6 +2425,23 @@ const opsOwnerHidden = (hidden) => {
     + (few ? ` 읽은 사람이 적은 경로 ${safe(few)}개는 후보를 낼 만큼 트래픽이 쌓이면 보여요.` : '')
     + (named ? ` 로그의 사용자 이름과 같은 조각이 있는 경로 ${safe(named)}개는 트래픽과 상관없이 가려요.` : '')
     + ' OpenAPI 명세를 등록하면 모두 보여요.</p>';
+};
+// #309: with no logins in the configuration the server looks for them in the log. What it found and used is
+// shown with a button, because the ranking above already counted on it while the configuration does not have it yet.
+const opsOwnerLoginRule = (rule) => `${rule.token ? `토큰 ${rule.token}` : `쿠키 ${rule.cookie}`}${rule.user ? `, 사용자 ID ${rule.user}` : ''}`;
+const opsOwnerLogins = (logins, added) => {
+  const found = logins?.suggested || [];
+  if (logins?.source === 'inferred' && added) {
+    return '<p class="hint" data-owner-logins>로그에서 찾은 로그인 위치가 설정 JSON의 logins에 들어 있어요. 저장 전에 확인하세요.</p>';
+  }
+  if (logins?.source === 'inferred') {
+    return '<div class="owner-logins" data-owner-logins><p class="hint">설정에 logins(로그인 응답 위치)가 없어서 로그에서 찾은 로그인 위치로 계산했어요. 맞는지 확인하고 설정에 넣으세요.</p><ul>'
+      + found.filter((item) => item.rule.user).map((item) => `<li><code>${safe(item.route)}</code> ${safe(opsOwnerLoginRule(item.rule))} · 로그인 ${safe(item.logins)}번</li>`).join('')
+      + '</ul><div class="backup-actions"><button type="button" id="owner-use-logins">찾은 로그인 위치를 설정에 넣기</button></div></div>';
+  }
+  const partial = found.filter((item) => !item.rule.user);
+  return logins?.source === 'none' && partial.length
+    ? `<p class="hint" data-owner-logins>로그인으로 보이는 요청은 있지만 사용자 ID 위치를 찾지 못했어요: ${partial.map((item) => `${safe(item.route)}(${safe(opsOwnerLoginRule(item.rule))})`).join(', ')}. logins를 직접 적어 주세요.</p>` : '';
 };
 const opsOwnerPointer = (rule) => (rule.query ? `?${rule.query}` : rule.items ? `${rule.items}[]${rule.owner}` : rule.owner);
 // owners·logins always, selves (#282) only when the configuration has it, so a save or download keeps it.
@@ -2515,15 +2534,26 @@ async function renderOwnership(user) {
       $('#owner-table').innerHTML = '<p class="hint">이 로그에는 응답 본문이 남은 줄이 없어 추천할 수 없어요. 통합 서비스(evidence.js) 로그라면 log.js 형식 로그를 올려 주세요.</p>';
       return;
     }
+    const loginRules = Object.entries(result.draft?.logins || {});
+    const logins = opsOwnerLogins(result.logins, loginRules.length > 0
+      && loginRules.every(([route, rule]) => JSON.stringify(config.logins[route]) === JSON.stringify(rule)));
+    const useLogins = () => $('#owner-use-logins')?.addEventListener('click', () => {
+      if (!readConfig()) return;
+      config.logins = {...config.logins, ...(result.draft.logins || {})};
+      say('찾은 로그인 위치를 설정 JSON의 logins에 넣었어요. 저장 전에 확인하세요.');
+      showConfig();
+      drawTable();
+    });
     if (!result.apis.length) {
-      $('#owner-table').innerHTML = (result.hidden?.paths ? '' : '<p class="hint">본문이 남은 성공 GET 조회가 없어 후보를 낼 API가 없어요.</p>')
+      $('#owner-table').innerHTML = logins + (result.hidden?.paths ? '' : '<p class="hint">본문이 남은 성공 GET 조회가 없어 후보를 낼 API가 없어요.</p>')
         + opsOwnerHidden(result.hidden);
+      useLogins();
       return;
     }
     const review = Object.fromEntries(result.review.map((row) => [row.api_id, row]));
     originals = Object.fromEntries(result.apis.map((row) => [row.api_id, config.owners[row.api_id]]));
     const confident = Object.keys(result.draft.owners).length;
-    $('#owner-table').innerHTML = (confident ? `<div class="backup-actions"><button type="button" id="owner-pick-confident">확신 있는 후보 ${confident}개 모두 고르기</button></div>` : '')
+    $('#owner-table').innerHTML = logins + (confident ? `<div class="backup-actions"><button type="button" id="owner-pick-confident">확신 있는 후보 ${confident}개 모두 고르기</button></div>` : '')
       + `<div class="table-wrap" tabindex="0"><table class="owner-table"><thead><tr><th scope="col">API</th><th scope="col">소유자 필드 후보</th></tr></thead><tbody>`
       + result.apis.map((row, index) => opsOwnerRow(row, index, config.owners[row.api_id], review[row.api_id])).join('') + '</tbody></table></div>'
       + opsOwnerHidden(result.hidden);
@@ -2539,6 +2569,7 @@ async function renderOwnership(user) {
       }
       showConfig();
     }));
+    useLogins();
     $('#owner-pick-confident')?.addEventListener('click', () => {
       if (!readConfig()) return;
       const dropped = [];
@@ -2547,7 +2578,10 @@ async function renderOwnership(user) {
         config.owners[apiId] = picked.rule;
         if (picked.dropped) dropped.push(apiId);
       });
-      say(opsOwnerDroppedNote(dropped));
+      // The confidence came from the login locations found in the log (#309); the rules need them too.
+      const inferred = result.logins?.source === 'inferred';
+      if (inferred) config.logins = {...config.logins, ...(result.draft.logins || {})};
+      say([inferred ? '확신의 근거가 된 로그인 위치도 logins에 넣었어요.' : '', opsOwnerDroppedNote(dropped)].filter(Boolean).join(' '));
       showConfig();
       drawTable();
     });

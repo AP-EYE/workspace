@@ -364,7 +364,8 @@ def rank(events: list[dict], *, ownership: Ownership | dict | None = None, templ
     "candidates": [...]} where status is "ok", "low_confidence" (first score under CONFIDENT),
     "insufficient_traffic" or "no_candidates", hidden_paths counts paths of another response structure left
     out of the API (_group), and inferred says a literal path segment was taken for a value ({id}) without a
-    spec. Each candidate counts in `missing_paths` the observed paths of the API that lack the field.
+    spec. Each candidate counts in `missing_paths` the observed paths of the API that lack the field, and lists
+    in `same_value` the fields of its list with the same value on every object (_same_value, #309).
 
     Without a spec, a literal path segment may be a name (/api/users/alice) and nothing in one path tells it
     from a route word (/api/memo): the same log fits both (#292 4th review). So an API not named by a spec
@@ -463,6 +464,29 @@ def rank(events: list[dict], *, ownership: Ownership | dict | None = None, templ
     return {"apis": shown, "hidden": masked}
 
 
+def _same_value(api: _Api) -> dict:
+    """Each shown field -> the other fields of its list with the same value on every object of the API (#309).
+
+    Memos answers both /creatorId and /creator/id: the scores tie, so neither could be drafted, though either
+    names the owner. Fields present on the same objects with equal values there are one candidate, shown at
+    the shallowest pointer (fewest parts, then shortest, then by name); the others are its "same_value"
+    list. Fields left out of this map are such others. A log cannot tell such fields apart, whatever they
+    mean: with own reads only, a field echoing the requester equals the owner field too (docs section 12).
+    """
+    signatures: dict = {}
+    for index, (items, _actor, values) in enumerate(api.item_values):
+        for owner, value in values.items():
+            signatures.setdefault((items, owner), []).append((index, value))
+    groups: dict = {}
+    for (items, owner), signature in signatures.items():
+        groups.setdefault((items, tuple(signature)), []).append(owner)
+    shown = {}
+    for (items, _signature), owners in groups.items():
+        owners.sort(key=lambda owner: (owner.count("/"), len(owner), owner))
+        shown[(items, owners[0])] = owners[1:]
+    return shown
+
+
 def _rank(api_id: str, api: _Api, hidden: int = 0) -> dict:
     total = sum(api.reads.values())
     qualified = sum(1 for count in api.reads.values() if count >= MIN_PER_ACTOR)
@@ -494,10 +518,13 @@ def _rank(api_id: str, api: _Api, hidden: int = 0) -> dict:
         if (disagreeing >= MIN_FOREIGN and kept >= MIN_COVERAGE * disagreeing
                 and kept - rival_kept >= ECHO_MARGIN * disagreeing):
             echoes.add((items, owner))
+    alternatives = _same_value(api)
     ranked = []
     for candidate in api.candidates.values():
         if candidate.present < MIN_COVERAGE * api.slots[candidate.items]:
             continue  # optional fields cannot mark every read
+        if (candidate.items, candidate.owner) not in alternatives:
+            continue  # the same values as a field shown instead of it (_same_value)
         modes = {actor: max(counts, key=counts.get) for actor, counts in candidate.per_actor.items()}
         s1 = sum(counts[modes[actor]] for actor, counts in candidate.per_actor.items()) / candidate.present
         # A value that changes on every item (memo ID, timestamp) also gives every requester a
@@ -527,7 +554,8 @@ def _rank(api_id: str, api: _Api, hidden: int = 0) -> dict:
         ranked.append({"rule": rule, "score": round(score, 3),
                        "signals": {"consistency": round(s1, 3), "distinctness": round(s2, 3),
                                    "login_match": round(s3, 3), "id_shape": s4},
-                       "notes": notes, "missing_paths": missing})
+                       "notes": notes, "missing_paths": missing,
+                       "same_value": alternatives[(candidate.items, candidate.owner)]})
     ranked.sort(key=lambda c: ("echoes_requester" in c["notes"], -c["score"], c["rule"].get("items", ""),
                                c["rule"]["owner"]))
     for upper, lower in zip(ranked, ranked[1:]):

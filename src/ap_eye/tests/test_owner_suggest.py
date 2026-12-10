@@ -647,10 +647,12 @@ class EchoTests(unittest.TestCase):
         self.assertEqual(review[0]["reason"], "echoes_requester")
 
     def test_own_reads_only_cannot_tell_them_apart(self):
-        """Documented limit: without a read of someone else's object the two fields never disagree."""
+        """Documented limit: without a read of someone else's object the two fields never disagree, so they are
+        one candidate (_same_value) shown at the shallower pointer, the echo listed beside it."""
         ranked = self.candidates(payments(attacks=False))
-        self.assertNotIn("echoes_requester", ranked["/debug/looked_up_by/id"]["notes"])
         self.assertNotIn("echoes_requester", ranked["/merchant_id"]["notes"])
+        self.assertEqual(ranked["/merchant_id"]["same_value"], ["/debug/looked_up_by/id"])
+        self.assertNotIn("/debug/looked_up_by/id", ranked)
 
     def test_one_victim_read_again_and_again_decides_nothing(self):
         records = payments(attacks=False)
@@ -662,6 +664,40 @@ class EchoTests(unittest.TestCase):
                                       "debug": {"looked_up_by": {"id": 20, "name": "m20"}}}))
         ranked = self.candidates(records)
         self.assertNotIn("echoes_requester", ranked["/debug/looked_up_by/id"]["notes"])
+
+
+class SameValueTests(unittest.TestCase):
+    """#309: Memos answers /creatorId and /creator/id with the same value; they were a tie (close_to_next)."""
+
+    def memos_twice(self, nested=lambda user: {"id": user}):
+        records = memos()
+        for record in records:
+            for memo in record["response"]["body"]["content"]["data"]:
+                memo["creator"] = nested(memo["creatorId"])
+        return LOGIN_LINES + records
+
+    def test_equal_fields_are_one_candidate_and_no_tie(self):
+        api = run(self.memos_twice())["GET /api/memo"]
+        first = api["candidates"][0]
+        self.assertEqual(first["rule"], {"owner": "/creatorId", "items": "/data"})
+        self.assertEqual(first["same_value"], ["/creator/id"])
+        self.assertNotIn("close_to_next", first["notes"])
+        self.assertNotIn("/creator/id", [c["rule"]["owner"] for c in api["candidates"]])
+        events = [to_event(r) for r in self.memos_twice()]
+        configuration, _ = draft(suggest(events, ownership=LOGINS), LOGINS, events=events)
+        self.assertEqual(configuration["owners"]["GET /api/memo"], {"owner": "/creatorId", "items": "/data"})
+
+    def test_one_different_value_keeps_them_apart(self):
+        records = self.memos_twice()
+        records[-1]["response"]["body"]["content"]["data"][0]["creator"]["id"] = 999
+        ranked = {c["rule"]["owner"]: c for c in suggest_all(records, LOGINS)}
+        self.assertIn("/creator/id", ranked)
+        self.assertEqual(ranked["/creatorId"]["same_value"], [])
+
+    def test_a_field_missing_where_the_other_is_present_keeps_them_apart(self):
+        records = self.memos_twice()
+        del records[-1]["response"]["body"]["content"]["data"][0]["creator"]
+        self.assertEqual({c["rule"]["owner"]: c for c in suggest_all(records, LOGINS)}["/creatorId"]["same_value"], [])
 
 
 class SelfEndpointTests(unittest.TestCase):
