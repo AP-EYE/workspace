@@ -163,6 +163,7 @@ function parseOwnership(text) {
 // #288: 운영 서버는 대시보드에서 저장한 설정을 쓰는 동안(소유자 판정 스위치 켬) 그 설정을 AP_EYE_OWNERSHIP_FILE에 쓰고,
 // 쓰지 않을 때는 파일을 지운다. 요청마다 파일을 읽으므로 nginx를 다시 띄우지 않아도 다음 요청부터 바뀐다.
 // 파일이 없으면 지금처럼 AP_EYE_OWNERSHIP을 쓴다. 운영 서버는 임시 파일을 쓴 뒤 이름을 바꾸므로 반쯤 쓴 파일은 읽지 않는다.
+// 한도는 ownership_settings.SHARE_LIMIT과 같다. 운영 서버가 이보다 큰 설정은 저장하지 않고 파일에도 쓰지 않는다(#317 리뷰).
 const OWNERSHIP_FILE_LIMIT = 65536;
 function loadOwnership() {
     const path = process.env.AP_EYE_OWNERSHIP_FILE;

@@ -48,6 +48,42 @@ def check(rows):
     return ownership_settings.check(rows, REVISION)
 
 
+def padded(size: int, *, base=RIGHT, text='x') -> dict:
+    """A valid configuration whose shared file is exactly `size` UTF-8 bytes (#317 review)."""
+    def build(count):
+        return {**base, 'owners': {**base['owners'], 'GET /api/pad/' + text * count: {'owner': '/user/id'}}}
+    unit = len(text.encode('utf-8'))
+    count, rest = divmod(size - ownership_settings.share_size(build(0)), unit)
+    assert rest == 0 and count >= 0, (size, rest, count)
+    config = build(count)
+    assert ownership_settings.share_size(config) == size
+    return config
+
+
+class ShareSizeTests(unittest.TestCase):
+    """#317 review: the gateway ignores a shared file over 64 KiB, so such a configuration is never saved."""
+
+    def test_the_limit_is_the_gateway_limit(self):
+        source = EVIDENCE.read_text(encoding='utf-8')
+        self.assertIn(f'const OWNERSHIP_FILE_LIMIT = {ownership_settings.SHARE_LIMIT};', source)
+
+    def test_up_to_the_limit_passes_and_one_byte_more_is_refused(self):
+        limit = ownership_settings.SHARE_LIMIT
+        at = ownership_settings.validate_config(padded(limit))
+        self.assertIs(ownership_settings.check_size(at), at)
+        with self.assertRaises(ownership_settings.OwnershipError) as refused:
+            ownership_settings.check_size(ownership_settings.validate_config(padded(limit + 1)))
+        self.assertEqual(refused.exception.status, 400)
+        self.assertIn(f'{limit + 1:,}바이트', refused.exception.message)
+
+    def test_counted_in_bytes_not_characters(self):
+        """Korean is 3 UTF-8 bytes but 1 UTF-16 unit: counting bytes is never laxer than the gateway's text.length."""
+        config = padded(ownership_settings.SHARE_LIMIT + 3, text='가')
+        self.assertLess(len(ownership_settings.share_text(config)), ownership_settings.SHARE_LIMIT)
+        with self.assertRaises(ownership_settings.OwnershipError):
+            ownership_settings.check_size(config)
+
+
 class CheckTests(unittest.TestCase):
     """Decision 4: each warning from rows shaped like the stored events, and the minimum traffic."""
 
@@ -236,6 +272,28 @@ class SwitchApiTests(unittest.TestCase):
         self.assertEqual(view['gateway']['error'], '게이트웨이 공유 파일을 쓰지 못했습니다')
         self.assertEqual(view['active']['source'], 'saved')  # the server itself still applies it
 
+    def test_a_configuration_the_gateway_cannot_read_is_not_saved(self):
+        """#317 review: 130,135 bytes were saved and shown as applied while the gateway read nothing."""
+        saved = self.save(RIGHT)['saved']
+        self.turn(True)
+        big = padded(130_135)
+        for path, body in ((BASE, {'config': big, 'revision': saved['id']}), (f'{BASE}/check', {'config': big})):
+            response = self.admin.post(path, json=body)
+            self.assertEqual(response.status_code, 400, response.text)
+            self.assertIn('130,135바이트', response.json()['error'])
+        view = self.admin.get(BASE).json()
+        self.assertEqual((view['saved']['id'], view['applied']), (saved['id'], True))  # the old version stays in use
+        self.assertEqual(json.loads(self.share.read_text(encoding='utf-8')), saved['config'])
+        self.assertEqual(self.save(padded(ownership_settings.SHARE_LIMIT), saved['id'])['gateway']['error'], None)
+
+    def test_an_oversized_version_saved_earlier_is_reported_not_shared(self):
+        saved = self.save(RIGHT)['saved']
+        with patch.object(ownership_settings, 'SHARE_LIMIT', 10):  # as if saved before the limit existed
+            view = self.turn(True)
+        self.assertIn('게이트웨이에 넘기지 못했습니다', view['gateway']['error'])
+        self.assertFalse(self.share.exists())
+        self.assertEqual((view['active']['source'], view['active']['version']), ('saved', saved['id']))
+
     def test_post_apply_check_warns_about_each_wrong_field(self):
         expected = {RIGHT['owners'][API]['owner']: [], OBJECT_LIKE['owners'][API]['owner']: ['mostly_other'],
                     SHARED['owners'][API]['owner']: ['mostly_other', 'same_owner'],
@@ -368,6 +426,16 @@ class GatewayShareTests(unittest.TestCase):
             self.assertEqual(self.owners(share)['status'], 'not_configured')  # never guesses from a broken file
             share.unlink()
             self.assertEqual(self.owners(share)['ids'], [pseud(7)])
+
+    def test_the_largest_configuration_a_save_allows_is_read(self):
+        """#317 review: whatever the server lets through, the gateway reads; one byte more it would ignore."""
+        limit = ownership_settings.SHARE_LIMIT
+        with tempfile.TemporaryDirectory() as folder:
+            share = Path(folder) / 'active.json'
+            share.write_text(ownership_settings.share_text(padded(limit, base=OBJECT_LIKE)), encoding='utf-8')
+            self.assertEqual(self.owners(share), {'status': 'ok', 'ids': [pseud('a@x.example')]})
+            share.write_text(ownership_settings.share_text(padded(limit + 1, base=OBJECT_LIKE)), encoding='utf-8')
+            self.assertEqual(self.owners(share)['status'], 'not_configured')
 
 
 if __name__ == '__main__':

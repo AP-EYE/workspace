@@ -164,9 +164,33 @@ def latest(conn, context: dict) -> dict | None:
             'config': _in_order(row['payload']['config'], row['payload'].get('order'))}
 
 
+# #317 review: the gateway (evidence.js, OWNERSHIP_FILE_LIMIT) ignores a shared file longer than this and makes no
+# owner evidence, while the dashboard would show the version as applied. So a larger configuration is never saved.
+# Counted in UTF-8 bytes, which are never fewer than the UTF-16 units the gateway's `text.length` counts.
+SHARE_LIMIT = 65536
+
+
+def share_text(config: dict) -> str:
+    """The configuration as the gateway's shared file holds it (#288)."""
+    return json.dumps(config, ensure_ascii=False, separators=(',', ':'))
+
+
+def share_size(config: dict) -> int:
+    return len(share_text(config).encode('utf-8'))
+
+
+def check_size(config: dict) -> dict:
+    """`config` if the gateway can read it from the shared file, else OwnershipError (#317 review)."""
+    size = share_size(config)
+    if size > SHARE_LIMIT:
+        raise OwnershipError(400, f'소유자 설정이 너무 큽니다 ({size:,}바이트). 게이트웨이는 {SHARE_LIMIT:,}바이트까지 '
+                                  '읽을 수 있으니 규칙을 줄여 주세요')
+    return config
+
+
 def save(conn, context: dict, username: str, config, expected_revision: str | None, audit) -> dict:
     """Store a new version if nobody saved since `expected_revision` (the id the person started from)."""
-    normalized = validate_config(config)
+    normalized = check_size(validate_config(config))
     with conn.transaction():
         conn.execute('SELECT pg_advisory_xact_lock(%s)', (LOCK,))
         current = latest(conn, context)
@@ -277,11 +301,19 @@ class Active:
         is removed otherwise; the fallback is the same repo file the server reads. Written to a temporary file
         and renamed, so the gateway never reads half a file. Called after a switch change or a save, at
         startup and on every auto-ingest read, so a failed write is retried.
+
+        A version over SHARE_LIMIT (saved before the limit existed) is not written: the gateway would ignore it
+        silently. The file is left as it is and the dashboard shows the error (#317 review).
         """
         if self.share is None:
             return self.gateway
         _, info, config = self._pick(conn)
-        text = json.dumps(config, ensure_ascii=False, separators=(',', ':')) if info['source'] == 'saved' else None
+        text = share_text(config) if info['source'] == 'saved' else None
+        if text is not None and len(text.encode('utf-8')) > SHARE_LIMIT:
+            self._published = object()
+            self.gateway = {'shared': True, 'error': f'소유자 설정이 게이트웨이가 읽을 수 있는 크기({SHARE_LIMIT:,}바이트)를 '
+                                                     '넘어 게이트웨이에 넘기지 못했습니다'}
+            return self.gateway
         if text == self._published and (text is None) != self.share.exists():
             return self.gateway
         try:

@@ -1175,7 +1175,8 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
     @app.post('/api/analyzers/ownership/check')
     def ownership_check(body: OwnershipCheck, _user=Depends(require('admin'))):
         """The configuration as a download would write it, after the same checks as a save (#292 review)."""
-        return {'config': ownership_call(lambda: ownership_settings.validate_config(body.config))}
+        return {'config': ownership_call(lambda: ownership_settings.check_size(
+            ownership_settings.validate_config(body.config)))}
 
     @app.post("/api/scans/preview")
     def preview_scan(body: ScanPlan, user=Depends(require("admin")), conn=Depends(db)):
