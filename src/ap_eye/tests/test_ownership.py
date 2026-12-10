@@ -223,6 +223,13 @@ class WindowFeatureTests(unittest.TestCase):
                 row.pop(key)
         self.assertEqual(win(plain)["missing"]["owner_other_ratio"], "not_computed")
 
+    def test_reason_for_a_route_without_owner_rule_is_not_configured(self):
+        """#318: no owner rule is a configuration gap, not a login that failed to link."""
+        result = rows([login(0, "hmac:t", 5), record(10, "GET", "/api/products/7", token="hmac:t", body={"id": 7})])
+        missing = win(result)["missing"]
+        self.assertEqual(missing["owner_other_ratio"], "not_configured")
+        self.assertEqual(missing["sequential_owner_count"], "not_configured")
+
 
 QUERY_CONFIG = {"owners": {"GET /api/getNote": {"query": "username", "owner_only": True},
                            "GET /api/cart": {"query": "user_id", "owner_only": True}}}

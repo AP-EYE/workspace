@@ -297,10 +297,12 @@ def window(events: list[dict], *, api_id: str, actor: str, start: str, seconds: 
     support["sequential_owner_count"] = len(sequential_owned)
     values["sequential_owner_count"] = (len({owner for event in sequential_owned for owner in event["owners"]})
                                         if sequential_owned else None)
+    # No ownership rule for any request of the window (#318): say so instead of blaming the requests.
+    unconfigured = bool(rows) and all(e.get("owner_status") == "not_configured" for _, e in rows)
     if values["sequential_owner_count"] is None:
         reasons["sequential_owner_count"] = ("empty_window" if not count else
                                              "not_computed" if not any("owners" in e for _, e in rows) else
-                                             "no_sequential_owner")
+                                             "not_configured" if unconfigured else "no_sequential_owner")
     # Stage 2: share of responses owned by someone other than the requester (login-linked identity).
     judged = [event["owner_is_other"] for _, event in rows if event.get("owner_is_other") in (0, 1)]
     support["owner_other_ratio"] = len(judged)
@@ -308,7 +310,7 @@ def window(events: list[dict], *, api_id: str, actor: str, start: str, seconds: 
     if values["owner_other_ratio"] is None:
         reasons["owner_other_ratio"] = ("empty_window" if not count else
                                         "not_computed" if not any("owner_is_other" in e for _, e in rows) else
-                                        "no_owner_identity")
+                                        "not_configured" if unconfigured else "no_owner_identity")
     values["sequential_object_ratio"] = sum(known) / len(known) if len(known) >= MIN_SEQUENTIAL_STEPS else None
     if values["sequential_object_ratio"] is None:
         # "not_computed": the events never went through collector_events (e.g. the operations path
