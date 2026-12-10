@@ -43,7 +43,7 @@ def gateway_ownership(path=OWNERSHIP_SOURCE):
         raise ValueError('Ownership config must be readable JSON') from None
     if not isinstance(config, dict) or set(config) - {'owners', 'logins'}:
         raise ValueError('Ownership config must be an object with owners and logins only')
-    for section, keys in (('owners', ('owner', 'items', 'visibility', 'public')), ('logins', ('token', 'user'))):
+    for section, keys in (('owners', ('owner', 'items', 'visibility', 'public', 'owner_only')), ('logins', ('token', 'user'))):
         rules = config.get(section, {})
         if not isinstance(rules, dict):
             raise ValueError('Ownership config section must be an object')
@@ -52,7 +52,7 @@ def gateway_ownership(path=OWNERSHIP_SOURCE):
             if not method.isupper() or not route_path.startswith('/') or not isinstance(rule, dict) or set(rule) - set(keys):
                 raise ValueError('Ownership config has an invalid route rule')
             if any(isinstance(rule.get(name), str) and rule[name] not in ('',) and not rule[name].startswith('/')
-                   for name in keys if name != 'public'):
+                   for name in keys if name not in ('public', 'owner_only')):
                 raise ValueError('Ownership config pointers must be JSON Pointers')
     text = json.dumps(config, separators=(',', ':'), ensure_ascii=True)
     if len(text.encode()) > OWNERSHIP_LIMIT:
@@ -118,8 +118,8 @@ def run_ml_smoke(compose, env):
 
 def main():
     command = sys.argv[1] if len(sys.argv) == 2 else ''
-    if command not in ('up', 'stop', 'status', 'logs', 'verify', 'verify-ml', 'restart'):
-        raise SystemExit('python scripts/service.py [up|stop|status|logs|verify|verify-ml|restart]')
+    if command not in ('up', 'stop', 'status', 'logs', 'verify', 'verify-ml', 'restart', 'geo-demo'):
+        raise SystemExit('python scripts/service.py [up|stop|status|logs|verify|verify-ml|restart|geo-demo]')
     try:
         env = settings()
     except ValueError as error:
@@ -149,6 +149,11 @@ def main():
         run([*compose, 'exec', '-T', 'ops', 'python', '-m', 'ap_eye.tests.run_service_smoke'], env=env)
         run([*compose, 'cp', 'ops:/tmp/ap-eye-service-check.json', str(STATE / 'last-check.json')], env=env)
         run_ml_smoke(compose, env)
+    elif command == 'geo-demo':
+        # Recreates the gateway with the demo-only XFF trust, then replays scenarios from assumed public IPs.
+        demo = [*compose, '-f', 'src/docker-compose.geo-demo.yml']
+        run([*demo, 'up', '-d', '--no-build', '--wait', '--wait-timeout', '120', 'gateway'], env=env)
+        run([*demo, '--profile', 'geo-demo', 'run', '--rm', 'geo-client'], env=env)
     elif command == 'verify-ml':
         run_ml_smoke(compose, env)
     else:

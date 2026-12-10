@@ -17,16 +17,16 @@ from psycopg.types.json import Jsonb
 from ap_eye.collector.gateway import read_gateway_log
 from ap_eye.analyzers.security_features import summarize_security
 from ap_eye.inventory.store import connect
-from ap_eye.inventory.store import list_apis
-from ap_eye.inventory.traffic import record_traffic, spec_templates
-from .operations import (chart_events, inventory_signature, normalize_events, ownership_config, put,
-                         rule_snapshot)
+from ap_eye.inventory.traffic import record_traffic
+from .operations import (chart_events, inventory_signature, mask_unregistered_paths, normalize_events, ownership_config, put,
+                         rule_snapshot, screening_config)
 from .live_analysis import evaluate_import
 
 MAX_READ = 1_000_000
 # #234: raw object numbers of the last 600 seconds per log, for the sequential flag. In memory only, by
 # design never stored (feature definition, operations rule): after a restart the first requests are -1.
 _SEQUENCES: dict[str, list] = {}
+_SCREENING: dict[str, dict] = {}  # #312 per-cursor Jev memory (raw user IDs, recent raw requests), never stored
 MAX_EVENTS = 5000
 _FROM_ENV = object()  # ingest_once/run_worker callers that pass no ownership read AP_EYE_OWNERSHIP
 
@@ -101,11 +101,12 @@ def recover_gap(conn, path: Path, environment: str, token: str) -> dict:
     # #246 review: requests were lost in the gap, so numbers from before it must not set flags in the new
     # generation. Dropping them even if this transaction rolls back only makes the first flags -1.
     _SEQUENCES.pop(key, None)
+    _SCREENING.pop(key, None)
     return {'state': 'waiting', 'min_valid_start': state['min_valid_start']}
 
 
 def ingest_once(dsn: str, path: Path, source_id: str, *, test_source: str | None = None,
-                ownership=_FROM_ENV) -> dict:
+                ownership=_FROM_ENV, screening=_FROM_ENV) -> dict:
     """Read new whole lines once; persist a sanitized bounded snapshot and cursor atomically.
 
     `ownership` is the response owner configuration loaded at startup (#244 review). Without it this
@@ -113,6 +114,8 @@ def ingest_once(dsn: str, path: Path, source_id: str, *, test_source: str | None
     """
     if ownership is _FROM_ENV:
         ownership = ownership_config()
+    if screening is _FROM_ENV:
+        screening = screening_config()
     if not source_id.strip() or len(source_id) > 200 or not path.is_file():
         raise ValueError('A configured real gateway source and readable log are required')
     environment = 'test' if test_source else 'observed'
@@ -194,10 +197,7 @@ def ingest_once(dsn: str, path: Path, source_id: str, *, test_source: str | None
                         'alerts': (prior_security.get('alerts', []) + current_security['alerts'])[-MAX_EVENTS:]}
             # An unknown route may contain a credential in any segment. Keep
             # only paths matched to a registered spec; never store raw paths.
-            templates = spec_templates([row for row in list_apis(conn) if 'openapi' in row['sources']])
-            safe_events = [event if any(method == event['method'] and pattern.fullmatch(event['path'])
-                                        for pattern, _, method in templates)
-                           else {**event, 'path': '/unmapped'} for event in events]
+            safe_events = mask_unregistered_paths(conn, events)
             # #233: logins seen in earlier reads link later reads; original paths only match owner rules.
             # Not `identity`: that name is the log file's device:inode below.
             owner_logins = dict(previous.get('owner_logins') or {})
@@ -207,9 +207,16 @@ def ingest_once(dsn: str, path: Path, source_id: str, *, test_source: str | None
             # ONE stateful derivation yields the rule rows AND the /2 request projections (same ownership
             # identity, same causal sequence state): they can never disagree.
             projected: list[dict] = []
+            # #312: copies like `sequence`, kept only after the commit below.
+            memory = _SCREENING.get(key, {'users': {}, 'history': {}})
+            read_screening = None if screening is None else {
+                **screening, 'users': dict(memory['users']),
+                'history': {actor: list(items) for actor, items in memory['history'].items()}}
+            pending_jev = {}
             normalized, anonymous = normalize_events(conn, safe_events, ownership=ownership,
                                                      identity=owner_logins, rule_paths=[event['path'] for event in events],
-                                                     sequence=sequence, projected=projected)
+                                                     sequence=sequence, projected=projected, screening=read_screening,
+                                                     pending_jev=pending_jev)
             for event in normalized:
                 if event['record_id'] is not None:
                     event['record_id'] = hashlib.sha256(
@@ -242,16 +249,18 @@ def ingest_once(dsn: str, path: Path, source_id: str, *, test_source: str | None
                        'environment': environment, 'inventory_signature': inventory_signature(conn),
                        'min_valid_start': cutoff,
                        'last_seen': max((event['time'] for event in events), default=previous.get('last_seen'))}
-            batch = previous.get('batch_id')
-            if batch:
+            previous_batch = previous.get('batch_id')
+            batch = previous_batch or secrets.token_hex(16)
+            rules, revision = rule_snapshot(conn)
+            changed = evaluate_import(conn, batch, payload, 'gateway-worker', rules, revision, origin='auto_window',
+                                      pending_jev=pending_jev)
+            if previous_batch:
                 updated = conn.execute("UPDATE ops_records SET payload=%s, at=now() WHERE id=%s AND kind='traffic' RETURNING id",
                                        (Jsonb(payload), batch)).fetchone()
                 if not updated:
                     raise ValueError('Acknowledged traffic snapshot is missing')
             else:
-                batch = put(conn, 'traffic', {'username': 'gateway-worker'}, payload)
-            rules, revision = rule_snapshot(conn)
-            changed = evaluate_import(conn, batch, payload, 'gateway-worker', rules, revision, origin='auto_window')
+                put(conn, 'traffic', {'username': 'gateway-worker'}, payload, record_id=batch)
             state = {'environment': environment, 'source_name': source_id,
                      'source_id': file_source_id, 'batch_id': batch,
                      'generation': previous.get('generation'),
@@ -268,6 +277,8 @@ def ingest_once(dsn: str, path: Path, source_id: str, *, test_source: str | None
             conn.execute("INSERT INTO ops_records (id, kind, username, payload) VALUES (%s,'ingest_cursor','gateway-worker',%s) "
                          'ON CONFLICT (id) DO UPDATE SET payload=EXCLUDED.payload', (key, Jsonb(state)))
         _SEQUENCES[key] = sequence  # committed: the cursor moved past these lines
+        if read_screening is not None:
+            _SCREENING[key] = {'users': read_screening['users'], 'history': read_screening['history']}
         return {'state': 'running', 'parsed': counts['parsed'], 'failed': counts['failed'],
                 'pending_bytes': pending, 'evaluations_changed': changed}
 
@@ -290,7 +301,8 @@ def _record_failure(dsn: str, path: Path, source_id: str, environment: str, reas
 
 
 def run_worker(dsn: str, path: Path, source_id: str, stopped: threading.Event, *,
-               test_source: str | None = None, interval: float = 2.0, ownership=_FROM_ENV) -> None:
+               test_source: str | None = None, interval: float = 2.0, ownership=_FROM_ENV,
+               screening=_FROM_ENV) -> None:
     """Dedicated loop; chart requests never drive this worker or mutate the DB.
 
     The server passes the ownership configuration it loaded at startup. The file is never read again
@@ -299,10 +311,12 @@ def run_worker(dsn: str, path: Path, source_id: str, stopped: threading.Event, *
     environment = 'test' if test_source else 'observed'
     if ownership is _FROM_ENV:
         ownership = ownership_config()
+    if screening is _FROM_ENV:
+        screening = screening_config()
     try:
         while not stopped.is_set():
             try:
-                ingest_once(dsn, path, source_id, test_source=test_source, ownership=ownership)
+                ingest_once(dsn, path, source_id, test_source=test_source, ownership=ownership, screening=screening)
             except (OSError, UnicodeError, ValueError) as error:
                 reason = 'source_unavailable' if isinstance(error, OSError) else 'processing_failed'
                 try:

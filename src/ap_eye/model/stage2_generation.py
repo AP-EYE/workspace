@@ -6,8 +6,11 @@ remain model-generated in evidence and context. Never rewrite a model response.
 """
 from __future__ import annotations
 
-from .contract import (STAGE2_BASIS_STATES, STAGE2_SCHEMA_VERSION, Stage2ContractError,
+from .contract import (STAGE2_BASIS_STATES, STAGE2_CONFIDENCE_UNKNOWN, STAGE2_SCHEMA_VERSION, Stage2ContractError,
                        stage2_combination_matches, stage2_decision_bases)
+
+FACT_MODEL = 'log-facts'  # result `model` when log facts decided without a model call (#312)
+FACT_EVIDENCE = '로그에서 규칙으로 확인한 사실이다(log_facts). 모델을 부르지 않았다.'
 
 
 REASONS = {
@@ -39,6 +42,27 @@ def fact_decision(facts: dict[str, str]) -> tuple[str, dict] | None:
             if stage2_combination_matches(facts, combination):
                 return decision, combination
     return None
+
+
+def fact_analysis(facts: dict[str, str], evidence_catalog: dict[str, str]) -> dict | None:
+    """The analysis body when log facts alone decide (fact_decision), citing every fact's evidence ref; else None.
+
+    None also when a fact has no evidence ref to cite: the model then runs with the decision pinned as before.
+    """
+    forced = fact_decision(facts)
+    if forced is None:
+        return None
+    basis, cited = {}, []
+    for kind in STAGE2_BASIS_STATES:
+        refs = [ref for ref, category in evidence_catalog.items() if category == kind] if kind in facts else []
+        if kind in facts and not refs:
+            return None
+        basis[kind] = {'state': facts.get(kind, 'unknown'), 'refs': refs}
+        cited += refs
+    return {'schema_version': STAGE2_SCHEMA_VERSION, 'decision': forced[0], 'confidence': STAGE2_CONFIDENCE_UNKNOWN,
+            'reason': REASONS[_reason_key(forced[1])], 'basis': basis,
+            'evidence': [{'ref': ref, 'reason': FACT_EVIDENCE} for ref in cited],
+            'context': {'refs': [], 'limitations': [], 'suggested_checks': []}}
 
 
 def check_facts(value: dict, facts: dict[str, str]) -> dict:

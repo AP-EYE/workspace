@@ -31,7 +31,7 @@ assert.doesNotMatch(html,/class="chart-request-line"/);
 assert.match(html,/chart-http-client/);
 assert.match(html,/요청 거절 또는 요청 오류 \(4xx\)/);
 assert.match(html,/서버 오류 \(5xx\)/);
-assert.match(nodes['#chart-summary'].textContent,/서버 오류 1건/);
+assert.equal(nodes['#chart-summary'].textContent,'');  // summary line removed (#312); 5xx counts stay in the chart and table
 data.apis[0].api_id='<img src=x onerror=bad>';
 ctx.drawTrafficChart(data);
 assert.doesNotMatch(nodes['#traffic-charts'].innerHTML,/<img/);

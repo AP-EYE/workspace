@@ -39,13 +39,18 @@ assert.match(html,/저장된 실행 이력/);
 const els=new Map(), timers=[], requests=[], downloads=[];
 const el=key=>{
   if (!els.has(key)) els.set(key,{value:key==='#analysis-search'?'':'all',textContent:'',innerHTML:'',listeners:{},isConnected:true,hidden:false,
+    closest:()=>({insertAdjacentHTML(_position, html){el('#page').innerHTML+=html;}}),
+    insertAdjacentHTML(_position, html){el('#page').innerHTML+=html;},setAttribute(n,v){this[n]=v;},
     querySelectorAll:()=>[],querySelector:()=>null,contains:()=>true,addEventListener(n,f){this.listeners[n]=f;}});
   return els.get(key);
 };
-const live={analyses:[row],stage2:{[row.id]:job}};
+const live={analyses:[row],stage2:{[row.id]:job},log_replay:true};
+const replayRow={...row,id:'new-run',payload:{origin:'log_replay',api_id:'GET /replay',screen:{prefilter_passed:1}}};
+const replayJob={id:'replay-job',state:'skipped'};
+const replayData={analyses:[replayRow],stage2:{[replayRow.id]:replayJob},history:{[replayRow.id]:[replayJob]},parsed:1,evaluated:1};
 const browser=vm.createContext({safe,kst:String,structuredClone,Blob,URLSearchParams,
   URL:{createObjectURL:blob=>{downloads.push(blob);return 'blob:test';},revokeObjectURL(){}},
-  $:el,api:async path=>{requests.push(path);return path.endsWith('/stage2')?{history:[job]}:live;},
+  $:el,api:async path=>{requests.push(path);return path.startsWith('/api/traffic/log-replays/')?replayData:path.endsWith('/stage2')?{history:[job]}:live;},
   setTimeout:fn=>{timers.push(fn);return timers.length;},location:{pathname:'/traffic',search:''},
   document:{hidden:false,activeElement:null,getElementById:id=>el('#'+id),body:{append(){}},createElement:()=>({click(){},remove(){}})}});
 vm.runInContext(code,browser);
@@ -71,6 +76,23 @@ await el('#iv-file-close').listeners.click();
 assert.equal(el('#iv-file-notice').hidden,true);
 assert.match(el('#iv-detail').innerHTML,/id="iv-rerun"/);
 assert(bindings>bound);
+assert.match(el('#page').innerHTML,/로그 다시 분석/);
+browser.replayPost=async(url, body)=>{
+  assert.equal(url,'/api/traffic/log-replays');
+  assert.equal(body.text,'gateway test log');
+  assert.match(el('#iv-file-status').textContent,/1차 선별 실행 중/);
+  return {id:'run-1'};
+};
+vm.runInContext('opsPost = replayPost;',browser);
+await el('#iv-replay').listeners.change({target:{files:[{size:16,name:'sample.log',text:async()=>'gateway test log'}],value:'sample.log'}});
+assert.match(el('#iv-file-name').textContent,/로그 재분석/);
+assert.match(el('#iv-detail').innerHTML,/GET \/replay/);
+assert.match(el('#iv-detail').innerHTML,/미호출/);
+assert.match(el('#iv-counts').innerHTML,/전체/);
+await el('#iv-export').listeners.click();
+assert.equal(JSON.parse(await downloads[1].text()).analyses[0].id,replayRow.id);
+await el('#iv-file-close').listeners.click();
+assert.equal(el('#iv-file-notice').hidden,true);
 if (process.argv[2]) {
   const input=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));
   const archive=ctx.opsResultFileBuild(input.analyses,input.stage2,input.history,input.analyses[0]?.id);

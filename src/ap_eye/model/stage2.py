@@ -21,18 +21,21 @@ from .connector import (ModelResponseError, ModelUnavailable, _model_identity,
                         validate_config)
 from .contract import (STAGE2_BASIS_STATES, STAGE2_ERROR_CODES, STAGE2_SCHEMA_VERSION,
                        Stage2ContractError, build_summary, make_stage2_result,
-                       parse_stage2_analysis, _numbers_only)
+                       parse_stage2_analysis, validate_stage2_analysis, _numbers_only)
 from .routing import ml_branch_state
-from .stage2_generation import (REASONS, check_consistency, check_facts, consistency_note, generation_schema,
-                                implied_decision, validate_conclusion)
+from .stage2_generation import (FACT_MODEL, REASONS, check_consistency, check_facts, consistency_note, fact_analysis,
+                                generation_schema, implied_decision, validate_conclusion)
 
 CONFIG_PATH = Path(__file__).with_name('stage2-config.json')
 INPUT_VERSION = 'ap-eye.stage2-input/1'
 SESSION_INPUT_VERSION = 'ap-eye.stage2-input/2'
-ANALYZER_VERSION = 'ap-eye.stage2-analyzer/10'
+ANALYZER_VERSION = 'ap-eye.stage2-analyzer/14'  # /11 (#312): fact decisions skip the model; /12: Jev policy evidence; /13: Jev suspect fact; /14: Jev is evidence only, never a fact
 RULE_SOURCE_REF, ML_SOURCE_REF = 'first-stage-input', 'first-stage-ml'
 SEMIF_SOURCE_REF = 'first-stage-semif'
-GENERATED_SOURCE_REFS = (RULE_SOURCE_REF, ML_SOURCE_REF, SEMIF_SOURCE_REF)
+JEV_SOURCE_REF, JEV_REF = 'first-stage-jev', 'ev:jev:1'
+GENERATED_SOURCE_REFS = (RULE_SOURCE_REF, ML_SOURCE_REF, SEMIF_SOURCE_REF, JEV_SOURCE_REF)
+_JEV_CHOICES = ('normal', 'suspect', 'insufficient')
+_JEV_RULE = re.compile(r'[^\x00-\x1f\x7f]{1,300}')
 _SAFE_VERSION = re.compile(r'[A-Za-z0-9._-]{1,32}')
 _SAFE_ANALYZER = re.compile(r'[a-z0-9_]{1,40}')
 _SHA256 = re.compile(r'[0-9a-f]{64}')
@@ -101,6 +104,7 @@ def session_facts(session: dict | None) -> dict[str, str]:
     - authorization (#281): the anchor's API is reviewed `owner_only` and its configured owners are known;
       any returned owner other than the requester is denied; a single object of the requester's is allowed;
       a list of only the requester's objects stays undecided because items without an owner are skipped.
+    - object=confirmed (#312): set with authorization, whose owners were read at the reviewed object location.
     """
     anchor = _session_anchor(session)
     if not anchor:
@@ -123,6 +127,8 @@ def session_facts(session: dict | None) -> dict[str, str]:
                 facts['authorization'] = 'denied'
             elif not resp.get('owner_list'):
                 facts['authorization'] = 'allowed'
+            if 'authorization' in facts:
+                facts['object'] = 'confirmed'
     status = anchor.get('status')
     if status in (401, 403) and resp.get('content') == 'none':
         facts['access'] = 'blocked'
@@ -159,7 +165,7 @@ def session_refs(session: dict | None) -> dict[str, str]:
                 and any(k.rsplit('.', 1)[-1].lower() not in _SESSION_FLAG_LEAVES for k in actor_info['ids'])
                 or 'identity' in facts):
             refs['ev:session:identity'] = 'identity'
-        if anchor.get('object'):
+        if anchor.get('object') or 'object' in facts:
             refs['ev:session:object'] = 'object'
         if 'authorization' in facts:
             refs['ev:session:authorization'] = 'authorization'
@@ -169,6 +175,7 @@ def session_refs(session: dict | None) -> dict[str, str]:
 
 
 def input_facts(prepared: dict) -> dict[str, str]:
+    # #312: only deterministic log facts. Jev answers vary between identical calls, so they never become facts.
     return session_facts(prepared.get('session')) if 'session' in prepared else {}
 
 
@@ -278,8 +285,32 @@ def ml_observation(ml: object) -> dict | None:
     return value
 
 
+def jev_evidence(screen: object) -> dict | None:
+    """#312: the anchor request's Jev answer as one bounded evidence item, or None.
+
+    Jev screened the request against the operator's reviewed read policy for its endpoint. Its answers vary
+    between identical calls, so the item is always an ``observation``, never authorization evidence.
+    Only the choice, three finite probabilities and the reviewed policy text are copied.
+    """
+    jev = screen.get('anchor_jev') if isinstance(screen, dict) else None
+    if not isinstance(jev, dict) or jev.get('choice') not in _JEV_CHOICES:
+        return None
+    value = {'source': 'jev', 'choice': jev['choice'],
+             'meaning': 'policy screening of this request: suspect = likely reads an object the policy denies '
+                        'to this requester, normal = consistent with the policy, insufficient = cannot tell'}
+    probabilities = jev.get('probabilities')
+    if (isinstance(probabilities, dict) and set(probabilities) == set(_JEV_CHOICES)
+            and all(type(p) in (int, float) and math.isfinite(p) and 0 <= p <= 1 for p in probabilities.values())):
+        value['probabilities'] = {key: round(float(probabilities[key]), 3) for key in _JEV_CHOICES}
+    rule = jev.get('rule')
+    reviewed = isinstance(rule, str) and bool(_JEV_RULE.fullmatch(rule))
+    value['policy'] = rule if reviewed else 'not defined: no reviewed rule for this endpoint'
+    return {'ref': JEV_REF, 'kind': 'observation', 'source_ref': JEV_SOURCE_REF,
+            'text': json.dumps(value, ensure_ascii=False, allow_nan=False)}
+
+
 def prepare_routed_input(rule: object, ml: object, route: dict, *, evidence: list | tuple = (),
-                         session: dict | None = None, semif: object = None) -> dict:
+                         session: dict | None = None, semif: object = None, screen: object = None) -> dict:
     """Input snapshot for a server-derived sequential rule-then-ML route (``routing.route_first_stage``).
 
     The rule and ML branches become separate generated observations (source_ref ``first-stage-input``
@@ -313,6 +344,9 @@ def prepare_routed_input(rule: object, ml: object, route: dict, *, evidence: lis
     if observation is not None:
         generated.append({'ref': 'ev:observation:2', 'kind': 'observation', 'source_ref': ML_SOURCE_REF,
                           'text': json.dumps(observation, ensure_ascii=False, allow_nan=False)})
+    jev = jev_evidence(screen)
+    if jev is not None:
+        generated.append(jev)
     if not isinstance(evidence, (list, tuple)):
         raise ValueError('invalid evidence summaries')
     return prepare_input({'status': 'ok', 'decision': state}, evidence=evidence, generated=generated, session=session)
@@ -359,6 +393,7 @@ evidence[].reason에서도 log_facts와 basis의 확인 상태를 뒤집거나 �
 미확인/충돌/그 밖의 조합은 보류하고 context.limitations에 구체적인 부족 사유를 적는다.
 요청량, HTTP 200, 타인 소유, 높은 confidence만으로 위반을 확정하지 않는다.
 규칙 신호(source=rule), ML 신호(source=ml), 소유자 규칙 신호(source=semif)는 선별 신호일 뿐 인가 근거가 아니다. 이상 신호만으로 denied나 BOLA를 확정하지 않는다.
+정책 선별(source=jev)은 운영자가 검토한 읽기 정책(policy)에 이 요청을 대조한 선별 신호다. 같은 입력에도 답이 달라질 수 있어 인가 근거가 아니며 authorization 근거로 인용하지 않는다.
 basis의 refs는 해당 kind만 인용하며 그 ref를 evidence에도 한 번씩 설명한다.
 evidence에 ref와 reason을 쓰지 않은 항목은 basis.refs에 인용할 수 없다. evidence가 []이면 모든 basis.refs도 []이다.
 output_schema.evidence 순서대로 제공된 ref마다 reason을 하나씩 작성한다. 근거가 불충분하면 그 한계를 설명하며, 설명했다는 이유로 확인된 사실로 취급하지 않는다.
@@ -431,8 +466,17 @@ def analyze_stage2(prepared: dict, *, analysis_id=None, backend=None, config=Non
         if rebuilt != prepared:
             raise ValueError('invalid input')
         system, user = render_stage2_prompt(prepared)
+        facts = input_facts(prepared)
+        # #312: a decision whose whole combination is log facts needs no model call.
+        decided = fact_analysis(facts, catalog(prepared))
+        if decided is not None:
+            decided = validate_conclusion(check_facts(
+                validate_stage2_analysis(decided, evidence_catalog=catalog(prepared)), facts))
     except Exception:
         return finish('error', 'invalid_input')
+    if decided is not None:
+        context['model'] = FACT_MODEL
+        return finish('ok', analysis=decided)
     try:
         if backend is None:
             from .backends.ollama import OllamaBackend

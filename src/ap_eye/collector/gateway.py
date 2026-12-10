@@ -125,8 +125,9 @@ def _client(client) -> dict:
     def kind(value, known):
         return value if isinstance(value, str) and value in known else UNKNOWN
 
+    from .geoip import sanitize as geo
     from .ip_reputation import sanitize
-    return {"ip_reputation": sanitize(client.get("reputation")),
+    return {"ip_reputation": sanitize(client.get("reputation")), "geo": geo(client.get("geo")),
             "client_ip": printed(client.get("ip")), "client_ip_kind": kind(client.get("ip_kind"), IP_KINDS),
             "user_agent": printed(client.get("ua")), "user_agent_kind": kind(client.get("ua_kind"), UA_KINDS)}
 

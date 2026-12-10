@@ -945,9 +945,11 @@ class OpsIntegrationTests(unittest.TestCase):
             self.assertEqual(local.post('/api/inputs/gateway-local', json={}).status_code, 200)
             batch = event_batch()
             self.assertEqual(local.post('/api/inputs/gateway-local', json={}).status_code, 200)
+            # #312: the 8 earlier windows are evaluated too; the alert is the 00:40 window.
             alert = next(row for row in local.get('/api/operations').json()['analyses']
                          if row['payload'].get('origin') == 'import_window'
-                         and row['payload']['result']['status'] == 'ok')
+                         and row['payload']['result']['status'] == 'ok'
+                         and row['payload']['start'].startswith('2026-10-01T00:40'))
             self.assertEqual((alert['payload']['result']['observed']['requests'],
                               alert['payload']['result']['alert']), (20, True))
             self.assertEqual(local.post('/api/results/' + alert['id'] + '/state',
@@ -1036,7 +1038,9 @@ class OpsIntegrationTests(unittest.TestCase):
             local.cookies.update(admin.cookies)
             self.assertEqual(local.post('/api/inputs/gateway-local', json={}).status_code, 200)
             overview = local.get('/api/operations').json()
-            first = overview['analyses'][0]
+            # #312: the 8 earlier windows are evaluated too; the alert is the 00:40 window.
+            first = next(row for row in overview['analyses']
+                         if row['payload']['start'].startswith('2026-10-01T00:40'))
             self.assertEqual((first['payload']['result']['status'], first['payload']['result']['alert']), ('ok', True))
             boundary_start = overview['input']['traffic']['payload']['min_valid_start']
             alert = first
