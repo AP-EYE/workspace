@@ -544,8 +544,8 @@ IP·UA는 원문을 남기지 않으면서도 "같은 값인지"는 알아야 �
 
 | 피처 | 계산 | 결측(-1) | 분모(`support`) |
 |---|---|---|---|
-| `sequential_owner_count` (1단계, PR #191 리뷰안) | 순차 표시가 1이고 소유자를 읽은 응답들의 서로 다른 소유자 수. 내 객체를 연달아 열면 1, 여러 사람 객체를 열거하면 여러 명 | 그런 응답이 없음(`no_sequential_owner`), 소유자 정보 없는 이벤트(`not_computed`) | 그런 응답 수 |
-| `owner_other_ratio` (2단계) | 요청자 ID를 확인한 2xx 응답 중 남의 소유자 비율 | 확인한 응답이 없음(`no_owner_identity`), `not_computed` | 확인한 응답 수 |
+| `sequential_owner_count` (1단계, PR #191 리뷰안) | 순차 표시가 1이고 소유자를 읽은 응답들의 서로 다른 소유자 수. 내 객체를 연달아 열면 1, 여러 사람 객체를 열거하면 여러 명 | 그런 응답이 없음(`no_sequential_owner`), 소유자 정보 없는 이벤트(`not_computed`), 창의 모든 요청에 소유자 규칙이 없음(`not_configured`, #318) | 그런 응답 수 |
+| `owner_other_ratio` (2단계) | 요청자 ID를 확인한 2xx 응답 중 남의 소유자 비율 | 확인한 응답이 없음(`no_owner_identity`), `not_computed`, 창의 모든 요청에 소유자 규칙이 없음(`not_configured`, #318) | 확인한 응답 수 |
 
 분모는 #191 때와 같이 피처가 아니라 `support`로 낸다. 기준 창이 0인 사용자에게 숫자 가드 오탐이 나지 않게 하려는 것이다.
 
@@ -616,6 +616,41 @@ IP·UA는 원문을 남기지 않으면서도 "같은 값인지"는 알아야 �
 - ~~쿠키 세션 앱(Memos)은 요청자를 연결하지 못한다~~ → **쿠키 로그인을 지원한다(2026-11-27).** 로그인 규칙에 토큰 위치 대신 세션 쿠키 이름을 적는다: `"POST /api/auth/signin": {"cookie": "memos_session", "user": "/data/id"}`. 게이트웨이가 로그인 응답의 Set-Cookie를 이름별 지문으로 남기고(#213·#219) 공통 이벤트가 그 지문만 `response.set_cookie`로 옮긴다. 이후 요청의 요청자는 세션 쿠키 지문(`memos_session=hmac:…`)이라 로그인과 이어진다. 로그아웃(빈 값), 키 없이 가린 값(`***`), 이전 문자열 로그는 쓰지 않는다. 세션 쿠키 이름이 여럿 붙은 요청이나, 요청자 규칙이 세션 쿠키로 알아보지 못하는 이름이 다른 쿠키와 함께 오는 요청은 이어지지 않는다(-1). Memos 0.9 응답 모양(로그인 `data.id`, 세션 쿠키 `memos_session`)은 `docs/akto/baseline/runs/20261021-memos090-har` 기록으로 맞췄고, 확인은 합성 로그였고, 실제 Memos 0.9.0 로그로도 확인했다(2026-12-04, 위 "실제 Memos 확인"). 예: `src/examples/ownership-memos.json`.
 - 같은 토큰을 여러 사용자가 공유하거나 토큰이 갱신되면 짝이 바뀐다(정할 것 5). 지금은 가장 최근 로그인을 쓴다.
 - 소유자 필드 위치는 사람이 설정한다. 게이트웨이 로그로 후보를 추천하는 도구는 #235(`screening/owner_suggest.py`, [`2026-11-25-owner-field-suggestion`](../2026-11-25-owner-field-suggestion/README.md))이고, 자동으로 적용하지는 않는다.
+
+## 12. 구현: `screening-features/7`, `request-features/3` (#318 #289 로그 진단)
+
+#289 공유 데이터셋([`issue289-development-v1`](../../dataset/issue289-development-v1/TEAM-GUIDE.md))의 입력 파일(train 52,632건, calibration 10,528건, development 11,461건)에 공통 창 피처 21개, ML 창 피처 4개, ML 요청 피처 8개를 돌려 결측과 그 이유를 셌다. 정답 파일(`*-truth`)과 봉인된 평가 후보는 쓰지 않았다. 성능 검증과 재학습은 하지 않았다.
+
+다시 돌리는 법: `cd src && python -m ap_eye.research.feature_gaps_289` (수정 전 객체 ID 규칙은 `--before-318`). 공유 행은 가명이라 원시 게이트웨이 이벤트를 다시 만들 수 없다. 그래서 행을 `collector_events`가 만들었을 안전한 행으로 옮겨 `features.window`, `behavior_rules.aggregate_window`와 `window_to_vector`에 넣었다. 창은 300초, API·요청자별이다. 아래 숫자는 train 창 17,070개 기준이다.
+
+### 고친 것
+
+| | 찾은 것 | 고친 것 | 결과 (train 창) |
+|---|---|---|---|
+| A | 객체를 쿼리로 고르는 API(DVAPI `GET /api/getNote?username=`, VulnShop `GET /api/cart?user_id=`)는 경로에 변수가 없어 `record_id`가 없었다. 창의 `distinct_object_count`가 항상 -1이었다. | 경로 변수가 없으면, 검토한 소유자 규칙의 `query` 키(#281) 값을 객체 ID로 쓴다(`features.request_object_id`). 값이 정확히 하나일 때만 쓰고, 경로 변수가 있으면 경로가 우선이다. 운영 경로(`ops/operations.normalize_events`)도 같은 함수를 쓴다. 명세에 없어 `/unmapped`로 가린 경로에는 쓰지 않는다. | getNote 창 1,157개의 `distinct_object_count` 결측이 0이 됐다. 전체 결측은 12,410개에서 11,253개로 줄었다. |
+| C | 소유자 규칙이 없는 API의 창도 `owner_other_ratio` 결측 이유가 `no_owner_identity`(요청자 ID를 확인하지 못함)였다. | 창의 모든 요청이 `owner_status = not_configured`이면 이유를 `not_configured`로 적는다. `sequential_owner_count`도 같다. 값은 바뀌지 않는다. | `owner_other_ratio` 결측 11,253개 중 9,415개가 `not_configured`, 1,838개가 `no_owner_identity`로 나뉜다. |
+
+A로 `record_id`가 생긴 API는 `record_sequential`(숫자 ID일 때), 요청별 `recent_distinct_objects`·`object_seen_before`, ML 창 `distinct_ratio`, ML 요청 추가 피처 `unique_targets_recent`도 값이 바뀐다. 그래서 공통 피처는 `screening-features/7`, 요청별 피처는 `request-features/3`으로 올렸다. 기준 창은 분석할 때마다 보관된 요청에서 새로 계산하므로(`ops/live_analysis.semif_result`), 이전 버전으로 저장한 창을 다시 읽어 계산하는 곳은 없다. 이미 저장된 판정 결과에는 계산할 때의 버전이 그대로 남는다.
+
+규칙 엔진 판정도 바뀐다. 기본 규칙 `denied_multi_object_403`(`analyzers/rules.json`, 5분 안에 서로 다른 객체 5개 이상 403)은 객체 ID가 없는 403 요청이 있으면 판단을 보류했다(`insufficient_data`). 이제 쿼리로 객체를 고르는 API에서도 403 객체를 세어, 예를 들어 getNote에서 서로 다른 `username` 5개에 403을 받으면 경보가 난다(`test_ops_sequential.QueryObjectTests`). #312 사전 필터와 Jev는 원본 이벤트를 직접 읽으므로 이 수정과 관계없다.
+
+### 모델 번들 호환
+
+- 요청 모델 번들(develop의 #214 `vulnshop_request_bola_v1`, 리뷰 중인 PR #327의 `request_bola_multimodel_v1`)은 둘 다 VulnShop `GET /api/users/{id}`만 쓴다. 이 API는 경로 변수가 있어 A로 값이 바뀌지 않는다. **두 번들은 재학습 없이 그대로 쓸 수 있다.**
+- ML 요청 피처 계약 `ap-eye.ml-request-features/2`는 올리지 않았다. 올리면 기존 번들이 모두 읽히지 않게 된다(fail closed). 소유자 `query` 규칙이 있는 API로 번들을 새로 만들 때만 `record_sequential` 분포가 달라지므로, 그런 번들은 #318 이후 코드로 학습해야 한다. 이 판단은 ML 코드 담당(h34hg0)의 리뷰로 확정한다.
+- #289 데이터셋에 미리 계산된 `features`는 데이터셋을 만들 때 고정된 값이라 이 수정으로 바뀌지 않는다.
+
+### 고치지 않은 것
+
+| 묶음 | 내용 | 이유 |
+|---|---|---|
+| ML 창 `distinct_ratio` | 객체 ID가 하나도 없는 창(train 11,253개)에서 `0 / 요청 수 = 0`이 된다. `ml_window_adapter`가 적어 둔 "결측을 0으로 바꾸지 않는다"와 어긋난다. | `behavior_rules.aggregate_window`는 ML 코드 담당(h34hg0)의 코드다. 빈 값으로 바꾸면 그 창은 점수를 못 매기게 되므로 방향을 담당자와 정한다. |
+| 소유자 설정 | VulnShop `GET /api/cart`는 정상 사용에서 쿼리 없이 호출되어(1,951건) 소유자를 못 구한다. 응답 `/user_id`가 로그인 사용자와 같았다(세션으로 이은 1,951건 모두). | 피처 코드가 아니라 데이터셋의 소유자 설정(`policy-observation-config.json`) 문제다. 데이터셋 담당과 제품 소유자 설정에 따로 알린다. |
+| 데이터 한계 | IP·User-Agent·IP 평판 피처 4개(`ip_distinct_count`, `ua_distinct_count`, `ua_automation_ratio`, `ip_reputation`)는 공유 데이터에 출처 정보가 없어 모든 창에서 -1이다. 소유자 규칙이 없는 API는 `OTHER_CONFIG_UNMAPPED` 하나로 가려져 있다(전체 요청의 약 절반). 숫자 객체 ID는 가명이라 순차 표시를 다시 계산할 수 없다. | 코드가 아니라 데이터 형식 때문이다. |
+| 정의상 결측 | 요청 1건짜리 창의 간격 피처(그래서 ML 창의 52%를 점수 매길 수 없음), UUID·문자열 ID의 순차 표시, 2xx가 아닌 응답의 소유자, 정상 창에서 늘 -1인 `sequential_owner_count`(#191 리뷰 설계) | 정의대로다. |
+| 정의 차이 | ML 요청 `response_object_count`는 모든 상태 코드에서 세고, 공통 창 `response_object_sum`은 2xx만 센다. | 각자 정의대로 계산된다. |
+
+확인한 것: VulnShop `GET /api/users/{id}`의 `owner_is_other`를 세션으로 로그인과 이어 다시 계산하니, 데이터셋에 미리 계산된 값과 6,486건 모두 같았다.
 
 ## 한계
 
