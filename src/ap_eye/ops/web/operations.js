@@ -2439,9 +2439,12 @@ const opsOwnerLogins = (logins, added) => {
       + found.filter((item) => item.rule.user).map((item) => `<li><code>${safe(item.route)}</code> ${safe(opsOwnerLoginRule(item.rule))} · 로그인 ${safe(item.logins)}번</li>`).join('')
       + '</ul><div class="backup-actions"><button type="button" id="owner-use-logins">찾은 로그인 위치를 설정에 넣기</button></div></div>';
   }
+  // A login whose user ID place could not be picked: none came back often enough, or several did equally (#309).
   const partial = found.filter((item) => !item.rule.user);
+  const place = (item) => `${safe(item.route)}(${safe(opsOwnerLoginRule(item.rule))}${item.user_ambiguous
+    ? `, 사용자 ID 후보 ${item.user_candidates.map((candidate) => safe(candidate.user)).join(' · ')}` : ''})`;
   return logins?.source === 'none' && partial.length
-    ? `<p class="hint" data-owner-logins>로그인으로 보이는 요청은 있지만 사용자 ID 위치를 찾지 못했어요: ${partial.map((item) => `${safe(item.route)}(${safe(opsOwnerLoginRule(item.rule))})`).join(', ')}. logins를 직접 적어 주세요.</p>` : '';
+    ? `<p class="hint" data-owner-logins>로그인으로 보이는 요청은 있지만 사용자 ID 위치를 하나로 정하지 못했어요: ${partial.map(place).join(', ')}. 맞는 위치를 logins에 직접 적어 주세요.</p>` : '';
 };
 const opsOwnerPointer = (rule) => (rule.query ? `?${rule.query}` : rule.items ? `${rule.items}[]${rule.owner}` : rule.owner);
 // owners·logins always, selves (#282) only when the configuration has it, so a save or download keeps it.

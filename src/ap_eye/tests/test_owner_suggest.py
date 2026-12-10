@@ -775,6 +775,35 @@ class LoginSuggestTests(unittest.TestCase):
         self.assertEqual(self.logins(unused), [])  # no later request carried the token
         self.assertIsNone(inferred_logins([to_event(r) for r in unused]))
 
+    def several(self, extra):
+        """Logins answering the user's ID and other per-user fields, all of which come back in the user's records."""
+        records, t = [], 0
+        for user, token in USERS.items():
+            fields = {"id": user, **extra(user)}
+            records.append(line(t, "POST", "/api/auth/login", body={"token": token, "user": fields}))
+            for _ in range(4):
+                t += 1
+                records.append(line(t, "GET", f"/api/accounts/{user}", token=token,
+                                    body={"account": {**fields, "balance": 10}}))
+        return records
+
+    def test_an_id_shaped_field_goes_before_an_email_or_a_time(self):
+        """#289 VulnBank: /merchant/created_at came back as often as /merchant/id and was picked by name order."""
+        (found,) = self.logins(self.several(lambda u: {"created_at": f"2026-12-0{u}T10:00:00Z",
+                                                       "email": f"user{u}@x.test"}))
+        self.assertEqual(found["rule"]["user"], "/user/id")
+        self.assertFalse(found["user_ambiguous"])
+        self.assertEqual({c["user"]: c["id_shape"] for c in found["user_candidates"]},
+                         {"/user/id": 1.0, "/user/email": 0.5, "/user/created_at": 0.5})
+
+    def test_two_id_shaped_fields_are_left_to_a_person(self):
+        records = self.several(lambda u: {"account_no": 9000 + u})
+        (found,) = self.logins(records)
+        self.assertNotIn("user", found["rule"])
+        self.assertTrue(found["user_ambiguous"])
+        self.assertEqual({c["user"] for c in found["user_candidates"]}, {"/user/id", "/user/account_no"})
+        self.assertIsNone(inferred_logins([to_event(r) for r in records]))
+
     def test_the_output_keeps_no_values(self):
         dumped = json.dumps(self.logins(vulnshop()) + self.logins(memos_cookie()))
         for raw in ("hmac:alice-token", "hmac:session-5", "user5@x.test"):

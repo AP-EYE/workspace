@@ -580,10 +580,16 @@ def suggest_logins(events: list[dict], templates=()) -> list[dict]:
     and a session cookie it set by name (#213), so a successful POST that hands out a value later requests carry
     as their credential is a login. Its user ID is the field of that response whose value comes back in the
     responses those requests got (the user's own records name them), with at least MIN_LOGINS different
-    values (a constant such as "ok" or a role names nobody). Returns, most logins first:
-    {"route", "rule": {"token": pointer} or {"cookie": name}, plus "user" when one reached MIN_COVERAGE,
-    "logins", "user_candidates": [{"user", "share"}]}. Pointers and counts only; values are keyed
-    fingerprints held in memory for this call.
+    values (a constant such as "ok" or a role names nobody). A login response usually holds several such fields
+    (id, e-mail, user name, creation time: one value per user, each coming back in the user's own records), and
+    the values cannot tell them apart. Picking one by its name order made the #289 VulnBank log link requesters
+    by /merchant/created_at, which only an echo of the requester carries, and the owner suggestion confidently
+    chose that echo. So among the fields that come back as often (within CLOSE), the ID-shaped ones (numbers,
+    UUIDs, long hex, as S4) go first, and when that leaves more than one, none is picked: "user" is left out,
+    "user_ambiguous" is true, and a person picks from "user_candidates". Returns, most logins first:
+    {"route", "rule": {"token": pointer} or {"cookie": name}, plus "user" when one was picked, "logins",
+    "user_ambiguous", "user_candidates": [{"user", "share", "id_shape"}]}. Pointers and counts only; values
+    are keyed fingerprints held in memory for this call.
     """
     key = secrets.token_bytes(32)
 
@@ -625,19 +631,25 @@ def suggest_logins(events: list[dict], templates=()) -> list[dict]:
             for pointer, raw in _leaves(body) if isinstance(body, dict) else ():
                 if (text := _usable(raw)) is None:
                     continue
-                user = entry["users"].setdefault(pointer, {"back": 0, "values": set()})
+                user = entry["users"].setdefault(pointer, {"back": 0, "values": set(), "shaped": True})
                 user["values"].add(fingerprint(text))
+                user["shaped"] &= _id_shaped(text)
                 user["back"] += fingerprint(text) in seen
     out = []
     for (route, (kind, where)), entry in routes.items():
         if entry["logins"] < MIN_LOGINS:
             continue
-        users = sorted(((round(user["back"] / entry["logins"], 3), pointer) for pointer, user in entry["users"].items()
+        users = sorted(((round(user["back"] / entry["logins"], 3), user["shaped"], pointer)
+                        for pointer, user in entry["users"].items()
                         if len(user["values"]) >= MIN_LOGINS and user["back"] >= MIN_COVERAGE * entry["logins"]),
-                       key=lambda item: (-item[0], item[1]))
-        rule = {kind: where, **({"user": users[0][1]} if users else {})}
-        out.append({"route": route, "rule": rule, "logins": entry["logins"],
-                    "user_candidates": [{"user": pointer, "share": share} for share, pointer in users[:TOP]]})
+                       key=lambda item: (-item[0], not item[1], item[2]))
+        # the fields as good as the first by how often they come back, then by shape (see above)
+        tied = [item for item in users if users[0][0] - item[0] < CLOSE]
+        tied = [item for item in tied if item[1]] or tied
+        rule = {kind: where, **({"user": tied[0][2]} if len(tied) == 1 else {})}
+        out.append({"route": route, "rule": rule, "logins": entry["logins"], "user_ambiguous": len(tied) > 1,
+                    "user_candidates": [{"user": pointer, "share": share, "id_shape": 1.0 if shaped else 0.5}
+                                        for share, shaped, pointer in users[:TOP]]})
     out.sort(key=lambda item: (-item["logins"], item["route"]))
     return out
 
@@ -858,6 +870,11 @@ def main(argv: list[str] | None = None) -> int:
         events, _ = read_gateway_log(handle)
     if not (config or {}).get("logins") and not (config or {}).get("selves"):
         inferred = inferred_logins(events)  # #309: the login locations the log itself shows
+        for item in suggest_logins(events):
+            if item["user_ambiguous"]:
+                print(f"login {item['route']} found, but its user ID could be any of "
+                      + ", ".join(c["user"] for c in item["user_candidates"]) + "; write the logins rule by hand",
+                      file=sys.stderr)
         if inferred is not None:
             config = {**(config or {}), **inferred}
             print("logins found in the log (check before use): "
