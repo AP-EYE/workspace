@@ -54,6 +54,47 @@ class FlagTests(unittest.TestCase):
         self.assertEqual([r["record_sequential"] for r in first], [-1, 1])
 
 
+class QueryObjectTests(unittest.TestCase):
+    """#318: the operations path takes query object IDs the same way as collector_events."""
+
+    def cart(self, t, user, path="/api/cart"):
+        return to_event({"time": (BASE + timedelta(seconds=t)).isoformat(), "method": "GET", "path": path,
+                         "query": f"user_id={user}", "status": 200,
+                         "request": {"headers": {"authorization": "hmac:john"}}})
+
+    def test_owner_query_key_is_followed(self):
+        from ap_eye.screening.ownership import Ownership
+        ownership = Ownership({"owners": {"GET /api/cart": {"query": "user_id"}}})
+        rows = normalize([self.cart(0, 3), self.cart(10, 4), self.cart(20, 5)], ownership=ownership)
+        self.assertEqual([r["record_id"] for r in rows], ["3", "4", "5"])
+        self.assertEqual([r["record_sequential"] for r in rows], [-1, 1, 1])
+        self.assertIsNone(normalize([self.cart(0, 3)])[0]["record_id"])  # no reviewed rule: no ID
+
+    def test_default_403_rule_counts_query_objects(self):
+        """denied_multi_object_403 held such a window (an ID-less 403 could be any object); now it counts them."""
+        from ap_eye.analyzers.behavior_rules import aggregate_window, evaluate
+        from ap_eye.analyzers.rule_config import load_rules
+        from ap_eye.screening.ownership import Ownership
+        denied = [to_event({"time": (BASE + timedelta(seconds=i)).isoformat(), "method": "GET",
+                            "path": "/api/getNote", "query": f"username=u{i}", "status": 403,
+                            "request": {"headers": {"authorization": "hmac:john"}}}) for i in range(5)]
+        rules = load_rules()
+        for ownership, expected in ((None, "insufficient_data"),
+                                    (Ownership({"owners": {"GET /api/getNote": {"query": "username"}}}), "ok")):
+            rows = normalize(denied, ownership=ownership)
+            window = aggregate_window(rows, rows[0]["api_id"], rows[0]["actor"], BASE.isoformat(), 300, config=rules)
+            self.assertEqual(evaluate(window, rules)["status"], expected)
+        self.assertEqual(window["denied_distinct_objects"], 5)
+        self.assertTrue(evaluate(window, rules)["alert"])
+
+    def test_masked_path_gets_no_query_object(self):
+        from ap_eye.screening.ownership import Ownership
+        ownership = Ownership({"owners": {"GET /api/cart": {"query": "user_id"}}})
+        events = [self.cart(0, 3, path="/unmapped")]
+        rows = normalize(events, ownership=ownership, rule_paths=["/api/cart"])
+        self.assertIsNone(rows[0]["record_id"])
+
+
 class LiveTests(unittest.TestCase):
     def test_window_feature_is_computed_on_the_operations_path(self):
         rows = normalize([read(0, 2), read(10, 3), read(20, 4), read(30, 5), read(40, 6)])

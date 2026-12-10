@@ -224,6 +224,44 @@ class WindowFeatureTests(unittest.TestCase):
         self.assertEqual(win(plain)["missing"]["owner_other_ratio"], "not_computed")
 
 
+QUERY_CONFIG = {"owners": {"GET /api/getNote": {"query": "username", "owner_only": True},
+                           "GET /api/cart": {"query": "user_id", "owner_only": True}}}
+
+
+def query_read(t, path, query, token="hmac:t"):
+    return to_event({"time": (BASE + timedelta(seconds=t)).isoformat(), "method": "GET", "path": path,
+                     "query": query, "status": 200, "request": {"headers": {"authorization": token}},
+                     "response": {"headers": {"content-type": "application/json"}, "body": {"bytes": 20}}})
+
+
+class QueryObjectTests(unittest.TestCase):
+    """#318: an API that names its object in the query (DVAPI getNote, VulnShop cart) has object IDs."""
+
+    def test_owner_query_key_is_the_object_id(self):
+        result = rows([query_read(0, "/api/getNote", "username=alice"), query_read(10, "/api/getNote", "username=bob"),
+                       query_read(20, "/api/getNote", "username=alice")], QUERY_CONFIG)
+        ids = [row["record_id"] for row in result]
+        self.assertTrue(all(ids) and ids[0] == ids[2] != ids[1])
+        self.assertNotIn("alice", json.dumps(result))  # pseudonymized like path IDs
+        self.assertEqual(win(result)["values"]["distinct_object_count"], 2)
+
+    def test_numeric_query_ids_get_the_sequential_flag(self):
+        result = rows([query_read(t, "/api/cart", f"user_id={n}") for t, n in ((0, 3), (10, 4), (20, 5))],
+                      QUERY_CONFIG)
+        self.assertEqual([row["record_sequential"] for row in result], [-1, 1, 1])
+
+    def test_no_rule_missing_repeated_or_empty_key_has_no_id(self):
+        self.assertIsNone(rows([query_read(0, "/api/getNote", "username=alice")], CONFIG)[0]["record_id"])
+        for query in ("", "other=1", "username=a&username=b", "username="):
+            self.assertIsNone(rows([query_read(0, "/api/getNote", query)], QUERY_CONFIG)[0]["record_id"], query)
+
+    def test_path_variable_wins_over_the_query(self):
+        config = {"owners": {"GET /api/notes/{id}": {"query": "username"}}}
+        same_path = rows([query_read(0, "/api/notes/7", "username=alice"),
+                          query_read(10, "/api/notes/7", "username=bob")], config)
+        self.assertEqual(same_path[0]["record_id"], same_path[1]["record_id"])
+
+
 class OwnerRuleTests(unittest.TestCase):
     """#233 decision 6: other-owner reads are suspect without waiting for a 12-window baseline."""
 

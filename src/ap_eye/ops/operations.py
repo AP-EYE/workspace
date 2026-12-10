@@ -5,7 +5,6 @@ import hashlib
 import json
 import logging
 import os
-import re
 import secrets
 import threading
 import time
@@ -404,6 +403,7 @@ def normalize_events(conn, events: list[dict], *, ownership=None, identity: dict
     for analysis after rule/ML routing. It captures the body, the previous requests and the requester
     identity at this event. Those values never enter the normalized rows.
     """
+    from ap_eye.screening.features import request_object_id
     templates = spec_templates([row for row in list_apis(conn) if "openapi" in row["sources"]])
     if screening is not None:
         from ap_eye.screening.jev import Projection
@@ -430,9 +430,11 @@ def normalize_events(conn, events: list[dict], *, ownership=None, identity: dict
             anonymous += 1
             continue
         path = normalize_path(event["path"], templates, event["method"])
-        segments, actual = path.split("/"), event["path"].split("/")
-        variables = [i for i, segment in enumerate(segments) if re.fullmatch(r"\{[^{}]+\}", segment)]
-        object_id = actual[variables[0]] if len(variables) == 1 and len(segments) == len(actual) else None
+        owner_rule = ownership.owner_rule(event["method"], route) if ownership is not None else None
+        # Same object ID rule as collector_events (#318): path variable, else a reviewed owner query key. Not for
+        # a masked path (/unmapped): its query would give the unregistered API's object to the shared bucket.
+        query_key = owner_rule.query if owner_rule is not None and route == event["path"] else None
+        object_id = request_object_id(event, path, query_key)
         actor = fingerprint(event["actor"])
         row = {"timestamp": event["time"], "api_id": f"{event['method']} {path}",
                "actor": actor, "record_id": object_id, "status": event["status"],
@@ -449,7 +451,7 @@ def normalize_events(conn, events: list[dict], *, ownership=None, identity: dict
         if conflict is not None:
             row[CONFLICT_FIELD] = conflict
         if ownership is not None:
-            owners, status = response_owners(event, ownership.owner_rule(event["method"], route))
+            owners, status = response_owners(event, owner_rule)
             row["owners"] = sorted({fingerprint(owner) for owner in owners})
             row["owner_status"] = status
             own = identity.get(actor)
