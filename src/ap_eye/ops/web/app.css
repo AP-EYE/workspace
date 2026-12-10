@@ -986,7 +986,12 @@ button.inventory-endpoint:hover code { color: var(--accent); text-decoration: un
 .owner-advice ul { margin: 0; padding-left: 1.2em; }
 .owner-option code { overflow-wrap: anywhere; }
 .hint-inline { color: var(--faint); font-size: var(--text-sm); }
-#owner-config { width: 100%; box-sizing: border-box; min-height: 14rem; resize: vertical; border: 1px solid var(--line); border-radius: 6px; }
+#owner-config { width: 100%; box-sizing: border-box; min-height: 14rem; resize: vertical; border: 1px solid var(--line); border-radius: 6px;
+  font-family: ui-monospace, Consolas, "Liberation Mono", monospace; font-size: 13px; line-height: 1.6; }
+/* #309: the browser's black focus ring and a label pressed against the hint made the card read as cramped */
+#owner-config:focus { border-color: var(--accent); outline: 2px solid #c9d6fb; outline-offset: 0; }
+.owner-config-label { display: block; margin: var(--space-4) 0 var(--space-2); font-weight: 600; }
+#owner-config-error:not(:empty) { margin-top: var(--space-2); }
 @media (max-width: 600px) {
   .owner-table thead { display: none; }
   .owner-table tr, .owner-table th[scope="row"], .owner-table td { display: block; min-width: 0; }

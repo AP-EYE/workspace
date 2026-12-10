@@ -2507,7 +2507,7 @@ async function renderOwnership(user) {
       <p id="owner-source" role="status"></p>`, {wide: true})}
     ${card('API별 후보', '<div id="owner-table"><p class="hint">추천을 받으면 API마다 후보 최대 3개와 점수가 보여요. 점수와 표시는 참고용이고, 고르는 것은 사람이에요.</p></div>', {wide: true})}
     ${card('소유자 설정', `<p class="hint">후보를 고르면 owners가 바뀌어요. logins(로그인 응답 위치)는 직접 고칠 수 있고, 다시 추천받을 때 로그인 근거로 쓰여요.</p>
-      <label for="owner-config">설정 JSON</label><textarea id="owner-config" class="ops-json" rows="14" spellcheck="false"></textarea>
+      <label for="owner-config" class="owner-config-label">설정 JSON</label><textarea id="owner-config" class="ops-json" rows="14" spellcheck="false"></textarea>
       <p id="owner-config-error" class="form-error" role="alert"></p>
       <div class="backup-actions"><button type="button" id="owner-save">서버에 저장</button><button type="button" id="owner-download">설정 파일 내려받기</button></div>
       <p id="owner-status" role="status"></p>`, {wide: true})}</div>`;
