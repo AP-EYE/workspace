@@ -170,9 +170,15 @@ def latest(conn, context: dict) -> dict | None:
 SHARE_LIMIT = 65536
 
 
-def share_text(config: dict) -> str:
-    """The configuration as the gateway's shared file holds it (#288)."""
-    return json.dumps(config, ensure_ascii=False, separators=(',', ':'))
+def share_text(config: dict, revision: str | None = None) -> str:
+    """The configuration as the gateway's shared file holds it (#288), with its `revision` (#317 review).
+
+    The gateway copies the revision's first characters (config_mark) into every evidence line it derives with this
+    file, so the collector can tell which rules made a line it reads later (`evidence_config` in normalize_events).
+    """
+    if revision is None:
+        revision = Ownership(config).revision
+    return json.dumps({'revision': revision, **config}, ensure_ascii=False, separators=(',', ':'))
 
 
 def share_size(config: dict) -> int:
@@ -238,7 +244,7 @@ def _digest(value) -> str:
     return hashlib.sha256(json.dumps(value, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
 
 
-NONE = {'source': 'none', 'version': None, 'revision': None, 'logins': None}
+NONE = {'source': 'none', 'version': None, 'revision': None, 'logins': None, 'evidence': ()}
 
 
 def provenance(info: dict) -> dict:
@@ -257,6 +263,9 @@ class Active:
     `info` says where the configuration came from: `source` (saved, env, none), the saved `version`, the
     `revision` of the parsed rules (stored events carry its `config_mark`) and `logins` (a digest of the login
     and self rules: the auto-ingest worker drops the requester links it carries between reads when this changes).
+    `evidence` holds the marks the integrated service's gateway puts on lines it derived with the same rules (#317
+    review): the rules' `config_mark` (the shared file's revision), and for AP_EYE_OWNERSHIP also None, the
+    gateway's own copy of that file, which carries no mark. normalize_events uses only evidence lines with these.
     """
 
     def __init__(self, context: dict, env_config: dict | None, share: str | os.PathLike | None = None):
@@ -285,6 +294,7 @@ class Active:
         else:
             return None, dict(NONE), None
         info['revision'] = ownership.revision
+        info['evidence'] = (config_mark(ownership.revision),) + ((None,) if info['source'] == 'env' else ())
         info['logins'] = _digest({name: config.get(name) or {} for name in ('logins', 'selves')})
         return ownership, info, config
 
@@ -308,7 +318,7 @@ class Active:
         if self.share is None:
             return self.gateway
         _, info, config = self._pick(conn)
-        text = share_text(config) if info['source'] == 'saved' else None
+        text = share_text(config, info['revision']) if info['source'] == 'saved' else None
         if text is not None and len(text.encode('utf-8')) > SHARE_LIMIT:
             self._published = object()
             self.gateway = {'shared': True, 'error': f'소유자 설정이 게이트웨이가 읽을 수 있는 크기({SHARE_LIMIT:,}바이트)를 '

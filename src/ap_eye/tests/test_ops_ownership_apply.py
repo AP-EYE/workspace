@@ -48,6 +48,58 @@ def check(rows):
     return ownership_settings.check(rows, REVISION)
 
 
+def shared(path: Path) -> dict:
+    """The configuration in the gateway's shared file, without the revision it marks its lines with (#317 review)."""
+    config = json.loads(path.read_text(encoding='utf-8'))
+    revision = config.pop('revision')
+    assert revision == ownership_settings.Ownership(config).revision, revision
+    return config
+
+
+def gateway_lines(records=None, *, share: Path | None = None, env: dict | None = None, start: int = 0) -> str:
+    """The integrated service's gateway (the real evidence.js) logging `records` (vulnshop() by default).
+
+    It reads `share` like AP_EYE_OWNERSHIP_FILE and falls back to `env` like AP_EYE_OWNERSHIP. Bodies are dropped
+    and owners/logins derived on the spot, as in production; the lines are a second apart from T0 + `start`.
+    """
+    cases = []
+    for record in records or vulnshop():
+        token = record['request']['headers'].get('authorization')
+        body = record['response']['body'].get('content')
+        if isinstance(body, dict) and 'token' in body:
+            body = {**body, 'token': body['token'].removeprefix('hmac:')}  # the raw token the server issued
+        cases.append(case(method=record['method'], uri=record['path'], body=body,
+                          headers=[('Authorization', 'Bearer ' + token.removeprefix('hmac:'))] if token else []))
+    with patch.dict(os.environ, {'AP_EYE_OWNERSHIP_FILE': str(share or Path(tempfile.gettempdir()) / 'no-such-share')}):
+        lines = run_module(EVIDENCE, cases, ownership=env)
+    out = []
+    for index, text in enumerate(lines):
+        record = json.loads(text)
+        record['time'] = (T0 + timedelta(seconds=start + index)).isoformat()
+        out.append(json.dumps(record) + '\n')
+    return ''.join(out)
+
+
+def marks(text: str) -> set:
+    return {json.loads(item)['evidence'].get('config') for item in text.splitlines()}
+
+
+class EvidenceMarkTests(unittest.TestCase):
+    """#317 review: the collector keeps the gateway's config mark only when it is well formed."""
+
+    def evidence(self, **extra):
+        from ap_eye.collector.gateway import EVIDENCE_SCHEMA, _evidence
+        return _evidence({'schema': EVIDENCE_SCHEMA, 'request': {'query_params': 0}, 'response': {'objects': 1},
+                          'owners': {'status': 'ok', 'ids': ['hmac:0123456789abcdef']}, 'login': None, **extra})
+
+    def test_a_mark_passes_and_a_malformed_one_makes_the_evidence_unknown(self):
+        self.assertNotIn('config', self.evidence())
+        self.assertNotIn('config', self.evidence(config=None))
+        self.assertEqual(self.evidence(config='0123456789ab')['config'], '0123456789ab')
+        for bad in ('0123456789AB', '0123456789abc', 'hmac:01234567', 12, ['0123456789ab']):
+            self.assertIsNone(self.evidence(config=bad), bad)
+
+
 def padded(size: int, *, base=RIGHT, text='x') -> dict:
     """A valid configuration whose shared file is exactly `size` UTF-8 bytes (#317 review)."""
     def build(count):
@@ -168,8 +220,9 @@ class SwitchApiTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200, response.text)
         return response.json()
 
-    def upload(self, records=None):
-        response = self.admin.post('/api/inputs/gateway', json={'text': log_text(records or vulnshop()), **UPLOAD})
+    def upload(self, records=None, *, text=None):
+        text = log_text(records or vulnshop()) if text is None else text
+        response = self.admin.post('/api/inputs/gateway', json={'text': text, **UPLOAD})
         self.assertEqual(response.status_code, 200, response.text)
         with connect(DSN) as conn:
             batch = conn.execute("SELECT payload FROM ops_records WHERE id=%s", (response.json()['id'],)).fetchone()['payload']
@@ -248,9 +301,9 @@ class SwitchApiTests(unittest.TestCase):
         self.assertFalse(self.share.exists())
         view = self.turn(True)
         self.assertEqual(view['gateway'], {'shared': True, 'error': None})
-        self.assertEqual(json.loads(self.share.read_text(encoding='utf-8')), saved['config'])
+        self.assertEqual(shared(self.share), saved['config'])
         self.save(SHARED, saved['id'])
-        self.assertEqual(json.loads(self.share.read_text(encoding='utf-8'))['owners'][API]['owner'], '/user/workspaceId')
+        self.assertEqual(shared(self.share)['owners'][API]['owner'], '/user/workspaceId')
         self.turn(False)
         self.assertFalse(self.share.exists())  # the gateway falls back to its own AP_EYE_OWNERSHIP
         self.assertEqual([name for name in os.listdir(self.folder.name) if name.startswith('.ownership-')], [])
@@ -263,7 +316,7 @@ class SwitchApiTests(unittest.TestCase):
         self.share.unlink()
         self.restart()
         with TestClient(self.app):  # runs the startup (lifespan)
-            self.assertEqual(json.loads(self.share.read_text(encoding='utf-8')), saved['config'])
+            self.assertEqual(shared(self.share), saved['config'])
 
     def test_a_share_that_cannot_be_written_is_reported(self):
         self.restart(AP_EYE_OWNERSHIP_SHARE=str(Path(self.folder.name) / 'missing' / 'active.json'))
@@ -283,7 +336,7 @@ class SwitchApiTests(unittest.TestCase):
             self.assertIn('130,135바이트', response.json()['error'])
         view = self.admin.get(BASE).json()
         self.assertEqual((view['saved']['id'], view['applied']), (saved['id'], True))  # the old version stays in use
-        self.assertEqual(json.loads(self.share.read_text(encoding='utf-8')), saved['config'])
+        self.assertEqual(shared(self.share), saved['config'])
         self.assertEqual(self.save(padded(ownership_settings.SHARE_LIMIT), saved['id'])['gateway']['error'], None)
 
     def test_an_oversized_version_saved_earlier_is_reported_not_shared(self):
@@ -293,6 +346,52 @@ class SwitchApiTests(unittest.TestCase):
         self.assertIn('게이트웨이에 넘기지 못했습니다', view['gateway']['error'])
         self.assertFalse(self.share.exists())
         self.assertEqual((view['active']['source'], view['active']['version']), ('saved', saved['id']))
+
+    def by_config(self, batch) -> dict:
+        groups: dict = {}
+        for event in batch['events']:
+            if event['api_id'] == API:
+                groups.setdefault(event['owner_config'], []).append((event['owner_status'], event['owner_is_other']))
+        return groups
+
+    @unittest.skipUnless(NODE, 'node is required to execute evidence.js')
+    def test_gateway_lines_logged_before_a_change_are_not_evidence_for_the_new_rules(self):
+        """#317 review: lines the gateway derived with the old version and read after the change keep their own mark."""
+        saved = self.save(RIGHT)['saved']
+        old = self.turn(True)['active']['revision'][:12]
+        before = gateway_lines(share=self.share)  # logged while RIGHT was in use, not read yet
+        self.assertEqual(marks(before), {old})
+        new = self.save(OBJECT_LIKE, saved['id'])['active']['revision'][:12]
+        after = gateway_lines(share=self.share, start=100)
+        self.assertEqual(marks(after), {new})
+        batch = self.upload(text=before + after)
+        # The old lines link no login and claim no owner; the new ones are judged by the rules that made them.
+        self.assertEqual(self.by_config(batch), {old: [('other_config', -1)] * 13, new: [('ok', 1)] * 13})
+        [check] = self.admin.get(BASE).json()['check']
+        self.assertEqual((check['reads'], check['other']), (13, 13))  # only the new lines count
+        self.assertEqual(check['warnings'], ['mostly_other'])
+        # Read alone, the old lines link nobody: their logins came from the old rules too.
+        self.assertEqual(self.flags(self.upload(text=before)), [-1] * 13)
+
+    @unittest.skipUnless(NODE, 'node is required to execute evidence.js')
+    def test_the_gateways_own_file_counts_only_while_the_server_uses_the_same_rules(self):
+        path = Path(self.folder.name) / 'ownership.json'
+        path.write_text(json.dumps(RIGHT), encoding='utf-8')
+        self.restart(AP_EYE_OWNERSHIP=str(path))
+        own = gateway_lines(env=RIGHT)  # the gateway's AP_EYE_OWNERSHIP: no mark
+        self.assertEqual(marks(own), {None})
+        self.assertEqual(self.flags(self.upload(text=own)), [0] * 12 + [1])  # as before #288
+        saved = self.save(OBJECT_LIKE)['saved']
+        self.turn(True)
+        other = gateway_lines(share=self.share, env=RIGHT, start=100)
+        self.assertEqual(self.by_config(self.upload(text=own))[None], [('other_config', -1)] * 13)  # saved in use
+        self.save(RIGHT, saved['id'])  # the same rules as the file
+        same = gateway_lines(share=self.share, env=RIGHT, start=200)
+        self.turn(False)  # back to the file
+        batch = self.upload(text=other + same + own)
+        env = ownership_settings.config_mark(ownership_settings.Ownership(RIGHT).revision)
+        self.assertEqual(self.by_config(batch), {marks(other).pop(): [('other_config', -1)] * 13,
+                                                 env: [('ok', 0)] * 12 + [('ok', 1)] + [('ok', 0)] * 12 + [('ok', 1)]})
 
     def test_post_apply_check_warns_about_each_wrong_field(self):
         expected = {RIGHT['owners'][API]['owner']: [], OBJECT_LIKE['owners'][API]['owner']: ['mostly_other'],
@@ -378,6 +477,27 @@ class AutoIngestTests(unittest.TestCase):
         self.turn(False)
         self.assertNotIn('owner_is_other', self.read([self.view(5, 6)])['events'][-1])
 
+    @unittest.skipUnless(NODE, 'node is required to execute evidence.js')
+    def test_gateway_lines_waiting_in_the_log_during_a_change_are_not_read_with_the_new_rules(self):
+        """#317 review, as it happens in the integrated service: the worker reads lines logged before the change."""
+        share = Path(self.folder.name) / 'active.json'
+        self.active = ownership_settings.Active(self.CONTEXT, None, share)
+        self.save(RIGHT)
+        self.turn(True)
+        with connect(DSN) as conn:
+            self.active.publish(conn)  # the worker hands RIGHT to the gateway (also at startup)
+        with self.path.open('a', encoding='utf-8') as out:
+            out.write(gateway_lines(share=share))  # logged with RIGHT, not read yet
+        self.save(OBJECT_LIKE)
+        events = self.read([])['events']  # publishes, then reads (13 reads; logins are anonymous, paths unmapped here)
+        self.assertEqual([(event['owner_status'], event['owner_is_other']) for event in events], [('other_config', -1)] * 13)
+        with self.path.open('a', encoding='utf-8') as out:
+            out.write(gateway_lines(share=share, start=100))  # logged with OBJECT_LIKE
+        events = self.read([])['events'][-13:]
+        self.assertEqual([event['owner_is_other'] for event in events], [1] * 13)
+        mark = json.loads(share.read_text(encoding='utf-8'))['revision'][:12]  # OBJECT_LIKE's
+        self.assertEqual({event['owner_config'] for event in events}, {mark})
+
 
 class ComposeShareTests(unittest.TestCase):
     """The integrated service mounts one volume: ops writes the file, the gateway reads it (read-only)."""
@@ -426,6 +546,18 @@ class GatewayShareTests(unittest.TestCase):
             self.assertEqual(self.owners(share)['status'], 'not_configured')  # never guesses from a broken file
             share.unlink()
             self.assertEqual(self.owners(share)['ids'], [pseud(7)])
+
+    def test_lines_made_with_the_shared_file_carry_its_mark(self):
+        """#317 review: the collector can tell which rules made a line; the gateway's own file leaves no mark."""
+        with tempfile.TemporaryDirectory() as folder:
+            share = Path(folder) / 'active.json'
+            self.assertEqual(marks(gateway_lines(share=share, env=RIGHT)), {None})
+            share.write_text(ownership_settings.share_text(OBJECT_LIKE), encoding='utf-8')
+            revision = ownership_settings.Ownership(OBJECT_LIKE).revision
+            self.assertEqual(marks(gateway_lines(share=share, env=RIGHT)), {ownership_settings.config_mark(revision)})
+            for revision in ('X' * 64, 'f' * 63, 7):  # never trusted when malformed
+                share.write_text(json.dumps({**OBJECT_LIKE, 'revision': revision}), encoding='utf-8')
+                self.assertEqual(marks(gateway_lines(share=share)), {None})
 
     def test_the_largest_configuration_a_save_allows_is_read(self):
         """#317 review: whatever the server lets through, the gateway reads; one byte more it would ignore."""

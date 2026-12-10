@@ -9,6 +9,7 @@
 // record_sequential은 여기서 계산하지 않는다: 원본 숫자 ID가 필요하므로 경로에서 수집기(screening.features)가 계산한다.
 // 설정: AP_EYE_LOG_KEY(지문 키, 없으면 지문·소유자 증거는 null/no_owner), AP_EYE_OWNERSHIP(ownership.py와 같은 JSON, 선택),
 //   AP_EYE_OWNERSHIP_FILE(#288, 선택: 운영 서버가 쓰는 공유 파일 경로. 파일이 있으면 AP_EYE_OWNERSHIP 대신 이 파일을 쓴다).
+//   공유 파일 설정으로 만든 줄에는 그 설정의 버전 표시(evidence.config, revision 앞 12자)를 남긴다(#317 리뷰).
 // 형식은 collector.gateway.EVIDENCE_SCHEMA가 다시 검증한다. 설정 예: nginx.evidence.conf
 
 import origin from 'origin.js';  // IP·UA 지문과 종류(#188)
@@ -179,6 +180,14 @@ function loadOwnership() {
     return parseOwnership(process.env.AP_EYE_OWNERSHIP);
 }
 
+// #317 리뷰: 이 줄의 소유자·로그인 증거를 만든 설정의 버전 표시(ownership_settings.config_mark와 같은 revision 앞 12자).
+// 운영 서버가 공유 파일에 넣은 revision만 쓴다. 환경 변수 설정·깨진 값이면 null(표시 없음). 수집기는 읽는 시점에
+// 쓰는 설정과 표시가 다른 줄의 소유자 증거를 쓰지 않는다. 그래서 설정을 바꾸기 전에 남은 줄이 새 설정의 근거로 섞이지 않는다.
+const REVISION = /^[0-9a-f]{64}$/;
+function configMark(config) {
+    return typeof config.revision === 'string' && REVISION.test(config.revision) ? config.revision.slice(0, 12) : null;
+}
+
 // 로그인 응답이 발급한 세션 쿠키 값. 설정한 이름의 Set-Cookie가 정확히 하나이고 형식이 맞을 때만, 아니면 null(알 수 없음)
 const MAX_COOKIE = 4096;
 function issuedCookie(headers, name) {
@@ -302,7 +311,9 @@ function line(r) {
     const seen = Number(v.ap_eye_res_seen || 0);
     const complete = JSON_TYPE.test(r.headersOut['Content-Type'] || '') && responseBytes !== null
         && seen === responseBytes && seen <= BODY_LIMIT && seen > 0;
-    const evidence = derive(r.method, path, status, v.ap_eye_res_body || '', complete, loadOwnership(), setCookies(r));
+    const config = loadOwnership();
+    const evidence = derive(r.method, path, status, v.ap_eye_res_body || '', complete, config, setCookies(r));
+    const mark = configMark(config);
     const headers = {};
     const authorization = authorizationFingerprint(r.headersIn.Authorization);
     if (authorization) headers.authorization = authorization;
@@ -327,6 +338,7 @@ function line(r) {
             login: evidence.login,
         },
     };
+    if (mark !== null) record.evidence.config = mark;  // 표시 없는 줄은 이전과 같은 모양
     const correlation = requestId(r);
     if (correlation) record.request_id = correlation;
     if (process.env.AP_EYE_PREFIX_PREVIEWS === '1') {

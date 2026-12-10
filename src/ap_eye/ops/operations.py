@@ -370,10 +370,19 @@ def screen_event(row: dict, event: dict, screening: dict, pending_jev: dict) -> 
 SEQUENCE_LIMIT = 5000  # raw object numbers kept in memory for the sequential flag (#234), never stored
 
 
+ANY_CONFIG = object()  # normalize_events callers that do not know which rules the gateway should have used
+
+
+def _other_config(event: dict, expected) -> bool:
+    """#317 review: gateway evidence on this line was derived with other ownership rules than the ones in use."""
+    evidence = event.get("evidence")
+    return expected is not ANY_CONFIG and isinstance(evidence, dict) and evidence.get("config") not in expected
+
+
 def normalize_events(conn, events: list[dict], *, ownership=None, identity: dict | None = None,
                      rule_paths: list[str] | None = None, sequence: list | None = None,
                      projected: list | None = None, screening: dict | None = None,
-                     pending_jev: dict | None = None) -> tuple[list[dict], int]:
+                     pending_jev: dict | None = None, evidence_config=ANY_CONFIG) -> tuple[list[dict], int]:
     """Discard headers/bodies/query; ambiguous or absent object IDs remain null.
 
     Routes listed in analyzers/path_query_routes.json (none by default) get a derived `path_query_conflict`
@@ -392,6 +401,15 @@ def normalize_events(conn, events: list[dict], *, ownership=None, identity: dict
     keep between reads; only reads
     after the login use it. `rule_paths` are the original paths for matching the configured routes
     when `events` had unregistered paths masked; they are never stored.
+
+    Gateway evidence (#317 review): the integrated service's gateway derives owners and logins itself, with the
+    rules it had when the request passed, and marks each line with them (`evidence.config`). A line logged before
+    a switch change and read after it would otherwise get the new `owner_config`. `evidence_config` holds the
+    marks the rules in use put on such lines (`ownership_settings.Active` info `evidence`: their config_mark, and
+    None for the gateway's own AP_EYE_OWNERSHIP). An evidence line with another mark links no login, and its
+    owners are not used: `owners` [], `owner_status` "other_config", `owner_is_other` -1 and `owner_config` the
+    line's own mark, so neither the first stage nor the post-apply check counts it. Lines without gateway evidence
+    are derived here from the body with the rules in use and are not affected.
 
     Sequential object access (#189, #234): every event gets `record_sequential` (1/0/-1), computed here
     from the raw object numbers before the auto-ingest path hashes record_id. The rule looks at the
@@ -424,8 +442,10 @@ def normalize_events(conn, events: list[dict], *, ownership=None, identity: dict
     for index, event in enumerate(events):
         if ownership is not None:
             route = rule_paths[index] if rule_paths is not None else event["path"]
-            login = (login_identity(event, ownership.login_rule(event["method"], route))
-                     or self_identity(event, ownership.self_rule(event["method"], route)))
+            other_config = _other_config(event, evidence_config)
+            # A login the gateway linked with other rules is not used; self endpoints are read from the body here.
+            login = None if other_config else login_identity(event, ownership.login_rule(event["method"], route))
+            login = login or self_identity(event, ownership.self_rule(event["method"], route))
             if login is not None:
                 identity.pop(fingerprint(login[0]), None)  # newest login last, so trimming keeps it
                 identity[fingerprint(login[0])] = fingerprint(login[1])
@@ -455,13 +475,18 @@ def normalize_events(conn, events: list[dict], *, ownership=None, identity: dict
         if conflict is not None:
             row[CONFLICT_FIELD] = conflict
         if ownership is not None:
-            owners, status = response_owners(event, ownership.owner_rule(event["method"], route))
-            row["owners"] = sorted({fingerprint(owner) for owner in owners})
-            row["owner_status"] = status
-            own = identity.get(actor)
-            row["owner_is_other"] = (int(any(owner != own for owner in row["owners"]))
-                                     if row["owners"] and own is not None else -1)
-            row["owner_config"] = ownership_settings.config_mark(ownership.revision)  # #288: which rules made these
+            rule = ownership.owner_rule(event["method"], route)
+            if other_config and rule is not None and rule.query is None:  # owners would come from the gateway
+                row["owners"], row["owner_status"], row["owner_is_other"] = [], "other_config", -1
+                row["owner_config"] = event["evidence"].get("config")  # the rules that made them, not the ones in use
+            else:
+                owners, status = response_owners(event, rule)
+                row["owners"] = sorted({fingerprint(owner) for owner in owners})
+                row["owner_status"] = status
+                own = identity.get(actor)
+                row["owner_is_other"] = (int(any(owner != own for owner in row["owners"]))
+                                         if row["owners"] and own is not None else -1)
+                row["owner_config"] = ownership_settings.config_mark(ownership.revision)  # #288: which rules made these
         if screening is not None:
             screen_event(row, {**event, "path": rule_paths[index] if rule_paths is not None else event["path"]},
                          screening, pending_jev)
@@ -749,7 +774,7 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
                 rows, anonymous = normalize_events(
                     conn, safe_events, ownership=ownership, projected=projected,
                     rule_paths=[event['path'] for event in events],
-                    screening=screening_config(), pending_jev=pending_jev,
+                    screening=screening_config(), pending_jev=pending_jev, evidence_config=applied['evidence'],
                 )
                 if not rows:
                     raise HTTPException(400, '요청자를 확인할 수 있는 로그가 없습니다')
@@ -801,7 +826,8 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
         with conn.transaction():
             projected: list[dict] = []
             ownership, applied = active_ownership.resolve(conn)  # #288: what the first stage uses now
-            normalized, anonymous = normalize_events(conn, events, ownership=ownership, projected=projected)
+            normalized, anonymous = normalize_events(conn, events, ownership=ownership, projected=projected,
+                                                     evidence_config=applied['evidence'])  # #317 review
             record_traffic(conn, events)
             payload = {**counts, "anonymous": anonymous, "analyzable": len(normalized), "events": normalized,
                        "ml_requests": projected, "ownership": ownership_settings.provenance(applied),

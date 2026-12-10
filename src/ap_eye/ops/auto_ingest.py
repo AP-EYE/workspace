@@ -18,8 +18,8 @@ from ap_eye.collector.gateway import read_gateway_log
 from ap_eye.analyzers.security_features import summarize_security
 from ap_eye.inventory.store import connect
 from ap_eye.inventory.traffic import record_traffic
-from .operations import (chart_events, inventory_signature, mask_unregistered_paths, normalize_events, ownership_config, put,
-                         rule_snapshot, screening_config)
+from .operations import (ANY_CONFIG, chart_events, inventory_signature, mask_unregistered_paths, normalize_events,
+                         ownership_config, put, rule_snapshot, screening_config)
 from .live_analysis import evaluate_import
 from .ownership_settings import provenance
 
@@ -229,7 +229,9 @@ def ingest_once(dsn: str, path: Path, source_id: str, *, test_source: str | None
             normalized, anonymous = normalize_events(conn, safe_events, ownership=ownership,
                                                      identity=owner_logins, rule_paths=[event['path'] for event in events],
                                                      sequence=sequence, projected=projected, screening=read_screening,
-                                                     pending_jev=pending_jev)
+                                                     pending_jev=pending_jev,
+                                                     # #317 review: gateway lines made with other rules are not used
+                                                     evidence_config=applied['evidence'] if applied is not None else ANY_CONFIG)
             for event in normalized:
                 if event['record_id'] is not None:
                     event['record_id'] = hashlib.sha256(
