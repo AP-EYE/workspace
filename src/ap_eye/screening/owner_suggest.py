@@ -15,8 +15,19 @@ Signals per candidate, each 0..1:
   self endpoint (#282 `selves`, e.g. crAPI's dashboard: its login response names no user, #309). -1 when no
   read could be linked.
 - S4 ID shape: numbers, UUIDs or long hex get 1, anything else 0.5.
+- S5 user ID (`user_id`, #309, shown only, not in the score): the share of values that are the user ID of
+  anyone a login (or self endpoint) of the log named, the requester or not. -1 with fewer than MIN_ACTORS
+  such users. It needs the same login rules as S3.
 
 score = 0.5*S3 + 0.2*S1 + 0.2*S2 + 0.1*S4 with S3, else 0.4*S1 + 0.4*S2 + 0.2*S4.
+
+An API where no field behaves like the requester's ID (every S3 under ECHO_PEER) while one field holds user IDs
+(S5 at least MIN_COVERAGE, on at least MIN_TOTAL linked reads) is read mostly for others' objects: a board or
+public profiles, where that is normal, or a log full of reads of others' objects (attacks). Its "others_owned"
+names that field, which is marked "user_id_of_others", and the draft sends the API to review as
+"reads_others": an owner rule there would make every normal read "someone else's" unless the public
+exception (visibility/public) is set. S5 stays out of the score because it adds no data S3 lacks (both need
+logins) and no log of ours shows it helping (#289 victims never log in); #308 may revisit it.
 
 A field that echoes the requester (#309: VulnBank `/debug_info/looked_up_by_merchant/id`, the merchant who
 looked the payment up) matches the requester on every read, so S3 ranks it above the real owner, which misses
@@ -454,7 +465,7 @@ def rank(events: list[dict], *, ownership: Ownership | dict | None = None, templ
     shown, masked = [], {"paths": 0, "reads": 0, "named_paths": 0}
     for api_id in sorted(apis):
         left_out, left_reads = hidden.get(api_id.partition(" ")[2], (0, 0))
-        result = _rank(api_id, apis[api_id], left_out)
+        result = _rank(api_id, apis[api_id], left_out, known=set(identity.values()))
         named = not apis[api_id].spec and _named(api_id, names, fingerprint)
         if apis[api_id].spec or (result["status"] != "insufficient_traffic" and not named):
             shown.append(result)
@@ -501,12 +512,13 @@ def _same_value(api: _Api) -> dict:
     return shown
 
 
-def _rank(api_id: str, api: _Api, hidden: int = 0) -> dict:
+def _rank(api_id: str, api: _Api, hidden: int = 0, known: set = frozenset()) -> dict:
+    """One API of rank(); `known` holds the fingerprints of every user ID the log's logins named (S5)."""
     total = sum(api.reads.values())
     qualified = sum(1 for count in api.reads.values() if count >= MIN_PER_ACTOR)
     # hidden_paths: paths in the same place left out for another response structure; the rule still covers them
     result = {"api_id": api_id, "status": "ok", "actors": len(api.reads), "reads": total, "hidden_paths": hidden,
-              "inferred": api.inferred, "candidates": []}
+              "inferred": api.inferred, "candidates": [], "others_owned": []}
     if qualified < MIN_ACTORS or total < MIN_TOTAL:
         result["status"] = "insufficient_traffic"  # counts above say why
         return result
@@ -546,6 +558,8 @@ def _rank(api_id: str, api: _Api, hidden: int = 0) -> dict:
         s2 = s1 * (len(set(modes.values())) - 1) / (len(modes) - 1) if len(modes) > 1 else 0.0
         s3 = candidate.matched / candidate.linked if candidate.linked else MISSING
         s4 = 1.0 if candidate.id_shaped else 0.5
+        s5 = (sum(count for counts in candidate.per_actor.values() for value, count in counts.items() if value in known)
+              / candidate.present) if len(known) >= MIN_ACTORS else MISSING
         score = 0.5 * s3 + 0.2 * s1 + 0.2 * s2 + 0.1 * s4 if s3 != MISSING else 0.4 * s1 + 0.4 * s2 + 0.2 * s4
         notes = []
         if s3 == MISSING:
@@ -567,9 +581,18 @@ def _rank(api_id: str, api: _Api, hidden: int = 0) -> dict:
         rule = {"owner": candidate.owner, **({"items": candidate.items} if candidate.items else {})}
         ranked.append({"rule": rule, "score": round(score, 3),
                        "signals": {"consistency": round(s1, 3), "distinctness": round(s2, 3),
-                                   "login_match": round(s3, 3), "id_shape": s4},
+                                   "login_match": round(s3, 3), "id_shape": s4, "user_id": round(s5, 3)},
                        "notes": notes, "missing_paths": missing,
-                       "same_value": alternatives[(candidate.items, candidate.owner)]})
+                       "same_value": alternatives[(candidate.items, candidate.owner)], "linked": candidate.linked})
+    # No field is the requester's own ID, but one holds user IDs: others' objects are read (module docstring).
+    own = [c for c in ranked if c["signals"]["login_match"] >= ECHO_PEER]
+    others = [c for c in ranked if c["signals"]["user_id"] >= MIN_COVERAGE and c["linked"] >= MIN_TOTAL]
+    if others and not own:
+        best = max(others, key=lambda c: (c["signals"]["user_id"], c["score"]))
+        best["notes"].append("user_id_of_others")
+        result["others_owned"] = [best["rule"]]
+    for candidate in ranked:
+        del candidate["linked"]  # used above only
     ranked.sort(key=lambda c: ("echoes_requester" in c["notes"], -c["score"], c["rule"].get("items", ""),
                                c["rule"]["owner"]))
     for upper, lower in zip(ranked, ranked[1:]):
@@ -714,7 +737,9 @@ def draft(results: list[dict], config: dict | None = None, *, events: list[dict]
     for api in results:
         top = api["candidates"][0] if api["candidates"] else None
         notes = top["notes"] if top else []
-        if api["status"] != "ok" or not top:
+        if api.get("others_owned") and api["status"] in ("ok", "low_confidence"):
+            reasons[api["api_id"]] = "reads_others"  # others' objects are read, not just "low_confidence" (#309)
+        elif api["status"] != "ok" or not top:
             reasons[api["api_id"]] = api["status"]
         elif "echoes_requester" in notes:  # every candidate echoes the requester (#309)
             reasons[api["api_id"]] = "echoes_requester"
@@ -768,6 +793,8 @@ def draft(results: list[dict], config: dict | None = None, *, events: list[dict]
             item["missing_paths"] = api["candidates"][0]["missing_paths"]
         elif reasons[name] == "fails_on_paths":
             item["failed_paths"] = failed[name]
+        elif reasons[name] == "reads_others":
+            item["others_owned"] = api["others_owned"]
         review.append(item)
     configuration = {"owners": fixed_first(owners), "logins": dict((config or {}).get("logins") or {})}
     if (config or {}).get("selves"):
@@ -919,7 +946,8 @@ def main(argv: list[str] | None = None) -> int:
                 + (f": {item['hidden_paths']} path(s) of another structure" if item.get("hidden_paths") else "") \
                 + (f": {item['missing_paths']} path(s) without the field" if item.get("missing_paths") else "") \
                 + (f": no owner read on {item['failed_paths']} path(s)" if item.get("failed_paths") else "") \
-                + (f": also reads {item['covered_paths']} path(s) of other APIs" if item.get("covered_paths") else "")
+                + (f": also reads {item['covered_paths']} path(s) of other APIs" if item.get("covered_paths") else "") \
+                + (f": user IDs of others at {_rule_text(item['others_owned'][0])}" if item.get("others_owned") else "")
             print(f"review: {item['api_id']} ({why})" + (f" -> {shown}" if shown else ""), file=sys.stderr)
     return 0
 

@@ -21,8 +21,8 @@ from ap_eye.ops.server import create_app
 from ap_eye.tests.test_inventory_store import DSN
 from ap_eye.tests.test_ops import PASSWORD, OpsServerTests
 from ap_eye.tests.test_ops_ownership_settings import RAW, evidence_only, log_text
-from ap_eye.tests.test_owner_suggest import (COMMON, LOGIN_LINES, LOGINS, NAMES, USERS, SameValueTests, by_name, line,
-                                            me, memos, vulnshop)
+from ap_eye.tests.test_owner_suggest import (COMMON, LOGIN_LINES, LOGINS, NAMES, USERS, OthersOwnedTests, SameValueTests,
+                                            by_name, line, me, memos, vulnshop)
 
 
 def main():
@@ -43,6 +43,8 @@ def main():
     logs['no-login'].write_text(log_text(vulnshop(logins=False) + memos()), encoding='utf-8')
     logs['same-value'] = args.output / 'memos-same-value.log'  # /creatorId and /creator/id (#309)
     logs['same-value'].write_text(log_text(SameValueTests().memos_twice()), encoding='utf-8')
+    logs['board'] = args.output / 'board.log'  # users read each other's posts (#309)
+    logs['board'].write_text(log_text(OthersOwnedTests().board()), encoding='utf-8')
     named = lambda u: {'user': {'username': NAMES[u], 'id': u}}
     logs['grouping'].write_text(log_text(LOGIN_LINES + by_name(4, named) + me(1)), encoding='utf-8')
     # #292 4th review: /me answering /ownerId next to names answering /id with four shared fields, and one
@@ -151,6 +153,12 @@ def main():
                 expect(page.locator('#owner-table')).to_contain_text('값이 늘 같은 위치: /data[]/creator/id')
                 expect(page.locator('#owner-table')).not_to_contain_text('다음 후보와 비슷')
                 page.screenshot(path=str(args.output / 'same-value.png'), full_page=True)
+                # #309: a board, user IDs of others everywhere: sent to review with the reason and the advice.
+                page.locator('#owner-file').set_input_files(str(logs['board']))
+                expect(page.locator('#owner-table')).to_contain_text('검토 필요: 남의 것을 보는 게 정상인 API(공개 글)일 수 있음')
+                expect(page.locator('#owner-table')).to_contain_text('/authorId의 값은 사용자 ID인데 대부분 요청자 본인이 아니에요')
+                expect(page.locator('#owner-table')).to_contain_text('다른 사용자의 ID')
+                page.screenshot(path=str(args.output / 'board.png'), full_page=True)
                 page.locator('#owner-config').fill(saved_config)
                 page.locator('#owner-file').set_input_files(str(logs['full']))
                 expect(page.locator('#owner-pick-confident')).to_contain_text('2개')

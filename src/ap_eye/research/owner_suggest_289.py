@@ -200,6 +200,7 @@ def score(app: str, rows: list[dict], config: dict, *, logins_mode: str) -> list
                       'confident': chosen is not None,
                       'confident_wrong': chosen is not None and not chosen_same,
                       'review': reviewed.get(api_id), 'login_rule': logins_mode,
+                      'others_owned': ','.join(_pointer(r) for r in (found or {}).get('others_owned', [])),
                       'login_found': json.dumps((logins or {}).get('logins') or {}, ensure_ascii=False)
                       if logins_mode == 'inferred' else ''})
     return lines
@@ -226,7 +227,7 @@ def main():
         for mode in ('given', 'inferred', 'none'):
             results += score(app, app_rows, config, logins_mode=mode)
     header = ('app', 'api_id', 'login_rule', 'truth', 'top', 'top_score', 'top_correct', 'top_same_value', 'confident',
-              'confident_wrong', 'status', 'review', 'actors', 'reads', 'login_found')
+              'confident_wrong', 'status', 'review', 'actors', 'reads', 'login_found', 'others_owned')
     print('\t'.join(header))
     for line in results:
         print('\t'.join(str(line[key]) for key in header))

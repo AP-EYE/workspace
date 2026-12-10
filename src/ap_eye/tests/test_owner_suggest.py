@@ -728,6 +728,62 @@ class SameValueAcrossListTests(unittest.TestCase):
         self.assertIn({"owner": "/merchant_id", "items": "/payments"}, rules)
 
 
+class OthersOwnedTests(unittest.TestCase):
+    """#309: user IDs that are mostly not the requester's mean others' objects are read (a board, public profiles)."""
+    API = "GET /api/posts/{id}"
+
+    def board(self, logins=True):
+        """Each user reads the posts of the other two; a post names its author and the author's phone."""
+        records = list(LOGIN_LINES) if logins else []
+        t = 0
+        for _ in range(2):
+            for user, token in USERS.items():
+                for author in USERS:
+                    if author == user:
+                        continue
+                    t += 1
+                    records.append(line(t, "GET", f"/api/posts/{100 * author + t}", token=token,
+                                        body={"id": 100 * author + t, "authorId": author, "phone": f"010-555-{author:04d}",
+                                              "title": "hello"}))
+        return records
+
+    def test_a_board_is_marked_and_sent_to_review(self):
+        api = run(self.board())[self.API]
+        self.assertEqual(api["others_owned"], [{"owner": "/authorId"}])
+        ranked = {c["rule"]["owner"]: c for c in suggest_all(self.board(), LOGINS)}
+        self.assertEqual(ranked["/authorId"]["signals"]["user_id"], 1.0)
+        self.assertEqual(ranked["/authorId"]["signals"]["login_match"], 0.0)
+        self.assertIn("user_id_of_others", ranked["/authorId"]["notes"])
+        self.assertEqual(ranked["/phone"]["signals"]["user_id"], 0.0)  # a per-user number, not a user ID
+        events = [to_event(r) for r in self.board()]
+        configuration, review = draft(suggest(events, ownership=LOGINS), LOGINS, events=events)
+        self.assertNotIn(self.API, configuration["owners"])
+        (item,) = [r for r in review if r["api_id"] == self.API]
+        self.assertEqual((item["reason"], item["others_owned"]), ("reads_others", [{"owner": "/authorId"}]))
+        dumped = json.dumps(suggest(events, ownership=LOGINS))
+        self.assertNotIn("010-555", dumped)
+
+    def test_own_reads_are_not_marked(self):
+        api = run(vulnshop())["GET /api/users/{id}"]
+        self.assertEqual(api["others_owned"], [])
+        self.assertGreater(api["candidates"][0]["signals"]["user_id"], 0.9)
+
+    def test_a_field_of_others_next_to_the_own_owner_is_not_marked(self):
+        """Memos-like: /creatorId is the requester's, /lastEditorId names another user; the API is not a board."""
+        records = list(LOGIN_LINES) + memos()
+        for record in records:
+            for memo in (record["response"]["body"].get("content") or {}).get("data", []):
+                memo["lastEditorId"] = 5 if memo["creatorId"] != 5 else 6
+        api = run(records)["GET /api/memo"]
+        self.assertEqual(api["others_owned"], [])
+        self.assertEqual(api["candidates"][0]["rule"], {"owner": "/creatorId", "items": "/data"})
+
+    def test_without_logins_there_is_no_user_id_signal(self):
+        api = run(self.board(logins=False), config=None)[self.API]
+        self.assertEqual(api["others_owned"], [])
+        self.assertTrue(all(c["signals"]["user_id"] == -1 for c in api["candidates"]))
+
+
 class SelfEndpointTests(unittest.TestCase):
     """#309: crAPI's login response names no user; its dashboard (a self endpoint, #282 `selves`) does."""
     SELVES = {"selves": {"GET /identity/api/v2/user/dashboard": {"user": "/email"}}}
