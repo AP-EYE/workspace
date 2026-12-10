@@ -6,5 +6,8 @@ numpy==2.5.5
 skops==0.16.0
 # 번들 provenance(joblib_version) 기록용 버전과 scikit-learn 종속성. 직렬화에는 쓰지 않는다 (#175). 1.6.0에서만 확인했다.
 joblib==1.6.0
-# scikit-learn은 pyod의 종속성으로 같이 설치된다. 여기 따로 고정하지 않는다 — 번들마다
-# sklearn_version 필드로 실제 설치된 버전을 기록하므로, 이 줄의 부재는 누락이 아니다 (#175).
+# scikit-learn은 pyod의 종속성이자 번들(.skops) 트리/추정기 역직렬화에 직접 쓰인다(#175의
+# "직렬화에는 쓰지 않는다"는 설명은 틀렸다). 핀을 빼면 새 sklearn(1.10)에서 기존 IForest
+# 번들이 __cinit__ 인자 불일치로 로드 실패하고, pyod 3.6.8이 sklearn.neighbors.DistanceMetric
+# import에 실패해 CI가 깨진다(develop·#288·#309·#327 공통). 검증된 1.9.1로 고정한다.
+scikit-learn==1.9.1
