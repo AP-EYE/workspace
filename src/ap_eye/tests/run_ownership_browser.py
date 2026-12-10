@@ -106,7 +106,7 @@ def main():
                 # A log.js log with no login rules and no login line: candidates show, none is confident.
                 page.locator('#owner-file').set_input_files(str(logs['no-login']))
                 expect(page.locator('#owner-table')).to_contain_text('GET /api/users/{id}')
-                expect(page.locator('#owner-table')).to_contain_text('검토 필요: 로그인 근거 없음')
+                expect(page.locator('#owner-table')).to_contain_text('검토 필요 로그인 근거 없음')
                 expect(page.locator('#owner-pick-confident')).to_have_count(0)
                 expect(page.locator('[data-owner-logins]')).to_have_count(0)
                 page.screenshot(path=str(args.output / 'no-login.png'), full_page=True)
@@ -155,7 +155,7 @@ def main():
                 page.screenshot(path=str(args.output / 'same-value.png'), full_page=True)
                 # #309: a board, user IDs of others everywhere: sent to review with the reason and the advice.
                 page.locator('#owner-file').set_input_files(str(logs['board']))
-                expect(page.locator('#owner-table')).to_contain_text('검토 필요: 남의 것을 보는 게 정상인 API(공개 글)일 수 있음')
+                expect(page.locator('#owner-table')).to_contain_text('검토 필요 남의 것을 보는 게 정상인 API(공개 글)일 수 있음')
                 expect(page.locator('#owner-table')).to_contain_text('/authorId의 값은 사용자 ID인데 대부분 요청자 본인이 아니에요')
                 expect(page.locator('#owner-table')).to_contain_text('다른 사용자의 ID')
                 page.screenshot(path=str(args.output / 'board.png'), full_page=True)
