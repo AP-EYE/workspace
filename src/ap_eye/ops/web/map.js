@@ -10,7 +10,10 @@ const MAP_H = (() => {
 })();
 const mapGeoPath = d3.geoPath(mapProjection);
 const SERVER = { country: 'KR', point: [127.0, 37.5], label: '분석 대상 서버 (서울)' };  // ponytail: 서버 위치 고정, 여러 서버면 설정으로
-const MAP_CREDIT = 'IP Geolocation by DB-IP (CC BY 4.0) · 지도 Natural Earth 1:50m · d3-geo (ISC) · 국기 flag-icons (MIT). 원본 IP는 저장하지 않습니다.';
+const MAP_CREDIT = [
+  '국가 정보는 DB-IP (CC BY 4.0)를 사용합니다. 원본 IP는 저장하지 않습니다.',
+  '지도는 Natural Earth 1:50m와 d3-geo (ISC), 국기는 flag-icons (MIT)를 사용합니다.',
+];
 const flowLabel = { bola: 'BOLA 판정', suspect: '1차 의심', normal: '정상 흐름' };
 const flowOrder = { normal: 0, suspect: 1, bola: 2 };
 const MAP_MAX_FLOWS = 15;
@@ -60,6 +63,13 @@ async function bindAttackMap() {
       <span class="map-scale">요청량 <span>적음</span><i></i><span>많음</span></span></div></div>`;
   const svg = root.querySelector('svg'), tip = root.querySelector('.map-tip'), stage = root.querySelector('.map-stage');
   let view = { x: 0, y: 0, w: MAP_W, h: MAP_H }, flows = new Map();
+  let focusedCode = null, metrics = null, signature = '', loading = false;
+  let frame = 0;
+  const stopFling = () => { cancelAnimationFrame(frame); frame = 0; };
+  const moveView = (x, y) => {
+    view = {...view, x:Math.min(Math.max(x, 0), MAP_W - view.w), y:Math.min(Math.max(y, 0), MAP_H - view.h)};
+    applyView();
+  };
 
   // 확대해도 국기·점 크기는 그대로 두고 위치만 따라가게 한다
   const applyView = () => {
@@ -79,22 +89,30 @@ async function bindAttackMap() {
   };
   // 순위 행과 지도를 서로 강조한다
   const focus = (code) => {
+    focusedCode = code;
     root.querySelectorAll('[data-code]').forEach((el) => el.classList.toggle('is-focus', !!code && el.dataset.code === code));
     root.classList.toggle('has-focus', !!code);
   };
-  svg.addEventListener('wheel', (event) => { event.preventDefault(); zoomAt(event.deltaY < 0 ? 1.25 : 0.8, ...svgPoint(event)); }, { passive: false });
+  svg.addEventListener('wheel', (event) => { event.preventDefault(); stopFling(); zoomAt(event.deltaY < 0 ? 1.25 : 0.8, ...svgPoint(event)); }, { passive: false });
   root.querySelectorAll('[data-zoom]').forEach((button) => button.addEventListener('click', () => {
+    stopFling();
     // 버튼 확대는 서버(서울)를 고정점으로 한다. 휠 확대는 커서 위치 기준
     if (button.dataset.zoom === 'reset') { view = { x: 0, y: 0, w: MAP_W, h: MAP_H }; applyView(); } else zoomAt(button.dataset.zoom === 'in' ? 1.5 : 1 / 1.5, ...mapXY(SERVER.point));
   }));
   let drag = null;
-  svg.addEventListener('pointerdown', (event) => { drag = { x: event.clientX, y: event.clientY, view }; svg.setPointerCapture(event.pointerId); });
+  svg.addEventListener('pointerdown', event => {
+    if (!event.isPrimary || event.button !== 0 || view.w === MAP_W) return;
+    stopFling();
+    drag = {pointer:event.pointerId, x:event.clientX, y:event.clientY, time:event.timeStamp, vx:0, vy:0};
+    svg.setPointerCapture(event.pointerId);
+  });
   svg.addEventListener('pointermove', (event) => {
-    if (drag) {
+    if (drag?.pointer === event.pointerId) {
       const box = svg.getBoundingClientRect();
-      const x = drag.view.x - (event.clientX - drag.x) / box.width * drag.view.w, y = drag.view.y - (event.clientY - drag.y) / box.height * drag.view.h;
-      view = { ...drag.view, x: Math.min(Math.max(x, 0), MAP_W - view.w), y: Math.min(Math.max(y, 0), MAP_H - view.h) };
-      applyView();
+      const dx = (drag.x - event.clientX) / box.width * view.w, dy = (drag.y - event.clientY) / box.height * view.h;
+      const ms = Math.max(event.timeStamp - drag.time, 8);
+      drag = {...drag, x:event.clientX, y:event.clientY, time:event.timeStamp, vx:dx/ms, vy:dy/ms};
+      moveView(view.x + dx, view.y + dy);
       return;
     }
     const code = event.target.closest('[data-code]')?.dataset.code;
@@ -110,7 +128,25 @@ async function bindAttackMap() {
     tip.style.top = `${event.clientY - box.top + 14}px`;
     tip.hidden = false;
   });
-  svg.addEventListener('pointerup', () => { drag = null; });
+  svg.addEventListener('pointerup', event => {
+    if (drag?.pointer !== event.pointerId) return;
+    const {vx, vy, time} = drag;
+    drag = null;
+    if (opsMotionQuery.matches || event.timeStamp - time > 65 || Math.hypot(vx, vy) < .2) return;
+    const start = performance.now(), {x,y,w,h} = view;
+    const dx = Math.max(-w / 5, Math.min(w / 5, vx * 65));
+    const dy = Math.max(-h / 5, Math.min(h / 5, vy * 65));
+    const coast = now => {
+      if (opsMotionQuery.matches) { stopFling(); return; }
+      const progress = Math.min(1, (now - start) / 150);
+      const eased = 1 - (1 - progress) ** 3;
+      moveView(x + dx * eased, y + dy * eased);
+      frame = progress < 1 ? requestAnimationFrame(coast) : 0;
+    };
+    frame = requestAnimationFrame(coast);
+  });
+  svg.addEventListener('pointercancel', event => { if (drag?.pointer === event.pointerId) drag = null; });
+  svg.addEventListener('lostpointercapture', event => { if (drag?.pointer === event.pointerId) drag = null; });
   svg.addEventListener('pointerleave', () => { tip.hidden = true; focus(null); });
   root.querySelector('.map-rank').addEventListener('pointerover', (event) => focus(event.target.closest('[data-code]')?.dataset.code));
   root.querySelector('.map-rank').addEventListener('pointerleave', () => focus(null));
@@ -119,16 +155,29 @@ async function bindAttackMap() {
     if (!root.isConnected) return;
     const geo = await api('/api/traffic/geo');
     const totals = geo.findings || {};
+    const nextSignature = JSON.stringify([geo.flows, geo.unknown_requests, totals]);
+    if (signature === nextSignature) return;
+    signature = nextSignature;
+    const oldFlows = flows;
     flows = new Map(geo.flows.map((flow) => [flow.country, flow]));
     const requests = geo.flows.reduce((sum, flow) => sum + flow.requests, 0);
     const max = Math.max(1, ...geo.flows.map((flow) => flow.requests));
     const level = (n) => Math.log1p(n) / Math.log1p(max);  // 0..1, 로그 척도
-    root.querySelector('#map-kpis').innerHTML = [
-      mapKpi('요청 국가', `${geo.flows.length}개국`),
-      mapKpi('국가 확인 요청', `${nf.format(requests)}건`),
-      mapKpi('1차 의심', `${nf.format(geo.flows.reduce((sum, flow) => sum + flow.suspect, 0))}건`, '', 'suspect'),
-      mapKpi('BOLA 판정', `${nf.format(totals.total_bola ?? 0)}건`, '', 'bola'),
-    ].join('');
+    const next = [
+      ['요청 국가', geo.flows.length, '개국', ''],
+      ['국가 확인 요청', requests, '건', ''],
+      ['1차 의심', geo.flows.reduce((sum, flow) => sum + flow.suspect, 0), '건', 'suspect'],
+      ['BOLA 판정', totals.total_bola ?? 0, '건', 'bola'],
+    ];
+    const kpis = root.querySelector('#map-kpis');
+    const changes = next.map((row, i) => metrics ? row[1] - metrics[i][1] : 0);
+    kpis.innerHTML = next.map(([name, value, unit, tone], i) => {
+      const delta = changes[i];
+      return mapKpi(name, `${nf.format(value)}${unit}`, delta ? `직전 갱신 ${delta > 0 ? '+' : '−'}${nf.format(Math.abs(delta))}${unit}` : '', tone);
+    }).join('');
+    changes.forEach((delta, i) => {
+      if (delta) opsHighlight(kpis.children[i], i === 3 && delta > 0 ? 'alert' : 'change');
+    });
     svg.querySelectorAll('.map-land').forEach((path) => {
       const flow = flows.get(path.dataset.code);
       path.setAttribute('class', `map-land${flow ? ' map-land-' + flowLevel(flow) : ''}${path.dataset.code === SERVER.country ? ' map-land-server' : ''}`);
@@ -146,7 +195,7 @@ async function bindAttackMap() {
     svg.querySelector('.map-markers').innerHTML = drawn.map((flow) => {
       const [x, y] = flow.country === SERVER.country ? [sx, sy] : mapXY(byCode[flow.country].l), lv = flowLevel(flow);
       const r = (1.8 + 1.4 * level(flow.requests)).toFixed(1);
-      return `<g class="map-marker" data-code="${safe(flow.country)}" data-x="${x}" data-y="${y}">${lv === 'bola' ? `<circle class="map-pulse map-pulse-bola" r="${r}"></circle>` : ''}<circle class="map-origin map-origin-${lv}" r="${r}"></circle></g>`;
+      return `<g class="map-marker" data-code="${safe(flow.country)}" data-x="${x}" data-y="${y}">${metrics && flow.bola > (oldFlows.get(flow.country)?.bola || 0) ? `<circle class="map-pulse map-pulse-bola" r="${r}"></circle>` : ''}<circle class="map-origin map-origin-${lv}" r="${r}"></circle></g>`;
     }).join('');
     applyView();
     const ranked = [...geo.flows].sort((a, b) => (b.bola - a.bola) || (b.suspect - a.suspect) || (b.requests - a.requests));
@@ -164,8 +213,21 @@ async function bindAttackMap() {
       rows.push(item('', '<span class="map-item-icon" aria-hidden="true">?</span>', '국가 미확인',
         geo.unknown_requests ? `${nf.format(geo.unknown_requests)}건` : '', unknownBola ? status('bola', unknownBola) : ''));
     }
-    root.querySelector('.map-rank').innerHTML = rows.join('') || '<li class="map-item-empty">국가가 확인된 요청이 아직 없습니다.</li>';
+    const rank = root.querySelector('.map-rank');
+    rank.innerHTML = rows.join('') || '<li class="map-item-empty">국가가 확인된 요청이 아직 없습니다.</li>';
+    if (metrics) rank.querySelectorAll('[data-code]').forEach(item => {
+      const current = flows.get(item.dataset.code), before = oldFlows.get(item.dataset.code);
+      if (!before || current.requests !== before.requests || current.bola !== before.bola || current.suspect !== before.suspect)
+        opsHighlight(item, current.bola > (before?.bola || 0) ? 'alert' : 'change');
+    });
+    metrics = next;
+    focus(focusedCode);
   };
   await draw();
-  const timer = setInterval(() => (root.isConnected ? draw().catch(() => {}) : clearInterval(timer)), 15000);
+  const timer = setInterval(async () => {
+    if (!root.isConnected) { clearInterval(timer); stopFling(); return; }
+    if (document.hidden || loading) return;
+    loading = true;
+    try { await draw(); } catch {} finally { loading = false; }
+  }, 15000);
 }
