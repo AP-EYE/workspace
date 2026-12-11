@@ -105,7 +105,9 @@ def create_app(dsn: str, *, test_source: str | None = None, stage2_backend=None)
                 # Opt-in only (#327): never touch the model list unless an operator explicitly asks,
                 # so every existing test building a fresh 'observed'-scope app still sees an empty list.
                 from . import ml_models
-                ml_models.seed_shipped_bundles(conn, {'environment': 'observed'})
+                ml_models.seed_shipped_bundles(
+                    conn, {'environment': 'observed'}, 'system',
+                    lambda action, target: auth.audit(conn, 'system', action, 'ok', target))
         _app.state.artex_runs.recover()
         stopped = threading.Event()
         from .stage2_jobs import run_worker as run_stage2_worker

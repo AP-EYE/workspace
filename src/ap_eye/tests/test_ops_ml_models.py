@@ -430,10 +430,14 @@ class SeedShippedBundlesTests(unittest.TestCase):
             auth.ensure_schema(conn)
             conn.execute("TRUNCATE apis, api_changes, users, sessions, audit_log, ops_records")
 
+    def seed(self, conn, context, username='system'):
+        return ml_models.seed_shipped_bundles(
+            conn, context, username, lambda action, target: auth.audit(conn, username, action, 'ok', target))
+
     def test_seeds_exactly_the_shipped_bundles_without_activating(self):
         context = {'environment': 'observed'}
         with connect(DSN) as conn:
-            seeded = ml_models.seed_shipped_bundles(conn, context)
+            seeded = self.seed(conn, context)
         self.assertEqual(sorted(seeded), ['cblof', 'ocsvm'])
         with connect(DSN) as conn:
             listing = ml_models.list_models(conn, context, 50, 0)
@@ -443,12 +447,37 @@ class SeedShippedBundlesTests(unittest.TestCase):
     def test_seeding_twice_does_not_duplicate(self):
         context = {'environment': 'observed'}
         with connect(DSN) as conn:
-            ml_models.seed_shipped_bundles(conn, context)
-            second_pass = ml_models.seed_shipped_bundles(conn, context)
+            self.seed(conn, context)
+            second_pass = self.seed(conn, context)
         self.assertEqual(second_pass, [])
         with connect(DSN) as conn:
             listing = ml_models.list_models(conn, context, 50, 0)
         self.assertEqual(len(listing['models']), 2)
+
+    def test_seeding_is_logged_in_the_audit_trail(self):
+        """곽민경 리뷰: a seeded upload must not be invisible in the audit log."""
+        context = {'environment': 'observed'}
+        with connect(DSN) as conn:
+            self.seed(conn, context)
+        with connect(DSN) as conn:
+            rows = [(r['username'], r['action'], r['result']) for r in auth.list_audit(conn)]
+        uploads = [r for r in rows if r[1] == 'ml_model.upload']
+        self.assertEqual(len(uploads), 2)
+        self.assertTrue(all(r[0] == 'system' and r[2] == 'ok' for r in uploads))
+
+    def test_deleting_a_seeded_model_is_respected_on_the_next_seed_pass(self):
+        """곽민경 리뷰: a deleted seeded bundle must not silently come back on the next restart."""
+        context = {'environment': 'observed'}
+        with connect(DSN) as conn:
+            self.seed(conn, context)
+            listing = ml_models.list_models(conn, context, 50, 0)
+            cblof_id = next(m['id'] for m in listing['models'] if m['detector_name'] == 'cblof')
+            ml_models.delete(conn, context, cblof_id, lambda action, target: auth.audit(conn, 'root', action, 'ok', target))
+            second_pass = self.seed(conn, context)  # simulates the next app restart with the env var still on
+        self.assertEqual(second_pass, [])  # neither cblof (deleted) nor ocsvm (still present) is re-seeded
+        with connect(DSN) as conn:
+            listing = ml_models.list_models(conn, context, 50, 0)
+        self.assertEqual(sorted(m['detector_name'] for m in listing['models']), ['ocsvm'])  # cblof stays gone
 
     def test_app_startup_only_seeds_when_opted_in_env_var_is_set(self):
         from unittest.mock import patch

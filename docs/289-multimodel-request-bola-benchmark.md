@@ -12,7 +12,7 @@
 | calibration | 1,066\* | 0 | 임계값 분위수 계산(정상 전용) |
 | development | 1,792\* (라벨·채점가능 206 공격 / 1,517 정상) | 206 | 평가 |
 
-\* `GET /api/users/{id}`(app `vulnshop`) 한 API 기준. 데이터셋 전체(6개 API·74,621 요청)는 이미 리포에 커밋돼 있어 이 PR은 데이터를 다시 넣지 않고 참조만 한다.
+\* `GET /api/users/{id}`(app `vulnshop`) 한 API 기준. 데이터셋 전체는 네 앱에 걸쳐 명명된 API 10개(+앱별 `OTHER_CONFIG_UNMAPPED` 버킷 4개)·74,621 요청이고 이미 리포에 커밋돼 있어, 이 PR은 데이터를 다시 넣지 않고 참조만 한다.
 
 **중요: 공격은 development에만 있다.** train/calibration은 전부 정상이다. 그래서 "공격 100% 탐지"가 되도록 임계값을 맞출 때, 그 operating point를 development(평가셋) 자체에서 고를 수밖에 없다. 이건 held-out 운영 검증이 아니라 평가셋에 대한 operating-point 누수다. 그래서 모든 번들은 `threshold_validated = False`로 표시한다.
 
@@ -58,16 +58,18 @@
 
 기본값은 그대로 빈 목록이다 — 기존 테스트·배포 동작을 하나도 안 바꾸려고 일부러 꺼 뒀다. `AP_EYE_SEED_SHIPPED_ML_MODELS=1`을 켜고 서버를 띄우면, 서버가 시작할 때 이 PR이 배포하는 번들(cblof·ocsvm)을 자동으로 업로드해 둔다. 그래도 **활성화는 여전히 관리자가 직접** 해야 한다 — 파일을 찾아 올리는 수고만 없어지는 거다.
 
-- 멱등적이다: 이미 같은 바이트의 번들이 올라가 있으면 다시 안 올린다(재시작해도 중복 안 생김).
+- 멱등적이다: 이미 같은 바이트의 번들이 올라가 있으면 다시 안 올린다(재시작해도 중복 안 생김). 심은 번들을 관리자가 지우면, 별도 `ml_model_seed_history` 기록으로 그 사실을 남겨 둬서 다음 재시작에도 다시 안 올라온다 — 지운 건 지운 대로 유지된다.
 - `observed`(실제 운영) 스코프에서만 동작한다. `test_source`로 만든 테스트용 앱에는 절대 안 번진다 — 안 그러면 기존 테스트 대부분이 "빈 목록"을 가정하고 있어서 깨진다.
-- 구현: `ops/ml_models.py::seed_shipped_bundles`, 호출 지점은 `ops/server.py`의 앱 시작(`lifespan`). 테스트는 `test_ops_ml_models.py::SeedShippedBundlesTests`(정확히 두 개만 심는지, 중복 안 생기는지, 환경변수 안 켜면 안 건드리는지, test 스코프엔 절대 안 샌다는 것까지 확인).
+- 수동 업로드와 똑같이 `ml_model.upload` 감사 로그를 남긴다(사용자명 `system`).
+- 모델 이름의 FPR은 development split에서 100% recall이 되도록 고른 operating point 값이라 **미검증**이다 — 이름에 "FPR 미검증 20.7%"처럼 명시해 둔다.
+- 구현: `ops/ml_models.py::seed_shipped_bundles`, 호출 지점은 `ops/server.py`의 앱 시작(`lifespan`). 테스트는 `test_ops_ml_models.py::SeedShippedBundlesTests`(정확히 두 개만 심는지, 중복 안 생기는지, 감사 로그에 남는지, 지운 모델이 안 돌아오는지, 환경변수 안 켜면 안 건드리는지, test 스코프엔 절대 안 샌다는 것까지 확인).
 
 ## 재현
 
 ```bash
 cd src
-C:/Python314/python.exe -m ap_eye.analyzers.ml_assets.request_bola_multimodel_v1.train_bundles
-C:/Python314/python.exe -m unittest ap_eye.tests.test_request_bola_multimodel_asset
+python -m ap_eye.analyzers.ml_assets.request_bola_multimodel_v1.train_bundles
+python -m unittest ap_eye.tests.test_request_bola_multimodel_asset
 ```
 
 `train_bundles.py`는 9개 탐지기를 전부 학습·평가해 `metrics.json`을 쓰고, 선택가능(serving-valid)한 번들만 `model/`에 남긴다. 테스트는 커밋된 번들이 로드되고 요청 단건 기준 recall 100% + FPR이 `metrics.json`과 일치하는지 확인한다.
