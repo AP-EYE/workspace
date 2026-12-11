@@ -11,6 +11,9 @@
 >   - 12/07~08 Jev 입력 가명화·호출 순서 수정(`bba611d`, `a617d8a`).
 >   - #335 Akto 재실험과 같은 데이터로 LLM을 다시 돌린 뒤, LLM의 기여가 보이지 않으면 제목과 1.2절의 "로컬 LLM 기반"을 바꾼다.
 >   근거: `docs/research/2026-12-05-ml-jev-llm-funnel/README.md`
+> - **저자**: 이름만 적었다. 순서·소속·교신저자 표기는 팀 논의 후 투고 양식에서 정한다.
+
+곽민경, 심재훈, 임성빈, 양유상, 최한림, 조재현
 
 ## 요약
 
@@ -277,3 +280,4 @@ AP-EYE는 다음 원칙으로 설계하였다.
 [15] Zuo, Zhao and Lin, "AuthScope: Towards Automatic Discovery of Vulnerable Authorizations in Online Services", ACM CCS, 2017. https://doi.org/10.1145/3133956.3134089
 
 > 읽기 수준 메모: [3]~[11], [15]는 `docs/papers/`의 PDF와 `docs/research/선행연구 직접 비교 - 객체별 권한 판단.md`에서 인용문과 절 번호를 확인함(문서별 수준은 그 문서를 따름). [12] 블로그 전문. [13] 1차. [14] 초록만. 저자 `TBD`는 PDF 첫 쪽에서 채운다. 참고문헌 형식은 학회 양식에 맞춰 마지막에 정리한다.
+
