@@ -1,5 +1,6 @@
 """#234: the operations path computes record_sequential before object numbers are hashed; the raw numbers
 of the last 600 seconds stay only in memory between auto-ingest reads."""
+import json
 import unittest
 from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
@@ -93,6 +94,28 @@ class QueryObjectTests(unittest.TestCase):
         events = [self.cart(0, 3, path="/unmapped")]
         rows = normalize(events, ownership=ownership, rule_paths=["/api/cart"])
         self.assertIsNone(rows[0]["record_id"])
+
+    def test_literal_unmapped_path_gets_no_query_object(self):
+        """#333 review: an owner rule set on the sentinel path itself still gives no query object."""
+        from ap_eye.screening.ownership import Ownership
+        ownership = Ownership({"owners": {"GET /unmapped": {"query": "user_id"}}})
+        rows = normalize([self.cart(0, 3, path="/unmapped")], ownership=ownership, rule_paths=["/unmapped"])
+        self.assertIsNone(rows[0]["record_id"])
+
+    def test_raw_query_value_stays_only_in_record_id(self):
+        """#333 review: like collector_events, the raw value reaches no other field; callers hash record_id."""
+        from ap_eye.screening.ownership import Ownership
+        ownership = Ownership({"owners": {"GET /api/getNote": {"query": "username"}}})
+        secret = "alice-raw-name"
+        event = to_event({"time": BASE.isoformat(), "method": "GET", "path": "/api/getNote",
+                          "query": f"username={secret}", "status": 200,
+                          "request": {"headers": {"authorization": "hmac:john"}}})
+        projected, sequence = [], []
+        rows = normalize([event], ownership=ownership, projected=projected, sequence=sequence)
+        self.assertEqual(rows[0]["record_id"], secret)
+        self.assertNotIn(secret, json.dumps({k: v for k, v in rows[0].items() if k != "record_id"}))
+        self.assertNotIn(secret, json.dumps(projected))
+        self.assertEqual(sequence, [])  # memory keeps numeric IDs only
 
 
 class LiveTests(unittest.TestCase):

@@ -292,6 +292,9 @@ def fingerprint(value: object) -> str:
     return hashlib.sha256(str(value).encode()).hexdigest()[:24]
 
 
+UNMAPPED = '/unmapped'  # mask_unregistered_paths() puts this path on requests to APIs missing from the spec
+
+
 def inventory_signature(conn) -> str:
     return fingerprint(sorted((row['method'], row['path']) for row in list_apis(conn) if 'openapi' in row['sources']))
 
@@ -432,8 +435,11 @@ def normalize_events(conn, events: list[dict], *, ownership=None, identity: dict
         path = normalize_path(event["path"], templates, event["method"])
         owner_rule = ownership.owner_rule(event["method"], route) if ownership is not None else None
         # Same object ID rule as collector_events (#318): path variable, else a reviewed owner query key. Not for
-        # a masked path (/unmapped): its query would give the unregistered API's object to the shared bucket.
-        query_key = owner_rule.query if owner_rule is not None and route == event["path"] else None
+        # a masked path (UNMAPPED): its query would give the unregistered API's object to the shared bucket.
+        # Checked twice (#333 review): a changed path, and the sentinel itself in case a literal /unmapped
+        # request also has an owner rule. Either way the ID is left out, never guessed.
+        query_key = (owner_rule.query if owner_rule is not None and route == event["path"] != UNMAPPED
+                     else None)
         object_id = request_object_id(event, path, query_key)
         actor = fingerprint(event["actor"])
         row = {"timestamp": event["time"], "api_id": f"{event['method']} {path}",
@@ -514,7 +520,7 @@ def mask_unregistered_paths(conn, events: list[dict]) -> list[dict]:
     templates = spec_templates(row for row in list_apis(conn) if 'openapi' in row['sources'])
     return [event if any(method == event['method'] and pattern.fullmatch(event['path'])
                          for pattern, _, method in templates)
-            else {**event, 'path': '/unmapped'} for event in events]
+            else {**event, 'path': UNMAPPED} for event in events]
 
 
 def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
