@@ -101,6 +101,7 @@ def create_app(dsn: str, *, test_source: str | None = None, stage2_backend=None)
     async def lifespan(_app):
         with connect(dsn) as conn:
             auth.ensure_schema(conn)
+            _app.state.active_ownership.publish(conn)  # #288: the gateway starts from the version in use
             if test_source is None and os.environ.get('AP_EYE_SEED_SHIPPED_ML_MODELS') == '1':
                 # Opt-in only (#327): never touch the model list unless an operator explicitly asks,
                 # so every existing test building a fresh 'observed'-scope app still sees an empty list.
@@ -120,7 +121,7 @@ def create_app(dsn: str, *, test_source: str | None = None, stage2_backend=None)
             from .auto_ingest import run_worker
             worker = threading.Thread(target=run_worker,
                                       args=(dsn, gateway_log, source_id, stopped),
-                                      kwargs={'test_source': test_source, 'ownership': _app.state.ownership},
+                                      kwargs={'test_source': test_source, 'ownership': _app.state.active_ownership},
                                       name='ap-eye-gateway-ingest', daemon=True)
             worker.start()
         try:

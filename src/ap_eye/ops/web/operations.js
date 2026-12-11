@@ -2547,7 +2547,51 @@ function opsOwnerRow(api, index, current, review) {
     ? `<label class="owner-option"><input type="radio" name="owner-${index}" value="current" checked><code>${safe(opsOwnerPointer(current))}</code> <span class="hint-inline">지금 설정(후보에 없음)</span></label>` : '';
   return `<tr><th scope="row"><code>${safe(api.api_id)}</code><p class="hint">${safe(opsOwnerStatus[api.status] || api.status)} · 요청자 ${safe(api.actors)}명 · 조회 ${safe(api.reads)}건</p>${reason}</th>`
     + `<td><fieldset class="owner-choices"><legend class="sr-only">${safe(api.api_id)} 소유자 필드</legend>`
-    + `<label class="owner-option"><input type="radio" name="owner-${index}" value="none"${current ? '' : ' checked'}>넣지 않음</label>${kept}${options.join('')}</fieldset></td></tr>`;
+    + `<label class="owner-option"><input type="radio" name="owner-${index}" value="none"${current ? '' : ' checked'}>넣지 않음</label>${kept}${options.join('')}</fieldset>`
+    + `<label class="owner-only"><input type="checkbox" data-owner-only="${index}"${current?.owner_only === true ? ' checked' : ''}${current ? '' : ' disabled'}>`
+    + `본인 것만 보는 API예요 <span class="hint-inline">켜면 남의 것을 한 번만 조회해도 바로 의심해요(owner_only). 공개 글처럼 남의 것을 보는 게 정상인 API는 끄세요.</span></label></td></tr>`;
+}
+
+// #288: what the first stage uses now, in words. Colour only marks a warning; the dot of "적용 중" uses the accent.
+function opsOwnerApplied(view) {
+  if (view.active.source === 'saved') return {tone: 'on', label: '적용 중'};
+  if (view.active.source === 'env') return {tone: 'off', label: '서버 파일 설정'};
+  return {tone: 'off', label: '꺼짐'};
+}
+const opsOwnerPill = (state) => `<span class="owner-pill owner-pill-${safe(state.tone)}"><span aria-hidden="true"></span>${safe(state.label)}</span>`;
+const opsOwnerApis = (config) => Object.keys(config?.owners || {}).length;
+// A saved version by its order and time, not its random id (#288).
+const opsOwnerName = (saved) => `${saved.number}번째 저장본(${kst(saved.at).slice(5, 16)})`;
+const OPS_OWNER_GUIDE = `<aside class="owner-guide" aria-label="사용 방법"><details id="owner-guide-box"><summary>사용 방법</summary><ol>
+  <li><strong>소유자 필드 추천 받기</strong><span>로그로 후보를 받아요</span></li>
+  <li><strong>후보 고르기</strong><span>API마다 필드를 골라요</span></li>
+  <li><strong>서버에 저장</strong><span>저장만으론 바뀌지 않아요</span></li>
+  <li><strong>소유자 판정 켜기</strong><span>다음 수집부터 적용돼요</span></li>
+  <li><strong>적용 후 확인</strong><span>'확인 필요'면 다시 골라요</span></li></ol></details></aside>`;
+// #288: after a configuration is applied, how its stored reads came out and why a field may be wrong.
+const opsOwnerWarning = {
+  mostly_other: (limits) => `남의 것이 ${Math.round(limits.other * 100)}% 이상이에요. 객체 ID처럼 매번 다른 값을 골랐을 수 있어요(오탐 위험).`,
+  same_owner: () => '요청자가 여럿인데 소유자 값이 모두 같아요. workspaceId처럼 모두에게 같은 값을 골랐을 수 있어요(미탐 위험).',
+  no_owner: (limits) => `소유자 값이 없는 응답이 ${Math.round(limits.no_owner * 100)}% 이상이에요. 위치가 틀렸을 수 있어요.`,
+};
+const opsPercent = (part, whole) => whole ? `${Math.round(part / whole * 100)}%` : '-';
+function opsOwnerCheck(view) {
+  const rows = view.check || [];
+  if (view.active?.source === 'none') return '<p class="hint">지금 쓰는 소유자 설정이 없어 확인할 것이 없어요.</p>';
+  if (!rows.length) return '<p class="hint">지금 설정으로 판정한 조회가 아직 없어요. 다음 수집 뒤에 다시 보세요.</p>';
+  const limits = view.limits;
+  return `<details class="owner-more"><summary>어떻게 세나요?</summary><p class="hint">최근 수집 묶음에서 지금 설정으로 계산해 저장된 조회만 셉니다. 그 전 설정의 조회는 섞지 않아요. 성공(2xx) 조회를 남의 것, 내 것, 확인 불가(로그인 연결 전, 공개, 본문 없음, 소유자 값 없음)로 나누고, 소유자 값은 보여 주지 않아요. 성공 조회가 ${limits.reads}건 이상이고 로그인으로 확인한 요청자가 ${limits.requesters}명 이상일 때 경고를 판단해요.</p></details>`
+    + `<div class="table-wrap" tabindex="0" role="region" aria-label="API별 소유자 판정 결과"><table class="owner-check"><thead><tr><th scope="col">API</th><th scope="col">상태</th><th scope="col">성공 조회</th><th scope="col">남의 것</th><th scope="col">내 것</th><th scope="col">확인 불가</th></tr></thead><tbody>`
+    + rows.map((row) => {
+      const status = row.warnings.length ? {tone: 'warn', label: '확인 필요'} : row.enough ? {tone: 'ok', label: '정상'} : {tone: 'off', label: '판단 보류'};
+      const note = row.warnings.length ? `<ul class="owner-warnings">${row.warnings.map((code) => `<li>${safe(opsOwnerWarning[code](limits))}</li>`).join('')}</ul>`
+        : row.enough ? '' : `<p class="hint">성공 조회 ${safe(limits.reads)}건 미만</p>`;
+      return `<tr><th scope="row"><code>${safe(row.api_id)}</code><p class="hint">요청자 ${safe(row.requesters)}명 확인</p></th>`
+        + `<td>${opsOwnerPill(status)}${note}</td><td>${safe(row.success)}</td>`
+        + `<td>${safe(row.other)} <span class="hint-inline">${opsPercent(row.other, row.success)}</span></td>`
+        + `<td>${safe(row.mine)} <span class="hint-inline">${opsPercent(row.mine, row.success)}</span></td>`
+        + `<td>${safe(row.unknown)} <span class="hint-inline">${opsPercent(row.unknown, row.success)}</span></td></tr>`;
+    }).join('') + '</tbody></table></div>';
 }
 
 async function renderOwnership(user) {
@@ -2559,28 +2603,74 @@ async function renderOwnership(user) {
   let busy = false;
   const start = view.saved?.config || view.running || {owners: {}, logins: {}};
   let config = opsOwnerConfig(start);
-  $('#page').innerHTML = `<div class="grid">${card('지금 상태', `<p id="owner-state" role="status"></p>`
-      + `<p class="hint">저장해도 1차 선별기에는 바로 적용되지 않아요. 지금은 서버를 켤 때 읽는 AP_EYE_OWNERSHIP 파일을 씁니다. 저장한 설정을 재시작 없이 적용하는 기능은 #288에서 만듭니다. 그 전까지는 내려받은 파일을 AP_EYE_OWNERSHIP에 지정하세요.</p>`, {wide: true})}
-    ${card('추천 받기', `<p class="hint">응답 본문이 남은 게이트웨이 로그(log.js)가 필요해요. 통합 서비스 게이트웨이(evidence.js)는 본문을 남기지 않아 추천할 수 없으니, log.js 형식 로그를 올려 주세요. 올린 로그는 저장하지 않아요.</p>
-      <div class="backup-actions"><button type="button" id="owner-server"${view.server_log ? '' : ' disabled title="서버에 AP_EYE_GATEWAY_LOG가 없어요"'}>서버 로그로 추천</button>
+  $('#page').innerHTML = `<div class="owner-layout"><div class="grid owner-page">${card('지금 상태', `<div class="owner-status-head"><span id="owner-badge"></span><p id="owner-summary"></p><button type="button" id="owner-switch" class="owner-btn"></button></div>`
+      + `<div id="owner-switch-confirm" class="owner-confirm" role="alert" hidden><span id="owner-switch-question"></span><button type="button" id="owner-switch-yes" class="owner-btn">켜기</button><button type="button" id="owner-switch-no" class="owner-btn secondary">취소</button></div>`
+      + `<p id="owner-gateway-error" class="form-error" role="alert"></p><p id="owner-switch-status" class="hint" role="status"></p>`
+      + `<details class="owner-more"><summary>기록 보기</summary><ul id="owner-state" class="owner-state"></ul></details>`, {wide: true})}
+    ${card('적용 후 확인', '<div id="owner-check"></div>', {wide: true})}
+    ${card('소유자 필드 추천 받기', `<div class="backup-actions"><button type="button" id="owner-server"${view.server_log ? '' : ' disabled title="서버에 AP_EYE_GATEWAY_LOG가 없어요"'}>서버 로그로 추천</button>
       <button type="button" id="owner-select">로그 파일 올려 추천</button><input type="file" id="owner-file" class="sr-only" accept=".log,.jsonl,.json,text/plain"></div>
       <p id="owner-source" role="status"></p>`, {wide: true})}
-    ${card('API별 후보', '<div id="owner-table"><p class="hint">추천을 받으면 API마다 후보 최대 3개와 점수가 보여요. 점수와 표시는 참고용이고, 고르는 것은 사람이에요.</p></div>', {wide: true})}
-    ${card('소유자 설정', `<p class="hint">후보를 고르면 owners가 바뀌어요. logins(로그인 응답 위치)는 직접 고칠 수 있고, 다시 추천받을 때 로그인 근거로 쓰여요.</p>
+    ${card('API별 후보', '<div id="owner-table"><p class="hint">추천을 받으면 API마다 후보 최대 3개와 점수가 보여요. 점수는 참고용이고, 고르는 것은 사람이에요.</p></div>', {wide: true})}
+    ${card('소유자 설정', `<p class="hint">후보를 고르면 아래 JSON이 바뀌어요. 로그인 위치(logins)는 직접 고쳐요.</p>
       <label for="owner-config">설정 JSON</label><textarea id="owner-config" class="ops-json" rows="14" spellcheck="false"></textarea>
       <p id="owner-config-error" class="form-error" role="alert"></p>
+      <p id="owner-save-note" class="hint"></p>
       <div class="backup-actions"><button type="button" id="owner-save">서버에 저장</button><button type="button" id="owner-download">설정 파일 내려받기</button></div>
-      <p id="owner-status" role="status"></p>`, {wide: true})}</div>`;
+      <p id="owner-status" role="status"></p>`, {wide: true})}</div>${OPS_OWNER_GUIDE}</div>`;
+  $('#owner-guide-box').open = window.matchMedia('(min-width: 1101px)').matches;  // beside the page; folded above it on narrow screens
   const textarea = $('#owner-config');
   const say = (text) => { $('#owner-status').textContent = text; };
   const showConfig = () => { textarea.value = JSON.stringify(config, null, 2); $('#owner-config-error').textContent = ''; };
   const showState = () => {
-    const saved = view.saved
-      ? `저장된 설정: ${kst(view.saved.at)} · ${view.saved.username} · owners ${Object.keys(view.saved.config.owners || {}).length}개 (버전 ${String(view.saved.id).slice(0, 8)}) · 1차 선별기에는 아직 적용되지 않음`
-      : '저장된 설정 없음';
-    const running = view.running ? `지금 1차 선별기가 쓰는 설정: AP_EYE_OWNERSHIP 파일 · owners ${Object.keys(view.running.owners || {}).length}개` : '지금 1차 선별기가 쓰는 소유자 설정 없음(AP_EYE_OWNERSHIP 미설정)';
-    $('#owner-state').textContent = `${saved}. ${running}.`;
+    const saved = view.saved;
+    const apis = opsOwnerApis(saved?.config);
+    const fileApis = opsOwnerApis(view.running);
+    const using = view.active.source === 'saved' ? `${opsOwnerName(saved)} · API ${apis}개`
+      : view.active.source === 'env' ? `서버 파일(AP_EYE_OWNERSHIP) 설정 · API ${fileApis}개` : '없음(소유자 판정 안 함)';
+    $('#owner-badge').innerHTML = opsOwnerPill(opsOwnerApplied(view));
+    let summary;
+    if (view.active.source === 'saved') summary = `${using}로 판정하고 있어요.`;
+    else if (saved && !apis) summary = `${opsOwnerName(saved)}에 고른 API가 없어요. 후보를 고르고 다시 저장하세요.`;
+    else if (saved) summary = `${opsOwnerName(saved)} · API ${apis}개가 저장돼 있어요. 켜면 다음 수집부터 적용돼요.`;
+    else if (view.active.source === 'env') summary = `${using}로 판정하고 있어요. 대시보드에 저장한 설정은 없어요.`;
+    else summary = '저장된 설정이 없어요. 사용 방법을 따라 소유자 필드를 골라 저장하세요.';
+    $('#owner-summary').textContent = summary;
+    $('#owner-gateway-error').textContent = view.gateway.error
+      ? `${view.gateway.error}. 통합 서비스 게이트웨이는 이전 설정으로 소유자를 계산하고 있을 수 있어요. 서버 로그와 공유 볼륨을 확인하세요.` : '';
+    const changed = view.switch.at ? ` (마지막 변경 ${kst(view.switch.at)} · ${view.switch.username})` : '';
+    const lines = [saved ? `저장본: ${opsOwnerName(saved)} · ${saved.username} · API ${apis}개 · ${view.applied ? '적용 중' : '적용 안 됨'}` : '저장된 설정 없음',
+      `소유자 판정 사용: ${view.switch.enabled ? '켜짐' : '꺼짐'}${changed}`, `지금 1차 선별기가 쓰는 설정: ${using}`];
+    if (view.switch.enabled && !saved) lines.push('스위치가 켜져 있지만 저장된 설정이 없어 서버 파일 설정을 써요.');
+    $('#owner-state').innerHTML = lines.map((line) => `<li>${safe(line)}</li>`).join('');
+    const button = $('#owner-switch');
+    button.textContent = view.switch.enabled ? '소유자 판정 끄기' : '소유자 판정 켜기';
+    button.classList.toggle('secondary', view.switch.enabled);
+    button.disabled = !view.switch.enabled && !apis;
+    button.title = button.disabled ? (saved ? '저장본에 고른 API가 없어요' : '먼저 설정을 서버에 저장하세요') : '';
+    $('#owner-check').innerHTML = opsOwnerCheck(view);
+    $('#owner-save-note').textContent = view.switch.enabled ? '소유자 판정이 켜져 있어요. 저장하면 다음 수집부터 바로 이 설정으로 판정해요.' : '';
   };
+  const setSwitch = async (enabled) => {
+    if (busy) return;
+    busy = true;
+    $('#owner-switch-confirm').hidden = true;
+    $('#owner-switch-status').textContent = enabled ? '켜는 중…' : '끄는 중…';
+    try {
+      view = await opsPost(`${OPS_OWNERSHIP}/switch`, {enabled});
+      showState();
+      $('#owner-switch-status').textContent = enabled ? `켰어요. 다음 수집부터 ${opsOwnerName(view.saved)}으로 판정해요.`
+        : `껐어요. 다음 수집부터 ${view.active.source === 'env' ? '서버 파일 설정으로' : '소유자 판정 없이'} 돌아가요.`;
+    } catch (error) { $('#owner-switch-status').textContent = error.message; } finally { busy = false; }
+  };
+  $('#owner-switch').addEventListener('click', () => {
+    if (view.switch.enabled) { setSwitch(false); return; }
+    $('#owner-switch-question').textContent = `${kst(view.saved.at).slice(5, 16)}에 저장한 소유자 필드 설정을 1차 선별에 적용할까요? 다음에 수집하는 요청부터 적용돼요.`;
+    $('#owner-switch-confirm').hidden = false;
+    $('#owner-switch-yes').focus();
+  });
+  $('#owner-switch-yes').addEventListener('click', () => setSwitch(true));
+  $('#owner-switch-no').addEventListener('click', () => { $('#owner-switch-confirm').hidden = true; $('#owner-switch').focus(); });
   const readConfig = () => {
     try {
       const parsed = JSON.parse(textarea.value);
@@ -2599,6 +2689,17 @@ async function renderOwnership(user) {
       $('#owner-config-error').textContent = '설정 JSON을 읽을 수 없어요. 괄호와 쉼표를 확인하세요.';
       return null;
     }
+  };
+  // owner_only follows the chosen rule: off and disabled for "넣지 않음", kept when another field is picked.
+  const syncOwnerOnly = () => {
+    if (!result || result.status !== 'ok') return;
+    result.apis.forEach((row, index) => {
+      const box = $('#owner-table').querySelector(`input[data-owner-only="${index}"]`);
+      if (!box) return;
+      const rule = config.owners[row.api_id];
+      box.disabled = !rule;
+      box.checked = rule?.owner_only === true;
+    });
   };
   const drawTable = () => {
     if (!result) return;
@@ -2628,6 +2729,14 @@ async function renderOwnership(user) {
         config.owners[row.api_id] = picked.rule;
         say(opsOwnerDroppedNote(picked.dropped ? [row.api_id] : []));
       }
+      showConfig();
+      syncOwnerOnly();
+    }));
+    $('#owner-table').querySelectorAll('input[data-owner-only]').forEach((box) => box.addEventListener('change', () => {
+      if (!readConfig()) { box.checked = !box.checked; return; }
+      const rule = config.owners[result.apis[Number(box.dataset.ownerOnly)].api_id];
+      if (!rule) { syncOwnerOnly(); return; }
+      if (box.checked) rule.owner_only = true; else delete rule.owner_only;
       showConfig();
     }));
     $('#owner-pick-confident')?.addEventListener('click', () => {
@@ -2681,22 +2790,22 @@ async function renderOwnership(user) {
       return !!input;
     });
   };
-  textarea.addEventListener('change', () => { if (readConfig() && !syncChoices()) drawTable(); });
+  textarea.addEventListener('change', () => { if (readConfig()) { if (syncChoices()) syncOwnerOnly(); else drawTable(); } });
   $('#owner-save').addEventListener('click', async () => {
     const current = readConfig();
     if (!current || busy) return;
     busy = true;
     say('저장 중…');
     try {
-      const saved = await opsPost(OPS_OWNERSHIP, {config: current, revision: view.saved?.id ?? null});
-      view = {...view, saved: saved.saved};
-      config = opsOwnerConfig(saved.saved.config);
+      view = await opsPost(OPS_OWNERSHIP, {config: current, revision: view.saved?.id ?? null});
+      config = opsOwnerConfig(view.saved.config);
       showConfig();
       showState();
-      say('저장했어요. 1차 선별기에는 아직 적용되지 않았어요(#288).');
+      say(view.applied ? `${opsOwnerName(view.saved)}으로 저장했어요. 소유자 판정이 켜져 있어 다음 수집부터 이 설정을 써요.`
+        : `${opsOwnerName(view.saved)}으로 저장했어요. 적용하려면 위에서 소유자 판정을 켜세요.`);
     } catch (error) { say(error.message); } finally { busy = false; }
   });
-  // The file goes to AP_EYE_OWNERSHIP until #288, so it passes the same server checks as a save first.
+  // The file can go to AP_EYE_OWNERSHIP, so it passes the same server checks as a save first.
   $('#owner-download').addEventListener('click', async () => {
     const current = readConfig();
     if (!current || busy) return;
@@ -2705,7 +2814,8 @@ async function renderOwnership(user) {
       const checked = await opsPost(`${OPS_OWNERSHIP}/check`, {config: current});
       const link = document.createElement('a');
       link.href = URL.createObjectURL(new Blob([JSON.stringify(checked.config, null, 2) + '\n'], {type: 'application/json'}));
-      link.download = 'ownership.json';
+      // The time of the download (the page may hold unsaved edits), so several files are told apart.
+      link.download = `ownership-${kst(new Date().toISOString()).slice(0, 16).replace(' ', '-').replace(':', '')}.json`;
       link.click();
       setTimeout(() => URL.revokeObjectURL(link.href), 1000);
       say('설정 파일을 내려받았어요.');

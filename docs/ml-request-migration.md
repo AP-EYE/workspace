@@ -132,6 +132,10 @@ Only `src/docker-compose.service.yml` wires this in; the shared `docker-compose.
 - The gateway reads ownership as a JSON **string** in `AP_EYE_OWNERSHIP`; `ops` reads the same repo file
   (`examples/ownership-vulnshop.json`) by path. The launcher validates the file, compacts it and passes it through the
   environment variable `AP_EYE_SERVICE_GATEWAY_OWNERSHIP` (never printed; it holds no secrets, only JSON Pointers).
+- #288: while the dashboard's ownership switch is on, `ops` writes the saved version to the shared volume
+  `ownership_share` (`AP_EYE_OWNERSHIP_SHARE`, ops writes) and the gateway reads it on every request
+  (`AP_EYE_OWNERSHIP_FILE`, read-only), so no restart is needed. Without the file the gateway keeps using
+  `AP_EYE_OWNERSHIP`. See `docs/research/2026-11-25-owner-field-suggestion/` section 11.
 - `python scripts/service.py verify-ml` (also run by `up` and `verify`) runs `ap_eye.tests.run_service_ml_smoke` in the
   ops container: it trains a tiny fixture `/2` model on synthetic data, uploads and activates it in the service's own test
   scope (`ap_eye_demo_test`, source `AP_EYE_OPS_TEST_SOURCE`), sends one login + one own-profile read through the real
