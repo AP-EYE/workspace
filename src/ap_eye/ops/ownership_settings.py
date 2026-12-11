@@ -22,7 +22,7 @@ from datetime import timezone
 
 from psycopg.types.json import Jsonb
 
-from ap_eye.screening.owner_suggest import draft, rank
+from ap_eye.screening.owner_suggest import draft, inferred_logins, rank, suggest_logins
 from ap_eye.screening.owner_suggest import fixed_first as _fixed_first  # one order for a save and the draft
 from ap_eye.screening.ownership import Ownership
 
@@ -119,7 +119,11 @@ def suggestions(events: list[dict], *, config: dict | None, templates=()) -> dic
     """Ranked candidates per API, the draft the command line would write, and the APIs to review.
 
     `config` supplies the login rules (the login match is the strongest signal); its owners are
-    not used for ranking. With no kept response body the result says so instead of ranking nothing.
+    not used for ranking. With no login and no self-endpoint rule, the login locations the log itself shows
+    (suggest_logins, #309) are used instead and returned in `logins`: {"source": "given", "inferred" or
+    "none", "suggested": [...]}, so a person sees them and can copy them into the configuration. The draft
+    then carries the inferred rules too. With no kept response body the result says so instead of ranking
+    nothing.
     `hidden` counts the paths (and reads) left unnamed: no spec template, and too little traffic or a segment
     equal to a user's name in the log (`named_paths`, rank()).
     """
@@ -127,12 +131,16 @@ def suggestions(events: list[dict], *, config: dict | None, templates=()) -> dic
     log = {'events': len(events), 'with_body': kept}
     if not kept:
         return {'status': 'no_body', 'log': log, 'apis': [], 'hidden': {'paths': 0, 'reads': 0, 'named_paths': 0},
-                'draft': None, 'review': []}
+                'draft': None, 'review': [], 'logins': {'source': 'none', 'suggested': []}}
+    suggested = suggest_logins(events, templates)
+    source = 'given' if (config or {}).get('logins') or (config or {}).get('selves') else 'none'
+    if source == 'none' and (inferred := inferred_logins(events, templates)) is not None:
+        config, source = {**(config or {}), **inferred}, 'inferred'
     report = rank(events, ownership=config, templates=templates)
     # The draft is checked against the same log by the first stage's own code (owner_suggest.draft).
     configuration, review = draft(report['apis'], config, events=events, templates=templates)
     return {'status': 'ok', 'log': log, 'apis': report['apis'], 'hidden': report['hidden'], 'draft': configuration,
-            'review': review}
+            'review': review, 'logins': {'source': source, 'suggested': suggested}}
 
 
 def _scope(context: dict) -> tuple[str, tuple]:

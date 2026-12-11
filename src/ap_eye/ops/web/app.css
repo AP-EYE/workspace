@@ -1070,12 +1070,28 @@ button.inventory-endpoint:hover code { color: var(--accent); text-decoration: un
 .owner-table th[scope="row"] { vertical-align: top; text-align: left; min-width: 14rem; }
 .owner-table th[scope="row"] code { overflow-wrap: anywhere; }
 .owner-table .hint { margin-top: var(--space-1); }
-.owner-reason { color: #9a5b00; }
 .owner-choices { display: grid; gap: var(--space-2); border: 0; margin: 0; padding: 0; min-width: 0; }
 .owner-option { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; overflow-wrap: anywhere; }
+/* #309: the review reason as a badge and one line; advice in a full-width box under the row; notes as tags */
+.owner-review { margin: var(--space-2) 0 0; color: var(--text); font-size: var(--text-sm); line-height: 1.5; white-space: normal; }
+.owner-badge { display: inline-block; margin-right: 4px; padding: 1px 8px; border-radius: 999px; background: #fff4e0; color: #8a4f00; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.owner-score { color: var(--sub); }
+.owner-tags { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.owner-tag { padding: 1px 8px; border-radius: 999px; background: var(--bg); color: var(--sub); font-size: 12px; white-space: nowrap; }
+.owner-tag-warn { background: #fff4e0; color: #8a4f00; }
+.owner-table tr.owner-has-advice > th, .owner-table tr.owner-has-advice > td { border-bottom: 0; }
+.owner-table tr.owner-advice-row > td { padding-top: 0; white-space: normal; }
+.owner-advice { padding: var(--space-3) var(--space-4); border-left: 3px solid #e0a040; border-radius: var(--radius-sm); background: #fffaf2; color: var(--text); font-size: var(--text-sm); line-height: 1.6; }
+.owner-advice-title { margin: 0 0 var(--space-1); font-weight: 600; }
+.owner-advice ul { margin: 0; padding-left: 1.2em; }
 .owner-option code { overflow-wrap: anywhere; }
 .hint-inline { color: var(--faint); font-size: var(--text-sm); }
-#owner-config { width: 100%; box-sizing: border-box; min-height: 14rem; resize: vertical; border: 1px solid var(--line); border-radius: 6px; }
+#owner-config { width: 100%; box-sizing: border-box; min-height: 14rem; resize: vertical; border: 1px solid var(--line); border-radius: 6px;
+  font-family: ui-monospace, Consolas, "Liberation Mono", monospace; font-size: 13px; line-height: 1.6; }
+/* #309: the browser's black focus ring and a label pressed against the hint made the card read as cramped */
+#owner-config:focus { border-color: var(--accent); outline: 2px solid #c9d6fb; outline-offset: 0; }
+.owner-config-label { display: block; margin: var(--space-4) 0 var(--space-2); font-weight: 600; }
+#owner-config-error:not(:empty) { margin-top: var(--space-2); }
 @media (max-width: 600px) {
   .owner-table thead { display: none; }
   .owner-table tr, .owner-table th[scope="row"], .owner-table td { display: block; min-width: 0; }

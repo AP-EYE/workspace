@@ -2490,7 +2490,9 @@ const opsOwnerReason = {close_to_next: '1·2순위 점수가 비슷함', no_logi
   insufficient_traffic: '트래픽 부족', no_candidates: '후보 없음',
   mixed_paths: '같은 자리에 응답 구조가 다른 경로가 있음', covers_other_api: '규칙이 다른 API 경로에도 적용됨',
   missing_on_paths: '1순위 필드가 없는 경로가 있음', inferred_path: '명세 없이 경로 조각을 {id}로 묶음',
-  fails_on_paths: '이 로그에 적용하면 소유자를 읽지 못하는 경로가 있음'};
+  fails_on_paths: '이 로그에 적용하면 소유자를 읽지 못하는 경로가 있음',
+  echoes_requester: '후보가 모두 요청자 자신의 ID라 소유자가 아님',
+  reads_others: '남의 것을 보는 게 정상인 API(공개 글)일 수 있음'};
 // Why a rule would also read paths it was not ranked on (#292 review): the reason alone does not say which.
 const opsOwnerReach = (api, review) => [
   api.hidden_paths ? `응답 구조가 달라 이 API에서 뺀 경로 ${api.hidden_paths}개가 있어요. 이 규칙을 넣으면 그 경로에도 적용돼요.` : '',
@@ -2498,12 +2500,23 @@ const opsOwnerReach = (api, review) => [
   review?.covered_paths ? `이 규칙은 이 로그에서 다른 API의 경로 ${review.covered_paths}개에도 적용돼요(보이지 않는 경로 포함).` : '',
   review?.failed_paths ? `1순위 규칙을 이 로그에 적용하면 경로 ${review.failed_paths}개에서 소유자를 읽지 못해요(다른 API 경로 포함).` : '',
   review?.reason === 'inferred_path' ? '서로 다른 경로를 같은 API로 본 것은 추정이에요. OpenAPI 명세를 등록하면 확실해져요.' : '',
-].filter(Boolean).map((text) => `<p class="hint owner-reason">${safe(text)}</p>`).join('');
+  // #309: user IDs that are mostly not the requester's. A rule here makes every normal read "someone else's".
+  api.others_owned?.length ? `${api.others_owned.map(opsOwnerPointer).join(', ')}의 값은 사용자 ID인데 대부분 요청자 본인이 아니에요. 게시판·공개 프로필처럼 남의 것을 보는 게 정상인 API라면 규칙을 넣지 않거나 공개 예외(visibility·public)를 함께 넣으세요. 이 로그에 남의 것 조회(공격)가 많아도 이렇게 보여요.` : '',
+].filter(Boolean).map((text) => `<li>${safe(text)}</li>`).join('');
 const opsOwnerNote = {no_login_link: '로그인 근거 없음', close_to_next: '다음 후보와 비슷', same_for_all_requesters: '모든 요청자에게 같음',
-  equals_path_id: '경로 ID와 같음'};
+  equals_path_id: '경로 ID와 같음', echoes_requester: '요청자 자신의 ID(소유자 아님)', user_id_of_others: '다른 사용자의 ID'};
 // #292 4th review: a candidate missing on some paths of its API reads no owner there.
-const opsOwnerNotes = (candidate) => candidate.notes.map((note) => (note === 'missing_on_paths'
-  ? `이 필드가 없는 경로 ${candidate.missing_paths}개` : opsOwnerNote[note] || note)).join(', ');
+// #309: fields with the same value on every object are one candidate; the others are listed as alternatives.
+const opsOwnerNotes = (candidate) => [...candidate.notes.map((note) => (note === 'missing_on_paths'
+  ? `이 필드가 없는 경로 ${candidate.missing_paths}개` : opsOwnerNote[note] || note)),
+  ...(candidate.same_value?.length ? [`값이 늘 같은 위치: ${candidate.same_value.map(opsOwnerPointer).join(', ')}`] : [])];
+// Notes that argue against picking the candidate stand out from the neutral ones.
+const OPS_OWNER_WARN = new Set(['no_login_link', 'echoes_requester', 'user_id_of_others', 'missing_on_paths']);
+const opsOwnerTags = (candidate) => {
+  const texts = opsOwnerNotes(candidate);
+  const warn = [...candidate.notes.map((note) => OPS_OWNER_WARN.has(note)), ...(candidate.same_value?.length ? [false] : [])];
+  return texts.length ? `<span class="owner-tags">${texts.map((text, at) => `<span class="owner-tag${warn[at] ? ' owner-tag-warn' : ''}">${safe(text)}</span>`).join('')}</span>` : '';
+};
 // Paths with no spec template are counted, never named, when they may hold a user's name (#292 4th review):
 // too little traffic (more traffic shows them) or a segment equal to a user's name in the log (only a spec does).
 const opsOwnerHidden = (hidden) => {
@@ -2514,6 +2527,26 @@ const opsOwnerHidden = (hidden) => {
     + (few ? ` 읽은 사람이 적은 경로 ${safe(few)}개는 후보를 낼 만큼 트래픽이 쌓이면 보여요.` : '')
     + (named ? ` 로그의 사용자 이름과 같은 조각이 있는 경로 ${safe(named)}개는 트래픽과 상관없이 가려요.` : '')
     + ' OpenAPI 명세를 등록하면 모두 보여요.</p>';
+};
+// #309: with no logins in the configuration the server looks for them in the log. What it found and used is
+// shown with a button, because the ranking above already counted on it while the configuration does not have it yet.
+const opsOwnerLoginRule = (rule) => `${rule.token ? `토큰 ${rule.token}` : `쿠키 ${rule.cookie}`}${rule.user ? `, 사용자 ID ${rule.user}` : ''}`;
+const opsOwnerLogins = (logins, added) => {
+  const found = logins?.suggested || [];
+  if (logins?.source === 'inferred' && added) {
+    return '<p class="hint" data-owner-logins>로그에서 찾은 로그인 위치가 설정 JSON의 logins에 들어 있어요. 저장 전에 확인하세요.</p>';
+  }
+  if (logins?.source === 'inferred') {
+    return '<div class="owner-logins" data-owner-logins><p class="hint">설정에 logins(로그인 응답 위치)가 없어서 로그에서 찾은 로그인 위치로 계산했어요. 맞는지 확인하고 설정에 넣으세요.</p><ul>'
+      + found.filter((item) => item.rule.user).map((item) => `<li><code>${safe(item.route)}</code> ${safe(opsOwnerLoginRule(item.rule))} · 로그인 ${safe(item.logins)}번</li>`).join('')
+      + '</ul><div class="backup-actions"><button type="button" id="owner-use-logins">찾은 로그인 위치를 설정에 넣기</button></div></div>';
+  }
+  // A login whose user ID place could not be picked: none came back often enough, or several did equally (#309).
+  const partial = found.filter((item) => !item.rule.user);
+  const place = (item) => `${safe(item.route)}(${safe(opsOwnerLoginRule(item.rule))}${item.user_ambiguous
+    ? `, 사용자 ID 후보 ${item.user_candidates.map((candidate) => safe(candidate.user)).join(' · ')}` : ''})`;
+  return logins?.source === 'none' && partial.length
+    ? `<p class="hint" data-owner-logins>로그인으로 보이는 요청은 있지만 사용자 ID 위치를 하나로 정하지 못했어요: ${partial.map(place).join(', ')}. 맞는 위치를 logins에 직접 적어 주세요.</p>` : '';
 };
 const opsOwnerPointer = (rule) => (rule.query ? `?${rule.query}` : rule.items ? `${rule.items}[]${rule.owner}` : rule.owner);
 // owners·logins always, selves (#282) only when the configuration has it, so a save or download keeps it.
@@ -2535,19 +2568,18 @@ const opsOwnerDroppedNote = (apis) => (apis.length
   ? `공개 글 예외(visibility·public)가 빠졌어요: ${apis.join(', ')}. 목록 위치가 바뀌어서예요. 저장 전에 설정 JSON을 확인하세요.` : '');
 const opsOwnerSame = (left, right) => !!left && !!right && left.owner === right.owner && (left.items || '') === (right.items || '');
 
+// The reason is one short line under the API; the longer advice gets its own full-width row below (#309).
 function opsOwnerRow(api, index, current, review) {
-  const reason = (review ? `<p class="hint owner-reason">검토 필요: ${safe(opsOwnerReason[review.reason] || review.reason)}</p>` : '')
-    + opsOwnerReach(api, review);
-  const options = api.candidates.map((candidate, at) => {
-    const notes = opsOwnerNotes(candidate);
-    return `<label class="owner-option"><input type="radio" name="owner-${index}" value="${at}"${opsOwnerSame(candidate.rule, current) ? ' checked' : ''}>`
-      + `<code>${safe(opsOwnerPointer(candidate.rule))}</code> <span>점수 ${safe(candidate.score.toFixed(3))}</span>${notes ? ` <span class="hint-inline">${safe(notes)}</span>` : ''}</label>`;
-  });
+  const reason = review ? `<p class="owner-review"><span class="owner-badge">검토 필요</span> ${safe(opsOwnerReason[review.reason] || review.reason)}</p>` : '';
+  const advice = opsOwnerReach(api, review);
+  const options = api.candidates.map((candidate, at) => `<label class="owner-option"><input type="radio" name="owner-${index}" value="${at}"${opsOwnerSame(candidate.rule, current) ? ' checked' : ''}>`
+    + `<code>${safe(opsOwnerPointer(candidate.rule))}</code> <span class="owner-score">점수 ${safe(candidate.score.toFixed(3))}</span>${opsOwnerTags(candidate)}</label>`);
   const kept = current && !api.candidates.some((candidate) => opsOwnerSame(candidate.rule, current))
     ? `<label class="owner-option"><input type="radio" name="owner-${index}" value="current" checked><code>${safe(opsOwnerPointer(current))}</code> <span class="hint-inline">지금 설정(후보에 없음)</span></label>` : '';
-  return `<tr><th scope="row"><code>${safe(api.api_id)}</code><p class="hint">${safe(opsOwnerStatus[api.status] || api.status)} · 요청자 ${safe(api.actors)}명 · 조회 ${safe(api.reads)}건</p>${reason}</th>`
+  return `<tr${advice ? ' class="owner-has-advice"' : ''}><th scope="row"><code>${safe(api.api_id)}</code><p class="hint">${safe(opsOwnerStatus[api.status] || api.status)} · 요청자 ${safe(api.actors)}명 · 조회 ${safe(api.reads)}건</p>${reason}</th>`
     + `<td><fieldset class="owner-choices"><legend class="sr-only">${safe(api.api_id)} 소유자 필드</legend>`
-    + `<label class="owner-option"><input type="radio" name="owner-${index}" value="none"${current ? '' : ' checked'}>넣지 않음</label>${kept}${options.join('')}</fieldset></td></tr>`;
+    + `<label class="owner-option"><input type="radio" name="owner-${index}" value="none"${current ? '' : ' checked'}>넣지 않음</label>${kept}${options.join('')}</fieldset></td></tr>`
+    + (advice ? `<tr class="owner-advice-row"><td colspan="2"><div class="owner-advice"><p class="owner-advice-title">확인할 점</p><ul>${advice}</ul></div></td></tr>` : '');
 }
 
 async function renderOwnership(user) {
@@ -2567,7 +2599,7 @@ async function renderOwnership(user) {
       <p id="owner-source" role="status"></p>`, {wide: true})}
     ${card('API별 후보', '<div id="owner-table"><p class="hint">추천을 받으면 API마다 후보 최대 3개와 점수가 보여요. 점수와 표시는 참고용이고, 고르는 것은 사람이에요.</p></div>', {wide: true})}
     ${card('소유자 설정', `<p class="hint">후보를 고르면 owners가 바뀌어요. logins(로그인 응답 위치)는 직접 고칠 수 있고, 다시 추천받을 때 로그인 근거로 쓰여요.</p>
-      <label for="owner-config">설정 JSON</label><textarea id="owner-config" class="ops-json" rows="14" spellcheck="false"></textarea>
+      <label for="owner-config" class="owner-config-label">설정 JSON</label><textarea id="owner-config" class="ops-json" rows="14" spellcheck="false"></textarea>
       <p id="owner-config-error" class="form-error" role="alert"></p>
       <div class="backup-actions"><button type="button" id="owner-save">서버에 저장</button><button type="button" id="owner-download">설정 파일 내려받기</button></div>
       <p id="owner-status" role="status"></p>`, {wide: true})}</div>`;
@@ -2606,15 +2638,26 @@ async function renderOwnership(user) {
       $('#owner-table').innerHTML = '<p class="hint">이 로그에는 응답 본문이 남은 줄이 없어 추천할 수 없어요. 통합 서비스(evidence.js) 로그라면 log.js 형식 로그를 올려 주세요.</p>';
       return;
     }
+    const loginRules = Object.entries(result.draft?.logins || {});
+    const logins = opsOwnerLogins(result.logins, loginRules.length > 0
+      && loginRules.every(([route, rule]) => JSON.stringify(config.logins[route]) === JSON.stringify(rule)));
+    const useLogins = () => $('#owner-use-logins')?.addEventListener('click', () => {
+      if (!readConfig()) return;
+      config.logins = {...config.logins, ...(result.draft.logins || {})};
+      say('찾은 로그인 위치를 설정 JSON의 logins에 넣었어요. 저장 전에 확인하세요.');
+      showConfig();
+      drawTable();
+    });
     if (!result.apis.length) {
-      $('#owner-table').innerHTML = (result.hidden?.paths ? '' : '<p class="hint">본문이 남은 성공 GET 조회가 없어 후보를 낼 API가 없어요.</p>')
+      $('#owner-table').innerHTML = logins + (result.hidden?.paths ? '' : '<p class="hint">본문이 남은 성공 GET 조회가 없어 후보를 낼 API가 없어요.</p>')
         + opsOwnerHidden(result.hidden);
+      useLogins();
       return;
     }
     const review = Object.fromEntries(result.review.map((row) => [row.api_id, row]));
     originals = Object.fromEntries(result.apis.map((row) => [row.api_id, config.owners[row.api_id]]));
     const confident = Object.keys(result.draft.owners).length;
-    $('#owner-table').innerHTML = (confident ? `<div class="backup-actions"><button type="button" id="owner-pick-confident">확신 있는 후보 ${confident}개 모두 고르기</button></div>` : '')
+    $('#owner-table').innerHTML = logins + (confident ? `<div class="backup-actions"><button type="button" id="owner-pick-confident">확신 있는 후보 ${confident}개 모두 고르기</button></div>` : '')
       + `<div class="table-wrap" tabindex="0"><table class="owner-table"><thead><tr><th scope="col">API</th><th scope="col">소유자 필드 후보</th></tr></thead><tbody>`
       + result.apis.map((row, index) => opsOwnerRow(row, index, config.owners[row.api_id], review[row.api_id])).join('') + '</tbody></table></div>'
       + opsOwnerHidden(result.hidden);
@@ -2630,6 +2673,7 @@ async function renderOwnership(user) {
       }
       showConfig();
     }));
+    useLogins();
     $('#owner-pick-confident')?.addEventListener('click', () => {
       if (!readConfig()) return;
       const dropped = [];
@@ -2638,7 +2682,10 @@ async function renderOwnership(user) {
         config.owners[apiId] = picked.rule;
         if (picked.dropped) dropped.push(apiId);
       });
-      say(opsOwnerDroppedNote(dropped));
+      // The confidence came from the login locations found in the log (#309); the rules need them too.
+      const inferred = result.logins?.source === 'inferred';
+      if (inferred) config.logins = {...config.logins, ...(result.draft.logins || {})};
+      say([inferred ? '확신의 근거가 된 로그인 위치도 logins에 넣었어요.' : '', opsOwnerDroppedNote(dropped)].filter(Boolean).join(' '));
       showConfig();
       drawTable();
     });
