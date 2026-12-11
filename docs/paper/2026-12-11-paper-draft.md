@@ -92,13 +92,13 @@ Akto는 저장된 트래픽에서 API를 고르고, BOLA 템플릿으로 인증 
 | 검사 대상 선정 단계의 미탐 | Memos 목록 조회 `GET /api/memo?creatorId=…`가 모든 BOLA 템플릿에서 제외되어, 정답 BOLA 8건 중 0건 탐지 | 템플릿의 대상 선정 조건이 경로 안의 객체 ID를 전제함(추정) |
 | 같은 사용자 대조군의 오탐 | 96건 기준선의 오탐 14건 중 12건이 같은 세션을 다른 문자열로 다시 보낸 경우 | 재전송 요청의 사용자가 원래 요청자와 같은지 확인하지 않음 |
 | 응답 성공만으로 판정한 오탐 | 자기 메모를 만드는 `POST /api/memo`에 High 경고 | 응답 데이터의 주인이 요청자 본인인지 보지 않음 |
-| 소유자 정보의 수동 설정 | `TBD` | `TBD` |
+| 소유자 정보의 고정 설정 | 소유자 필드 이름이 정해져 있어, 앱마다 다른 이름의 소유자 필드를 잡지 못함 | 소유자 필드를 앱의 로그에서 찾지 않음 |
 
 > 근거:
 > - 1행: `docs/akto/baseline/runs/20261015-memos/README.md`, `docs/akto/three-way-eval/2026-10-27-A-B-C-memos36-comparison.md`. "추정"은 원 문서의 근거 등급 그대로.
 > - 2행: `docs/akto/2026-10-24-akto-artex-three-way-evaluation-plan.md:9`, `docs/akto/baseline/summary.md`. 기준선: TP 8, FN 14, FP 14, TN 30, 미검사 30, 재현율·정밀도 각 36.4%.
 > - 3행: `docs/akto/baseline/runs/20261015-memos/README.md` (기본 3종 + 커스텀 2종 템플릿 실행).
-> - 4행: 11/30 피드백의 "Akto의 고정된 소유자 필드"(`review/2026-11-30-조재현.md`). Akto 설정 방식을 원문으로 확인한 문서가 필요하다.
+> - 4행: **팀 보고만 있고 근거 문서가 없다.** 11/30 피드백 "Akto의 고정된 소유자 필드"(`review/2026-11-30-조재현.md`), 12/07 녹취 "하드코딩 되어 있는 걸 못 잡았었잖아요"(`review/2026-12-07-녹취.md` 10:36~11:41). Akto 재실험 때 템플릿 YAML(`ADD_USER_ID`, `FUZZ_USER_ID`)과 코드에서 고정된 필드 이름을 확인해 링크한다. 확인 전에는 논문에 넣지 않는다.
 > - **새 데이터로 Akto를 다시 돌리면 이 표의 수치를 새 결과로 바꾼다.**
 
 ### 2.3 읽기 BOLA 판정이 어려운 이유
@@ -139,11 +139,12 @@ AP-EYE는 다음 원칙으로 설계하였다.
 1차 선별은 세 단계다.
 
 1. **규칙 필터**: 실패 응답, 공개 API, 본인 범위 조회를 제외한다.
-2. **머신러닝**: 요청 피처로 의심 점수를 매겨 정상으로 보이는 요청을 더 거른다.
-3. **정책 선별(Jev)**: 엔드포인트 정책을 함께 주고 정상 후보와 정보 부족을 나눈다. 요청자와 소유자가 다르면 바로 2차로 보낸다.
+2. **머신러닝**: 정상 조회 위주로 비지도 학습한 Isolation Forest가 요청 1건마다 이상 점수를 매겨, 정상으로 보이는 요청을 더 거른다.
+3. **분류 모델 선별(Jev)**: 엔드포인트 정책을 함께 주고 정상·의심·정보 부족 중 하나를 고르게 해 정상 후보를 거른다. 요청자와 소유자가 다르면 바로 2차로 보낸다.
 
-> 근거: `docs/research/2026-12-04-jev-policy-screening/README.md`(#304), `docs/results/03-stage1-screening/`.
-> 메모: Jev가 무엇인지(모델·서비스) 한 줄 설명 필요. ML 모델 종류와 학습 데이터는 `docs/results/03-stage1-screening/model-training/`에서 옮긴다.
+> 근거: ML `docs/214-request-ml-benchmark.md`(pyod IForest, 요청 단위, 비지도), `docs/research/2026-11-27-vulnshop-ml-evaluation/README.md`. Jev `docs/research/2026-12-04-jev-policy-screening/README.md`(#304), `docs/research/2026-12-04-jev-artex/README.md`(#293).
+> **메모(중요): Jev는 TypeSafe의 분류 서비스이고 폐쇄 API다**(`docs/guides/semif-first-stage-manual.md:13`, `docs/plan/교수 요구사항 총정리.md:48`). 1.2절과 3.1절의 "데이터를 외부로 보내지 않는다"는 원칙과 맞지 않는다. 논문에서는 (1) Jev 자리에 로컬 대체재(SemIf + Qwen3-4B)를 쓴 결과를 넣거나, (2) Jev를 외부 API로 쓰는 선택 구성이라고 밝히고 가명화 입력을 보낸다고 적어야 한다. 팀 논의 필요.
+> 메모: ML 단독 성능의 한계도 있다. 같은 IForest 모델의 정상 오탐률이 데이터를 3배로 늘리자 3.33%에서 17.35%로 올랐다(`docs/214-request-ml-benchmark.md:124`).
 > 메모: 교수님 요청(12/07) "규칙과 ML의 배치를 바꾼 근거를 데이터로". 예비 결과: ML을 맨 앞에 두면 656건 중 462건이 남고, 규칙 필터를 먼저 두면 127건이 남는다(#312). 새 데이터로 다시 확인한다.
 
 ### 3.4 2차 판정
@@ -163,7 +164,7 @@ AP-EYE는 다음 원칙으로 설계하였다.
 | 같은 사용자 대조군의 오탐 | 요청자와 소유자를 비교해 본인 조회를 제외 | 3.2, 3.3 |
 | 응답 성공만으로 판정한 오탐 | 소유자 정책과 응답 내용까지 보는 규칙 사실, LLM 판정 | 3.4 |
 | 근거가 부족해도 확정 | 보류로 분리해 사람이 확인 | 3.4 |
-| 소유자 정보의 수동 설정 | 로그 기반 소유자 필드 추천 | 3.2 |
+| 소유자 정보의 고정 설정 | 로그 기반 소유자 필드 추천 | 3.2 |
 
 > 메모: 승인 검사(ARTEX)와 대시보드는 플랫폼 구성으로 한 문단만 쓸지, 범위 밖으로 둘지 결정 필요.
 
@@ -175,14 +176,15 @@ AP-EYE는 다음 원칙으로 설계하였다.
 
 | 구성 | 구현 |
 |---|---|
-| 수집 | nginx 게이트웨이와 로깅 모듈 `log.js` |
-| 저장·검색 | Elasticsearch `TBD (버전)` |
-| 피처·선별 | Python, scikit-learn `TBD (모델 종류)` |
-| 2차 판정 | Ollama 위의 로컬 LLM `TBD (최종 모델)` |
-| 대시보드 | `TBD` |
+| 수집 | nginx 1.31.5 게이트웨이와 로깅 모듈 `log.js`, Filebeat 9.5.6 |
+| 저장·검색 | Elasticsearch 9.5.6, PostgreSQL |
+| 피처·선별 | Python 3.11, Isolation Forest(pyod) |
+| 1차 분류 모델 | Jev(TypeSafe, 외부 API) 또는 로컬 SemIf + Qwen3-4B `TBD (논문에 쓸 구성)` |
+| 2차 판정 | Ollama 위의 로컬 LLM `TBD (최종 모델. #312 예비 실험은 qwen3.5:4b)` |
+| 대시보드 | Python 웹 서버와 HTML·JavaScript 화면 |
 | 배포 | Docker Compose |
 
-> 근거: `src/ap_eye/`, `docs/model-local-setup.md`, `src/docker-compose*.yml`. 버전과 모델은 최종 실험 시점 커밋 기준으로 적는다.
+> 근거: `src/docker-compose.yml`(nginx, Filebeat, PostgreSQL, Python 이미지), `src/docker-compose.demo.yml`(Elasticsearch), `src/ap_eye/dashboard/server.py`와 `web/`, `docs/model-local-setup.md`(Ollama). 버전과 모델은 최종 실험 시점 커밋 기준으로 다시 확인한다.
 
 ### 4.2 실험 설계
 
