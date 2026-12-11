@@ -10,12 +10,14 @@ from bisect import bisect_left, insort
 from collections import deque
 from datetime import datetime, timedelta, timezone
 from statistics import mean, median
+from urllib.parse import parse_qsl
 
 from ap_eye.analyzers.security_features import filter_event
 from ap_eye.analyzers.path_query_conflict import FIELD as CONFLICT_FIELD, event_flag, load_routes
 from ap_eye.inventory.traffic import normalize_path
 
-VERSION = "screening-features/6"  # /6: real DROP membership, with unknowns preserved (#257)
+VERSION = "screening-features/7"  # /7: object ID from a reviewed owner query key (#318)
+# /6: real DROP membership, with unknowns preserved (#257)
 # /4: #189 sequential object access (record_sequential flag)
 # /3: #188 request origin (IP·UA fingerprints and kinds)
 # /2: #174 names, 2xx-only response size, object sum, other errors
@@ -114,6 +116,26 @@ def response_object_count(event: dict) -> int | None:
     return 1 if isinstance(content, dict) else None
 
 
+def request_object_id(event: dict, path: str, query_key: str | None = None) -> str | None:
+    """The raw ID of the object a request reads, for in-memory use only (callers pseudonymize or drop it).
+
+    It is the API template's one path variable (`path` is the template, `event["path"]` the actual path).
+    A template without a path variable may still name its object in the query: when a reviewed ownership rule
+    takes the owner from a query key (`{"query": "username"}`, #281), that key's single value is the object ID
+    too (#318), e.g. DVAPI `GET /api/getNote?username=` or VulnShop `GET /api/cart?user_id=`. Several path
+    variables, a missing or repeated query key, or an empty value give no ID (None), never a guess.
+    """
+    segments, actual = path.split("/"), event["path"].split("/")
+    variables = [i for i, segment in enumerate(segments) if re.fullmatch(r"\{[^{}]+\}", segment)]
+    if variables:
+        return actual[variables[0]] if len(variables) == 1 and len(segments) == len(actual) else None
+    query = event.get("query")
+    if query_key is None or not isinstance(query, str):
+        return None
+    values = [value for key, value in parse_qsl(query.lstrip("?")) if key == query_key]
+    return values[0] if len(values) == 1 else None
+
+
 def collector_events(events: list[dict], *, pseudonym_key: bytes, templates=(), ownership=None,
                      path_query_routes=None) -> list[dict]:
     """Project #70 collector events; never copy bodies, queries, headers, IP or UA.
@@ -125,6 +147,9 @@ def collector_events(events: list[dict], *, pseudonym_key: bytes, templates=(), 
 
     IP and User-Agent arrive as gateway fingerprints (#188) and are pseudonymized again here,
     like the actor. Only their kinds (private/public, browser/tool/...) are copied as-is.
+
+    `record_id` is the pseudonymized request_object_id(): the path variable, or the query key of a reviewed
+    owner rule (#318) when the template has no path variable.
 
     Opted-in routes (`path_query_routes`, default: the analyzers/path_query_routes.json file) get one more
     derived key, `path_query_conflict` (1/0/-1, see analyzers/path_query_conflict.py). The raw query and
@@ -139,6 +164,9 @@ def collector_events(events: list[dict], *, pseudonym_key: bytes, templates=(), 
     def pseudonym(value):
         return hmac.new(pseudonym_key, str(value).encode(), hashlib.sha256).hexdigest()
 
+    from ap_eye.screening.ownership import Ownership, mark_owners  # ownership imports this module
+    if not isinstance(ownership, Ownership):
+        ownership = Ownership(ownership)
     routes = load_routes() if path_query_routes is None else path_query_routes
     safe, raw_ids = [], []
     for event in events:
@@ -147,9 +175,8 @@ def collector_events(events: list[dict], *, pseudonym_key: bytes, templates=(), 
         if type(event["status"]) is not int or not 100 <= event["status"] <= 599:
             raise ValueError("invalid collector status")
         path = normalize_path(event["path"], templates, event["method"])
-        segments, actual = path.split("/"), event["path"].split("/")
-        variables = [i for i, segment in enumerate(segments) if re.fullmatch(r"\{[^{}]+\}", segment)]
-        object_id = actual[variables[0]] if len(variables) == 1 and len(segments) == len(actual) else None
+        rule = ownership.owner_rule(event["method"], event["path"])
+        object_id = request_object_id(event, path, rule.query if rule is not None else None)
         raw_ids.append(object_id)
         safe.append({"timestamp": event["time"], "api_id": f"{event['method']} {path}",
                      # Gateway-assigned random ID (#232): lets a per-request score point back to the
@@ -170,9 +197,6 @@ def collector_events(events: list[dict], *, pseudonym_key: bytes, templates=(), 
         if conflict is not None:
             safe[-1][CONFLICT_FIELD] = conflict
     _sequential_flags(safe, raw_ids)
-    from ap_eye.screening.ownership import Ownership, mark_owners  # ownership imports this module
-    if not isinstance(ownership, Ownership):
-        ownership = Ownership(ownership)
     mark_owners(events, safe, ownership, pseudonym)
     return safe
 
@@ -273,10 +297,12 @@ def window(events: list[dict], *, api_id: str, actor: str, start: str, seconds: 
     support["sequential_owner_count"] = len(sequential_owned)
     values["sequential_owner_count"] = (len({owner for event in sequential_owned for owner in event["owners"]})
                                         if sequential_owned else None)
+    # No ownership rule for any request of the window (#318): say so instead of blaming the requests.
+    unconfigured = bool(rows) and all(e.get("owner_status") == "not_configured" for _, e in rows)
     if values["sequential_owner_count"] is None:
         reasons["sequential_owner_count"] = ("empty_window" if not count else
                                              "not_computed" if not any("owners" in e for _, e in rows) else
-                                             "no_sequential_owner")
+                                             "not_configured" if unconfigured else "no_sequential_owner")
     # Stage 2: share of responses owned by someone other than the requester (login-linked identity).
     judged = [event["owner_is_other"] for _, event in rows if event.get("owner_is_other") in (0, 1)]
     support["owner_other_ratio"] = len(judged)
@@ -284,7 +310,7 @@ def window(events: list[dict], *, api_id: str, actor: str, start: str, seconds: 
     if values["owner_other_ratio"] is None:
         reasons["owner_other_ratio"] = ("empty_window" if not count else
                                         "not_computed" if not any("owner_is_other" in e for _, e in rows) else
-                                        "no_owner_identity")
+                                        "not_configured" if unconfigured else "no_owner_identity")
     values["sequential_object_ratio"] = sum(known) / len(known) if len(known) >= MIN_SEQUENTIAL_STEPS else None
     if values["sequential_object_ratio"] is None:
         # "not_computed": the events never went through collector_events (e.g. the operations path

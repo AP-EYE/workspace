@@ -1250,6 +1250,46 @@ button.inventory-endpoint:hover code { color: var(--accent); text-decoration: un
 .owner-option code { overflow-wrap: anywhere; }
 .hint-inline { color: var(--faint); font-size: var(--text-sm); }
 #owner-config { width: 100%; box-sizing: border-box; min-height: 14rem; resize: vertical; border: 1px solid var(--line); border-radius: 6px; }
+/* #288 switch, post-apply check and usage guide. Neutral by default; colour only for a warning. */
+.owner-layout { display: grid; grid-template-columns: minmax(0, 1fr) 14rem; gap: var(--space-4); align-items: start; }
+.owner-guide { position: sticky; top: var(--space-4); padding: var(--space-4) var(--space-5); border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--card); }
+.owner-guide summary { color: var(--text); font-weight: 700; }
+.owner-guide ol { display: grid; gap: var(--space-2); margin: var(--space-3) 0 0; padding-left: 1.2rem; }
+.owner-guide li strong { display: block; font-size: var(--text-sm); }
+.owner-guide li span { color: var(--sub); font-size: var(--text-sm); }
+@media (max-width: 1100px) {
+  .owner-layout { grid-template-columns: 1fr; }
+  .owner-guide { position: static; order: -1; }
+}
+.owner-status-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.owner-status-head > p { flex: 1 1 16rem; min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.owner-btn { padding: 8px 14px; border: 1px solid var(--accent); border-radius: 7px; background: var(--accent); color: #fff; font-weight: 700; white-space: nowrap; cursor: pointer; }
+.owner-btn.secondary { border-color: #b5c6f3; background: #fff; color: var(--accent); }
+.owner-btn:hover:not(:disabled) { filter: brightness(.95); }
+.owner-btn:focus-visible { outline: 3px solid #90a7ff; outline-offset: 3px; }
+.owner-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin-top: var(--space-3); padding: var(--space-3) var(--space-4); border: 1px solid var(--line); border-radius: 8px; background: #f8f9fb; }
+.owner-confirm > span { flex: 1 1 18rem; min-width: 0; }
+.owner-confirm[hidden] { display: none; }
+.owner-pill { display: inline-flex; align-items: center; gap: .375rem; padding: .2rem .65rem; border: 1px solid var(--line); border-radius: 999px; background: #fff; color: var(--sub); font-size: var(--text-sm); font-weight: 600; white-space: nowrap; }
+.owner-pill > span { width: .45rem; height: .45rem; border-radius: 50%; background: #b8bfcc; }
+.owner-pill-on, .owner-pill-ok { color: var(--text); }
+.owner-pill-on > span { background: var(--accent); }
+.owner-pill-ok > span { background: var(--sub); }
+.owner-pill-warn { border-color: #f0d3a8; background: #fff8e9; color: #805200; }
+.owner-pill-warn > span { background: #b26a00; }
+.owner-more { margin-top: var(--space-3); }
+.owner-more > summary { font-size: var(--text-sm); }
+#owner-gateway-error:empty, #owner-switch-status:empty { display: none; }
+.owner-state { display: grid; gap: var(--space-1); margin: var(--space-3) 0 0; padding-left: 1.2rem; color: var(--sub); font-size: var(--text-sm); overflow-wrap: anywhere; }
+.owner-only { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; margin-top: var(--space-3); padding-top: var(--space-2); border-top: 1px dashed var(--line); }
+/* Table cells do not wrap by default (td { white-space: nowrap }): the long note must, or it runs past the card. */
+.owner-only { white-space: normal; }
+.owner-check th, .owner-check td { vertical-align: top; text-align: left; }
+.owner-check th[scope="row"] { min-width: 12rem; }
+.owner-check th[scope="row"] code { overflow-wrap: anywhere; }
+.owner-check td { white-space: nowrap; }
+.owner-check td:nth-child(2) { min-width: 12rem; white-space: normal; }
+.owner-warnings { margin: var(--space-2) 0 0; padding-left: 1.1rem; color: #805200; font-size: var(--text-sm); }
 @media (max-width: 600px) {
   .owner-table thead { display: none; }
   .owner-table tr, .owner-table th[scope="row"], .owner-table td { display: block; min-width: 0; }

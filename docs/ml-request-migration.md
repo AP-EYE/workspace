@@ -37,6 +37,17 @@ owner column cannot be split on). `/1` four-feature bundles and owner-OUT ablati
 (`feature_schema=ap-eye.ml-request-features/2-ablation`) fail closed: they never score and cannot be activated.
 Bundle format `schema_version=2` and the feature schema `/2` are different concepts.
 
+**#318 object IDs from an owner query key (`screening-features/7`, `request-features/3`).** For an API whose
+template has no path variable, the object ID is now the value of the reviewed owner rule's `query` key
+(`features.request_object_id`, e.g. DVAPI `GET /api/getNote?username=`, VulnShop `GET /api/cart?user_id=`).
+On such APIs `record_sequential` (#7) can now be 0/1 for numeric query IDs instead of always `-1`, and the extra
+feature `unique_targets_recent` counts those IDs. APIs with a path variable are unchanged. The feature schema stays
+`ap-eye.ml-request-features/2`: bumping it would make every existing bundle fail closed, and the bundles (#214
+`vulnshop_request_bola_v1` in develop, `request_bola_multimodel_v1` in PR #327 under review) only cover
+`GET /api/users/{id}`, whose values do not change, so they need **no retraining**. A new bundle for an API with an
+owner `query` rule must be trained on post-#318 features. Measurement: `docs/research/2026-11-15-api-request-features/`
+section 12.
+
 ## Privacy-safe capture (`gateway/evidence.js`, `nginx.evidence.conf`)
 `log.js` persists redacted body content (its secret regex misses notes/email/card/owner ids) and `metadata.js`
 captures no response data. `evidence.js` reads request/response bodies **transiently** in njs and writes only: byte
@@ -121,6 +132,10 @@ Only `src/docker-compose.service.yml` wires this in; the shared `docker-compose.
 - The gateway reads ownership as a JSON **string** in `AP_EYE_OWNERSHIP`; `ops` reads the same repo file
   (`examples/ownership-vulnshop.json`) by path. The launcher validates the file, compacts it and passes it through the
   environment variable `AP_EYE_SERVICE_GATEWAY_OWNERSHIP` (never printed; it holds no secrets, only JSON Pointers).
+- #288: while the dashboard's ownership switch is on, `ops` writes the saved version to the shared volume
+  `ownership_share` (`AP_EYE_OWNERSHIP_SHARE`, ops writes) and the gateway reads it on every request
+  (`AP_EYE_OWNERSHIP_FILE`, read-only), so no restart is needed. Without the file the gateway keeps using
+  `AP_EYE_OWNERSHIP`. See `docs/research/2026-11-25-owner-field-suggestion/` section 11.
 - `python scripts/service.py verify-ml` (also run by `up` and `verify`) runs `ap_eye.tests.run_service_ml_smoke` in the
   ops container: it trains a tiny fixture `/2` model on synthetic data, uploads and activates it in the service's own test
   scope (`ap_eye_demo_test`, source `AP_EYE_OPS_TEST_SOURCE`), sends one login + one own-profile read through the real

@@ -1,5 +1,6 @@
 """#234: the operations path computes record_sequential before object numbers are hashed; the raw numbers
 of the last 600 seconds stay only in memory between auto-ingest reads."""
+import json
 import unittest
 from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
@@ -52,6 +53,69 @@ class FlagTests(unittest.TestCase):
         first = normalize([read(0, 3), read(10, 4)], sequence=sequence)
         normalize([read(20, 5)], sequence=sequence)
         self.assertEqual([r["record_sequential"] for r in first], [-1, 1])
+
+
+class QueryObjectTests(unittest.TestCase):
+    """#318: the operations path takes query object IDs the same way as collector_events."""
+
+    def cart(self, t, user, path="/api/cart"):
+        return to_event({"time": (BASE + timedelta(seconds=t)).isoformat(), "method": "GET", "path": path,
+                         "query": f"user_id={user}", "status": 200,
+                         "request": {"headers": {"authorization": "hmac:john"}}})
+
+    def test_owner_query_key_is_followed(self):
+        from ap_eye.screening.ownership import Ownership
+        ownership = Ownership({"owners": {"GET /api/cart": {"query": "user_id"}}})
+        rows = normalize([self.cart(0, 3), self.cart(10, 4), self.cart(20, 5)], ownership=ownership)
+        self.assertEqual([r["record_id"] for r in rows], ["3", "4", "5"])
+        self.assertEqual([r["record_sequential"] for r in rows], [-1, 1, 1])
+        self.assertIsNone(normalize([self.cart(0, 3)])[0]["record_id"])  # no reviewed rule: no ID
+
+    def test_default_403_rule_counts_query_objects(self):
+        """denied_multi_object_403 held such a window (an ID-less 403 could be any object); now it counts them."""
+        from ap_eye.analyzers.behavior_rules import aggregate_window, evaluate
+        from ap_eye.analyzers.rule_config import load_rules
+        from ap_eye.screening.ownership import Ownership
+        denied = [to_event({"time": (BASE + timedelta(seconds=i)).isoformat(), "method": "GET",
+                            "path": "/api/getNote", "query": f"username=u{i}", "status": 403,
+                            "request": {"headers": {"authorization": "hmac:john"}}}) for i in range(5)]
+        rules = load_rules()
+        for ownership, expected in ((None, "insufficient_data"),
+                                    (Ownership({"owners": {"GET /api/getNote": {"query": "username"}}}), "ok")):
+            rows = normalize(denied, ownership=ownership)
+            window = aggregate_window(rows, rows[0]["api_id"], rows[0]["actor"], BASE.isoformat(), 300, config=rules)
+            self.assertEqual(evaluate(window, rules)["status"], expected)
+        self.assertEqual(window["denied_distinct_objects"], 5)
+        self.assertTrue(evaluate(window, rules)["alert"])
+
+    def test_masked_path_gets_no_query_object(self):
+        from ap_eye.screening.ownership import Ownership
+        ownership = Ownership({"owners": {"GET /api/cart": {"query": "user_id"}}})
+        events = [self.cart(0, 3, path="/unmapped")]
+        rows = normalize(events, ownership=ownership, rule_paths=["/api/cart"])
+        self.assertIsNone(rows[0]["record_id"])
+
+    def test_literal_unmapped_path_gets_no_query_object(self):
+        """#333 review: an owner rule set on the sentinel path itself still gives no query object."""
+        from ap_eye.screening.ownership import Ownership
+        ownership = Ownership({"owners": {"GET /unmapped": {"query": "user_id"}}})
+        rows = normalize([self.cart(0, 3, path="/unmapped")], ownership=ownership, rule_paths=["/unmapped"])
+        self.assertIsNone(rows[0]["record_id"])
+
+    def test_raw_query_value_stays_only_in_record_id(self):
+        """#333 review: like collector_events, the raw value reaches no other field; callers hash record_id."""
+        from ap_eye.screening.ownership import Ownership
+        ownership = Ownership({"owners": {"GET /api/getNote": {"query": "username"}}})
+        secret = "alice-raw-name"
+        event = to_event({"time": BASE.isoformat(), "method": "GET", "path": "/api/getNote",
+                          "query": f"username={secret}", "status": 200,
+                          "request": {"headers": {"authorization": "hmac:john"}}})
+        projected, sequence = [], []
+        rows = normalize([event], ownership=ownership, projected=projected, sequence=sequence)
+        self.assertEqual(rows[0]["record_id"], secret)
+        self.assertNotIn(secret, json.dumps({k: v for k, v in rows[0].items() if k != "record_id"}))
+        self.assertNotIn(secret, json.dumps(projected))
+        self.assertEqual(sequence, [])  # memory keeps numeric IDs only
 
 
 class LiveTests(unittest.TestCase):
