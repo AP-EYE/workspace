@@ -89,16 +89,22 @@ Akto는 저장된 트래픽에서 API를 고르고, BOLA 템플릿으로 인증 
 
 | 한계 | 사례 | 원인 |
 |---|---|---|
-| 검사 대상 선정 단계의 미탐 | Memos 목록 조회 `GET /api/memo?creatorId=…`가 모든 BOLA 템플릿에서 제외되어, 정답 BOLA 8건 중 0건 탐지 | 템플릿의 대상 선정 조건이 경로 안의 객체 ID를 전제함(추정) |
+| 검사 대상 선정 단계의 미탐 | Memos 목록 조회 `GET /api/memo?creatorId=…`가 모든 BOLA 템플릿에서 "선정 필터 불충족"으로 제외되어, 정답 BOLA 8건 중 0건 탐지 | 검사 대상을 고르는 조건이 미리 정한 필드 이름에 맞는 요청만 고름(4행) |
 | 같은 사용자 대조군의 오탐 | 96건 기준선의 오탐 14건 중 12건이 같은 세션을 다른 문자열로 다시 보낸 경우 | 재전송 요청의 사용자가 원래 요청자와 같은지 확인하지 않음 |
 | 응답 성공만으로 판정한 오탐 | 자기 메모를 만드는 `POST /api/memo`에 High 경고 | 응답 데이터의 주인이 요청자 본인인지 보지 않음 |
-| 소유자 정보의 고정 설정 | 소유자 필드 이름이 정해져 있어, 앱마다 다른 이름의 소유자 필드를 잡지 못함 | 소유자 필드를 앱의 로그에서 찾지 않음 |
+| 사용자 식별 필드 이름의 하드코딩 | ID 변조 템플릿은 `user_id`, `uid`, `account_id`, `customer_id` 등 정해진 이름 목록이나 `user`·`customer`가 들어간 이름만 대상으로 삼음. Memos의 소유자 필드 `creatorId`는 어느 쪽에도 맞지 않음 | 앱마다 다른 소유자 필드 이름을 로그에서 찾지 않고 템플릿에 고정함 |
 
 > 근거:
-> - 1행: `docs/akto/baseline/runs/20261015-memos/README.md`, `docs/akto/three-way-eval/2026-10-27-A-B-C-memos36-comparison.md`. "추정"은 원 문서의 근거 등급 그대로.
+> - 1행: `docs/akto/baseline/runs/20261015-memos/README.md`, `report.md` 5절(템플릿별 Skip 사유 표), 스크린샷 `screenshots/06_skipped_23-1.png`, `06b_skipped_reason-1.png`~`-5.png`("Request API failed to satisfy api_selection_filters block, skipping execution"), `07_novuln_6.png`(검사 후 통과 목록에 `GET /api/memo` 없음). `docs/akto/three-way-eval/2026-10-27-A-B-C-memos36-comparison.md`.
+>   주의: 화면의 상세 사유가 비어 있어, 선정 필터의 여러 조건 중 정확히 어느 조건에서 탈락했는지는 화면만으로 확정할 수 없다. 원인 열은 4행의 템플릿 조건과 Memos 필드 이름을 대조한 결과다.
 > - 2행: `docs/akto/2026-10-24-akto-artex-three-way-evaluation-plan.md:9`, `docs/akto/baseline/summary.md`. 기준선: TP 8, FN 14, FP 14, TN 30, 미검사 30, 재현율·정밀도 각 36.4%.
 > - 3행: `docs/akto/baseline/runs/20261015-memos/README.md` (기본 3종 + 커스텀 2종 템플릿 실행).
-> - 4행: **팀 보고만 있고 근거 문서가 없다.** 11/30 피드백 "Akto의 고정된 소유자 필드"(`review/2026-11-30-조재현.md`), 12/07 녹취 "하드코딩 되어 있는 걸 못 잡았었잖아요"(`review/2026-12-07-녹취.md` 10:36~11:41). Akto 재실험 때 템플릿 YAML(`ADD_USER_ID`, `FUZZ_USER_ID`)과 코드에서 고정된 필드 이름을 확인해 링크한다. 확인 전에는 논문에 넣지 않는다.
+> - 4행: 실행에 쓴 템플릿 YAML(`docs/akto/baseline/runs/20261015-memos/templates/`)의 `api_selection_filters`.
+>   - `BOLA by Accessing Existing User Data Through User ID Fuzzing.yaml` 81·86행(`FUZZ_USER_ID`): 요청 본문·쿼리의 키가 `^UserId$|^user_id$|^uid$|^member_id$|^profile_id$|^account_id$|^customer_id$|username …` 정규식에 맞아야 선정. `creatorId`는 맞지 않음.
+>   - `IDOR by adding user id in query params.yaml` 86~87행(`ADD_USER_ID`): `param_context` `param: user|customer`. `creatorId`에는 `user`·`customer`가 없음.
+>   - `BOLA by changing auth token.yaml` 81~82행(`REPLACE_AUTH_TOKEN`): `private_variable_context: gt: 0`. 이 템플릿은 화면에서 인증 검사 실패로도 제외됨.
+>   - 팀 보고와 일치: 11/30 피드백 "Akto의 고정된 소유자 필드", 12/07 녹취 10:36~11:41 "하드코딩 되어 있는 걸 못 잡았었잖아요".
+>   - Akto 원본 위치(고정 커밋): 템플릿 저장소 `akto-api-security/tests-library`. 실행본과 원본이 같은지는 `docs/akto/2026-10-04-akto-deep-analysis.md:54`의 주의대로 실행 버전 기준으로 적는다.
 > - **새 데이터로 Akto를 다시 돌리면 이 표의 수치를 새 결과로 바꾼다.**
 
 ### 2.3 읽기 BOLA 판정이 어려운 이유
@@ -164,7 +170,7 @@ AP-EYE는 다음 원칙으로 설계하였다.
 | 같은 사용자 대조군의 오탐 | 요청자와 소유자를 비교해 본인 조회를 제외 | 3.2, 3.3 |
 | 응답 성공만으로 판정한 오탐 | 소유자 정책과 응답 내용까지 보는 규칙 사실, LLM 판정 | 3.4 |
 | 근거가 부족해도 확정 | 보류로 분리해 사람이 확인 | 3.4 |
-| 소유자 정보의 고정 설정 | 로그 기반 소유자 필드 추천 | 3.2 |
+| 사용자 식별 필드 이름의 하드코딩 | 로그 기반 소유자 필드 추천 | 3.2 |
 
 > 메모: 승인 검사(ARTEX)와 대시보드는 플랫폼 구성으로 한 문단만 쓸지, 범위 밖으로 둘지 결정 필요.
 
