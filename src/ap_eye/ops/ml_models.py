@@ -246,6 +246,49 @@ def delete(conn, context: dict, key: str, audit) -> None:
         audit('ml_model.delete', key)
 
 
+def seed_shipped_bundles(conn, context: dict, username: str = 'system') -> list[str]:
+    """Register this repo's shipped, serving-valid request bundles (#327 ``request_bola_multimodel_v1``)
+    so an admin opens the dashboard and finds them already uploaded, instead of having to find and
+    upload the ``.skops`` file by hand. Idempotent (matched by bundle digest within scope) and NEVER
+    activates anything -- picking which one (if any) to turn on stays a manual admin action.
+
+    Opt-in only (see ``server.create_app``'s ``AP_EYE_SEED_SHIPPED_ML_MODELS`` gate): this must never
+    run unconditionally, or every test that builds a fresh app in the 'observed' scope (most of the
+    ops test suite) would stop seeing an empty ``ml-models`` list.
+    """
+    import base64
+    import json as _json
+    from pathlib import Path
+
+    import ap_eye.analyzers.ml_assets.request_bola_multimodel_v1 as asset
+    asset_dir = Path(asset.__file__).parent
+    metrics_path = asset_dir / 'metrics.json'
+    if not metrics_path.exists():
+        return []
+    metrics = _json.loads(metrics_path.read_text(encoding='utf-8'))
+    scope, params = scope_sql(context)
+    existing = {row['sha'] for row in conn.execute(
+        f"SELECT payload->>'bundle_sha256' AS sha FROM ops_records WHERE kind=%s AND {scope}",
+        (MODEL_KIND, *params)).fetchall()}
+    seeded = []
+    for name in metrics.get('shipped', []):
+        path = asset_dir / 'model' / f'{name}.skops'
+        if not path.exists():
+            continue
+        data = path.read_bytes()
+        if hashlib.sha256(data).hexdigest() in existing:
+            continue  # already seeded (or hand-uploaded with the same bytes): never duplicate
+        fpr = metrics['detectors'].get(name, {}).get('serve_fpr')
+        label = f'request_bola_multimodel_v1 / {name} (#327' + (f', FPR {fpr * 100:.1f}%)' if fpr is not None else ')')
+        try:
+            payload, _ = validate_upload(label, name, base64.b64encode(data).decode('ascii'))
+        except MlModelError:
+            continue  # defensive: a bad/incompatible bundle must never block app startup
+        insert_model(conn, context, username, payload)
+        seeded.append(name)
+    return seeded
+
+
 def read_active_snapshot(conn, context: dict) -> dict | None:
     """One query for pointer + its scoped model. None: no pointer. model None: dangling pointer."""
     scope, params = scope_sql(context, 'm.')

@@ -1,6 +1,7 @@
 """Named ML model storage and admin API (#175) against the separate *_test PostgreSQL database."""
 import base64
 import io
+import os
 import pickle
 import threading
 import unittest
@@ -418,6 +419,69 @@ class MlModelApiTests(unittest.TestCase):
         self.assertEqual(self.admin.post(f'{BASE}/default', json={'active_revision': revision}).status_code, 200)
         with connect(DSN) as conn:
             self.assertEqual(ml_models.read_active_snapshot(conn, context)['model_id'], None)
+
+
+@unittest.skipUnless(database_up(), 'separate PostgreSQL test database required')
+class SeedShippedBundlesTests(unittest.TestCase):
+    """#327: an admin should find the shipped request bundles already uploaded, opt-in only."""
+
+    def setUp(self):
+        with connect(DSN) as conn:
+            auth.ensure_schema(conn)
+            conn.execute("TRUNCATE apis, api_changes, users, sessions, audit_log, ops_records")
+
+    def test_seeds_exactly_the_shipped_bundles_without_activating(self):
+        context = {'environment': 'observed'}
+        with connect(DSN) as conn:
+            seeded = ml_models.seed_shipped_bundles(conn, context)
+        self.assertEqual(sorted(seeded), ['cblof', 'ocsvm'])
+        with connect(DSN) as conn:
+            listing = ml_models.list_models(conn, context, 50, 0)
+        self.assertEqual(sorted(m['detector_name'] for m in listing['models']), ['cblof', 'ocsvm'])
+        self.assertIsNone(listing['active_model_id'])  # seeding never activates
+
+    def test_seeding_twice_does_not_duplicate(self):
+        context = {'environment': 'observed'}
+        with connect(DSN) as conn:
+            ml_models.seed_shipped_bundles(conn, context)
+            second_pass = ml_models.seed_shipped_bundles(conn, context)
+        self.assertEqual(second_pass, [])
+        with connect(DSN) as conn:
+            listing = ml_models.list_models(conn, context, 50, 0)
+        self.assertEqual(len(listing['models']), 2)
+
+    def test_app_startup_only_seeds_when_opted_in_env_var_is_set(self):
+        from unittest.mock import patch
+
+        from ap_eye.ops.server import create_app
+
+        with TestClient(create_app(DSN)):
+            pass  # no env var set: lifespan must not touch the model list
+        with connect(DSN) as conn:
+            self.assertEqual(ml_models.list_models(conn, {'environment': 'observed'}, 50, 0)['models'], [])
+
+        with patch.dict(os.environ, {'AP_EYE_SEED_SHIPPED_ML_MODELS': '1'}):
+            with TestClient(create_app(DSN)):
+                pass  # opted in: lifespan seeds exactly once
+        with connect(DSN) as conn:
+            listing = ml_models.list_models(conn, {'environment': 'observed'}, 50, 0)
+        self.assertEqual(sorted(m['detector_name'] for m in listing['models']), ['cblof', 'ocsvm'])
+        self.assertIsNone(listing['active_model_id'])
+
+    def test_opted_in_seeding_never_fires_for_a_test_scoped_app(self):
+        """A test_source app is always 'test'-scoped; the opt-in env var must not leak models into it."""
+        from unittest.mock import patch
+
+        from ap_eye.ops.server import create_app
+
+        with patch.dict(os.environ, {'AP_EYE_SEED_SHIPPED_ML_MODELS': '1'}):
+            with TestClient(create_app(DSN, test_source='seed-leak-check')):
+                pass
+        with connect(DSN) as conn:
+            observed = ml_models.list_models(conn, {'environment': 'observed'}, 50, 0)['models']
+            scoped = ml_models.list_models(conn, {'environment': 'test', 'source_name': 'seed-leak-check'}, 50, 0)['models']
+        self.assertEqual(observed, [])
+        self.assertEqual(scoped, [])
 
 
 if __name__ == '__main__':
