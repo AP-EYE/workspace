@@ -1,0 +1,9 @@
+# Isolated offline evaluation environment; matches the committed CBLOF/OCSVM bundles.
+# This does not change the application's scikit-learn 1.9.1 pin.
+numpy==2.5.5
+scipy==1.18.1
+pyod==3.6.8
+scikit-learn==1.8.0
+skops==0.16.0
+joblib==1.6.0
+psycopg[binary]==3.3.9
