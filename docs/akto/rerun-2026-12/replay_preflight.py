@@ -1,14 +1,15 @@
 """Check whether selected #289 GET cases still reproduce on local test apps.
 
 This is a preflight, not an Akto or AP-EYE detector run. Original credentials
-and HTTP bodies remain in memory; output contains statuses and changed JSON
-field paths only. Never point --base outside loopback.
+and HTTP bodies remain in memory; output contains statuses, raw response hash
+equality flags, and changed JSON field paths. Never point --base outside loopback.
 """
 
 from __future__ import annotations
 
 import argparse
 import gzip
+import hashlib
 import json
 from datetime import datetime, timezone
 from pathlib import Path
@@ -77,12 +78,13 @@ def get_response(req: Request):
         response = error
     with response:
         body = response.read()
+        body_sha256 = hashlib.sha256(body).hexdigest()
         headers = {key.lower(): value for key, value in response.headers.items()}
         try:
             parsed = json.loads(body)
         except (ValueError, UnicodeDecodeError):
             parsed = None
-        return response.status, headers, parsed
+        return response.status, headers, parsed, body_sha256
 
 
 def fixture_passwords(root: Path, app: str, extra_states: list[Path]):
@@ -120,7 +122,7 @@ def refreshed_auth(base: str, login: dict, source: str, field: str, app: str,
     req = Request(base + login["path"], data=json.dumps(payload).encode("utf-8"),
                   headers={"Content-Type": "application/json"}, method="POST")
     try:
-        status, headers, body = get_response(req)
+        status, headers, body, _ = get_response(req)
     except (OSError, URLError, ValueError):
         return None, "login_request_failed"
     if status not in (200, 201):
@@ -183,6 +185,9 @@ def selected_cases(dataset: Path, app: str, all_scored: bool = False):
 def preflight(dataset: Path, raw: Path, fixtures: Path, extra_states: list[Path],
               app: str, base: str, all_scored: bool = False):
     chosen = selected_cases(dataset, app, all_scored)
+    source_hashes = {row["request_id"]: row.get("response_sha256")
+                     for row in records(dataset / "development-truth.jsonl.gz")
+                     if row["app"] == app}
     passwords = fixture_passwords(fixtures, app, extra_states)
     wanted = set(chosen) if all_scored else set(chosen.values())
     events = {}
@@ -243,7 +248,7 @@ def preflight(dataset: Path, raw: Path, fixtures: Path, extra_states: list[Path]
             headers["Authorization"] = auth
         req = Request(url, headers=headers, method="GET")
         try:
-            status, _, body = get_response(req)
+            status, _, body, body_sha256 = get_response(req)
         except (OSError, URLError, ValueError):
             result["state"] = "replay_failed"
             results.append(result)
@@ -258,6 +263,7 @@ def preflight(dataset: Path, raw: Path, fixtures: Path, extra_states: list[Path]
         current_comparable = without_secret_values(body)
         result.update(state="replayed", recorded_status=original["status"], current_status=status,
                       status_equal=(original["status"] == status),
+                      raw_sha256_equal=(body_sha256 == source_hashes[rid]) if source_hashes.get(rid) else None,
                       nonsecret_json_equal=(source_comparable == current_comparable),
                       changed_nonsecret_json_paths=changed_paths(source_comparable, current_comparable))
         results.append(result)
@@ -292,6 +298,7 @@ def main():
                       "states": dict(Counter(x["state"] for x in result["cases"])),
                       "status_equal": sum(x.get("status_equal") is True for x in result["cases"]),
                       "nonsecret_json_equal": sum(x.get("nonsecret_json_equal") is True for x in result["cases"]),
+                      "raw_sha256_equal": sum(x.get("raw_sha256_equal") is True for x in result["cases"]),
                       "output": str(args.output)}, ensure_ascii=False))
 
 
