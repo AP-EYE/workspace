@@ -357,7 +357,8 @@ def run_jev(row, event, history, requester, projection, policy, client) -> None:
 def screen_event(row: dict, event: dict, screening: dict, pending_jev: dict) -> None:
     """Apply the prefilter and capture the causal context for a possible later Jev call."""
     from ap_eye.screening.jev import HISTORY
-    reason = screening["prefilter"].drop_reason(event) if screening["prefilter"] is not None else None
+    reason = (screening["prefilter"].drop_reason(event, owner_is_other=row.get("owner_is_other"))
+              if screening["prefilter"] is not None else None)
     row["prefilter"] = reason or "pass"
     history = screening["history"].setdefault(row["actor"], [])
     if reason is None and screening["jev"] is not None:
