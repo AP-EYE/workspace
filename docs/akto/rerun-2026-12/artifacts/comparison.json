@@ -1,0 +1,104 @@
+{
+  "arms": {
+    "akto_after": {
+      "input_requests": 11461,
+      "metrics": {
+        "fn_including_skip_and_abstain": null,
+        "fpr_decided_negatives": null,
+        "precision": null,
+        "recall_all_positives": null,
+        "recall_tested_positives": null,
+        "tested_positive_coverage": null
+      },
+      "observed_fp": 0,
+      "observed_positive_non_alerts": 0,
+      "observed_tn": 0,
+      "observed_tp": 0,
+      "outcomes_by_truth": {
+        "context": {
+          "missing": 3523
+        },
+        "negative": {
+          "missing": 7036
+        },
+        "positive": {
+          "missing": 893
+        },
+        "unknown": {
+          "missing": 9
+        }
+      },
+      "result_records": 0,
+      "scoring_requests": 7929,
+      "state": "not_run"
+    },
+    "akto_before": {
+      "input_requests": 11461,
+      "metrics": {
+        "fn_including_skip_and_abstain": null,
+        "fpr_decided_negatives": null,
+        "precision": null,
+        "recall_all_positives": null,
+        "recall_tested_positives": null,
+        "tested_positive_coverage": null
+      },
+      "observed_fp": 0,
+      "observed_positive_non_alerts": 0,
+      "observed_tn": 0,
+      "observed_tp": 0,
+      "outcomes_by_truth": {
+        "context": {
+          "missing": 3523
+        },
+        "negative": {
+          "missing": 7036
+        },
+        "positive": {
+          "missing": 893
+        },
+        "unknown": {
+          "missing": 9
+        }
+      },
+      "result_records": 0,
+      "scoring_requests": 7929,
+      "state": "not_run"
+    },
+    "ap_eye_final": {
+      "input_requests": 11461,
+      "metrics": {
+        "fn_including_skip_and_abstain": null,
+        "fpr_decided_negatives": null,
+        "precision": null,
+        "recall_all_positives": null,
+        "recall_tested_positives": null,
+        "tested_positive_coverage": null
+      },
+      "observed_fp": 0,
+      "observed_positive_non_alerts": 0,
+      "observed_tn": 0,
+      "observed_tp": 0,
+      "outcomes_by_truth": {
+        "context": {
+          "missing": 3523
+        },
+        "negative": {
+          "missing": 7036
+        },
+        "positive": {
+          "missing": 893
+        },
+        "unknown": {
+          "missing": 9
+        }
+      },
+      "result_records": 0,
+      "scoring_requests": 7929,
+      "state": "not_run"
+    }
+  },
+  "dataset_manifest_sha256": "647a254d5de0da262a34014aaa74e41ca4c25a30d7c28e6378cee60a8a4304e3",
+  "note": "Counts describe saved verdicts. This command does not run detectors or verify the meaning of evidence references.",
+  "schema": "ap-eye.issue335.comparison/1",
+  "scorer_sha256": "986cab89ed15d7f04c0e7c7fb8bcef89c5226c9487dc83ee18ba590def3a4fd8"
+}

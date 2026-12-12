@@ -1,0 +1,88 @@
+{
+  "by_app": {
+    "crapi": {
+      "context": 1017,
+      "negative": 1502,
+      "positive": 201,
+      "unknown": 1
+    },
+    "dvapi": {
+      "context": 1037,
+      "negative": 1600,
+      "positive": 199
+    },
+    "vuln-bank": {
+      "context": 726,
+      "negative": 2307,
+      "positive": 204,
+      "unknown": 3
+    },
+    "vulnshop": {
+      "context": 743,
+      "negative": 1627,
+      "positive": 289,
+      "unknown": 5
+    }
+  },
+  "dataset_manifest_sha256": "647a254d5de0da262a34014aaa74e41ca4c25a30d7c28e6378cee60a8a4304e3",
+  "development_requests": 11461,
+  "evaluation_unit": "request",
+  "files": {
+    "attack-process.jsonl.gz": {
+      "bytes": 113539,
+      "rows": 823,
+      "sha256": "f4bee4dee4d21ed1fff794d7c0b73147d9060b34eaca3f6be5b625ba5e8657cd"
+    },
+    "calibration-input.jsonl.gz": {
+      "bytes": 1310059,
+      "rows": 10528,
+      "sha256": "a27551a957a49128f38817421ae9550fc87e1f9eb187918196236213ffd113f4"
+    },
+    "calibration-truth.jsonl.gz": {
+      "bytes": 470088,
+      "rows": 10528,
+      "sha256": "78842ddeb4a0827c61282db81a96e8b7333636c927438686eef8d10031909bc9"
+    },
+    "development-input.jsonl.gz": {
+      "bytes": 1456768,
+      "rows": 11461,
+      "sha256": "d67aa21612175d4ae9a41b747e66b025830d7a6d6950f97ae3ec6d69443a60c0"
+    },
+    "development-truth.jsonl.gz": {
+      "bytes": 483238,
+      "rows": 11461,
+      "sha256": "e1c750df03d428dec40c0d34a9943abed6a00b37610a7e26c9743fc31c66ea6d"
+    },
+    "train-input.jsonl.gz": {
+      "bytes": 6565405,
+      "rows": 52632,
+      "sha256": "f92ca7c963e9db1e10d02f6f1164727636596dfcc24f4e9bdd1e4e8b3989cdef"
+    },
+    "train-truth.jsonl.gz": {
+      "bytes": 2334146,
+      "rows": 52632,
+      "sha256": "c60042370d8194a3a4b5cd0c5e6d5d505058f7d0a6fb2dc1a4cccb631ebf7e89"
+    }
+  },
+  "is_detection_experiment": false,
+  "schema": "ap-eye.issue335.dataset-audit/1",
+  "scoring_categories": {
+    "context": 3523,
+    "negative": 7036,
+    "positive": 893,
+    "unknown": 9
+  },
+  "truth_status_counts": {
+    "allowed_cross_user_public_profile": 20,
+    "allowed_owner_public_profile": 20,
+    "allowed_owner_read": 6587,
+    "allowed_public_read": 8,
+    "authentication_denied_as_expected": 136,
+    "blocked": 401,
+    "confirmed_exposure": 893,
+    "inconclusive": 9,
+    "login_succeeded": 851,
+    "normal_setup": 604,
+    "normal_setup_or_support": 1932
+  }
+}
