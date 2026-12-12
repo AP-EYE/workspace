@@ -7,17 +7,12 @@ from ap_eye.experiments.stage2_model_compare import (
     EvaluationError, ProviderReply, build_schedule, canonical, digest, load_cohort,
     run_experiment, score_experiment,
 )
-from ap_eye.model.contract import STAGE2_SCHEMA_VERSION
 from ap_eye.model.stage2_generation import REASONS
 
 
 HOLD = json.dumps({
-    'schema_version': STAGE2_SCHEMA_VERSION,
-    'evidence': [],
-    'basis': {kind: {'state': 'unknown', 'refs': []}
-              for kind in ('identity', 'object', 'authorization', 'access')},
-    'decision': '보류', 'reason': REASONS['hold'], 'confidence': -1,
-    'context': {'refs': [], 'limitations': ['확정에 필요한 인가 근거가 없다.'], 'suggested_checks': []},
+    'decision': 'hold', 'reason': REASONS['hold'],
+    'missing_evidence': ['identity', 'object', 'authorization'],
 }, ensure_ascii=False)
 
 

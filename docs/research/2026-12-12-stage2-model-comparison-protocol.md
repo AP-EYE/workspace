@@ -21,7 +21,7 @@ AP-EYE가 저장한 동일 사례 요약을 로컬 Qwen3.5 4B와 Azure GPT-4.1 m
 
 1. system 지시문
 2. 범주형 `log_facts`, 고정 ref의 `observations`, 고정 `conclusion_reasons`
-3. JSON schema, `temperature=0`, `max_output_tokens=2048`
+3. 공통 최소 3범주 JSON schema, `temperature=0`, `max_output_tokens=512`
 
 공통 입력의 canonical JSON SHA-256을 기록하고 모델별 값이 다르면 그 사례의 비교 수치를 `미검증`으로 처리한다. Azure에는 위 범주형 allowlist만 전송한다. 세션 전체, 자유서술 근거, 경로, query, header, body, cookie, token, IP, User-Agent, 원시·가명 사용자 값과 timestamp는 전송하거나 실험 산출물에 복제하지 않는다.
 
@@ -34,11 +34,15 @@ AP-EYE가 저장한 동일 사례 요약을 로컬 Qwen3.5 4B와 Azure GPT-4.1 m
 5. 동시성은 1로 고정한다. 자동 재시도는 하지 않으며 개별 실패도 분모에 남긴다.
 6. Qwen의 실제 cold start는 `load_duration`으로 확인해 주 비교와 분리한다. Azure는 서버 cold 상태를 통제할 수 없으므로 `first-after-idle`만 별도 관찰값으로 기록한다.
 
-운영 `analyze_stage2()`는 모델별 프롬프트와 규칙 단축 경로, 자동 일관성 재호출이 달라 공정한 비교 실행기로 사용하지 않는다. 평가 전용 러너가 같은 입력을 두 provider에 직접 전달하고, 응답은 기존 Stage2 contract로 후검증한다.
+운영 `analyze_stage2()`는 모델별 프롬프트와 규칙 단축 경로, 자동 일관성 재호출이 달라 공정한 비교 실행기로 사용하지 않는다. 평가 전용 러너가 같은 입력을 두 provider에 직접 전달하고, 응답은 공통 최소 contract로 후검증한다.
+
+### 4.1 채점 전 실행 가능성 조정
+
+정답표를 열거나 품질 응답을 얻기 전에 전체 Stage2 설명 schema로 비채점 연결 확인을 수행했다. Qwen3.5 4B는 최초 GPU 적재 포함 180초와 적재 후 120초 제한에서 모두 출력 토큰 0개로 중단됐고, Azure는 같은 연결 확인을 3.171초에 완료했다. 복잡한 제약 schema의 디코딩 준비가 비교 자체를 막는 것으로 확인돼 두 모델의 출력 규격을 `decision`, `reason`, `missing_evidence`만 가진 공통 최소 schema로 줄였다. 입력 근거, 판정 규칙, 사례, 정답표와 실행 순서는 바꾸지 않았다. 두 실패 기록은 본 품질·warm timing 통계에서 제외하고 실행 가능성 관찰로 별도 보존한다.
 
 ## 5. 기록 항목
 
-각 호출에 사례 ID, provider, 목적, 반복 번호, 실행 위치, 공통 입력 해시, wire payload 해시, 응답 해시, 모델·배포 버전, Qwen digest, 모델 호출 wall time, 토큰 수, 안전한 provider duration, 판정, 형식·계약 검증 상태를 기록한다. 원시 provider envelope, 인증정보, 요청 ID, header와 프롬프트 원문은 저장하지 않는다. 모델 출력은 응답 해시와 구조화 판정 결과만 논문용 산출물에 남긴다.
+각 호출에 사례 ID, provider, 목적, 반복 번호, 실행 위치, 공통 입력 해시, wire payload 해시, 응답 해시, 모델·배포 버전, Qwen digest, 모델 호출 wall time, 토큰 수, 안전한 provider duration, 판정, 형식·계약 검증 상태를 기록한다. 원시 provider envelope, 인증정보, 요청 ID, header와 프롬프트 원문은 저장하지 않는다. 품질용 지정 응답만 비식별 구조화 출력 원문을 보존한다. 전체 Stage2 설명 contract의 운영 적합성은 별도 계측 결과로 다루며, 최소 schema 실험의 시간과 혼합하지 않는다.
 
 ## 6. 평가 지표
 

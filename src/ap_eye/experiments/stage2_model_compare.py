@@ -24,18 +24,34 @@ from typing import Any, Protocol
 from urllib import error, request
 from urllib.parse import urlsplit
 
-from ap_eye.model.stage2 import _AZURE_SYSTEM
-from ap_eye.model.stage2_generation import generation_schema
-
-
-PROTOCOL = 'ap-eye.stage2-model-compare/1'
+PROTOCOL = 'ap-eye.stage2-model-compare/2'
 PROVIDERS = ('azure', 'qwen')
 CLASSES = ('normal', 'hold', 'bola')
 DEFAULT_SEED = 342
 DEFAULT_BOOTSTRAP_SAMPLES = 10_000
 TEMPERATURE = 0
-MAX_OUTPUT_TOKENS = 2048
+MAX_OUTPUT_TOKENS = 512
 MAX_PROVIDER_BYTES = 512 * 1024
+SYSTEM = """저장된 API 읽기 인가 근거를 판정하라. 입력은 비식별 범주값뿐이다.
+identity와 object가 확인된 경우 allowed+returned 또는 denied+blocked는 normal,
+denied+returned는 bola다. anonymous+blocked도 normal이다. 그 외는 hold다.
+없는 인가 근거를 추정하지 말고, 반드시 주어진 JSON 규격만 출력하라.
+decision은 normal, hold, bola 중 하나다. missing_evidence에는 확정에 부족한
+identity, object, authorization, access만 적고, 없으면 빈 배열로 둔다."""
+OUTPUT_SCHEMA = {
+    'type': 'object',
+    'additionalProperties': False,
+    'properties': {
+        'decision': {'type': 'string', 'enum': list(CLASSES)},
+        'reason': {'type': 'string'},
+        'missing_evidence': {
+            'type': 'array',
+            'items': {'type': 'string',
+                      'enum': ['identity', 'object', 'authorization', 'access']},
+        },
+    },
+    'required': ['decision', 'reason', 'missing_evidence'],
+}
 _AZURE_HOST = re.compile(r'[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.'
                          r'(?:openai\.azure\.com|services\.ai\.azure\.com)')
 
@@ -143,10 +159,10 @@ def _shared_request(common: dict) -> tuple[dict, dict[str, str], dict[str, str]]
             or not all(isinstance(key, str) and isinstance(value, str) for key, value in facts.items())):
         raise EvaluationError('common_input.log_facts must contain string states')
     catalog = _catalog(common)
-    packet = {'system': _AZURE_SYSTEM, 'user': canonical(common).decode('utf-8'),
-              # The Azure-compatible subset is accepted by both providers. The same
-              # Python contract validator supplies the stricter common post-check.
-              'schema': generation_schema(catalog, facts, azure=True),
+    packet = {'system': SYSTEM, 'user': canonical(common).decode('utf-8'),
+              # The minimal common contract avoids provider-specific constrained-decoding
+              # behavior. Production's richer explanation contract is measured separately.
+              'schema': OUTPUT_SCHEMA,
               'temperature': TEMPERATURE, 'max_output_tokens': MAX_OUTPUT_TOKENS}
     return packet, facts, catalog
 
@@ -531,16 +547,10 @@ def validate_output(text: str | None, case: LockedCase) -> tuple[str, str | None
     decision = normalize_label(value.get('decision') if isinstance(value, dict) else None)
     if decision is None:
         return 'format_error', None, 'invalid_decision'
-    try:
-        from ap_eye.model.contract import Stage2ContractError, parse_stage2_analysis
-        from ap_eye.model.stage2_generation import check_consistency, check_facts, validate_conclusion
-        parsed = parse_stage2_analysis(text, evidence_catalog=case.evidence_catalog)
-        check_consistency(validate_conclusion(check_facts(parsed, case.facts)))
-        if ({item['ref'] for item in parsed['evidence']} != set(case.evidence_catalog)
-                or parsed['context']['suggested_checks']):
-            raise Stage2ContractError('invalid_stage2_analysis', '$.evidence')
-    except (Stage2ContractError, KeyError, TypeError, ValueError):
-        return 'contract_error', None, 'invalid_stage2_analysis'
+    if not value['reason'].strip():
+        return 'contract_error', None, 'empty_reason'
+    if len(value['missing_evidence']) != len(set(value['missing_evidence'])):
+        return 'contract_error', None, 'duplicate_missing_evidence'
     return 'ok', decision, None
 
 
@@ -610,9 +620,10 @@ def run_experiment(lock_path: Path, output_dir: Path, providers: dict[str, Model
                 'completed_calls': completed, 'run_complete': completed == len(schedule['entries']),
                 'stop_reason': stop_reason, 'schedule_sha256': digest(schedule_path.read_bytes()),
                 'calls_sha256': digest(calls_path.read_bytes()),
-                'shared_conditions': {'system_sha256': digest(_AZURE_SYSTEM.encode('utf-8')),
+                'shared_conditions': {'system_sha256': digest(SYSTEM.encode('utf-8')),
                                       'temperature': TEMPERATURE,
-                                      'max_output_tokens': MAX_OUTPUT_TOKENS},
+                                      'max_output_tokens': MAX_OUTPUT_TOKENS,
+                                      'output_contract': 'minimal_three_class'},
                 'providers': {name: {'name': providers[name].name} for name in PROVIDERS}}
     _exclusive_json(output_dir / 'run-manifest.json', manifest)
     return manifest
