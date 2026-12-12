@@ -20,6 +20,7 @@ from ap_eye.inventory.store import connect
 from ap_eye.collector.exact_search import CollectionError
 from ap_eye.model.contract import STAGE2_RESULT_VERSION, Stage2ContractError
 from ap_eye.model.routing import ROUTING_VERSION, route_first_stage
+from ap_eye.model.backends.azure_openai import BACKEND as AZURE_BACKEND
 from ap_eye.model.stage2 import (ANALYZER_VERSION, GENERATED_SOURCE_REFS, analyze_stage2, first_stage_state,
                                  load_stage2_config, prepare_routed_input)
 from . import auth
@@ -110,7 +111,8 @@ def public(row) -> dict:
     value = row['payload']
     return {'id': row['id'], **{key: value.get(key) for key in (
         'analysis_id', 'state', 'first_stage_state', 'attempt', 'reason', 'result',
-        'model_calls', 'elapsed_seconds', 'source_signature', 'input_digest',
+        'model_calls', 'elapsed_seconds', 'analysis_elapsed_seconds', 'worker_elapsed_seconds',
+        'model_call_telemetry', 'source_signature', 'input_digest',
         'analyzer_version', 'validation_error', 'mcp', 'context_model_calls')},
         'saved_at': row['at'].isoformat(),
         **({'session': value['input']['session']} if (value.get('input') or {}).get('session') else {})}
@@ -201,6 +203,8 @@ def enqueue(conn, analysis_id: str, payload: dict, username: str, *, retry=False
                  'input_digest': digest(prepared) if prepared is not None else None, 'config': config, 'attempt': attempt,
                  'first_stage_state': first_state, 'state': job_state, 'reason': reason,
                  'result': None, 'model_calls': 0, 'elapsed_seconds': 0,
+                 'analysis_elapsed_seconds': 0, 'worker_elapsed_seconds': 0,
+                 'model_call_telemetry': [],
                  'analyzer_version': ANALYZER_VERSION, 'validation_error': None}
         if job_state == 'pending' and os.environ.get('AP_EYE_SESSION_ENRICHMENT') == '1':
             value['session_request_id'] = payload.get('anchor_request_id')
@@ -237,7 +241,8 @@ def process_one(conn, environment: str, *, backend=None) -> bool:
         try:
             if not job.get('session_request_id'):
                 raise ValueError('analysis has no gateway request ID')
-            if os.environ.get('AP_EYE_ES_MCP') == '1':
+            # Azure gets the final categorical summary only. Session lookup remains local.
+            if os.environ.get('AP_EYE_ES_MCP') == '1' and job['config'].get('backend') != AZURE_BACKEND:
                 from .mcp_context import enrich as mcp_enrich
                 job['mcp'] = {}
                 job['input'] = mcp_enrich(job['input'], job['session_request_id'], job['config'], job['mcp'])
@@ -286,7 +291,8 @@ def process_one(conn, environment: str, *, backend=None) -> bool:
         # Lock the source briefly so a revision cannot race final publication.
         conn.execute("SELECT id FROM ops_records WHERE kind='analysis' AND id=%s FOR UPDATE",
                      (job['analysis_id'],))
-        job.update(outcome, elapsed_seconds=perf_counter() - started)
+        job.update(outcome)
+        job['worker_elapsed_seconds'] = perf_counter() - started
         job['state'] = ('superseded' if not _source(conn, job) else
                         'completed' if outcome['result']['status'] == 'ok' else 'failed')
         conn.execute('UPDATE ops_records SET payload=%s,at=now() WHERE id=%s', (Jsonb(job), key))

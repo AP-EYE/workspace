@@ -5,6 +5,7 @@ import unittest
 from unittest.mock import patch
 
 from ap_eye.model import ModelResponseError, ModelUnavailable
+from ap_eye.model.connector import safe_model_usage
 from ap_eye.model.backends.ollama import OllamaBackend
 from ap_eye.model.contract import STAGE2_SCHEMA_VERSION
 from ap_eye.model.stage2 import analyze_stage2, prepare_input
@@ -48,6 +49,8 @@ class Stage2ConnectorTests(unittest.TestCase):
         backend = Backend()
         result = self.run_model(backend)
         self.assertEqual((result['model_calls'], result['result']['status']), (1, 'ok'))
+        self.assertEqual(result['model_call_telemetry'][0]['outcome'], 'accepted')
+        self.assertGreaterEqual(result['analysis_elapsed_seconds'], result['model_call_telemetry'][0]['elapsed_seconds'])
         self.assertEqual(result['result']['analysis']['decision'], '보류')
         user = json.loads(backend.calls[0][1])
         self.assertEqual(user['input']['evidence'][0]['kind'], 'observation')
@@ -73,6 +76,8 @@ class Stage2ConnectorTests(unittest.TestCase):
             with self.subTest(code=code):
                 run = self.run_model(backend)
                 self.assertEqual(run['model_calls'], 1)
+                self.assertEqual(len(run['model_call_telemetry']), 1)
+                self.assertIn(run['model_call_telemetry'][0]['outcome'], ('failed', 'rejected'))
                 self.assertEqual((run['result']['status'], run['result']['error_code'], run['result']['analysis']),
                                  (status, code, None))
 
@@ -141,13 +146,22 @@ class Stage2ConnectorTests(unittest.TestCase):
 
     def test_ollama_structured_format_reaches_http_payload(self):
         backend = OllamaBackend(model='test')
-        body = {'done': True, 'message': {'content': response()}}
+        body = {'done': True, 'message': {'content': response()},
+                'prompt_eval_count': 321, 'eval_count': 45, 'private': 'SECRET'}
         with patch.object(backend, '_open', return_value=body) as opened:
-            backend.generate_structured('system', 'user', {'type': 'object'})
+            reply = backend.generate_structured_result('system', 'user', {'type': 'object'})
         payload = json.loads(opened.call_args.args[0].data)
+        self.assertEqual((reply.text, dict(reply.usage)), (response(), {'input_tokens': 321, 'output_tokens': 45}))
+        self.assertNotIn('SECRET', repr(reply))
         self.assertEqual(payload['format'], {'type': 'object'})
         self.assertIs(payload['think'], False)
         self.assertFalse(payload['stream'])
+
+    def test_usage_whitelist_rejects_bool_negative_nonfinite_and_huge_values(self):
+        self.assertEqual(safe_model_usage({
+            'input_tokens': True, 'output_tokens': -1, 'cached_input_tokens': float('inf'),
+            'reasoning_tokens': 1_000_000_001, 'secret': 7,
+        }), ())
 
 
 if __name__ == '__main__':

@@ -1,4 +1,4 @@
-"""Bounded, local, structured read-BOLA analysis (#176).
+"""Structured read-BOLA analysis of server-prepared evidence (#176).
 
 Only server-prepared summaries enter the prompt. Optional evidence is an explicit
 integration seam for reviewed, redacted facts, never arbitrary collector fields.
@@ -17,9 +17,11 @@ from time import perf_counter
 from ap_eye.collector.masking import prepare_prefix_previews, stage2_prefix_previews_enabled
 from ap_eye.collector.session_summary import SCHEMA as SESSION_SCHEMA, summarize_session
 from ap_eye.screening.ownership import load_ownership_from_env
-from .connector import (ModelResponseError, ModelUnavailable, _model_identity,
-                        validate_config)
-from .contract import (STAGE2_BASIS_STATES, STAGE2_ERROR_CODES, STAGE2_SCHEMA_VERSION,
+from .backends.azure_openai import (BACKEND as AZURE_BACKEND, AzureOpenAIBackend,
+                                    validate_azure_deployment, validate_azure_endpoint)
+from .connector import (ModelCallReply, ModelResponseError, ModelUnavailable,
+                        _model_identity, safe_model_usage, validate_config)
+from .contract import (AZURE_STAGE2_DATA_SCOPE, STAGE2_BASIS_STATES, STAGE2_ERROR_CODES, STAGE2_SCHEMA_VERSION,
                        Stage2ContractError, build_summary, make_stage2_result,
                        parse_stage2_analysis, validate_stage2_analysis, _numbers_only)
 from .routing import ml_branch_state
@@ -43,13 +45,22 @@ SEMIF_OBSERVED_KEYS = frozenset({'owner_other_ratio'})
 
 
 def load_stage2_config() -> dict:
-    # An operator may select an ignored config file; no credentials are required.
+    # This config is stored with jobs. Credentials live in the process environment.
     path = os.environ.get('AP_EYE_STAGE2_CONFIG') or CONFIG_PATH
     return validate_stage2_config(json.loads(Path(path).read_text(encoding='utf-8')))
 
 
 def validate_stage2_config(config: dict) -> dict:
-    config = deepcopy(validate_config(config))
+    if isinstance(config, dict) and config.get('backend') == AZURE_BACKEND:
+        allowed = {'backend', 'model', 'model_version', 'endpoint', 'data_scope',
+                   'timeout_seconds', 'max_output_tokens', 'temperature'}
+        if config.keys() - allowed or config.get('data_scope') != AZURE_STAGE2_DATA_SCOPE:
+            raise ValueError('Azure stage2 requires a categorical summary configuration')
+        validate_azure_deployment(config.get('model'))
+        config = {**config, 'endpoint': validate_azure_endpoint(config.get('endpoint'))}
+    else:
+        config = validate_config(config)
+    config = deepcopy(config)
     for key in ('model', 'model_version'):
         value = config.get(key)
         if value is not None and (not isinstance(value, str) or not value.strip() or len(value) > 256):
@@ -422,9 +433,43 @@ confidence는 0~1 숫자, 미확인은 -1. context.refs는 []이다.
                                'output_schema': generation_schema(catalog(prepared), facts)}, ensure_ascii=False)
 
 
+_AZURE_SYSTEM = """저장된 API 읽기 인가 근거를 한국어로 설명하고 주어진 JSON 규격을 따르라.
+근거는 log_facts와 observations에 있는 범주값이다. ref는 해당 범주와 같은 basis 항목에만 인용하라.
+log_facts에 명시된 상태는 고정이다. 연결된 로그인 기록과 식별 단서(login_link)는 신원 근거다.
+객체 지정과 응답이 확인된 상태(object_and_response)에서는 object=confirmed를 쓸 수 있다.
+독립적인 허용·거부 근거가 없으면 authorization=unknown이다. 근거가 없는 상태는 unknown으로 두라.
+신원과 객체가 확인된 경우 allowed+returned 또는 denied+blocked는 정상, denied+returned는 BOLA다.
+anonymous+blocked는 정상이다. 그 외는 보류이며 context.limitations에 부족한 근거를 쓰라.
+reason은 conclusion_reasons에서 판정 조합에 맞는 문장 그대로 골라라. evidence에는 전달된 각 ref의
+해석을 한 번씩 적어라. 근거를 지어내지 말라. confidence를 모르면 -1이다.
+context.refs와 context.suggested_checks는 빈 배열로 두라."""
+
+
+def _azure_prompt(prepared: dict, facts: dict[str, str]) -> tuple[str, dict[str, str]]:
+    """Build the external payload from fixed literals, never from evidence text or session values."""
+    session = prepared.get('session')
+    session_evidence = session_refs(session)
+    anchor = _session_anchor(session) or {}
+    status = anchor.get('status')
+    session_observations = {'identity': 'login_link'}
+    if type(status) is int and 100 <= status <= 599:
+        session_observations['object'] = 'object_and_response'
+    observations, refs = {}, {}
+    for kind in STAGE2_BASIS_STATES:
+        ref = f'ev:session:{kind}'
+        state = facts.get(kind)
+        if state is None and ref in session_evidence:
+            state = session_observations.get(kind)
+        if state is not None:
+            refs[ref] = kind
+            observations[ref] = state
+    return json.dumps({'log_facts': facts, 'observations': observations,
+                       'conclusion_reasons': REASONS}, ensure_ascii=False), refs
+
+
 def analyze_stage2(prepared: dict, *, analysis_id=None, backend=None, config=None) -> dict:
-    """Return {result, model_calls, elapsed_seconds}; failures remain execution failures."""
-    started, calls = perf_counter(), 0
+    """Return the result, analysis duration and safe per-call telemetry."""
+    started, calls, model_call_telemetry = perf_counter(), 0, []
     context = {'model': None, 'model_version': None, 'transfer_policy': None}
     valid_id = (analysis_id is None or type(analysis_id) is int and -(2**53 - 1) <= analysis_id <= 2**53 - 1
                 or isinstance(analysis_id, str) and bool(analysis_id.strip()) and len(analysis_id) <= 256)
@@ -434,8 +479,30 @@ def analyze_stage2(prepared: dict, *, analysis_id=None, backend=None, config=Non
     def finish(status, code=None, analysis=None, validation_error=None):
         result = make_stage2_result(status, analysis_id=analysis_id, analysis=analysis, error_code=code,
                                     evidence_catalog=catalog(prepared) if analysis else {}, **context)
-        return {'result': result, 'model_calls': calls, 'elapsed_seconds': perf_counter() - started,
+        analysis_elapsed = perf_counter() - started
+        return {'result': result, 'model_calls': calls, 'elapsed_seconds': analysis_elapsed,
+                'analysis_elapsed_seconds': analysis_elapsed,
+                'model_call_telemetry': model_call_telemetry,
                 'analyzer_version': ANALYZER_VERSION, 'validation_error': validation_error}
+
+    def fixed_error_code(error):
+        if isinstance(error, ModelUnavailable):
+            return error.code if error.code in STAGE2_ERROR_CODES['unavailable'] else 'model_error'
+        if isinstance(error, ModelResponseError):
+            return error.code if error.code in STAGE2_ERROR_CODES['error'] else 'backend_error'
+        if isinstance(error, Stage2ContractError):
+            return error.code if error.code in STAGE2_ERROR_CODES['error'] else 'backend_error'
+        return 'backend_error'
+
+    def call_record(attempt, call_elapsed, outcome, *, error_code=None, usage=()):
+        record = {'attempt': attempt, 'elapsed_seconds': call_elapsed,
+                  'outcome': outcome, 'error_code': error_code}
+        try:
+            record.update(dict(safe_model_usage(dict(usage))))
+        except (TypeError, ValueError):
+            pass
+        model_call_telemetry.append(record)
+        return record
 
     if not valid_id:
         return finish('error', 'invalid_input')
@@ -445,6 +512,7 @@ def analyze_stage2(prepared: dict, *, analysis_id=None, backend=None, config=Non
         return finish('unavailable', 'config_invalid')
     context['model'], context['model_version'] = _model_identity(backend, config)
     context['transfer_policy'] = config['data_scope']
+    use_azure = config['backend'] == AZURE_BACKEND
     try:
         # Rebuild the snapshot to validate even stored/caller-supplied input.
         if prepared['schema_version'] not in (INPUT_VERSION, SESSION_INPUT_VERSION):
@@ -465,43 +533,80 @@ def analyze_stage2(prepared: dict, *, analysis_id=None, backend=None, config=Non
                 session, include_masked=stage2_prefix_previews_enabled())}
         if rebuilt != prepared:
             raise ValueError('invalid input')
-        system, user = render_stage2_prompt(prepared)
+        evidence_catalog = catalog(prepared)
         facts = input_facts(prepared)
         # #312: a decision whose whole combination is log facts needs no model call.
-        decided = fact_analysis(facts, catalog(prepared))
+        decided = fact_analysis(facts, evidence_catalog)
         if decided is not None:
             decided = validate_conclusion(check_facts(
-                validate_stage2_analysis(decided, evidence_catalog=catalog(prepared)), facts))
+                validate_stage2_analysis(decided, evidence_catalog=evidence_catalog), facts))
+        elif use_azure:
+            system = _AZURE_SYSTEM
+            user, evidence_catalog = _azure_prompt(prepared, facts)
+        else:
+            system, user = render_stage2_prompt(prepared)
     except Exception:
         return finish('error', 'invalid_input')
     if decided is not None:
         context['model'] = FACT_MODEL
+        if use_azure:
+            context['model_version'] = context['transfer_policy'] = None
         return finish('ok', analysis=decided)
     try:
         if backend is None:
             from .backends.ollama import OllamaBackend
-            backend = OllamaBackend(model=config['model'], endpoint=config['endpoint'],
-                                    timeout_seconds=config['timeout_seconds'], temperature=config.get('temperature', 0),
-                                    max_output_tokens=config['max_output_tokens'])
+            backend_type = AzureOpenAIBackend if use_azure else OllamaBackend
+            backend = backend_type(model=config['model'], endpoint=config['endpoint'],
+                                   timeout_seconds=config['timeout_seconds'], temperature=config.get('temperature', 0),
+                                   max_output_tokens=config['max_output_tokens'])
         context['model'], context['model_version'] = _model_identity(backend, config)
+        schema = generation_schema(evidence_catalog, facts, azure=use_azure)
         prompt = system
         for retry in (False, True):
             calls += 1
+            call_started, usage = perf_counter(), ()
             # Production Ollama uses constrained output. Injected text backends keep
             # the same validation and are useful for deterministic failure tests.
-            if hasattr(backend, 'generate_structured'):
-                text = backend.generate_structured(prompt, user, generation_schema(catalog(prepared), input_facts(prepared)))
-            else:
-                text = backend.generate(prompt, user)
+            try:
+                if hasattr(backend, 'generate_structured_result'):
+                    reply = backend.generate_structured_result(prompt, user, schema)
+                    if not isinstance(reply, ModelCallReply):
+                        raise ModelUnavailable(code='invalid_model_response')
+                    text, usage = reply.text, reply.usage
+                elif hasattr(backend, 'generate_structured'):
+                    text = backend.generate_structured(prompt, user, schema)
+                else:
+                    text = backend.generate(prompt, user)
+            except Exception as error:
+                call_record(calls, perf_counter() - call_started, 'failed', error_code=fixed_error_code(error))
+                raise
+            call_elapsed = perf_counter() - call_started
             if not isinstance(text, str) or not text.strip():
+                call_record(calls, call_elapsed, 'rejected', error_code='empty_response', usage=usage)
                 return finish('error', 'empty_response')
-            analysis = parse_stage2_analysis(text, evidence_catalog=catalog(prepared))
-            analysis = validate_conclusion(check_facts(analysis, input_facts(prepared)))
+            try:
+                analysis = parse_stage2_analysis(text, evidence_catalog=evidence_catalog)
+                if use_azure:
+                    if {item['ref'] for item in analysis['evidence']} != evidence_catalog.keys():
+                        raise Stage2ContractError('invalid_stage2_analysis', '$.evidence')
+                    if analysis['context']['suggested_checks']:
+                        raise Stage2ContractError('invalid_stage2_analysis', '$.context.suggested_checks')
+                analysis = validate_conclusion(check_facts(analysis, facts))
+            except Exception as error:
+                call_record(calls, call_elapsed, 'rejected', error_code=fixed_error_code(error), usage=usage)
+                raise
             # The model still decides; a basis that names one decision while it picks another is asked once more.
-            if retry or implied_decision(analysis) in (None, analysis['decision']):
-                break
-            prompt = system + '\n' + consistency_note(analysis)
-        return finish('ok', analysis=check_consistency(analysis))
+            if not retry and implied_decision(analysis) not in (None, analysis['decision']):
+                call_record(calls, call_elapsed, 'retry', usage=usage)
+                prompt = system + '\n' + consistency_note(analysis)
+                continue
+            try:
+                analysis = check_consistency(analysis)
+            except Exception as error:
+                call_record(calls, call_elapsed, 'rejected', error_code=fixed_error_code(error), usage=usage)
+                raise
+            call_record(calls, call_elapsed, 'accepted', usage=usage)
+            return finish('ok', analysis=analysis)
     except Stage2ContractError as error:
         # Code/path are validator-owned. Do not store untrusted raw output or
         # exception text; the synthetic-fixture probe can opt in to raw capture.

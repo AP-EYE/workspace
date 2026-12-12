@@ -1,8 +1,19 @@
 # 공통 모델 연결부 (#95)
 
-#176의 [2차 LLM 읽기 BOLA 판단 JSON v4](../../../docs/integration/176-stage2-json/README.md)는 `stage2.py`에서 실제 로컬 모델을 호출하고, 근거 참조와 판단을 검증한다. 신뢰도는 0~1 또는 미확인 -1이다. 운영 화면은 1차 후보를 자동 분석하여 저장·표시하며 실패는 수동 재시도할 수 있다. 아래는 호환성을 유지하는 기존 평문 설명 경로의 문서다.
+#176의 [2차 LLM 읽기 BOLA 판단](../../../docs/integration/176-stage2-json/README.md)은 `stage2.py`에서 기본 로컬 모델을 호출하고, 근거 참조와 판단을 검증한다. 신뢰도는 0~1 또는 미확인 -1이다. 운영 화면은 1차 후보를 자동 분석하여 저장·표시하며 실패는 수동 재시도할 수 있다.
 
 세션 흐름 분석(#215, #216)을 사용할 때는 `stage2.py`가 입력 버전 `ap-eye.stage2-input/2`에 32KB 이내 세션 요약(`collector/session_summary.py`)을 함께 담아 프롬프트가 "정찰 → 인증 → 객체 조회 → 응답" 순서와 `actors`·`from` 연결 관계를 근거로 판단하게 한다. 이때 세션에서 추출되는 카탈로그 참조는 `ev:session:flow`, `ev:session:identity`, `ev:session:object`, `ev:session:access`이며, 독립 정책 근거 없이 `authorization`을 추정하지 않는다. ES에서 세션을 묶어 바로 실행·점검하려면 `python -m ap_eye.model.stage2_session <request_id> [--first-stage file.json] [--dry-run]`을 쓴다([세션 요약 형식](../../../docs/research/2026-11-25-세션-요약-형식.md)).
+
+## 2차 판단에 Azure GPT-4.1 mini 선택
+
+범주형 근거의 외부 전송이 허용된 환경에서 [Azure 예시 설정](../../examples/service-stage2-azure.json)을 선택한다. `model`에는 기존 Azure 배포 이름 `ap-eye-41mini`를 넣고, `endpoint`에는 Foundry의 Azure OpenAI 리소스 주소를 넣는다. API 키는 서비스 프로세스의 `AP_EYE_STAGE2_AZURE_API_KEY`로 전달한다.
+
+- 실행 중인 서비스에서는 코드가 반영된 체크아웃에서 `AP_EYE_SERVICE_STAGE2_FILE=./examples/service-stage2-azure.json`을 설정하고 `python scripts/service.py reload-ops`로 백엔드 컨테이너를 갱신한다. Ollama로 돌아갈 때는 두 환경 변수를 해제하고 같은 명령을 실행한다.
+- Python에서 평가할 때는 `AP_EYE_STAGE2_CONFIG`에 Azure 설정 파일의 절대 경로를 지정한다.
+- 2차 모델 호출이 필요한 경우 신원·객체·인가·접근 결과의 범주값과 고정 근거 참조만 전송한다. 자유서술 근거와 상세 세션 흐름은 로컬에 둔다. 범주형 근거만으로 인가를 판단하기 어려운 사례는 보류가 될 수 있다.
+- 결과에는 배포 이름과 `transfer_policy=categorical_summary`가 남는다. 로컬 로그 사실로 결론이 나면 모델 호출 없이 결과를 저장한다. Azure 호출은 [Responses API](https://learn.microsoft.com/en-us/azure/foundry/openai/how-to/responses)의 구조화 응답을 기존 판단 규격으로 다시 검증한다.
+
+## 기존 평문 설명 경로
 
 이상 징후가 뜬 트래픽 구간을 모델에게 **말로 설명**하게 한다. 아키텍처 5장(AI 보조 분석과 결과 관리)의 "공통 모델 연결부 → 2차 LLM 상세 분석"에 해당한다. **설명은 보조 자료이고 BOLA 판정이 아니다.** 판정은 `../verdict/read_bola.py`가 요청 근거로 따로 한다.
 

@@ -183,6 +183,7 @@ class ConsistencyRetryTests(unittest.TestCase):
         backend = Replies(self.hold, self.bola)
         run = self.run_model(backend)
         self.assertEqual((run["model_calls"], run["result"]["analysis"]["decision"]), (2, "BOLA"))
+        self.assertEqual([item["outcome"] for item in run["model_call_telemetry"]], ["retry", "accepted"])
         self.assertIn("BOLA 조합과 같은데 decision이 보류", backend.calls[1])
 
     def test_second_inconsistent_answer_is_an_error(self):
