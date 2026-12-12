@@ -1,0 +1,42 @@
+{
+  "date": "2026-12-13",
+  "source_base_commit": "49f4d59",
+  "scope": "offline archived synthetic observations only",
+  "tests": {
+    "existing_related_regressions_passed": 181,
+    "new_recovery_tests_passed": 11,
+    "modules": [
+      "ap_eye.tests.test_artex_feature_recovery",
+      "ap_eye.tests.test_ownership",
+      "ap_eye.tests.test_ownership_self_query",
+      "ap_eye.tests.test_request_features",
+      "ap_eye.tests.test_screening_features",
+      "ap_eye.tests.test_ml_request_unit"
+    ],
+    "new_test_ci_job": "Test collectors, features and analysis contracts"
+  },
+  "raw_hash_matches_original_manifest": true,
+  "public_metadata_hash_matches_original_manifest": true,
+  "unique_get_requests": 656,
+  "same_request_ids_as_ground_truth_and_original_jev": true,
+  "features_scored_without_private_raw": true,
+  "replay_exact_bytes": {
+    "features.jsonl": true,
+    "scores.jsonl": true,
+    "evaluation.json": true
+  },
+  "batch_matches_single_request": {"cblof": true, "ocsvm": true},
+  "mismatched_sklearn_1_9_1_rejected_before_writing_scores": true,
+  "export_checks": {
+    "feature_names_match_fixed_8_feature_contract": true,
+    "sensitive_field_string_values_at_least_8_characters_checked": 293,
+    "sensitive_value_matches_in_generated_json_files": 0,
+    "raw_headers_bodies_and_owner_ids_exported": false
+  },
+  "sha256": {
+    "evaluation.json": "6d83e3966534dd7f8b7f03023e21f1aa6578d971c970e57df1c24c7e341df6af",
+    "extraction.json": "54af1f8ec8064a663eab9857bfe5bb2c3066b66a262943f3df7b728ab4c8db0a",
+    "features.jsonl": "58fb120518adc63e0afdda826bb9ffc1deb60554f8fb0398ae93b55e7bb982d4",
+    "scores.jsonl": "73ff156fb1bb2d049be8f7a6bd792e36eb2df5c4ca156b4ee8cf96183378f45e"
+  }
+}
