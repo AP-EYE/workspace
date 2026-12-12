@@ -4,7 +4,7 @@
   "dataset_manifest_sha256": "647a254d5de0da262a34014aaa74e41ca4c25a30d7c28e6378cee60a8a4304e3",
   "total_cases": 7929,
   "total_status_equal": 7929,
-  "total_body_equal": 4013,
+  "total_nonsecret_json_equal": 7881,
   "by_app": {
     "crapi": {
       "cases": 1703,
@@ -12,10 +12,10 @@
         "replayed": 1703
       },
       "status_equal": 1703,
-      "body_equal": 1703,
-      "changed_json_paths": {},
-      "observed_at": "2026-12-12T16:49:55.606791+00:00",
-      "private_report_sha256": "f8f1f62f67f7576d038afb83e0a3011795d7e16e4b4b0ed38e9b9c38e9fa2c91"
+      "nonsecret_json_equal": 1703,
+      "changed_nonsecret_json_paths": {},
+      "observed_at": "2026-12-12T17:00:14.858371+00:00",
+      "private_report_sha256": "243339868da8fe5198f15598e88c39ffaf9510a1fba03131579b1a7ff2d1ac60"
     },
     "dvapi": {
       "cases": 1799,
@@ -23,10 +23,10 @@
         "replayed": 1799
       },
       "status_equal": 1799,
-      "body_equal": 1799,
-      "changed_json_paths": {},
-      "observed_at": "2026-12-12T16:48:54.994656+00:00",
-      "private_report_sha256": "d678a5f39a600fc43360377940a16d4688f63f6ab90618b7a195ec79ed295fd7"
+      "nonsecret_json_equal": 1799,
+      "changed_nonsecret_json_paths": {},
+      "observed_at": "2026-12-12T16:57:10.703207+00:00",
+      "private_report_sha256": "6a7dcd792100b7950b4f4fe147ac10d17569c27b359099e53f5d3f9d283b78a4"
     },
     "vuln-bank": {
       "cases": 2511,
@@ -34,12 +34,10 @@
         "replayed": 2511
       },
       "status_equal": 2511,
-      "body_equal": 401,
-      "changed_json_paths": {
-        "$.debug_info.looked_up_by_merchant.api_key:value": 2110
-      },
-      "observed_at": "2026-12-12T16:49:09.878969+00:00",
-      "private_report_sha256": "ef56340097f6e3ebfeff17615688bc54109805311955487a39486a4f2eefcc76"
+      "nonsecret_json_equal": 2511,
+      "changed_nonsecret_json_paths": {},
+      "observed_at": "2026-12-12T16:57:28.602152+00:00",
+      "private_report_sha256": "23b7aca90252adf648df6adbda2ad007d66120858fe256f36a9bfd7718a28206"
     },
     "vulnshop": {
       "cases": 1916,
@@ -47,16 +45,14 @@
         "replayed": 1916
       },
       "status_equal": 1916,
-      "body_equal": 110,
-      "changed_json_paths": {
+      "nonsecret_json_equal": 1868,
+      "changed_nonsecret_json_paths": {
         "$.items:length": 40,
         "$.product.stock:value": 8,
-        "$.total:value": 40,
-        "$.user.credit_card:type": 1758,
-        "$.user.password:value": 1758
+        "$.total:value": 40
       },
-      "observed_at": "2026-12-12T16:49:29.672684+00:00",
-      "private_report_sha256": "4cfb206b7f041a7dd7be8bce4ffd9847e94a2d6bad883a7dc09ce921a34213be"
+      "observed_at": "2026-12-12T16:57:43.986532+00:00",
+      "private_report_sha256": "59d86d30776b0b0659fc880baa8801be8a1719f8a2b871308e0513dd83c71a91"
     }
   }
 }

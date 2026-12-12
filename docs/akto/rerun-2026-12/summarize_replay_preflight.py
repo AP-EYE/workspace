@@ -50,12 +50,12 @@ def summarize(dataset: Path, reports: Path):
             if expected.get(row["request_id"]) != (app, row["truth_status"]):
                 raise ValueError(f"input/truth mismatch: {app}")
         states = Counter(row["state"] for row in rows)
-        paths = Counter(path for row in rows for path in row.get("changed_json_paths", []))
+        paths = Counter(path for row in rows for path in row.get("changed_nonsecret_json_paths", []))
         by_app[app] = {
             "cases": len(rows), "states": dict(sorted(states.items())),
             "status_equal": sum(row.get("status_equal") is True for row in rows),
-            "body_equal": sum(row.get("body_equal") is True for row in rows),
-            "changed_json_paths": dict(sorted(paths.items())),
+            "nonsecret_json_equal": sum(row.get("nonsecret_json_equal") is True for row in rows),
+            "changed_nonsecret_json_paths": dict(sorted(paths.items())),
             "observed_at": report.get("observed_at"),
             "private_report_sha256": digest(path),
         }
@@ -67,7 +67,7 @@ def summarize(dataset: Path, reports: Path):
         "dataset_manifest_sha256": digest(dataset / "manifest-v3.json"),
         "total_cases": len(expected),
         "total_status_equal": sum(x["status_equal"] for x in by_app.values()),
-        "total_body_equal": sum(x["body_equal"] for x in by_app.values()),
+        "total_nonsecret_json_equal": sum(x["nonsecret_json_equal"] for x in by_app.values()),
         "by_app": by_app,
     }
 
@@ -81,7 +81,7 @@ def main():
     result = summarize(args.dataset, args.reports)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    print(json.dumps({key: result[key] for key in ("total_cases", "total_status_equal", "total_body_equal")},
+    print(json.dumps({key: result[key] for key in ("total_cases", "total_status_equal", "total_nonsecret_json_equal")},
                      ensure_ascii=False))
 
 

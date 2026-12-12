@@ -29,6 +29,10 @@ KINDS = (
 CURRENT_AUTH_FORMAT = {"crapi": "bearer", "dvapi": "direct",
                        "vuln-bank": "bearer", "vulnshop": "bearer"}
 SAFE_FIELD = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,63}\Z")
+SECRET_FIELD = re.compile(
+    r"(password|passwd|pwd|secret|token|apikey|session|sessionid|cookie|"
+    r"authorization|pin|pincode|vin|creditcard|flag|stack)\Z"
+)
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -152,6 +156,17 @@ def changed_paths(before, after, path="$", limit=30):
     return [path + ":value"] if before != after else []
 
 
+def without_secret_values(node):
+    """Ignore values deliberately masked by the #289 gateway, retaining keys."""
+    if isinstance(node, dict):
+        return {key: ("<masked>" if SECRET_FIELD.search(key.lower().replace("-", "").replace("_", ""))
+                      else without_secret_values(value))
+                for key, value in node.items()}
+    if isinstance(node, list):
+        return [without_secret_values(value) for value in node]
+    return node
+
+
 def selected_cases(dataset: Path, app: str, all_scored: bool = False):
     inputs = {row["request_id"] for row in records(dataset / "development-input.jsonl.gz")
               if row["app"] == app and row["method"] == "GET"}
@@ -239,10 +254,12 @@ def preflight(dataset: Path, raw: Path, fixtures: Path, extra_states: list[Path]
                           current_status=status, status_equal=(original["status"] == status))
             results.append(result)
             continue
+        source_comparable = without_secret_values(source_body)
+        current_comparable = without_secret_values(body)
         result.update(state="replayed", recorded_status=original["status"], current_status=status,
                       status_equal=(original["status"] == status),
-                      body_equal=(source_body == body),
-                      changed_json_paths=changed_paths(source_body, body))
+                      nonsecret_json_equal=(source_comparable == current_comparable),
+                      changed_nonsecret_json_paths=changed_paths(source_comparable, current_comparable))
         results.append(result)
     return results
 
@@ -274,7 +291,7 @@ def main():
     print(json.dumps({"app": args.app, "case_count": len(result["cases"]),
                       "states": dict(Counter(x["state"] for x in result["cases"])),
                       "status_equal": sum(x.get("status_equal") is True for x in result["cases"]),
-                      "body_equal": sum(x.get("body_equal") is True for x in result["cases"]),
+                      "nonsecret_json_equal": sum(x.get("nonsecret_json_equal") is True for x in result["cases"]),
                       "output": str(args.output)}, ensure_ascii=False))
 
 
