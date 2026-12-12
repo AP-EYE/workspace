@@ -555,7 +555,7 @@ def validate_output(text: str | None, case: LockedCase) -> tuple[str, str | None
 
 
 def _call_record(entry: dict, case: LockedCase, reply: ProviderReply,
-                 elapsed: float) -> dict[str, Any]:
+                 elapsed: float, pacing_wait: float = 0) -> dict[str, Any]:
     outcome, decision, error_code = reply.outcome, None, reply.error_code
     if outcome == 'ok':
         outcome, decision, error_code = validate_output(reply.response_text, case)
@@ -565,7 +565,9 @@ def _call_record(entry: dict, case: LockedCase, reply: ProviderReply,
              'response_sha256': digest(reply.response_text.encode('utf-8'))
              if isinstance(reply.response_text, str) else None,
              'model_version': reply.model_version, 'model_digest': reply.model_digest,
-             'wall_seconds': round(elapsed, 6), 'outcome': outcome, 'error_code': error_code,
+             'wall_seconds': round(elapsed, 6),
+             'pacing_wait_seconds': round(pacing_wait, 6),
+             'outcome': outcome, 'error_code': error_code,
              'http_status': reply.http_status, 'decision': decision,
              'input_tokens': reply.input_tokens, 'output_tokens': reply.output_tokens,
              'cached_input_tokens': reply.cached_input_tokens,
@@ -582,21 +584,34 @@ def _call_record(entry: dict, case: LockedCase, reply: ProviderReply,
 
 
 def run_experiment(lock_path: Path, output_dir: Path, providers: dict[str, ModelProvider], *,
-                   inputs_path: Path | None = None, seed: int = DEFAULT_SEED) -> dict[str, Any]:
+                   inputs_path: Path | None = None, seed: int = DEFAULT_SEED,
+                   min_interval_seconds: dict[str, float] | None = None) -> dict[str, Any]:
     cohort = load_cohort(lock_path, inputs_path)
     if set(providers) != set(PROVIDERS):
         raise EvaluationError('providers must be exactly azure and qwen')
     # No parents=True and no exist_ok: all writes are confined to one new directory.
     output_dir.mkdir()
     schedule = build_schedule(cohort.cases, seed)
+    intervals = {provider: 0.0 for provider in PROVIDERS}
+    for provider, value in (min_interval_seconds or {}).items():
+        if (provider not in intervals or isinstance(value, bool)
+                or not isinstance(value, (int, float)) or not math.isfinite(value) or value < 0):
+            raise EvaluationError('provider minimum intervals must be finite nonnegative numbers')
+        intervals[provider] = float(value)
     schedule_path, calls_path = output_dir / 'run-schedule.json', output_dir / 'calls.jsonl'
     _exclusive_json(schedule_path, schedule)
     cases = {case.case_id: case for case in cohort.cases}
-    started, stop_reason, completed = _utc_now(), None, 0
+    started, run_started, stop_reason, completed = _utc_now(), time.perf_counter(), None, 0
+    provider_started: dict[str, float] = {}
     with calls_path.open('x', encoding='utf-8', newline='\n') as stream:
         for entry in schedule['entries']:
             case, provider = cases[entry['case_id']], providers[entry['provider']]
+            pacing_wait = max(0.0, provider_started.get(provider.name, 0.0)
+                              + intervals[provider.name] - time.perf_counter())
+            if pacing_wait:
+                time.sleep(pacing_wait)
             before = time.perf_counter()
+            provider_started[provider.name] = before
             try:
                 reply = provider.invoke(case.shared_request)
             except Exception:
@@ -604,7 +619,7 @@ def run_experiment(lock_path: Path, output_dir: Path, providers: dict[str, Model
                 reply = ProviderReply(digest(canonical({'provider': provider.name,
                                                         'request': case.shared_request_sha256})),
                                       'call_failed', 'provider_exception')
-            record = _call_record(entry, case, reply, time.perf_counter() - before)
+            record = _call_record(entry, case, reply, time.perf_counter() - before, pacing_wait)
             stream.write(json.dumps(record, ensure_ascii=False, separators=(',', ':')) + '\n')
             stream.flush()
             os.fsync(stream.fileno())
@@ -618,12 +633,14 @@ def run_experiment(lock_path: Path, output_dir: Path, providers: dict[str, Model
                 'case_count': len(cohort.cases), 'seed': seed, 'started_at': started,
                 'completed_at': _utc_now(), 'scheduled_calls': len(schedule['entries']),
                 'completed_calls': completed, 'run_complete': completed == len(schedule['entries']),
+                'run_wall_seconds': round(time.perf_counter() - run_started, 6),
                 'stop_reason': stop_reason, 'schedule_sha256': digest(schedule_path.read_bytes()),
                 'calls_sha256': digest(calls_path.read_bytes()),
                 'shared_conditions': {'system_sha256': digest(SYSTEM.encode('utf-8')),
                                       'temperature': TEMPERATURE,
                                       'max_output_tokens': MAX_OUTPUT_TOKENS,
-                                      'output_contract': 'minimal_three_class'},
+                                      'output_contract': 'minimal_three_class',
+                                      'minimum_start_interval_seconds': intervals},
                 'providers': {name: {'name': providers[name].name} for name in PROVIDERS}}
     _exclusive_json(output_dir / 'run-manifest.json', manifest)
     return manifest
@@ -797,8 +814,14 @@ def score_experiment(lock_path: Path, output_dir: Path, scoring_path: Path, *,
                                 observed_call_total_seconds=sum(float(row.get('wall_seconds') or 0)
                                                                 for row in provider_calls))
         observed_total = timing[provider]['observed_call_total_seconds']
+        pacing_total = sum(float(row.get('pacing_wait_seconds') or 0) for row in provider_calls)
+        timing[provider]['pacing_wait_total_seconds'] = pacing_total
+        timing[provider]['paced_total_seconds'] = observed_total + pacing_total
         timing[provider]['observed_cases_per_minute'] = (
             60 * len(provider_calls) / observed_total if observed_total else None)
+        timing[provider]['paced_cases_per_minute'] = (
+            60 * len(provider_calls) / (observed_total + pacing_total)
+            if observed_total + pacing_total else None)
     paired_ids = sorted(set(case_medians['azure']) & set(case_medians['qwen']))
     paired = _bootstrap([(case_medians['azure'][case_id], case_medians['qwen'][case_id])
                          for case_id in paired_ids], bootstrap_seed, bootstrap_samples)
@@ -852,8 +875,8 @@ def score_experiment(lock_path: Path, output_dir: Path, scoring_path: Path, *,
                              f"{_fmt(q['determined_accuracy'])} | {_fmt(q['hold_retention'])} | "
                              f"{q['failures']} |\n")
         stream.write('\n## B. 처리 시간\n\n')
-        stream.write('| 모델 | 사례 | warm 중앙값(초) | IQR(초) | P95(초) | 최대(초) | timing 호출 총시간(초) | cases/min |\n')
-        stream.write('|---|---:|---:|---:|---:|---:|---:|---:|\n')
+        stream.write('| 모델 | 사례 | warm 중앙값(초) | IQR(초) | P95(초) | 최대(초) | 호출 총시간(초) | 대기 총시간(초) | 호출 기준 cases/min | pacing 포함 cases/min |\n')
+        stream.write('|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|\n')
         for provider in PROVIDERS:
             t = timing[provider]
             iqr = (f"{_fmt(t['q1_seconds'])}-{_fmt(t['q3_seconds'])}"
@@ -861,7 +884,9 @@ def score_experiment(lock_path: Path, output_dir: Path, scoring_path: Path, *,
             stream.write(f"| {provider} | {t['cases']} | {_fmt(t['median_seconds'])} | {iqr} | "
                          f"{_fmt(t['p95_seconds'])} | {_fmt(t['max_seconds'])} | "
                          f"{_fmt(t['observed_call_total_seconds'])} | "
-                         f"{_fmt(t['observed_cases_per_minute'])} |\n")
+                         f"{_fmt(t['pacing_wait_total_seconds'])} | "
+                         f"{_fmt(t['observed_cases_per_minute'])} | "
+                         f"{_fmt(t['paced_cases_per_minute'])} |\n")
         difference_ci, ratio_ci = paired['difference_ci95'], paired['ratio_ci95']
         stream.write(f"\nPaired case 수: {paired['cases']}\n\n")
         stream.write(f"Azure-Qwen 중앙 시간차: {_fmt(paired['median_difference_seconds'])}초")
@@ -888,6 +913,8 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument('--ollama-endpoint', default='http://127.0.0.1:21434')
     run.add_argument('--ollama-model', default='qwen3.5:4b')
     run.add_argument('--timeout-seconds', type=float, default=120)
+    run.add_argument('--azure-min-interval-seconds', type=float, default=0)
+    run.add_argument('--qwen-min-interval-seconds', type=float, default=0)
     score = commands.add_parser('score')
     score.add_argument('--cohort-lock', type=Path, required=True)
     score.add_argument('--inputs', type=Path)
@@ -906,7 +933,11 @@ def main(argv: list[str] | None = None) -> int:
                                    timeout=args.timeout_seconds),
         }
         result = run_experiment(args.cohort_lock, args.output_dir, providers,
-                                inputs_path=args.inputs, seed=args.seed)
+                                inputs_path=args.inputs, seed=args.seed,
+                                min_interval_seconds={
+                                    'azure': args.azure_min_interval_seconds,
+                                    'qwen': args.qwen_min_interval_seconds,
+                                })
         print(json.dumps(result, ensure_ascii=False))
         return 0 if result['run_complete'] else 2
     if args.bootstrap_samples < 1:
