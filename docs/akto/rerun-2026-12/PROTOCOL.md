@@ -27,6 +27,7 @@
 
 1. 수정 전 기준에는 정상 작동하는 인증 역할, 충분한 후보 ID 샘플, 같은 앱 대상 주소, 공식 기본 BOLA 템플릿을 설정한다. 파일럿에서 한 API만 import했을 때 `FUZZ_USER_ID`가 `No test requests created`였으므로, 후보가 실제 생성되는지 사전 점검한다. 예비 실행의 생성 실패를 무탐으로 세지 않는다.
 2. 템플릿 ID·YAML SHA-256, Akto 이미지 버전, 컬렉션·실행 ID, HAR 해시, 계정 역할, 실행 시각을 저장한다. 입력 HAR과 앱 상태는 수정 전·후에 동일하게 고정한다. Akto가 보낸 URL·질의·본문·인증과 응답을 확인해 각 경고/무경고/Skip을 원본 `request_id`에 연결한다. 연결 근거가 없으면 `unmatched`다.
+   - 두 API 파일럿의 실행 결과에서는 `originalMessage.requestHeaders`에 HAR의 `X-AP-EYE-Case-ID`가 남았지만, `REPLACE_AUTH_TOKEN` Skip에는 `originalMessage`가 없었다. 전수 실행에서는 실제 선택된 샘플과 Skip의 원본 대응을 별도로 검증한다.
 3. 수정 후에는 `FUZZ_USER_ID`의 요청 본문·질의 키 선정과 `wordLists.random_ids`의 이름 정규식 세 곳에 `email`, `merchant_id`, `paymentId`, `creatorId`만 추가한 [복제 YAML](artifacts/ISSUE335_FUZZ_OWNER_NAMES.yaml)을 사용한다. 저장된 YAML을 다시 읽어 변경 범위와 해시를 확인한다. 전후 결과를 API별 선정 여부, 실제 요청 생성 여부, 요청별 판정으로 각각 비교한다.
 4. `ADD_USER_ID`, `REPLACE_AUTH_TOKEN`, `FUZZ_USER_ID` 기본 결과와 수정된 `FUZZ_USER_ID` 결과를 템플릿×앱 표로 남긴다. Skip은 저장된 오류 메시지로 이름 불일치, private 변수 부재, 인증 검사 등 [#38 원인](../issue-38/skip.md)에 대응시킨다. 이름만 추가해도 선정되지 않는 경로 식별자 사례는 별도 원인으로 남긴다.
 5. 음성 대조군에서도 같은 조건으로 실행해 새 경고와 오탐을 확인한다. 개발 데이터에 맞춰 설정을 고른 결과는 독립 평가 결과나 일반 성능으로 주장하지 않는다.
