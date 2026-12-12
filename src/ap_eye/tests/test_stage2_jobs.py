@@ -29,7 +29,8 @@ class Stage2JobTests(unittest.TestCase):
             jobs.enqueue(conn, 'case-176', payload, 'ana', config=AZURE_CONFIG)
             backend = Backend(text=hold_without_evidence())
             with (patch('ap_eye.ops.mcp_context.enrich') as mcp,
-                  patch('ap_eye.ops.session_context.enrich', side_effect=lambda prepared, _: prepared) as direct):
+                  patch('ap_eye.ops.session_context.enrich',
+                        side_effect=lambda prepared, _, *, ownership: prepared) as direct):
                 self.assertTrue(jobs.process_one(conn, 'observed', backend=backend))
                 direct.assert_called_once()
                 mcp.assert_not_called()
@@ -37,22 +38,25 @@ class Stage2JobTests(unittest.TestCase):
             self.assertEqual((saved['state'], saved['result']['transfer_policy']), ('completed', 'categorical_summary'))
             self.assertEqual(saved['result']['analysis']['decision'], '보류')
 
-    def test_worker_resolves_active_ownership_for_session_summary(self):
+    def test_worker_uses_enqueued_ownership_snapshot_for_session_summary(self):
         reviewed = Ownership({'selves': {'GET /api/cart': {'user': '/user_id', 'query_absent': True}}})
-        class Active:
+        provenance = {'source': 'saved', 'version': 'ownership:v1', 'revision': reviewed.revision}
+        class ChangedActive:
             def resolve(self, conn):
-                return reviewed, {'source': 'saved', 'revision': reviewed.revision}
+                raise AssertionError('worker must not read the current ownership policy')
         with connect(DSN) as conn, patch.dict('os.environ', AP_EYE_SESSION_ENRICHMENT='1', AP_EYE_ES_MCP='0'):
             payload = self.seed(conn)
             payload['anchor_request_id'] = 'a' * 32
+            payload['ownership'] = provenance
             conn.execute('UPDATE ops_records SET payload=%s WHERE id=%s', (Jsonb(payload), 'case-176'))
-            jobs.enqueue(conn, 'case-176', payload, 'ana', config=AZURE_CONFIG)
+            jobs.enqueue(conn, 'case-176', payload, 'ana', config=AZURE_CONFIG, ownership=reviewed)
             def enriched(prepared, request_id, *, ownership):
-                self.assertIs(ownership, reviewed)
+                self.assertEqual((ownership.revision, ownership.to_dict()),
+                                 (reviewed.revision, reviewed.to_dict()))
                 return prepared
             with patch('ap_eye.ops.session_context.enrich', side_effect=enriched) as direct:
                 self.assertTrue(jobs.process_one(conn, 'observed', backend=Backend(text=hold_without_evidence()),
-                                                 ownership=Active()))
+                                                 ownership=ChangedActive()))
                 direct.assert_called_once()
 
     def test_mapping_failure_is_terminal_without_model_or_false_empty_result(self):
@@ -76,7 +80,8 @@ class Stage2JobTests(unittest.TestCase):
             payload['anchor_request_id'] = 'a' * 32
             conn.execute('UPDATE ops_records SET payload=%s WHERE id=%s', (Jsonb(payload), 'case-176'))
             jobs.enqueue(conn, 'case-176', payload, 'ana', config=CONFIG)
-            def missing(prepared, anchor, config, trace):
+            def missing(prepared, anchor, config, trace, *, ownership):
+                self.assertIsNone(ownership)
                 trace.update(status='mcp_empty', context_model_calls=1)
                 raise MCPContextError('mcp_empty')
             backend = Backend()
@@ -94,7 +99,8 @@ class Stage2JobTests(unittest.TestCase):
             payload['anchor_request_id'] = 'a' * 32
             conn.execute('UPDATE ops_records SET payload=%s WHERE id=%s', (Jsonb(payload), 'case-176'))
             jobs.enqueue(conn, 'case-176', payload, 'ana', config=CONFIG)
-            def enriched(prepared, anchor, config, trace):
+            def enriched(prepared, anchor, config, trace, *, ownership):
+                self.assertIsNone(ownership)
                 trace.update(status='ok', context_model_calls=1)
                 return {**prepared, 'schema_version': 'ap-eye.stage2-input/2',
                         'session': {'schema_version': 'ap-eye.session-summary/1', 'events': []}}
@@ -125,8 +131,9 @@ class Stage2JobTests(unittest.TestCase):
             self.assertEqual(backend.calls, [])
             self.assertEqual(jobs.current(conn, 'case-176', payload)['reason'], 'session_waiting')
             conn.execute("UPDATE ops_records SET payload=payload || %s WHERE id=%s", (Jsonb({'retry_after': 0}), initial['id']))
-            def enriched(prepared, request_id):
+            def enriched(prepared, request_id, *, ownership):
                 self.assertEqual(request_id, 'a' * 32)
+                self.assertIsNone(ownership)
                 return {**prepared, 'schema_version': 'ap-eye.stage2-input/2',
                         'session': {'schema_version': 'ap-eye.session-summary/1', 'events': []}}
             with patch('ap_eye.ops.session_context.enrich', side_effect=enriched):
@@ -326,6 +333,7 @@ class Stage2JobTests(unittest.TestCase):
         self.assertEqual(analyst.post(endpoint, json={'evidence': []}).status_code, 422)
         accepted = analyst.post(endpoint, json={})
         self.assertEqual(accepted.status_code, 202)
+        self.assertEqual(accepted.json()['ownership'], {'source': 'none'})
         self.assertEqual(accepted.json()['id'], analyst.post(endpoint, json={}).json()['id'])
 
 

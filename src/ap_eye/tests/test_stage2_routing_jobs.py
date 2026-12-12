@@ -7,6 +7,7 @@ from copy import deepcopy
 import hashlib
 import json
 import unittest
+from unittest.mock import patch
 
 from psycopg.types.json import Jsonb
 
@@ -74,6 +75,19 @@ class RoutedInputTests(unittest.TestCase):
         self.assertEqual(jobs._snapshot_ownership(snapshot).to_dict(), first.to_dict())
         with self.assertRaises(ValueError):
             jobs._ownership_snapshot(None, payload, second, None)
+
+    def test_historical_analysis_without_provenance_freezes_no_policy(self):
+        class Active:
+            def resolve_provenance(self, _conn, _expected):
+                raise AssertionError('current policy must not be applied to a historical analysis')
+
+        self.assertEqual(jobs._ownership_snapshot(None, {'result': {'status': 'ok'}}, Active(), None),
+                         {'provenance': {'source': 'none'}, 'config': None})
+        with patch.object(jobs, 'load_ownership_from_env',
+                          side_effect=AssertionError('environment policy must not be applied retroactively')):
+            self.assertEqual(jobs._ownership_snapshot(
+                None, {'result': {'status': 'ok'}}, jobs._FROM_ENV, None),
+                {'provenance': {'source': 'none'}, 'config': None})
 
     def test_rule_and_ml_are_separate_bounded_observations(self):
         value = prepared(RULE_CLEAR, LEAKY_ML)

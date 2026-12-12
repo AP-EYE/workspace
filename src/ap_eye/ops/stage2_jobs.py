@@ -143,6 +143,12 @@ def _ownership_snapshot(conn, payload: dict, provider, previous: dict | None) ->
     if previous and isinstance(previous.get('ownership_snapshot'), dict):
         return previous['ownership_snapshot']
     expected = payload.get('ownership')
+    # Analyses saved before ownership provenance was recorded cannot be
+    # reconstructed against today's rules. Keep retries available, but freeze
+    # an empty policy so a newer configuration is never applied retroactively.
+    if expected is None and (provider is _FROM_ENV or hasattr(provider, 'resolve_provenance')
+                             or hasattr(provider, 'resolve')):
+        return {'provenance': {'source': 'none'}, 'config': None}
     if provider is _FROM_ENV:
         resolved = load_ownership_from_env()
         info = ({'source': 'env', 'version': None, 'revision': resolved.revision}
@@ -300,8 +306,8 @@ def process_one(conn, environment: str, *, backend=None, ownership=_FROM_ENV) ->
         if job['state'] == 'running' and job.get('session_required') and not job['input'].get('session'):
             if isinstance(job.get('ownership_snapshot'), dict):
                 resolved_ownership = _snapshot_ownership(job['ownership_snapshot'])
-            elif ownership is not _FROM_ENV:  # compatibility for already-queued /2 jobs only
-                resolved_ownership = ownership.resolve(conn)[0] if hasattr(ownership, 'resolve') else ownership
+            else:  # already-queued /2 jobs have no exact policy snapshot; fail closed
+                resolved_ownership = None
     if job['state'] == 'superseded':
         return True
     if job.get('session_required') and not job['input'].get('session'):
