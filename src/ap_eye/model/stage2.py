@@ -16,7 +16,7 @@ from time import perf_counter
 
 from ap_eye.collector.masking import prepare_prefix_previews, stage2_prefix_previews_enabled
 from ap_eye.collector.session_summary import SCHEMA as SESSION_SCHEMA, summarize_session
-from ap_eye.screening.ownership import load_ownership_from_env
+from ap_eye.screening.ownership import ANY_CONFIG, load_ownership_from_env
 from .connector import (ModelResponseError, ModelUnavailable, _model_identity,
                         validate_config)
 from .contract import (STAGE2_BASIS_STATES, STAGE2_ERROR_CODES, STAGE2_SCHEMA_VERSION,
@@ -29,7 +29,8 @@ from .stage2_generation import (FACT_MODEL, REASONS, check_consistency, check_fa
 CONFIG_PATH = Path(__file__).with_name('stage2-config.json')
 INPUT_VERSION = 'ap-eye.stage2-input/1'
 SESSION_INPUT_VERSION = 'ap-eye.stage2-input/2'
-ANALYZER_VERSION = 'ap-eye.stage2-analyzer/14'  # /11 (#312): fact decisions skip the model; /12: Jev policy evidence; /13: Jev suspect fact; /14: Jev is evidence only, never a fact
+ANALYZER_VERSION = 'ap-eye.stage2-analyzer/16'  # #332: current ownership and gateway evidence provenance
+_FROM_ENV = object()
 RULE_SOURCE_REF, ML_SOURCE_REF = 'first-stage-input', 'first-stage-ml'
 SEMIF_SOURCE_REF = 'first-stage-semif'
 JEV_SOURCE_REF, JEV_REF = 'first-stage-jev', 'ev:jev:1'
@@ -113,13 +114,25 @@ def session_facts(session: dict | None) -> dict[str, str]:
     resp = anchor.get('resp') if isinstance(anchor.get('resp'), dict) else {}
     actors = session.get('actors') if isinstance(session.get('actors'), dict) else {}
     actor_info = actors.get(anchor.get('actor')) if isinstance(anchor.get('actor'), str) else None
-    user = actor_info.get('user') if isinstance(actor_info, dict) and actor_info.get('source') == 'config' else None
+    login_seq = actor_info.get('login_seq') if isinstance(actor_info, dict) else None
+    anchor_seq = anchor.get('seq')
+    causal_login = (
+        isinstance(login_seq, int)
+        and not isinstance(login_seq, bool)
+        and (not isinstance(anchor_seq, int) or isinstance(anchor_seq, bool) or login_seq <= anchor_seq)
+    )
+    user = (
+        actor_info.get('user')
+        if isinstance(actor_info, dict) and actor_info.get('source') == 'config' and causal_login
+        else None
+    )
     if anchor.get('auth') == 'none':
         facts['identity'] = 'anonymous'
     elif isinstance(user, str) and user:
         facts['identity'] = 'confirmed'
         owners = resp.get('owners')
         if (resp.get('owner_only') is True and resp.get('owner_status') == 'ok'
+                and resp.get('owner_source', 'config') == 'config'
                 and isinstance(owners, list) and owners and all(isinstance(o, str) for o in owners)):
             # Any foreign owner returned is denied. Allowed needs every returned object to be the requester's,
             # which only a single-object rule shows: a list rule skips items without an owner (#282 review).
@@ -245,9 +258,11 @@ def session_budget(first: dict, evidence: list | tuple = ()) -> int:
     return 32768 - base_bytes - len(', "session": ') - 16
 
 
-def prepare_session_input(first: dict, *, evidence: list | tuple = (), events: list[dict]) -> dict:
+def prepare_session_input(first: dict, *, evidence: list | tuple = (), events: list[dict],
+                          ownership=_FROM_ENV, evidence_config=ANY_CONFIG) -> dict:
     budget = session_budget(first, evidence=evidence)
-    summary = summarize_session(events, max_bytes=budget, ownership=load_ownership_from_env(),
+    resolved = load_ownership_from_env() if ownership is _FROM_ENV else ownership
+    summary = summarize_session(events, max_bytes=budget, ownership=resolved, evidence_config=evidence_config,
                                 include_masked=stage2_prefix_previews_enabled())
     return prepare_input(first, evidence=evidence, session=summary)
 
@@ -407,9 +422,9 @@ confidence는 0~1 숫자, 미확인은 -1. context.refs는 []이다.
 ''' + preview_guidance + '''- phase는 recon(인증 전 정찰), auth(로그인·인증), object(객체 조회), other(기타)다.
 - 반드시 "정찰 → 인증 → 객체 조회 → 응답" 순서와 요청·응답 연결 관계를 따라 읽는다.
 - actors.login_seq·ids는 로그인 응답으로 확인된 자기 가명 식별자이고, events[].from은 요청한 object가 앞서 나온 같은 종류 객체 응답(seq·field)과의 연결이다.
-- resp.owner_source=config는 운영자가 검토한 소유자 설정으로 읽은 owners/owner_status다. public 또는 소유자 불일치만으로 접근 허용/금지를 확정하지 않는다.
+- resp.owner_source=config는 운영자가 검토한 소유자 설정으로 읽은 owners/owner_status/owner_is_other(1=타인 소유 포함, 0=모두 요청자 소유, -1=미확인)다. resp.owner_source=name은 설정이 없는 API에서 필드 이름 목록으로 뽑은 미확인 후보(resp.owner_candidates)이며 확정 소유자가 아니다. public, 소유자 불일치(owner_is_other=1) 또는 이름 기반 후보(owner_candidates)만으로는 접근 허용/금지나 BOLA를 확정하지 않는다.
 - session.relations는 이름과 무관하게 앞선 응답 값이 뒤 요청에 재사용된 후보 관측이다. 가명 값의 일치가 요청자 신원·소유자·접근 정책을 증명하지 않으며 ev:session:relations는 observation으로만 인용한다.
-- anchor의 object가 자기 식별자와 같은 가명인지, 정찰이나 앞선 응답에서 얻은 객체인지, anchor 응답(status·resp.fields 예: owner 가명)이 누구 객체를 반환했는지를 순서대로 확인한다.
+- anchor의 object가 자기 식별자와 같은 가명인지, 정찰이나 앞선 응답에서 얻은 객체인지, anchor 응답(status·resp.fields·resp.owners 예: owner 가명)이 누구 객체를 반환했는지를 순서대로 확인한다.
 - 세션 근거 참조: ev:session:flow는 전체 흐름·생략 구간(observation), ev:session:identity는 로그인 응답 또는 검토된 자기 조회 응답(actors.source=config)으로 식별자가 확인된 요청 주체 또는 인증 정보 없는 익명 요청(identity), ev:session:authorization은 검토된 소유자 전용(owner_only) 정책에서 요청 주체(actors.user)와 anchor 소유자(resp.owners)를 비교한 결과(authorization), ev:session:object는 anchor.object와 from 연결(object), ev:session:access는 수집된 응답 본문(logged=="full" 및 fields/list) 또는 401/403 차단 근거(access)를 가리킨다.
 - 로그인 기록 없이 actor 별칭만 있으면 identity는 unknown, 응답 본문이 수집되지 않은 HTTP 200만 있으면 access는 unknown으로 둔다.
 - events[].auth는 요청에 인증 정보가 있었는지(present/none)만 나타낸다. object는 경로·쿼리의 객체 식별자(사용자 지칭 쿼리 키 포함)의 가명이다.

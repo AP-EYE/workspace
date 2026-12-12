@@ -22,6 +22,7 @@ from ap_eye.model.contract import STAGE2_RESULT_VERSION, Stage2ContractError
 from ap_eye.model.routing import ROUTING_VERSION, route_first_stage
 from ap_eye.model.stage2 import (ANALYZER_VERSION, GENERATED_SOURCE_REFS, analyze_stage2, first_stage_state,
                                  load_stage2_config, prepare_routed_input)
+from ap_eye.screening.ownership import ANY_CONFIG
 from . import auth
 
 LOG = logging.getLogger(__name__)
@@ -34,6 +35,7 @@ LEGACY_SIGNATURE_KEYS = ('result', 'first_stage', 'input_digest', 'rules_digest'
 ROUTING_FIELDS = ('rule_result', 'ml_result', 'first_stage_selector', 'window_verified')
 _HEX64 = re.compile(r'[0-9a-f]{64}')
 TERMINAL = ('completed', 'failed', 'skipped', 'held', 'interrupted', 'superseded')
+_FROM_ENV = object()
 
 
 def _canonical_numbers(value):
@@ -218,8 +220,10 @@ def _source(conn, job):
     return bool(row) and matches_source(job, row['payload'])
 
 
-def process_one(conn, environment: str, *, backend=None) -> bool:
+def process_one(conn, environment: str, *, backend=None, ownership=_FROM_ENV) -> bool:
     """Called by the lock-owning worker; backend injection is for integration tests."""
+    resolved_ownership = _FROM_ENV
+    evidence_config = ANY_CONFIG
     with conn.transaction():
         row = conn.execute("SELECT id,username,payload FROM ops_records WHERE kind=%s "
                            "AND payload->>'environment'=%s AND payload->>'state'='pending' "
@@ -230,6 +234,14 @@ def process_one(conn, environment: str, *, backend=None) -> bool:
         job, key = row['payload'], row['id']
         job['state'] = 'running' if _source(conn, job) else 'superseded'
         conn.execute('UPDATE ops_records SET payload=%s WHERE id=%s', (Jsonb(job), key))
+        if (job['state'] == 'running' and job.get('session_required') and not job['input'].get('session')
+                and ownership is not _FROM_ENV):
+            if hasattr(ownership, 'resolve'):
+                # Capture rules and accepted gateway marks together, once per job.
+                resolved_ownership, applied = ownership.resolve(conn)
+                evidence_config = applied['evidence']
+            else:
+                resolved_ownership = ownership
     if job['state'] == 'superseded':
         return True
     if job.get('session_required') and not job['input'].get('session'):
@@ -237,13 +249,19 @@ def process_one(conn, environment: str, *, backend=None) -> bool:
         try:
             if not job.get('session_request_id'):
                 raise ValueError('analysis has no gateway request ID')
+            context_options = {}
+            if resolved_ownership is not _FROM_ENV:
+                context_options['ownership'] = resolved_ownership
+            if evidence_config is not ANY_CONFIG:
+                context_options['evidence_config'] = evidence_config
             if os.environ.get('AP_EYE_ES_MCP') == '1':
                 from .mcp_context import enrich as mcp_enrich
                 job['mcp'] = {}
-                job['input'] = mcp_enrich(job['input'], job['session_request_id'], job['config'], job['mcp'])
+                job['input'] = mcp_enrich(job['input'], job['session_request_id'], job['config'], job['mcp'],
+                                         **context_options)
                 job['context_model_calls'] = job['mcp']['context_model_calls']
             else:
-                job['input'] = enrich(job['input'], job['session_request_id'])
+                job['input'] = enrich(job['input'], job['session_request_id'], **context_options)
             job['input_digest'] = digest(job['input'])
             job['fingerprint'] = digest({'source': job['source_signature'], 'input': job['input'], 'config': job['config'],
                                          'result_version': STAGE2_RESULT_VERSION, 'analyzer_version': ANALYZER_VERSION})
@@ -302,7 +320,7 @@ def recover(conn, environment: str) -> None:
                  (Jsonb({'state': 'interrupted', 'reason': 'worker_interrupted'}), KIND, environment))
 
 
-def run_worker(dsn, stopped, *, environment='observed', backend=None, interval=1.0):
+def run_worker(dsn, stopped, *, environment='observed', backend=None, interval=1.0, ownership=_FROM_ENV):
     lock_key = 'stage2-worker:' + environment
     while not stopped.is_set():
         try:
@@ -313,7 +331,7 @@ def run_worker(dsn, stopped, *, environment='observed', backend=None, interval=1
                     continue
                 recover(conn, environment)
                 while not stopped.is_set():
-                    if not process_one(conn, environment, backend=backend):
+                    if not process_one(conn, environment, backend=backend, ownership=ownership):
                         stopped.wait(interval)
         except Exception:
             # Fixed log text, never DB/config/model response text. A broken DB

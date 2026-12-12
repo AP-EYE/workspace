@@ -14,12 +14,14 @@ from ap_eye.model.stage2 import (
     SESSION_INPUT_VERSION,
     analyze_stage2,
     catalog,
+    input_facts,
     prepare_input,
     prepare_session_input,
     render_stage2_prompt,
+    session_facts,
     session_refs,
 )
-from ap_eye.model.stage2_generation import REASONS
+from ap_eye.model.stage2_generation import FACT_MODEL, REASONS
 from ap_eye.model.stage2_session import main
 from ap_eye.screening.stage2 import handoff_stage2
 from ap_eye.tests.test_collector_session import JOHN
@@ -204,6 +206,190 @@ class Stage2SessionTests(unittest.TestCase):
             code = main(["anchor"])
         self.assertEqual(code, 0)
         self.assertEqual(len(mock_handoff.call_args.kwargs["session_events"]), 5)
+
+    def test_ownership_config_enables_identity_and_access_refs_for_nonstandard_fields(self):
+        cfg = {
+            "owners": {"GET /api/docs/{id}": {"owner": "/writer"}},
+            "logins": {"POST /api/signin": {"token": "/jwt", "user": "/memberNo"}},
+        }
+        events = [
+            {
+                "time": "2026-11-27T01:00:00Z", "method": "POST", "path": "/api/signin",
+                "status": 200, "basis": "login",
+                "response": {"logged": "full", "content": {"jwt": JOHN, "memberNo": 10}},
+            },
+            {
+                "time": "2026-11-27T01:00:10Z", "method": "GET", "path": "/api/docs/2",
+                "status": 200, "actor": JOHN, "basis": "token", "anchor": True,
+                "response": {"logged": "full", "content": {"writer": 20}},
+            },
+        ]
+        without_cfg = prepare_session_input(FIRST, events=events)
+        cat_without = catalog(without_cfg)
+        self.assertNotIn("ev:session:identity", cat_without)
+        self.assertEqual(cat_without["ev:session:access"], "access")
+
+        with_cfg = prepare_session_input(FIRST, events=events, ownership=cfg)
+        cat_with = catalog(with_cfg)
+        self.assertEqual(cat_with["ev:session:identity"], "identity")
+        self.assertEqual(cat_with["ev:session:object"], "object")
+        self.assertEqual(cat_with["ev:session:access"], "access")
+        self.assertNotIn("authorization", cat_with.values())
+
+        system, _ = render_stage2_prompt(with_cfg)
+        self.assertIn("owner_source", system)
+        self.assertIn("owner_candidates", system)
+        self.assertIn("owner_is_other", system)
+        self.assertIn("owner_candidates)만으로는", system)
+
+        run = analyze_stage2(with_cfg, config=CONFIG, backend=Backend(text=_session_hold_response()))
+        self.assertEqual(run["result"]["status"], "ok")
+
+    def test_ownership_access_ref_rules_and_owner_only_policy(self):
+        cfg = {
+            "owners": {"GET /api/memo/{id}": {"owner": "/data/creatorId", "visibility": "/data/visibility", "public": ["PUBLIC"]}},
+            "logins": {"POST /api/auth/signin": {"cookie": "memos_session", "user": "/data/id"}},
+        }
+        login_ev = {
+            "time": "2026-11-27T03:00:00Z", "method": "POST", "path": "/api/auth/signin",
+            "status": 200, "basis": "login",
+            "response": {"logged": "full", "set_cookie": {"memos_session": "hmac:s1"}, "content": {"data": {"id": 1}}},
+        }
+        skipped_200 = [
+            login_ev,
+            {
+                "time": "2026-11-27T03:00:10Z", "method": "GET", "path": "/api/memo/2",
+                "status": 200, "actor": "memos_session=hmac:s1", "basis": "cookie", "anchor": True,
+                "response": {"logged": "skipped", "bytes": 50},
+            },
+        ]
+        self.assertNotIn("ev:session:access", catalog(prepare_session_input(FIRST, events=skipped_200, ownership=cfg)))
+
+        # #274 review: unlogged 403 does not confirm access=blocked.
+        skipped_403 = [
+            login_ev,
+            {
+                "time": "2026-11-27T03:00:10Z", "method": "GET", "path": "/api/memo/2",
+                "status": 403, "actor": "memos_session=hmac:s1", "basis": "cookie", "anchor": True,
+                "response": {"logged": "skipped", "bytes": 50},
+            },
+        ]
+        self.assertNotIn("ev:session:access", catalog(prepare_session_input(FIRST, events=skipped_403, ownership=cfg)))
+
+        logged_403 = [
+            login_ev,
+            {
+                "time": "2026-11-27T03:00:10Z", "method": "GET", "path": "/api/memo/2",
+                "status": 403, "actor": "memos_session=hmac:s1", "basis": "cookie", "anchor": True,
+                "response": {"logged": "full", "bytes": 21, "content": {"error": "Forbidden"}},
+            },
+        ]
+        self.assertEqual(catalog(prepare_session_input(FIRST, events=logged_403, ownership=cfg))["ev:session:access"], "access")
+
+        public_prepared = prepare_session_input(FIRST, events=[
+            login_ev,
+            {
+                "time": "2026-11-27T03:00:10Z", "method": "GET", "path": "/api/memo/2",
+                "status": 200, "actor": "memos_session=hmac:s1", "basis": "cookie", "anchor": True,
+                "response": {"logged": "full", "content": {"data": {"id": 2, "creatorId": 2, "visibility": "PUBLIC"}}},
+            },
+        ], ownership=cfg)
+        self.assertEqual(catalog(public_prepared)["ev:session:access"], "access")
+        self.assertNotIn("authorization", catalog(public_prepared).values())
+        self.assertNotIn("authorization", input_facts(public_prepared))
+
+        # Non-owner_only config does not produce authorization facts even when owner_is_other=1.
+        non_policy_prepared = prepare_session_input(FIRST, events=[
+            login_ev,
+            {
+                "time": "2026-11-27T03:00:10Z", "method": "GET", "path": "/api/memo/2",
+                "status": 200, "actor": "memos_session=hmac:s1", "basis": "cookie", "anchor": True,
+                "response": {"logged": "full", "content": {"data": {"id": 2, "creatorId": 2, "visibility": "PRIVATE"}}},
+            },
+        ], ownership=cfg)
+        self.assertEqual(non_policy_prepared["session"]["events"][1]["resp"]["owner_is_other"], 1)
+        self.assertNotIn("authorization", input_facts(non_policy_prepared))
+
+        # Reviewed owner_only policy confirms authorization=denied and decides BOLA without model calls.
+        owner_only_cfg = {
+            **cfg,
+            "owners": {"GET /api/memo/{id}": {"owner": "/data/creatorId", "visibility": "/data/visibility",
+                                              "public": ["PUBLIC"], "owner_only": True}},
+        }
+        owner_only_prepared = prepare_session_input(FIRST, events=[
+            login_ev,
+            {
+                "time": "2026-11-27T03:00:10Z", "method": "GET", "path": "/api/memo/2",
+                "status": 200, "actor": "memos_session=hmac:s1", "basis": "cookie", "anchor": True,
+                "response": {"logged": "full", "content": {"data": {"id": 2, "creatorId": 2, "visibility": "PRIVATE"}}},
+            },
+        ], ownership=owner_only_cfg)
+        self.assertEqual(input_facts(owner_only_prepared)["authorization"], "denied")
+        run = analyze_stage2(owner_only_prepared, config=CONFIG, backend=Backend())
+        self.assertEqual((run["model_calls"], run["result"]["model"], run["result"]["analysis"]["decision"]),
+                         (0, FACT_MODEL, "BOLA"))
+
+    def test_late_login_does_not_confirm_identity_or_authorization_facts(self):
+        cfg = {
+            "owners": {"GET /api/docs/{id}": {"owner": "/writer", "owner_only": True}},
+            "logins": {"POST /api/signin": {"token": "/jwt", "user": "/memberNo"}},
+        }
+        events = [
+            {
+                "time": "2026-11-27T01:00:00Z", "method": "GET", "path": "/api/docs/2",
+                "status": 200, "actor": JOHN, "basis": "token", "anchor": True,
+                "response": {"logged": "full", "content": {"writer": 20}},
+            },
+            {
+                "time": "2026-11-27T01:00:10Z", "method": "POST", "path": "/api/signin",
+                "status": 200, "basis": "login",
+                "response": {"logged": "full", "content": {"jwt": JOHN, "memberNo": 10}},
+            },
+        ]
+        summary = summarize_session(events, ownership=cfg)
+        self.assertEqual(summary["events"][0]["resp"]["owner_is_other"], -1)
+        self.assertEqual(session_facts(summary), {"access": "returned"})
+
+    def test_cli_passes_ownership_flag_to_dry_run_and_handoff(self):
+        cfg = {
+            "owners": {"GET /api/docs/{id}": {"owner": "/writer"}},
+            "logins": {"POST /api/signin": {"token": "/jwt", "user": "/memberNo"}},
+        }
+        events = [
+            {
+                "time": "2026-11-27T01:00:00Z", "method": "POST", "path": "/api/signin",
+                "status": 200, "basis": "login",
+                "response": {"logged": "full", "content": {"jwt": JOHN, "memberNo": 10}},
+            },
+            {
+                "time": "2026-11-27T01:00:10Z", "method": "GET", "path": "/api/docs/2",
+                "status": 200, "actor": JOHN, "basis": "token", "anchor": True,
+                "response": {"logged": "full", "content": {"writer": 20}},
+            },
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg_path = Path(tmp) / "ownership.json"
+            cfg_path.write_text(json.dumps(cfg), encoding="utf-8")
+            buf = io.StringIO()
+            with patch("ap_eye.model.stage2_session.es_search", return_value=lambda b: []), \
+                 patch("ap_eye.model.stage2_session.group_session", return_value=events), \
+                 patch("sys.stdout", buf):
+                code = main(["anchor", "--ownership", str(cfg_path), "--dry-run"])
+            self.assertEqual(code, 0)
+            dry = json.loads(buf.getvalue())
+            self.assertEqual(dry["catalog"]["ev:session:identity"], "identity")
+            self.assertEqual(dry["user"]["input"]["session"]["events"][1]["resp"]["owner_source"], "config")
+            self.assertEqual(dry["user"]["input"]["session"]["events"][1]["resp"]["owner_is_other"], 1)
+
+            buf2 = io.StringIO()
+            with patch("ap_eye.model.stage2_session.es_search", return_value=lambda b: []), \
+                 patch("ap_eye.model.stage2_session.group_session", return_value=events), \
+                 patch("ap_eye.model.stage2_session.handoff_stage2",
+                       return_value={"ai_explanation": {"status": "ok"}, "model_calls": 1}) as mock_handoff, \
+                 patch("sys.stdout", buf2):
+                code2 = main(["anchor", "--ownership", str(cfg_path)])
+            self.assertEqual(code2, 0)
+            self.assertIsNotNone(mock_handoff.call_args.kwargs["ownership"].owner_rule("GET", "/api/docs/2"))
 
 
 if __name__ == "__main__":

@@ -1,4 +1,6 @@
 """#233 operations link: stored events carry fingerprinted owners, and the live judgment uses them."""
+from contextlib import nullcontext
+from copy import deepcopy
 import json
 import os
 import tempfile
@@ -7,9 +9,12 @@ from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 
 from ap_eye.collector.gateway import to_event
-from ap_eye.ops import operations
+from ap_eye.model.stage2_generation import FACT_MODEL
+from ap_eye.ops import live_analysis, mcp_context, operations, stage2_jobs
 from ap_eye.ops.live_analysis import OWNER_REASON, retained_input_start, semif_result
 from ap_eye.screening.ownership import Ownership
+from ap_eye.tests.sample_rules import fixed_rules
+from ap_eye.tests.test_collector_session import FakeES, doc
 
 BASE = datetime(2026, 11, 25, tzinfo=timezone.utc)
 # VulnShop (sr33jih/vulnshop): POST /api/auth/login -> {"token", "user": {"id"}}; GET /api/users/:id -> {"user"}
@@ -177,6 +182,285 @@ class LiveJudgmentTests(unittest.TestCase):
         self.assertEqual(retained_input_start(first, relinked, {"events": after}), unchanged)
         # a request that really disappeared still moves the boundary
         self.assertGreater(retained_input_start(first, after[:1], {"events": after}), unchanged)
+
+
+class _FakeStage2Conn:
+    """In-memory connection for exercising Stage 1 evaluate_import + Stage 2 process_one without Postgres."""
+
+    def __init__(self):
+        self.records = {}
+        self.audits = []
+        self._one = None
+        self._all = []
+
+    def transaction(self):
+        return nullcontext()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_args):
+        return False
+
+    def execute(self, sql, params=()):
+        self._one = None
+        self._all = []
+        text = " ".join(sql.split())
+        if text.startswith("SELECT id, payload FROM ops_records WHERE kind='analysis'"):
+            return self
+        if text.startswith("SELECT payload FROM ops_records WHERE kind='ml_model'") or "kind='ml_model'" in text:
+            return self
+        if text.startswith("INSERT INTO ops_records") and "'analysis'" in text:
+            key, username, payload_arg = params[0], params[1], params[2]
+            self.records[key] = {"id": key, "kind": "analysis", "username": username, "payload": deepcopy(payload_arg.obj)}
+            self._one = {"id": key}
+        elif text.startswith("SELECT id,username,payload FROM ops_records WHERE kind=%s") and params[0] == stage2_jobs.KIND:
+            env = params[1]
+            for rec in self.records.values():
+                if rec["kind"] == stage2_jobs.KIND and rec["payload"].get("environment") == env and rec["payload"].get("state") == "pending":
+                    self._one = {"id": rec["id"], "username": rec["username"], "payload": deepcopy(rec["payload"])}
+                    break
+        elif text.startswith("SELECT payload FROM ops_records WHERE kind='analysis' AND id=%s"):
+            rec = self.records.get(params[0])
+            self._one = {"payload": deepcopy(rec["payload"])} if rec else None
+        elif text.startswith("SELECT id FROM ops_records WHERE kind='analysis' AND id=%s FOR UPDATE"):
+            rec = self.records.get(params[0])
+            self._one = {"id": rec["id"]} if rec else None
+        elif text.startswith("UPDATE ops_records SET payload=%s"):
+            payload_arg, key = params[0], params[1]
+            self.records[key]["payload"] = deepcopy(payload_arg.obj)
+        elif text.startswith("INSERT INTO audit_log"):
+            self.audits.append(params)
+        return self
+
+    def fetchone(self):
+        return self._one
+
+    def fetchall(self):
+        return self._all
+
+
+class Stage1AndStage2ConsistencyTests(unittest.TestCase):
+    """#259: 1차와 2차(직접/MCP)가 기동 시점 소유자 스냅샷을 공유하며, #288 Active 호환성을 유지한다."""
+
+    def test_stage1_and_stage2_keep_startup_snapshot_after_file_edit(self):
+        from ap_eye.tests.test_stage2_connector import CONFIG as MODEL_CONFIG
+        v1 = {
+            "owners": {"GET /api/docs/{id}": {"owner": "/writer", "owner_only": True}},
+            "logins": {"POST /api/signin": {"token": "/jwt", "user": "/memberNo"}},
+        }
+        v2 = {
+            "owners": {"GET /api/docs/{id}": {"owner": "/otherOwner", "owner_only": False}},
+            "logins": {"POST /api/signin": {"token": "/jwt", "user": "/otherUser"}},
+        }
+        token = "hmac:alice-token"
+        login_ev = to_event({
+            "time": "2026-11-25T00:00:00Z", "method": "POST", "path": "/api/signin", "status": 200,
+            "request": {"headers": {}},
+            "response": {"headers": {"content-type": "application/json"},
+                         "body": {"bytes": 80, "logged": "full", "content": {"jwt": token, "memberNo": 10}}},
+        })
+        anchor_ev = to_event({
+            "time": "2026-11-25T00:00:10Z", "method": "GET", "path": "/api/docs/2", "status": 200,
+            "request": {"id": "a" * 32, "headers": {"authorization": token}},
+            "response": {"headers": {"content-type": "application/json"},
+                         "body": {"bytes": 80, "logged": "full",
+                                  "content": {"id": 2, "writer": 20, "otherOwner": 10}}},
+        })
+        search = FakeES([
+            doc(0, "/api/signin", "login", method="POST", body={"jwt": token, "memberNo": 10}),
+            doc(0, "/api/docs/2", "a" * 32, auth=token, body={"id": 2, "writer": 20, "otherOwner": 10}),
+        ])
+        with tempfile.TemporaryDirectory() as folder:
+            cfg_path = os.path.join(folder, "ownership.json")
+            with open(cfg_path, "w", encoding="utf-8") as handle:
+                json.dump(v1, handle)
+            with patch.dict(os.environ, {"AP_EYE_OWNERSHIP": cfg_path}):
+                startup = operations.ownership_config()
+            # 기동 뒤 파일을 v2로 덮어써도 1차와 2차는 기동 시 스냅샷(v1)을 일관되게 쓴다.
+            with open(cfg_path, "w", encoding="utf-8") as handle:
+                json.dump(v2, handle)
+
+            with patch.dict(os.environ, {
+                "AP_EYE_OWNERSHIP": cfg_path,
+                "AP_EYE_FIRST_STAGE": "semif",
+                "AP_EYE_SESSION_ENRICHMENT": "1",
+                "AP_EYE_ES_MCP": "0",
+            }):
+                with patch.object(operations, "list_apis", return_value=[]):
+                    rows, _ = operations.normalize_events(None, [login_ev, anchor_ev], ownership=startup)
+                self.assertEqual(rows[0]["owner_is_other"], 1)
+
+                conn = _FakeStage2Conn()
+                batch = {
+                    "environment": "observed", "source_id": "src-1", "source_name": "test-gw",
+                    "events": rows, "ml_requests": [],
+                }
+                with patch.object(live_analysis, "enqueue") as mock_enqueue:
+                    saved = live_analysis.evaluate_import(
+                        conn, "batch-1", batch, "ana", fixed_rules(), None, ownership=startup,
+                    )
+                self.assertEqual(saved, 1)
+                analysis_id, analysis_payload = mock_enqueue.call_args.args[1], mock_enqueue.call_args.args[2]
+                self.assertTrue(analysis_payload["result"]["alert"])
+                self.assertTrue(analysis_payload["result"]["detail"]["owner_rule_triggered"])
+
+                # 2차 직접 경로(stage2_jobs.process_one -> session_context.enrich)
+                job_id = "stage2:direct"
+                sig = stage2_jobs.source_signature(analysis_payload)
+                conn.records[analysis_id] = {"id": analysis_id, "kind": "analysis", "username": "ana", "payload": analysis_payload}
+                _, _, route = stage2_jobs.routing_inputs(analysis_payload)
+                prepared = stage2_jobs.prepare_routed_input(
+                    analysis_payload["rule_result"], analysis_payload["ml_result"], route,
+                    semif=analysis_payload["result"], screen=analysis_payload.get("screen"),
+                )
+                conn.records[job_id] = {
+                    "id": job_id, "kind": stage2_jobs.KIND, "username": "ana",
+                    "payload": {
+                        "analysis_id": analysis_id, "source_signature": sig,
+                        "signature_version": stage2_jobs.SIGNATURE_VERSION, "fingerprint": "fp-1",
+                        "environment": "observed", "input": prepared, "input_digest": stage2_jobs.digest(prepared),
+                        "config": dict(MODEL_CONFIG), "attempt": 1, "first_stage_state": "suspect",
+                        "state": "pending", "reason": None, "result": None, "model_calls": 0,
+                        "elapsed_seconds": 0, "analyzer_version": stage2_jobs.ANALYZER_VERSION,
+                        "validation_error": None, "session_request_id": "a" * 32,
+                        "session_required": True, "session_deadline": 10**12,
+                    },
+                }
+                with patch("ap_eye.ops.session_context.es_search", return_value=search):
+                    self.assertTrue(stage2_jobs.process_one(conn, "observed", ownership=startup))
+                direct_job = conn.records[job_id]["payload"]
+                self.assertEqual(direct_job["state"], "completed")
+                self.assertEqual(direct_job["result"]["model"], FACT_MODEL)
+                self.assertEqual(direct_job["result"]["analysis"]["decision"], "BOLA")
+                self.assertEqual(direct_job["input"]["session"]["ownership_revision"], startup.revision)
+                self.assertEqual(direct_job["input"]["session"]["events"][1]["resp"]["owner_is_other"], 1)
+
+                # 2차 MCP 경로(stage2_jobs.process_one -> mcp_context.enrich -> AP_EYE_OWNERSHIP_JSON -> es_mcp)
+                os.environ["AP_EYE_ES_MCP"] = "1"
+                conn.records[job_id]["payload"]["state"] = "pending"
+                conn.records[job_id]["payload"]["input"] = deepcopy(prepared)
+                captured_envs = []
+                real_mcp_enrich = mcp_context.enrich
+
+                def fake_mcp_enrich(prep, req_id, cfg, trace, *, ownership=None):
+                    from ap_eye.collector.es_mcp import fetch_session
+                    captured = {}
+                    # mcp_context와 동일하게 AP_EYE_OWNERSHIP 대신 AP_EYE_OWNERSHIP_JSON을 전달하는지 검증
+                    def spy_stdio(params):
+                        captured.update(params.env or {})
+                        raise OSError("stop")
+                    with patch("ap_eye.ops.mcp_context.stdio_client", side_effect=spy_stdio):
+                        try:
+                            real_mcp_enrich(prep, req_id, cfg, {}, backend=object(), ownership=ownership)
+                        except mcp_context.MCPContextError:
+                            pass
+                    captured_envs.append(captured)
+                    with patch.dict(os.environ, {"AP_EYE_OWNERSHIP_JSON": captured["AP_EYE_OWNERSHIP_JSON"]}), \
+                         patch("ap_eye.collector.es_mcp.es_search", return_value=search):
+                        fetched = fetch_session(req_id)
+                    trace.update(status="ok", context_model_calls=1)
+                    return {**prep, "schema_version": "ap-eye.stage2-input/2", "session": fetched["session"]}
+
+                with patch("ap_eye.ops.mcp_context.enrich", side_effect=fake_mcp_enrich):
+                    self.assertTrue(stage2_jobs.process_one(conn, "observed", ownership=startup))
+                mcp_job = conn.records[job_id]["payload"]
+                self.assertEqual(mcp_job["state"], "completed")
+                self.assertEqual(mcp_job["input"]["session"]["ownership_revision"], startup.revision)
+                self.assertNotIn("AP_EYE_OWNERSHIP", captured_envs[0])
+                self.assertEqual(mcp_job["input"]["session"]["events"][1]["resp"]["owner_is_other"], 1)
+
+    def test_stage2_jobs_process_one_resolves_dynamic_active_ownership(self):
+        from ap_eye.tests.test_stage2_connector import Backend, CONFIG as MODEL_CONFIG
+        cfg = {
+            "owners": {"GET /api/docs/{id}": {"owner": "/writer", "owner_only": True}},
+            "logins": {"POST /api/signin": {"token": "/jwt", "user": "/memberNo"}},
+        }
+        resolved_obj = Ownership(cfg)
+
+        class FakeActive:
+            def __init__(self):
+                self.calls = 0
+
+            def resolve(self, _conn):
+                self.calls += 1
+                return resolved_obj, {"source": "saved", "version": "ver-1", "revision": resolved_obj.revision,
+                                      "evidence": (resolved_obj.revision[:12],)}
+
+        active = FakeActive()
+        conn = _FakeStage2Conn()
+        analysis_payload = {
+            "environment": "observed", "source_id": "s", "source_name": "n", "api_id": "GET /api/docs/{id}",
+            "actor": "hmac:a", "start": "2026-11-25T00:00:00Z", "duration_seconds": 300, "batch_id": "b",
+            "rules_digest": "d" * 64, "rules_revision": None, "first_stage_selector": "rules",
+            "input_digest": "i" * 64, "result": {"status": "ok", "alert": True, "decision": "suspect"},
+            "rule_result": {"status": "ok", "alert": True, "decision": "suspect", "observed": {"requests": 2}},
+            "ml_result": {"status": "not_run"}, "window_verified": False, "anchor_request_id": "a" * 32,
+        }
+        sig = stage2_jobs.source_signature(analysis_payload)
+        conn.records["a-1"] = {"id": "a-1", "kind": "analysis", "username": "ana", "payload": analysis_payload}
+        _, _, route = stage2_jobs.routing_inputs(analysis_payload)
+        prepared = stage2_jobs.prepare_routed_input(analysis_payload["rule_result"], analysis_payload["ml_result"], route)
+        conn.records["job-active"] = {
+            "id": "job-active", "kind": stage2_jobs.KIND, "username": "ana",
+            "payload": {
+                "analysis_id": "a-1", "source_signature": sig,
+                "signature_version": stage2_jobs.SIGNATURE_VERSION, "fingerprint": "fp-2",
+                "environment": "observed", "input": prepared, "input_digest": stage2_jobs.digest(prepared),
+                "config": dict(MODEL_CONFIG), "attempt": 1, "first_stage_state": "suspect",
+                "state": "pending", "reason": None, "result": None, "model_calls": 0,
+                "elapsed_seconds": 0, "analyzer_version": stage2_jobs.ANALYZER_VERSION,
+                "validation_error": None, "session_request_id": "a" * 32,
+                "session_required": True, "session_deadline": 10**12,
+            },
+        }
+        seen_ownerships = []
+
+        def fake_enrich(prep, _req_id, *, ownership=None, evidence_config=None):
+            self.assertEqual(evidence_config, (resolved_obj.revision[:12],))
+            seen_ownerships.append(ownership)
+            return {**prep, "schema_version": "ap-eye.stage2-input/2",
+                    "session": {"schema_version": "ap-eye.session-summary/1", "events": []}}
+
+        with patch.dict(os.environ, {"AP_EYE_ES_MCP": "0"}), \
+             patch("ap_eye.ops.session_context.enrich", side_effect=fake_enrich):
+            self.assertTrue(stage2_jobs.process_one(conn, "observed", backend=Backend(), ownership=active))
+        self.assertEqual(active.calls, 1)
+        self.assertEqual(seen_ownerships, [resolved_obj])
+
+    def test_server_create_app_passes_active_ownership_to_stage2_worker(self):
+        from fastapi.testclient import TestClient
+        from ap_eye.ops.server import create_app
+        from ap_eye.tests.test_inventory_store import DSN
+        with tempfile.TemporaryDirectory() as folder:
+            good = os.path.join(folder, "good.json")
+            with open(good, "w", encoding="utf-8") as handle:
+                json.dump(CONFIG, handle)
+            with patch.dict(os.environ, {"AP_EYE_OWNERSHIP": good, "AP_EYE_AUTO_INGEST": "0"}):
+                app = create_app(DSN, test_source="owner-test")
+        captured = []
+
+        class FakeThread:
+            def __init__(self, target=None, args=(), kwargs=None, **_rest):
+                captured.append((target, args, dict(kwargs or {})))
+
+            def start(self):
+                pass
+
+            def join(self, timeout=None):
+                pass
+
+        with patch("ap_eye.ops.server.connect", return_value=_FakeStage2Conn()), \
+             patch("ap_eye.ops.auth.ensure_schema"), \
+             patch.object(app.state.artex_runs, "recover"), \
+             patch.object(app.state.artex_runs, "close"), \
+             patch("ap_eye.ops.server.threading.Thread", side_effect=FakeThread):
+            with TestClient(app):
+                pass
+
+        self.assertEqual(len(captured), 1)
+        self.assertIs(captured[0][0], stage2_jobs.run_worker)
+        self.assertIs(captured[0][2]["ownership"], app.state.active_ownership)
 
 
 if __name__ == "__main__":

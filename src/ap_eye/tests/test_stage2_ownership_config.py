@@ -1,0 +1,238 @@
+"""#332: current ownership rules and gateway provenance, with synthetic events only."""
+from copy import deepcopy
+import json
+import os
+import unittest
+from unittest.mock import patch
+
+from ap_eye.collector.gateway import EVIDENCE_SCHEMA
+from ap_eye.collector.session_summary import summarize_session
+from ap_eye.model.stage2 import prepare_input, session_facts
+from ap_eye.ops import mcp_context, ownership_settings, session_context, stage2_jobs
+from ap_eye.screening.ownership import Ownership
+from ap_eye.tests.test_ops_owner import _FakeStage2Conn, normalize
+from ap_eye.tests.test_stage2_connector import Backend, CONFIG as MODEL_CONFIG
+
+
+CONFIG = {
+    'owners': {'GET /api/docs/{id}': {'owner': '/writer', 'owner_only': True}},
+    'logins': {'POST /api/signin': {'token': '/ticket', 'user': '/member'}},
+    'selves': {'GET /api/me': {'user': '/member'}},
+}
+TOKEN, USER, OTHER = ('hmac:' + char * 24 for char in '123')
+CURRENT = Ownership(CONFIG).revision[:12]
+OLD = 'f' * 12
+REQUEST_ID = 'a' * 32
+POLICY_ENV = 'AP_EYE_OWNERSHIP_EVIDENCE_JSON'
+
+
+def events(login_mark=CURRENT, owner_mark=CURRENT):
+    def evidence(mark, *, login=None, owners=()):
+        value = {'schema': EVIDENCE_SCHEMA, 'request': {'query_params': 0},
+                 'response': {'objects': 1}, 'owners': {'status': 'ok', 'ids': list(owners)}, 'login': login}
+        if mark is not None:
+            value['config'] = mark
+        return value
+    return [
+        {'time': '2026-12-13T00:00:00Z', 'method': 'POST', 'path': '/api/signin',
+         'status': 200, 'actor': None, 'basis': 'login', 'response': {'logged': 'derived'},
+         'evidence': evidence(login_mark, login={'token': TOKEN, 'user': USER})},
+        {'time': '2026-12-13T00:00:01Z', 'method': 'GET', 'path': '/api/docs/2',
+         'status': 200, 'actor': TOKEN, 'basis': 'token', 'anchor': True, 'request_id': REQUEST_ID,
+         'response': {'logged': 'derived'}, 'evidence': evidence(owner_mark, owners=[OTHER])},
+    ]
+
+
+class SummaryConfigTests(unittest.TestCase):
+    def summarize(self, rows, marks=(CURRENT,), config=CONFIG):
+        return summarize_session(rows, ownership=config, evidence_config=marks)
+
+    def test_current_gateway_owners_and_identity_match_stage1(self):
+        rows = events()
+        original = deepcopy(rows)
+        summary = self.summarize(rows)
+        normalized, _ = normalize(rows, ownership=CONFIG, evidence_config=(CURRENT,))
+        resp = summary['events'][-1]['resp']
+        self.assertEqual((resp['owner_status'], resp['owner_is_other']), ('ok', 1))
+        self.assertEqual(resp['owner_is_other'], normalized[-1]['owner_is_other'])
+        self.assertEqual(session_facts(summary)['authorization'], 'denied')
+        self.assertNotIn('hmac:', json.dumps(summary))
+        self.assertEqual(rows, original)
+
+    def test_stale_owner_evidence_is_unknown_in_both_stages(self):
+        rows = events(owner_mark=OLD)
+        summary = self.summarize(rows)
+        normalized, _ = normalize(rows, ownership=CONFIG, evidence_config=(CURRENT,))
+        resp = summary['events'][-1]['resp']
+        self.assertEqual((resp['owners'], resp['owner_status'], resp['owner_is_other']),
+                         ([], 'other_config', -1))
+        self.assertEqual(resp['owner_status'], normalized[-1]['owner_status'])
+        self.assertEqual(session_facts(summary)['identity'], 'confirmed')
+        self.assertNotIn('authorization', session_facts(summary))
+
+    def test_stale_login_cannot_link_current_owners(self):
+        summary = self.summarize(events(login_mark=OLD))
+        self.assertEqual(summary['actors'], {})
+        self.assertNotIn('issues', summary['events'][0].get('resp', {}))
+        self.assertEqual(summary['events'][-1]['resp']['owner_is_other'], -1)
+        self.assertNotIn('authorization', session_facts(summary))
+
+    def test_stale_cookie_login_cannot_fall_back_to_heuristics(self):
+        for configured in (False, True):
+            with self.subTest(configured=configured):
+                rows = events(login_mark=OLD)
+                rows[0]['response']['set_cookie'] = {'memos_session': TOKEN}
+                rows[1]['actor'] = 'memos_session=' + TOKEN
+                config = deepcopy(CONFIG)
+                config['logins'] = ({'POST /api/signin': {'cookie': 'memos_session', 'user': '/member'}}
+                                    if configured else {})
+                summary = self.summarize(rows, config=config)
+                self.assertEqual(summary['actors'], {})
+                self.assertNotIn('issues', summary['events'][0].get('resp', {}))
+
+    def test_unmarked_file_evidence_is_accepted_only_by_the_file_policy(self):
+        rows = events(login_mark=None, owner_mark=None)
+        self.assertEqual(session_facts(self.summarize(rows, marks=(CURRENT, None)))['authorization'], 'denied')
+        saved = self.summarize(rows)
+        self.assertEqual(saved['actors'], {})
+        self.assertEqual(saved['events'][-1]['resp']['owner_status'], 'other_config')
+
+    def test_body_only_events_are_read_with_current_rules(self):
+        rows = events()
+        for row in rows:
+            row.pop('evidence')
+        rows[0]['response'] = {'logged': 'full', 'content': {'ticket': TOKEN, 'member': 'caller'}}
+        rows[1]['response'] = {'logged': 'full', 'content': {'writer': 'another-user'}}
+        self.assertEqual(session_facts(self.summarize(rows, marks=()))['authorization'], 'denied')
+
+    def test_query_owner_and_self_body_do_not_depend_on_gateway_ownership(self):
+        rows = events(login_mark=OLD, owner_mark=OLD)
+        rows[0].update(method='GET', path='/api/me', actor=TOKEN, basis='token')
+        rows[0]['response'] = {'logged': 'full', 'content': {'member': 'caller'}}
+        rows[1]['query'] = 'member=another-user'
+        rows[1]['response'] = {'logged': 'full', 'content': {'text': 'synthetic note'}}
+        config = deepcopy(CONFIG)
+        config['owners'] = {'GET /api/docs/{id}': {'query': 'member', 'owner_only': True}}
+        summary = self.summarize(rows, config=config)
+        normalized, _ = normalize(rows, ownership=config, evidence_config=(CURRENT,))
+        self.assertEqual(summary['events'][-1]['resp']['owner_is_other'], normalized[-1]['owner_is_other'])
+        self.assertEqual(session_facts(summary)['authorization'], 'denied')
+
+    def test_disabled_rules_do_not_link_old_gateway_logins(self):
+        rows = events()
+        rows[0]['response']['set_cookie'] = {'memos_session': TOKEN}
+        rows[1]['actor'] = 'memos_session=' + TOKEN
+        summary = self.summarize(rows, marks=(), config=None)
+        self.assertEqual(summary['actors'], {})
+        self.assertNotIn('owners', summary['events'][-1].get('resp', {}))
+
+
+class TransportConfigTests(unittest.TestCase):
+    def test_direct_and_mcp_fetch_apply_the_same_policy(self):
+        from ap_eye.collector.es_mcp import fetch_session
+
+        for marks in ((CURRENT,), (CURRENT, None), ()):
+            for login_mark, owner_mark in ((CURRENT, CURRENT), (OLD, CURRENT), (CURRENT, OLD), (None, None)):
+                with self.subTest(marks=marks, login=login_mark, owner=owner_mark):
+                    rows = events(login_mark, owner_mark)
+                    prepared = prepare_input({'status': 'ok', 'decision': 'suspect'})
+                    with patch.object(session_context, 'es_search'), \
+                         patch.object(session_context, 'group_session', return_value=rows):
+                        direct = session_context.enrich(prepared, REQUEST_ID, ownership=Ownership(CONFIG),
+                                                        evidence_config=marks)['session']
+                    with patch.dict(os.environ, {'AP_EYE_OWNERSHIP_JSON': json.dumps(CONFIG),
+                                                 POLICY_ENV: json.dumps(marks)}), \
+                         patch('ap_eye.collector.es_mcp.es_search'), \
+                         patch('ap_eye.collector.es_mcp.group_session', return_value=rows):
+                        mcp = fetch_session(REQUEST_ID)['session']
+                    self.assertEqual(direct, mcp)
+
+    def test_mcp_transport_forwards_exact_marks_and_does_not_inherit_stale_policy(self):
+        captured = []
+        def stop(params):
+            captured.append(dict(params.env))
+            raise OSError('stop before subprocess')
+        prepared = prepare_input({'status': 'ok', 'decision': 'suspect'})
+        with patch.object(mcp_context, 'stdio_client', side_effect=stop), \
+             patch.dict(os.environ, {POLICY_ENV: '["ffffffffffff"]'}):
+            for marks in ((CURRENT,), (CURRENT, None), ()):
+                with self.assertRaises(mcp_context.MCPContextError):
+                    mcp_context.enrich(prepared, REQUEST_ID, dict(MODEL_CONFIG), {}, backend=object(),
+                                       ownership=Ownership(CONFIG), evidence_config=marks)
+            with self.assertRaises(mcp_context.MCPContextError):
+                mcp_context.enrich(prepared, REQUEST_ID, dict(MODEL_CONFIG), {}, backend=object())
+        self.assertEqual([json.loads(env[POLICY_ENV]) for env in captured[:3]],
+                         [[CURRENT], [CURRENT, None], []])
+        self.assertNotIn(POLICY_ENV, captured[-1])
+
+    def test_invalid_mcp_policy_is_unavailable_instead_of_unrestricted(self):
+        from ap_eye.collector.es_mcp import read_session
+        for raw in ('bad-json', '{}', 'null', '[123]', '["bad-mark"]', ''):
+            with self.subTest(raw=raw), patch.dict(os.environ, {
+                    POLICY_ENV: raw, 'AP_EYE_OWNERSHIP_JSON': json.dumps(CONFIG), 'AP_EYE_MCP_ANCHOR': REQUEST_ID}), \
+                 patch('ap_eye.collector.es_mcp.es_search'), \
+                 patch('ap_eye.collector.es_mcp.group_session', return_value=events()):
+                self.assertEqual(read_session(), {'status': 'unavailable'})
+
+
+def queued_job():
+    conn = _FakeStage2Conn()
+    analysis = {
+        'environment': 'observed', 'source_id': 's', 'source_name': 'n', 'api_id': 'GET /api/docs/{id}',
+        'actor': 'hmac:a', 'start': '2026-12-13T00:00:00Z', 'duration_seconds': 300, 'batch_id': 'b',
+        'rules_digest': 'd' * 64, 'rules_revision': None, 'first_stage_selector': 'rules',
+        'input_digest': 'i' * 64, 'result': {'status': 'ok', 'alert': True, 'decision': 'suspect'},
+        'rule_result': {'status': 'ok', 'alert': True, 'decision': 'suspect', 'observed': {'requests': 2}},
+        'ml_result': {'status': 'not_run'}, 'window_verified': False, 'anchor_request_id': REQUEST_ID,
+    }
+    conn.records['analysis'] = {'id': 'analysis', 'kind': 'analysis', 'username': 'ana', 'payload': analysis}
+    _, _, route = stage2_jobs.routing_inputs(analysis)
+    prepared = stage2_jobs.prepare_routed_input(analysis['rule_result'], analysis['ml_result'], route)
+    conn.records['job'] = {'id': 'job', 'kind': stage2_jobs.KIND, 'username': 'ana', 'payload': {
+        'analysis_id': 'analysis', 'source_signature': stage2_jobs.source_signature(analysis),
+        'signature_version': stage2_jobs.SIGNATURE_VERSION, 'fingerprint': 'fp',
+        'environment': 'observed', 'input': prepared, 'input_digest': stage2_jobs.digest(prepared),
+        'config': dict(MODEL_CONFIG), 'attempt': 1, 'first_stage_state': 'suspect', 'state': 'pending',
+        'reason': None, 'result': None, 'model_calls': 0, 'elapsed_seconds': 0,
+        'analyzer_version': stage2_jobs.ANALYZER_VERSION, 'validation_error': None,
+        'session_request_id': REQUEST_ID, 'session_required': True, 'session_deadline': 10**12,
+    }}
+    return conn
+
+
+class ActiveWorkerTests(unittest.TestCase):
+    def test_switch_and_saved_version_changes_reach_both_paths_without_restart(self):
+        changed = deepcopy(CONFIG)
+        changed['owners']['GET /api/docs/{id}']['owner'] = '/createdBy'
+        for transport in ('0', '1'):
+            for env_config in (CONFIG, None):
+                active = ownership_settings.Active({'environment': 'observed', 'source_name': 'n'}, env_config)
+                seen = []
+                def enrich(prepared, request_id, *, ownership, evidence_config):
+                    seen.append((ownership.revision if ownership is not None else None, evidence_config))
+                    return {**prepared, 'schema_version': 'ap-eye.stage2-input/2',
+                            'session': {'schema_version': 'ap-eye.session-summary/1', 'events': []}}
+                def mcp_enrich(prepared, request_id, config, trace, **kwargs):
+                    trace['context_model_calls'] = 1
+                    return enrich(prepared, request_id, **kwargs)
+                for enabled, saved in ((False, None), (True, {'id': 'v1', 'config': CONFIG}),
+                                       (True, {'id': 'v2', 'config': changed}), (False, None)):
+                    with self.subTest(transport=transport, env=bool(env_config), enabled=enabled, saved=saved):
+                        conn = queued_job()
+                        with patch.object(ownership_settings, 'switch', return_value={'enabled': enabled}), \
+                             patch.object(ownership_settings, 'latest', return_value=saved), \
+                             patch.dict(os.environ, {'AP_EYE_ES_MCP': transport}), \
+                             patch.object(session_context, 'enrich', side_effect=enrich), \
+                             patch.object(mcp_context, 'enrich', side_effect=mcp_enrich), \
+                             patch.object(active, 'resolve', wraps=active.resolve) as resolve:
+                            self.assertTrue(stage2_jobs.process_one(conn, 'observed', backend=Backend(), ownership=active))
+                            resolve.assert_called_once_with(conn)
+                        expected = saved['config'] if enabled else env_config
+                        revision = Ownership(expected).revision if expected is not None else None
+                        marks = (revision[:12],) + (() if enabled else (None,)) if revision else ()
+                        self.assertEqual(seen[-1], (revision, marks))
+                        self.assertEqual(conn.records['job']['payload']['state'], 'completed')
+
+
+if __name__ == '__main__':
+    unittest.main()

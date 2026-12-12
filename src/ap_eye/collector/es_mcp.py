@@ -1,20 +1,39 @@
 """One job, one read-only MCP capability. No model-supplied index, query or ID."""
 from __future__ import annotations
 
+import json
 import os
 import re
 from datetime import datetime, timedelta
 
 from mcp.server.fastmcp import FastMCP
 
-from ap_eye.collector.gateway import OPAQUE_REQUEST_ID
+from ap_eye.collector.gateway import CONFIG_MARK, OPAQUE_REQUEST_ID
 from ap_eye.collector.masking import stage2_prefix_previews_enabled
 from ap_eye.collector.session import es_search, group_session
 from ap_eye.collector.session_summary import summarize_session
-from ap_eye.screening.ownership import load_ownership_from_env
+from ap_eye.screening.ownership import ANY_CONFIG, Ownership, load_ownership_from_env, load_ownership_from_json
 from ap_eye.collector.exact_search import CollectionError
 
 mcp = FastMCP('ap-eye-es-session')
+
+
+def _load_mcp_ownership() -> Ownership | None:
+    raw = os.environ.get('AP_EYE_OWNERSHIP_JSON', '').strip()
+    if raw:
+        return load_ownership_from_json(raw)
+    return load_ownership_from_env()
+
+
+def _load_mcp_evidence_config():
+    raw = os.environ.get('AP_EYE_OWNERSHIP_EVIDENCE_JSON')
+    if raw is None:
+        return ANY_CONFIG
+    marks = json.loads(raw)
+    if not isinstance(marks, list) or any(
+            mark is not None and (not isinstance(mark, str) or not CONFIG_MARK.fullmatch(mark)) for mark in marks):
+        raise ValueError('invalid ownership evidence policy')
+    return tuple(marks)
 
 
 def fetch_session(request_id: str) -> dict:
@@ -51,7 +70,8 @@ def fetch_session(request_id: str) -> dict:
     if not any(e.get('anchor') and e.get('request_id') == request_id for e in events):
         return {'status': 'empty', 'search_calls': calls}
     budget = max(2048, min(24576, int(os.environ.get('AP_EYE_MCP_BUDGET', '24576'))))
-    summary = summarize_session(events, max_bytes=budget, ownership=load_ownership_from_env(),
+    summary = summarize_session(events, max_bytes=budget, ownership=_load_mcp_ownership(),
+                                evidence_config=_load_mcp_evidence_config(),
                                 include_masked=stage2_prefix_previews_enabled())
     return {'status': 'ok', 'session': summary, 'search_calls': calls,
             'limits': {'index': 'filebeat-*', 'lookback_hours': 6, 'hits_per_search': 500}}

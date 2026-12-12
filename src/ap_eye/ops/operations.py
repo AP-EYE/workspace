@@ -35,6 +35,7 @@ from ap_eye.guard import ScanBoundary, ScopeDenied
 from ap_eye.scanner.candidates import discover, build_plan
 from ap_eye.targets import parse_config
 from ap_eye.query_evidence import QueryKeys
+from ap_eye.screening.ownership import ANY_CONFIG, other_evidence_config as _other_config
 from . import auth, ml_models, ownership_settings
 from ap_eye.model.routing import sequential_first_stage
 from .live_analysis import evaluate_import, resolve_ml_mode, retained_input_start, route_window, window_screen
@@ -370,15 +371,6 @@ def screen_event(row: dict, event: dict, screening: dict, pending_jev: dict) -> 
     history[:] = [*history, event][-HISTORY:]
     screening["history"][row["actor"]] = screening["history"].pop(row["actor"])  # most recent requester last
 SEQUENCE_LIMIT = 5000  # raw object numbers kept in memory for the sequential flag (#234), never stored
-
-
-ANY_CONFIG = object()  # normalize_events callers that do not know which rules the gateway should have used
-
-
-def _other_config(event: dict, expected) -> bool:
-    """#317 review: gateway evidence on this line was derived with other ownership rules than the ones in use."""
-    evidence = event.get("evidence")
-    return expected is not ANY_CONFIG and isinstance(evidence, dict) and evidence.get("config") not in expected
 
 
 def normalize_events(conn, events: list[dict], *, ownership=None, identity: dict | None = None,

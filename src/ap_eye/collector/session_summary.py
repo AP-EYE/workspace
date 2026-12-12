@@ -18,8 +18,16 @@ from urllib.parse import parse_qsl
 from ap_eye.collector.masking import stage2_prefix_previews_enabled, summarize_masked
 from ap_eye.collector.session import es_search, group_session
 from ap_eye.collector.value_relations import value_relations
-from ap_eye.screening.ownership import (Ownership, login_identity, response_owners, load_ownership_from_env,
-                                        self_identity)
+from ap_eye.screening.ownership import (
+    ANY_CONFIG,
+    Ownership,
+    other_evidence_config,
+    load_ownership,
+    login_identity,
+    pointer_value,
+    response_owners,
+    self_identity,
+)
 
 SCHEMA = "ap-eye.session-summary/1"
 MAX_BYTES = 32 * 1024
@@ -46,6 +54,11 @@ HMAC_RE = re.compile(r"hmac:[A-Za-z0-9_.:-]+")
 FIELD_KEYWORDS = (
     "owner", "user", "creator", "author", "account",
     "role", "admin", "visib", "public", "private", "shared",
+)
+OWNER_FIELD_KEYWORDS = ("owner", "user", "creator", "author", "account")
+OWNER_DETAIL_KEYS = (
+    "owners", "owner_candidates", "owner_source", "owner_status",
+    "owner_is_other", "owner_only", "owner_list",
 )
 FLAG_KEYWORDS = ("role", "admin", "visib", "public", "private", "shared")
 SAFE_FLAG_VALUES = frozenset({
@@ -264,6 +277,83 @@ def _has_issued_token(node) -> bool:
     return isinstance(node, list) and any(_has_issued_token(item) for item in node)
 
 
+def _pointer_to_dot_key(pointer: str) -> str:
+    if not pointer or not pointer.startswith("/"):
+        return ""
+    tokens = [part.replace("~1", "/").replace("~0", "~") for part in pointer.split("/")[1:]]
+    return ".".join(token for token in tokens if token)
+
+
+def _issued_cookie_actor(set_cookie, actor_aliases: dict[str, str]) -> str | None:
+    if not isinstance(set_cookie, dict):
+        return None
+    for name, val in set_cookie.items():
+        if isinstance(name, str) and name and isinstance(val, str) and val.startswith("hmac:"):
+            alias = actor_aliases.get(f"{name}={val}")
+            if alias:
+                return alias
+    return None
+
+
+def _extract_name_owners(raw_resp_fields: dict[str, object]) -> list[object]:
+    """설정이 없는 API에서 필드 이름 목록 기반으로 응답 소유자 후보 값을 뽑는다."""
+    found: list[object] = []
+    seen_text: set[str] = set()
+    for dot_key, val in raw_resp_fields.items():
+        if dot_key.startswith("/") or isinstance(val, bool) or (isinstance(val, str) and val.startswith("hmac:")):
+            continue
+        parts = dot_key.split(".")
+        leaf = parts[-1]
+        leaf_low = leaf.lower()
+        if _is_flag_key(leaf) or "useragent" in leaf_low.replace("_", "").replace("-", ""):
+            continue
+        if leaf_low in ("username", "user_name"):
+            parent = ".".join(parts[:-1])
+            has_sibling_id = any(
+                (k.rsplit(".", 1)[0] if "." in k else "") == parent
+                and k.rsplit(".", 1)[-1].lower() in ("id", "uid")
+                for k in raw_resp_fields
+                if not k.startswith("/")
+            )
+            if has_sibling_id:
+                continue
+        matches_leaf = any(word in leaf_low for word in OWNER_FIELD_KEYWORDS)
+        matches_parent_id = (_is_id_key(leaf) or leaf_low == "uid") and any(
+            any(word in part.lower() for word in OWNER_FIELD_KEYWORDS) for part in parts[:-1]
+        )
+        if not (matches_leaf or matches_parent_id):
+            continue
+        text = str(val)
+        if text not in seen_text:
+            seen_text.add(text)
+            found.append(val)
+    return found
+
+
+def _merge_clipped_fields(
+    raw_fields: dict[str, object],
+    priority_all: dict[str, object],
+    limit: int = MAX_FIELDS,
+) -> dict[str, object]:
+    """기존 필드 순서를 유지하면서 설정 기반 우선 키가 MAX_FIELDS 안에 반드시 남게 합친다."""
+    if not priority_all:
+        return dict(list(raw_fields.items())[:limit])
+    priority_items = list(priority_all.items())[:limit]
+    priority_map = dict(priority_items)
+    non_priority_slots = max(0, limit - len(priority_map))
+    merged: dict[str, object] = {}
+    for key, value in raw_fields.items():
+        if key in priority_map:
+            merged[key] = priority_map[key]
+        elif non_priority_slots > 0:
+            merged[key] = value
+            non_priority_slots -= 1
+    for key, value in priority_items:
+        if key not in merged and len(merged) < limit:
+            merged[key] = value
+    return merged
+
+
 def _extract_fields(content) -> dict[str, object]:
     """dict를 깊이 3까지 돌며 비교에 필요한 스칼라 원시값을 모두 뽑는다(아직 가명화·자르기 전)."""
     if not isinstance(content, dict):
@@ -463,17 +553,27 @@ def _strip_event_details(item: dict) -> None:
     if isinstance(resp, dict):
         resp.pop("fields", None)
         resp.pop("list", None)
+        # Anchor ownership is required by session_facts, including owner_list
+        # (a list containing only own items does not prove authorization).
+        if not item.get("anchor"):
+            for key in OWNER_DETAIL_KEYS:
+                resp.pop(key, None)
         resp.pop("masked", None)
         resp.pop("masked_truncated", None)
         if not resp:
             item.pop("resp", None)
 
 
-def summarize_session(events: list[dict], *, max_bytes: int = MAX_BYTES, ownership: Ownership | None = None,
-                      include_masked: bool = False) -> dict:
+def summarize_session(events: list[dict], *, max_bytes: int = MAX_BYTES, ownership: Ownership | dict | None = None,
+                      include_masked: bool = False, evidence_config=ANY_CONFIG) -> dict:
     """세션 이벤트 목록을 32KB(max_bytes) 이내 요약 딕셔너리로 축약한다."""
     if isinstance(max_bytes, bool) or not isinstance(max_bytes, int) or max_bytes <= 0:
         raise ValueError("max_bytes must be a positive integer")
+    parsed_ownership = (
+        None if ownership is None
+        else ownership if isinstance(ownership, Ownership)
+        else Ownership(ownership)
+    )
 
     times = _validate_events(events)
     if not events:
@@ -507,6 +607,9 @@ def summarize_session(events: list[dict], *, max_bytes: int = MAX_BYTES, ownersh
     start_dt = times[0]
     start_str = events[0]["time"]
     anchor_seqs: list[int] = []
+    configured_identity: dict[str, str] = {}
+    configured_login_failed_seqs: set[int] = set()
+    configured_login_idxs: set[int] = set()
 
     raw_resp_records: list[tuple[dict, str | None, list, str | None]] = []
     meta: list[dict] = []
@@ -551,23 +654,66 @@ def summarize_session(events: list[dict], *, max_bytes: int = MAX_BYTES, ownersh
             phase = "other"
 
         raw_resp_fields = _extract_fields(resp_content)
-        configured_rule = ownership.login_rule(method, raw_path) if ownership else None
-        configured_login = login_identity(event, configured_rule) if configured_rule else None
-        if configured_rule or not 200 <= status < 300:
+        other_config = other_evidence_config(event, evidence_config)
+        configured_rule = parsed_ownership.login_rule(method, raw_path) if parsed_ownership else None
+        configured_login = login_identity(event, configured_rule) if configured_rule and not other_config else None
+        if configured_rule or other_config or not 200 <= status < 300:
             issues = None
+        if other_config or (configured_rule is not None and configured_login is None):
+            configured_login_failed_seqs.add(seq)
+        if not other_config and configured_rule is None and 200 <= status < 300 and issues is None and (
+                basis == "login" or AUTH_PATH.search(raw_path)):
+            issues = _issued_cookie_actor(resp_part.get("set_cookie"), actor_aliases)
         # #281: a reviewed self endpoint names the requester when no logged login issued the token
-        self_rule = ownership.self_rule(method, raw_path) if ownership and not configured_login else None
+        self_rule = parsed_ownership.self_rule(method, raw_path) if parsed_ownership and not configured_login else None
         if self_rule:
             configured_rule, configured_login = self_rule, self_identity(event, self_rule)
             issues = None
+            if configured_login is None:
+                configured_login_failed_seqs.add(seq)
+        priority_id_fields: dict[str, object] = {}
+        priority_flag_fields: dict[str, object] = {}
         if configured_login:
             credential, user_id = configured_login
+            configured_identity[credential] = user_id
+            configured_login_failed_seqs.discard(seq)
             issues = actor_aliases.get(credential)
+            configured_login_idxs.add(idx)
             raw_resp_fields = {configured_rule.user: user_id, **raw_resp_fields}
+            priority_id_fields[configured_rule.user] = user_id
         list_key, list_count, all_list_ids = _extract_list(resp_content)
         raw_resp_records.append((raw_resp_fields, list_key, all_list_ids, endpoint_kind))
 
         from_link = _find_from(idx, obj_id, target_kind, raw_resp_records) if obj_id is not None else None
+
+        owner_rule = parsed_ownership.owner_rule(method, raw_path) if parsed_ownership else None
+        owners: list[str] = []
+        owner_status: str | None = None
+        if owner_rule:
+            # Query owners and self identities are read locally, like stage 1.
+            # Gateway-derived response owners must match the active evidence policy.
+            if other_config and owner_rule.query is None:
+                owners, owner_status = [], "other_config"
+            else:
+                owners, owner_status = response_owners(event, owner_rule)
+            if (owner_rule.items is None and owner_rule.owner and owner_status == "ok" and owners
+                    and resp_part.get("logged") == "full" and isinstance(resp_content, (dict, list))):
+                owner_key = _pointer_to_dot_key(owner_rule.owner)
+                if owner_key:
+                    priority_id_fields[owner_key] = owners[0]
+            if (owner_rule.items is None and owner_rule.visibility and 200 <= status <= 299
+                    and resp_part.get("logged") == "full" and isinstance(resp_content, dict)):
+                try:
+                    vis_val = pointer_value(resp_content, owner_rule.visibility)
+                except LookupError:
+                    vis_val = None
+                if isinstance(vis_val, str) and vis_val.strip().lower() in SAFE_FLAG_VALUES:
+                    vis_key = _pointer_to_dot_key(owner_rule.visibility)
+                    if vis_key and vis_key not in priority_id_fields:
+                        priority_flag_fields[vis_key] = vis_val.strip().lower()
+
+        priority_all = {**priority_id_fields, **priority_flag_fields}
+        merged_resp_fields = _merge_clipped_fields(raw_resp_fields, priority_all, MAX_FIELDS)
 
         resp_dict: dict = {}
         if resp_part.get("bytes") is not None:
@@ -582,8 +728,14 @@ def summarize_session(events: list[dict], *, max_bytes: int = MAX_BYTES, ownersh
             elif resp_part["logged"] == "full" and resp_content not in (None, ""):
                 resp_dict["content"] = "present"
         clipped_resp_fields = {
-            key: pseudonyms.field_value(key, val)
-            for key, val in list(raw_resp_fields.items())[:MAX_FIELDS]
+            key: (
+                pseudonyms.alias(val)
+                if key in priority_id_fields
+                else val
+                if key in priority_flag_fields
+                else pseudonyms.field_value(key, val)
+            )
+            for key, val in merged_resp_fields.items()
         }
         if clipped_resp_fields:
             resp_dict["fields"] = clipped_resp_fields
@@ -598,11 +750,20 @@ def summarize_session(events: list[dict], *, max_bytes: int = MAX_BYTES, ownersh
             if configured_login:
                 resp_dict['identity_source'] = 'config'
                 resp_dict['identity_user'] = pseudonyms.alias(configured_login[1])
-        owner_rule = ownership.owner_rule(method, raw_path) if ownership else None
         if owner_rule:
-            owners, owner_status = response_owners(event, owner_rule)
-            resp_dict.update(owners=[pseudonyms.alias(owner) for owner in owners[:MAX_LIST_IDS]],
-                             owner_status=owner_status, owner_source='config')
+            own_raw = configured_identity.get(actor_raw) if isinstance(actor_raw, str) and actor_raw else None
+            owner_is_other = (
+                int(any(owner != own_raw for owner in owners))
+                if (owners and own_raw is not None)
+                else -1
+            )
+            unique_owners = list(dict.fromkeys(pseudonyms.alias(owner) for owner in owners))[:MAX_LIST_IDS]
+            resp_dict.update(
+                owners=unique_owners,
+                owner_status=owner_status,
+                owner_source='config',
+                owner_is_other=owner_is_other,
+            )
             # 게이트웨이는 본문을 버리고 소유자만 남긴다(logged=derived). 완전한 응답 본문에서 소유자를 읽었으면
             # 객체가 실제로 반환된 것이다. query 규칙의 소유자는 본문이 아니라 요청에서 오므로 제외한다
             if (resp_part.get("logged") == "derived" and owner_rule.query is None and owner_status == "ok" and owners
@@ -612,6 +773,13 @@ def summarize_session(events: list[dict], *, max_bytes: int = MAX_BYTES, ownersh
                 resp_dict['owner_only'] = True
                 if owner_rule.items:
                     resp_dict['owner_list'] = True  # 소유자 없는 항목은 건너뛰므로 목록이 완전한지 모른다
+        elif phase != "auth" and configured_login is None and 200 <= status <= 299 and resp_part.get("logged") in ("full", None):
+            name_owners = _extract_name_owners(raw_resp_fields)
+            if name_owners:
+                resp_dict["owner_candidates"] = list(
+                    dict.fromkeys(pseudonyms.alias(v) for v in name_owners)
+                )[:MAX_LIST_IDS]
+                resp_dict["owner_source"] = "name"
         if include_masked:
             resp_dict.update(summarize_masked(resp_part))
 
@@ -665,8 +833,8 @@ def summarize_session(events: list[dict], *, max_bytes: int = MAX_BYTES, ownersh
 
     anchor_seq = anchor_seqs[0] if anchor_seqs else None
 
-    # 2) actors 요약: 응답 토큰 발급 이벤트 우선, 없으면 첫 요청 직전 basis=login 이벤트
-    # ponytail: 응답 Set-Cookie 헤더는 gateway.to_event에 담기지 않아 body와 basis=login만 본다
+    # 2) actors 요약: 운영 소유자 설정(login_rule·self_rule) 우선,
+    # 없으면 본문 토큰·response.set_cookie 발급 이벤트 또는 첫 요청 직전 basis=login 이벤트
     actors_summary: dict[str, dict] = {}
     first_seq_by_actor: dict[str, int] = {}
     issued_seq_by_actor: dict[str, int] = {}
@@ -675,7 +843,7 @@ def summarize_session(events: list[dict], *, max_bytes: int = MAX_BYTES, ownersh
         if actor_alias and actor_alias not in first_seq_by_actor:
             first_seq_by_actor[actor_alias] = idx + 1
         issued = item.get("resp", {}).get("issues")
-        if issued and issued not in issued_seq_by_actor:
+        if issued and issued not in issued_seq_by_actor and (idx + 1) not in configured_login_failed_seqs:
             issued_seq_by_actor[issued] = idx + 1
 
     for actor_alias in actor_aliases.values():
@@ -683,6 +851,8 @@ def summarize_session(events: list[dict], *, max_bytes: int = MAX_BYTES, ownersh
         if login_seq is None:
             first_seq = first_seq_by_actor[actor_alias]
             for prev_seq in range(first_seq - 1, 0, -1):
+                if prev_seq in configured_login_failed_seqs:
+                    continue
                 prev_item = full_items[prev_seq - 1]
                 issued_other = prev_item.get("resp", {}).get("issues")
                 if (prev_item.get("basis") == "login" and 200 <= prev_item['status'] < 300
@@ -717,8 +887,8 @@ def summarize_session(events: list[dict], *, max_bytes: int = MAX_BYTES, ownersh
         out["actors"] = {key: info for key, info in actors_summary.items() if info['login_seq'] - 1 in kept_indices}
         out["events"] = kept_list
         out["omitted"] = omitted
-        if ownership:
-            out['ownership_revision'] = ownership.revision
+        if parsed_ownership:
+            out['ownership_revision'] = parsed_ownership.revision
         # Relations are supplemental observations, pruned before required session facts.
         retained = [link for link in relations if link['from']['seq'] - 1 in kept_indices
                     and link['to']['seq'] - 1 in kept_indices]
@@ -737,7 +907,7 @@ def summarize_session(events: list[dict], *, max_bytes: int = MAX_BYTES, ownersh
         return out
 
     # 3) 축약 규칙 (1): 필수 보존 집합(must)
-    must: set[int] = {0, total - 1}
+    must: set[int] = {0, total - 1, *configured_login_idxs}
     for idx, m in enumerate(meta):
         if m["is_anchor"] or m["phase"] == "auth":
             must.add(idx)
@@ -798,7 +968,7 @@ def summarize_session(events: list[dict], *, max_bytes: int = MAX_BYTES, ownersh
         if _byte_size(summary) <= max_bytes:
             return summary
 
-    # 축약 규칙 (4): non-anchor 상세(req/resp.fields/resp.list) 제거 → anchor 상세 제거 → non-anchor must 생략(auth 마지막)
+    # 축약 규칙 (4): non-anchor 상세 제거 → anchor 일반 상세 제거(소유자 근거 보존) → non-anchor must 생략(auth 마지막)
     non_anchor_kept = sorted(
         (idx for idx in kept if not meta[idx]["is_anchor"]),
         key=lambda idx: (meta[idx]["phase"] == "auth", -anchor_dist(idx), idx),
@@ -831,13 +1001,15 @@ def summarize_session(events: list[dict], *, max_bytes: int = MAX_BYTES, ownersh
 
 
 def main(argv: list[str]) -> int:
-    """python -m ap_eye.collector.session_summary <request_id> [--max-bytes N]"""
+    """python -m ap_eye.collector.session_summary <request_id> [--max-bytes N] [--ownership PATH]"""
+    usage = "usage: python -m ap_eye.collector.session_summary <request_id> [--max-bytes N] [--ownership PATH]"
     args = list(argv)
     max_bytes = MAX_BYTES
+    ownership_path: str | None = None
     if "--max-bytes" in args:
         pos = args.index("--max-bytes")
         if pos + 1 >= len(args):
-            print("usage: python -m ap_eye.collector.session_summary <request_id> [--max-bytes N]", file=sys.stderr)
+            print(usage, file=sys.stderr)
             return 2
         try:
             max_bytes = int(args[pos + 1])
@@ -845,11 +1017,19 @@ def main(argv: list[str]) -> int:
             print("invalid --max-bytes", file=sys.stderr)
             return 2
         del args[pos: pos + 2]
+    if "--ownership" in args:
+        pos = args.index("--ownership")
+        if pos + 1 >= len(args):
+            print(usage, file=sys.stderr)
+            return 2
+        ownership_path = args[pos + 1]
+        del args[pos: pos + 2]
     if len(args) != 1 or args[0].startswith("-"):
-        print("usage: python -m ap_eye.collector.session_summary <request_id> [--max-bytes N]", file=sys.stderr)
+        print(usage, file=sys.stderr)
         return 2
+    ownership = load_ownership(ownership_path)
     summary = summarize_session(group_session(es_search(), args[0]), max_bytes=max_bytes,
-                                ownership=load_ownership_from_env(), include_masked=stage2_prefix_previews_enabled())
+                                ownership=ownership, include_masked=stage2_prefix_previews_enabled())
     raw = json.dumps(summary, ensure_ascii=False, indent=1)
     print(raw)
     print(f"summary_bytes={_byte_size(summary)} kept={summary['counts']['kept']}/{summary['counts']['total']}",
