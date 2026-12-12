@@ -31,7 +31,9 @@ from .stage2_generation import (FACT_MODEL, REASONS, check_consistency, check_fa
 CONFIG_PATH = Path(__file__).with_name('stage2-config.json')
 INPUT_VERSION = 'ap-eye.stage2-input/1'
 SESSION_INPUT_VERSION = 'ap-eye.stage2-input/2'
-ANALYZER_VERSION = 'ap-eye.stage2-analyzer/14'  # /11 (#312): fact decisions skip the model; /12: Jev policy evidence; /13: Jev suspect fact; /14: Jev is evidence only, never a fact
+ANALYZER_VERSION = 'ap-eye.stage2-analyzer/15'  # /15 (#342): explicit local authorization evidence packet
+AUTHORIZATION_EVIDENCE_VERSION = 'ap-eye.authorization-evidence/1'
+_FROM_ENV = object()
 RULE_SOURCE_REF, ML_SOURCE_REF = 'first-stage-input', 'first-stage-ml'
 SEMIF_SOURCE_REF = 'first-stage-semif'
 JEV_SOURCE_REF, JEV_REF = 'first-stage-jev', 'ev:jev:1'
@@ -103,6 +105,65 @@ def _session_anchor(session: dict | None) -> dict | None:
     return next((item for item in events if isinstance(item, dict) and item.get('anchor')), None)
 
 
+def local_authorization_evidence(session: dict | None) -> dict[str, str]:
+    """Resolve the four local read-authorization categories without model inference.
+
+    Only reviewed login/self and owner rules may establish identity, relation and
+    expected authorization. The packet contains enums only, never IDs or owners.
+    """
+    evidence = {
+        'identity_state': 'unknown',
+        'object_relation': 'unknown',
+        'authorization_expected': 'unknown',
+        'access_result': 'unknown',
+    }
+    anchor = _session_anchor(session)
+    if not anchor:
+        return evidence
+    resp = anchor.get('resp') if isinstance(anchor.get('resp'), dict) else {}
+    actors = session.get('actors') if isinstance(session, dict) and isinstance(session.get('actors'), dict) else {}
+    actor_info = actors.get(anchor.get('actor')) if isinstance(anchor.get('actor'), str) else None
+    login_seq = actor_info.get('login_seq') if isinstance(actor_info, dict) else None
+    anchor_seq = anchor.get('seq')
+    causal_identity = (type(login_seq) is int and type(anchor_seq) is int and login_seq <= anchor_seq)
+    user = (
+        actor_info.get('user')
+        if isinstance(actor_info, dict) and actor_info.get('source') == 'config' and causal_identity
+        else None
+    )
+    if anchor.get('auth') == 'none':
+        evidence['identity_state'] = 'anonymous'
+    elif isinstance(user, str) and user:
+        evidence['identity_state'] = 'confirmed'
+
+    owners = resp.get('owners')
+    owner_source = resp.get('owner_source')
+    owner_known = (
+        owner_source == 'config' and resp.get('owner_status') == 'ok'
+        and isinstance(owners, list) and owners and all(isinstance(owner, str) for owner in owners)
+    )
+    if owner_source == 'config' and resp.get('owner_status') == 'public':
+        evidence['object_relation'] = 'public'
+    elif evidence['identity_state'] == 'confirmed' and owner_known:
+        if any(owner != user for owner in owners):
+            evidence['object_relation'] = 'other'
+        elif not resp.get('owner_list'):
+            evidence['object_relation'] = 'self'
+
+    if resp.get('owner_only') is True:
+        if evidence['object_relation'] == 'other':
+            evidence['authorization_expected'] = 'denied'
+        elif evidence['object_relation'] == 'self':
+            evidence['authorization_expected'] = 'allowed'
+
+    status = anchor.get('status')
+    if status in (401, 403) and resp.get('content') == 'none':
+        evidence['access_result'] = 'blocked'
+    elif isinstance(status, int) and 200 <= status < 300 and resp.get('content') == 'present':
+        evidence['access_result'] = 'returned'
+    return evidence
+
+
 def session_facts(session: dict | None) -> dict[str, str]:
     """#271: basis states read from the logs by rule, not left to the model.
 
@@ -117,34 +178,15 @@ def session_facts(session: dict | None) -> dict[str, str]:
       a list of only the requester's objects stays undecided because items without an owner are skipped.
     - object=confirmed (#312): set with authorization, whose owners were read at the reviewed object location.
     """
-    anchor = _session_anchor(session)
-    if not anchor:
-        return {}
+    local = local_authorization_evidence(session)
     facts = {}
-    resp = anchor.get('resp') if isinstance(anchor.get('resp'), dict) else {}
-    actors = session.get('actors') if isinstance(session.get('actors'), dict) else {}
-    actor_info = actors.get(anchor.get('actor')) if isinstance(anchor.get('actor'), str) else None
-    user = actor_info.get('user') if isinstance(actor_info, dict) and actor_info.get('source') == 'config' else None
-    if anchor.get('auth') == 'none':
-        facts['identity'] = 'anonymous'
-    elif isinstance(user, str) and user:
-        facts['identity'] = 'confirmed'
-        owners = resp.get('owners')
-        if (resp.get('owner_only') is True and resp.get('owner_status') == 'ok'
-                and isinstance(owners, list) and owners and all(isinstance(o, str) for o in owners)):
-            # Any foreign owner returned is denied. Allowed needs every returned object to be the requester's,
-            # which only a single-object rule shows: a list rule skips items without an owner (#282 review).
-            if any(owner != user for owner in owners):
-                facts['authorization'] = 'denied'
-            elif not resp.get('owner_list'):
-                facts['authorization'] = 'allowed'
-            if 'authorization' in facts:
-                facts['object'] = 'confirmed'
-    status = anchor.get('status')
-    if status in (401, 403) and resp.get('content') == 'none':
-        facts['access'] = 'blocked'
-    elif isinstance(status, int) and 200 <= status < 300 and resp.get('content') == 'present':
-        facts['access'] = 'returned'
+    if local['identity_state'] != 'unknown':
+        facts['identity'] = local['identity_state']
+    if local['authorization_expected'] != 'unknown':
+        facts['authorization'] = local['authorization_expected']
+        facts['object'] = 'confirmed'
+    if local['access_result'] != 'unknown':
+        facts['access'] = local['access_result']
     return facts
 
 
@@ -256,9 +298,11 @@ def session_budget(first: dict, evidence: list | tuple = ()) -> int:
     return 32768 - base_bytes - len(', "session": ') - 16
 
 
-def prepare_session_input(first: dict, *, evidence: list | tuple = (), events: list[dict]) -> dict:
+def prepare_session_input(first: dict, *, evidence: list | tuple = (), events: list[dict],
+                          ownership=_FROM_ENV) -> dict:
     budget = session_budget(first, evidence=evidence)
-    summary = summarize_session(events, max_bytes=budget, ownership=load_ownership_from_env(),
+    resolved = load_ownership_from_env() if ownership is _FROM_ENV else ownership
+    summary = summarize_session(events, max_bytes=budget, ownership=resolved,
                                 include_masked=stage2_prefix_previews_enabled())
     return prepare_input(first, evidence=evidence, session=summary)
 

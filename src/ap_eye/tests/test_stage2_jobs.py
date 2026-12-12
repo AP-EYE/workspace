@@ -12,6 +12,7 @@ from ap_eye.tests.test_inventory_store import DSN, database_up
 from ap_eye.tests import test_ops
 from ap_eye.tests.test_stage2_azure import CONFIG as AZURE_CONFIG, hold_without_evidence
 from ap_eye.tests.test_stage2_connector import Backend, CONFIG, FIRST
+from ap_eye.screening.ownership import Ownership
 
 
 @unittest.skipUnless(database_up(), 'separate PostgreSQL test DB required')
@@ -35,6 +36,24 @@ class Stage2JobTests(unittest.TestCase):
             saved = jobs.current(conn, 'case-176', payload)
             self.assertEqual((saved['state'], saved['result']['transfer_policy']), ('completed', 'categorical_summary'))
             self.assertEqual(saved['result']['analysis']['decision'], '보류')
+
+    def test_worker_resolves_active_ownership_for_session_summary(self):
+        reviewed = Ownership({'selves': {'GET /api/cart': {'user': '/user_id', 'query_absent': True}}})
+        class Active:
+            def resolve(self, conn):
+                return reviewed, {'source': 'saved', 'revision': reviewed.revision}
+        with connect(DSN) as conn, patch.dict('os.environ', AP_EYE_SESSION_ENRICHMENT='1', AP_EYE_ES_MCP='0'):
+            payload = self.seed(conn)
+            payload['anchor_request_id'] = 'a' * 32
+            conn.execute('UPDATE ops_records SET payload=%s WHERE id=%s', (Jsonb(payload), 'case-176'))
+            jobs.enqueue(conn, 'case-176', payload, 'ana', config=AZURE_CONFIG)
+            def enriched(prepared, request_id, *, ownership):
+                self.assertIs(ownership, reviewed)
+                return prepared
+            with patch('ap_eye.ops.session_context.enrich', side_effect=enriched) as direct:
+                self.assertTrue(jobs.process_one(conn, 'observed', backend=Backend(text=hold_without_evidence()),
+                                                 ownership=Active()))
+                direct.assert_called_once()
 
     def test_mapping_failure_is_terminal_without_model_or_false_empty_result(self):
         from ap_eye.collector.exact_search import CollectionError

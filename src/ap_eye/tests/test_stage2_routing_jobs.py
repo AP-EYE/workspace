@@ -14,6 +14,7 @@ from ap_eye.inventory.store import connect
 from ap_eye.model.routing import route_first_stage
 from ap_eye.model.stage2 import prepare_routed_input
 from ap_eye.ops import stage2_jobs as jobs
+from ap_eye.screening.ownership import Ownership
 from ap_eye.tests import test_ops
 from ap_eye.tests.test_first_stage_routing import ML_CLEAR, ML_HIT, RULE_CLEAR, RULE_HIT
 from ap_eye.tests.test_inventory_store import DSN, database_up
@@ -60,6 +61,19 @@ class RoutedInputTests(unittest.TestCase):
                    'ml_result': {**ML_CLEAR, 'score': -0.0}}
         stored = json.loads(json.dumps(payload).replace('"score": -0.0', '"score": 0.0'))
         self.assertEqual(jobs.source_signature(payload), jobs.source_signature(stored))
+
+    def test_source_signature_and_snapshot_are_bound_to_reviewed_ownership(self):
+        first = Ownership({'selves': {'GET /me': {'user': '/id'}}})
+        second = Ownership({'selves': {'GET /me': {'user': '/user/id'}}})
+        payload = {'result': {'status': 'ok'},
+                   'ownership': {'source': 'env', 'revision': first.revision}}
+        changed = {**payload, 'ownership': {'source': 'env', 'revision': second.revision}}
+        self.assertNotEqual(jobs.source_signature(payload), jobs.source_signature(changed))
+        snapshot = jobs._ownership_snapshot(None, payload, first, None)
+        self.assertEqual(snapshot['provenance'], payload['ownership'])
+        self.assertEqual(jobs._snapshot_ownership(snapshot).to_dict(), first.to_dict())
+        with self.assertRaises(ValueError):
+            jobs._ownership_snapshot(None, payload, second, None)
 
     def test_rule_and_ml_are_separate_bounded_observations(self):
         value = prepared(RULE_CLEAR, LEAKY_ML)

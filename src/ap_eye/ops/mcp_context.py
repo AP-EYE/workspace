@@ -16,6 +16,9 @@ from mcp.client.stdio import stdio_client
 from ap_eye.collector.masking import STAGE2_PREFIX_PREVIEWS_ENV
 from ap_eye.model.backends.ollama import OllamaBackend
 from ap_eye.model.stage2 import prepare_input, validate_stage2_config, session_budget
+from ap_eye.screening.ownership import Ownership
+
+_FROM_ENV = object()
 
 
 class MCPContextError(ValueError):
@@ -24,10 +27,16 @@ class MCPContextError(ValueError):
         self.code = code
 
 
-async def _read(request_id, backend, trace, budget, *, timeout_seconds=90):
+async def _read(request_id, backend, trace, budget, *, timeout_seconds=90, ownership=_FROM_ENV):
     env = {key: os.environ[key] for key in ('PATH', 'PYTHONPATH', 'ES_HOST', 'ES_PASSWORD', 'ES_API_KEY',
-                                          'AP_EYE_OWNERSHIP', STAGE2_PREFIX_PREVIEWS_ENV)
+                                          STAGE2_PREFIX_PREVIEWS_ENV)
            if key in os.environ}
+    if ownership is _FROM_ENV:
+        if 'AP_EYE_OWNERSHIP' in os.environ:
+            env['AP_EYE_OWNERSHIP'] = os.environ['AP_EYE_OWNERSHIP']
+    elif ownership is not None:
+        parsed = ownership if isinstance(ownership, Ownership) else Ownership(ownership)
+        env['AP_EYE_OWNERSHIP_JSON'] = json.dumps(parsed.to_dict(), ensure_ascii=False, separators=(',', ':'))
     env['AP_EYE_MCP_ANCHOR'] = request_id
     env['AP_EYE_MCP_BUDGET'] = str(budget)
     params = StdioServerParameters(command=sys.executable, args=['-m', 'ap_eye.collector.es_mcp'], env=env)
@@ -76,7 +85,7 @@ async def _read(request_id, backend, trace, budget, *, timeout_seconds=90):
                 return summary
 
 
-def enrich(prepared, request_id, config, trace, *, backend=None):
+def enrich(prepared, request_id, config, trace, *, backend=None, ownership=_FROM_ENV):
     started = perf_counter()
     trace.update(status='running', transport='stdio', context_model_calls=0)
     try:
@@ -85,7 +94,7 @@ def enrich(prepared, request_id, config, trace, *, backend=None):
             timeout_seconds=config['timeout_seconds'], max_output_tokens=256, temperature=0)
         summary = asyncio.run(_read(request_id, backend, trace, session_budget(
             {'status': 'ok', 'decision': prepared['first_stage_state']}, evidence=prepared['evidence']),
-            timeout_seconds=config['timeout_seconds'] + 60))
+            timeout_seconds=config['timeout_seconds'] + 60, ownership=ownership))
         return prepare_input({'status': 'ok', 'decision': prepared['first_stage_state']},
                              evidence=prepared['evidence'], session=summary)
     except MCPContextError as error:

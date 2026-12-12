@@ -925,6 +925,7 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
                                                 "rule_result": result, "ml_result": ml_result, "ml_mode": ml_mode, "window_verified": False,
                                                 "routing": routing, **({"screen": screen} if screen else {}),
                                                 "batch_id": batch["id"], "state": "open",
+                                                 "ownership": batch["payload"].get("ownership", {"source": "none"}),
                                                 "input_digest": input_digest,
                                                 "rule_info": rule_info(config),
                                                 "rules_revision": revision,
@@ -932,7 +933,7 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
             verification = save(conn, "rule_preview", user, {"config": config, "batch_id": batch["id"],
                                                              "status": result["status"], "rules_revision": revision})
             saved_analysis = conn.execute("SELECT payload FROM ops_records WHERE id=%s", (key,)).fetchone()['payload']
-            stage2_jobs.enqueue(conn, key, saved_analysis, user['username'])
+            stage2_jobs.enqueue(conn, key, saved_analysis, user['username'], ownership=active_ownership)
             auth.audit(conn, user["username"], "analysis.replay", "ok", key, {"status": result["status"], "alert": result["alert"]})
         return {"id": key, "verification_id": verification, "result": result, "rules_revision": revision}
 
@@ -1447,7 +1448,8 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
     @app.post('/api/results/{key}/stage2', status_code=202)
     def retry_stage2(key: str, _body: Body, user=Depends(require('analyst')), conn=Depends(db)):
         payload = stage2_source(conn, key)
-        return stage2_jobs.enqueue(conn, key, payload, user['username'], retry=True)
+        return stage2_jobs.enqueue(conn, key, payload, user['username'], retry=True,
+                                   ownership=active_ownership)
 
     @app.post("/api/results/{key}/explain")
     def explain(key: str, user=Depends(require("analyst")), conn=Depends(db)):

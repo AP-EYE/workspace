@@ -51,7 +51,7 @@ COOKIE = re.compile(r"[!#$%&'*+\-.^_`|~0-9A-Za-z]+")  # RFC 6265 cookie-name tok
 QUERY_KEY = re.compile(r'[^\s=&?#]+')  # a query parameter name, e.g. "username"
 KEYS = {'owners': ('owner', 'query', 'items', 'visibility', 'public', 'owner_only'),  # query·owner_only: #282
         'logins': ('user', 'token', 'cookie'),
-        'selves': ('user',)}
+        'selves': ('user', 'query_absent')}
 POINTERS = {'owners': ('owner', 'items', 'visibility'), 'logins': ('user', 'token'), 'selves': ('user',)}
 
 
@@ -81,6 +81,8 @@ def _rule_problem(section: str, rule: dict) -> str | None:
             return 'visibility와 public은 함께 넣어야 합니다'
     elif section == 'logins' and 'cookie' in rule and not (isinstance(rule['cookie'], str) and COOKIE.fullmatch(rule['cookie'])):
         return 'cookie는 세션 쿠키 이름이어야 합니다 (예: "memos_session")'
+    elif section == 'selves' and not isinstance(rule.get('query_absent', False), bool):
+        return 'query_absent는 true 또는 false여야 합니다'
     return None
 
 
@@ -301,6 +303,45 @@ class Active:
     def resolve(self, conn) -> tuple:
         """(Ownership or None, info) in use now."""
         ownership, info, _ = self._pick(conn)
+        return ownership, info
+
+    def resolve_provenance(self, conn, expected: dict | None) -> tuple:
+        """Resolve the exact reviewed rules recorded on an analysis, not today's active rules.
+
+        Saved versions are immutable rows.  The environment configuration is fixed
+        for this server process.  A mismatch fails closed instead of silently
+        summarizing an old analysis with a newer policy.
+        """
+        if not isinstance(expected, dict):
+            raise ValueError('analysis has no ownership provenance')
+        source = expected.get('source')
+        if source == 'none':
+            if set(expected) != {'source'}:
+                raise ValueError('invalid empty ownership provenance')
+            return None, dict(NONE)
+        revision = expected.get('revision')
+        if not isinstance(revision, str) or not re.fullmatch(r'[0-9a-f]{64}', revision):
+            raise ValueError('invalid ownership revision')
+        if source == 'env':
+            if self.env is None or self.env.revision != revision or expected.get('version') is not None:
+                raise ValueError('ownership environment revision is unavailable')
+            info = {'source': 'env', 'version': None, 'revision': revision}
+            return self.env, info
+        if source != 'saved' or not isinstance(expected.get('version'), str):
+            raise ValueError('invalid ownership provenance')
+        row = conn.execute('SELECT payload FROM ops_records WHERE kind=%s AND id=%s',
+                           (KIND, expected['version'])).fetchone()
+        if not row:
+            raise ValueError('saved ownership revision is unavailable')
+        payload = row['payload']
+        if (payload.get('environment') != self.context['environment']
+                or (payload.get('source_name') or '') != (self.context.get('source_name') or '')):
+            raise ValueError('saved ownership revision belongs to another environment')
+        config = _in_order(payload['config'], payload.get('order'))
+        ownership = Ownership(config)
+        if ownership.revision != revision:
+            raise ValueError('saved ownership revision mismatch')
+        info = {'source': 'saved', 'version': expected['version'], 'revision': revision}
         return ownership, info
 
     def publish(self, conn) -> dict:

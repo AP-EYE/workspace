@@ -953,7 +953,8 @@ def score_experiment(lock_path: Path, output_dir: Path, scoring_path: Path, *,
         stream.write('## A. 판정 품질\n\n')
         stream.write('| 코호트 | 모델 | 사례 | BOLA 탐지(건) | BOLA→정상(건) | BOLA→보류(건) | 정상 오탐(BOLA, 건) | 정상 정답(건) | 정상→보류(건) | 보류 유지(건) | Coverage | 확정 정확도 | 3범주 일치 | 실패 |\n')
         stream.write('|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|\n')
-        for cohort_name, metrics in (('균형 30건', quality), ('운영 도달 24건', quality_operational)):
+        for cohort_name, metrics in (('균형 30건', quality),
+                                     ('과거 파이프라인 LLM 도달 24건', quality_operational)):
             for provider in PROVIDERS:
                 q = metrics[provider]
                 c = q['confusion']
