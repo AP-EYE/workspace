@@ -71,6 +71,42 @@ class QueryObjectTests(unittest.TestCase):
         self.assertEqual([r["record_sequential"] for r in rows], [-1, 1, 1])
         self.assertIsNone(normalize([self.cart(0, 3)])[0]["record_id"])  # no reviewed rule: no ID
 
+    def test_conditional_self_prefilter_uses_login_linked_query_owner(self):
+        from ap_eye.screening.jev import Projection
+        from ap_eye.screening.ownership import Ownership
+        from ap_eye.screening.prefilter import Prefilter
+
+        login = to_event({
+            "time": BASE.isoformat(), "method": "POST", "path": "/api/auth/login", "status": 200,
+            "request": {"headers": {}},
+            "response": {"headers": {"content-type": "application/json"},
+                         "body": {"bytes": 40, "logged": "full",
+                                  "content": {"token": "hmac:john", "user": {"id": 5}}}},
+        })
+
+        def cart(t, user, token="hmac:john"):
+            return to_event({
+                "time": (BASE + timedelta(seconds=t)).isoformat(), "method": "GET", "path": "/api/cart",
+                "query": f"user_id={user}", "status": 200,
+                "request": {"headers": {"authorization": token}},
+                "response": {"headers": {"content-type": "application/json"},
+                             "body": {"bytes": 20, "logged": "full",
+                                      "content": {"items": [{"id": 1}]}}},
+            })
+
+        ownership = Ownership({
+            "logins": {"POST /api/auth/login": {"token": "/token", "user": "/user/id"}},
+            "owners": {"GET /api/cart": {"query": "user_id", "owner_only": True}},
+        })
+        screening = {
+            "prefilter": Prefilter({"self_if_owner_matches": ["/api/cart"]}),
+            "jev": None, "projection": Projection(b"k" * 32), "users": {}, "history": {},
+        }
+        result = normalize([login, cart(10, 5), cart(20, 6), cart(30, 7, "hmac:unknown")],
+                           ownership=ownership, identity={}, screening=screening, pending_jev={})
+        self.assertEqual([(row["owner_is_other"], row["prefilter"]) for row in result],
+                         [(0, "public_or_self"), (1, "pass"), (-1, "pass")])
+
     def test_default_403_rule_counts_query_objects(self):
         """denied_multi_object_403 held such a window (an ID-less 403 could be any object); now it counts them."""
         from ap_eye.analyzers.behavior_rules import aggregate_window, evaluate
