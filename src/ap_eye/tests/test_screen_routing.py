@@ -109,6 +109,23 @@ class ScreenEventTests(unittest.TestCase):
         self.assertFalse(self.pending)
         self.client.screen.assert_not_called()
 
+    def test_conditional_self_uses_causal_owner_match(self):
+        self.screening['prefilter'] = Prefilter({'self_if_owner_matches': ['/api/cart']})
+        own = {'actor': 'A', 'owner_is_other': 0}
+        screen_event(own, raw(path='/api/cart'), self.screening, self.pending)
+        self.assertEqual(own['prefilter'], 'public_or_self')
+        self.assertFalse(self.pending)
+
+        foreign = {'actor': 'A', 'owner_is_other': 1}
+        screen_event(foreign, raw(path='/api/cart'), self.screening, self.pending)
+        self.assertEqual(foreign['prefilter'], 'pass')
+        self.assertIn(id(foreign), self.pending)
+
+        unknown = {'actor': 'A', 'owner_is_other': -1}
+        screen_event(unknown, raw(path='/api/cart'), self.screening, self.pending)
+        self.assertEqual(unknown['prefilter'], 'pass')
+        self.assertIn(id(unknown), self.pending)
+
     def test_pass_calls_jev_with_history_and_requester(self):
         for i in range(4):
             screen_event({'actor': 'A'}, raw(path='/api/profile', time=f't{i}'), self.screening, self.pending)
