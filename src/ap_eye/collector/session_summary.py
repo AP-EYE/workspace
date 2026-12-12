@@ -551,8 +551,11 @@ def _strip_event_details(item: dict) -> None:
     if isinstance(resp, dict):
         resp.pop("fields", None)
         resp.pop("list", None)
-        for key in OWNER_DETAIL_KEYS:
-            resp.pop(key, None)
+        # Anchor ownership is required by session_facts, including owner_list
+        # (a list containing only own items does not prove authorization).
+        if not item.get("anchor"):
+            for key in OWNER_DETAIL_KEYS:
+                resp.pop(key, None)
         resp.pop("masked", None)
         resp.pop("masked_truncated", None)
         if not resp:
@@ -957,7 +960,7 @@ def summarize_session(events: list[dict], *, max_bytes: int = MAX_BYTES, ownersh
         if _byte_size(summary) <= max_bytes:
             return summary
 
-    # 축약 규칙 (4): non-anchor 상세(req/resp.fields/resp.list) 제거 → anchor 상세 제거 → non-anchor must 생략(auth 마지막)
+    # 축약 규칙 (4): non-anchor 상세 제거 → anchor 일반 상세 제거(소유자 근거 보존) → non-anchor must 생략(auth 마지막)
     non_anchor_kept = sorted(
         (idx for idx in kept if not meta[idx]["is_anchor"]),
         key=lambda idx: (meta[idx]["phase"] == "auth", -anchor_dist(idx), idx),

@@ -142,6 +142,83 @@ class ReviewRegressionTests(unittest.TestCase):
 
 
 class BudgetAndCompactionTests(unittest.TestCase):
+    def test_compaction_preserves_anchor_ownership_and_authorization(self):
+        from ap_eye.model.stage2 import session_facts
+
+        # Alternating phases make every row mandatory until the final compaction
+        # step, including when the default 32 KiB limit is used.
+        for budget, count in ((2048, 20), (MAX_BYTES, 160)):
+            for owners, is_list, owner_only, expected in (
+                (["other-user"], False, True, "denied"),
+                (["requester"], False, True, "allowed"),
+                (["requester"], True, True, None),
+                (["requester", "other-user"], True, True, "denied"),
+                (["other-user"], False, False, None),
+            ):
+                with self.subTest(budget=budget, owners=owners, is_list=is_list, owner_only=owner_only):
+                    rule = {"owner": "/writer", "owner_only": owner_only}
+                    if is_list:
+                        rule["items"] = "/rows"
+                    config = {
+                        "logins": {"POST /api/auth/login": {"token": "/token", "user": "/memberNo"}},
+                        "owners": {"GET /api/docs/{id}": rule},
+                    }
+                    events = [{
+                        "time": "2026-11-27T01:00:00Z", "method": "POST", "path": "/api/auth/login",
+                        "status": 200, "basis": "login",
+                        "response": {"logged": "full", "content": {"token": JOHN, "memberNo": "requester"}},
+                    }]
+                    for i in range(1, count + 1):
+                        events.append({
+                            "time": f"2026-11-27T01:{i // 60:02d}:{i % 60:02d}Z",
+                            "method": "GET", "path": "/api/ping" if i % 2 else f"/api/docs/{i}",
+                            "status": 200, "actor": JOHN, "basis": "token", "anchor": i == count,
+                            "response": {"logged": "full", "content": (
+                                {"rows": [{"writer": owner} for owner in owners]}
+                                if is_list else {"writer": owners[0]}
+                            )},
+                        })
+                    full = summarize_session(events, ownership=config, max_bytes=1_000_000)
+                    summary = summarize_session(events, ownership=config, max_bytes=budget)
+                    self.assertLessEqual(_size(summary), budget)
+                    self.assertLess(summary["counts"]["kept"], len(events))
+                    anchor = next(item for item in summary["events"] if item.get("anchor"))
+                    before = full["events"][-1]["resp"]
+                    for key in ("owners", "owner_source", "owner_status", "owner_is_other", "owner_only", "owner_list"):
+                        self.assertEqual((key in anchor["resp"], anchor["resp"].get(key)),
+                                         (key in before, before.get(key)), key)
+                    facts = session_facts(summary)
+                    self.assertEqual(facts, session_facts(full))
+                    self.assertEqual(facts.get("authorization"), expected)
+                    self.assertEqual(facts["identity"], "confirmed")
+                    self.assertEqual(facts["access"], "returned")
+                    for raw in ("hmac:", "requester", "other-user"):
+                        self.assertNotIn(raw, json.dumps(summary))
+
+    def test_anchor_name_candidates_stay_unconfirmed_after_compaction(self):
+        from ap_eye.model.stage2 import session_facts
+
+        events = self._big_session(n_recon=30, n_object=30)
+        summary = summarize_session(events, max_bytes=2048)
+        anchor = next(item for item in summary["events"] if item.get("anchor"))
+        self.assertLessEqual(_size(summary), 2048)
+        self.assertTrue(anchor["resp"]["owner_candidates"])
+        self.assertEqual(anchor["resp"]["owner_source"], "name")
+        self.assertNotIn("owners", anchor["resp"])
+        self.assertNotIn("authorization", session_facts(summary))
+
+    def test_budget_cannot_discard_required_anchor_ownership(self):
+        event = {
+            "time": "2026-11-27T01:00:00Z", "method": "GET", "path": "/api/docs/1",
+            "status": 200, "actor": JOHN, "basis": "token", "anchor": True,
+            "response": {"logged": "full", "content": {"writer": "other-user"}},
+        }
+        config = {"owners": {"GET /api/docs/{id}": {"owner": "/writer", "owner_only": True}}}
+        minimum = summarize_session([event], ownership=config)
+        minimum["events"][0]["resp"].pop("fields")
+        with self.assertRaisesRegex(ValueError, "session summary budget too small"):
+            summarize_session([event], ownership=config, max_bytes=_size(minimum) - 1)
+
     def _big_session(self, n_recon=260, n_object=260):
         docs = [
             at(1, 0, "/api/orders", "recon-0", conn="hmac:c1",
