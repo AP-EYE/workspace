@@ -20,16 +20,20 @@ from ap_eye.inventory.store import connect
 from ap_eye.collector.exact_search import CollectionError
 from ap_eye.model.contract import STAGE2_RESULT_VERSION, Stage2ContractError
 from ap_eye.model.routing import ROUTING_VERSION, route_first_stage
-from ap_eye.model.stage2 import (ANALYZER_VERSION, GENERATED_SOURCE_REFS, analyze_stage2, first_stage_state,
-                                 load_stage2_config, prepare_routed_input)
+from ap_eye.model.backends.azure_openai import BACKEND as AZURE_BACKEND
+from ap_eye.model.stage2 import (ANALYZER_VERSION, AUTHORIZATION_EVIDENCE_VERSION, GENERATED_SOURCE_REFS,
+                                 analyze_stage2, first_stage_state, load_stage2_config,
+                                 local_authorization_evidence, prepare_routed_input)
+from ap_eye.screening.ownership import Ownership, load_ownership_from_env
 from . import auth
 
 LOG = logging.getLogger(__name__)
 KIND = 'stage2_job'
 # Jobs written by this routing generation carry this tag. Rows without it were queued before #238 and are
 # matched only by the exact legacy signature below; they are never rewritten.
-SIGNATURE_VERSION = 2
+SIGNATURE_VERSION = 3
 LEGACY_SIGNATURE_KEYS = ('result', 'first_stage', 'input_digest', 'rules_digest', 'rules_revision', 'environment', 'batch_id')
+_FROM_ENV = object()
 # Fields that only the sequential routing writes. If any is present the routing content is not what a legacy job saw.
 ROUTING_FIELDS = ('rule_result', 'ml_result', 'first_stage_selector', 'window_verified')
 _HEX64 = re.compile(r'[0-9a-f]{64}')
@@ -57,7 +61,7 @@ def source_signature(payload: dict) -> str:
     # is a new source revision), the selector, the routing inputs and revisions, but not mutable triage state.
     value = {key: payload.get(key) for key in ('result', 'first_stage', 'rule_result', 'ml_result', 'first_stage_selector',
                                                'window_verified', 'input_digest', 'rules_digest', 'rules_revision',
-                                               'environment', 'batch_id')}
+                                                'environment', 'batch_id', 'ownership')}
     if payload.get('anchor_request_id'):
         value['anchor_request_id'] = payload['anchor_request_id']
     return digest({**value, 'routing_version': ROUTING_VERSION})
@@ -110,8 +114,12 @@ def public(row) -> dict:
     value = row['payload']
     return {'id': row['id'], **{key: value.get(key) for key in (
         'analysis_id', 'state', 'first_stage_state', 'attempt', 'reason', 'result',
-        'model_calls', 'elapsed_seconds', 'source_signature', 'input_digest',
-        'analyzer_version', 'validation_error', 'mcp', 'context_model_calls')},
+        'model_calls', 'elapsed_seconds', 'analysis_elapsed_seconds', 'worker_elapsed_seconds',
+        'model_call_telemetry', 'source_signature', 'input_digest',
+        'analyzer_version', 'validation_error', 'mcp', 'context_model_calls',
+        'authorization_evidence', 'authorization_evidence_version')},
+        **({'ownership': value['ownership_snapshot']['provenance']}
+           if isinstance(value.get('ownership_snapshot'), dict) else {}),
         'saved_at': row['at'].isoformat(),
         **({'session': value['input']['session']} if (value.get('input') or {}).get('session') else {})}
 
@@ -125,8 +133,64 @@ def _ref(item):
     return item.get('source_ref') if isinstance(item, dict) else None
 
 
+def _provenance(info: dict) -> dict:
+    return {key: info[key] for key in ('source', 'version', 'revision')
+            if isinstance(info, dict) and info.get(key) is not None}
+
+
+def _ownership_snapshot(conn, payload: dict, provider, previous: dict | None) -> dict:
+    """Freeze the exact reviewed ownership rules used by this analysis revision."""
+    if previous and isinstance(previous.get('ownership_snapshot'), dict):
+        return previous['ownership_snapshot']
+    expected = payload.get('ownership')
+    # Analyses saved before ownership provenance was recorded cannot be
+    # reconstructed against today's rules. Keep retries available, but freeze
+    # an empty policy so a newer configuration is never applied retroactively.
+    if expected is None and (provider is _FROM_ENV or hasattr(provider, 'resolve_provenance')
+                             or hasattr(provider, 'resolve')):
+        return {'provenance': {'source': 'none'}, 'config': None}
+    if provider is _FROM_ENV:
+        resolved = load_ownership_from_env()
+        info = ({'source': 'env', 'version': None, 'revision': resolved.revision}
+                if resolved is not None else {'source': 'none'})
+    elif hasattr(provider, 'resolve_provenance'):
+        resolved, info = provider.resolve_provenance(conn, expected)
+    elif hasattr(provider, 'resolve'):
+        resolved, info = provider.resolve(conn)
+    else:
+        resolved = provider if isinstance(provider, Ownership) or provider is None else Ownership(provider)
+        info = (expected if isinstance(expected, dict) else
+                {'source': 'env', 'version': None, 'revision': resolved.revision}
+                if resolved is not None else {'source': 'none'})
+    parsed = resolved if isinstance(resolved, Ownership) or resolved is None else Ownership(resolved)
+    provenance = _provenance(info)
+    if parsed is None:
+        if provenance != {'source': 'none'}:
+            raise ValueError('ownership provenance does not match empty rules')
+    else:
+        if provenance.get('revision') != parsed.revision:
+            raise ValueError('ownership provenance does not match reviewed rules')
+    if isinstance(expected, dict) and _provenance(expected) != provenance:
+        raise ValueError('analysis ownership provenance changed before enqueue')
+    return {'provenance': provenance, 'config': parsed.to_dict() if parsed is not None else None}
+
+
+def _snapshot_ownership(snapshot: dict | None):
+    if not isinstance(snapshot, dict) or set(snapshot) != {'provenance', 'config'}:
+        raise ValueError('invalid ownership snapshot')
+    config = snapshot['config']
+    parsed = None if config is None else Ownership(config)
+    revision = (snapshot.get('provenance') or {}).get('revision')
+    if parsed is None:
+        if snapshot.get('provenance') != {'source': 'none'}:
+            raise ValueError('invalid empty ownership snapshot')
+    elif revision != parsed.revision:
+        raise ValueError('ownership snapshot revision mismatch')
+    return parsed
+
+
 def enqueue(conn, analysis_id: str, payload: dict, username: str, *, retry=False,
-            evidence=None, session=None, config=None) -> dict:
+            evidence=None, session=None, config=None, ownership=_FROM_ENV) -> dict:
     """Idempotent per input/config; retry creates history without replacing results.
 
     Optional reviewed evidence is supplied only by a server-side adapter. The
@@ -148,6 +212,7 @@ def enqueue(conn, analysis_id: str, payload: dict, username: str, *, retry=False
                         if item['source_ref'] not in GENERATED_SOURCE_REFS] if previous else ()
         if session is None and previous is not None and os.environ.get('AP_EYE_ES_MCP') != '1':
             session = previous['input'].get('session')
+        ownership_snapshot = _ownership_snapshot(conn, payload, ownership, previous)
         if config is None:
             try:
                 config = load_stage2_config()
@@ -188,7 +253,9 @@ def enqueue(conn, analysis_id: str, payload: dict, username: str, *, retry=False
             else:
                 job_state, reason = 'skipped', 'first_stage_' + first_state
         input_key = prepared if prepared is not None else {'error': reason}
+        authorization_evidence = local_authorization_evidence(prepared.get('session') if prepared else None)
         fingerprint = digest({'source': signature, 'input': input_key, 'config': config,
+                              'ownership': ownership_snapshot,
                               'result_version': STAGE2_RESULT_VERSION, 'analyzer_version': ANALYZER_VERSION})
         matching = [r for r in rows if r['payload'].get('fingerprint') == fingerprint]
         if matching and (not retry or matching[0]['payload']['state'] in ('pending', 'running')):
@@ -199,8 +266,13 @@ def enqueue(conn, analysis_id: str, payload: dict, username: str, *, retry=False
                  'fingerprint': fingerprint,
                  'environment': payload.get('environment', 'observed'), 'input': prepared,
                  'input_digest': digest(prepared) if prepared is not None else None, 'config': config, 'attempt': attempt,
+                  'ownership_snapshot': ownership_snapshot,
+                  'authorization_evidence': authorization_evidence,
+                  'authorization_evidence_version': AUTHORIZATION_EVIDENCE_VERSION,
                  'first_stage_state': first_state, 'state': job_state, 'reason': reason,
                  'result': None, 'model_calls': 0, 'elapsed_seconds': 0,
+                 'analysis_elapsed_seconds': 0, 'worker_elapsed_seconds': 0,
+                 'model_call_telemetry': [],
                  'analyzer_version': ANALYZER_VERSION, 'validation_error': None}
         if job_state == 'pending' and os.environ.get('AP_EYE_SESSION_ENRICHMENT') == '1':
             value['session_request_id'] = payload.get('anchor_request_id')
@@ -218,8 +290,9 @@ def _source(conn, job):
     return bool(row) and matches_source(job, row['payload'])
 
 
-def process_one(conn, environment: str, *, backend=None) -> bool:
+def process_one(conn, environment: str, *, backend=None, ownership=_FROM_ENV) -> bool:
     """Called by the lock-owning worker; backend injection is for integration tests."""
+    resolved_ownership = _FROM_ENV
     with conn.transaction():
         row = conn.execute("SELECT id,username,payload FROM ops_records WHERE kind=%s "
                            "AND payload->>'environment'=%s AND payload->>'state'='pending' "
@@ -230,6 +303,11 @@ def process_one(conn, environment: str, *, backend=None) -> bool:
         job, key = row['payload'], row['id']
         job['state'] = 'running' if _source(conn, job) else 'superseded'
         conn.execute('UPDATE ops_records SET payload=%s WHERE id=%s', (Jsonb(job), key))
+        if job['state'] == 'running' and job.get('session_required') and not job['input'].get('session'):
+            if isinstance(job.get('ownership_snapshot'), dict):
+                resolved_ownership = _snapshot_ownership(job['ownership_snapshot'])
+            else:  # already-queued /2 jobs have no exact policy snapshot; fail closed
+                resolved_ownership = None
     if job['state'] == 'superseded':
         return True
     if job.get('session_required') and not job['input'].get('session'):
@@ -237,15 +315,21 @@ def process_one(conn, environment: str, *, backend=None) -> bool:
         try:
             if not job.get('session_request_id'):
                 raise ValueError('analysis has no gateway request ID')
-            if os.environ.get('AP_EYE_ES_MCP') == '1':
+            # Azure gets the final categorical summary only. Session lookup remains local.
+            if os.environ.get('AP_EYE_ES_MCP') == '1' and job['config'].get('backend') != AZURE_BACKEND:
                 from .mcp_context import enrich as mcp_enrich
                 job['mcp'] = {}
-                job['input'] = mcp_enrich(job['input'], job['session_request_id'], job['config'], job['mcp'])
+                kwargs = {} if resolved_ownership is _FROM_ENV else {'ownership': resolved_ownership}
+                job['input'] = mcp_enrich(job['input'], job['session_request_id'], job['config'], job['mcp'], **kwargs)
                 job['context_model_calls'] = job['mcp']['context_model_calls']
             else:
-                job['input'] = enrich(job['input'], job['session_request_id'])
+                kwargs = {} if resolved_ownership is _FROM_ENV else {'ownership': resolved_ownership}
+                job['input'] = enrich(job['input'], job['session_request_id'], **kwargs)
             job['input_digest'] = digest(job['input'])
+            job['authorization_evidence'] = local_authorization_evidence(job['input'].get('session'))
+            job['authorization_evidence_version'] = AUTHORIZATION_EVIDENCE_VERSION
             job['fingerprint'] = digest({'source': job['source_signature'], 'input': job['input'], 'config': job['config'],
+                                         'ownership': job.get('ownership_snapshot'),
                                          'result_version': STAGE2_RESULT_VERSION, 'analyzer_version': ANALYZER_VERSION})
             job['reason'] = None
             # Keep the successful tool audit even if the final model call is interrupted.
@@ -286,7 +370,8 @@ def process_one(conn, environment: str, *, backend=None) -> bool:
         # Lock the source briefly so a revision cannot race final publication.
         conn.execute("SELECT id FROM ops_records WHERE kind='analysis' AND id=%s FOR UPDATE",
                      (job['analysis_id'],))
-        job.update(outcome, elapsed_seconds=perf_counter() - started)
+        job.update(outcome)
+        job['worker_elapsed_seconds'] = perf_counter() - started
         job['state'] = ('superseded' if not _source(conn, job) else
                         'completed' if outcome['result']['status'] == 'ok' else 'failed')
         conn.execute('UPDATE ops_records SET payload=%s,at=now() WHERE id=%s', (Jsonb(job), key))
@@ -302,7 +387,7 @@ def recover(conn, environment: str) -> None:
                  (Jsonb({'state': 'interrupted', 'reason': 'worker_interrupted'}), KIND, environment))
 
 
-def run_worker(dsn, stopped, *, environment='observed', backend=None, interval=1.0):
+def run_worker(dsn, stopped, *, environment='observed', backend=None, interval=1.0, ownership=_FROM_ENV):
     lock_key = 'stage2-worker:' + environment
     while not stopped.is_set():
         try:
@@ -313,7 +398,7 @@ def run_worker(dsn, stopped, *, environment='observed', backend=None, interval=1
                     continue
                 recover(conn, environment)
                 while not stopped.is_set():
-                    if not process_one(conn, environment, backend=backend):
+                    if not process_one(conn, environment, backend=backend, ownership=ownership):
                         stopped.wait(interval)
         except Exception:
             # Fixed log text, never DB/config/model response text. A broken DB

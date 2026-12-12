@@ -124,6 +124,7 @@ services:
       AP_EYE_SESSION_ENRICHMENT: "1"
       AP_EYE_ES_MCP: "1"
       AP_EYE_STAGE2_CONFIG: /config/stage2.json
+      AP_EYE_STAGE2_AZURE_API_KEY: ${AP_EYE_STAGE2_AZURE_API_KEY:-}
       AP_EYE_SERVICE_ADMIN_PASSWORD: ${AP_EYE_SERVICE_ADMIN_PASSWORD:?Run scripts/service.py up}
     volumes:
       - demo_gateway_logs:/var/log/ap_eye:ro
@@ -131,7 +132,7 @@ services:
       - ./examples/ownership-vulnshop.json:/config/ownership-vulnshop.json:ro
       - ./examples/vulnshop.openapi.json:/config/openapi.json:ro
       - ./examples/service-rules.json:/config/rules.json:ro
-      - ./examples/service-stage2.json:/config/stage2.json:ro
+      - ${AP_EYE_SERVICE_STAGE2_FILE:-./examples/service-stage2.json}:/config/stage2.json:ro
       - ownership_share:/var/lib/ap_eye/ownership
 
   reputation:

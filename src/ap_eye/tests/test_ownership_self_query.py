@@ -9,11 +9,12 @@ import unittest
 from unittest.mock import patch
 
 from ap_eye.collector.session_summary import summarize_session
-from ap_eye.model.stage2 import analyze_stage2, catalog, input_facts, prepare_input
+from ap_eye.model.stage2 import (analyze_stage2, catalog, input_facts, local_authorization_evidence,
+                                 prepare_input)
 from ap_eye.model.stage2_generation import REASONS, generation_schema
 from ap_eye.tests.test_stage2_connector import CONFIG as MODEL_CONFIG
 from ap_eye.tests.test_stage2_issue271 import answer
-from ap_eye.screening.ownership import Ownership, response_owners, self_identity
+from ap_eye.screening.ownership import Ownership, load_ownership_from_json, response_owners, self_identity
 
 CONFIG = {"owners": {"GET /api/getNote": {"query": "username", "owner_only": True}},
           "selves": {"GET /api/profile": {"user": "/user/username"}}}
@@ -40,7 +41,8 @@ def facts(summary):
 class RuleTests(unittest.TestCase):
     def test_owner_rule_needs_exactly_one_source(self):
         for bad in ({"owners": {"GET /a": {}}}, {"owners": {"GET /a": {"owner": "/x", "query": "u"}}},
-                    {"owners": {"GET /a": {"query": "u", "owner_only": "yes"}}}, {"selves": {"GET /me": {}}}):
+                    {"owners": {"GET /a": {"query": "u", "owner_only": "yes"}}}, {"selves": {"GET /me": {}}},
+                    {"selves": {"GET /me": {"user": "/id", "query_absent": "yes"}}}):
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 Ownership(bad)
 
@@ -50,12 +52,29 @@ class RuleTests(unittest.TestCase):
         self.assertEqual(response_owners(event("/api/getNote", query="username=a&username=b"), rule), ([], "no_owner"))
         self.assertEqual(response_owners(event("/api/getNote", query="username=bob", status=401), rule), ([], "no_success"))
 
+    def test_validated_config_round_trips_for_local_mcp_child(self):
+        ownership = Ownership(CONFIG)
+        restored = load_ownership_from_json(json.dumps(ownership.to_dict()))
+        self.assertEqual((restored.revision, restored.to_dict()), (ownership.revision, CONFIG))
+
+        queryless = {"selves": {"GET /api/cart": {"user": "/user_id", "query_absent": True}}}
+        restored_queryless = load_ownership_from_json(json.dumps(Ownership(queryless).to_dict()))
+        self.assertEqual(restored_queryless.to_dict(), queryless)
+
     def test_self_identity_needs_credential_and_success(self):
         rule = Ownership(CONFIG).self_rule("GET", "/api/profile")
         body = {"user": {"username": "alice"}}
         self.assertEqual(self_identity(event("/api/profile", content=body), rule), (TOKEN, "alice"))
         self.assertIsNone(self_identity(event("/api/profile", content=body, actor=None), rule))
         self.assertIsNone(self_identity(event("/api/profile", content=body, status=401), rule))
+
+    def test_query_absent_self_rule_rejects_selected_or_unrecorded_query(self):
+        rule = Ownership({"selves": {"GET /api/cart": {"user": "/user_id", "query_absent": True}}}).self_rule(
+            "GET", "/api/cart")
+        body = {"user_id": 7, "items": []}
+        self.assertEqual(self_identity(event("/api/cart", query="", content=body), rule), (TOKEN, "7"))
+        self.assertIsNone(self_identity(event("/api/cart", query="user_id=8", content=body), rule))
+        self.assertIsNone(self_identity(event("/api/cart", query=None, content=body), rule))
 
 
 class Stage2FactTests(unittest.TestCase):
@@ -72,6 +91,54 @@ class Stage2FactTests(unittest.TestCase):
         self.assertEqual((run["model_calls"], run["result"]["model"], run["result"]["analysis"]["decision"]),
                          (0, "log-facts", "BOLA"))
         self.assertEqual(run["result"]["analysis"]["reason"], REASONS["denied_returned"])
+        self.assertEqual(local_authorization_evidence(summary), {
+            "identity_state": "confirmed",
+            "object_relation": "other",
+            "authorization_expected": "denied",
+            "access_result": "returned",
+        })
+
+    def test_queryless_cart_can_establish_causal_vulnshop_identity(self):
+        config = {
+            "owners": {"GET /api/users/{id}": {"owner": "/user/id", "owner_only": True}},
+            "selves": {"GET /api/cart": {"user": "/user_id", "query_absent": True}},
+        }
+        cart = event("/api/cart", query="", content={"user_id": 1, "items": []})
+        read = event("/api/users/2", anchor=True, t="2026-11-25T21:13:49Z",
+                     content={"user": {"id": 2, "username": "other"}})
+        summary = summarize_session([cart, read], ownership=Ownership(config))
+        self.assertEqual(local_authorization_evidence(summary), {
+            "identity_state": "confirmed",
+            "object_relation": "other",
+            "authorization_expected": "denied",
+            "access_result": "returned",
+        })
+        # A selectable cart response is not requester identity and leaves the read unresolved.
+        cart["query"] = "user_id=2"
+        unresolved = summarize_session([cart, read], ownership=Ownership(config))
+        self.assertEqual(local_authorization_evidence(unresolved)["identity_state"], "unknown")
+
+    def test_local_evidence_requires_causal_sequences_and_explicit_review_source(self):
+        summary = summarize_session([event("/api/profile", content={"user": {"username": "alice"}}),
+                                     event("/api/getNote", query="username=bob", anchor=True,
+                                           content={"note": "private"})],
+                                    ownership=Ownership(CONFIG))
+        self.assertEqual(local_authorization_evidence(summary)["authorization_expected"], "denied")
+        broken_seq = json.loads(json.dumps(summary))
+        anchor = next(item for item in broken_seq["events"] if item.get("anchor"))
+        anchor.pop("seq")
+        self.assertEqual(local_authorization_evidence(broken_seq)["identity_state"], "unknown")
+        unreviewed = json.loads(json.dumps(summary))
+        anchor = next(item for item in unreviewed["events"] if item.get("anchor"))
+        anchor["resp"].pop("owner_source")
+        self.assertEqual(local_authorization_evidence(unreviewed)["authorization_expected"], "unknown")
+
+        future_identity = json.loads(json.dumps(summary))
+        actor = next(iter(future_identity["actors"].values()))
+        actor["login_seq"] = anchor["seq"] + 1
+        self.assertEqual(local_authorization_evidence(future_identity)["identity_state"], "unknown")
+        actor["login_seq"] = True
+        self.assertEqual(local_authorization_evidence(future_identity)["identity_state"], "unknown")
 
     def test_foreign_query_with_error_or_empty_body_is_not_returned(self):
         # #282 review: an error envelope or empty list at 2xx is not evidence that bob's object came back
@@ -97,10 +164,28 @@ class Stage2FactTests(unittest.TestCase):
     def test_own_note_is_allowed_and_never_offers_bola(self):
         summary = session("alice")
         self.assertEqual(facts(summary)["authorization"], "allowed")
+        self.assertEqual(local_authorization_evidence(summary), {
+            "identity_state": "confirmed",
+            "object_relation": "self",
+            "authorization_expected": "allowed",
+            "access_result": "returned",
+        })
         prepared = prepare_input({"status": "ok", "decision": "suspect"}, session=summary)
         self.assertNotIn("BOLA", generation_schema(catalog(prepared), input_facts(prepared))["properties"]["decision"]["enum"])
         run = analyze_stage2(prepared, config=MODEL_CONFIG, backend=Replies())  # #312: facts decide, no model call
         self.assertEqual((run["model_calls"], run["result"]["analysis"]["decision"]), (0, "정상"))
+
+    def test_anonymous_block_is_recorded_without_inventing_identity_or_policy(self):
+        summary = summarize_session([
+            event("/api/getNote", query="username=bob", status=403, anchor=True, actor=None,
+                  content={"status": "error"})
+        ], ownership=Ownership(CONFIG))
+        self.assertEqual(local_authorization_evidence(summary), {
+            "identity_state": "anonymous",
+            "object_relation": "unknown",
+            "authorization_expected": "unknown",
+            "access_result": "blocked",
+        })
 
     def test_username_from_an_earlier_response_links_the_queried_object(self):
         # #214 #5: /api/user/{id} returned the username just before getNote?username= read it
@@ -183,6 +268,7 @@ class ConsistencyRetryTests(unittest.TestCase):
         backend = Replies(self.hold, self.bola)
         run = self.run_model(backend)
         self.assertEqual((run["model_calls"], run["result"]["analysis"]["decision"]), (2, "BOLA"))
+        self.assertEqual([item["outcome"] for item in run["model_call_telemetry"]], ["retry", "accepted"])
         self.assertIn("BOLA 조합과 같은데 decision이 보류", backend.calls[1])
 
     def test_second_inconsistent_answer_is_an_error(self):

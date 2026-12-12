@@ -76,6 +76,7 @@
     "transfer_policy": {
       "enum": [
         "summary",
+        "categorical_summary",
         null
       ]
     },
