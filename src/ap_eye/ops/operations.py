@@ -5,7 +5,6 @@ import hashlib
 import json
 import logging
 import os
-import re
 import secrets
 import threading
 import time
@@ -100,6 +99,10 @@ class OwnershipSave(Body):
 
 class OwnershipCheck(Body):
     config: dict
+
+
+class OwnershipSwitch(Body):
+    enabled: bool  # #288: use the newest saved version in the first stage (off by default)
 
 
 class RuleBackupRequest(Body):
@@ -293,6 +296,9 @@ def fingerprint(value: object) -> str:
     return hashlib.sha256(str(value).encode()).hexdigest()[:24]
 
 
+UNMAPPED = '/unmapped'  # mask_unregistered_paths() puts this path on requests to APIs missing from the spec
+
+
 def inventory_signature(conn) -> str:
     return fingerprint(sorted((row['method'], row['path']) for row in list_apis(conn) if 'openapi' in row['sources']))
 
@@ -366,10 +372,19 @@ def screen_event(row: dict, event: dict, screening: dict, pending_jev: dict) -> 
 SEQUENCE_LIMIT = 5000  # raw object numbers kept in memory for the sequential flag (#234), never stored
 
 
+ANY_CONFIG = object()  # normalize_events callers that do not know which rules the gateway should have used
+
+
+def _other_config(event: dict, expected) -> bool:
+    """#317 review: gateway evidence on this line was derived with other ownership rules than the ones in use."""
+    evidence = event.get("evidence")
+    return expected is not ANY_CONFIG and isinstance(evidence, dict) and evidence.get("config") not in expected
+
+
 def normalize_events(conn, events: list[dict], *, ownership=None, identity: dict | None = None,
                      rule_paths: list[str] | None = None, sequence: list | None = None,
                      projected: list | None = None, screening: dict | None = None,
-                     pending_jev: dict | None = None) -> tuple[list[dict], int]:
+                     pending_jev: dict | None = None, evidence_config=ANY_CONFIG) -> tuple[list[dict], int]:
     """Discard headers/bodies/query; ambiguous or absent object IDs remain null.
 
     Routes listed in analyzers/path_query_routes.json (none by default) get a derived `path_query_conflict`
@@ -382,10 +397,21 @@ def normalize_events(conn, events: list[dict], *, ownership=None, identity: dict
 
     Response owners (#233): with an `ownership` configuration, the response body is read here, before
     it is discarded, and each event gets `owners` (fingerprinted owner IDs, [] when unknown),
-    `owner_status` and `owner_is_other` (1/0/-1). A login response (even an anonymous request) links
-    its token fingerprint to the user ID in `identity`, which callers keep between reads; only reads
+    `owner_status`, `owner_is_other` (1/0/-1) and `owner_config` (#288: the first characters of the
+    configuration's revision, so the post-apply check counts only reads made with it). A login response
+    (even an anonymous request) links its token fingerprint to the user ID in `identity`, which callers
+    keep between reads; only reads
     after the login use it. `rule_paths` are the original paths for matching the configured routes
     when `events` had unregistered paths masked; they are never stored.
+
+    Gateway evidence (#317 review): the integrated service's gateway derives owners and logins itself, with the
+    rules it had when the request passed, and marks each line with them (`evidence.config`). A line logged before
+    a switch change and read after it would otherwise get the new `owner_config`. `evidence_config` holds the
+    marks the rules in use put on such lines (`ownership_settings.Active` info `evidence`: their config_mark, and
+    None for the gateway's own AP_EYE_OWNERSHIP). An evidence line with another mark links no login, and its
+    owners are not used: `owners` [], `owner_status` "other_config", `owner_is_other` -1 and `owner_config` the
+    line's own mark, so neither the first stage nor the post-apply check counts it. Lines without gateway evidence
+    are derived here from the body with the rules in use and are not affected.
 
     Sequential object access (#189, #234): every event gets `record_sequential` (1/0/-1), computed here
     from the raw object numbers before the auto-ingest path hashes record_id. The rule looks at the
@@ -404,6 +430,7 @@ def normalize_events(conn, events: list[dict], *, ownership=None, identity: dict
     for analysis after rule/ML routing. It captures the body, the previous requests and the requester
     identity at this event. Those values never enter the normalized rows.
     """
+    from ap_eye.screening.features import request_object_id
     templates = spec_templates([row for row in list_apis(conn) if "openapi" in row["sources"]])
     if screening is not None:
         from ap_eye.screening.jev import Projection
@@ -418,8 +445,10 @@ def normalize_events(conn, events: list[dict], *, ownership=None, identity: dict
     for index, event in enumerate(events):
         if ownership is not None:
             route = rule_paths[index] if rule_paths is not None else event["path"]
-            login = (login_identity(event, ownership.login_rule(event["method"], route))
-                     or self_identity(event, ownership.self_rule(event["method"], route)))
+            other_config = _other_config(event, evidence_config)
+            # A login the gateway linked with other rules is not used; self endpoints are read from the body here.
+            login = None if other_config else login_identity(event, ownership.login_rule(event["method"], route))
+            login = login or self_identity(event, ownership.self_rule(event["method"], route))
             if login is not None:
                 identity.pop(fingerprint(login[0]), None)  # newest login last, so trimming keeps it
                 identity[fingerprint(login[0])] = fingerprint(login[1])
@@ -430,9 +459,14 @@ def normalize_events(conn, events: list[dict], *, ownership=None, identity: dict
             anonymous += 1
             continue
         path = normalize_path(event["path"], templates, event["method"])
-        segments, actual = path.split("/"), event["path"].split("/")
-        variables = [i for i, segment in enumerate(segments) if re.fullmatch(r"\{[^{}]+\}", segment)]
-        object_id = actual[variables[0]] if len(variables) == 1 and len(segments) == len(actual) else None
+        owner_rule = ownership.owner_rule(event["method"], route) if ownership is not None else None
+        # Same object ID rule as collector_events (#318): path variable, else a reviewed owner query key. Not for
+        # a masked path (UNMAPPED): its query would give the unregistered API's object to the shared bucket.
+        # Checked twice (#333 review): a changed path, and the sentinel itself in case a literal /unmapped
+        # request also has an owner rule. Either way the ID is left out, never guessed.
+        query_key = (owner_rule.query if owner_rule is not None and route == event["path"] != UNMAPPED
+                     else None)
+        object_id = request_object_id(event, path, query_key)
         actor = fingerprint(event["actor"])
         row = {"timestamp": event["time"], "api_id": f"{event['method']} {path}",
                "actor": actor, "record_id": object_id, "status": event["status"],
@@ -449,12 +483,17 @@ def normalize_events(conn, events: list[dict], *, ownership=None, identity: dict
         if conflict is not None:
             row[CONFLICT_FIELD] = conflict
         if ownership is not None:
-            owners, status = response_owners(event, ownership.owner_rule(event["method"], route))
-            row["owners"] = sorted({fingerprint(owner) for owner in owners})
-            row["owner_status"] = status
-            own = identity.get(actor)
-            row["owner_is_other"] = (int(any(owner != own for owner in row["owners"]))
-                                     if row["owners"] and own is not None else -1)
+            if other_config and owner_rule is not None and owner_rule.query is None:  # owners from the gateway
+                row["owners"], row["owner_status"], row["owner_is_other"] = [], "other_config", -1
+                row["owner_config"] = event["evidence"].get("config")  # the rules that made them, not the ones in use
+            else:
+                owners, status = response_owners(event, owner_rule)
+                row["owners"] = sorted({fingerprint(owner) for owner in owners})
+                row["owner_status"] = status
+                own = identity.get(actor)
+                row["owner_is_other"] = (int(any(owner != own for owner in row["owners"]))
+                                         if row["owners"] and own is not None else -1)
+                row["owner_config"] = ownership_settings.config_mark(ownership.revision)  # #288: which rules made these
         if screening is not None:
             screen_event(row, {**event, "path": rule_paths[index] if rule_paths is not None else event["path"]},
                          screening, pending_jev)
@@ -512,7 +551,7 @@ def mask_unregistered_paths(conn, events: list[dict]) -> list[dict]:
     templates = spec_templates(row for row in list_apis(conn) if 'openapi' in row['sources'])
     return [event if any(method == event['method'] and pattern.fullmatch(event['path'])
                          for pattern, _, method in templates)
-            else {**event, 'path': '/unmapped'} for event in events]
+            else {**event, 'path': UNMAPPED} for event in events]
 
 
 def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
@@ -548,12 +587,15 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
     if gateway_path == demo_path.resolve():
         gateway_path = None  # This known log belongs to compose's built-in test-api.
     # #233: read once here, so a wrong AP_EYE_OWNERSHIP file fails at startup, not on the first import.
-    # The manual import and the auto-ingest worker (server.py) use this object for the server's life
-    # (#244 review): editing or moving the file later does not stop ingestion; restart to apply a change.
+    # Editing or moving the file later does not stop ingestion; restart to apply a change to the file (#244 review).
+    # #288: the manual import, the auto-ingest worker (server.py) and their evaluations ask `active_ownership`
+    # for every import and read instead, so a saved version applies without a restart while the switch is on.
     from ap_eye.screening.ownership import Ownership
     ownership_source = ownership_file()  # also shown on the owner field page (#286)
-    ownership = Ownership(ownership_source) if ownership_source is not None else None
-    app.state.ownership = ownership
+    app.state.ownership = Ownership(ownership_source) if ownership_source is not None else None  # the file's rules
+    active_ownership = ownership_settings.Active(context, ownership_source,
+                                                 os.environ.get('AP_EYE_OWNERSHIP_SHARE', '').strip() or None)
+    app.state.active_ownership = active_ownership
     auto_enabled = os.environ.get('AP_EYE_AUTO_INGEST') == '1'
     auto_source = os.environ.get('AP_EYE_TRAFFIC_SOURCE', '').strip() if auto_enabled else ''
     replay_lock = threading.Lock()
@@ -734,11 +776,12 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
         try:
             with conn.transaction():
                 projected, pending_jev = [], {}
+                ownership, applied = active_ownership.resolve(conn)  # #288: the same rules as an import now
                 safe_events = mask_unregistered_paths(conn, events)
                 rows, anonymous = normalize_events(
                     conn, safe_events, ownership=ownership, projected=projected,
                     rule_paths=[event['path'] for event in events],
-                    screening=screening_config(), pending_jev=pending_jev,
+                    screening=screening_config(), pending_jev=pending_jev, evidence_config=applied['evidence'],
                 )
                 if not rows:
                     raise HTTPException(400, '요청자를 확인할 수 있는 로그가 없습니다')
@@ -748,10 +791,11 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
                         row['record_id'] = hashlib.sha256(
                             (batch_id + '\0' + row['api_id'] + '\0' + row['record_id']).encode()).hexdigest()
                 batch = {**context, **counts, 'source_id': 'log-replay:' + batch_id,
-                         'anonymous': anonymous, 'events': rows, 'ml_requests': projected}
+                         'anonymous': anonymous, 'events': rows, 'ml_requests': projected,
+                         'ownership': ownership_settings.provenance(applied)}
                 rules, revision = rule_snapshot(conn)
                 evaluated = evaluate_import(conn, batch_id, batch, user['username'], rules, revision,
-                                            origin='log_replay', pending_jev=pending_jev, ownership=ownership)
+                                            origin='log_replay', ownership=ownership, pending_jev=pending_jev)
                 metadata = {**context, 'parsed': counts['parsed'], 'evaluated': evaluated}
                 put(conn, 'traffic_replay', user, metadata, record_id=batch_id)
                 auth.audit(conn, user['username'], 'traffic.log_replay', 'ok', batch_id, metadata)
@@ -788,10 +832,12 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
             raise HTTPException(400, "1~5000개의 해석 가능한 요청이 필요합니다")
         with conn.transaction():
             projected: list[dict] = []
-            normalized, anonymous = normalize_events(conn, events, ownership=ownership, projected=projected)
+            ownership, applied = active_ownership.resolve(conn)  # #288: what the first stage uses now
+            normalized, anonymous = normalize_events(conn, events, ownership=ownership, projected=projected,
+                                                     evidence_config=applied['evidence'])  # #317 review
             record_traffic(conn, events)
             payload = {**counts, "anonymous": anonymous, "analyzable": len(normalized), "events": normalized,
-                       "ml_requests": projected,
+                       "ml_requests": projected, "ownership": ownership_settings.provenance(applied),
                        "security": summarize_security(events),
                        "source_name": test_source or body.source_name.strip(), "source_id": source_id,
                        "confirmed_real": not bool(test_source),
@@ -1088,7 +1134,8 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
                                          lambda action, target: auth.audit(conn, user['username'], action, 'ok', target)))
         return {'deleted': key}
 
-    # #286: owner field suggestions and the saved ownership configuration. Saving does not apply it (#288).
+    # #286: owner field suggestions and the saved ownership configuration. #288: saving alone does not apply it;
+    # with the switch on, the newest saved version is used from the next ingested request on.
     # Same log as the traffic import: the built-in test-api log (demo_path) is not this server's traffic (#292 review).
     suggest_log = gateway_path
 
@@ -1098,10 +1145,31 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
         except ownership_settings.OwnershipError as problem:
             raise HTTPException(problem.status, problem.message) from None
 
+    def ownership_state(conn, saved=None) -> dict:
+        saved = saved if saved is not None else ownership_settings.latest(conn, context)
+        _, applied = active_ownership.resolve(conn)
+        batch = current_traffic(conn)
+        return {'saved': saved, 'running': ownership_source, 'server_log': suggest_log is not None,
+                'switch': ownership_settings.switch(conn, context),
+                'active': ownership_settings.provenance(applied),
+                'applied': applied['source'] == 'saved' and saved is not None and applied['version'] == saved['id'],
+                'gateway': active_ownership.gateway,
+                'check': ownership_settings.check(batch['payload'].get('events', []) if batch else [], applied['revision']),
+                'limits': {'reads': ownership_settings.MIN_READS, 'requesters': ownership_settings.MIN_REQUESTERS,
+                           'other': ownership_settings.OTHER_LIMIT, 'no_owner': ownership_settings.MISSING_LIMIT}}
+
     @app.get('/api/analyzers/ownership')
     def ownership_view(_user=Depends(require('admin')), conn=Depends(db)):
-        return {'saved': ownership_settings.latest(conn, context), 'running': ownership_source,
-                'server_log': suggest_log is not None, 'applied': False}
+        return ownership_state(conn)
+
+    @app.post('/api/analyzers/ownership/switch')
+    def ownership_switch(body: OwnershipSwitch, user=Depends(require('admin')), conn=Depends(db)):
+        """#288: turn the use of the saved version on or off. Every change is audited."""
+        ownership_call(lambda: ownership_settings.set_switch(
+            conn, context, user['username'], body.enabled,
+            lambda action, target: auth.audit(conn, user['username'], action, 'ok', target)))
+        active_ownership.publish(conn)
+        return ownership_state(conn)
 
     @app.post('/api/analyzers/ownership/suggest')
     def ownership_suggest(body: OwnershipSuggest, _user=Depends(require('admin')), conn=Depends(db)):
@@ -1134,12 +1202,14 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
         saved = ownership_call(lambda: ownership_settings.save(
             conn, context, user['username'], body.config, body.revision,
             lambda action, target: auth.audit(conn, user['username'], action, 'ok', target)))
-        return {'saved': saved, 'applied': False}
+        active_ownership.publish(conn)  # with the switch on, the new version is the one in use (#288)
+        return ownership_state(conn, saved)
 
     @app.post('/api/analyzers/ownership/check')
     def ownership_check(body: OwnershipCheck, _user=Depends(require('admin'))):
         """The configuration as a download would write it, after the same checks as a save (#292 review)."""
-        return {'config': ownership_call(lambda: ownership_settings.validate_config(body.config))}
+        return {'config': ownership_call(lambda: ownership_settings.check_size(
+            ownership_settings.validate_config(body.config)))}
 
     @app.post("/api/scans/preview")
     def preview_scan(body: ScanPlan, user=Depends(require("admin")), conn=Depends(db)):

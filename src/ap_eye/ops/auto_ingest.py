@@ -18,9 +18,10 @@ from ap_eye.collector.gateway import read_gateway_log
 from ap_eye.analyzers.security_features import summarize_security
 from ap_eye.inventory.store import connect
 from ap_eye.inventory.traffic import record_traffic
-from .operations import (chart_events, inventory_signature, mask_unregistered_paths, normalize_events, ownership_config, put,
-                         rule_snapshot, screening_config)
+from .operations import (ANY_CONFIG, chart_events, inventory_signature, mask_unregistered_paths, normalize_events,
+                         ownership_config, put, rule_snapshot, screening_config)
 from .live_analysis import evaluate_import
+from .ownership_settings import provenance
 
 MAX_READ = 1_000_000
 # #234: raw object numbers of the last 600 seconds per log, for the sequential flag. In memory only, by
@@ -111,9 +112,14 @@ def ingest_once(dsn: str, path: Path, source_id: str, *, test_source: str | None
 
     `ownership` is the response owner configuration loaded at startup (#244 review). Without it this
     one call reads AP_EYE_OWNERSHIP itself; the worker never does that per tick.
+    #288: the server passes its `ownership_settings.Active` instead. It is asked inside this read's
+    transaction, so a saved version applies from this read on without a restart, and it hands the same
+    version to the integrated service's gateway. The requester links kept between reads are dropped when
+    the login rules change: they were made by the old rules.
     """
     if ownership is _FROM_ENV:
         ownership = ownership_config()
+    active = ownership if hasattr(ownership, 'resolve') else None
     if screening is _FROM_ENV:
         screening = screening_config()
     if not source_id.strip() or len(source_id) > 200 or not path.is_file():
@@ -128,6 +134,10 @@ def ingest_once(dsn: str, path: Path, source_id: str, *, test_source: str | None
             conn.execute('SELECT pg_advisory_xact_lock(hashtext(%s))', (key,))
             row = conn.execute("SELECT payload FROM ops_records WHERE kind='ingest_cursor' AND id=%s FOR UPDATE", (key,)).fetchone()
             previous = row['payload'] if row else {}
+            applied = None
+            if active is not None:
+                active.publish(conn)
+                ownership, applied = active.resolve(conn)
             if previous.get('state') == 'gap':
                 return {'state': 'gap', 'parsed': 0, 'failed': 0, 'pending_bytes': 0}
             offset = previous.get('offset', 0)
@@ -202,6 +212,8 @@ def ingest_once(dsn: str, path: Path, source_id: str, *, test_source: str | None
             # #233: logins seen in earlier reads link later reads; original paths only match owner rules.
             # Not `identity`: that name is the log file's device:inode below.
             owner_logins = dict(previous.get('owner_logins') or {})
+            if applied is not None and 'owner_logins_rules' in previous and previous['owner_logins_rules'] != applied['logins']:
+                owner_logins = {}  # #288 decision 2: links made by other login rules
             # #246 review: a copy, kept only after the commit below. A rolled-back read is read again and
             # must not meet its own numbers (step 0) in memory.
             sequence = list(_SEQUENCES.get(key, []))
@@ -217,7 +229,9 @@ def ingest_once(dsn: str, path: Path, source_id: str, *, test_source: str | None
             normalized, anonymous = normalize_events(conn, safe_events, ownership=ownership,
                                                      identity=owner_logins, rule_paths=[event['path'] for event in events],
                                                      sequence=sequence, projected=projected, screening=read_screening,
-                                                     pending_jev=pending_jev)
+                                                     pending_jev=pending_jev,
+                                                     # #317 review: gateway lines made with other rules are not used
+                                                     evidence_config=applied['evidence'] if applied is not None else ANY_CONFIG)
             for event in normalized:
                 if event['record_id'] is not None:
                     event['record_id'] = hashlib.sha256(
@@ -250,6 +264,8 @@ def ingest_once(dsn: str, path: Path, source_id: str, *, test_source: str | None
                        'environment': environment, 'inventory_signature': inventory_signature(conn),
                        'min_valid_start': cutoff,
                        'last_seen': max((event['time'] for event in events), default=previous.get('last_seen'))}
+            if applied is not None:
+                payload['ownership'] = provenance(applied)
             previous_batch = previous.get('batch_id')
             batch = previous_batch or secrets.token_hex(16)
             rules, revision = rule_snapshot(conn)
@@ -269,6 +285,7 @@ def ingest_once(dsn: str, path: Path, source_id: str, *, test_source: str | None
                      'tail_digest': tail_digest,
                      'events': retained, 'ml_requests': ml_retained, 'chart_events': retained_chart, 'security': security,
                      'owner_logins': owner_logins,  # #233 token fingerprint -> user fingerprint, pseudonyms only
+                     **({'owner_logins_rules': applied['logins']} if applied is not None else {}),
                      'min_valid_start': cutoff,
                      'last_seen': payload['last_seen'], 'state': 'running',
                      'checked_at': datetime.now(timezone.utc).isoformat(),
@@ -306,8 +323,9 @@ def run_worker(dsn: str, path: Path, source_id: str, stopped: threading.Event, *
                screening=_FROM_ENV) -> None:
     """Dedicated loop; chart requests never drive this worker or mutate the DB.
 
-    The server passes the ownership configuration it loaded at startup. The file is never read again
-    per tick (#244 review), so editing or moving it later does not stop ingestion.
+    The server passes its `ownership_settings.Active` (#288): the AP_EYE_OWNERSHIP file it loaded at startup,
+    or the saved version while the ownership switch is on. The file is never read again per tick (#244
+    review), so editing or moving it later does not stop ingestion.
     """
     environment = 'test' if test_source else 'observed'
     if ownership is _FROM_ENV:

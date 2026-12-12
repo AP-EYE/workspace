@@ -544,8 +544,8 @@ IP·UA는 원문을 남기지 않으면서도 "같은 값인지"는 알아야 �
 
 | 피처 | 계산 | 결측(-1) | 분모(`support`) |
 |---|---|---|---|
-| `sequential_owner_count` (1단계, PR #191 리뷰안) | 순차 표시가 1이고 소유자를 읽은 응답들의 서로 다른 소유자 수. 내 객체를 연달아 열면 1, 여러 사람 객체를 열거하면 여러 명 | 그런 응답이 없음(`no_sequential_owner`), 소유자 정보 없는 이벤트(`not_computed`) | 그런 응답 수 |
-| `owner_other_ratio` (2단계) | 요청자 ID를 확인한 2xx 응답 중 남의 소유자 비율 | 확인한 응답이 없음(`no_owner_identity`), `not_computed` | 확인한 응답 수 |
+| `sequential_owner_count` (1단계, PR #191 리뷰안) | 순차 표시가 1이고 소유자를 읽은 응답들의 서로 다른 소유자 수. 내 객체를 연달아 열면 1, 여러 사람 객체를 열거하면 여러 명 | 그런 응답이 없음(`no_sequential_owner`), 소유자 정보 없는 이벤트(`not_computed`), 창의 모든 요청에 소유자 규칙이 없음(`not_configured`, #318) | 그런 응답 수 |
+| `owner_other_ratio` (2단계) | 요청자 ID를 확인한 2xx 응답 중 남의 소유자 비율 | 확인한 응답이 없음(`no_owner_identity`), `not_computed`, 창의 모든 요청에 소유자 규칙이 없음(`not_configured`, #318) | 확인한 응답 수 |
 
 분모는 #191 때와 같이 피처가 아니라 `support`로 낸다. 기준 창이 0인 사용자에게 숫자 가드 오탐이 나지 않게 하려는 것이다.
 
@@ -587,7 +587,7 @@ IP·UA는 원문을 남기지 않으면서도 "같은 값인지"는 알아야 �
 
 운영 서버(`ops/operations.py`, `ops/auto_ingest.py`)도 저장 이벤트에 소유자 정보를 넣는다.
 
-- **설정:** 환경 변수 `AP_EYE_OWNERSHIP`에 위 설정 형식의 JSON 파일 경로를 준다. 예: `src/examples/ownership-vulnshop.json`(토큰 로그인), `src/examples/ownership-memos.json`(쿠키 로그인). 비우면 지금처럼 소유자 키를 넣지 않는다(피처는 `not_computed`). 파일이 틀리면 서버가 뜰 때 실패한다. 파일은 서버가 뜰 때 한 번만 읽고, 수동 반영과 자동 수집 워커가 그 설정을 서버가 꺼질 때까지 쓴다(#244 리뷰). 그래서 뜬 뒤에 파일을 옮기거나 고쳐도 수집이 멈추지 않고, 바꾼 설정은 서버를 다시 띄워야 반영된다.
+- **설정:** 환경 변수 `AP_EYE_OWNERSHIP`에 위 설정 형식의 JSON 파일 경로를 준다. 예: `src/examples/ownership-vulnshop.json`(토큰 로그인), `src/examples/ownership-memos.json`(쿠키 로그인). 비우면 지금처럼 소유자 키를 넣지 않는다(피처는 `not_computed`). 파일이 틀리면 서버가 뜰 때 실패한다. 파일은 서버가 뜰 때 한 번만 읽고, 수동 반영과 자동 수집 워커가 그 설정을 서버가 꺼질 때까지 쓴다(#244 리뷰). 그래서 뜬 뒤에 파일을 옮기거나 고쳐도 수집이 멈추지 않고, 바꾼 설정은 서버를 다시 띄워야 반영된다. **#288부터:** 대시보드에서 저장한 설정은 관리자가 "소유자 판정 사용" 스위치를 켜면 재시작 없이 다음 수집부터 쓰인다. 스위치가 꺼져 있거나 저장본이 없으면 위 파일을 그대로 쓴다([소유자 필드 추천 11절](../2026-11-25-owner-field-suggestion/README.md)).
 - **저장:** `normalize_events()`가 본문을 버리기 전에 응답 소유자와 로그인 응답을 읽는다. 저장 이벤트에는 `owners`(요청자처럼 SHA-256 앞 24자리로 다시 해시), `owner_status`, `owner_is_other`만 남는다. 소유자 원래 값, 토큰, 본문은 남지 않는다.
 - **로그인 이어받기:** 자동 수집은 로그를 몇 초마다 나눠 읽는다. "토큰 지문 → 사용자" 짝을 수집 커서의 `owner_logins`에 가명으로 남겨 다음 읽기에서 쓴다(최근 1000개). 로그인 요청은 인증 헤더가 없어 비로그인으로 세지만, 그 응답으로 짝은 만든다.
 - **경로:** 자동 수집은 명세에 없는 경로를 `/unmapped`로 바꿔 저장한다. 소유자·로그인 규칙은 원래 경로로 맞추고, 원래 경로는 저장하지 않는다.
@@ -628,8 +628,43 @@ IP·UA는 원문을 남기지 않으면서도 "같은 값인지"는 알아야 �
   1. `group_session`은 기준 요청의 **단일 사용자 세션**(보통 행위자 1명)만 모으므로 `owner_suggest.py` 기준(`MIN_ACTORS=2`, `MIN_PER_ACTOR=3`, `MIN_TOTAL=10`)을 채울 수 없어 대부분 `insufficient_traffic`이 된다.
   2. 2차 보강(특히 ES MCP 단일 세션 조회)에서 다른 사용자 트래픽까지 ES로 넓혀 조회하면 최소 권한 경계에 어긋난다.
   3. VulnShop 시험에서 동점(`close_to_next`)과 낮은 신뢰도(`low_confidence`) 후보가 나왔고, 미확인 후보를 소형 로컬 모델에 넘기면 `workspaceId`·객체 `id` 같은 오답 필드에 고착될 위험이 있다. `#235`·`#286`·`#288`처럼 사람이 확인·적용하는 원칙을 유지한다.
-- **1차와 2차의 설정 일치 및 #288 연동:** `ops/server.py`가 기동 시 읽은 `app.state.ownership` 스냅샷(`#244`)을 1차(`normalize_events`, `auto_ingest`, `live_analysis.evaluate_import`)와 2차(`stage2_jobs.run_worker` → `process_one` → `session_context.enrich` / `mcp_context.enrich` → `es_mcp` `AP_EYE_OWNERSHIP_JSON`)가 함께 사용한다. 기동 뒤 `AP_EYE_OWNERSHIP` 파일을 수정해도 1차와 2차가 같은 스냅샷을 유지하며, `stage2_jobs.process_one`은 `.resolve(conn)` 호출을 지원해 열린 `#288`(PR #317)의 `ownership_settings.Active`와도 호환된다. CLI(`collector.session_summary`, `model.stage2_session`)는 `--ownership` 또는 `AP_EYE_OWNERSHIP`을 읽는다.
-- **확인:** `test_session_summary`, `test_app_independent_context`, `test_stage2_session`, `test_session_context`, `test_service_enrichment`, `test_ops_owner` 등 `#259` 관련 6개 모듈 88건, CI Python 테스트 포함 29개 모듈 658건(7건 Docker·DB·`skops` 조건부 건너뜀), `test_live_analysis_routing`·`test_stage2_routing_jobs` 비-DB 24건(PostgreSQL 20건 건너뜀), 대시보드 UI 8종으로 VulnShop·Memos 회귀, `owner_candidates` 후보 구분, 32KB 축약·가명화·원문 미포함, 기동 후 설정 파일 수정 시 1차/2차 스냅샷 일치(합성 입력)를 확인했다(실제 앱 기동, PostgreSQL 통합 DB, 실모델 LLM 호출은 미실행).
+- **파일 설정 스냅샷 및 #332 후속:** 2차(`stage2_jobs.run_worker` → `process_one` → `session_context.enrich` / `mcp_context.enrich` → `es_mcp` `AP_EYE_OWNERSHIP_JSON`)에는 기동 시 읽은 `app.state.ownership` 스냅샷(`#244`)을 전달한다. #317 병합 후 1차는 `app.state.active_ownership`을 사용한다. 저장본 적용 스위치를 바꿀 때 2차도 같은 설정을 사용하도록 워커를 연결하고 `evidence.config` 버전을 검사하는 작업은 [#332](https://github.com/AP-EYE/workspace/issues/332)에서 함께 처리한다. `stage2_jobs.process_one`의 `.resolve(conn)` 지원은 그 연결점이다. CLI(`collector.session_summary`, `model.stage2_session`)는 `--ownership` 또는 `AP_EYE_OWNERSHIP`을 읽는다.
+- **확인(2026-12-13):** 최신 `develop`(`49f4d59`) 반영 후 CI Python 목록과 소유자·라우팅·쿼리 회귀 테스트를 함께 실행해 908건 중 706건 통과, 202건 조건부 건너뜀을 확인했다. 대시보드 UI 8종도 통과했다. 합성 입력으로 VulnShop·Memos 회귀, 후보/확정 소유자 구분, 32KB·2KB 축약 시 기준 요청의 소유자 및 권한 근거 보존, 가명화·원문 미포함, 파일 설정 스냅샷 전달을 검증했다. 실제 앱 기동, PostgreSQL 통합 DB, 실모델 LLM 호출은 로컬에서 실행하지 않았다.
+
+## 12. 구현: `screening-features/7`, `request-features/3` (#318 #289 로그 진단)
+
+#289 공유 데이터셋([`issue289-development-v1`](../../dataset/issue289-development-v1/TEAM-GUIDE.md))의 입력 파일(train 52,632건, calibration 10,528건, development 11,461건)에 공통 창 피처 21개, ML 창 피처 4개, ML 요청 피처 8개를 돌려 결측과 그 이유를 셌다. 정답 파일(`*-truth`)과 봉인된 평가 후보는 쓰지 않았다. 성능 검증과 재학습은 하지 않았다.
+
+다시 돌리는 법: `cd src && python -m ap_eye.research.feature_gaps_289` (수정 전 객체 ID 규칙은 `--before-318`). 공유 행은 가명이라 원시 게이트웨이 이벤트를 다시 만들 수 없다. 그래서 행을 `collector_events`가 만들었을 안전한 행으로 옮겨 `features.window`, `behavior_rules.aggregate_window`와 `window_to_vector`에 넣었다. 창은 300초, API·요청자별이다. 아래 숫자는 train 창 17,070개 기준이다.
+
+### 고친 것
+
+| | 찾은 것 | 고친 것 | 결과 (train 창) |
+|---|---|---|---|
+| A | 객체를 쿼리로 고르는 API(DVAPI `GET /api/getNote?username=`, VulnShop `GET /api/cart?user_id=`)는 경로에 변수가 없어 `record_id`가 없었다. 창의 `distinct_object_count`가 항상 -1이었다. | 경로 변수가 없으면, 검토한 소유자 규칙의 `query` 키(#281) 값을 객체 ID로 쓴다(`features.request_object_id`). 값이 정확히 하나일 때만 쓰고, 경로 변수가 있으면 경로가 우선이다. 운영 경로(`ops/operations.normalize_events`)도 같은 함수를 쓴다. 명세에 없어 `/unmapped`로 가린 경로에는 쓰지 않는다. | getNote 창 1,157개의 `distinct_object_count` 결측이 0이 됐다. 전체 결측은 12,410개에서 11,253개로 줄었다. |
+| C | 소유자 규칙이 없는 API의 창도 `owner_other_ratio` 결측 이유가 `no_owner_identity`(요청자 ID를 확인하지 못함)였다. | 창의 모든 요청이 `owner_status = not_configured`이면 이유를 `not_configured`로 적는다. `sequential_owner_count`도 같다. 값은 바뀌지 않는다. | `owner_other_ratio` 결측 11,253개 중 9,415개가 `not_configured`, 1,838개가 `no_owner_identity`로 나뉜다. |
+
+A로 `record_id`가 생긴 API는 `record_sequential`(숫자 ID일 때), 요청별 `recent_distinct_objects`·`object_seen_before`, ML 창 `distinct_ratio`, ML 요청 추가 피처 `unique_targets_recent`도 값이 바뀐다. 그래서 공통 피처는 `screening-features/7`, 요청별 피처는 `request-features/3`으로 올렸다. 기준 창은 분석할 때마다 보관된 요청에서 새로 계산하므로(`ops/live_analysis.semif_result`), 이전 버전으로 저장한 창을 다시 읽어 계산하는 곳은 없다. 이미 저장된 판정 결과에는 계산할 때의 버전이 그대로 남는다.
+
+규칙 엔진 판정도 바뀐다. 기본 규칙 `denied_multi_object_403`(`analyzers/rules.json`, 5분 안에 서로 다른 객체 5개 이상 403)은 객체 ID가 없는 403 요청이 있으면 판단을 보류했다(`insufficient_data`). 이제 쿼리로 객체를 고르는 API에서도 403 객체를 세어, 예를 들어 getNote에서 서로 다른 `username` 5개에 403을 받으면 경보가 난다(`test_ops_sequential.QueryObjectTests`). #312 사전 필터와 Jev는 원본 이벤트를 직접 읽으므로 이 수정과 관계없다.
+
+### 모델 번들 호환
+
+- 요청 모델 번들(develop의 #214 `vulnshop_request_bola_v1`, 리뷰 중인 PR #327의 `request_bola_multimodel_v1`)은 둘 다 VulnShop `GET /api/users/{id}`만 쓴다. 이 API는 경로 변수가 있어 A로 값이 바뀌지 않는다. **두 번들은 재학습 없이 그대로 쓸 수 있다.**
+- ML 요청 피처 계약 `ap-eye.ml-request-features/2`는 올리지 않았다. 올리면 기존 번들이 모두 읽히지 않게 된다(fail closed). 소유자 `query` 규칙이 있는 API로 번들을 새로 만들 때만 `record_sequential` 분포가 달라지므로, 그런 번들은 #318 이후 코드로 학습해야 한다. 이 판단은 ML 코드 담당(h34hg0)의 리뷰로 확정한다.
+- #289 데이터셋에 미리 계산된 `features`는 데이터셋을 만들 때 고정된 값이라 이 수정으로 바뀌지 않는다.
+
+### 고치지 않은 것
+
+| 묶음 | 내용 | 이유 |
+|---|---|---|
+| ML 창 `distinct_ratio` | 객체 ID가 하나도 없는 창(train 11,253개)에서 `0 / 요청 수 = 0`이 된다. `ml_window_adapter`가 적어 둔 "결측을 0으로 바꾸지 않는다"와 어긋난다. | `behavior_rules.aggregate_window`는 ML 코드 담당(h34hg0)의 코드다. 빈 값으로 바꾸면 그 창은 점수를 못 매기게 되므로 방향을 담당자와 정한다. |
+| 소유자 설정 | VulnShop `GET /api/cart`는 정상 사용에서 쿼리 없이 호출되어(1,951건) 소유자를 못 구한다. 응답 `/user_id`가 로그인 사용자와 같았다(세션으로 이은 1,951건 모두). | 피처 코드가 아니라 데이터셋의 소유자 설정(`policy-observation-config.json`) 문제다. 데이터셋 담당과 제품 소유자 설정에 따로 알린다. |
+| 데이터 한계 | IP·User-Agent·IP 평판 피처 4개(`ip_distinct_count`, `ua_distinct_count`, `ua_automation_ratio`, `ip_reputation`)는 공유 데이터에 출처 정보가 없어 모든 창에서 -1이다. 소유자 규칙이 없는 API는 `OTHER_CONFIG_UNMAPPED` 하나로 가려져 있다(전체 요청의 약 절반). 숫자 객체 ID는 가명이라 순차 표시를 다시 계산할 수 없다. | 코드가 아니라 데이터 형식 때문이다. |
+| 정의상 결측 | 요청 1건짜리 창의 간격 피처(그래서 ML 창의 52%를 점수 매길 수 없음), UUID·문자열 ID의 순차 표시, 2xx가 아닌 응답의 소유자, 정상 창에서 늘 -1인 `sequential_owner_count`(#191 리뷰 설계) | 정의대로다. |
+| 정의 차이 | ML 요청 `response_object_count`는 모든 상태 코드에서 세고, 공통 창 `response_object_sum`은 2xx만 센다. | 각자 정의대로 계산된다. |
+
+확인한 것: VulnShop `GET /api/users/{id}`의 `owner_is_other`를 세션으로 로그인과 이어 다시 계산하니, 데이터셋에 미리 계산된 값과 6,486건 모두 같았다.
 
 ## 한계
 
