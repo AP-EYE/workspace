@@ -32,18 +32,20 @@ class FakeProvider:
                              load_duration_seconds=.01 if self.name == 'qwen' else None)
 
 
-def fixture(root: Path, count=4):
-    common = {'log_facts': {}, 'observations': {}, 'conclusion_reasons': REASONS}
-    source_hash = digest(canonical(common))
+def fixture(root: Path, count=4, common=None, commons=None):
+    if common is None:
+        common = {'log_facts': {}, 'observations': {}, 'conclusion_reasons': REASONS}
     source = {'batch': 'fixture', 'raw_sha256': 'a' * 64, 'manifest_sha256': 'b' * 64,
               'requests_csv_sha256': 'c' * 64}
     records, rows, scores = [], [], []
     for index in range(count):
+        case_common = commons[index] if commons is not None else common
+        source_hash = digest(canonical(case_common))
         case_id, stored = f'case-{index}', f'{index:064x}'
         base = {'case_id': case_id, 'shared_input_sha256': source_hash,
                 'source_manifest': source, 'stored_input_digest': stored}
         records.append(base)
-        rows.append({**base, 'common_input': common})
+        rows.append({**base, 'common_input': case_common})
         scores.append({'case_id': case_id, 'label': 'pending',
                        'operational_model_called': index % 2 == 0})
     lock, inputs, scoring = root / 'inputs.lock.json', root / 'inputs.jsonl', root / 'scoring.jsonl'
@@ -56,6 +58,28 @@ def fixture(root: Path, count=4):
 
 
 class Stage2ModelCompareTests(unittest.TestCase):
+    def test_rejects_non_allowlisted_common_input_before_provider_call(self):
+        safe = {'log_facts': {}, 'observations': {}, 'conclusion_reasons': REASONS}
+        invalid = [
+            {**safe, 'body': 'not-allowed'},
+            {**safe, 'log_facts': {'unexpected': 'confirmed'}},
+            {**safe, 'log_facts': {'identity': 'not-allowed'}},
+            {**safe, 'observations': {'ev:session:unexpected': 'confirmed'}},
+            {**safe, 'observations': {'ev:session:identity': 'not-allowed'}},
+            {**safe, 'conclusion_reasons': {**REASONS, 'hold': 'changed'}},
+        ]
+        with tempfile.TemporaryDirectory() as folder:
+            for index, common in enumerate(invalid):
+                with self.subTest(index=index):
+                    root = Path(folder) / str(index)
+                    root.mkdir()
+                    lock, inputs, _ = fixture(root, 1, common)
+                    azure, qwen = FakeProvider('azure'), FakeProvider('qwen')
+                    with self.assertRaises(EvaluationError):
+                        run_experiment(lock, root / 'output', {'azure': azure, 'qwen': qwen},
+                                       inputs_path=inputs)
+                    self.assertEqual((azure.calls, qwen.calls), (0, 0))
+
     def test_schedule_is_deterministic_and_counterbalanced(self):
         with tempfile.TemporaryDirectory() as folder:
             lock, inputs, _ = fixture(Path(folder))
@@ -68,6 +92,20 @@ class Stage2ModelCompareTests(unittest.TestCase):
                 for provider in ('azure', 'qwen'):
                     positions = [row['provider_position'] for row in entries if row['provider'] == provider]
                     self.assertLessEqual(abs(positions.count(1) - positions.count(2)), 1)
+
+    def test_unique_input_sensitivity_groups_repeated_requests(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            empty = {'log_facts': {}, 'observations': {}, 'conclusion_reasons': REASONS}
+            returned = {'log_facts': {'access': 'returned'},
+                        'observations': {'ev:session:access': 'returned'},
+                        'conclusion_reasons': REASONS}
+            lock, inputs, scoring = fixture(root, 4, commons=[empty, empty, returned, returned])
+            output = root / 'new-output'
+            run_experiment(lock, output, {'azure': FakeProvider('azure'), 'qwen': FakeProvider('qwen')},
+                           inputs_path=inputs)
+            summary = score_experiment(lock, output, scoring, inputs_path=inputs, bootstrap_samples=20)
+            self.assertEqual(summary['paired_timing_unique_input_sensitivity']['cases'], 2)
 
     def test_run_is_no_retry_and_score_uses_case_medians(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -89,7 +127,31 @@ class Stage2ModelCompareTests(unittest.TestCase):
             self.assertEqual(summary['quality']['qwen']['hold_retention'], 1)
             self.assertEqual(summary['quality_operational']['qwen']['total'], 1)
             self.assertEqual(summary['timing']['azure']['cases'], 2)
+            self.assertIn('observed_calls_per_minute', summary['timing']['azure'])
+            self.assertIn('standalone_paced_batch_seconds', summary['timing']['azure'])
             self.assertEqual(summary['paired_timing']['cases'], 2)
+            self.assertEqual(summary['paired_timing_unique_input_sensitivity']['cases'], 1)
+            self.assertEqual(summary['token_reference']['qwen']['run_calls'], 7)
+            self.assertIn('해당 없음', (output / 'table-6.md').read_text(encoding='utf-8'))
+
+    def test_score_marks_schedule_record_mismatch_unverified(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            lock, inputs, scoring = fixture(root, 2)
+            output = root / 'new-output'
+            run_experiment(lock, output, {'azure': FakeProvider('azure'), 'qwen': FakeProvider('qwen')},
+                           inputs_path=inputs)
+            calls_path = output / 'calls.jsonl'
+            calls = [json.loads(line) for line in calls_path.read_text(encoding='utf-8').splitlines()]
+            calls[0]['pair_order'] = 'tampered'
+            calls_path.write_text('\n'.join(json.dumps(row, ensure_ascii=False) for row in calls) + '\n',
+                                  encoding='utf-8')
+            manifest_path = output / 'run-manifest.json'
+            manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
+            manifest['calls_sha256'] = digest(calls_path.read_bytes())
+            manifest_path.write_text(json.dumps(manifest), encoding='utf-8')
+            summary = score_experiment(lock, output, scoring, inputs_path=inputs, bootstrap_samples=10)
+            self.assertEqual(summary['comparison_status'], '미검증')
 
     def test_score_checks_closed_digest_before_opening_bad_gold(self):
         with tempfile.TemporaryDirectory() as folder:

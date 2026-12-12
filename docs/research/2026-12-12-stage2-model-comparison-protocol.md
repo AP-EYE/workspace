@@ -23,7 +23,7 @@ AP-EYE가 저장한 동일 사례 요약을 로컬 Qwen3.5 4B와 Azure GPT-4.1 m
 2. 범주형 `log_facts`, 고정 ref의 `observations`, 고정 `conclusion_reasons`
 3. 공통 최소 3범주 JSON schema, `temperature=0`, `max_output_tokens=512`
 
-공통 입력의 canonical JSON SHA-256을 기록하고 모델별 값이 다르면 그 사례의 비교 수치를 `미검증`으로 처리한다. Azure에는 위 범주형 allowlist만 전송한다. 세션 전체, 자유서술 근거, 경로, query, header, body, cookie, token, IP, User-Agent, 원시·가명 사용자 값과 timestamp는 전송하거나 실험 산출물에 복제하지 않는다.
+공통 입력의 canonical JSON SHA-256을 기록하고 모델별 값이 다르면 그 사례의 비교 수치를 `미검증`으로 처리한다. Azure에는 위 범주형 allowlist만 전송한다. 실행기는 최상위 키, 네 근거 종류, 상태 enum, 고정 observation ref와 결론 문장을 provider 호출 전에 검사하고 하나라도 벗어나면 전체 실행을 중단한다. 세션 전체, 자유서술 근거, 경로, query, header, body, cookie, token, IP, User-Agent, 원시·가명 사용자 값과 원본 로그 timestamp는 전송하거나 실험 산출물에 복제하지 않는다. 실험 호출 시각만 별도 기록한다.
 
 ## 4. 실행 순서
 
@@ -63,7 +63,11 @@ AP-EYE가 저장한 동일 사례 요약을 로컬 Qwen3.5 4B와 Azure GPT-4.1 m
 
 ### 6.2 처리 시간과 사용량
 
-각 사례의 warm timing 2회 중앙값을 먼저 계산한 뒤 모델별 중앙값, IQR, P95, 최대값, 총 batch 시간과 분당 처리 사례 수를 구한다. 동일 사례의 모델 간 시간 차이와 비율을 계산하고, 사례를 재표집 단위로 한 고정 seed bootstrap 95% 신뢰구간을 제시한다. 반복 호출은 독립 사례로 세지 않는다.
+각 사례의 warm timing 2회 중앙값을 먼저 계산한 뒤 모델별 중앙값, IQR, P95, 최대값, 호출 wall 합계와 분당 호출 수를 구한다. 동일 사례의 모델 간 시간 차이와 비율을 계산하고, 사례를 재표집 단위로 한 고정 seed bootstrap 95% 신뢰구간을 제시한다. 반복 호출은 독립 사례로 세지 않는다.
+
+Pacing 처리량은 인터리브 실행에서 실제로 sleep한 시간과 분리한다. provider별 관측 wall time을 순서대로 놓고 각 시작 시각을 `max(이전 시작+최소 간격, 이전 종료)`로 재구성한 단독 순차 batch 시간과 calls/min을 보고한다. 설정 간격으로부터 계산한 장기 시작률 상한도 별도로 제시한다.
+
+실제 30사례가 모델 입력으로는 8개 고유 요약으로 압축됐으므로, 사례 단위 구간과 함께 고유 공통 입력을 재표집 단위로 한 민감도 bootstrap 구간을 제시한다. 품질 지표에는 표본 수 30과 고유 입력 수 8을 함께 적고, 입력 중복을 일반화 근거로 사용하지 않는다.
 
 입력·출력 토큰 수는 tokenizer가 다른 모델 간 입력 동일성의 증거가 아니므로 비용과 모델 내부 처리량 참고값으로만 사용한다. 로컬 모델 비용은 `외부 API 과금 없음`으로만 쓰고 하드웨어·전력비를 0원으로 간주하지 않는다.
 

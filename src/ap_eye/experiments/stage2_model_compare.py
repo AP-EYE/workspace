@@ -24,6 +24,8 @@ from typing import Any, Protocol
 from urllib import error, request
 from urllib.parse import urlsplit
 
+from ap_eye.model.stage2_generation import REASONS
+
 PROTOCOL = 'ap-eye.stage2-model-compare/2'
 PROVIDERS = ('azure', 'qwen')
 CLASSES = ('normal', 'hold', 'bola')
@@ -54,6 +56,20 @@ OUTPUT_SCHEMA = {
 }
 _AZURE_HOST = re.compile(r'[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.'
                          r'(?:openai\.azure\.com|services\.ai\.azure\.com)')
+_COMMON_INPUT_KEYS = frozenset({'log_facts', 'observations', 'conclusion_reasons'})
+_FACT_VALUES = {
+    'identity': frozenset({'anonymous', 'confirmed'}),
+    'object': frozenset({'confirmed'}),
+    'authorization': frozenset({'allowed', 'denied'}),
+    'access': frozenset({'blocked', 'returned'}),
+}
+_OBSERVATION_VALUES = {
+    'identity': frozenset({'anonymous', 'confirmed', 'login_link'}),
+    'object': frozenset({'confirmed', 'object_and_response'}),
+    'authorization': frozenset({'allowed', 'denied'}),
+    'access': frozenset({'blocked', 'returned'}),
+}
+_OBSERVATION_REFS = {f'ev:session:{kind}': kind for kind in _FACT_VALUES}
 
 
 class EvaluationError(ValueError):
@@ -145,19 +161,29 @@ def _catalog(common: dict) -> dict[str, str]:
     if not isinstance(observations, dict):
         raise EvaluationError('common_input.observations must be an object')
     result = {}
-    for ref in observations:
-        kind = ref.rsplit(':', 1)[-1] if isinstance(ref, str) else ''
-        if kind not in ('identity', 'object', 'authorization', 'access'):
-            raise EvaluationError('observation ref does not identify a stage-2 basis')
+    for ref, value in observations.items():
+        kind = _OBSERVATION_REFS.get(ref)
+        if kind is None:
+            raise EvaluationError('common_input contains a non-allowlisted observation ref')
+        if value not in _OBSERVATION_VALUES[kind]:
+            raise EvaluationError('common_input contains a non-allowlisted observation state')
         result[ref] = kind
     return result
 
 
 def _shared_request(common: dict) -> tuple[dict, dict[str, str], dict[str, str]]:
+    if set(common) != _COMMON_INPUT_KEYS:
+        raise EvaluationError('common_input keys do not match the external-transfer allowlist')
+    if common.get('conclusion_reasons') != REASONS:
+        raise EvaluationError('common_input conclusion reasons are not the fixed allowlist')
     facts = common.get('log_facts')
-    if (not isinstance(facts, dict)
-            or not all(isinstance(key, str) and isinstance(value, str) for key, value in facts.items())):
-        raise EvaluationError('common_input.log_facts must contain string states')
+    if not isinstance(facts, dict):
+        raise EvaluationError('common_input.log_facts must be an object')
+    for kind, value in facts.items():
+        if kind not in _FACT_VALUES:
+            raise EvaluationError('common_input contains a non-allowlisted fact kind')
+        if value not in _FACT_VALUES[kind]:
+            raise EvaluationError('common_input contains a non-allowlisted fact state')
     catalog = _catalog(common)
     packet = {'system': SYSTEM, 'user': canonical(common).decode('utf-8'),
               # The minimal common contract avoids provider-specific constrained-decoding
@@ -746,6 +772,36 @@ def _fmt(value: Any) -> str:
     return '미검증' if value is None else f'{value:.3f}' if isinstance(value, float) else str(value)
 
 
+def _standalone_paced_batch_seconds(durations: list[float], minimum_start_interval: float) -> float:
+    """Reconstruct a serial provider-only batch from observed call durations."""
+    previous_start = previous_end = 0.0
+    for index, duration in enumerate(durations):
+        start = 0.0 if index == 0 else max(previous_start + minimum_start_interval, previous_end)
+        previous_start, previous_end = start, start + duration
+    return previous_end
+
+
+def _schedule_records_valid(schedule: dict, calls: list[dict], cases: dict[str, LockedCase]) -> bool:
+    entries = schedule.get('entries')
+    if not isinstance(entries, list):
+        return False
+    expected = {entry.get('sequence'): entry for entry in entries if isinstance(entry, dict)}
+    if len(expected) != len(entries) or len(calls) != len(entries):
+        return False
+    fields = ('case_id', 'provider', 'purpose', 'repeat', 'pair_order', 'provider_position')
+    for row in calls:
+        entry = expected.get(row.get('sequence'))
+        case = cases.get(row.get('case_id'))
+        if entry is None or case is None:
+            return False
+        if any(row.get(field) != entry.get(field) for field in fields):
+            return False
+        if (row.get('source_summary_sha256') != case.source_summary_sha256
+                or row.get('shared_request_sha256') != case.shared_request_sha256):
+            return False
+    return True
+
+
 def score_experiment(lock_path: Path, output_dir: Path, scoring_path: Path, *,
                      inputs_path: Path | None = None, bootstrap_seed: int = DEFAULT_SEED,
                      bootstrap_samples: int = DEFAULT_BOOTSTRAP_SAMPLES) -> dict[str, Any]:
@@ -805,6 +861,8 @@ def score_experiment(lock_path: Path, output_dir: Path, scoring_path: Path, *,
         for provider in PROVIDERS
     }
     timing = {provider: _distribution(list(case_medians[provider].values())) for provider in PROVIDERS}
+    configured_intervals = manifest.get('shared_conditions', {}).get(
+        'minimum_start_interval_seconds', {})
     for provider in PROVIDERS:
         provider_calls = [row for row in calls if row.get('provider') == provider
                           and row.get('purpose') == 'timing']
@@ -815,31 +873,54 @@ def score_experiment(lock_path: Path, output_dir: Path, scoring_path: Path, *,
                                                                 for row in provider_calls))
         observed_total = timing[provider]['observed_call_total_seconds']
         pacing_total = sum(float(row.get('pacing_wait_seconds') or 0) for row in provider_calls)
+        interval = _finite_number(configured_intervals.get(provider))
+        interval = float(interval) if interval is not None and interval >= 0 else 0.0
+        durations = [float(row.get('wall_seconds') or 0) for row in provider_calls]
+        standalone_seconds = _standalone_paced_batch_seconds(durations, interval)
         timing[provider]['pacing_wait_total_seconds'] = pacing_total
-        timing[provider]['paced_total_seconds'] = observed_total + pacing_total
-        timing[provider]['observed_cases_per_minute'] = (
+        timing[provider]['configured_minimum_start_interval_seconds'] = interval
+        timing[provider]['standalone_paced_batch_seconds'] = standalone_seconds
+        timing[provider]['observed_calls_per_minute'] = (
             60 * len(provider_calls) / observed_total if observed_total else None)
-        timing[provider]['paced_cases_per_minute'] = (
-            60 * len(provider_calls) / (observed_total + pacing_total)
-            if observed_total + pacing_total else None)
+        timing[provider]['standalone_paced_calls_per_minute'] = (
+            60 * len(provider_calls) / standalone_seconds if standalone_seconds else None)
+        timing[provider]['steady_state_start_rate_cap_calls_per_minute'] = (
+            60 / interval if interval else None)
     paired_ids = sorted(set(case_medians['azure']) & set(case_medians['qwen']))
     paired = _bootstrap([(case_medians['azure'][case_id], case_medians['qwen'][case_id])
                          for case_id in paired_ids], bootstrap_seed, bootstrap_samples)
-    expected = {entry['sequence'] for entry in schedule['entries']}
-    request_hashes_valid = all(row.get('shared_request_sha256') == cases[row['case_id']].shared_request_sha256
-                               for row in calls if row.get('case_id') in cases)
-    status = ('verified' if manifest.get('run_complete') and set(sequences) == expected
-              and request_hashes_valid else '미검증')
-    tokens = {provider: {'input_tokens': sum(row.get('input_tokens') or 0 for row in calls
-                                             if row.get('provider') == provider and row.get('purpose') == 'quality'),
-                         'output_tokens': sum(row.get('output_tokens') or 0 for row in calls
-                                              if row.get('provider') == provider and row.get('purpose') == 'quality'),
-                         'cached_input_tokens': sum(row.get('cached_input_tokens') or 0 for row in calls
-                                                    if row.get('provider') == provider and row.get('purpose') == 'quality'),
-                         'reasoning_tokens': sum(row.get('reasoning_tokens') or 0 for row in calls
-                                                 if row.get('provider') == provider and row.get('purpose') == 'quality'),
-                         'note': 'tokenizer별 비용·처리량 참고값이며 입력 동일성 증거가 아님'}
-              for provider in PROVIDERS}
+    clustered: dict[str, dict[str, list[float]]] = {}
+    for case_id in paired_ids:
+        key = cases[case_id].shared_request_sha256
+        bucket = clustered.setdefault(key, {provider: [] for provider in PROVIDERS})
+        for provider in PROVIDERS:
+            bucket[provider].append(case_medians[provider][case_id])
+    cluster_pairs = [(median(bucket['azure']), median(bucket['qwen']))
+                     for bucket in clustered.values()]
+    paired_clusters = _bootstrap(cluster_pairs, bootstrap_seed + 1, bootstrap_samples)
+    records_valid = _schedule_records_valid(schedule, calls, cases)
+    status = 'verified' if manifest.get('run_complete') and records_valid else '미검증'
+    tokens = {}
+    for provider in PROVIDERS:
+        provider_rows = [row for row in calls if row.get('provider') == provider]
+        quality_provider_rows = [row for row in provider_rows if row.get('purpose') == 'quality']
+        tokens[provider] = {
+            'quality_calls': len(quality_provider_rows),
+            'input_tokens': sum(row.get('input_tokens') or 0 for row in quality_provider_rows),
+            'output_tokens': sum(row.get('output_tokens') or 0 for row in quality_provider_rows),
+            'cached_input_tokens': sum(row.get('cached_input_tokens') or 0
+                                       for row in quality_provider_rows),
+            'reasoning_tokens': sum(row.get('reasoning_tokens') or 0
+                                    for row in quality_provider_rows),
+            'run_calls': len(provider_rows),
+            'run_input_tokens': sum(row.get('input_tokens') or 0 for row in provider_rows),
+            'run_output_tokens': sum(row.get('output_tokens') or 0 for row in provider_rows),
+            'run_cached_input_tokens': sum(row.get('cached_input_tokens') or 0
+                                           for row in provider_rows),
+            'run_reasoning_tokens': sum(row.get('reasoning_tokens') or 0
+                                        for row in provider_rows),
+            'note': 'tokenizer별 비용·처리량 참고값이며 입력 동일성 증거가 아님',
+        }
     warmup = {provider: next(({
         key: row.get(key) for key in ('outcome', 'wall_seconds', 'model_version', 'model_digest',
                                       'load_duration_seconds', 'total_duration_seconds')}
@@ -852,8 +933,10 @@ def score_experiment(lock_path: Path, output_dir: Path, scoring_path: Path, *,
                'unique_shared_requests': len({case.shared_request_sha256 for case in cohort.cases}),
                'quality': quality, 'quality_balanced': quality,
                'quality_operational': quality_operational, 'timing': timing,
-               'paired_timing': paired, 'token_reference': tokens,
+               'paired_timing': paired, 'paired_timing_unique_input_sensitivity': paired_clusters,
+               'token_reference': tokens,
                'warmup_observation': warmup,
+               'run_wall_seconds': manifest.get('run_wall_seconds'),
                'run_complete': bool(manifest.get('run_complete')), 'stop_reason': manifest.get('stop_reason')}
     outputs = [output_dir / name for name in ('quality-results.csv', 'timing-results.csv',
                                                'summary.json', 'table-6.md')]
@@ -865,28 +948,39 @@ def score_experiment(lock_path: Path, output_dir: Path, scoring_path: Path, *,
     with outputs[3].open('x', encoding='utf-8', newline='\n') as stream:
         stream.write('# 표 6. 동일 입력 2차 LLM 비교\n\n')
         stream.write(f"비교 상태: **{status}**\n\n")
+        stream.write(f"표본: 균형 사례 {len(cohort.cases)}건, 고유 공통 입력 "
+                     f"{len({case.shared_request_sha256 for case in cohort.cases})}종\n\n")
         stream.write('## A. 판정 품질\n\n')
-        stream.write('| 코호트 | 모델 | 사례 | Coverage | 확정 정확도 | 보류 유지율 | 실패 |\n')
-        stream.write('|---|---|---:|---:|---:|---:|---:|\n')
+        stream.write('| 코호트 | 모델 | 사례 | BOLA 탐지(건) | BOLA→정상(건) | BOLA→보류(건) | 정상 오탐(BOLA, 건) | 정상 정답(건) | 정상→보류(건) | 보류 유지(건) | Coverage | 확정 정확도 | 3범주 일치 | 실패 |\n')
+        stream.write('|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|\n')
         for cohort_name, metrics in (('균형 30건', quality), ('운영 도달 24건', quality_operational)):
             for provider in PROVIDERS:
                 q = metrics[provider]
-                stream.write(f"| {cohort_name} | {provider} | {q['total']} | {_fmt(q['coverage'])} | "
-                             f"{_fmt(q['determined_accuracy'])} | {_fmt(q['hold_retention'])} | "
+                c = q['confusion']
+                determined_accuracy = ('해당 없음' if q['determined_accuracy'] is None
+                                       and q['coverage'] == 0 else _fmt(q['determined_accuracy']))
+                stream.write(f"| {cohort_name} | {provider} | {q['total']} | "
+                             f"{c['bola']['bola']} | {c['bola']['normal']} | {c['bola']['hold']} | "
+                             f"{c['normal']['bola']} | {c['normal']['normal']} | {c['normal']['hold']} | "
+                             f"{c['hold']['hold']} | {_fmt(q['coverage'])} | "
+                             f"{determined_accuracy} | {_fmt(q['overall_accuracy'])} | "
                              f"{q['failures']} |\n")
         stream.write('\n## B. 처리 시간\n\n')
-        stream.write('| 모델 | 사례 | warm 중앙값(초) | IQR(초) | P95(초) | 최대(초) | 호출 총시간(초) | 대기 총시간(초) | 호출 기준 cases/min | pacing 포함 cases/min |\n')
-        stream.write('|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|\n')
+        stream.write('| 모델 | 사례 | warm 중앙값(초) | IQR(초) | P95(초) | 최대(초) | 호출 wall 합계(초) | 실제 sleep 합계(초) | pacing 제외 calls/min | 단독 pacing batch(초) | 단독 pacing calls/min | 시작률 장기 상한(calls/min) |\n')
+        stream.write('|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|\n')
         for provider in PROVIDERS:
             t = timing[provider]
             iqr = (f"{_fmt(t['q1_seconds'])}-{_fmt(t['q3_seconds'])}"
                    if t['q1_seconds'] is not None else '미검증')
+            rate_cap = (_fmt(t['steady_state_start_rate_cap_calls_per_minute'])
+                        if t['steady_state_start_rate_cap_calls_per_minute'] is not None else '제한 없음')
             stream.write(f"| {provider} | {t['cases']} | {_fmt(t['median_seconds'])} | {iqr} | "
                          f"{_fmt(t['p95_seconds'])} | {_fmt(t['max_seconds'])} | "
                          f"{_fmt(t['observed_call_total_seconds'])} | "
                          f"{_fmt(t['pacing_wait_total_seconds'])} | "
-                         f"{_fmt(t['observed_cases_per_minute'])} | "
-                         f"{_fmt(t['paced_cases_per_minute'])} |\n")
+                         f"{_fmt(t['observed_calls_per_minute'])} | "
+                         f"{_fmt(t['standalone_paced_batch_seconds'])} | "
+                         f"{_fmt(t['standalone_paced_calls_per_minute'])} | {rate_cap} |\n")
         difference_ci, ratio_ci = paired['difference_ci95'], paired['ratio_ci95']
         stream.write(f"\nPaired case 수: {paired['cases']}\n\n")
         stream.write(f"Azure-Qwen 중앙 시간차: {_fmt(paired['median_difference_seconds'])}초")
@@ -895,7 +989,18 @@ def score_experiment(lock_path: Path, output_dir: Path, scoring_path: Path, *,
         stream.write(f"Azure/Qwen 중앙 시간비: {_fmt(paired['median_ratio'])}")
         stream.write((f" (bootstrap 95% CI {_fmt(ratio_ci[0])}~{_fmt(ratio_ci[1])})\n"
                       if ratio_ci else ' (미검증)\n'))
+        cluster_diff_ci = paired_clusters['difference_ci95']
+        cluster_ratio_ci = paired_clusters['ratio_ci95']
+        stream.write(f"\n고유 입력 {paired_clusters['cases']}종 민감도 분석의 Azure-Qwen 중앙 시간차: "
+                     f"{_fmt(paired_clusters['median_difference_seconds'])}초")
+        stream.write((f" (bootstrap 95% CI {_fmt(cluster_diff_ci[0])}~{_fmt(cluster_diff_ci[1])})\n"
+                      if cluster_diff_ci else ' (미검증)\n'))
+        stream.write(f"고유 입력 단위 Azure/Qwen 중앙 시간비: {_fmt(paired_clusters['median_ratio'])}")
+        stream.write((f" (bootstrap 95% CI {_fmt(cluster_ratio_ci[0])}~{_fmt(cluster_ratio_ci[1])})\n"
+                      if cluster_ratio_ci else ' (미검증)\n'))
         stream.write('\n각 timing 값은 사례별 2회 warm 반복의 중앙값이다. 반복을 독립 표본으로 세지 않았다.\n')
+        stream.write('단독 pacing batch는 관측 호출 시간을 provider만 순차 실행하는 조건으로 재구성했다. 실제 sleep 합계를 호출 wall 합계에 단순히 더한 값이 아니다.\n')
+        stream.write('30사례는 고유 공통 입력 8종이므로 고유 입력 단위 민감도 구간을 함께 제시했다.\n')
         stream.write('토큰 수는 tokenizer가 달라 비용·처리량 참고값으로만 사용한다.\n')
     return summary
 
