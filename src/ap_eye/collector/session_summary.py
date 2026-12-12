@@ -19,7 +19,9 @@ from ap_eye.collector.masking import stage2_prefix_previews_enabled, summarize_m
 from ap_eye.collector.session import es_search, group_session
 from ap_eye.collector.value_relations import value_relations
 from ap_eye.screening.ownership import (
+    ANY_CONFIG,
     Ownership,
+    other_evidence_config,
     load_ownership,
     login_identity,
     pointer_value,
@@ -563,7 +565,7 @@ def _strip_event_details(item: dict) -> None:
 
 
 def summarize_session(events: list[dict], *, max_bytes: int = MAX_BYTES, ownership: Ownership | dict | None = None,
-                      include_masked: bool = False) -> dict:
+                      include_masked: bool = False, evidence_config=ANY_CONFIG) -> dict:
     """세션 이벤트 목록을 32KB(max_bytes) 이내 요약 딕셔너리로 축약한다."""
     if isinstance(max_bytes, bool) or not isinstance(max_bytes, int) or max_bytes <= 0:
         raise ValueError("max_bytes must be a positive integer")
@@ -652,13 +654,14 @@ def summarize_session(events: list[dict], *, max_bytes: int = MAX_BYTES, ownersh
             phase = "other"
 
         raw_resp_fields = _extract_fields(resp_content)
+        other_config = other_evidence_config(event, evidence_config)
         configured_rule = parsed_ownership.login_rule(method, raw_path) if parsed_ownership else None
-        configured_login = login_identity(event, configured_rule) if configured_rule else None
-        if configured_rule or not 200 <= status < 300:
+        configured_login = login_identity(event, configured_rule) if configured_rule and not other_config else None
+        if configured_rule or other_config or not 200 <= status < 300:
             issues = None
-        if configured_rule is not None and configured_login is None:
+        if other_config or (configured_rule is not None and configured_login is None):
             configured_login_failed_seqs.add(seq)
-        if configured_rule is None and 200 <= status < 300 and issues is None and (
+        if not other_config and configured_rule is None and 200 <= status < 300 and issues is None and (
                 basis == "login" or AUTH_PATH.search(raw_path)):
             issues = _issued_cookie_actor(resp_part.get("set_cookie"), actor_aliases)
         # #281: a reviewed self endpoint names the requester when no logged login issued the token
@@ -687,7 +690,12 @@ def summarize_session(events: list[dict], *, max_bytes: int = MAX_BYTES, ownersh
         owners: list[str] = []
         owner_status: str | None = None
         if owner_rule:
-            owners, owner_status = response_owners(event, owner_rule)
+            # Query owners and self identities are read locally, like stage 1.
+            # Gateway-derived response owners must match the active evidence policy.
+            if other_config and owner_rule.query is None:
+                owners, owner_status = [], "other_config"
+            else:
+                owners, owner_status = response_owners(event, owner_rule)
             if (owner_rule.items is None and owner_rule.owner and owner_status == "ok" and owners
                     and resp_part.get("logged") == "full" and isinstance(resp_content, (dict, list))):
                 owner_key = _pointer_to_dot_key(owner_rule.owner)

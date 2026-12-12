@@ -16,7 +16,7 @@ from time import perf_counter
 
 from ap_eye.collector.masking import prepare_prefix_previews, stage2_prefix_previews_enabled
 from ap_eye.collector.session_summary import SCHEMA as SESSION_SCHEMA, summarize_session
-from ap_eye.screening.ownership import load_ownership_from_env
+from ap_eye.screening.ownership import ANY_CONFIG, load_ownership_from_env
 from .connector import (ModelResponseError, ModelUnavailable, _model_identity,
                         validate_config)
 from .contract import (STAGE2_BASIS_STATES, STAGE2_ERROR_CODES, STAGE2_SCHEMA_VERSION,
@@ -29,7 +29,7 @@ from .stage2_generation import (FACT_MODEL, REASONS, check_consistency, check_fa
 CONFIG_PATH = Path(__file__).with_name('stage2-config.json')
 INPUT_VERSION = 'ap-eye.stage2-input/1'
 SESSION_INPUT_VERSION = 'ap-eye.stage2-input/2'
-ANALYZER_VERSION = 'ap-eye.stage2-analyzer/15'  # /11 (#312): fact decisions skip the model; /12: Jev policy evidence; /13: Jev suspect fact; /14: Jev is evidence only, never a fact; /15 (#259): name-based owner_candidates + causal owner_is_other
+ANALYZER_VERSION = 'ap-eye.stage2-analyzer/16'  # #332: current ownership and gateway evidence provenance
 _FROM_ENV = object()
 RULE_SOURCE_REF, ML_SOURCE_REF = 'first-stage-input', 'first-stage-ml'
 SEMIF_SOURCE_REF = 'first-stage-semif'
@@ -259,10 +259,10 @@ def session_budget(first: dict, evidence: list | tuple = ()) -> int:
 
 
 def prepare_session_input(first: dict, *, evidence: list | tuple = (), events: list[dict],
-                          ownership=_FROM_ENV) -> dict:
+                          ownership=_FROM_ENV, evidence_config=ANY_CONFIG) -> dict:
     budget = session_budget(first, evidence=evidence)
     resolved = load_ownership_from_env() if ownership is _FROM_ENV else ownership
-    summary = summarize_session(events, max_bytes=budget, ownership=resolved,
+    summary = summarize_session(events, max_bytes=budget, ownership=resolved, evidence_config=evidence_config,
                                 include_masked=stage2_prefix_previews_enabled())
     return prepare_input(first, evidence=evidence, session=summary)
 

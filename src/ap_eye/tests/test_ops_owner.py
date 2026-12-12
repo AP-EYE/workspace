@@ -384,7 +384,8 @@ class Stage1AndStage2ConsistencyTests(unittest.TestCase):
 
             def resolve(self, _conn):
                 self.calls += 1
-                return resolved_obj, {"source": "saved", "version": "ver-1", "revision": resolved_obj.revision}
+                return resolved_obj, {"source": "saved", "version": "ver-1", "revision": resolved_obj.revision,
+                                      "evidence": (resolved_obj.revision[:12],)}
 
         active = FakeActive()
         conn = _FakeStage2Conn()
@@ -415,7 +416,8 @@ class Stage1AndStage2ConsistencyTests(unittest.TestCase):
         }
         seen_ownerships = []
 
-        def fake_enrich(prep, _req_id, *, ownership=None):
+        def fake_enrich(prep, _req_id, *, ownership=None, evidence_config=None):
+            self.assertEqual(evidence_config, (resolved_obj.revision[:12],))
             seen_ownerships.append(ownership)
             return {**prep, "schema_version": "ap-eye.stage2-input/2",
                     "session": {"schema_version": "ap-eye.session-summary/1", "events": []}}
@@ -426,7 +428,7 @@ class Stage1AndStage2ConsistencyTests(unittest.TestCase):
         self.assertEqual(active.calls, 1)
         self.assertEqual(seen_ownerships, [resolved_obj])
 
-    def test_server_create_app_passes_startup_ownership_to_stage2_worker(self):
+    def test_server_create_app_passes_active_ownership_to_stage2_worker(self):
         from fastapi.testclient import TestClient
         from ap_eye.ops.server import create_app
         from ap_eye.tests.test_inventory_store import DSN
@@ -458,7 +460,7 @@ class Stage1AndStage2ConsistencyTests(unittest.TestCase):
 
         self.assertEqual(len(captured), 1)
         self.assertIs(captured[0][0], stage2_jobs.run_worker)
-        self.assertIs(captured[0][2]["ownership"], app.state.ownership)
+        self.assertIs(captured[0][2]["ownership"], app.state.active_ownership)
 
 
 if __name__ == "__main__":

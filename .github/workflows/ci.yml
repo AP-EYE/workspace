@@ -45,6 +45,8 @@ jobs:
           ap_eye.tests.test_collector_session
           ap_eye.tests.test_app_independent_context
           ap_eye.tests.test_session_summary
+          ap_eye.tests.test_stage2_ownership_config
+          ap_eye.tests.test_ops_owner
           ap_eye.tests.test_session_context
           ap_eye.tests.test_service_enrichment
           ap_eye.tests.test_screening_features

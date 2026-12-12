@@ -22,6 +22,7 @@ from ap_eye.model.contract import STAGE2_RESULT_VERSION, Stage2ContractError
 from ap_eye.model.routing import ROUTING_VERSION, route_first_stage
 from ap_eye.model.stage2 import (ANALYZER_VERSION, GENERATED_SOURCE_REFS, analyze_stage2, first_stage_state,
                                  load_stage2_config, prepare_routed_input)
+from ap_eye.screening.ownership import ANY_CONFIG
 from . import auth
 
 LOG = logging.getLogger(__name__)
@@ -222,6 +223,7 @@ def _source(conn, job):
 def process_one(conn, environment: str, *, backend=None, ownership=_FROM_ENV) -> bool:
     """Called by the lock-owning worker; backend injection is for integration tests."""
     resolved_ownership = _FROM_ENV
+    evidence_config = ANY_CONFIG
     with conn.transaction():
         row = conn.execute("SELECT id,username,payload FROM ops_records WHERE kind=%s "
                            "AND payload->>'environment'=%s AND payload->>'state'='pending' "
@@ -235,7 +237,9 @@ def process_one(conn, environment: str, *, backend=None, ownership=_FROM_ENV) ->
         if (job['state'] == 'running' and job.get('session_required') and not job['input'].get('session')
                 and ownership is not _FROM_ENV):
             if hasattr(ownership, 'resolve'):
-                resolved_ownership, _ = ownership.resolve(conn)
+                # Capture rules and accepted gateway marks together, once per job.
+                resolved_ownership, applied = ownership.resolve(conn)
+                evidence_config = applied['evidence']
             else:
                 resolved_ownership = ownership
     if job['state'] == 'superseded':
@@ -245,20 +249,19 @@ def process_one(conn, environment: str, *, backend=None, ownership=_FROM_ENV) ->
         try:
             if not job.get('session_request_id'):
                 raise ValueError('analysis has no gateway request ID')
+            context_options = {}
+            if resolved_ownership is not _FROM_ENV:
+                context_options['ownership'] = resolved_ownership
+            if evidence_config is not ANY_CONFIG:
+                context_options['evidence_config'] = evidence_config
             if os.environ.get('AP_EYE_ES_MCP') == '1':
                 from .mcp_context import enrich as mcp_enrich
                 job['mcp'] = {}
-                if resolved_ownership is _FROM_ENV:
-                    job['input'] = mcp_enrich(job['input'], job['session_request_id'], job['config'], job['mcp'])
-                else:
-                    job['input'] = mcp_enrich(job['input'], job['session_request_id'], job['config'], job['mcp'],
-                                              ownership=resolved_ownership)
+                job['input'] = mcp_enrich(job['input'], job['session_request_id'], job['config'], job['mcp'],
+                                         **context_options)
                 job['context_model_calls'] = job['mcp']['context_model_calls']
             else:
-                if resolved_ownership is _FROM_ENV:
-                    job['input'] = enrich(job['input'], job['session_request_id'])
-                else:
-                    job['input'] = enrich(job['input'], job['session_request_id'], ownership=resolved_ownership)
+                job['input'] = enrich(job['input'], job['session_request_id'], **context_options)
             job['input_digest'] = digest(job['input'])
             job['fingerprint'] = digest({'source': job['source_signature'], 'input': job['input'], 'config': job['config'],
                                          'result_version': STAGE2_RESULT_VERSION, 'analyzer_version': ANALYZER_VERSION})

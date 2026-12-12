@@ -628,7 +628,7 @@ IP·UA는 원문을 남기지 않으면서도 "같은 값인지"는 알아야 �
   1. `group_session`은 기준 요청의 **단일 사용자 세션**(보통 행위자 1명)만 모으므로 `owner_suggest.py` 기준(`MIN_ACTORS=2`, `MIN_PER_ACTOR=3`, `MIN_TOTAL=10`)을 채울 수 없어 대부분 `insufficient_traffic`이 된다.
   2. 2차 보강(특히 ES MCP 단일 세션 조회)에서 다른 사용자 트래픽까지 ES로 넓혀 조회하면 최소 권한 경계에 어긋난다.
   3. VulnShop 시험에서 동점(`close_to_next`)과 낮은 신뢰도(`low_confidence`) 후보가 나왔고, 미확인 후보를 소형 로컬 모델에 넘기면 `workspaceId`·객체 `id` 같은 오답 필드에 고착될 위험이 있다. `#235`·`#286`·`#288`처럼 사람이 확인·적용하는 원칙을 유지한다.
-- **파일 설정 스냅샷 및 #332 후속:** 2차(`stage2_jobs.run_worker` → `process_one` → `session_context.enrich` / `mcp_context.enrich` → `es_mcp` `AP_EYE_OWNERSHIP_JSON`)에는 기동 시 읽은 `app.state.ownership` 스냅샷(`#244`)을 전달한다. #317 병합 후 1차는 `app.state.active_ownership`을 사용한다. 저장본 적용 스위치를 바꿀 때 2차도 같은 설정을 사용하도록 워커를 연결하고 `evidence.config` 버전을 검사하는 작업은 [#332](https://github.com/AP-EYE/workspace/issues/332)에서 함께 처리한다. `stage2_jobs.process_one`의 `.resolve(conn)` 지원은 그 연결점이다. CLI(`collector.session_summary`, `model.stage2_session`)는 `--ownership` 또는 `AP_EYE_OWNERSHIP`을 읽는다.
+- **현재 운영 설정과 게이트웨이 버전 (#332):** 1차와 2차 워커가 `app.state.active_ownership`을 사용한다. 2차는 작업 시작 시 현재 설정과 허용할 `evidence.config` 표시를 함께 읽어 직접 ES·MCP 세션 보강에 전달한다. 저장본 전환 전 로그의 소유자·로그인 증거는 사용하지 않고, 파일 설정으로 복귀하면 기동 시 파일 스냅샷과 표시 없는 기존 줄을 허용한다. 원문 본문에서 현재 규칙으로 읽는 자기 조회·쿼리 소유자는 1차와 동일하게 유지한다. 기존 저장 결과는 소급 변경하지 않는다. 자세한 규칙은 [세션 요약 형식](../2026-11-25-세션-요약-형식.md)에 기록했다.
 - **확인(2026-12-13):** 최신 `develop`(`49f4d59`) 반영 후 CI Python 목록과 소유자·라우팅·쿼리 회귀 테스트를 함께 실행해 908건 중 706건 통과, 202건 조건부 건너뜀을 확인했다. 대시보드 UI 8종도 통과했다. 합성 입력으로 VulnShop·Memos 회귀, 후보/확정 소유자 구분, 32KB·2KB 축약 시 기준 요청의 소유자 및 권한 근거 보존, 가명화·원문 미포함, 파일 설정 스냅샷 전달을 검증했다. 실제 앱 기동, PostgreSQL 통합 DB, 실모델 LLM 호출은 로컬에서 실행하지 않았다.
 
 ## 12. 구현: `screening-features/7`, `request-features/3` (#318 #289 로그 진단)
