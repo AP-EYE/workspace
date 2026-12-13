@@ -145,6 +145,15 @@ class SuggestionTests(unittest.TestCase):
         for raw in RAW:
             self.assertNotIn(raw, json.dumps(result))
 
+    def test_the_log_is_searched_for_logins_once(self):
+        """#326 review: inferred_logins() takes the list suggestions() already has instead of reading the log again."""
+        events = [to_event(record) for record in vulnshop() + memos()]
+        with patch.object(ownership_settings, 'suggest_logins', wraps=ownership_settings.suggest_logins) as found, \
+                patch('ap_eye.screening.owner_suggest.suggest_logins', side_effect=AssertionError('read again')):
+            result = ownership_settings.suggestions(events, config=None)
+        self.assertEqual(found.call_count, 1)
+        self.assertEqual(result['draft']['logins'], LOGINS['logins'])
+
     def test_given_login_rules_are_kept(self):
         result = ownership_settings.suggestions([to_event(record) for record in vulnshop()], config=LOGINS)
         self.assertEqual(result['logins']['source'], 'given')
