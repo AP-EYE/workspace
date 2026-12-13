@@ -1,5 +1,6 @@
 """Privacy, freshness, failure, and MCP capability boundaries."""
 import json
+import os
 from pathlib import Path
 import tempfile
 import time
@@ -10,8 +11,10 @@ from ap_eye.collector.ip_reputation import Reputation, sanitize
 from ap_eye.collector.es_mcp import fetch_session
 from ap_eye.ops import mcp_context
 from ap_eye.screening.features import collector_events, window
+from ap_eye.screening.ownership import Ownership
 from ap_eye.collector.gateway import to_event
 from ap_eye.model.stage2 import prepare_input
+from ap_eye.tests.test_collector_session import FakeES, JOHN, doc
 
 
 class ReputationTests(unittest.TestCase):
@@ -131,6 +134,76 @@ class MCPTests(unittest.TestCase):
                 mcp_context.enrich(prepare_input({'status':'ok', 'decision':'suspect'}),
                                    'a'*32, config, {})
         self.assertEqual(backend.call_args.kwargs['timeout_seconds'], 300)
+
+    def test_fetch_session_uses_ownership_json_and_file_env(self):
+        request_id = 'd' * 32
+        cfg = {
+            'owners': {'GET /api/docs/{id}': {'owner': '/writer'}},
+            'logins': {'POST /api/signin': {'token': '/jwt', 'user': '/memberNo'}},
+        }
+        search = FakeES([
+            doc(10, '/api/signin', 'login', method='POST', body={'jwt': JOHN, 'memberNo': 10}),
+            doc(11, '/api/docs/2', request_id, auth=JOHN, body={'id': 2, 'writer': 20}),
+        ])
+        with patch.dict(os.environ, {'AP_EYE_OWNERSHIP_JSON': json.dumps(cfg)}), \
+             patch('ap_eye.collector.es_mcp.es_search', return_value=search):
+            from_json = fetch_session(request_id)
+        self.assertEqual(from_json['status'], 'ok')
+        self.assertEqual(from_json['session']['actors']['A1']['source'], 'config')
+        self.assertEqual(from_json['session']['events'][1]['resp']['owner_source'], 'config')
+        self.assertEqual(from_json['session']['events'][1]['resp']['owner_is_other'], 1)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg_path = Path(tmp) / 'ownership.json'
+            cfg_path.write_text(json.dumps(cfg), encoding='utf-8')
+            with patch.dict(os.environ, {'AP_EYE_OWNERSHIP': str(cfg_path)}), \
+                 patch('ap_eye.collector.es_mcp.es_search', return_value=search):
+                from_file = fetch_session(request_id)
+        self.assertEqual(from_file['session'], from_json['session'])
+
+    def test_ownership_to_dict_roundtrips_example_configs(self):
+        examples = Path(__file__).resolve().parents[2] / 'examples'
+        for name in ('ownership-vulnshop.json', 'ownership-memos.json', 'ownership-issue214.json'):
+            raw = json.loads((examples / name).read_text(encoding='utf-8'))
+            parsed = Ownership(raw)
+            roundtripped = parsed.to_dict()
+            self.assertEqual(roundtripped, raw)
+            self.assertEqual(Ownership(roundtripped).revision, parsed.revision)
+            roundtripped['owners'] = {}
+            self.assertEqual(parsed.to_dict(), raw)
+
+    def test_mcp_context_forwards_ownership_snapshot_and_omits_when_none(self):
+        cfg = {
+            'owners': {'GET /api/docs/{id}': {'owner': '/writer'}},
+            'logins': {'POST /api/signin': {'token': '/jwt', 'user': '/memberNo'}},
+        }
+        prepared = prepare_input({'status': 'ok', 'decision': 'suspect'})
+        from ap_eye.tests.test_stage2_connector import CONFIG
+        captured_envs = []
+
+        class NoCall:
+            def select_tool(self, _tool):
+                return {'content': 'stop'}
+
+        def spy_stdio(params):
+            captured_envs.append(dict(params.env or {}))
+            raise OSError('stop before spawn')
+
+        with patch('ap_eye.ops.mcp_context.stdio_client', side_effect=spy_stdio):
+            with patch.dict(os.environ, {'AP_EYE_OWNERSHIP': '/tmp/o.json', 'AP_EYE_OWNERSHIP_JSON': '{"stale":1}'}):
+                with self.assertRaises(mcp_context.MCPContextError):
+                    mcp_context.enrich(prepared, 'a' * 32, dict(CONFIG), {}, backend=NoCall())
+                with self.assertRaises(mcp_context.MCPContextError):
+                    mcp_context.enrich(prepared, 'a' * 32, dict(CONFIG), {}, backend=NoCall(), ownership=None)
+            with self.assertRaises(mcp_context.MCPContextError):
+                mcp_context.enrich(prepared, 'a' * 32, dict(CONFIG), {}, backend=NoCall(), ownership=Ownership(cfg))
+
+        self.assertEqual(captured_envs[0].get('AP_EYE_OWNERSHIP'), '/tmp/o.json')
+        self.assertNotIn('AP_EYE_OWNERSHIP_JSON', captured_envs[0])
+        self.assertNotIn('AP_EYE_OWNERSHIP', captured_envs[1])
+        self.assertNotIn('AP_EYE_OWNERSHIP_JSON', captured_envs[1])
+        self.assertNotIn('AP_EYE_OWNERSHIP', captured_envs[2])
+        self.assertEqual(json.loads(captured_envs[2]['AP_EYE_OWNERSHIP_JSON']), Ownership(cfg).to_dict())
 
 
 if __name__ == '__main__':
