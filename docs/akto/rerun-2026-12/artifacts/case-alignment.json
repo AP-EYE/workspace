@@ -1,0 +1,198 @@
+{
+  "ambiguity_on_byte_equal_only": [
+    {
+      "groups": 8,
+      "keys": [
+        "app",
+        "api_id",
+        "status"
+      ],
+      "minimum_disagreements_if_one_label_per_group": 848,
+      "mixed_groups": 6,
+      "mixed_negative": 6057,
+      "mixed_positive": 848,
+      "mixed_rows": 6905
+    },
+    {
+      "groups": 1730,
+      "keys": [
+        "app",
+        "api_id",
+        "status",
+        "path_key"
+      ],
+      "minimum_disagreements_if_one_label_per_group": 827,
+      "mixed_groups": 610,
+      "mixed_negative": 4543,
+      "mixed_positive": 845,
+      "mixed_rows": 5388
+    },
+    {
+      "groups": 2250,
+      "keys": [
+        "app",
+        "api_id",
+        "status",
+        "path_key",
+        "response_sha256"
+      ],
+      "minimum_disagreements_if_one_label_per_group": 631,
+      "mixed_groups": 631,
+      "mixed_negative": 3046,
+      "mixed_positive": 644,
+      "mixed_rows": 3690
+    },
+    {
+      "groups": 2986,
+      "keys": [
+        "app",
+        "api_id",
+        "status",
+        "path_key",
+        "response_sha256",
+        "actor_key"
+      ],
+      "minimum_disagreements_if_one_label_per_group": 0,
+      "mixed_groups": 0,
+      "mixed_negative": 0,
+      "mixed_positive": 0,
+      "mixed_rows": 0
+    }
+  ],
+  "by_app": {
+    "crapi": {
+      "byte_equal": 1703
+    },
+    "dvapi": {
+      "byte_equal": 1699,
+      "partial_only": 100
+    },
+    "vuln-bank": {
+      "byte_equal": 2500,
+      "partial_only": 11
+    },
+    "vulnshop": {
+      "byte_equal": 1803,
+      "content_changed": 48,
+      "partial_only": 65
+    }
+  },
+  "by_truth": {
+    "allowed_cross_user_public_profile": {
+      "partial_only": 20
+    },
+    "allowed_owner_public_profile": {
+      "partial_only": 20
+    },
+    "allowed_owner_read": {
+      "byte_equal": 6457,
+      "content_changed": 20,
+      "partial_only": 110
+    },
+    "allowed_public_read": {
+      "content_changed": 8
+    },
+    "blocked": {
+      "byte_equal": 400,
+      "partial_only": 1
+    },
+    "confirmed_exposure": {
+      "byte_equal": 848,
+      "content_changed": 20,
+      "partial_only": 25
+    }
+  },
+  "dataset_manifest_sha256": "647a254d5de0da262a34014aaa74e41ca4c25a30d7c28e6378cee60a8a4304e3",
+  "paired_with_ap_eye_final": {
+    "akto_after": {
+      "full_cohort": null,
+      "matched_subset_only": null,
+      "negative": 0,
+      "paired": 0,
+      "positive": 0,
+      "target": 7929,
+      "unpaired": 7929
+    },
+    "akto_before": {
+      "full_cohort": null,
+      "matched_subset_only": null,
+      "negative": 0,
+      "paired": 0,
+      "positive": 0,
+      "target": 7929,
+      "unpaired": 7929
+    },
+    "all_three": {
+      "full_cohort": null,
+      "matched_subset_only": null,
+      "negative": 0,
+      "paired": 0,
+      "positive": 0,
+      "target": 7929,
+      "unpaired": 7929
+    }
+  },
+  "pilot": {
+    "replay_evidence": {
+      "byte_equal": 1,
+      "content_changed": 1
+    },
+    "unique_source_cases": 2,
+    "unmatched_observations": {
+      "name_after": {
+        "api_only": 2
+      },
+      "name_before": {
+        "api_only": 2
+      },
+      "stock": {
+        "api_only": 4,
+        "no_request_binding": 2
+      }
+    }
+  },
+  "replay_summary_sha256_lf": "0b63f78c35343789ef71f0598593dd9ba1a14c2b72e7ae3f883074efa6066648",
+  "request_outcomes": {
+    "akto_after": {
+      "negative": {
+        "missing": 7036
+      },
+      "positive": {
+        "missing": 893
+      }
+    },
+    "akto_before": {
+      "negative": {
+        "missing": 7036
+      },
+      "positive": {
+        "missing": 893
+      }
+    },
+    "ap_eye_final": {
+      "negative": {
+        "missing": 7036
+      },
+      "positive": {
+        "missing": 893
+      }
+    }
+  },
+  "response_by_label": {
+    "byte_equal": {
+      "negative": 6857,
+      "positive": 848
+    },
+    "content_changed": {
+      "negative": 28,
+      "positive": 20
+    },
+    "partial_only": {
+      "negative": 151,
+      "positive": 25
+    }
+  },
+  "result_sha256": {},
+  "schema": "ap-eye.issue335.case-v1",
+  "target": 7929
+}
