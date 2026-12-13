@@ -114,13 +114,13 @@ class GatewayLogTests(unittest.TestCase):
         line = self.lines[4]
         content = line["request"]["body"]["content"]
         self.assertEqual(content["username"], "alice")
-        self.assertEqual(content["password"], "***")  # 비밀번호는 지문도 남기지 않는다
+        self.assertEqual(content["password"], "pw-***")  # #295 앞 3글자 미리보기
         self.assertTrue(content["profile"]["apiKey"].startswith("hmac:"))
         self.assertEqual(content["profile"]["authorId"], 7)  # 소유자 같은 일반 값은 그대로
         self.assertTrue(line["request"]["headers"]["cookie"]["memos_session"].startswith("hmac:"))  # #213 이름별 지문
 
     def test_form_request_body_is_masked(self) -> None:
-        self.assertEqual(self.lines[5]["request"]["body"]["content"], "username=alice&password=***")
+        self.assertEqual(self.lines[5]["request"]["body"]["content"], "username=alice&password=pw-***")
 
     def test_unmaskable_bodies_keep_no_content(self) -> None:
         xml, broken = self.lines[6]["request"]["body"], self.lines[7]["request"]["body"]
@@ -128,7 +128,7 @@ class GatewayLogTests(unittest.TestCase):
         self.assertEqual((broken["logged"], "content" in broken), ("withheld", False))  # 읽지 못한 JSON
 
     def test_encoded_keys_are_decoded_before_masking(self) -> None:
-        self.assertEqual(self.lines[8]["request"]["body"]["content"], "user=alice&pass%77ord=***&bad%=***")
+        self.assertEqual(self.lines[8]["request"]["body"]["content"], "user=alice&pass%77ord=pw-***&bad%=***")
         self.assertTrue(self.lines[9]["query"].startswith("to%6Ben=hmac:"))
 
 
@@ -158,6 +158,12 @@ console.log(JSON.stringify([
    log.headers([['Authorization', 'JWT tok-q7v']], []).authorization,
    log.headers([['Authorization', 'tok-q7v']], []).authorization,
    log.headers([['Authorization', 'Bearer tok-other']], []).authorization],
+  ['abcdef12', 'xyzdef12', 'abcother', '', 'a', 'ab', 'abc', '가나다라마', '😀😃😄tail', null, 123,
+   'abcd', 'abcdefghijklmnop', 'abc' + 'x'.repeat(1000), 'abc*****',
+   String.fromCharCode(0xD800) + 'abc', 'ab' + String.fromCharCode(0xDFFF) + 'xyz'].map(function(value) {
+    const text = JSON.stringify({password: value});
+    return log.body(text, 'application/json', Buffer.from(text).length).content.password;
+  }),
 ]));
 """
 
@@ -167,11 +173,16 @@ class LogFunctionTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         output = subprocess.run(
-            ["docker", "compose", "exec", "-T", "gateway", "sh", "-c", "cat > /tmp/t.mjs && njs -p /etc/nginx/njs /tmp/t.mjs"],
-            input=NJS_CASES, capture_output=True, text=True, timeout=30, cwd=os.path.join(os.path.dirname(__file__), "..", ".."),
+            ["docker", "compose", "exec", "-T", os.environ.get("AP_EYE_GATEWAY_SERVICE", "gateway"), "sh", "-c", "cat > /tmp/t.mjs && njs -p /etc/nginx/njs /tmp/t.mjs"],
+            input=NJS_CASES, capture_output=True, text=True, encoding="utf-8", check=True, timeout=30, cwd=os.path.join(os.path.dirname(__file__), "..", ".."),
         ).stdout
         (cls.truncated, cls.xml, cls.broken, cls.full, cls.form, cls.bad_key,
-         cls.ua_kinds, cls.ip_kinds, cls.no_key, cls.cookies, cls.bearer) = json.loads(output.strip().splitlines()[-1])
+         cls.ua_kinds, cls.ip_kinds, cls.no_key, cls.cookies, cls.bearer, cls.prefixes) = json.loads(output.strip().splitlines()[-1])
+
+    def test_prefix_values_in_actual_njs(self) -> None:
+        self.assertEqual(self.prefixes, ['abc***', 'xyz***', 'abc***', '', '***', '***', '***',
+                                        '가나다***', '😀😃😄***', '***', '***',
+                                        'abc***', 'abc***', 'abc***', 'abc***', '***', '***'])
 
     def test_truncated_and_unreadable_bodies_keep_no_content(self) -> None:
         self.assertEqual(self.truncated, {"bytes": 200, "logged": "withheld"})  # 잘린 응답
@@ -179,8 +190,8 @@ class LogFunctionTests(unittest.TestCase):
         self.assertEqual(self.broken, {"bytes": 20, "logged": "withheld"})
 
     def test_readable_bodies_are_masked(self) -> None:
-        self.assertEqual(self.full["content"], {"password": "***", "id": 1})
-        self.assertEqual(self.form["content"], "pass%77ord=***")
+        self.assertEqual(self.full["content"], {"password": "pw-***", "id": 1})
+        self.assertEqual(self.form["content"], "pass%77ord=pw-***")
         self.assertEqual(self.bad_key, "a=1&%E0%A4%A=***")
 
     def test_origin_kinds(self) -> None:

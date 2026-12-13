@@ -16,7 +16,7 @@
     "confirmed_exposure": 5,
     "blocked": 1
   },
-  "requests_sha256": "ff30f32ba813b7cd7b5cd65d18b5a77a3b30c7587e6fc6742af16e9c9842fe89",
+  "requests_sha256": "9662d6b123e4550bfcb64e0eaf80876d4f54f33963c6ab54f2245dd353f58ad9",
   "labels_sha256": "a61148adb68f5f1394cc9262b96101cf7ccd1cec0e694f330831a59676bfbe06",
   "model": "jev-1.14.0",
   "prompt_sha256": "21cd54547c76a04232c104e13acc7950e778e337d3d17bcee436d9bc1196737e",
@@ -29,5 +29,6 @@
     "pseudonymized string values remove textual meaning",
     "inconclusive outcome is not a normal gold label",
     "no matched SemIf run on these inputs yet"
-  ]
+  ],
+  "original_requests_sha256": "ff30f32ba813b7cd7b5cd65d18b5a77a3b30c7587e6fc6742af16e9c9842fe89"
 }

@@ -290,9 +290,9 @@ def main():
                 page.set_viewport_size({'width': 1920, 'height': 1080})
 
                 page.goto(base + '/inventory')
-                expect(page.locator('#inventory-list tbody tr')).not_to_have_count(0)
+                expect(page.locator('#inventory-list tbody tr[data-inventory-id]')).not_to_have_count(0)
                 page.locator('#inventory-status').select_option('both')
-                expect(page.locator('#inventory-list tbody tr')).to_have_count(1)
+                expect(page.locator('#inventory-list tbody tr[data-inventory-id]')).to_have_count(1)
                 expect(page.locator('#inventory-list')).to_contain_text('객체 단건 조회')
                 assert page.locator('#inventory-list img').count() == 0
                 page.locator('#inventory-list [data-mode=detail]').first.click()
@@ -311,7 +311,7 @@ def main():
                 page.reload()
                 expect(page.locator('#inventory-list')).to_contain_text('integration-test owner')
                 page.locator('#inventory-search').fill('객체 단건')
-                expect(page.locator('#inventory-list tbody tr')).to_have_count(1)
+                expect(page.locator('#inventory-list tbody tr[data-inventory-id]')).to_have_count(1)
                 page.locator('#inventory-search').fill('')
                 expect(page.locator('[data-inventory-review=shadow]')).to_contain_text('명세 미확인')
                 expect(page.locator('[data-inventory-review=stale]')).to_contain_text('오래 관측되지 않음')

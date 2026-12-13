@@ -1,7 +1,7 @@
 {
   "owners": {
-    "GET /api/users/{id}": {"owner": "/user/id"},
-    "GET /api/orders/{id}": {"owner": "/order/user_id"},
+    "GET /api/users/{id}": {"owner": "/user/id", "owner_only": true},
+    "GET /api/orders/{id}": {"owner": "/order/user_id", "owner_only": true},
     "GET /api/orders": {"items": "/orders", "owner": "/user_id"}
   },
   "logins": {

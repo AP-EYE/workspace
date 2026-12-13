@@ -5,7 +5,7 @@
 - 원본 실행(Jev 1.14.0·SemIf 656건): [../2026-12-04-jev-artex/](../2026-12-04-jev-artex/README.md) (#293)
 - 정답표(정상 611·보류 10·BOLA 35): [../2026-12-04-artex-ground-truth/](../2026-12-04-artex-ground-truth/README.md) (#302)
 - 아래 채점은 모두 보류 10건을 뺐다. 정답표의 정책 구분(공개·본인 범위·소유자 전용)은 사람이 정했고 #302 리뷰에서 앱 소스와 대조했다.
-- 재현에는 비공개 원문이 필요하다(`ISSUE214_PRIVATE_RAW`). `jev_policy_run.py prepare`는 가명 salt를 새로 뽑으므로 다시 돌리면 `jev-policy/requests*.jsonl`이 바뀐다. 커밋된 결과는 그 파일 기준이다. 그래서 prepare는 기존 파일을 덮어쓰지 않고, 새로 만들 때는 `--out requests-new.jsonl`처럼 다른 파일로 받는다. execute는 건수를 고정하지 않고 각 행의 payload 해시를 확인한다.
+- 재현에는 비공개 원문이 필요하다(`ISSUE214_PRIVATE_RAW`). `jev_policy_run.py prepare`는 가명 salt를 새로 뽑고 `--out requests-new.jsonl`처럼 새 파일에 쓴다. 공개 요청과 SemIf 입력 사본은 #316 리뷰 뒤 경로를 다시 가명화했다. 기존 결과는 실행 당시 입력의 해시(`original_payload_sha256`)로 대조할 수 있다. 가명화 후 모델은 재호출하지 않았다. [검증 결과](../2026-12-04-jev-artex/verification.json)
 
 2026-12-06 갱신: #302 리뷰로 정답표가 바뀌었다(BOLA 33→35, 보류 39→10). 정책표에서 `/api/cart`·`/api/orders`·`/api/transactions`를 본인 범위에서 빼고 dvapi GET `/api/login`을 공개 자원에서 빼서, 규칙 통과 요청이 109건에서 127건으로 늘었다. 늘어난 18건만 같은 실행기로 Jev 3회(추가 $0.0049)와 SemIf 1회를 돌렸다. 기존 109건 입력과 결과는 그대로 두고 합쳐서 채점했다. 기존 109건에 준 dvapi `/api/user/{이름}` 정책 문장은 "정해지지 않음"이었고, 정답표에서는 이후 공유 허용(정상)으로 확정됐다.
 

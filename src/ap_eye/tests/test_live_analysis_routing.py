@@ -370,9 +370,11 @@ class InProgressWindowSelectionAndEnqueueTests(unittest.TestCase):
             '2026-10-01T00:05:30Z',
             [('2026-10-01T00:00:00Z', 3), ('2026-10-01T00:05:00Z', 2)],
         )
-        self.assertEqual(saved, 1)
-        self.assertEqual(len(payloads), 1)
-        latest = payloads[0]
+        # #312: the completed window A is evaluated too (a bulk read no longer drops it).
+        self.assertEqual(saved, 2)
+        self.assertEqual([p['start'] for p in payloads], ['2026-10-01T00:00:00Z', '2026-10-01T00:05:00Z'])
+        self.assertIs(payloads[0]['window_complete'], True)
+        latest = payloads[1]
         self.assertEqual(latest['start'], '2026-10-01T00:05:00Z')
         self.assertIs(latest['window_complete'], False)
         self.assertIs(latest['window_verified'], False)
@@ -380,8 +382,9 @@ class InProgressWindowSelectionAndEnqueueTests(unittest.TestCase):
             'completed_windows': 1, 'evaluated_windows': 1, 'omitted_windows': 1,
             'evaluated_requests': 2, 'omitted_requests': 3,
         })
-        # Stage 2 must NOT be enqueued while the window is still open.
-        enqueued.assert_not_called()
+        # Stage 2 is enqueued for the closed window A only, never for the open window B.
+        self.assertEqual(enqueued.call_count, 1)
+        self.assertEqual(enqueued.call_args.args[2]['start'], '2026-10-01T00:00:00Z')
 
     def test_in_progress_rule_hit_never_enqueues_stage2(self):
         saved, payloads, enqueued = self._run_at(

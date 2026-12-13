@@ -7,6 +7,8 @@ import json
 import re
 from typing import Iterable
 
+from .masking import masked_headers, sanitize_previews
+
 SOURCE = "gateway"
 REQUIRED = ("time", "method", "path", "status")
 MAX_FAILURES = 100  # 줄 번호와 이유를 남기는 실패 수. failed는 끝까지 센다
@@ -20,6 +22,7 @@ UNKNOWN = "unknown"
 # Versioned safe-evidence extension (evidence.js, plan section 3). The gateway reads bodies TRANSIENTLY and persists only
 # measurements, token fingerprints and domain-consistent owner/user pseudonyms. Any other shape is "no evidence".
 EVIDENCE_SCHEMA = "ap-eye.request-evidence/1"
+CONFIG_MARK = re.compile(r"[0-9a-f]{12}")  # #317 review: evidence.js configMark == ownership_settings.config_mark
 EVIDENCE_OWNER_STATUSES = ("ok", "not_configured", "no_success", "no_body", "no_owner", "public")  # == ownership.OWNER_STATUSES
 MAX_EVIDENCE_OWNERS = 64
 
@@ -82,6 +85,10 @@ def _part(part, field: str) -> dict:
         "logged": body.get("logged", "none"),
         "content": body.get("content"),
     }
+    previews = masked_headers(headers)
+    if previews:
+        result["masked_headers"] = previews
+    result.update(sanitize_previews(part))
     if field == "response":
         result["set_cookie"] = _issued_cookies(headers.get("set-cookie"))
     return result
@@ -119,8 +126,9 @@ def _client(client) -> dict:
     def kind(value, known):
         return value if isinstance(value, str) and value in known else UNKNOWN
 
+    from .geoip import sanitize as geo
     from .ip_reputation import sanitize
-    return {"ip_reputation": sanitize(client.get("reputation")),
+    return {"ip_reputation": sanitize(client.get("reputation")), "geo": geo(client.get("geo")),
             "client_ip": printed(client.get("ip")), "client_ip_kind": kind(client.get("ip_kind"), IP_KINDS),
             "user_agent": printed(client.get("ua")), "user_agent_kind": kind(client.get("ua_kind"), UA_KINDS)}
 
@@ -138,6 +146,8 @@ def _evidence(value) -> dict | None:
 
     Only counts, an owner status, owner pseudonyms and one login token/user fingerprint pair can pass; nothing else
     is copied, so a hostile or buggy log line cannot smuggle a body, a query value or an identifier through here.
+    `config` (#317 review) is the mark of the shared ownership file the gateway derived the line with (12 hex
+    characters, ownership_settings.config_mark); absent when it used its own AP_EYE_OWNERSHIP.
     """
     if not isinstance(value, dict) or value.get("schema") != EVIDENCE_SCHEMA:
         return None
@@ -151,11 +161,17 @@ def _evidence(value) -> dict | None:
     login = value.get("login")
     if login is not None and not (isinstance(login, dict) and _print(login.get("token")) and _print(login.get("user"))):
         return None
-    return {"schema": EVIDENCE_SCHEMA,
-            "request": {"query_params": _count(request.get("query_params"), 100_000)},
-            "response": {"objects": _count(response.get("objects"), 1_000_000)},
-            "owners": {"status": owners["status"], "ids": sorted(set(ids))},
-            "login": {"token": login["token"], "user": login["user"]} if login else None}
+    mark = value.get("config")
+    if mark is not None and not (isinstance(mark, str) and CONFIG_MARK.fullmatch(mark)):
+        return None
+    evidence = {"schema": EVIDENCE_SCHEMA,
+                "request": {"query_params": _count(request.get("query_params"), 100_000)},
+                "response": {"objects": _count(response.get("objects"), 1_000_000)},
+                "owners": {"status": owners["status"], "ids": sorted(set(ids))},
+                "login": {"token": login["token"], "user": login["user"]} if login else None}
+    if mark is not None:
+        evidence["config"] = mark
+    return evidence
 
 
 def to_event(record: dict) -> dict:

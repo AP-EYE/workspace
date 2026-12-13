@@ -35,6 +35,11 @@ PAGES = ("/", "/inventory", "/traffic", "/scan", "/analyzers", "/analyzers/backu
 ML_UPLOAD_GATE = 9_000_000  # base64 of MAX_UPLOAD_BYTES (6 MB) is 8 MB; only the ML upload route may exceed 3 MB
 ASSETS = {"/app.css": WEB / "app.css", "/app.js": WEB / "app.js", "/login.js": WEB / "login.js", "/logo.png": LOGO}
 ASSETS["/operations.js"] = WEB / "operations.js"
+ASSETS["/map.js"] = WEB / "map.js"
+ASSETS["/world-50m.json"] = WEB / "world-50m.json"  # built by scripts/build_world_map.py
+ASSETS.update({f"/vendor/{file.name}": file for file in (WEB / "vendor").glob("*.js")})  # d3-array 3.2.4, d3-geo 3.1.1 (ISC)
+# flag-icons 7.6.0 4x3 SVGs (MIT, web/flags/LICENSE); fixed file list, no path parameter
+ASSETS.update({f"/flags/{file.name}": file for file in (WEB / "flags").glob("*.svg")})
 ASSETS['/environment.js'] = WEB / 'environment.js'
 ASSETS["/fonts/NotoSansKRVariable.woff2"] = WEB / "fonts" / "NotoSansKRVariable.woff2"
 # 로그인 실패 제한: 같은 계정으로 15분 안에 5번 틀리면 15분 동안 막는다
@@ -97,12 +102,21 @@ def create_app(dsn: str, *, test_source: str | None = None, stage2_backend=None)
         with connect(dsn) as conn:
             auth.ensure_schema(conn)
             _app.state.active_ownership.publish(conn)  # #288: the gateway starts from the version in use
+            if test_source is None and os.environ.get('AP_EYE_SEED_SHIPPED_ML_MODELS') == '1':
+                # Opt-in only (#327): never touch the model list unless an operator explicitly asks,
+                # so every existing test building a fresh 'observed'-scope app still sees an empty list.
+                from . import ml_models
+                ml_models.seed_shipped_bundles(
+                    conn, {'environment': 'observed'}, 'system',
+                    lambda action, target: auth.audit(conn, 'system', action, 'ok', target))
         _app.state.artex_runs.recover()
         stopped = threading.Event()
         from .stage2_jobs import run_worker as run_stage2_worker
         stage2_worker = threading.Thread(target=run_stage2_worker, args=(dsn, stopped),
                                         kwargs={'environment': 'test' if test_source else 'observed',
-                                                'backend': stage2_backend}, name='ap-eye-stage2', daemon=True)
+                                                'backend': stage2_backend,
+                                                'ownership': _app.state.ownership},
+                                        name='ap-eye-stage2', daemon=True)
         stage2_worker.start()
         worker = None
         if enabled:

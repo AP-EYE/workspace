@@ -75,6 +75,54 @@ const ruleHitWithOwner = section(html(route('suspect', 'rule_hit', 'hit', 'not_r
 assert.match(ruleHitWithOwner, /data-routing-state="suspect"/);
 assert.doesNotMatch(ruleHitWithOwner, /SemIf 소유자 규칙 신호를 2차 분석 대상으로 전달합니다/);
 
+// The saved request-screening route can advance even when the first-stage rule cannot run ML.
+const requestKept = {...route('suspect', 'jev_kept', 'insufficient', 'not_run'),
+  screen: {state:'kept', prefilter_passed:1, jev_kept:1}};
+const requestRow = row(requestKept, {ml_result:notRun('rule_not_clear')});
+assert.match(section(html(requestKept)), /data-routing-state="suspect"/);
+requestRow.payload.screen = {prefilter_passed:1, jev_kept:1, anchor_jev:{choice:'suspect', rule:'owner_only'}};
+const done = {state:'completed', model_calls:0, result:{status:'ok', model:'log-facts', analysis:{decision:'BOLA',
+  evidence:[{ref:'ev:session:access', reason:'응답 근거 기록'}]}}};
+const decided = context.opsInvestigationDetail(requestRow, done, {role:'viewer'});
+const stepIds = ['filter', 'ml', 'jev', 'rules', 'llm'];
+assert.deepEqual([...decided.matchAll(/id="iv-stage-(filter|ml|jev|rules|llm)"/g)].map(match => match[1]), stepIds);
+assert.deepEqual([...decided.matchAll(/href="#iv-stage-(filter|ml|jev|rules|llm)"/g)].map(match => match[1]), stepIds);
+assert.match(decided, /기준 요청을 정책 위반 의심으로 선별했습니다/);
+assert.match(decided, /Jev에 사용한 조회 정책<\/dt><dd>owner_only/);
+assert.match(decided, /id="iv-stage-rules"[\s\S]*응답 근거 기록[\s\S]*id="iv-stage-llm"[\s\S]*모델 호출 0회/);
+assert.doesNotMatch(decided, /경로 상태 확인 필요/);
+const genericReason = '로그에서 규칙으로 확인한 사실이다(log_facts). 모델을 부르지 않았다.';
+const storedBasis = Object.fromEntries(Object.entries({identity:'confirmed', object:'confirmed', authorization:'denied', access:'returned'})
+  .map(([key, state]) => [key, {state, refs:[`ev:session:${key}`]}]));
+const factAnalysis = {decision:'BOLA', basis:storedBasis,
+  evidence:Object.values(storedBasis).flatMap(({refs}) => refs.map(ref => ({ref, reason:genericReason})))};
+const anchor = {seq:2, anchor:true, actor:'A1', object:'V5', status:200, resp:{bytes:47, content:'present'}};
+const factsJob = {...done, result:{...done.result, analysis:factAnalysis},
+  session:{actors:{A1:{source:'config', user:'V2'}}, events:[anchor]}};
+const factView = context.opsInvestigationCitations(factAnalysis, factsJob, anchor, false);
+assert.match(factView, /요청자 V2를 확인했습니다/);
+assert.match(factView, /판정 대상 객체는 V5입니다/);
+assert.match(factView, /요청자와 대상의 소유자가 달라 조회가 금지/);
+assert.match(factView, /상태 코드 200으로 응답했고 실제 내용을 반환했습니다. 응답 크기는 47바이트/);
+assert.doesNotMatch(factView, /log_facts/);
+assert.match(factView, /href="#iv-anchor-event"/);
+const blocked = {...factAnalysis, basis:{identity:{state:'anonymous', refs:['ev:session:identity']},
+  access:{state:'blocked', refs:['ev:session:access']}},
+  evidence:factAnalysis.evidence.filter(item => /identity|access/.test(item.ref))};
+assert.match(context.opsInvestigationCitations(blocked, factsJob, {status:403}, false), /인증 헤더와 세션 쿠키가 없었습니다[\s\S]*상태 코드 403으로 접근을 차단했습니다/);
+const missing = context.opsInvestigationCitations(factAnalysis, factsJob, null, false);
+assert.doesNotMatch(missing, /상태 코드|바이트|객체는 V|log_facts/);
+assert.match(context.opsInvestigationCitations(factAnalysis, {...factsJob, result:{model:'local-test-model'}}, anchor, false), /log_facts/);
+const llmDone = {...done, model_calls:1, result:{...done.result, model:'local-test-model'}};
+assert.match(context.opsInvestigationDetail(requestRow, llmDone, {role:'viewer'}), /id="iv-stage-llm"[\s\S]*모델 호출 1회[\s\S]*응답 근거 기록/);
+assert.match(section(html({...requestKept, screen:{...requestKept.screen, jev_kept:0}})), /data-routing-state="unknown"/);
+for (const [reason, state, prefilterPassed] of [['jev_normal', 'normal', 1], ['prefilter_drop', 'dropped', 0]]) {
+  const skipped = {...route('no_signal', reason, 'clear', 'not_run'),
+    screen:{state, prefilter_passed:prefilterPassed, jev_kept:0}};
+  assert.match(section(html(skipped)), /data-routing-state="no_signal"/);
+  assert.match(section(html(skipped)), /2차 분석 생략/);
+}
+
 const held = section(html(route('insufficient', 'ml_unusable', 'clear', 'error')));
 assert.match(held, /data-routing-state="insufficient"/);
 assert.match(held, /판단 보류/);

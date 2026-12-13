@@ -1,0 +1,216 @@
+{
+ "model_calls": 0,
+ "ml_offline_api_bypass": true,
+ "scenarios": {
+  "A_ml_first": [
+   {
+    "step": "ARTEX GET",
+    "total": 656,
+    "bola": 35,
+    "normal": 611,
+    "pending": 10
+   },
+   {
+    "step": "ML",
+    "total": 462,
+    "bola": 35,
+    "normal": 417,
+    "pending": 10,
+    "dropped": {
+     "total": 194,
+     "bola": 0,
+     "normal": 194,
+     "pending": 0
+    }
+   },
+   {
+    "step": "Jev(정책 없음)",
+    "total": 439,
+    "bola": 35,
+    "normal": 394,
+    "pending": 10,
+    "dropped": {
+     "total": 23,
+     "bola": 0,
+     "normal": 23,
+     "pending": 0
+    }
+   }
+  ],
+  "B_rule_ml_jev": [
+   {
+    "step": "ARTEX GET",
+    "total": 656,
+    "bola": 35,
+    "normal": 611,
+    "pending": 10
+   },
+   {
+    "step": "규칙 필터",
+    "total": 127,
+    "bola": 35,
+    "normal": 82,
+    "pending": 10,
+    "dropped": {
+     "total": 529,
+     "bola": 0,
+     "normal": 529,
+     "pending": 0
+    }
+   },
+   {
+    "step": "ML",
+    "total": 115,
+    "bola": 35,
+    "normal": 70,
+    "pending": 10,
+    "dropped": {
+     "total": 12,
+     "bola": 0,
+     "normal": 12,
+     "pending": 0
+    }
+   },
+   {
+    "step": "Jev(정책)+ID 불일치 [results-r4]",
+    "total": 61,
+    "bola": 35,
+    "normal": 22,
+    "pending": 4,
+    "dropped": {
+     "total": 54,
+     "bola": 0,
+     "normal": 48,
+     "pending": 6
+    }
+   },
+   {
+    "step": "규칙 사실로 판정되면 LLM 생략",
+    "total": 49,
+    "bola": 23,
+    "normal": 22,
+    "pending": 4,
+    "dropped": {
+     "total": 12,
+     "bola": 12,
+     "normal": 0,
+     "pending": 0
+    }
+   }
+  ],
+  "C_rule_jev": [
+   {
+    "step": "ARTEX GET",
+    "total": 656,
+    "bola": 35,
+    "normal": 611,
+    "pending": 10
+   },
+   {
+    "step": "규칙 필터",
+    "total": 127,
+    "bola": 35,
+    "normal": 82,
+    "pending": 10,
+    "dropped": {
+     "total": 529,
+     "bola": 0,
+     "normal": 529,
+     "pending": 0
+    }
+   },
+   {
+    "step": "Jev(정책)+ID 불일치 [results-r4]",
+    "total": 66,
+    "bola": 35,
+    "normal": 27,
+    "pending": 4,
+    "dropped": {
+     "total": 61,
+     "bola": 0,
+     "normal": 55,
+     "pending": 6
+    }
+   },
+   {
+    "step": "규칙 사실로 판정되면 LLM 생략",
+    "total": 54,
+    "bola": 23,
+    "normal": 27,
+    "pending": 4,
+    "dropped": {
+     "total": 12,
+     "bola": 12,
+     "normal": 0,
+     "pending": 0
+    }
+   }
+  ]
+ },
+ "jev_policy_runs_to_llm": {
+  "results-r4": {
+   "total": 49,
+   "bola": 23,
+   "normal": 22,
+   "pending": 4
+  },
+  "results": {
+   "total": 49,
+   "bola": 23,
+   "normal": 22,
+   "pending": 4
+  },
+  "results-r2": {
+   "total": 48,
+   "bola": 23,
+   "normal": 21,
+   "pending": 4
+  },
+  "results-r3": {
+   "total": 48,
+   "bola": 23,
+   "normal": 21,
+   "pending": 4
+  }
+ },
+ "fact_decisions": {
+  "BOLA": {
+   "total": 12,
+   "bola": 12,
+   "normal": 0,
+   "pending": 0
+  },
+  "정상": {
+   "total": 2,
+   "bola": 0,
+   "normal": 2,
+   "pending": 0
+  }
+ },
+ "llm": {
+  "basis": "#302 수정 전 정답표(12/04)와 Jev 뒤 60건 기준, 12/07 재계산에서는 다시 돌리지 않음",
+  "model": "qwen3.5:4b",
+  "cases": 60,
+  "by_label": {
+   "bola": {
+    "보류": 23,
+    "BOLA": 10
+   },
+   "normal": {
+    "보류": 2
+   },
+   "pending": {
+    "보류": 25
+   }
+  },
+  "facts_vs_llm": {
+   "BOLA->보류": 2,
+   "BOLA->BOLA": 10
+  },
+  "errors": {
+   "invalid_stage2_analysis": 1,
+   "response_truncated": 5
+  },
+  "seconds": 840
+ }
+}

@@ -60,12 +60,14 @@ python docs/research/2026-12-04-jev-artex/verify.py --private-raw D:/SJH_Data/Pr
 
 Jev 실행 시작 당시 소스는 provenance/live-runner.py, 최초 SemIf 비교 소스는 provenance/comparison-runner.py, 문맥 재시도 소스는 provenance/retry-runner.py에 보존했다. 각 해시를 실행 manifest와 대조했다. manifest의 파일 해시는 Windows에서 쓴 CRLF 파일 기준이라, 루트 `.gitattributes`로 이 폴더와 정책 재실행 폴더의 `*.jsonl`을 줄바꿈 변환 없이 저장한다. LF 환경이나 GitHub ZIP에서도 같은 바이트가 나오고, `verify.py`가 파일 해시와 manifest를 직접 비교한다. 사본은 실행 당시 증거이며 실행 진입점은 src/ap_eye/research/jev_artex.py다.
 
-검증 스크립트로 두 모델의 656개 ID 집합과 입력 해시 일치, 라벨 유출 없음, 미래 시각 유입 0건, 원문 민감값 118개와 전송 입력의 일치 0건을 확인했다. 입력 변환·사용량·오류 처리 관련 테스트 9개도 통과했다.
+공개 입력은 #316 리뷰 뒤 경로를 다시 가명화한 사본이다. 같은 HTTP 메서드의 OpenAPI 템플릿을 대조해 위치가 고정된 조각만 남겼다. 일치하는 명세가 없으면 비어 있지 않은 조각을 모두 가렸다. 처음 가린 참조는 보존했고 새로 가린 값의 참조는 당시 본문과의 값 일치를 보장하지 않는다.
+
+검증기는 현재 요청과 이전 요청의 경로를 비공개 원문과 대조한다. ARTEX 준비 입력과 정책 실험 사본 5개에서 드러난 동적 경로 값은 0건이었다. 기존 실행 결과의 해시는 `original_payload_sha256`에 연결하고, 공개 사본은 `payload_sha256`으로 확인한다. `original_requests_sha256`은 과거 실행 manifest와 대조한다. 표의 수치는 당시 입력으로 얻었으며 가명화 후 모델을 재호출하지 않았다. 검증기는 두 모델의 656개 ID 집합, 라벨 유출 0건, 미래 시각 유입 0건, 자격증명 원문 118개와 공개 입력의 일치 0건도 확인한다.
 
 ## 근거
 
 - [데이터 출처](../../dataset/issue214-autonomous-campaign-20261126/README.md)
-- [준비 manifest](prepared/manifest.json), [고정 입력](prepared/requests.jsonl), [평가 라벨](prepared/labels.jsonl)
+- [준비 manifest](prepared/manifest.json), [가명화한 공개 입력](prepared/requests.jsonl), [평가 라벨](prepared/labels.jsonl)
 - [Jev 실행](live-first/manifest.json), [Jev 결과](live-first/results.jsonl), [Jev 집계](live-first/summary.json)
 - [SemIf 최초 실행](semif-first/manifest.json), [재시도](semif-retry/manifest.json), [최종 결과](semif-final/results.jsonl), [최종 집계](semif-final/summary.json)
 - [두 모델 검증](verification.json), [최종 병합](semif-final/manifest.json)

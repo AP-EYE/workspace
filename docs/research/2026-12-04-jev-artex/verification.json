@@ -7,13 +7,22 @@
   "all_sets_match": true,
   "jev_payload_hashes_match": true,
   "semif_payload_hashes_match": true,
+  "policy_original_payload_hashes_match": true,
+  "public_payload_hashes_match": true,
+  "unsafe_path_observations": {
+    "prepared/requests.jsonl": 0,
+    "jev-policy/requests.jsonl": 0,
+    "jev-policy/requests-extra.jsonl": 0,
+    "jev-policy/semif-input/requests.jsonl": 0,
+    "jev-policy/semif-input-extra/requests.jsonl": 0
+  },
   "label_keys_in_payload": [],
   "private_credential_values_checked": 118,
   "private_credential_matches_in_payload": 0,
   "get_only": true,
   "future_timestamp_violations": 0,
   "private_sha256": "409d057a5af2f1af864d6455d0d52f7f4628df189776a124a16de8dbef84cf4a",
-  "requests_sha256": "ff30f32ba813b7cd7b5cd65d18b5a77a3b30c7587e6fc6742af16e9c9842fe89",
+  "requests_sha256": "9662d6b123e4550bfcb64e0eaf80876d4f54f33963c6ab54f2245dd353f58ad9",
   "jev_results_sha256": "c8b1fa2e2e64887d758a5653785ede310ff15d509be388f89ce7f1de9aef1c94",
   "semif_results_sha256": "aaa6810bd052bb33033ea431760234ceeb645b8d3bca5e6beedac0bc3a3aa7ec",
   "jev_source_snapshot_matches": true,
@@ -23,6 +32,9 @@
     "prepared/requests.jsonl": true,
     "prepared/labels.jsonl": true,
     "live-first/results.jsonl": true,
-    "semif-final/results.jsonl": true
-  }
+    "semif-final/results.jsonl": true,
+    "jev-policy/semif-input/requests.jsonl": true,
+    "jev-policy/semif-input-extra/requests.jsonl": true
+  },
+  "original_requests_manifest_matches": true
 }

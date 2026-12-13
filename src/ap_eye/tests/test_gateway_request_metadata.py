@@ -65,8 +65,8 @@ def run_module(path, cases, *, ownership=None, key=LOG_KEY):
     with TemporaryDirectory() as tmp:
         tmp = Path(tmp)
         prefix = "import {createRequire} from 'node:module';\nconst require = createRequire(import.meta.url);\n"
-        for source, name in ((path, path.name), (GATEWAY / 'origin.js', 'origin.js')):
-            text = source.read_text(encoding='utf-8').replace("from 'origin.js'", "from './origin.js'")
+        for source, name in ((path, path.name), (GATEWAY / 'origin.js', 'origin.js'), (GATEWAY / 'log.js', 'log.js')):
+            text = source.read_text(encoding='utf-8').replace("from 'origin.js'", "from './origin.js'").replace("from 'log.js'", "from './log.js'")
             (tmp / name).write_text(prefix + text, encoding='utf-8')
         (tmp / 'driver.mjs').write_text(DRIVER % {'module': path.name}, encoding='utf-8')
         (tmp / 'cases.json').write_text(json.dumps(cases), encoding='utf-8')  # file, not env: big payloads overflow ARG_MAX on Linux
@@ -74,6 +74,7 @@ def run_module(path, cases, *, ownership=None, key=LOG_KEY):
         env.pop('CASES', None)
         env.pop('AP_EYE_LOG_KEY', None)
         env.pop('AP_EYE_OWNERSHIP', None)
+        env.pop('AP_EYE_PREFIX_PREVIEWS', None)  # verify the default evidence-only mode
         if key is not None:
             env['AP_EYE_LOG_KEY'] = key
         if ownership is not None:
@@ -719,6 +720,7 @@ class EvidenceRealNginxTests(unittest.TestCase):
                    '-e', 'AP_EYE_LOG_KEY=' + LOG_KEY, '-e', 'AP_EYE_OWNERSHIP=' + ownership,
                    '-v', f'{(base / "nginx.conf").as_posix()}:/etc/nginx/nginx.conf:ro',
                    '-v', f'{(GATEWAY / "evidence.js").as_posix()}:/etc/nginx/njs/evidence.js:ro',
+                   '-v', f'{(GATEWAY / "log.js").as_posix()}:/etc/nginx/njs/log.js:ro',
                    '-v', f'{(GATEWAY / "origin.js").as_posix()}:/etc/nginx/njs/origin.js:ro',
                    '-v', f'{(base / "logs").as_posix()}:/var/log/ap_eye', NGINX_IMAGE, check=True)
         cls.docker('exec', cls.name, 'sh', '-c',

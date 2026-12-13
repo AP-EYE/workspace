@@ -9,6 +9,12 @@ malformed holds the window without running ML; so does ML that is unusable after
 ``window_verified`` is provenance metadata, not a condition for routing. A valid rule clear followed by a
 valid ML clear is ``no_signal`` regardless of that metadata; it means screening found nothing in the
 observed input, not proof of authorization safety or absence of BOLA. An ML anomaly is only a screening signal.
+
+Request screening (#312, optional ``screen``): counts of the window's requests that passed the per-request rule
+prefilter (``prefilter_passed``) and of those Jev did not call normal or whose owner is someone else
+(``jev_kept``). After a valid rule clear, a window with no prefilter-passed request is ``no_signal`` without
+running ML. When ML hits or is unusable, the window goes to stage 2 only if ``jev_kept`` > 0, else ``no_signal``.
+An ML clear stays ``no_signal``. Without ``screen`` routing is unchanged.
 """
 from __future__ import annotations
 
@@ -68,7 +74,18 @@ def not_run_ml(reason: str) -> dict:
     return {'status': 'not_run', 'reason': reason}
 
 
-def route_first_stage(rule, ml, *, window_verified: bool = False, semif_owner_hit: bool = False) -> dict:
+def screen_state(screen) -> str | None:
+    """None (not configured) | dropped | kept | normal; a malformed screen is treated as not configured."""
+    if not isinstance(screen, dict) or not all(type(screen.get(k)) is int and screen[k] >= 0
+                                                for k in ('prefilter_passed', 'jev_kept')):
+        return None
+    if screen['prefilter_passed'] == 0:
+        return 'dropped'
+    return 'kept' if screen['jev_kept'] else 'normal'
+
+
+def route_first_stage(rule, ml, *, window_verified: bool = False, semif_owner_hit: bool = False,
+                      screen=None) -> dict:
     """Return {version, state, reason, rule_state, ml_state, window_verified}.
 
     The rule is always judged first. A valid rule hit goes straight to stage 2 as ``rule_hit``. After a valid rule
@@ -77,38 +94,54 @@ def route_first_stage(rule, ml, *, window_verified: bool = False, semif_owner_hi
     """
     verified = window_verified is True
     rule_state = rule_branch_state(rule)
+    screened = screen_state(screen)
     if rule_state == 'hit':
         state, reason, ml_state = 'suspect', 'rule_hit', 'not_run'
     elif rule_state == 'clear' and semif_owner_hit:
         state, reason, ml_state = 'suspect', 'semif_owner_hit', 'not_run'
+    elif rule_state == 'clear' and screened == 'dropped':
+        state, reason, ml_state = 'no_signal', 'prefilter_drop', 'not_run'
     elif rule_state == 'clear':
         ml_state = ml_branch_state(ml)
-        if ml_state == 'hit':
+        if ml_state != 'clear' and screened is not None:
+            # #312: ML hit or unusable (e.g. another app's API) goes on to Jev / requester-owner facts.
+            state, reason = ('suspect', 'jev_kept') if screened == 'kept' else ('no_signal', 'jev_normal')
+        elif ml_state == 'hit':
             state, reason = 'suspect', 'ml_hit'
         elif ml_state == 'clear':
             state, reason = 'no_signal', 'both_clear'
         else:
             state, reason = 'insufficient', 'ml_unusable'
+    elif screened == 'dropped':  # #312: rule unusable (API outside the ownership config) -> prefilter / Jev decide
+        state, reason, ml_state = 'no_signal', 'prefilter_drop', 'not_run'
+    elif screened is not None:
+        ml_state = 'not_run'
+        state, reason = ('suspect', 'jev_kept') if screened == 'kept' else ('no_signal', 'jev_normal')
     else:
         state, reason, ml_state = 'insufficient', 'rule_unusable', 'not_run'
     result = {'version': ROUTING_VERSION, 'state': state, 'reason': reason, 'rule_state': rule_state,
               'ml_state': ml_state, 'window_verified': verified}
     if reason == 'semif_owner_hit':
         result['semif_owner_hit'] = True
+    if screened is not None:
+        result['screen'] = {'state': screened, 'prefilter_passed': screen['prefilter_passed'],
+                            'jev_kept': screen['jev_kept']}
     return result
 
 
 def sequential_first_stage(rule, run_ml, *, window_verified: bool = False,
-                           semif_owner_hit: bool = False) -> tuple[object, dict]:
+                           semif_owner_hit: bool = False, screen=None) -> tuple[object, dict]:
     """Producer entry point: return ``(ml_result, route)``, calling ``run_ml()`` only after a valid rule clear."""
     rule_state = rule_branch_state(rule)
     if rule_state == 'hit':
         ml = not_run_ml('rule_hit')
     elif rule_state == 'clear' and semif_owner_hit:
         ml = not_run_ml('semif_owner_hit')
+    elif rule_state == 'clear' and screen_state(screen) == 'dropped':
+        ml = not_run_ml('prefilter_drop')
     elif rule_state == 'clear':
         ml = run_ml()
     else:
         ml = not_run_ml('rule_not_clear')
     return ml, route_first_stage(rule, ml, window_verified=window_verified,
-                                 semif_owner_hit=semif_owner_hit)
+                                 semif_owner_hit=semif_owner_hit, screen=screen)

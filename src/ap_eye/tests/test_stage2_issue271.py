@@ -4,6 +4,7 @@
 """
 import json
 import unittest
+from unittest.mock import patch
 
 from ap_eye.collector.session_summary import summarize_session
 from ap_eye.model.contract import Stage2ContractError, parse_stage2_analysis
@@ -129,16 +130,27 @@ class AnonymousBlockedDecisionTests(unittest.TestCase):
         self.assertEqual(run["result"]["status"], "ok")
         self.assertEqual(run["result"]["analysis"]["decision"], "정상")
 
+    def test_fact_decision_skips_the_model(self):
+        # #312: anonymous+blocked is decided by log facts alone; the backend is never called.
+        run = analyze_stage2(self.prepared, config=CONFIG, backend=Backend(text="not json"))
+        self.assertEqual((run["model_calls"], run["result"]["status"], run["result"]["model"]), (0, "ok", "log-facts"))
+        analysis = run["result"]["analysis"]
+        self.assertEqual((analysis["decision"], analysis["reason"]), ("정상", REASONS["anonymous_blocked"]))
+        self.assertEqual({kind: item["state"] for kind, item in analysis["basis"].items()},
+                         {"identity": "anonymous", "object": "unknown", "authorization": "unknown", "access": "blocked"})
+
     def test_answer_contradicting_a_log_fact_is_rejected(self):
         basis = {**ANONYMOUS_BLOCKED, "access": {"state": "unknown", "refs": []}}
         text = answer(self.prepared, "보류", basis, REASONS["hold"])
-        run = analyze_stage2(self.prepared, config=CONFIG, backend=Backend(text=text))
+        with patch("ap_eye.model.stage2.fact_analysis", return_value=None):  # model path guard (#271)
+            run = analyze_stage2(self.prepared, config=CONFIG, backend=Backend(text=text))
         self.assertEqual((run["result"]["status"], run["result"]["error_code"]), ("error", "invalid_stage2_analysis"))
 
     def test_hold_is_rejected_when_facts_already_decide(self):
         # #214 #6: 4B가 anonymous+blocked를 쓰고도 보류를 골랐다
         text = answer(self.prepared, "보류", ANONYMOUS_BLOCKED, REASONS["hold"])
-        run = analyze_stage2(self.prepared, config=CONFIG, backend=Backend(text=text))
+        with patch("ap_eye.model.stage2.fact_analysis", return_value=None):  # model path guard (#271)
+            run = analyze_stage2(self.prepared, config=CONFIG, backend=Backend(text=text))
         self.assertEqual((run["result"]["status"], run["result"]["error_code"]), ("error", "invalid_stage2_analysis"))
 
     def test_anonymous_returned_is_not_normal(self):

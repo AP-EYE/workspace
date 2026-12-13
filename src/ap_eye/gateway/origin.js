@@ -66,6 +66,9 @@ function client(r, print) {
     if (r.variables.ap_eye_reputation) {
         try { result.reputation = JSON.parse(r.variables.ap_eye_reputation); } catch (_) {}
     }
+    if (r.variables.ap_eye_geo) {
+        try { result.geo = JSON.parse(r.variables.ap_eye_geo); } catch (_) {}
+    }
     return result;
 }
 

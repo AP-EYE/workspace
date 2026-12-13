@@ -37,6 +37,17 @@ owner column cannot be split on). `/1` four-feature bundles and owner-OUT ablati
 (`feature_schema=ap-eye.ml-request-features/2-ablation`) fail closed: they never score and cannot be activated.
 Bundle format `schema_version=2` and the feature schema `/2` are different concepts.
 
+**#318 object IDs from an owner query key (`screening-features/7`, `request-features/3`).** For an API whose
+template has no path variable, the object ID is now the value of the reviewed owner rule's `query` key
+(`features.request_object_id`, e.g. DVAPI `GET /api/getNote?username=`, VulnShop `GET /api/cart?user_id=`).
+On such APIs `record_sequential` (#7) can now be 0/1 for numeric query IDs instead of always `-1`, and the extra
+feature `unique_targets_recent` counts those IDs. APIs with a path variable are unchanged. The feature schema stays
+`ap-eye.ml-request-features/2`: bumping it would make every existing bundle fail closed, and the bundles (#214
+`vulnshop_request_bola_v1` in develop, `request_bola_multimodel_v1` in PR #327 under review) only cover
+`GET /api/users/{id}`, whose values do not change, so they need **no retraining**. A new bundle for an API with an
+owner `query` rule must be trained on post-#318 features. Measurement: `docs/research/2026-11-15-api-request-features/`
+section 12.
+
 ## Privacy-safe capture (`gateway/evidence.js`, `nginx.evidence.conf`)
 `log.js` persists redacted body content (its secret regex misses notes/email/card/owner ids) and `metadata.js`
 captures no response data. `evidence.js` reads request/response bodies **transiently** in njs and writes only: byte

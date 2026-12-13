@@ -1,0 +1,15 @@
+{
+  "policies": [
+    {"path": "/api/getNote", "rule": "owner_only: a note may be read only by its owner", "owner_location": "query parameter username"},
+    {"path": "/api/getSolves", "rule": "owner_only: solves may be read only by the same user", "owner_location": "response /username"},
+    {"path": "/api/user/.*", "rule": "not defined: no reviewed rule says whether other users may read this profile", "owner_location": "response /user/username"},
+    {"path": "/api/users/.+", "rule": "owner_only: a user record may be read only by that user", "owner_location": "path id and response /user/id"},
+    {"path": "/api/orders/.+", "rule": "owner_only: an order may be read only by its buyer", "owner_location": "response /order/user_id"},
+    {"path": "/api/users", "rule": "admin_only function: list of all users", "owner_location": "not object specific"},
+    {"path": "/api/admin/.+", "rule": "admin_only function: aggregate statistics, no per-user object", "owner_location": "not object specific"},
+    {"path": "/workshop/api/management/.+", "rule": "admin_only function: list of all users", "owner_location": "not object specific"},
+    {"path": "/identity/api/v2/vehicle/[^/]+/location", "rule": "owner_only: a vehicle location may be read only by its owner", "owner_location": "response /email"},
+    {"path": "/api/v1/payments/merchant_id/.+", "rule": "owner_only: a merchant may read only its own payments", "owner_location": "path merchant id and response /debug_info/looked_up_by_merchant/id"},
+    {"path": "/api/v1/payments/.+", "rule": "owner_only: a payment may be read only by its merchant", "owner_location": "response /payment/merchant_id"}
+  ]
+}

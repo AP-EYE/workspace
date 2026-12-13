@@ -127,6 +127,15 @@ class ComposeAssemblyTests(unittest.TestCase):
         # ops keeps reading the same file by path
         self.assertEqual('/config/ownership-vulnshop.json', self.config['services']['ops']['environment']['AP_EYE_OWNERSHIP'])
 
+    def test_stage2_preview_opt_in_does_not_change_gateway_logging(self):
+        for value, expected in ((None, '0'), ('1', '1')):
+            with self.subTest(value=value):
+                done = compose_config(AP_EYE_STAGE2_PREFIX_PREVIEWS=value)
+                self.assertEqual(done.returncode, 0, done.stderr[-300:])
+                services = json.loads(done.stdout)['services']
+                self.assertEqual(services['gateway']['environment']['AP_EYE_PREFIX_PREVIEWS'], '1')
+                self.assertEqual(services['ops']['environment']['AP_EYE_STAGE2_PREFIX_PREVIEWS'], expected)
+
     def test_ml_mode_request_is_set_for_the_isolated_service_only(self):
         self.assertEqual('request', self.config['services']['ops']['environment']['AP_EYE_ML_MODE'])
         for name in ('docker-compose.yml', 'docker-compose.demo.yml'):

@@ -9,14 +9,16 @@ import sys
 
 from ap_eye.collector.session import es_search, group_session
 from ap_eye.model.stage2 import catalog, prepare_session_input, render_stage2_prompt
+from ap_eye.screening.ownership import load_ownership
 from ap_eye.screening.stage2 import handoff_stage2
 
 
 def main(argv: list[str] | None = None) -> int:
-    """python -m ap_eye.model.stage2_session <request_id> [--first-stage file.json] [--dry-run]"""
+    """python -m ap_eye.model.stage2_session <request_id> [--first-stage file.json] [--ownership file.json] [--dry-run]"""
     parser = argparse.ArgumentParser(description="세션 흐름 기반 2차 LLM 분석 실행")
     parser.add_argument("request_id", help="기준 의심 요청의 http.request.id")
     parser.add_argument("--first-stage", dest="first_stage", help="1차 선별 결과 JSON 파일 경로")
+    parser.add_argument("--ownership", help="운영 소유자 설정 JSON 파일 경로 (미지정 시 AP_EYE_OWNERSHIP)")
     parser.add_argument("--dry-run", action="store_true", help="LLM을 부르지 않고 입력 바이트 수와 프롬프트만 출력")
     args = parser.parse_args(argv)
 
@@ -24,6 +26,7 @@ def main(argv: list[str] | None = None) -> int:
         first = json.loads(Path(args.first_stage).read_text(encoding="utf-8"))
     else:
         first = {"status": "ok", "decision": "suspect"}
+    ownership = load_ownership(args.ownership)
 
     try:
         events = group_session(es_search(), args.request_id)
@@ -32,7 +35,7 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     if args.dry_run:
-        prepared = prepare_session_input(first, events=events)
+        prepared = prepare_session_input(first, events=events, ownership=ownership)
         system, user = render_stage2_prompt(prepared)
         input_bytes = len(json.dumps(prepared, ensure_ascii=False).encode("utf-8"))
         print(json.dumps({
@@ -45,7 +48,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     aid = args.request_id.strip()[:256] or None
-    result = handoff_stage2(first, analysis_id=aid, session_events=events)
+    result = handoff_stage2(first, analysis_id=aid, session_events=events, ownership=ownership)
     print(json.dumps(result, ensure_ascii=False, indent=1))
     return 0
 

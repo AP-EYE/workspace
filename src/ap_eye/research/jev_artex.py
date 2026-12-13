@@ -16,7 +16,10 @@ from urllib.parse import parse_qsl
 from urllib.request import Request, build_opener
 from urllib.error import HTTPError, URLError
 
+from ap_eye.inventory.openapi import read_spec
+from ap_eye.inventory.traffic import spec_templates
 from ap_eye.research.jev_probe import ENDPOINT, MODEL, INPUT_USD_PER_MILLION, ROOT, NoRedirect, digest, read_answer
+from ap_eye.screening.jev import Projection as PathProjection
 
 DATASET = ROOT / 'docs/dataset/issue214-autonomous-campaign-20261126'
 QUESTION = ('Screen this observed read request for deeper broken object level authorization review. '
@@ -36,6 +39,12 @@ SENSITIVE = re.compile(r'password|passwd|pwd|secret|token|authorization|cookie|a
 ID_KEY = re.compile(r'(^id$|id$|uuid|owner|username|email|phone|account|user|vin)', re.I)
 
 
+def artex_templates():
+    spec = ROOT / 'src/examples/artex.openapi.json'
+    operations, _ = read_spec(json.loads(spec.read_text(encoding='utf-8')))
+    return spec_templates(operations)
+
+
 def write_json(path: Path, value):
     path.write_text(json.dumps(value, ensure_ascii=False, indent=2, allow_nan=False), encoding='utf-8')
 
@@ -43,6 +52,7 @@ def write_json(path: Path, value):
 class Projection:
     def __init__(self, salt: bytes):
         self.salt = salt
+        self.paths = PathProjection(salt, artex_templates())
 
     def ref(self, value):
         return 'ref_' + hmac.new(self.salt, str(value).encode(), hashlib.sha256).hexdigest()[:20]
@@ -91,16 +101,14 @@ class Projection:
         auth = headers.get('authorization')
         # Authentication material becomes an opaque handle, never an identity assertion.
         auth_handle = self.ref(auth) if auth else 'anonymous_or_cookie_only'
-        raw_path = source.get('url', {}).get('path', '')
-        path = '/'.join(segment if re.fullmatch(r'[A-Za-z][A-Za-z0-9_-]{0,23}', segment)
-                        else ('{' + self.ref(segment) + '}' if segment else '')
-                        for segment in raw_path.split('/'))
+        method = source['http']['request']['method']
+        path = self.paths.path(source.get('url', {}).get('path', ''), method)
         query = source.get('url', {}).get('query', '') or ''
         if isinstance(query, str):
             query = [{self.key(k): self.value(v, k)} for k, v in parse_qsl(query, keep_blank_values=True)]
         else:
             query = self.value(query)
-        return {'timestamp': source.get('@timestamp'), 'method': source['http']['request']['method'],
+        return {'timestamp': source.get('@timestamp'), 'method': method,
                 'path': path, 'query': query, 'authentication_handle': auth_handle,
                 'authorization_header_present': bool(auth), 'cookie_header_present': bool(headers.get('cookie')),
                 'request_body': self.body(ap['request'].get('body', {})),

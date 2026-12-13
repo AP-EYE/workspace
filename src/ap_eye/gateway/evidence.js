@@ -1,16 +1,19 @@
 // 요청 증거 게이트웨이(/2 owner-aware 요청 단위 ML, 계획 3절): log.js의 본문 캡처 방식을 쓰되, 본문·쿼리 값·헤더 원문은
-// access.log에 한 글자도 쓰지 않는다. 요청·응답 본문은 이 함수 안에서 한 번 읽어 숫자와 지문만 뽑고 버린다.
+// access.log에 그대로 쓰지 않는다. 요청·응답 본문은 일시적으로 읽어 숫자와 지문만 뽑고 버린다.
+// #295 AP_EYE_PREFIX_PREVIEWS=1이면 비밀번호류의 앞 3글자 + 고정 ***를 별도 masked 필드로 전달한다.
 //
-// 남기는 것(전부): 요청 시각·메서드·경로·상태·소요시간, 요청/응답 본문 바이트, 쿼리 파라미터 개수, 응답 JSON 객체 수,
+// 기본으로 남기는 것: 요청 시각·메서드·경로·상태·소요시간, 요청/응답 본문 바이트, 쿼리 파라미터 개수, 응답 JSON 객체 수,
 //   토큰 지문(Authorization에서 "Bearer " 같은 방식 이름을 뗀 값과 로그인 응답의 token, 같은 지문 규칙),
 //   소유자·로그인 사용자 가명(같은 가명 도메인), 공개/공유 제외 상태, IP·UA 지문과 종류, 불투명한 상관 ID.
-// 버리는 것: 본문 내용, 쿼리 값·이름, 이메일·메모·카드·비밀번호·해시, 원본 소유자 ID, 좌표, 임의 헤더, 응답 헤더 전부.
+// 전체 본문, 이메일·메모·카드, 원본 소유자 ID, 좌표, 임의 헤더는 버린다. 부분 미리보기는 설정한 경우만 남긴다.
 // record_sequential은 여기서 계산하지 않는다: 원본 숫자 ID가 필요하므로 경로에서 수집기(screening.features)가 계산한다.
 // 설정: AP_EYE_LOG_KEY(지문 키, 없으면 지문·소유자 증거는 null/no_owner), AP_EYE_OWNERSHIP(ownership.py와 같은 JSON, 선택),
 //   AP_EYE_OWNERSHIP_FILE(#288, 선택: 운영 서버가 쓰는 공유 파일 경로. 파일이 있으면 AP_EYE_OWNERSHIP 대신 이 파일을 쓴다).
+//   공유 파일 설정으로 만든 줄에는 그 설정의 버전 표시(evidence.config, revision 앞 12자)를 남긴다(#317 리뷰).
 // 형식은 collector.gateway.EVIDENCE_SCHEMA가 다시 검증한다. 설정 예: nginx.evidence.conf
 
 import origin from 'origin.js';  // IP·UA 지문과 종류(#188)
+import log from 'log.js';  // #295 일반 로그와 같은 부분 마스킹 규칙
 
 const crypto = require('crypto');
 const fs = require('fs');
@@ -161,6 +164,7 @@ function parseOwnership(text) {
 // #288: 운영 서버는 대시보드에서 저장한 설정을 쓰는 동안(소유자 판정 스위치 켬) 그 설정을 AP_EYE_OWNERSHIP_FILE에 쓰고,
 // 쓰지 않을 때는 파일을 지운다. 요청마다 파일을 읽으므로 nginx를 다시 띄우지 않아도 다음 요청부터 바뀐다.
 // 파일이 없으면 지금처럼 AP_EYE_OWNERSHIP을 쓴다. 운영 서버는 임시 파일을 쓴 뒤 이름을 바꾸므로 반쯤 쓴 파일은 읽지 않는다.
+// 한도는 ownership_settings.SHARE_LIMIT과 같다. 운영 서버가 이보다 큰 설정은 저장하지 않고 파일에도 쓰지 않는다(#317 리뷰).
 const OWNERSHIP_FILE_LIMIT = 65536;
 function loadOwnership() {
     const path = process.env.AP_EYE_OWNERSHIP_FILE;
@@ -174,6 +178,14 @@ function loadOwnership() {
         if (text !== null) return text.length <= OWNERSHIP_FILE_LIMIT ? parseOwnership(text) : {};
     }
     return parseOwnership(process.env.AP_EYE_OWNERSHIP);
+}
+
+// #317 리뷰: 이 줄의 소유자·로그인 증거를 만든 설정의 버전 표시(ownership_settings.config_mark와 같은 revision 앞 12자).
+// 운영 서버가 공유 파일에 넣은 revision만 쓴다. 환경 변수 설정·깨진 값이면 null(표시 없음). 수집기는 읽는 시점에
+// 쓰는 설정과 표시가 다른 줄의 소유자 증거를 쓰지 않는다. 그래서 설정을 바꾸기 전에 남은 줄이 새 설정의 근거로 섞이지 않는다.
+const REVISION = /^[0-9a-f]{64}$/;
+function configMark(config) {
+    return typeof config.revision === 'string' && REVISION.test(config.revision) ? config.revision.slice(0, 12) : null;
 }
 
 // 로그인 응답이 발급한 세션 쿠키 값. 설정한 이름의 Set-Cookie가 정확히 하나이고 형식이 맞을 때만, 아니면 null(알 수 없음)
@@ -271,7 +283,9 @@ function derive(method, path, status, text, complete, config, setCookies) {
 function capture(r, data, flags) {
     const seen = Number(r.variables.ap_eye_res_seen || 0) + data.length;
     r.variables.ap_eye_res_seen = String(seen);
-    if (JSON_TYPE.test(r.headersOut['Content-Type'] || '') && seen <= BODY_LIMIT) {
+    const type = r.headersOut['Content-Type'] || '';
+    const maskable = JSON_TYPE.test(type) || (process.env.AP_EYE_PREFIX_PREVIEWS === '1' && /x-www-form-urlencoded/i.test(type));
+    if (maskable && seen <= BODY_LIMIT) {
         r.variables.ap_eye_res_body = (r.variables.ap_eye_res_body || '') + data.toString();
     }
     r.sendBuffer(data, flags);
@@ -297,7 +311,9 @@ function line(r) {
     const seen = Number(v.ap_eye_res_seen || 0);
     const complete = JSON_TYPE.test(r.headersOut['Content-Type'] || '') && responseBytes !== null
         && seen === responseBytes && seen <= BODY_LIMIT && seen > 0;
-    const evidence = derive(r.method, path, status, v.ap_eye_res_body || '', complete, loadOwnership(), setCookies(r));
+    const config = loadOwnership();
+    const evidence = derive(r.method, path, status, v.ap_eye_res_body || '', complete, config, setCookies(r));
+    const mark = configMark(config);
     const headers = {};
     const authorization = authorizationFingerprint(r.headersIn.Authorization);
     if (authorization) headers.authorization = authorization;
@@ -322,8 +338,14 @@ function line(r) {
             login: evidence.login,
         },
     };
+    if (mark !== null) record.evidence.config = mark;  // 표시 없는 줄은 이전과 같은 모양
     const correlation = requestId(r);
     if (correlation) record.request_id = correlation;
+    if (process.env.AP_EYE_PREFIX_PREVIEWS === '1') {
+        const previews = log.previews(r);
+        Object.assign(record.request, previews.request);
+        Object.assign(record.response, previews.response);
+    }
     return JSON.stringify(record);
 }
 

@@ -11,6 +11,8 @@ assert.equal(status({state:'pending'}).label, '분석 대기');
 assert.equal(status({state:'running'}).key, 'busy');
 assert.equal(status({state:'failed'}).key, 'error');
 assert.equal(status({state:'held'}).key, 'not_run');
+assert.equal(status({state:'skipped'}).key, 'skipped'); // first stage passed it; not "not run"
+assert.match(ctx.opsSkipReason({payload:{routing:{reason:'prefilter_drop'}}}), /사전 필터.*LLM이 정상으로 판정한 것은 아닙니다/);
 const job = {state:'completed',model_calls:1,elapsed_seconds:1,result:{status:'ok',analysis:{decision:'보류',reason:'권한 근거 부족',basis:{authorization:{state:'unknown'}},evidence:[]}},
   session:{start:'2026-11-25T21:00:00Z',anchor_seq:2,counts:{total:2},events:[
     {seq:2,t:2,method:'GET',path:'/api/notes',auth:'none',object:'V1',status:401,resp:{logged:'full',bytes:71}},
@@ -37,7 +39,9 @@ assert.match(html,/원본 전체가 아닌 가명 처리 요약/);
 assert.doesNotMatch(html,/id="iv-rerun"|data-result-state=/);
 job.result.analysis.reason='<img src=x onerror=bad>';
 job.session.events[0].path='<script>bad</script>';
+assert.doesNotMatch(ctx.opsInvestigationDetail(row,{state:'skipped'},{role:'analyst'}),/iv-rerun/); // rerun would only skip again
 html=ctx.opsInvestigationDetail(row,job,{role:'analyst'});
+assert.match(html,/iv-rerun/);
 assert.doesNotMatch(html,/<img|<script>/);
 assert.match(html,/&lt;img/);
 assert.match(html,/&lt;script/);

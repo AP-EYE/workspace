@@ -47,6 +47,7 @@ Nothing here keeps raw owner values, user IDs, tokens or bodies; values are neve
 """
 from __future__ import annotations
 
+import copy
 import re
 import json
 import os
@@ -60,6 +61,35 @@ from ap_eye.screening.features import MISSING, stamp
 OWNER_STATUSES = ("ok", "not_configured", "no_success", "no_body", "no_owner", "public")
 
 
+def _parse_ownership_config(config: object) -> 'Ownership':
+    if not isinstance(config, dict):
+        raise ValueError('ownership config must be an object')
+    return Ownership(config)
+
+
+def load_ownership_from_json(raw: str) -> 'Ownership':
+    """Parse a JSON ownership string; raises ValueError when invalid."""
+    try:
+        return _parse_ownership_config(json.loads(raw))
+    except (ValueError, TypeError, KeyError) as error:
+        raise ValueError('invalid reviewed ownership configuration') from error
+
+
+def load_ownership(path: str | os.PathLike | None = None) -> 'Ownership | None':
+    """Load Ownership from an explicit JSON path or AP_EYE_OWNERSHIP; None when unset."""
+    if path is None:
+        return load_ownership_from_env()
+    target = os.fspath(path)
+    target_str = (target.decode() if isinstance(target, bytes) else target).strip()
+    if not target_str:
+        return None
+    try:
+        with open(target_str, encoding='utf-8') as handle:
+            return _parse_ownership_config(json.load(handle))
+    except (OSError, ValueError, TypeError, KeyError) as error:
+        raise ValueError('invalid reviewed ownership configuration') from error
+
+
 def load_ownership_from_env() -> 'Ownership | None':
     """The same reviewed config used by stage 1; recommendations are not auto-adopted."""
     path = os.environ.get('AP_EYE_OWNERSHIP', '').strip()
@@ -67,10 +97,7 @@ def load_ownership_from_env() -> 'Ownership | None':
         return None
     try:
         with open(path, encoding='utf-8') as handle:
-            config = json.load(handle)
-        if not isinstance(config, dict):
-            raise ValueError('ownership config must be an object')
-        return Ownership(config)
+            return _parse_ownership_config(json.load(handle))
     except (OSError, ValueError, TypeError, KeyError) as error:
         raise ValueError('invalid reviewed ownership configuration') from error
 
@@ -134,6 +161,9 @@ class Ownership:
         config = config or {}
         self.revision = hashlib.sha256(json.dumps(config, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
         self.owners, self.logins, self.selves = [], [], []
+        self._config: dict[str, dict] = {}
+        if "owners" in config and config["owners"] is not None:
+            self._config["owners"] = {}
         for key, rule in (config.get("owners") or {}).items():
             if (not isinstance(rule, dict)
                     or [isinstance(rule.get(name), str) and bool(rule.get(name)) for name in ("owner", "query")].count(True) != 1
@@ -142,10 +172,24 @@ class Ownership:
             self.owners.append((*_route(key), OwnerRule(rule.get("owner"), rule.get("items"), rule.get("visibility"),
                                                         frozenset(rule.get("public") or ()), rule.get("query"),
                                                         rule.get("owner_only", False))))
+            owner_entry: dict[str, object] = {}
+            for field_name in ("owner", "query", "items", "visibility"):
+                if rule.get(field_name):
+                    owner_entry[field_name] = rule[field_name]
+            if "public" in rule and rule["public"] is not None:
+                owner_entry["public"] = list(rule["public"])
+            if "owner_only" in rule:
+                owner_entry["owner_only"] = rule["owner_only"]
+            self._config["owners"][key] = owner_entry
+        if "selves" in config and config["selves"] is not None:
+            self._config["selves"] = {}
         for key, rule in (config.get("selves") or {}).items():
             if not isinstance(rule, dict) or not isinstance(rule.get("user"), str) or not rule["user"]:
                 raise ValueError(f"self rule for {key!r} needs a 'user' pointer")
             self.selves.append((*_route(key), SelfRule(rule["user"])))
+            self._config["selves"][key] = {"user": rule["user"]}
+        if "logins" in config and config["logins"] is not None:
+            self._config["logins"] = {}
         for key, rule in (config.get("logins") or {}).items():
             if (not isinstance(rule, dict) or not isinstance(rule.get("user"), str)
                     or [isinstance(rule.get(name), str) and bool(rule.get(name)) for name in ("token", "cookie")].count(True) != 1
@@ -153,6 +197,16 @@ class Ownership:
                 raise ValueError(f"login rule for {key!r} needs a 'user' pointer and either a 'token' pointer "
                                  "or a session 'cookie' name")
             self.logins.append((*_route(key), LoginRule(rule.get("token"), rule["user"], rule.get("cookie"))))
+            login_entry: dict[str, object] = {}
+            for field_name in ("token", "cookie"):
+                if rule.get(field_name):
+                    login_entry[field_name] = rule[field_name]
+            login_entry["user"] = rule["user"]
+            self._config["logins"][key] = login_entry
+
+    def to_dict(self) -> dict:
+        """Return a JSON-serializable deep copy of the validated ownership configuration."""
+        return copy.deepcopy(self._config)
 
     @staticmethod
     def _find(rules: list, method: str, path: str):

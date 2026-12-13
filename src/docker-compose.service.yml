@@ -20,6 +20,7 @@ services:
     environment:
       AP_EYE_UPSTREAM: vulnshop:3000
       AP_EYE_LOG_KEY: ${AP_EYE_SERVICE_LOG_KEY:?Run scripts/service.py up}
+      AP_EYE_PREFIX_PREVIEWS: "1"  # #295 게이트웨이/ES 로그용 부분 마스킹
       # The gateway reads the ownership config as a JSON STRING (not a file path, unlike ops below).
       # scripts/service.py validates examples/ownership-vulnshop.json and passes it through the environment.
       AP_EYE_OWNERSHIP: ${AP_EYE_SERVICE_GATEWAY_OWNERSHIP:?Run scripts/service.py up}

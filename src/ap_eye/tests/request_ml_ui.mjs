@@ -83,7 +83,7 @@ assert.match(ev({trained_windows: 24}), /<dt>학습 구간 수<\/dt><dd>24<\/dd>
 const rowsHtml = (models) => context.opsMlModelRows({models: models.map((m) => ({id: 'a'.repeat(32), name: 'n', detector_name: 'iforest', features: ['f'], api_id: 'x', threshold: 0.5, threshold_validated: false, username: 'u', at: 'z', active: false, ...m}))});
 assert.match(rowsHtml([{unit: 'request', trained_windows: 60}]), /학습 요청 표본 60개/);
 assert.doesNotMatch(rowsHtml([{unit: 'request', trained_windows: 60}]), /학습 창|학습 구간/);
-assert.match(rowsHtml([{unit: 'window', trained_windows: 24}]), /학습 구간 24개 \(예전 창 모델\)/);
+assert.match(rowsHtml([{unit: 'window', trained_windows: 24}]), /학습 구간 24개 \(예전 시간 구간 모델\)/);
 assert.match(rowsHtml([{unit: 'unknown', trained_windows: 5}]), /단위 기록 없음/);
 const empty = context.opsMlModelRows({models: []});
 assert.doesNotMatch(empty, /합성|자리표시자/);

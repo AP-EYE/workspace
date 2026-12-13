@@ -6,7 +6,7 @@ from unittest.mock import patch
 from ap_eye.collector.exact_search import CollectionError, exact_field, mapped_body
 from ap_eye.collector.session import es_search, group_session
 from ap_eye.collector.session_summary import summarize_session
-from ap_eye.model.stage2 import prepare_input, session_refs, render_stage2_prompt
+from ap_eye.model.stage2 import prepare_input, session_facts, session_refs, render_stage2_prompt
 from ap_eye.screening.ownership import Ownership
 from ap_eye.tests.test_collector_session import FakeES, doc, JOHN
 
@@ -20,7 +20,7 @@ class MappingTests(unittest.TestCase):
             backend.select_tool({'type':'function','function':{'name':'read_session','parameters':{}}})
             backend.generate_structured('system','user',{'type':'object'})
             contexts=[json.loads(call.args[0].data)['options']['num_ctx'] for call in opened.call_args_list]
-        self.assertEqual(contexts,[8192,8192])
+        self.assertEqual(contexts,[16384,16384])
 
     def test_keyword_text_and_custom_exact_subfields(self):
         for definition, expected in (({'type':'keyword'}, 'f'),
@@ -131,6 +131,20 @@ class RelationAndConfigTests(unittest.TestCase):
         summary=summarize_session(events)
         self.assertNotIn('owners',summary['events'][0].get('resp',{}))
         self.assertEqual(summary['actors'],{})
+
+    def test_unconfigured_name_candidates_stay_non_authoritative(self):
+        events=group_session(FakeES([doc(1,'/anything','anchor',auth=JOHN,
+                                         body={'creatorId':'someone','note':'x'})]),'anchor')
+        summary=summarize_session(events)
+        resp=summary['events'][0]['resp']
+        self.assertEqual(resp['owner_source'],'name')
+        self.assertEqual(resp['owner_candidates'],[resp['fields']['creatorId']])
+        self.assertNotIn('owners',resp)
+        self.assertNotIn('owner_status',resp)
+        self.assertNotIn('owner_is_other',resp)
+        self.assertNotIn('authorization',session_refs(summary).values())
+        self.assertEqual(session_facts(summary),{'access':'returned'})
+        self.assertNotIn('someone',json.dumps(summary))
 
     def test_relation_references_survive_budget_only_when_source_events_survive(self):
         summary,_=self.scenario('/opaque','ticket','principalCode','writer')

@@ -65,6 +65,8 @@ setup.template.append_fields:
   - {name: ap_eye.response.headers, type: flattened}
   - {name: ap_eye.request.body.content, type: flattened}
   - {name: ap_eye.response.body.content, type: flattened}
+  - {name: ap_eye.request.masked, type: flattened}  # #295 evidence gateway의 부분 마스킹 미리보기
+  - {name: ap_eye.response.masked, type: flattened}
 
 output.elasticsearch:
   hosts: ["${ES_HOST}"]

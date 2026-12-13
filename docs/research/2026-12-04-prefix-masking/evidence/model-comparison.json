@@ -1,0 +1,312 @@
+{
+  "config": {
+    "backend": "ollama",
+    "model": "qwen3:1.7b",
+    "endpoint": "http://127.0.0.1:11434",
+    "timeout_seconds": 300,
+    "max_output_tokens": 2048,
+    "temperature": 0,
+    "data_scope": "summary"
+  },
+  "num_threads": 4,
+  "models": {
+    "models": [
+      {
+        "name": "qwen3:1.7b",
+        "model": "qwen3:1.7b",
+        "modified_at": "2026-11-27T12:16:52.476192086Z",
+        "size": 1359293444,
+        "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7",
+        "details": {
+          "parent_model": "",
+          "format": "gguf",
+          "family": "qwen3",
+          "families": [
+            "qwen3"
+          ],
+          "parameter_size": "2.0B",
+          "quantization_level": "Q4_K_M",
+          "context_length": 40960,
+          "embedding_length": 2048,
+          "runner": "ggml"
+        },
+        "capabilities": [
+          "completion",
+          "tools",
+          "thinking"
+        ]
+      }
+    ]
+  },
+  "variants": {
+    "before": {
+      "status": "ok",
+      "analysis": {
+        "schema_version": "ap-eye.stage2-analysis/4",
+        "evidence": [
+          {
+            "ref": "ev:observation:1",
+            "reason": "관찰된 데이터에서 'many_objects' 규칙이 적용되었으며, 'distinct_ids'가 20이고 제한값이 6이므로, 객체 수가 제한 범위를 초과하고 있는 것으로 보여 정상적인 읽기 권한이 제한됨."
+          },
+          {
+            "ref": "ev:session:flow",
+            "reason": "세션 흐름에서 'auth' → 'object' → 'object' 순으로 진행되었으며, 'object' 조회 시 'V1'과 'V2'가 반환되었으므로, 객체 조회 권한이 확인됨."
+          },
+          {
+            "ref": "ev:session:identity",
+            "reason": "로그인 응답에서 'A1' 사용자로 인증되었으며, 'V1'과 'V2'가 반환되었으므로, 주체(identity)가 확인됨."
+          },
+          {
+            "ref": "ev:session:object",
+            "reason": "anchor의 object는 'V2'로, from은 'V1'과 연결되어, 'V2'가 반환되었으므로, 객체(object)가 확인됨."
+          },
+          {
+            "ref": "ev:session:access",
+            "reason": "응답 본문에서 'logged' 필드가 'full'로 표시되어, 접근 권한이 확인됨."
+          }
+        ],
+        "basis": {
+          "identity": {
+            "state": "confirmed",
+            "refs": [
+              "ev:session:identity"
+            ]
+          },
+          "object": {
+            "state": "confirmed",
+            "refs": [
+              "ev:session:object"
+            ]
+          },
+          "authorization": {
+            "state": "unknown",
+            "refs": []
+          },
+          "access": {
+            "state": "returned",
+            "refs": [
+              "ev:session:access"
+            ]
+          }
+        },
+        "decision": "보류",
+        "reason": "제공된 근거만으로 정상 또는 BOLA를 확정할 수 없어 보류한다.",
+        "confidence": -1,
+        "context": {
+          "refs": [],
+          "limitations": [
+            "관찰된 흐름만으로 인증 및 접근 권한 추정 불가"
+          ],
+          "suggested_checks": [
+            "세션 흐름 분석",
+            "응답 본문 확인",
+            "객체 조회 권한 확인"
+          ]
+        }
+      },
+      "error_code": null,
+      "mcp": null,
+      "system_prompt_sha256": "ee8f468ea1a0a2c4ba3439b605172c38ed53de5f6ffd270db584af416dc2f30b",
+      "http_input_verified": true
+    },
+    "after": {
+      "status": "ok",
+      "analysis": {
+        "schema_version": "ap-eye.stage2-analysis/4",
+        "evidence": [
+          {
+            "ref": "ev:observation:1",
+            "reason": "관찰된 데이터에서 'many_objects' 규칙이 적용되었으며, 구체적인 객체 수(20개)와 제한값(6개)이 충족되어 정상적인 접근이 예상됨."
+          },
+          {
+            "ref": "ev:session:flow",
+            "reason": "정찰(seq 1) → 로그인(seq 3) → 객체 조회(seq 5) → 응답(seq 3)의 흐름이 확인됨."
+          },
+          {
+            "ref": "ev:session:identity",
+            "reason": "로그인 응답에서 A1 사용자(A1)의 식별자가 확인됨."
+          },
+          {
+            "ref": "ev:session:object",
+            "reason": "anchor의 object는 'V2'로, from의 object는 'V1'로 연결됨. 이는 정찰 및 로그인 시점에서 확인된 객체로 인해 'identity'가 confirmed."
+          },
+          {
+            "ref": "ev:session:access",
+            "reason": "응답 본문에서 'logged == full' 및 'fields'에 'id'와 'owner'가 포함되어 접근이 성공적으로 수행됨."
+          }
+        ],
+        "basis": {
+          "identity": {
+            "state": "confirmed",
+            "refs": [
+              "ev:session:identity"
+            ]
+          },
+          "object": {
+            "state": "confirmed",
+            "refs": [
+              "ev:session:object"
+            ]
+          },
+          "authorization": {
+            "state": "unknown",
+            "refs": []
+          },
+          "access": {
+            "state": "returned",
+            "refs": [
+              "ev:session:access"
+            ]
+          }
+        },
+        "decision": "보류",
+        "reason": "제공된 근거만으로 정상 또는 BOLA를 확정할 수 없어 보류한다.",
+        "confidence": -1,
+        "context": {
+          "refs": [],
+          "limitations": [
+            "evidence가 부족하여 정확한 권한 판단이 불가능"
+          ],
+          "suggested_checks": [
+            "관찰된 흐름과 추가적인 권한 근거 확인 필요"
+          ]
+        }
+      },
+      "error_code": null,
+      "mcp": null,
+      "system_prompt_sha256": "ee8f468ea1a0a2c4ba3439b605172c38ed53de5f6ffd270db584af416dc2f30b",
+      "http_input_verified": true
+    },
+    "evidence": {
+      "status": "ok",
+      "analysis": {
+        "schema_version": "ap-eye.stage2-analysis/4",
+        "evidence": [
+          {
+            "ref": "ev:observation:1",
+            "reason": "관찰된 데이터에서 'distinct_ids'가 20이고, 제한값이 6이므로 'many_objects' 규칙이 적용된다. 이는 요청 주체와 객체가 확인되었으며, 실제 내용이 반환되어 정상이다."
+          },
+          {
+            "ref": "ev:session:flow",
+            "reason": "세션 흐름은 'auth' → 'object' → 'object' 순으로 진행되었으며, 모든 단계가 확인되었으므로 접근 권한이 허용된다."
+          },
+          {
+            "ref": "ev:session:object",
+            "reason": "anchor의 object는 'V2'로, 'from'은 같은 종류의 객체로 연결되어 요청 주체와 객체가 확인되었으며, 실제 내용이 반환되어 정상이다."
+          }
+        ],
+        "basis": {
+          "identity": {
+            "state": "unknown",
+            "refs": []
+          },
+          "object": {
+            "state": "confirmed",
+            "refs": [
+              "ev:session:object"
+            ]
+          },
+          "authorization": {
+            "state": "unknown",
+            "refs": []
+          },
+          "access": {
+            "state": "unknown",
+            "refs": []
+          }
+        },
+        "decision": "보류",
+        "reason": "제공된 근거만으로 정상 또는 BOLA를 확정할 수 없어 보류한다.",
+        "confidence": -1,
+        "context": {
+          "refs": [],
+          "limitations": [
+            "evidence가 부족하여 정확한 판단이 불가능"
+          ],
+          "suggested_checks": [
+            "세션 흐름 및 객체 연결 확인",
+            "요청 주체와 객체 확인",
+            "실제 내용 반환 여부 확인"
+          ]
+        }
+      },
+      "error_code": null,
+      "mcp": null,
+      "system_prompt_sha256": "ee8f468ea1a0a2c4ba3439b605172c38ed53de5f6ffd270db584af416dc2f30b",
+      "http_input_verified": true
+    },
+    "mcp": {
+      "status": "ok",
+      "analysis": {
+        "schema_version": "ap-eye.stage2-analysis/4",
+        "evidence": [
+          {
+            "ref": "ev:observation:1",
+            "reason": "관찰된 데이터에서 'distinct_ids'가 20이고, 제한값이 6이므로 'many_objects' 규칙이 적용됨."
+          },
+          {
+            "ref": "ev:session:flow",
+            "reason": "세션 흐름은 'auth' → 'object' → 'object' 순으로 진행되었으며, 'object' 단계에서 'anchor'이 활성화되어 객체 조회가 이루어짐."
+          },
+          {
+            "ref": "ev:session:object",
+            "reason": "anchor된 객체는 'V2'로, 'from'은 같은 종류의 객체 'V1'과 연결되어 있으며, 'object' 단계에서 'logged' 상태가 'derived'로 확인됨."
+          }
+        ],
+        "basis": {
+          "identity": {
+            "state": "unknown",
+            "refs": []
+          },
+          "object": {
+            "state": "confirmed",
+            "refs": [
+              "ev:session:object"
+            ]
+          },
+          "authorization": {
+            "state": "unknown",
+            "refs": []
+          },
+          "access": {
+            "state": "unknown",
+            "refs": []
+          }
+        },
+        "decision": "보류",
+        "reason": "제공된 근거만으로 정상 또는 BOLA를 확정할 수 없어 보류한다.",
+        "confidence": -1,
+        "context": {
+          "refs": [],
+          "limitations": [
+            "evidence가 부족하여 정확한 판단이 불가능함."
+          ],
+          "suggested_checks": [
+            "세션 흐름과 관련된 추가 정보 확인",
+            "anchor된 객체의 소유자 확인",
+            "응답 본문의 'logged' 상태 확인"
+          ]
+        }
+      },
+      "error_code": null,
+      "mcp": {
+        "status": "ok",
+        "transport": "stdio",
+        "context_model_calls": 1,
+        "protocol": "2025-11-25",
+        "tool": "read_session",
+        "search_calls": 7,
+        "result_sha256": "e0caac94340a8de1f8ebeae0950286d90158c377db1a01e440f62ec1f01cad21",
+        "events": 3,
+        "limits": {
+          "index": "filebeat-*",
+          "lookback_hours": 6,
+          "hits_per_search": 500
+        },
+        "elapsed_seconds": 6.573
+      },
+      "system_prompt_sha256": "ee8f468ea1a0a2c4ba3439b605172c38ed53de5f6ffd270db584af416dc2f30b",
+      "http_input_verified": true
+    }
+  }
+}
