@@ -59,6 +59,7 @@ jobs:
           ap_eye.tests.test_stage2_connector
           ap_eye.tests.test_stage2_azure
           ap_eye.tests.test_stage2_model_compare
+          ap_eye.tests.test_stage2_corrected_49
           ap_eye.tests.test_table6_causal
           ap_eye.tests.test_ml_mode_policy
           ap_eye.tests.test_ml_request_unit
