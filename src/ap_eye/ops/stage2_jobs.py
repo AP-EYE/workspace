@@ -32,6 +32,7 @@ KIND = 'stage2_job'
 # Jobs written by this routing generation carry this tag. Rows without it were queued before #238 and are
 # matched only by the exact legacy signature below; they are never rewritten.
 SIGNATURE_VERSION = 3
+V2_REQUEUE_REASON = 'signature_v2_requeue_required'
 LEGACY_SIGNATURE_KEYS = ('result', 'first_stage', 'input_digest', 'rules_digest', 'rules_revision', 'environment', 'batch_id')
 _FROM_ENV = object()
 # Fields that only the sequential routing writes. If any is present the routing content is not what a legacy job saw.
@@ -91,6 +92,17 @@ def matches_source(job: dict, payload: dict) -> bool:
     return _legacy_shaped(payload) and signature == legacy_source_signature(payload)
 
 
+def _v2_status_matches(job: dict, payload: dict) -> bool:
+    """Compare the frozen v2 fields for status only, never for execution or input reuse."""
+    version = job.get('signature_version')
+    if type(version) is not int or version != 2:
+        return False
+    fields = {key: payload.get(key) for key in LEGACY_SIGNATURE_KEYS + ROUTING_FIELDS}
+    if payload.get('anchor_request_id'):
+        fields['anchor_request_id'] = payload['anchor_request_id']
+    return job.get('source_signature') == digest({**fields, 'routing_version': 'ap-eye.first-stage-routing/3'})
+
+
 def routing_inputs(payload: dict) -> tuple[object, object, dict]:
     """(rule branch, ML branch, route), derived only from stored results. The rule branch is the stored
     ``rule_result`` and nothing else: ``result`` may be a SemIf (or historical) display result and a client-looking
@@ -125,8 +137,18 @@ def public(row) -> dict:
 
 
 def current(conn, analysis_id: str, payload: dict) -> dict | None:
-    row = next((row for row in _rows(conn, analysis_id) if matches_source(row['payload'], payload)), None)
-    return public(row) if row else None
+    rows = _rows(conn, analysis_id)
+    current_row = next((row for row in rows if matches_source(row['payload'], payload)), None)
+    if current_row:
+        return public(current_row)
+    # v2 did not bind policy provenance. Only expose the queue transition, not old contents.
+    for row in rows:
+        job = row['payload']
+        blocked = job.get('state') == 'failed' and job.get('reason') == V2_REQUEUE_REASON
+        if (job.get('state') == 'pending' or blocked) and _v2_status_matches(job, payload):
+            status = {key: job.get(key) for key in ('analysis_id', 'state', 'attempt', 'model_calls')}
+            return public({**row, 'payload': {**status, 'reason': V2_REQUEUE_REASON}})
+    return None
 
 
 def _ref(item):
@@ -284,10 +306,15 @@ def enqueue(conn, analysis_id: str, payload: dict, username: str, *, retry=False
         return public(row)
 
 
-def _source(conn, job):
+def _source_payload(conn, job):
     row = conn.execute("SELECT payload FROM ops_records WHERE kind='analysis' AND id=%s",
                        (job['analysis_id'],)).fetchone()
-    return bool(row) and matches_source(job, row['payload'])
+    return row['payload'] if row else None
+
+
+def _source(conn, job):
+    payload = _source_payload(conn, job)
+    return payload is not None and matches_source(job, payload)
 
 
 def process_one(conn, environment: str, *, backend=None, ownership=_FROM_ENV) -> bool:
@@ -301,12 +328,19 @@ def process_one(conn, environment: str, *, backend=None, ownership=_FROM_ENV) ->
         if not row:
             return False
         job, key = row['payload'], row['id']
-        job['state'] = 'running' if _source(conn, job) else 'superseded'
+        payload = _source_payload(conn, job)
+        if payload is not None and _v2_status_matches(job, payload):
+            job.update(state='failed', reason=V2_REQUEUE_REASON)
+            conn.execute('UPDATE ops_records SET payload=%s,at=now() WHERE id=%s', (Jsonb(job), key))
+            auth.audit(conn, row['username'], 'analysis.stage2.complete', 'failed', job['analysis_id'],
+                       {'job_id': key, 'reason': V2_REQUEUE_REASON})
+            return True
+        job['state'] = 'running' if payload is not None and matches_source(job, payload) else 'superseded'
         conn.execute('UPDATE ops_records SET payload=%s WHERE id=%s', (Jsonb(job), key))
         if job['state'] == 'running' and job.get('session_required') and not job['input'].get('session'):
             if isinstance(job.get('ownership_snapshot'), dict):
                 resolved_ownership = _snapshot_ownership(job['ownership_snapshot'])
-            else:  # already-queued /2 jobs have no exact policy snapshot; fail closed
+            else:  # Untagged historical jobs have no exact policy snapshot.
                 resolved_ownership = None
     if job['state'] == 'superseded':
         return True
