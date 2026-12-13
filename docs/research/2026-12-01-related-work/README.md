@@ -2,7 +2,7 @@
 
 [이슈 #287](https://github.com/AP-EYE/workspace/issues/287) · [11월 30일 조재현 교수 피드백](../../../review/2026-11-30-조재현.md) · 2026년 12월 13일
 
-**로컬 모델을 인가 판단에 쓴 연구가 있다.** [BACGUARD](https://arxiv.org/pdf/2611.10157#page=6)는 7B·14B 모델을 실시간 차단에 사용했다. [Lin·Cheng·Mao](https://arxiv.org/pdf/2611.00738#page=55)는 게이트웨이 로그를 사후 분석할 수 있는 방법을 제시했다. 이번에 원문을 확인한 6편 중 두 조건을 함께 충족하면서 **이미 끝난 조회 요청을 로컬 모델로 분석해 정상·보류·BOLA로 구분한 연구**는 찾지 못했다.
+**로컬 모델을 인가 판단에 쓴 연구가 있다.** [BACGUARD](https://arxiv.org/pdf/2611.10157#page=6)는 7B·14B 모델을 실시간 차단에 사용했다. [Lin·Cheng·Mao](https://arxiv.org/pdf/2611.00738#page=55)는 현재 요청을 업스트림으로 보내기 전에 기존 관계 상태로 Allow·Review·Block을 정하고, 반환된 응답은 다음 요청을 위한 관계 학습에 쓰는 런타임 방법을 제시했다. 이번에 원문을 확인한 6편 중 두 조건을 함께 충족하면서 **이미 끝난 조회 요청을 로컬 모델로 분석해 정상·보류·BOLA로 구분한 연구**는 찾지 못했다.
 
 AP-EYE의 연구 질문은 로컬 모델이 선별을 통과한 요청 중 몇 건을 추가로 판정했느냐는 것이다. [#312 원자료](../2026-12-05-ml-jev-llm-funnel/funnel.llm.partial.jsonl)에서 정답표 수정 전 규칙으로 확정하지 못한 48건은 모두 보류로 집계됐다. 모델이 보류한 43건과 출력이 잘린 5건이다. 형식 오류 1건은 규칙이 이미 판정한 별도 12건에 속한다. 수정 후 [단계별 표의 49건](../../results/09-integrated-evaluation/README.md)은 전달 대상 수다. 두 수치로 모델이 미탐을 줄였다고 결론 내릴 수 없다.
 
@@ -13,7 +13,7 @@ AP-EYE의 연구 질문은 로컬 모델이 선별을 통과한 요청 중 몇 �
 | 연구·도구 | 모델과 역할 | 권한을 판단하는 근거 | 평가하거나 표시한 단위 | 확인 수준 |
 |---|---|---|---|---|
 | [BACGUARD](https://arxiv.org/pdf/2611.10157) | 로컬 Qwen 7B·14B를 포함한 실시간 차단 실험 | 앱의 세션과 DB에서 확인한 사용자·소유 관계 | 차단 여부와 정상 요청 오차단 | 2차 |
-| [Cross-Evidence](https://arxiv.org/pdf/2611.00738) | 언어 모델 없이 인가 관계 관리 | 요청·응답에서 관찰한 사용자, 객체, 행위의 관계 | 허용·검토·차단. 검토와 차단 모두 경보로 집계 | 2차 |
+| [Cross-Evidence](https://arxiv.org/pdf/2611.00738) | 언어 모델 없이 런타임 인가 관계 학습·탐지 | 요청·응답에서 관찰한 사용자, 객체, 행위의 관계 | 현재 요청의 허용·검토·차단. 검토와 차단 모두 경보로 집계 | 2차 |
 | [Lin 등, 트래픽 분석](https://arxiv.org/pdf/2607.16754) | 규칙 기반 위험 평가 | 과거 거래에 남은 객체 접근 기록과 신원 등 | 요청별 인가 위험. 읽기 BOLA 외의 위험도 포함 | 2차 |
 | [Karate-BOLA-Guard](https://doi.org/10.1109/ACCESS.2025.3554960) | 로컬 Llama 3 8B 등으로 테스트 생성 | API 명세를 바탕으로 테스트의 권한 관련 항목을 평가 | 생성한 테스트의 품질 점수 | 2차 |
 | [BacAlarm](https://arxiv.org/pdf/2512.19997) | LLM은 학습 자료 생성, 분류는 앙상블 모델. 로컬 실행 여부 TBD | 여러 요청의 연관성을 학습한 결과 | 복합 API 트래픽의 접근 통제 위반 여부 | 1차 |
@@ -34,7 +34,7 @@ AP-EYE의 연구 질문은 로컬 모델이 선별을 통과한 요청 중 몇 �
 
 ### 1. 로컬 모델을 쓰는 실시간 차단과 비교
 
-Moses Ndebugre, [BACGUARD: Fact-Grounded Runtime Mitigation of Broken Access Control](https://arxiv.org/abs/2611.10157), 2026, arXiv 2611.10157v1. **2차** (§4.1, §5.1, §5.6, §5.8, §8, §9).
+Moses Ndebugre, [BACGUARD: Fact-Grounded Runtime Mitigation of Broken Access Control](https://arxiv.org/abs/2611.10157), 2026, arXiv 2611.10157v1. **2차** (§4.1, §5.1, §5.6, §5.8, §8, §9, [저장된 원문](../../papers/BACGUARD_2611.10157.pdf)).
 
 - 연구 질문은 앱이 보유한 인가 정보로 실시간 차단과 정상 요청 허용을 얼마나 정확히 구분할 수 있는가이다. 전체 연구는 앱 6개를 다루며, [표 6](https://arxiv.org/pdf/2611.10157#page=6)의 로컬 모델 비교는 VAmPI 한 앱에 한정된다.
 - 사전에 구분한 시나리오에서 Qwen2.5-Coder-7B 단독 구성은 정상 요청 60건 중 30건, 혼합 구성은 60건 중 0건을 잘못 차단했다. 혼합 구성에서는 대부분의 요청을 규칙이 처리했다. 이 차이를 모델 자체의 정확도 향상으로 해석할 수 없다.
@@ -42,10 +42,10 @@ Moses Ndebugre, [BACGUARD: Fact-Grounded Runtime Mitigation of Broken Access Con
 
 ### 2. 검토를 경보에 포함한 연구와 비교
 
-Siqi Lin, Qianheng Cheng, Yiping Mao, [Cross-Evidence Authorization State Learning for Runtime Detection of Broken Object-Level Authorization in Black-Box Web Applications](https://arxiv.org/abs/2611.00738), 2026, arXiv 2611.00738v1. **2차** (§9.1, §9.2, §9.8, §11.1, §11.5, §12).
+Siqi Lin, Qianheng Cheng, Yiping Mao, [Cross-Evidence Authorization State Learning for Runtime Detection of Broken Object-Level Authorization in Black-Box Web Applications](https://arxiv.org/abs/2611.00738), 2026, arXiv 2611.00738v1. **2차** (§8.6, §9.2, §9.8, §11.1, §11.5, §12, [저장된 원문](../../papers/CrossEvidence_2611.00738.pdf)).
 
 - 앱 내부 권한표가 보이지 않을 때 트래픽만으로 인가 관계를 얼마나 신뢰할 수 있는지 살폈다. 합성 자료의 정답과 일곱 방법을 비교했다. 다섯 차례에 걸친 요청 총 64,400건에서 제안 방법의 평균 재현율은 100.00%, F1은 56.63%, 오탐률은 33.65%였다([표 17](https://arxiv.org/pdf/2611.00738#page=38)).
-- 핵심 정의는 “both Review and Block are treated as positive risk predictions”이다(§11.1, 본문 p. 53). 독립 앱에서의 검증은 후속 과제로 남았다(§9.8). **살림.** 사후 분석을 지원한다는 점이 비슷하며, AP-EYE의 보류를 확정과 나누어 보고할 이유를 설명할 때 인용한다.
+- 핵심 정의는 “both Review and Block are treated as positive risk predictions”이다(§8.6, 본문 p. 33). §9.2의 성능 수치는 이 집계 기준을 따른다. 현재 요청은 업스트림 전송 전에 기존 상태로 Allow·Review·Block을 정하고, 반환된 응답은 그 결정을 바꾸지 않으며 다음 요청의 관계 학습에만 사용한다(§5, §7.2). 독립 앱에서의 검증은 후속 과제로 남았다(§9.8). **살림.** 완료된 요청·응답을 다음 판단의 근거로 축적한다는 점만 AP-EYE와 공통이다. AP-EYE처럼 이미 끝난 조회 요청을 사후 판정하는 방법으로 인용하지 않는다.
 
 ### 3. 요청별 위험을 평가한 연구와 비교
 
@@ -63,14 +63,14 @@ Emil Marian Pasca 등, [LLM-Driven, Self-Improving Framework for Security Test A
 
 ### 5. 학습 자료 생성에 LLM을 쓴 연구
 
-Yanjing Yang 등, [BacAlarm: Mining and Simulating Composite API Traffic to Prevent Broken Access Control Violations](https://arxiv.org/abs/2512.19997), 2025, arXiv 2512.19997v1. **1차** (초록, §I, §VIII, §IX).
+Yanjing Yang 등, [BacAlarm: Mining and Simulating Composite API Traffic to Prevent Broken Access Control Violations](https://arxiv.org/abs/2512.19997), 2025, arXiv 2512.19997v1. **1차** (초록, §I, §VIII, §IX, [저장된 원문](../../papers/BacAlarm_2512.19997.pdf)).
 
 - 여러 요청의 맥락이 필요한 접근 통제 위반을 다뤘다. LLM은 학습 자료를 생성하고 별도의 앙상블 모델이 분류를 맡았다. 저자는 비교 방법보다 F1과 MCC가 향상됐다고 보고했다.
 - 시험 자료는 “not directly obtained from real online operating environments”였다(§VIII, p. 13). **보류.** 요청 사이의 맥락을 본다는 점은 비슷하다. 로컬 언어 모델이 직접 판정한 실험으로 인용하지 않는다.
 
 ### 6. 소형 모델의 로그 분류와 비교
 
-Jorge J. Tejero-Fernández, Alfonso Sánchez-Macián, [Evaluating Language Models for Threat Detection in IoT Security Logs](https://arxiv.org/abs/2507.02390), 2025, arXiv 2507.02390v1. **2차** (§3.1, §4.1~4.2, §5.2, §6).
+Jorge J. Tejero-Fernández, Alfonso Sánchez-Macián, [Evaluating Language Models for Threat Detection in IoT Security Logs](https://arxiv.org/abs/2507.02390), 2025, arXiv 2507.02390v1. **2차** (§3.1, §4.1~4.2, §5.2, §6, [저장된 원문](../../papers/IoTLogLM_2507.02390.pdf)).
 
 - Edge-IIoTset의 위협 유형 정답을 사용해 전통적 ML과 로컬 언어 모델을 비교했다. 다중 분류 축소 자료 7,500건 중 시험용은 1,125건이었다. 미세조정한 DeepSeek 8B의 F1은 0.7479였다(표 4, 10).
 - 저자는 장비 제약 때문에 “the experiments were executed with a subset of entries from the dataset”이라고 설명한다(§4.1, p. 7). **보류.** 소형 모델로 로그를 분류한 사례로만 쓴다. 특정 사용자의 객체 조회 권한을 정답으로 삼지 않았다.
