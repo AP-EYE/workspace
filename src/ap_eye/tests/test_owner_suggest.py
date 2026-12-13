@@ -665,6 +665,30 @@ class EchoTests(unittest.TestCase):
         ranked = self.candidates(records)
         self.assertNotIn("echoes_requester", ranked["/debug/looked_up_by/id"]["notes"])
 
+    def test_an_echo_at_the_top_is_compared_with_the_owner_inside_a_list(self):
+        """#326 review: the requester's ID at the top of the response, the owner's inside a list. The two were
+        never compared, so the echo was drafted (1.0) and every read of someone else's notes looked like one's own."""
+        api_id, echo = "GET /api/notes/{id}", {"owner": "/requester/id"}
+        for linked in (False, True):
+            records = [{**record, "path": record["path"].replace("/payments/", "/notes/")}
+                       for record in payments(attacks=True, linked_attacker=linked)]
+            for record in records:
+                body = record["response"]["body"].get("content")
+                if record["method"] == "GET":
+                    owner, looker = body["merchant_id"], body["debug"]["looked_up_by"]["id"]
+                    record["response"]["body"]["content"] = {
+                        "requester": {"id": looker}, "data": [{"id": owner * 10 + k, "owner_id": owner} for k in range(2)]}
+            events = [to_event(r) for r in records]
+            for config in (LOGINS, inferred_logins(events)):
+                with self.subTest(linked=linked, config=config), patch("ap_eye.screening.owner_suggest.TOP", 99):
+                    results = suggest(events, ownership=config)
+                    ranked = {c["rule"]["owner"]: c for c in results[0]["candidates"]}
+                    self.assertIn("echoes_requester", ranked["/requester/id"]["notes"])
+                    self.assertNotIn("echoes_requester", ranked["/owner_id"]["notes"])
+                    self.assertEqual(results[0]["candidates"][-1]["rule"], echo)
+                    configuration, _ = draft(results, config, events=events)
+                    self.assertNotEqual(configuration["owners"].get(api_id), echo)
+
 
 class SameValueTests(unittest.TestCase):
     """#309: Memos answers /creatorId and /creator/id with the same value; they were a tie (close_to_next)."""

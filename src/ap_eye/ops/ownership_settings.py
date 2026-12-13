@@ -142,7 +142,7 @@ def suggestions(events: list[dict], *, config: dict | None, templates=()) -> dic
                 'draft': None, 'review': [], 'logins': {'source': 'none', 'suggested': []}}
     suggested = suggest_logins(events, templates)
     source = 'given' if (config or {}).get('logins') or (config or {}).get('selves') else 'none'
-    if source == 'none' and (inferred := inferred_logins(events, templates)) is not None:
+    if source == 'none' and (inferred := inferred_logins(events, templates, found=suggested)) is not None:
         config, source = {**(config or {}), **inferred}, 'inferred'
     report = rank(events, ownership=config, templates=templates)
     # The draft is checked against the same log by the first stage's own code (owner_suggest.draft).

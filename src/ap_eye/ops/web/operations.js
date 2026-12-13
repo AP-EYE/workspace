@@ -2908,6 +2908,13 @@ const opsOwnerPointer = (rule) => (rule.query ? `?${rule.query}` : rule.items ? 
 // owners·logins always, selves (#282) only when the configuration has it, so a save or download keeps it.
 const opsOwnerConfig = (source) => ({owners: {...(source.owners || {})}, logins: {...(source.logins || {})},
   ...(source.selves ? {selves: {...source.selves}} : {})});
+// #326 review: the login rules (logins·selves) a suggestion was computed with, in one text whatever the key order.
+// Once the JSON's differ, the scores and the confident picks belong to the old rules.
+const opsOwnerSorted = (value) => (value && typeof value === 'object' && !Array.isArray(value)
+  ? Object.fromEntries(Object.keys(value).sort().map((key) => [key, opsOwnerSorted(value[key])])) : value);
+const opsOwnerBasis = (source) => JSON.stringify(opsOwnerSorted({logins: source?.logins || {}, selves: source?.selves || {}}));
+// Rules found in the log fill only the routes the person has not written; their own rule is kept (#326 review).
+const opsOwnerAddLogins = (mine, found) => ({...(found || {}), ...(mine || {})});
 // Picking a candidate replaces only the field (#292 review): the same field keeps the person's rule as it is, and a
 // new field keeps owner_only and, while the list (`items`) is the same, the public exception (visibility/public).
 // `dropped` names the exception the change removed, so the page can say so before a save.
@@ -2988,6 +2995,7 @@ async function renderOwnership(user) {
   let view = await api(OPS_OWNERSHIP);
   let result = null;
   let originals = {};  // each API's rule when the table was drawn (the "지금 설정" choice)
+  let lastRun = null;  // the log of the last suggestion, to compute it again after the login rules change
   let busy = false;
   const start = view.saved?.config || view.running || {owners: {}, logins: {}};
   let config = opsOwnerConfig(start);
@@ -3078,6 +3086,7 @@ async function renderOwnership(user) {
       return null;
     }
   };
+  const opsOwnerStale = () => !!result?.bases && !result.bases.includes(opsOwnerBasis(config));
   // owner_only follows the chosen rule: off and disabled for "넣지 않음", kept when another field is picked.
   const syncOwnerOnly = () => {
     if (!result || result.status !== 'ok') return;
@@ -3096,15 +3105,23 @@ async function renderOwnership(user) {
       return;
     }
     const loginRules = Object.entries(result.draft?.logins || {});
-    const logins = opsOwnerLogins(result.logins, loginRules.length > 0
-      && loginRules.every(([route, rule]) => JSON.stringify(config.logins[route]) === JSON.stringify(rule)));
-    const useLogins = () => $('#owner-use-logins')?.addEventListener('click', () => {
-      if (!readConfig()) return;
-      config.logins = {...config.logins, ...(result.draft.logins || {})};
-      say('찾은 로그인 위치를 설정 JSON의 logins에 넣었어요. 저장 전에 확인하세요.');
-      showConfig();
-      drawTable();
-    });
+    const stale = opsOwnerStale();
+    const logins = stale
+      ? '<div class="owner-stale" role="status" data-owner-logins><p>설정 JSON의 로그인 위치(logins·selves)가 추천받을 때와 달라요. 아래 점수와 확신은 이전 로그인 위치로 계산한 거예요.</p>'
+        + '<div class="backup-actions"><button type="button" id="owner-rerun">바뀐 로그인 위치로 다시 추천</button></div></div>'
+      : opsOwnerLogins(result.logins, loginRules.length > 0
+        && loginRules.every(([route, rule]) => JSON.stringify(config.logins[route]) === JSON.stringify(rule)));
+    const useLogins = () => {
+      $('#owner-rerun')?.addEventListener('click', () => run(lastRun.body, lastRun.label));
+      $('#owner-use-logins')?.addEventListener('click', () => {
+        if (!readConfig()) return;
+        if (opsOwnerStale()) { drawTable(); return; }
+        config.logins = opsOwnerAddLogins(config.logins, result.draft.logins);
+        say('찾은 로그인 위치를 설정 JSON의 logins에 넣었어요. 저장 전에 확인하세요.');
+        showConfig();
+        drawTable();
+      });
+    };
     if (!result.apis.length) {
       $('#owner-table').innerHTML = logins + (result.hidden?.paths ? '' : '<p class="hint">본문이 남은 성공 GET 조회가 없어 후보를 낼 API가 없어요.</p>')
         + opsOwnerHidden(result.hidden);
@@ -3113,7 +3130,7 @@ async function renderOwnership(user) {
     }
     const review = Object.fromEntries(result.review.map((row) => [row.api_id, row]));
     originals = Object.fromEntries(result.apis.map((row) => [row.api_id, config.owners[row.api_id]]));
-    const confident = Object.keys(result.draft.owners).length;
+    const confident = stale ? 0 : Object.keys(result.draft.owners).length;
     $('#owner-table').innerHTML = logins + (confident ? `<div class="backup-actions"><button type="button" id="owner-pick-confident">확신 있는 후보 ${confident}개 모두 고르기</button></div>` : '')
       + `<div class="table-wrap" tabindex="0"><table class="owner-table"><thead><tr><th scope="col">API</th><th scope="col">소유자 필드 후보</th></tr></thead><tbody>`
       + result.apis.map((row, index) => opsOwnerRow(row, index, config.owners[row.api_id], review[row.api_id])).join('') + '</tbody></table></div>'
@@ -3141,6 +3158,7 @@ async function renderOwnership(user) {
     useLogins();
     $('#owner-pick-confident')?.addEventListener('click', () => {
       if (!readConfig()) return;
+      if (opsOwnerStale()) { say('로그인 위치가 바뀌어 이전 추천의 확신을 쓸 수 없어요. 다시 추천받으세요.'); drawTable(); return; }
       const dropped = [];
       Object.entries(result.draft.owners).forEach(([apiId, rule]) => {
         const picked = opsOwnerPick(config.owners[apiId], rule);
@@ -3149,7 +3167,7 @@ async function renderOwnership(user) {
       });
       // The confidence came from the login locations found in the log (#309); the rules need them too.
       const inferred = result.logins?.source === 'inferred';
-      if (inferred) config.logins = {...config.logins, ...(result.draft.logins || {})};
+      if (inferred) config.logins = opsOwnerAddLogins(config.logins, result.draft.logins);
       say([inferred ? '확신의 근거가 된 로그인 위치도 logins에 넣었어요.' : '', opsOwnerDroppedNote(dropped)].filter(Boolean).join(' '));
       showConfig();
       drawTable();
@@ -3164,6 +3182,12 @@ async function renderOwnership(user) {
     try {
       const load = () => opsPost(`${OPS_OWNERSHIP}/suggest`, {...body, config: current});
       result = result ? await load() : await opsLoadRows($('#owner-table'), load, 'API별 후보를 불러오는 중', 2);
+      lastRun = {body, label};
+      // What the server ranked with: the rules sent, or, when it found them in the log, those too (#326 review).
+      result.bases = [opsOwnerBasis(current)];
+      if (result.logins?.source === 'inferred') {
+        result.bases.push(opsOwnerBasis({...current, logins: opsOwnerAddLogins(current.logins, result.draft?.logins)}));
+      }
       const source = result.source;
       $('#owner-source').textContent = `${label}: 읽은 줄 ${source.parsed}개(해석 실패 ${source.failed}개${source.truncated ? ', 최근 부분만' : ''}) · 본문이 남은 줄 ${result.log.with_body}개 · API ${result.apis.length}개`
         + (result.status === 'ok' ? ` · 확신 있는 API ${Object.keys(result.draft.owners).length}개, 검토 필요 ${result.review.length}개` : '');
@@ -3194,7 +3218,13 @@ async function renderOwnership(user) {
       return !!input;
     });
   };
-  textarea.addEventListener('change', () => { if (readConfig()) { if (syncChoices()) syncOwnerOnly(); else drawTable(); } });
+  // Except when the login rules change: the confident button must go, or come back (#326 review).
+  textarea.addEventListener('change', () => {
+    if (!readConfig()) return;
+    const stale = opsOwnerStale();
+    if (result && stale !== !!$('#owner-rerun')) { drawTable(); return; }
+    if (syncChoices()) syncOwnerOnly(); else drawTable();
+  });
   $('#owner-save').addEventListener('click', async () => {
     const current = readConfig();
     if (!current || busy) return;

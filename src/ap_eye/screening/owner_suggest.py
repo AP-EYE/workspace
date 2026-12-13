@@ -528,22 +528,34 @@ def _rank(api_id: str, api: _Api, hidden: int = 0, known: set = frozenset()) -> 
              if c.linked >= MIN_FOREIGN and c.matched >= ECHO_PEER * c.linked}
     usual = {key: {actor: max(counts, key=counts.get) for actor, counts in c.per_actor.items()}
              for key, c in peers.items()}
+    # A rival may sit elsewhere in the same response: the requester's ID at the top, the owner's inside a list
+    # (#326 review). A list item is compared with its response's top level, the top level with every item.
+    top = {response: values for group, _actor, values, response in api.item_values if not group}
+    listed: dict = {}
+    for group, _actor, values, response in api.item_values:
+        if group:
+            listed.setdefault(response, []).append((group, values))
     echoes = set()
-    for items, owner in peers:
-        rivals = [name for group, name in peers if group == items and name != owner]
+    for key in peers:
+        items, owner = key
         kept = rival_kept = disagreeing = 0
-        for group, actor, values, _response in api.item_values:
+        for group, actor, values, response in api.item_values:
             if group != items or owner not in values:
                 continue
-            for rival in rivals:
-                if rival in values and values[rival] != values[owner]:
+            others = [((items, name), value) for name, value in values.items()]  # the same object first
+            if items:
+                others += [(("", name), value) for name, value in top.get(response, {}).items()]
+            else:
+                others += [((inner, name), value) for inner, item in listed.get(response, ()) for name, value in item.items()]
+            for rival, value in others:
+                if rival != key and rival in peers and value != values[owner]:
                     disagreeing += 1
-                    kept += values[owner] == usual[(items, owner)].get(actor)
-                    rival_kept += values[rival] == usual[(items, rival)].get(actor)
+                    kept += values[owner] == usual[key].get(actor)
+                    rival_kept += value == usual[rival].get(actor)
                     break
         if (disagreeing >= MIN_FOREIGN and kept >= MIN_COVERAGE * disagreeing
                 and kept - rival_kept >= ECHO_MARGIN * disagreeing):
-            echoes.add((items, owner))
+            echoes.add(key)
     alternatives = _same_value(api)
     ranked = []
     for candidate in api.candidates.values():
@@ -691,10 +703,13 @@ def suggest_logins(events: list[dict], templates=()) -> list[dict]:
     return out
 
 
-def inferred_logins(events: list[dict], templates=()) -> dict | None:
-    """The `logins` section suggest_logins() would fill: each route's best rule that names a user, or None."""
+def inferred_logins(events: list[dict], templates=(), *, found: list[dict] | None = None) -> dict | None:
+    """The `logins` section suggest_logins() would fill: each route's best rule that names a user, or None.
+
+    `found` is suggest_logins()'s result when the caller already has it, so the log is read once (#326 review).
+    """
     rules = {}
-    for item in suggest_logins(events, templates):
+    for item in (suggest_logins(events, templates) if found is None else found):
         if "user" in item["rule"] and item["route"] not in rules:
             rules[item["route"]] = item["rule"]
     return {"logins": rules} if rules else None
@@ -910,8 +925,9 @@ def main(argv: list[str] | None = None) -> int:
     with open(args.log, encoding="utf-8") as handle:
         events, _ = read_gateway_log(handle)
     if not (config or {}).get("logins") and not (config or {}).get("selves"):
-        inferred = inferred_logins(events)  # #309: the login locations the log itself shows
-        for item in suggest_logins(events):
+        found = suggest_logins(events)
+        inferred = inferred_logins(events, found=found)  # #309: the login locations the log itself shows
+        for item in found:
             if item["user_ambiguous"]:
                 print(f"login {item['route']} found, but its user ID could be any of "
                       + ", ".join(c["user"] for c in item["user_candidates"]) + "; write the logins rule by hand",

@@ -129,6 +129,29 @@ def main():
                 found = json.loads(page.locator('#owner-config').input_value())
                 assert found['logins'] == LOGINS['logins'] and len(found['owners']) == 2, found
                 expect(page.locator('#owner-status')).to_contain_text('로그인 위치도 logins에 넣었어요')
+                # #326 review: a login rule edited by hand after the suggestion withdraws the old confidence,
+                # is never replaced by the found one, and the suggestion is computed again with it.
+                mine = {'POST /api/auth/login': {'token': '/token', 'user': '/user/uid'}}
+                page.locator('#owner-config').fill(json.dumps({'owners': {}, 'logins': mine}))
+                page.locator('#owner-config').dispatch_event('change')
+                expect(page.locator('#owner-rerun')).to_be_visible()
+                expect(page.locator('#owner-pick-confident')).to_have_count(0)
+                expect(page.locator('#owner-use-logins')).to_have_count(0)
+                page.screenshot(path=str(args.output / 'stale-logins.png'), full_page=True)
+                page.locator('#owner-rerun').click()
+                expect(page.locator('#owner-rerun')).to_have_count(0)
+                expect(page.locator('#owner-source')).to_contain_text('확신 있는 API')
+                assert json.loads(page.locator('#owner-config').input_value())['logins'] == mine
+                # Back to the rules the suggestion used: the confidence comes back without a new suggestion.
+                page.locator('#owner-config').fill(json.dumps({'owners': {}, 'logins': {}}))
+                page.locator('#owner-file').set_input_files(str(logs['full']))
+                expect(page.locator('#owner-pick-confident')).to_contain_text('2개')
+                page.locator('#owner-config').fill(json.dumps({'owners': {}, 'logins': mine}))
+                page.locator('#owner-config').dispatch_event('change')
+                expect(page.locator('#owner-pick-confident')).to_have_count(0)
+                page.locator('#owner-config').fill(json.dumps({'owners': {}, 'logins': {}}))
+                page.locator('#owner-config').dispatch_event('change')
+                expect(page.locator('#owner-pick-confident')).to_contain_text('2개')
                 page.locator('#owner-config').fill(json.dumps({'owners': {}, 'logins': {}}))
 
                 # Login rules in the JSON, suggest again: now both APIs are confident; picking is a click.

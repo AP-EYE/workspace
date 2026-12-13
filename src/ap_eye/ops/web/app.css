@@ -1257,6 +1257,9 @@ button.inventory-endpoint:hover code { color: var(--accent); text-decoration: un
 .owner-table tr.owner-advice-row > td { padding-top: 0; white-space: normal; }
 .owner-advice { padding: var(--space-3) var(--space-4); border-left: 3px solid #e0a040; border-radius: var(--radius-sm); background: #fffaf2; color: var(--text); font-size: var(--text-sm); line-height: 1.6; }
 .owner-advice-title { margin: 0 0 var(--space-1); font-weight: 600; }
+/* #326 review: the suggestion was computed with other login rules */
+.owner-stale { margin-bottom: var(--space-3); padding: var(--space-3) var(--space-4); border-left: 3px solid #e0a040; border-radius: var(--radius-sm); background: #fffaf2; font-size: var(--text-sm); }
+.owner-stale > p { margin: 0 0 var(--space-2); }
 .owner-advice ul { margin: 0; padding-left: 1.2em; }
 .owner-option code { overflow-wrap: anywhere; }
 .hint-inline { color: var(--faint); font-size: var(--text-sm); }
