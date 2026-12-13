@@ -31,7 +31,8 @@ from datetime import timedelta
 from ap_eye.screening.features import (AUTOMATION_UA, LOOKBACK_SECONDS, MISSING, NON_AUTOMATION_UA,
                                        WARMUP_SECONDS, finite, stamp)
 
-VERSION = "request-features/2"  # /2: owner_is_other (#233)
+VERSION = "request-features/3"  # /3: object ID from a reviewed owner query key (#318)
+# /2: owner_is_other (#233)
 # A batch must start this long before the first request it scores so that every row is the same
 # however the log was split: history looks back LOOKBACK_SECONDS, and `sequential` comes from
 # collector_events, which needs WARMUP_SECONDS (#191 review).

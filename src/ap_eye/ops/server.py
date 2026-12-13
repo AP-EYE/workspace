@@ -101,19 +101,29 @@ def create_app(dsn: str, *, test_source: str | None = None, stage2_backend=None)
     async def lifespan(_app):
         with connect(dsn) as conn:
             auth.ensure_schema(conn)
+            _app.state.active_ownership.publish(conn)  # #288: the gateway starts from the version in use
+            if test_source is None and os.environ.get('AP_EYE_SEED_SHIPPED_ML_MODELS') == '1':
+                # Opt-in only (#327): never touch the model list unless an operator explicitly asks,
+                # so every existing test building a fresh 'observed'-scope app still sees an empty list.
+                from . import ml_models
+                ml_models.seed_shipped_bundles(
+                    conn, {'environment': 'observed'}, 'system',
+                    lambda action, target: auth.audit(conn, 'system', action, 'ok', target))
         _app.state.artex_runs.recover()
         stopped = threading.Event()
         from .stage2_jobs import run_worker as run_stage2_worker
         stage2_worker = threading.Thread(target=run_stage2_worker, args=(dsn, stopped),
                                         kwargs={'environment': 'test' if test_source else 'observed',
-                                                'backend': stage2_backend}, name='ap-eye-stage2', daemon=True)
+                                                'backend': stage2_backend,
+                                                'ownership': _app.state.ownership},
+                                        name='ap-eye-stage2', daemon=True)
         stage2_worker.start()
         worker = None
         if enabled:
             from .auto_ingest import run_worker
             worker = threading.Thread(target=run_worker,
                                       args=(dsn, gateway_log, source_id, stopped),
-                                      kwargs={'test_source': test_source, 'ownership': _app.state.ownership},
+                                      kwargs={'test_source': test_source, 'ownership': _app.state.active_ownership},
                                       name='ap-eye-gateway-ingest', daemon=True)
             worker.start()
         try:

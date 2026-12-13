@@ -8,5 +8,8 @@ RUN python -m pip install --no-cache-dir -r /tmp/requirements.txt -r /tmp/analyz
 COPY ap_eye/ ap_eye/
 COPY scopeweaver_lab/ scopeweaver_lab/
 
+# #288: the integrated service mounts a named volume here; Docker copies this owner into a new volume.
+RUN mkdir -p /var/lib/ap_eye/ownership && chown 65534:65534 /var/lib/ap_eye/ownership
+
 USER 65534:65534
 CMD ["python", "-m", "ap_eye.ops"]

@@ -55,11 +55,11 @@ def main():
             assert context.request.post(base + '/api/inputs/spec', data={'text': json.dumps(spec)}).ok
         page.reload()
         inventory = context.request.get(base + '/api/inventory').json()['apis']
-        expect(page.locator('.inventory-table tbody tr')).to_have_count(len(inventory))
+        expect(page.locator('.inventory-table tbody tr[data-inventory-id]')).to_have_count(len(inventory))
         assert len(inventory) >= 5
         page.locator('#inventory-search').fill('메모 단건')
-        expect(page.locator('.inventory-table tbody tr')).to_have_count(1)
-        expect(page.locator('.inventory-table tbody tr')).to_contain_text('/api/memo/{id}')
+        expect(page.locator('.inventory-table tbody tr[data-inventory-id]')).to_have_count(1)
+        expect(page.locator('.inventory-table tbody tr[data-inventory-id]')).to_contain_text('/api/memo/{id}')
         page.locator('#inventory-search').fill('')
         page.locator('#inventory-status').select_option('spec_only')
         if any(row['status'] == 'spec_only' for row in inventory):

@@ -19,6 +19,7 @@ from psycopg.types.json import Jsonb
 
 MODEL_KIND = 'ml_model'
 POINTER_KIND = 'ml_model_active'
+SEED_HISTORY_KIND = 'ml_model_seed_history'  # #327: records a seeded digest even after the model row is deleted
 LOCK_ID = 41109  # distinct from the rule-revision lock (41108)
 NAME_MAX = 100
 DETECTORS = ('iforest', 'hbos', 'ocsvm', 'pca', 'copod', 'ecod', 'gmm', 'inne', 'kpca', 'loda', 'mcd', 'qmcd', 'rgraph', 'cblof')
@@ -244,6 +245,69 @@ def delete(conn, context: dict, key: str, audit) -> None:
         scope, params = scope_sql(context)
         conn.execute(f"DELETE FROM ops_records WHERE id=%s AND kind=%s AND {scope}", (key, MODEL_KIND, *params))
         audit('ml_model.delete', key)
+
+
+def seed_shipped_bundles(conn, context: dict, username: str, audit) -> list[str]:
+    """Register this repo's shipped, serving-valid request bundles (#327 ``request_bola_multimodel_v1``)
+    so an admin opens the dashboard and finds them already uploaded, instead of having to find and
+    upload the ``.skops`` file by hand. NEVER activates anything -- picking which one (if any) to turn
+    on stays a manual admin action. ``audit`` is the same ``(action, target) -> None`` callback the
+    upload/activate/delete routes use; a seeded upload is logged under the same ``ml_model.upload``
+    action so it is not invisible in the audit trail.
+
+    Idempotent two ways: (1) a bundle already present (by digest, in scope) is never re-inserted, and
+    (2) once a bundle has been seeded, its digest is recorded in a separate, never-deleted
+    ``ml_model_seed_history`` row -- so if an admin deletes a seeded model, restarting with the env var
+    still on does NOT silently bring it back. A deleted seed stays deleted; only a fresh hand-upload
+    through the UI can reintroduce that exact bundle.
+
+    Opt-in only (see ``server.create_app``'s ``AP_EYE_SEED_SHIPPED_ML_MODELS`` gate): this must never
+    run unconditionally, or every test that builds a fresh app in the 'observed' scope (most of the
+    ops test suite) would stop seeing an empty ``ml-models`` list.
+    """
+    import base64
+    import json as _json
+    from pathlib import Path
+
+    import ap_eye.analyzers.ml_assets.request_bola_multimodel_v1 as asset
+    asset_dir = Path(asset.__file__).parent
+    metrics_path = asset_dir / 'metrics.json'
+    if not metrics_path.exists():
+        return []
+    metrics = _json.loads(metrics_path.read_text(encoding='utf-8'))
+    scope, params = scope_sql(context)
+    present = {row['sha'] for row in conn.execute(
+        f"SELECT payload->>'bundle_sha256' AS sha FROM ops_records WHERE kind=%s AND {scope}",
+        (MODEL_KIND, *params)).fetchall()}
+    seeded_before = {row['sha'] for row in conn.execute(
+        f"SELECT payload->>'bundle_sha256' AS sha FROM ops_records WHERE kind=%s AND {scope}",
+        (SEED_HISTORY_KIND, *params)).fetchall()}
+    skip = present | seeded_before
+    seeded = []
+    for name in metrics.get('shipped', []):
+        path = asset_dir / 'model' / f'{name}.skops'
+        if not path.exists():
+            continue
+        data = path.read_bytes()
+        digest = hashlib.sha256(data).hexdigest()
+        if digest in skip:
+            continue  # already seeded, hand-uploaded with the same bytes, or a seed an admin deleted
+        fpr = metrics['detectors'].get(name, {}).get('serve_fpr')
+        # "미검증": the FPR came from choosing the operating point on the development split itself
+        # (see the #289 benchmark doc) -- never claim it as a validated production number.
+        label = (f'request_bola_multimodel_v1 / {name} (#327, FPR 미검증 {fpr * 100:.1f}%)' if fpr is not None
+                 else f'request_bola_multimodel_v1 / {name} (#327)')
+        try:
+            payload, _ = validate_upload(label, name, base64.b64encode(data).decode('ascii'))
+        except MlModelError:
+            continue  # defensive: a bad/incompatible bundle must never block app startup
+        key = insert_model(conn, context, username, payload)
+        conn.execute("INSERT INTO ops_records(id, kind, username, payload) VALUES (%s,%s,%s,%s)",
+                     (secrets.token_hex(16), SEED_HISTORY_KIND, username, Jsonb({'bundle_sha256': digest, **_scope(context)})))
+        audit('ml_model.upload', key)
+        skip.add(digest)
+        seeded.append(name)
+    return seeded
 
 
 def read_active_snapshot(conn, context: dict) -> dict | None:
