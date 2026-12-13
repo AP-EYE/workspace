@@ -11,15 +11,17 @@ from ap_eye.collector.gateway import OPAQUE_REQUEST_ID
 from ap_eye.collector.masking import stage2_prefix_previews_enabled
 from ap_eye.collector.session import es_search, group_session
 from ap_eye.collector.session_summary import summarize_session
-from ap_eye.screening.ownership import load_ownership_from_env, load_ownership_from_json
+from ap_eye.screening.ownership import Ownership, load_ownership_from_env, load_ownership_from_json
 from ap_eye.collector.exact_search import CollectionError
 
 mcp = FastMCP('ap-eye-es-session')
 
 
-def _load_mcp_ownership():
+def _load_mcp_ownership() -> Ownership | None:
     raw = os.environ.get('AP_EYE_OWNERSHIP_JSON', '').strip()
-    return load_ownership_from_json(raw) if raw else load_ownership_from_env()
+    if raw:
+        return load_ownership_from_json(raw)
+    return load_ownership_from_env()
 
 
 def fetch_session(request_id: str) -> dict:

@@ -8,7 +8,8 @@ from unittest.mock import patch
 
 from ap_eye.screening.prefilter import Prefilter, load_prefilter_from_env
 
-CONFIG = {"public": ["/api/products(/.*)?"], "self": ["/api/profile"], "admin": ["/api/admin/.+"]}
+CONFIG = {"public": ["/api/products(/.*)?"], "self": ["/api/profile"],
+          "self_if_owner_matches": ["/api/cart", "/api/orders"], "admin": ["/api/admin/.+"]}
 
 
 def event(status=200, path="/api/orders/7", content=None, logged="full"):
@@ -32,6 +33,12 @@ class PrefilterTests(unittest.TestCase):
         self.assertEqual(self.rules.drop_reason(event(path="/api/profile", content={"id": 1})), "public_or_self")
         self.assertEqual(self.rules.drop_reason(event(path="/api/%70rofile", content={"id": 1})), "public_or_self")
 
+    def test_conditional_self_requires_confirmed_owner_match(self):
+        request = event(path="/api/cart", content={"user_id": 5})
+        self.assertEqual(self.rules.drop_reason(request, owner_is_other=0), "public_or_self")
+        for value in (1, -1, None, False, True, "0"):
+            self.assertIsNone(self.rules.drop_reason(request, owner_is_other=value), value)
+
     def test_no_object_data(self):
         for content in ({"status": "ok", "message": "x"}, {"items": []}, None, ""):
             self.assertEqual(self.rules.drop_reason(event(content=content)), "no_object_data")
@@ -42,7 +49,7 @@ class PrefilterTests(unittest.TestCase):
         self.assertIsNone(self.rules.drop_reason(event(path="/api/admin/users", content={"status": "ok"})))
 
     def test_invalid_config(self):
-        for config in ({"public": "/x"}, {"self": [""]}, {"admin": ["("]}):
+        for config in ({"public": "/x"}, {"self": [""]}, {"self_if_owner_matches": "/x"}, {"admin": ["("]}):
             with self.assertRaises(Exception):
                 Prefilter(config)
 

@@ -32,6 +32,13 @@ def status(source, *records):
 
 
 class VersionStatusTests(unittest.TestCase):
+    def test_ownership_snapshot_roundtrip_keeps_query_absent(self):
+        config = {'selves': {'GET /api/cart': {'user': '/user_id', 'query_absent': True}}}
+        ownership = jobs.Ownership(config)
+        restored = jobs.Ownership(ownership.to_dict())
+        self.assertEqual((restored.revision, restored.to_dict()), (ownership.revision, config))
+        self.assertTrue(restored.self_rule('GET', '/api/cart').query_absent)
+
     def test_pending_and_failure_are_status_only(self):
         for record in (job(), job(state='failed', reason=REASON)):
             self.assertFalse(jobs.matches_source(record, SOURCE))
