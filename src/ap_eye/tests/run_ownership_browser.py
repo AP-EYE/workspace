@@ -198,6 +198,16 @@ def main():
                 page.locator('#owner-selves [data-self-remove]').nth(1).click()
                 assert json.loads(page.locator('#owner-config').input_value()) == with282
 
+                # A field added by a newer Ownership contract is not discarded when this screen edits `user`.
+                future_self = json.loads(json.dumps(with282))
+                future_self['selves']['GET /api/profile']['query_absent'] = True
+                page.locator('#owner-config').fill(json.dumps(future_self))
+                page.locator('#owner-config').dispatch_event('change')
+                page.locator('#owner-selves [data-self-user]').fill('/user/name')
+                page.locator('#owner-selves [data-self-user]').dispatch_event('change')
+                assert json.loads(page.locator('#owner-config').input_value())['selves'] == {
+                    'GET /api/profile': {'user': '/user/name', 'query_absent': True}}
+
                 # #313: a query rule is picked on the table; no rule shows "소유자 신호 없음".
                 page.locator('#owner-config').fill(json.dumps({'owners': {}, **LOGINS}))
                 page.locator('#owner-file').set_input_files(str(logs['full']))

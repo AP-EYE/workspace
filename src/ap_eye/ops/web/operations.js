@@ -2999,7 +2999,7 @@ async function renderOwnership(user) {
     + `<button type="button" class="secondary" data-self-remove>삭제</button></div>`;
   const readSelves = () => Object.fromEntries([...$('#owner-selves').querySelectorAll('[data-owner-self]')]
     .map((row) => [row.querySelector('[data-self-key]').value.trim(), row.querySelector('[data-self-user]').value.trim()])
-    .filter(([key]) => key).map(([key, user]) => [key, {user}]));
+    .filter(([key]) => key).map(([key, user]) => [key, {...(config.selves?.[key] || {}), user}]));
   const drawSelves = () => {
     // Redraw only when the JSON changed them, so a row being edited is not replaced (see syncChoices).
     if (JSON.stringify(readSelves()) === JSON.stringify(config.selves || {})) return;
