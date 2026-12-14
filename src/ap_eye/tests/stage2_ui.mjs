@@ -39,6 +39,10 @@ assert.doesNotMatch(render(), /<img/);
 assert.match(render(), /&lt;img/);
 job.state = 'pending'; job.reason = 'session_waiting';
 assert.match(render(), /ES에 로그가 들어오기/);
+job.state = 'failed'; job.reason = 'signature_v2_requeue_required';
+assert.match(render(), /이전 버전에서 대기하던 작업이라 자동 실행을 중단했습니다/);
+assert.match(render(), /기존 기록은 보존됩니다/);
+assert.doesNotMatch(render(), /signature_v2_requeue_required/);
 console.log('stage2 UI: confidence, execution states, roles and escaping passed');
 // MCP status moved to the drawer's technical record, so check its renderer directly.
 const mcp = ctx.opsMcpContext({status:'mcp_empty', context_model_calls:1, tool:'<img src=x onerror=bad>'});

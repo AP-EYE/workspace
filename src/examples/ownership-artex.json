@@ -15,6 +15,7 @@
   },
   "selves": {
     "GET /api/profile": {"user": "/user/username"},
+    "GET /api/cart": {"user": "/user_id", "query_absent": true},
     "GET /identity/api/v2/user/dashboard": {"user": "/email"},
     "GET /api/v1/merchants/me": {"user": "/merchant/id"}
   }

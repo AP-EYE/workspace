@@ -36,7 +36,9 @@ Self endpoints (#281): some apps issue tokens outside the logged traffic, so no 
 them. A reviewed `selves` rule names an endpoint that answers "who am I" from the credential alone,
 e.g. {"selves": {"GET /api/profile": {"user": "/user/username"}}}. Its 2xx response links the
 requester's credential to that user: this is the server's own view of the token after validating it,
-not a claim read from the token.
+not a claim read from the token. `query_absent: true` additionally requires the entire query string to
+be captured and empty. It is for endpoints such as a caller-scoped cart whose query form can select
+another user; a missing query capture is not accepted as empty.
 
 Request owners (#281): when the response does not name the owner (DVAPI `GET /api/getNote` returns only
 the note), an owner rule may take it from a request query key instead: {"query": "username"}.
@@ -52,6 +54,7 @@ import re
 import json
 import os
 import hashlib
+import copy
 from dataclasses import dataclass, field
 from urllib.parse import parse_qsl
 
@@ -102,6 +105,17 @@ def load_ownership_from_env() -> 'Ownership | None':
         raise ValueError('invalid reviewed ownership configuration') from error
 
 
+def load_ownership_from_json(raw: str) -> 'Ownership':
+    """Load a reviewed ownership config from a JSON string used by the local MCP child."""
+    try:
+        config = json.loads(raw)
+        if not isinstance(config, dict):
+            raise ValueError('ownership config must be an object')
+        return Ownership(config)
+    except (ValueError, TypeError, KeyError) as error:
+        raise ValueError('invalid reviewed ownership configuration') from error
+
+
 def pointer_value(document: object, pointer: str) -> object:
     """RFC 6901 JSON Pointer (same rules as evidence._select). Raises LookupError when absent."""
     value = document
@@ -145,6 +159,7 @@ class OwnerRule:
 @dataclass(frozen=True)
 class SelfRule:
     user: str
+    query_absent: bool = False
 
 
 @dataclass(frozen=True)
@@ -184,10 +199,13 @@ class Ownership:
         if "selves" in config and config["selves"] is not None:
             self._config["selves"] = {}
         for key, rule in (config.get("selves") or {}).items():
-            if not isinstance(rule, dict) or not isinstance(rule.get("user"), str) or not rule["user"]:
+            if (not isinstance(rule, dict) or not isinstance(rule.get("user"), str) or not rule["user"]
+                    or not isinstance(rule.get("query_absent", False), bool)):
                 raise ValueError(f"self rule for {key!r} needs a 'user' pointer")
-            self.selves.append((*_route(key), SelfRule(rule["user"])))
+            self.selves.append((*_route(key), SelfRule(rule["user"], rule.get("query_absent", False))))
             self._config["selves"][key] = {"user": rule["user"]}
+            if "query_absent" in rule:
+                self._config["selves"][key]["query_absent"] = rule["query_absent"]
         if "logins" in config and config["logins"] is not None:
             self._config["logins"] = {}
         for key, rule in (config.get("logins") or {}).items():
@@ -334,7 +352,8 @@ def login_identity(event: dict, rule: LoginRule | None) -> tuple[str, str] | Non
 def self_identity(event: dict, rule: SelfRule | None) -> tuple[str, str] | None:
     """(requester credential, raw user ID) from a 2xx self-endpoint response the server answered for that credential."""
     actor = event.get("actor")
-    if rule is None or not isinstance(actor, str) or not actor or not 200 <= event["status"] <= 299:
+    if (rule is None or not isinstance(actor, str) or not actor or not 200 <= event["status"] <= 299
+            or rule.query_absent and event.get("query") != ""):
         return None
     body = _body(event)
     if not isinstance(body, dict):

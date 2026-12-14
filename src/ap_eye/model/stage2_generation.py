@@ -100,7 +100,8 @@ def validate_conclusion(value: dict) -> dict:
     return value
 
 
-def generation_schema(evidence_catalog: dict[str, str], facts: dict[str, str] | None = None) -> dict:
+def generation_schema(evidence_catalog: dict[str, str], facts: dict[str, str] | None = None,
+                      *, azure: bool = False) -> dict:
     """Use direct enums/alternatives, not decoder-unsupported if/then constraints.
 
     Reference membership and category are bound to this input. Every supplied
@@ -111,6 +112,7 @@ def generation_schema(evidence_catalog: dict[str, str], facts: dict[str, str] | 
     Having a source never forces the model to accept its claim as established.
     A rule-read fact (#271, e.g. access=blocked for a 401) pins that basis item instead.
     정상/BOLA are offered only when one of their combinations is reachable with these refs.
+    Azure uses the Responses schema subset; the Python validator checks lengths and ref coverage.
     """
     facts = facts or {}
     def obj(properties):
@@ -118,12 +120,21 @@ def generation_schema(evidence_catalog: dict[str, str], facts: dict[str, str] | 
                 'required': list(properties), 'properties': properties}
 
     def array(items, minimum=0, maximum=16):
-        return {'type': 'array', 'minItems': minimum, 'maxItems': maximum, 'items': items}
+        schema = {'type': 'array', 'items': items}
+        if not azure:
+            schema.update(minItems=minimum, maxItems=maximum)
+        return schema
 
-    text = {'type': 'string', 'minLength': 1, 'maxLength': 2000}
+    def literal(value):
+        return {'type': 'string', 'enum': [value]} if azure else {'const': value}
+
+    text = {'type': 'string'} if azure else {'type': 'string', 'minLength': 1, 'maxLength': 2000}
     basis, reachable = {}, {}
     for kind, states in STAGE2_BASIS_STATES.items():
         refs = [ref for ref, category in evidence_catalog.items() if category == kind]
+        ref_schema = {'type': 'string'}
+        if refs:
+            ref_schema = {'type': 'string', 'enum': refs} if azure else {'enum': refs}
         variants = []
         for state in states:
             minimum = 0 if state == 'unknown' else 2 if state == 'conflicting' else 1
@@ -133,14 +144,15 @@ def generation_schema(evidence_catalog: dict[str, str], facts: dict[str, str] | 
                 if len(refs) < minimum:
                     continue
                 reachable.setdefault(kind, set()).add(state)
-                variants.append(obj({'state': {'const': state},
-                                     'refs': array({'enum': refs} if refs else {'type': 'string'},
-                                                   minimum, len(refs))}))
+                variants.append(obj({'state': literal(state), 'refs': array(ref_schema, minimum, len(refs))}))
         basis[kind] = {'anyOf': variants}
     refs = list(evidence_catalog)
-    explanations = array([obj({'ref': {'const': ref}, 'reason': text}) for ref in refs]
-                         if refs else {'type': 'string'}, minimum=len(refs), maximum=len(refs))
-    if refs:
+    if azure and refs:
+        explanations = array(obj({'ref': {'type': 'string', 'enum': refs}, 'reason': text}))
+    else:
+        explanations = array([obj({'ref': literal(ref), 'reason': text}) for ref in refs]
+                             if refs else {'type': 'string'}, minimum=len(refs), maximum=len(refs))
+    if refs and not azure:
         explanations['additionalItems'] = False
     decisions, reasons = ['보류'], [REASONS['hold']]
     for decision, combinations in stage2_decision_bases().items():
@@ -151,13 +163,17 @@ def generation_schema(evidence_catalog: dict[str, str], facts: dict[str, str] | 
     forced = fact_decision(facts)
     if forced:
         decisions, reasons = [forced[0]], [REASONS[_reason_key(forced[1])]]
-    return {'$schema': 'http://json-schema.org/draft-07/schema#', **obj({
-        'schema_version': {'const': STAGE2_SCHEMA_VERSION},
+    schema = obj({
+        'schema_version': literal(STAGE2_SCHEMA_VERSION),
         'evidence': explanations,
         'basis': obj(basis),
-        'decision': {'enum': decisions},
-        'reason': {'enum': reasons},
-        'confidence': {'anyOf': [{'const': -1}, {'type': 'number', 'minimum': 0, 'maximum': 1}]},
+        'decision': {'type': 'string', 'enum': decisions} if azure else {'enum': decisions},
+        'reason': {'type': 'string', 'enum': reasons} if azure else {'enum': reasons},
+        'confidence': {'type': 'number'} if azure else {
+            'anyOf': [{'const': -1}, {'type': 'number', 'minimum': 0, 'maximum': 1}]},
         'context': obj({'refs': array({'type': 'string'}, maximum=0),
                         'limitations': array(text), 'suggested_checks': array(text)}),
-    })}
+    })
+    if not azure:
+        schema['$schema'] = 'http://json-schema.org/draft-07/schema#'
+    return schema

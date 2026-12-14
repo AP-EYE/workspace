@@ -618,6 +618,7 @@ function opsStage2(id, job, user, analysis) {
     config_invalid:'로컬 모델 설정을 확인하세요', model_error:'모델 서버 오류', response_truncated:'모델 응답이 잘렸습니다',
     invalid_first_stage_result:'1차 분석 결과의 상태를 해석할 수 없습니다', stage2_input_too_large:'2차 분석 입력이 32KB를 초과했습니다',
     invalid_input:'2차 분석 입력을 준비할 수 없습니다',
+    signature_v2_requeue_required:'이전 버전에서 대기하던 작업이라 자동 실행을 중단했습니다.',
     session_unavailable:'ES에서 기준 요청을 찾지 못했습니다. 수집 상태를 확인한 뒤 다시 분석하세요',
     session_invalid:'세션 입력을 준비하지 못했습니다. 요청 ID와 수집 설정을 확인하세요',
     mcp_empty:'ES MCP 도구에서 기준 요청을 찾지 못했습니다. 수집 상태를 확인한 뒤 다시 분석하세요',
@@ -634,6 +635,7 @@ function opsStage2(id, job, user, analysis) {
     <p class="stage2-label">AI가 인용한 로그 근거</p>
     ${body.evidence.map(item => `<p class="stage2-evidence"><code>${safe(item.ref)}</code> ${safe(item.reason)}</p>`).join('')}
     ${body.context.limitations.length ? `<p class="hint">AI 판단의 한계: ${body.context.limitations.map(safe).join(', ')}</p>` : ''}`
+    : job?.reason === 'signature_v2_requeue_required' ? '<p class="hint">기존 기록은 보존됩니다. 이전 버전의 작업은 자동으로 실행되지 않습니다.</p>'
     : errorCode ? `<p>${safe(errorNames[errorCode] || errorCode)}</p>`
     : `<p class="hint">${disabled ? '1차에서 분석 대상으로 선택되지 않았습니다.' : busy ? '1차 후보를 로컬 모델이 분석하면 결과가 자동 표시됩니다.' : '이전에 저장한 결과입니다. 분석을 요청할 수 있습니다.'}</p>`;
   const decisions = opsStage2Decisions;

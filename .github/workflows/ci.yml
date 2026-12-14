@@ -57,6 +57,9 @@ jobs:
           ap_eye.tests.test_stage2_contract
           ap_eye.tests.test_stage2_generation
           ap_eye.tests.test_stage2_connector
+          ap_eye.tests.test_stage2_azure
+          ap_eye.tests.test_stage2_model_compare
+          ap_eye.tests.test_table6_causal
           ap_eye.tests.test_ml_mode_policy
           ap_eye.tests.test_ml_request_unit
           ap_eye.tests.test_ml_request_review_fixes
@@ -128,6 +131,8 @@ jobs:
           ap_eye.tests.test_inventory_store
           ap_eye.tests.test_auto_ingest
           ap_eye.tests.test_stage2_jobs
+          ap_eye.tests.test_stage2_routing_jobs
+          ap_eye.tests.test_stage2_job_migration
           ap_eye.tests.test_live_analysis_routing
           ap_eye.tests.test_live_analysis_ml
           ap_eye.tests.test_ops_integration
