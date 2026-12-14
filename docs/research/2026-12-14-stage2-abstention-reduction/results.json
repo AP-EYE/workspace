@@ -1,0 +1,62 @@
+{
+  "schema": "ap-eye.abstention-methods-33-summary/1",
+  "scored_at": "2026-12-14T10:32:58.160002Z",
+  "model": "qwen3.5:4b",
+  "model_digest": "d8b0f5e9760cd1682034f292d7ef72ec46f432149be0df7574bf2d6e92e38c04",
+  "case_count": 33,
+  "gold_distribution": {
+    "bola": 8,
+    "normal": 21,
+    "pending": 4
+  },
+  "conditions": {
+    "baseline": {
+      "resolved": 0,
+      "correctly_resolved": 0,
+      "pending": 33
+    },
+    "context": {
+      "resolved": 12,
+      "correctly_resolved": 12,
+      "pending": 21
+    },
+    "consistency": {
+      "resolved": 10,
+      "correctly_resolved": 10,
+      "pending": 23
+    },
+    "clarification": {
+      "resolved": 13,
+      "correctly_resolved": 13,
+      "pending": 20
+    },
+    "combined": {
+      "resolved": 13,
+      "correctly_resolved": 13,
+      "pending": 20,
+      "bola_to_normal": 0,
+      "normal_to_bola": 0,
+      "gold_pending_forced": 0
+    }
+  },
+  "combined_49": {
+    "decisive_cases": 29,
+    "decisive_correct": 28,
+    "decisive_coverage": 0.591837,
+    "decisive_precision": 0.965517,
+    "bola_precision": 0.9375,
+    "bola_recall": 0.652174,
+    "bola_f1": 0.769231
+  },
+  "consistency": {
+    "unanimous_cases": 30,
+    "combined_accepted_cases": 13
+  },
+  "clarification": {
+    "asked_fields": 44,
+    "answered_fields": 15,
+    "unanswered_fields": 29
+  },
+  "run_results_sha256": "7748e9bcf0c8e0a0a0eb1485f1f641b950d61ae9504eb0351e86d8bbaf2b3cd3",
+  "scoring_sha256": "32ea758aafc053d907d2cf9101663d3c6b1940053f1abeffd68a653e378f34d1"
+}
