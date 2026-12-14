@@ -56,7 +56,7 @@ FIELD_KEYWORDS = (
 OWNER_FIELD_KEYWORDS = ("owner", "user", "creator", "author", "account")
 OWNER_DETAIL_KEYS = (
     "owners", "owner_candidates", "owner_source", "owner_status",
-    "owner_is_other", "owner_only", "owner_list",
+    "owner_is_other", "owner_only", "read_access", "owner_list",
 )
 FLAG_KEYWORDS = ("role", "admin", "visib", "public", "private", "shared")
 SAFE_FLAG_VALUES = frozenset({
@@ -244,6 +244,41 @@ def _extract_object_template_and_kind(path: str, query: str) -> tuple[str | None
                 break
 
     return obj_id, template, target_kind, endpoint_kind
+
+
+def _configured_path_object(path: str, template: str) -> tuple[str | None, str, str | None, str | None] | None:
+    """Mask reviewed route parameters and use one terminal parameter as an object ID.
+
+    The ownership rule already matched the request. Only one placeholder at the path end identifies
+    an object; nested or multiple placeholders stay unknown. Every reviewed placeholder is still
+    replaced in the summary path so a string username cannot leak.
+    """
+    segments, template_segments = path.split("/"), template.split("/")
+    placeholders = [
+        (index, match.group(1))
+        for index, segment in enumerate(template_segments)
+        if (match := re.fullmatch(r"\{([^{}]+)\}", segment))
+    ]
+    if len(segments) != len(template_segments) or not placeholders:
+        return None
+    placeholder_positions = {position for position, _ in placeholders}
+    if any(template_segment != segment for position, (segment, template_segment) in enumerate(
+            zip(segments, template_segments)) if position not in placeholder_positions):
+        return None
+    normalized_segments = list(template_segments)
+    for position, _ in placeholders:
+        normalized_segments[position] = "{id}"
+    normalized = "/".join(normalized_segments)
+    fixed = [segment for segment in template_segments if segment and not re.fullmatch(r"\{[^{}]+\}", segment)]
+    endpoint_kind = next((kind for segment in reversed(fixed) if (kind := _singularize(segment))), None)
+    if len(placeholders) != 1 or placeholders[0][0] != len(template_segments) - 1:
+        return None, normalized, None, endpoint_kind
+    index, name = placeholders[0]
+    value = segments[index]
+    if not value or value == "***" or value.startswith("hmac:"):
+        return None, normalized, None, endpoint_kind
+    target_kind = "user" if name.lower() in USER_REF_QUERY_KEYS else _singularize(name) or endpoint_kind
+    return value, normalized, target_kind, endpoint_kind
 
 
 def _issued_actor(node, actor_aliases: dict[str, str]) -> str | None:
@@ -633,7 +668,12 @@ def summarize_session(events: list[dict], *, max_bytes: int = MAX_BYTES, ownersh
         cua = event.get("user_agent") or ""
         client_alias = client_aliases.get((cip, cua)) if (cip or cua) else None
 
+        owner_rule = parsed_ownership.owner_rule(method, raw_path) if parsed_ownership else None
         obj_id, template, target_kind, endpoint_kind = _extract_object_template_and_kind(raw_path, raw_query)
+        if obj_id is None and owner_rule and owner_rule.path_template:
+            configured_object = _configured_path_object(raw_path, owner_rule.path_template)
+            if configured_object is not None:
+                obj_id, template, target_kind, endpoint_kind = configured_object
         safe_template = _sanitize_text(template, actor_aliases, MAX_PATH_LEN)
         safe_obj = pseudonyms.alias(obj_id) if obj_id is not None else None
 
@@ -683,7 +723,6 @@ def summarize_session(events: list[dict], *, max_bytes: int = MAX_BYTES, ownersh
 
         from_link = _find_from(idx, obj_id, target_kind, raw_resp_records) if obj_id is not None else None
 
-        owner_rule = parsed_ownership.owner_rule(method, raw_path) if parsed_ownership else None
         owners: list[str] = []
         owner_status: str | None = None
         if owner_rule:
@@ -761,9 +800,10 @@ def summarize_session(events: list[dict], *, max_bytes: int = MAX_BYTES, ownersh
             if (resp_part.get("logged") == "derived" and owner_rule.query is None and owner_status == "ok" and owners
                     and "content" not in resp_dict):
                 resp_dict["content"] = "present"
-            # Preserve the three policy states. True and False are reviewed
-            # decisions; a missing key remains unknown and is omitted.
-            if owner_rule.owner_only is not None:
+            if owner_rule.read_access is not None:
+                resp_dict['read_access'] = owner_rule.read_access
+                # Keep the legacy flag for older consumers. Only true has a
+                # reviewed meaning; false remains an unknown legacy setting.
                 resp_dict['owner_only'] = owner_rule.owner_only
                 if owner_rule.items:
                     resp_dict['owner_list'] = True  # 소유자 없는 항목은 건너뛰므로 목록이 완전한지 모른다

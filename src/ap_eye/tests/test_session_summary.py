@@ -103,6 +103,34 @@ class ReviewRegressionTests(unittest.TestCase):
         self.assertEqual(anchor["req"]["fields"]["creatorId"], anchor["resp"]["fields"]["creatorId"])
         self.assertEqual(anchor["req"]["fields"]["visibility"], "private")
 
+    def test_reviewed_string_path_parameter_is_pseudonymized_as_object(self):
+        events = [{
+            "time": "2026-12-14T00:00:00Z", "method": "GET", "path": "/api/user/Alice",
+            "status": 200, "actor": JOHN, "basis": "token", "anchor": True,
+            "response": {"logged": "full", "content": {"data": {"username": "Alice"}}},
+        }]
+        summary = summarize_session(events, ownership={
+            "owners": {"GET /api/user/{username}": {
+                "owner": "/data/username", "read_access": "authenticated",
+            }},
+        })
+        anchor = summary["events"][0]
+        self.assertEqual(anchor["path"], "/api/user/{id}")
+        self.assertRegex(anchor["object"], r"^V\d+$")
+        self.assertEqual(anchor["phase"], "object")
+        self.assertNotIn("Alice", json.dumps(summary, ensure_ascii=False))
+
+        nested = summarize_session([{
+            **events[0], "path": "/api/users/Alice/posts",
+        }], ownership={
+            "owners": {"GET /api/users/{username}/posts": {
+                "owner": "/data/username", "read_access": "authenticated",
+            }},
+        })["events"][0]
+        self.assertEqual(nested["path"], "/api/users/{id}/posts")
+        self.assertNotIn("object", nested)
+        self.assertNotIn("Alice", json.dumps(nested, ensure_ascii=False))
+
     def test_from_excludes_owner_ids_and_different_resource_kinds(self):
         events = [
             {
@@ -153,7 +181,7 @@ class BudgetAndCompactionTests(unittest.TestCase):
                 (["requester"], False, True, "allowed"),
                 (["requester"], True, True, None),
                 (["requester", "other-user"], True, True, "denied"),
-                (["other-user"], False, False, "allowed"),
+                (["other-user"], False, False, None),
             ):
                 with self.subTest(budget=budget, owners=owners, is_list=is_list, owner_only=owner_only):
                     rule = {"owner": "/writer", "owner_only": owner_only}
@@ -184,7 +212,7 @@ class BudgetAndCompactionTests(unittest.TestCase):
                     self.assertLess(summary["counts"]["kept"], len(events))
                     anchor = next(item for item in summary["events"] if item.get("anchor"))
                     before = full["events"][-1]["resp"]
-                    for key in ("owners", "owner_source", "owner_status", "owner_is_other", "owner_only", "owner_list"):
+                    for key in ("owners", "owner_source", "owner_status", "owner_is_other", "owner_only", "read_access", "owner_list"):
                         self.assertEqual((key in anchor["resp"], anchor["resp"].get(key)),
                                          (key in before, before.get(key)), key)
                     facts = session_facts(summary)

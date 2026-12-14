@@ -49,7 +49,7 @@ class OwnershipError(Exception):
 POINTER = re.compile(r'(?:/(?:[^~/]|~[01])*)+')  # RFC 6901, not the whole document ("")
 COOKIE = re.compile(r"[!#$%&'*+\-.^_`|~0-9A-Za-z]+")  # RFC 6265 cookie-name token
 QUERY_KEY = re.compile(r'[^\s=&?#]+')  # a query parameter name, e.g. "username"
-KEYS = {'owners': ('owner', 'query', 'items', 'visibility', 'public', 'owner_only'),  # query·owner_only: #282
+KEYS = {'owners': ('owner', 'query', 'items', 'visibility', 'public', 'owner_only', 'read_access'),
         'logins': ('user', 'token', 'cookie'),
         'selves': ('user', 'query_absent')}
 POINTERS = {'owners': ('owner', 'items', 'visibility'), 'logins': ('user', 'token'), 'selves': ('user',)}
@@ -69,6 +69,10 @@ def _rule_problem(section: str, rule: dict) -> str | None:
         if name in rule and not _pointer(rule[name]):
             return f'{name}는 "/"로 시작하는 JSON Pointer 문자열이어야 합니다 (예: "/user/id")'
     if section == 'owners':
+        if 'owner_only' in rule and 'read_access' in rule:
+            return 'owner_only와 read_access는 함께 넣을 수 없습니다'
+        if rule.get('read_access') not in (None, 'owner_only', 'authenticated'):
+            return 'read_access는 owner_only 또는 authenticated여야 합니다'
         if 'query' in rule and not (isinstance(rule['query'], str) and QUERY_KEY.fullmatch(rule['query'])):
             return 'query는 요청 주소의 쿼리 이름이어야 합니다 (예: "username")'
         if 'query' in rule and 'items' in rule:

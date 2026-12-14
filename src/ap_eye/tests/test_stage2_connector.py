@@ -108,10 +108,36 @@ class Stage2ConnectorTests(unittest.TestCase):
             self.assertEqual(value['judgment']['verdict'], decision)
             self.assertEqual(value['judgment']['source'], 'llm')
             self.assertEqual(value['first_stage'], FIRST)
+            self.assertEqual(value['decision_gate']['outcome'], 'single')
         for first in ({'status': 'ok', 'decision': 'normal'}, {'status': 'unavailable'}):
             backend = Backend()
             value = handoff_stage2(first, backend=backend, config=CONFIG)
-            self.assertEqual((backend.calls, value['model_calls'], value['judgment']), ([], 0, None))
+            self.assertEqual((backend.calls, value['model_calls'], value['judgment'], value['decision_gate']),
+                             ([], 0, None, None))
+
+    def test_common_handoff_labels_deterministic_log_facts_separately(self):
+        ownership = {
+            'logins': {'POST /api/auth/signin': {'cookie': 'memos_session', 'user': '/data/id'}},
+            'owners': {'GET /api/memo/{id}': {
+                'owner': '/data/creatorId', 'read_access': 'authenticated',
+            }},
+        }
+        events = [{
+            'time': '2026-12-14T00:00:00Z', 'method': 'POST', 'path': '/api/auth/signin',
+            'status': 200, 'basis': 'login',
+            'response': {'logged': 'full', 'set_cookie': {'memos_session': 'hmac:s1'},
+                         'content': {'data': {'id': 1}}},
+        }, {
+            'time': '2026-12-14T00:00:01Z', 'method': 'GET', 'path': '/api/memo/2',
+            'status': 200, 'actor': 'memos_session=hmac:s1', 'basis': 'cookie', 'anchor': True,
+            'response': {'logged': 'full', 'content': {'data': {'id': 2, 'creatorId': 2}}},
+        }]
+        backend = Backend()
+        value = handoff_stage2(FIRST, session_events=events, ownership=ownership,
+                               config=CONFIG, backend=backend)
+        self.assertEqual((backend.calls, value['model_calls'], value['judgment']['verdict'],
+                          value['judgment']['source'], value['decision_gate']['outcome']),
+                         ([], 0, '정상', 'log_facts', 'deterministic_facts'))
 
     def test_evidence_catalog_is_not_inferred_from_model_output(self):
         value = json.loads(response())

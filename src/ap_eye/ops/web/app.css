@@ -1281,9 +1281,9 @@ button.inventory-endpoint:hover code { color: var(--accent); text-decoration: un
 .owner-more > summary { font-size: var(--text-sm); }
 #owner-gateway-error:empty, #owner-switch-status:empty { display: none; }
 .owner-state { display: grid; gap: var(--space-1); margin: var(--space-3) 0 0; padding-left: 1.2rem; color: var(--sub); font-size: var(--text-sm); overflow-wrap: anywhere; }
-.owner-only { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; margin-top: var(--space-3); padding-top: var(--space-2); border-top: 1px dashed var(--line); }
+.owner-policy { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; margin-top: var(--space-3); padding-top: var(--space-2); border-top: 1px dashed var(--line); }
 /* Table cells do not wrap by default (td { white-space: nowrap }): the long note must, or it runs past the card. */
-.owner-only { white-space: normal; }
+.owner-policy { white-space: normal; }
 .owner-check th, .owner-check td { vertical-align: top; text-align: left; }
 .owner-check th[scope="row"] { min-width: 12rem; }
 .owner-check th[scope="row"] code { overflow-wrap: anywhere; }

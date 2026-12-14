@@ -2,7 +2,7 @@
 
 #176의 [2차 LLM 읽기 BOLA 판단](../../../docs/integration/176-stage2-json/README.md)은 `stage2.py`에서 기본 로컬 모델을 호출하고, 근거 참조와 판단을 검증한다. 신뢰도는 0~1 또는 미확인 -1이다. 운영 화면은 1차 후보를 자동 분석하여 저장·표시하며 실패는 수동 재시도할 수 있다.
 
-세션 흐름 분석(#215, #216)을 사용할 때는 `stage2.py`가 입력 버전 `ap-eye.stage2-input/2`에 32KB 이내 세션 요약(`collector/session_summary.py`)을 함께 담아 프롬프트가 "정찰 → 인증 → 객체 조회 → 응답" 순서와 `actors`·`from` 연결 관계를 근거로 판단하게 한다. 이때 세션에서 추출되는 카탈로그 참조는 `ev:session:flow`, `ev:session:identity`, `ev:session:object`, `ev:session:access`이며, 독립 정책 근거 없이 `authorization`을 추정하지 않는다. 검토된 소유자 설정의 `owner_only`는 생략(미확인), `true`(소유자 전용), `false`(인증 사용자의 타인 조회 허용)를 구분한다. ES에서 세션을 묶어 바로 실행·점검하려면 `python -m ap_eye.model.stage2_session <request_id> [--first-stage file.json] [--dry-run]`을 쓴다([세션 요약 형식](../../../docs/research/2026-11-25-세션-요약-형식.md)).
+세션 흐름 분석(#215, #216)을 사용할 때는 `stage2.py`가 입력 버전 `ap-eye.stage2-input/2`에 32KB 이내 세션 요약(`collector/session_summary.py`)을 함께 담아 프롬프트가 "정찰 → 인증 → 객체 조회 → 응답" 순서와 `actors`·`from` 연결 관계를 근거로 판단하게 한다. 이때 세션에서 추출되는 카탈로그 참조는 `ev:session:flow`, `ev:session:identity`, `ev:session:object`, `ev:session:access`이며, 독립 정책 근거 없이 `authorization`을 추정하지 않는다. 검토된 읽기 정책은 `read_access=owner_only`(소유자 전용)와 `read_access=authenticated`(인증 사용자 조회 허용)를 구분한다. 키가 없거나 과거 `owner_only=false`인 설정은 미확인으로 유지한다. 검토된 소유자 경로의 마지막 매개변수는 숫자·UUID가 아닌 사용자명도 원문 없이 객체 가명으로 남긴다. ES에서 세션을 묶어 바로 실행·점검하려면 `python -m ap_eye.model.stage2_session <request_id> [--first-stage file.json] [--dry-run]`을 쓴다([세션 요약 형식](../../../docs/research/2026-11-25-세션-요약-형식.md)).
 
 ## 2차 판단에 Azure GPT-4.1 mini 선택
 

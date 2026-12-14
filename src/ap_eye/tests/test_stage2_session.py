@@ -310,11 +310,11 @@ class Stage2SessionTests(unittest.TestCase):
         self.assertEqual(non_policy_prepared["session"]["events"][1]["resp"]["owner_is_other"], 1)
         self.assertNotIn("authorization", input_facts(non_policy_prepared))
 
-        # #354: explicit false is a reviewed cross-owner read allowance. It is
-        # distinct from an omitted owner_only key and becomes typed evidence.
+        # #354: read_access=authenticated is a separately reviewed cross-owner
+        # read allowance. Legacy owner_only=false remains unknown.
         cross_owner_cfg = {
             **cfg,
-            "owners": {"GET /api/memo/{id}": {"owner": "/data/creatorId", "owner_only": False}},
+            "owners": {"GET /api/memo/{id}": {"owner": "/data/creatorId", "read_access": "authenticated"}},
         }
         cross_owner_prepared = prepare_session_input(FIRST, events=[
             login_ev,
@@ -325,9 +325,52 @@ class Stage2SessionTests(unittest.TestCase):
             },
         ], ownership=cross_owner_cfg)
         cross_owner_resp = cross_owner_prepared["session"]["events"][1]["resp"]
-        self.assertIs(cross_owner_resp["owner_only"], False)
+        self.assertEqual(cross_owner_resp["read_access"], "authenticated")
         self.assertEqual(input_facts(cross_owner_prepared)["authorization"], "allowed")
         self.assertEqual(catalog(cross_owner_prepared)["ev:session:authorization"], "authorization")
+
+        string_object = prepare_session_input(FIRST, events=[login_ev, {
+            "time": "2026-11-27T03:00:10Z", "method": "GET", "path": "/api/user/Alice",
+            "status": 200, "actor": "memos_session=hmac:s1", "basis": "cookie", "anchor": True,
+            "response": {"logged": "full", "content": {"data": {"username": "Alice"}}},
+        }], ownership={
+            **cfg,
+            "owners": {"GET /api/user/{username}": {
+                "owner": "/data/username", "read_access": "authenticated",
+            }},
+        })
+        string_anchor = next(item for item in string_object["session"]["events"] if item.get("anchor"))
+        self.assertEqual(string_anchor["path"], "/api/user/{id}")
+        self.assertRegex(string_anchor["object"], r"^V\d+$")
+        self.assertNotIn("Alice", json.dumps(string_object, ensure_ascii=False))
+        string_backend = Backend()
+        string_run = analyze_stage2(string_object, config=CONFIG, backend=string_backend)
+        self.assertEqual((string_backend.calls, string_run["model_calls"],
+                          string_run["result"]["analysis"]["decision"]), ([], 0, "정상"))
+
+        legacy_false_cfg = {
+            **cfg,
+            "owners": {"GET /api/memo/{id}": {"owner": "/data/creatorId", "owner_only": False}},
+        }
+        legacy_false = prepare_session_input(FIRST, events=[login_ev, {
+            "time": "2026-11-27T03:00:10Z", "method": "GET", "path": "/api/memo/2",
+            "status": 200, "actor": "memos_session=hmac:s1", "basis": "cookie", "anchor": True,
+            "response": {"logged": "full", "content": {"data": {"id": 2, "creatorId": 2}}},
+        }], ownership=legacy_false_cfg)
+        self.assertNotIn("authorization", input_facts(legacy_false))
+
+        no_object = prepare_session_input(FIRST, events=[login_ev, {
+            "time": "2026-11-27T03:00:10Z", "method": "GET", "path": "/api/memos",
+            "status": 200, "actor": "memos_session=hmac:s1", "basis": "cookie", "anchor": True,
+            "response": {"logged": "full", "content": {"data": [{"creatorId": 2}]}},
+        }], ownership={
+            **cfg,
+            "owners": {"GET /api/memos": {
+                "owner": "/data/0/creatorId", "read_access": "authenticated",
+            }},
+        })
+        self.assertEqual(input_facts(no_object).get("authorization"), "allowed")
+        self.assertNotIn("object", input_facts(no_object))
 
         # Reviewed owner_only policy confirms authorization=denied and decides BOLA without model calls.
         owner_only_cfg = {
