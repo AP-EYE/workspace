@@ -832,20 +832,27 @@ def summarize_session(events: list[dict], *, max_bytes: int = MAX_BYTES, ownersh
         })
 
     anchor_seq = anchor_seqs[0] if anchor_seqs else None
+    anchor_actor = full_items[anchor_seq - 1].get("actor") if anchor_seq is not None else None
 
-    # 2) actors 요약: 운영 소유자 설정(login_rule·self_rule) 우선,
-    # 없으면 본문 토큰·response.set_cookie 발급 이벤트 또는 첫 요청 직전 basis=login 이벤트
+    # 2) 설정으로 확인한 가장 최근 기록을 쓰고, 없으면 최초 발급 기록으로 연결한다.
     actors_summary: dict[str, dict] = {}
     first_seq_by_actor: dict[str, int] = {}
     issued_seq_by_actor: dict[str, int] = {}
-    for idx, item in enumerate(full_items):
+    for item in full_items:
+        seq = item["seq"]
         actor_alias = item.get("actor")
         if actor_alias and actor_alias not in first_seq_by_actor:
-            first_seq_by_actor[actor_alias] = idx + 1
-        issued = item.get("resp", {}).get("issues")
-        if issued and issued not in issued_seq_by_actor and (idx + 1) not in configured_login_failed_seqs:
-            issued_seq_by_actor[issued] = idx + 1
+            first_seq_by_actor[actor_alias] = seq
+        resp = item.get("resp", {})
+        issued = resp.get("issues")
+        if not issued or seq in configured_login_failed_seqs:
+            continue
+        if anchor_seq is not None and issued == anchor_actor and seq > anchor_seq:
+            continue
+        if resp.get("identity_source") == "config" or issued not in issued_seq_by_actor:
+            issued_seq_by_actor[issued] = seq
 
+    anchor_identity_idx = None
     for actor_alias in actor_aliases.values():
         login_seq = issued_seq_by_actor.get(actor_alias)
         if login_seq is None:
@@ -865,6 +872,8 @@ def summarize_session(events: list[dict], *, max_bytes: int = MAX_BYTES, ownersh
             login_resp = full_items[login_seq - 1].get('resp', {})
             if login_resp.get('identity_source') == 'config' and login_resp.get('issues') == actor_alias:
                 actors_summary[actor_alias].update(source='config', user=login_resp['identity_user'])
+                if actor_alias == anchor_actor:
+                    anchor_identity_idx = login_seq - 1
 
     phases = [m["phase"] for m in meta]
     phase_counts = dict(Counter(phases))
@@ -986,11 +995,10 @@ def summarize_session(events: list[dict], *, max_bytes: int = MAX_BYTES, ownersh
     if _byte_size(summary) <= max_bytes:
         return summary
 
-    must_drop = sorted(
-        (idx for idx in kept if not meta[idx]["is_anchor"]),
-        key=lambda idx: (meta[idx]["phase"] == "auth", -anchor_dist(idx), idx),
-    )
-    for idx in must_drop:
+    # assemble은 연결한 기록이 빠지면 actors 항목도 지우므로 기준 요청의 근거는 끝까지 남긴다.
+    for idx in non_anchor_kept:
+        if idx == anchor_identity_idx:
+            continue
         kept.discard(idx)
         summary = assemble(kept)
         if _byte_size(summary) <= max_bytes:

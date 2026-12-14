@@ -175,9 +175,11 @@ class TransportConfigTests(unittest.TestCase):
                 self.assertEqual(read_session(), {'status': 'unavailable'})
 
 
-def queued_job():
+def queued_job(active, *, session=None):
     conn = _FakeStage2Conn()
+    ownership, applied = active.resolve(conn)
     analysis = {
+        'ownership': ownership_settings.provenance(applied),
         'environment': 'observed', 'source_id': 's', 'source_name': 'n', 'api_id': 'GET /api/docs/{id}',
         'actor': 'hmac:a', 'start': '2026-12-13T00:00:00Z', 'duration_seconds': 300, 'batch_id': 'b',
         'rules_digest': 'd' * 64, 'rules_revision': None, 'first_stage_selector': 'rules',
@@ -186,52 +188,74 @@ def queued_job():
         'ml_result': {'status': 'not_run'}, 'window_verified': False, 'anchor_request_id': REQUEST_ID,
     }
     conn.records['analysis'] = {'id': 'analysis', 'kind': 'analysis', 'username': 'ana', 'payload': analysis}
-    _, _, route = stage2_jobs.routing_inputs(analysis)
-    prepared = stage2_jobs.prepare_routed_input(analysis['rule_result'], analysis['ml_result'], route)
-    conn.records['job'] = {'id': 'job', 'kind': stage2_jobs.KIND, 'username': 'ana', 'payload': {
-        'analysis_id': 'analysis', 'source_signature': stage2_jobs.source_signature(analysis),
-        'signature_version': stage2_jobs.SIGNATURE_VERSION, 'fingerprint': 'fp',
-        'environment': 'observed', 'input': prepared, 'input_digest': stage2_jobs.digest(prepared),
-        'config': dict(MODEL_CONFIG), 'attempt': 1, 'first_stage_state': 'suspect', 'state': 'pending',
-        'reason': None, 'result': None, 'model_calls': 0, 'elapsed_seconds': 0,
-        'analyzer_version': stage2_jobs.ANALYZER_VERSION, 'validation_error': None,
-        'session_request_id': REQUEST_ID, 'session_required': True, 'session_deadline': 10**12,
-    }}
-    return conn
+    with patch.dict(os.environ, {'AP_EYE_SESSION_ENRICHMENT': '1'}):
+        job = stage2_jobs.enqueue(conn, 'analysis', analysis, 'ana', config=dict(MODEL_CONFIG),
+                                  ownership=ownership, session=session)
+    return conn, job['id']
 
 
 class ActiveWorkerTests(unittest.TestCase):
+    def test_retry_preserves_snapshot_but_rebuilds_sessions_from_before_mark_checks(self):
+        active = ownership_settings.Active({'environment': 'observed', 'source_name': 'n'}, CONFIG)
+        session = summarize_session(events(owner_mark=OLD), ownership=CONFIG)
+        with patch.object(ownership_settings, 'switch', return_value={'enabled': False}), \
+             patch.object(stage2_jobs, 'ANALYZER_VERSION', 'ap-eye.stage2-analyzer/16'):
+            conn, job_id = queued_job(active, session=session)
+        previous = conn.records[job_id]
+        previous['payload']['state'] = 'completed'
+        original = deepcopy(previous)
+        with patch.dict(os.environ, {'AP_EYE_SESSION_ENRICHMENT': '1', 'AP_EYE_ES_MCP': '0'}), \
+             patch.object(stage2_jobs, '_rows', return_value=[previous]):
+            retry = stage2_jobs.enqueue(conn, 'analysis', conn.records['analysis']['payload'], 'ana',
+                                        config=dict(MODEL_CONFIG), ownership=active, retry=True)
+        self.assertEqual(previous, original)
+        self.assertIn('session', previous['payload']['input'])
+        self.assertNotIn('session', retry)
+        self.assertEqual(retry['state'], 'pending')
+        pending = conn.records[retry['id']]['payload']
+        self.assertTrue(pending['session_required'])
+        self.assertEqual(pending['ownership_snapshot'], original['payload']['ownership_snapshot'])
+
     def test_switch_and_saved_version_changes_reach_both_paths_without_restart(self):
         changed = deepcopy(CONFIG)
         changed['owners']['GET /api/docs/{id}']['owner'] = '/createdBy'
-        for transport in ('0', '1'):
-            for env_config in (CONFIG, None):
-                active = ownership_settings.Active({'environment': 'observed', 'source_name': 'n'}, env_config)
-                seen = []
-                def enrich(prepared, request_id, *, ownership, evidence_config):
-                    seen.append((ownership.revision if ownership is not None else None, evidence_config))
-                    return {**prepared, 'schema_version': 'ap-eye.stage2-input/2',
-                            'session': {'schema_version': 'ap-eye.session-summary/1', 'events': []}}
-                def mcp_enrich(prepared, request_id, config, trace, **kwargs):
-                    trace['context_model_calls'] = 1
-                    return enrich(prepared, request_id, **kwargs)
+        for env_config in (CONFIG, None):
+            active = ownership_settings.Active({'environment': 'observed', 'source_name': 'n'}, env_config)
+            for transport in ('0', '1'):
+                pending = []
                 for enabled, saved in ((False, None), (True, {'id': 'v1', 'config': CONFIG}),
                                        (True, {'id': 'v2', 'config': changed}), (False, None)):
-                    with self.subTest(transport=transport, env=bool(env_config), enabled=enabled, saved=saved):
-                        conn = queued_job()
-                        with patch.object(ownership_settings, 'switch', return_value={'enabled': enabled}), \
-                             patch.object(ownership_settings, 'latest', return_value=saved), \
-                             patch.dict(os.environ, {'AP_EYE_ES_MCP': transport}), \
-                             patch.object(session_context, 'enrich', side_effect=enrich), \
-                             patch.object(mcp_context, 'enrich', side_effect=mcp_enrich), \
-                             patch.object(active, 'resolve', wraps=active.resolve) as resolve:
+                    with patch.object(ownership_settings, 'switch', return_value={'enabled': enabled}), \
+                         patch.object(ownership_settings, 'latest', return_value=saved):
+                        conn, job_id = queued_job(active)
+                    expected = saved['config'] if enabled else env_config
+                    revision = Ownership(expected).revision if expected is not None else None
+                    marks = (revision[:12],) + (() if enabled else (None,)) if revision else ()
+                    pending.append((conn, job_id, revision, marks))
+
+                # Run only after the switch has changed. Even identical file/saved rules accept different marks.
+                for conn, job_id, revision, marks in pending:
+                    with self.subTest(transport=transport, env=bool(env_config), marks=marks):
+                        job = conn.records[job_id]['payload']
+                        enriched = {**job['input'], 'schema_version': 'ap-eye.stage2-input/2',
+                                    'session': {'schema_version': 'ap-eye.session-summary/1', 'events': []}}
+
+                        def mcp_enrich(prepared, request_id, config, trace, **kwargs):
+                            trace['context_model_calls'] = 1
+                            return enriched
+
+                        with patch.dict(os.environ, {'AP_EYE_ES_MCP': transport}), \
+                             patch.object(session_context, 'enrich', return_value=enriched) as direct, \
+                             patch.object(mcp_context, 'enrich', side_effect=mcp_enrich) as mcp, \
+                             patch.object(active, 'resolve', side_effect=AssertionError('policy changed after enqueue')):
                             self.assertTrue(stage2_jobs.process_one(conn, 'observed', backend=Backend(), ownership=active))
-                            resolve.assert_called_once_with(conn)
-                        expected = saved['config'] if enabled else env_config
-                        revision = Ownership(expected).revision if expected is not None else None
-                        marks = (revision[:12],) + (() if enabled else (None,)) if revision else ()
-                        self.assertEqual(seen[-1], (revision, marks))
-                        self.assertEqual(conn.records['job']['payload']['state'], 'completed')
+                        used, unused = (mcp, direct) if transport == '1' else (direct, mcp)
+                        used.assert_called_once()
+                        unused.assert_not_called()
+                        policy = used.call_args.kwargs
+                        self.assertEqual(getattr(policy['ownership'], 'revision', None), revision)
+                        self.assertEqual(policy['evidence_config'], marks)
+                        self.assertEqual(conn.records[job_id]['payload']['state'], 'completed')
 
 
 if __name__ == '__main__':

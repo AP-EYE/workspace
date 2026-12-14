@@ -1,0 +1,2737 @@
+{
+  "bundles": {
+    "cblof": {
+      "api_id": "GET /api/users/{id}",
+      "batch_matches_per_request": true,
+      "feature_schema": "ap-eye.ml-request-features/2",
+      "features": [
+        "response_bytes",
+        "response_object_count",
+        "status_class",
+        "duration_ms",
+        "request_bytes",
+        "query_param_count",
+        "record_sequential",
+        "owner_is_other",
+        "response_bytes_was_missing",
+        "response_object_count_was_missing",
+        "status_class_was_missing",
+        "duration_ms_was_missing",
+        "request_bytes_was_missing",
+        "query_param_count_was_missing",
+        "record_sequential_was_missing",
+        "owner_is_other_was_missing"
+      ],
+      "in_scope_requests": 27,
+      "sha256": "911726528aa94620996f945d74389bd6f969fb61575e9f213beb1d81c5471bf3",
+      "threshold": 0.9989517053649181,
+      "threshold_source": "calibration-quantile/fp=0.067/n=1066",
+      "threshold_validated": false,
+      "trained_versions": {
+        "joblib": "1.6.0",
+        "numpy": "2.5.5",
+        "pyod": "3.6.8",
+        "scikit-learn": "1.8.0"
+      },
+      "training_app": "vulnshop"
+    },
+    "ocsvm": {
+      "api_id": "GET /api/users/{id}",
+      "batch_matches_per_request": true,
+      "feature_schema": "ap-eye.ml-request-features/2",
+      "features": [
+        "response_bytes",
+        "response_object_count",
+        "status_class",
+        "duration_ms",
+        "request_bytes",
+        "query_param_count",
+        "record_sequential",
+        "owner_is_other",
+        "response_bytes_was_missing",
+        "response_object_count_was_missing",
+        "status_class_was_missing",
+        "duration_ms_was_missing",
+        "request_bytes_was_missing",
+        "query_param_count_was_missing",
+        "record_sequential_was_missing",
+        "owner_is_other_was_missing"
+      ],
+      "in_scope_requests": 27,
+      "sha256": "1a1f75e35c37510e35bf7e6c4e41f7e24dd42734b115dc77b88daa9ad35cc5f9",
+      "threshold": 25.156919068619345,
+      "threshold_source": "calibration-quantile/fp=0.325/n=1066",
+      "threshold_validated": false,
+      "trained_versions": {
+        "joblib": "1.6.0",
+        "numpy": "2.5.5",
+        "pyod": "3.6.8",
+        "scikit-learn": "1.8.0"
+      },
+      "training_app": "vulnshop"
+    }
+  },
+  "comparisons": {
+    "cblof_offline_transfer": {
+      "by_app": {
+        "crapi": {
+          "alert_fpr": 1.0,
+          "alert_recall": 1.0,
+          "bola": 1,
+          "matrix": {
+            "bola": {
+              "alert": 1,
+              "clear": 0,
+              "held": 0
+            },
+            "normal": {
+              "alert": 162,
+              "clear": 0,
+              "held": 0
+            },
+            "pending": {
+              "alert": 3,
+              "clear": 0,
+              "held": 0
+            }
+          },
+          "normal": 162,
+          "normal_review_rate": 1.0,
+          "pending": 3,
+          "requests": 166,
+          "retained_recall": 1.0,
+          "review_requests": 166
+        },
+        "dvapi": {
+          "alert_fpr": 1.0,
+          "alert_recall": 1.0,
+          "bola": 11,
+          "matrix": {
+            "bola": {
+              "alert": 11,
+              "clear": 0,
+              "held": 0
+            },
+            "normal": {
+              "alert": 113,
+              "clear": 0,
+              "held": 0
+            },
+            "pending": {
+              "alert": 0,
+              "clear": 0,
+              "held": 0
+            }
+          },
+          "normal": 113,
+          "normal_review_rate": 1.0,
+          "pending": 0,
+          "requests": 124,
+          "retained_recall": 1.0,
+          "review_requests": 124
+        },
+        "vuln-bank": {
+          "alert_fpr": 1.0,
+          "alert_recall": null,
+          "bola": 0,
+          "matrix": {
+            "bola": {
+              "alert": 0,
+              "clear": 0,
+              "held": 0
+            },
+            "normal": {
+              "alert": 193,
+              "clear": 0,
+              "held": 0
+            },
+            "pending": {
+              "alert": 0,
+              "clear": 0,
+              "held": 0
+            }
+          },
+          "normal": 193,
+          "normal_review_rate": 1.0,
+          "pending": 0,
+          "requests": 193,
+          "retained_recall": null,
+          "review_requests": 193
+        },
+        "vulnshop": {
+          "alert_fpr": 0.8531468531468531,
+          "alert_recall": 1.0,
+          "bola": 23,
+          "matrix": {
+            "bola": {
+              "alert": 23,
+              "clear": 0,
+              "held": 0
+            },
+            "normal": {
+              "alert": 122,
+              "clear": 21,
+              "held": 0
+            },
+            "pending": {
+              "alert": 7,
+              "clear": 0,
+              "held": 0
+            }
+          },
+          "normal": 143,
+          "normal_review_rate": 0.8531468531468531,
+          "pending": 7,
+          "requests": 173,
+          "retained_recall": 1.0,
+          "review_requests": 152
+        }
+      },
+      "by_owner_presence": {
+        "known": {
+          "alert_fpr": 1.0,
+          "alert_recall": 1.0,
+          "bola": 12,
+          "matrix": {
+            "bola": {
+              "alert": 12,
+              "clear": 0,
+              "held": 0
+            },
+            "normal": {
+              "alert": 53,
+              "clear": 0,
+              "held": 0
+            },
+            "pending": {
+              "alert": 0,
+              "clear": 0,
+              "held": 0
+            }
+          },
+          "normal": 53,
+          "normal_review_rate": 1.0,
+          "pending": 0,
+          "requests": 65,
+          "retained_recall": 1.0,
+          "review_requests": 65
+        },
+        "unknown": {
+          "alert_fpr": 0.9623655913978495,
+          "alert_recall": 1.0,
+          "bola": 23,
+          "matrix": {
+            "bola": {
+              "alert": 23,
+              "clear": 0,
+              "held": 0
+            },
+            "normal": {
+              "alert": 537,
+              "clear": 21,
+              "held": 0
+            },
+            "pending": {
+              "alert": 10,
+              "clear": 0,
+              "held": 0
+            }
+          },
+          "normal": 558,
+          "normal_review_rate": 0.9623655913978495,
+          "pending": 10,
+          "requests": 591,
+          "retained_recall": 1.0,
+          "review_requests": 570
+        }
+      },
+      "overall": {
+        "alert_fpr": 0.9656301145662848,
+        "alert_recall": 1.0,
+        "bola": 35,
+        "matrix": {
+          "bola": {
+            "alert": 35,
+            "clear": 0,
+            "held": 0
+          },
+          "normal": {
+            "alert": 590,
+            "clear": 21,
+            "held": 0
+          },
+          "pending": {
+            "alert": 10,
+            "clear": 0,
+            "held": 0
+          }
+        },
+        "normal": 611,
+        "normal_review_rate": 0.9656301145662848,
+        "pending": 10,
+        "requests": 656,
+        "retained_recall": 1.0,
+        "review_requests": 635
+      }
+    },
+    "cblof_scoped": {
+      "by_app": {
+        "crapi": {
+          "alert_fpr": 0.0,
+          "alert_recall": 0.0,
+          "bola": 1,
+          "matrix": {
+            "bola": {
+              "alert": 0,
+              "clear": 0,
+              "held": 1
+            },
+            "normal": {
+              "alert": 0,
+              "clear": 0,
+              "held": 162
+            },
+            "pending": {
+              "alert": 0,
+              "clear": 0,
+              "held": 3
+            }
+          },
+          "normal": 162,
+          "normal_review_rate": 1.0,
+          "pending": 3,
+          "requests": 166,
+          "retained_recall": 1.0,
+          "review_requests": 166
+        },
+        "dvapi": {
+          "alert_fpr": 0.0,
+          "alert_recall": 0.0,
+          "bola": 11,
+          "matrix": {
+            "bola": {
+              "alert": 0,
+              "clear": 0,
+              "held": 11
+            },
+            "normal": {
+              "alert": 0,
+              "clear": 0,
+              "held": 113
+            },
+            "pending": {
+              "alert": 0,
+              "clear": 0,
+              "held": 0
+            }
+          },
+          "normal": 113,
+          "normal_review_rate": 1.0,
+          "pending": 0,
+          "requests": 124,
+          "retained_recall": 1.0,
+          "review_requests": 124
+        },
+        "vuln-bank": {
+          "alert_fpr": 0.0,
+          "alert_recall": null,
+          "bola": 0,
+          "matrix": {
+            "bola": {
+              "alert": 0,
+              "clear": 0,
+              "held": 0
+            },
+            "normal": {
+              "alert": 0,
+              "clear": 0,
+              "held": 193
+            },
+            "pending": {
+              "alert": 0,
+              "clear": 0,
+              "held": 0
+            }
+          },
+          "normal": 193,
+          "normal_review_rate": 1.0,
+          "pending": 0,
+          "requests": 193,
+          "retained_recall": null,
+          "review_requests": 193
+        },
+        "vulnshop": {
+          "alert_fpr": 0.027972027972027972,
+          "alert_recall": 0.9130434782608695,
+          "bola": 23,
+          "matrix": {
+            "bola": {
+              "alert": 21,
+              "clear": 0,
+              "held": 2
+            },
+            "normal": {
+              "alert": 4,
+              "clear": 2,
+              "held": 137
+            },
+            "pending": {
+              "alert": 0,
+              "clear": 0,
+              "held": 7
+            }
+          },
+          "normal": 143,
+          "normal_review_rate": 0.986013986013986,
+          "pending": 7,
+          "requests": 173,
+          "retained_recall": 1.0,
+          "review_requests": 171
+        }
+      },
+      "by_owner_presence": {
+        "known": {
+          "alert_fpr": 0.0,
+          "alert_recall": 0.0,
+          "bola": 12,
+          "matrix": {
+            "bola": {
+              "alert": 0,
+              "clear": 0,
+              "held": 12
+            },
+            "normal": {
+              "alert": 0,
+              "clear": 0,
+              "held": 53
+            },
+            "pending": {
+              "alert": 0,
+              "clear": 0,
+              "held": 0
+            }
+          },
+          "normal": 53,
+          "normal_review_rate": 1.0,
+          "pending": 0,
+          "requests": 65,
+          "retained_recall": 1.0,
+          "review_requests": 65
+        },
+        "unknown": {
+          "alert_fpr": 0.007168458781362007,
+          "alert_recall": 0.9130434782608695,
+          "bola": 23,
+          "matrix": {
+            "bola": {
+              "alert": 21,
+              "clear": 0,
+              "held": 2
+            },
+            "normal": {
+              "alert": 4,
+              "clear": 2,
+              "held": 552
+            },
+            "pending": {
+              "alert": 0,
+              "clear": 0,
+              "held": 10
+            }
+          },
+          "normal": 558,
+          "normal_review_rate": 0.996415770609319,
+          "pending": 10,
+          "requests": 591,
+          "retained_recall": 1.0,
+          "review_requests": 589
+        }
+      },
+      "overall": {
+        "alert_fpr": 0.006546644844517185,
+        "alert_recall": 0.6,
+        "bola": 35,
+        "matrix": {
+          "bola": {
+            "alert": 21,
+            "clear": 0,
+            "held": 14
+          },
+          "normal": {
+            "alert": 4,
+            "clear": 2,
+            "held": 605
+          },
+          "pending": {
+            "alert": 0,
+            "clear": 0,
+            "held": 10
+          }
+        },
+        "normal": 611,
+        "normal_review_rate": 0.9967266775777414,
+        "pending": 10,
+        "requests": 656,
+        "retained_recall": 1.0,
+        "review_requests": 654
+      }
+    },
+    "jev_original": {
+      "by_app": {
+        "crapi": {
+          "alert_fpr": 0.006172839506172839,
+          "alert_recall": 0.0,
+          "bola": 1,
+          "matrix": {
+            "bola": {
+              "alert": 0,
+              "clear": 0,
+              "held": 1
+            },
+            "normal": {
+              "alert": 1,
+              "clear": 7,
+              "held": 154
+            },
+            "pending": {
+              "alert": 0,
+              "clear": 0,
+              "held": 3
+            }
+          },
+          "normal": 162,
+          "normal_review_rate": 0.9567901234567902,
+          "pending": 3,
+          "requests": 166,
+          "retained_recall": 1.0,
+          "review_requests": 159
+        },
+        "dvapi": {
+          "alert_fpr": 0.10619469026548672,
+          "alert_recall": 0.18181818181818182,
+          "bola": 11,
+          "matrix": {
+            "bola": {
+              "alert": 2,
+              "clear": 0,
+              "held": 9
+            },
+            "normal": {
+              "alert": 12,
+              "clear": 5,
+              "held": 96
+            },
+            "pending": {
+              "alert": 0,
+              "clear": 0,
+              "held": 0
+            }
+          },
+          "normal": 113,
+          "normal_review_rate": 0.9557522123893806,
+          "pending": 0,
+          "requests": 124,
+          "retained_recall": 1.0,
+          "review_requests": 119
+        },
+        "vuln-bank": {
+          "alert_fpr": 0.11398963730569948,
+          "alert_recall": null,
+          "bola": 0,
+          "matrix": {
+            "bola": {
+              "alert": 0,
+              "clear": 0,
+              "held": 0
+            },
+            "normal": {
+              "alert": 22,
+              "clear": 5,
+              "held": 166
+            },
+            "pending": {
+              "alert": 0,
+              "clear": 0,
+              "held": 0
+            }
+          },
+          "normal": 193,
+          "normal_review_rate": 0.9740932642487047,
+          "pending": 0,
+          "requests": 193,
+          "retained_recall": null,
+          "review_requests": 188
+        },
+        "vulnshop": {
+          "alert_fpr": 0.04195804195804196,
+          "alert_recall": 0.13043478260869565,
+          "bola": 23,
+          "matrix": {
+            "bola": {
+              "alert": 3,
+              "clear": 0,
+              "held": 20
+            },
+            "normal": {
+              "alert": 6,
+              "clear": 15,
+              "held": 122
+            },
+            "pending": {
+              "alert": 0,
+              "clear": 0,
+              "held": 7
+            }
+          },
+          "normal": 143,
+          "normal_review_rate": 0.8951048951048951,
+          "pending": 7,
+          "requests": 173,
+          "retained_recall": 1.0,
+          "review_requests": 158
+        }
+      },
+      "by_owner_presence": {
+        "known": {
+          "alert_fpr": 0.33962264150943394,
+          "alert_recall": 0.16666666666666666,
+          "bola": 12,
+          "matrix": {
+            "bola": {
+              "alert": 2,
+              "clear": 0,
+              "held": 10
+            },
+            "normal": {
+              "alert": 18,
+              "clear": 0,
+              "held": 35
+            },
+            "pending": {
+              "alert": 0,
+              "clear": 0,
+              "held": 0
+            }
+          },
+          "normal": 53,
+          "normal_review_rate": 1.0,
+          "pending": 0,
+          "requests": 65,
+          "retained_recall": 1.0,
+          "review_requests": 65
+        },
+        "unknown": {
+          "alert_fpr": 0.04121863799283154,
+          "alert_recall": 0.13043478260869565,
+          "bola": 23,
+          "matrix": {
+            "bola": {
+              "alert": 3,
+              "clear": 0,
+              "held": 20
+            },
+            "normal": {
+              "alert": 23,
+              "clear": 32,
+              "held": 503
+            },
+            "pending": {
+              "alert": 0,
+              "clear": 0,
+              "held": 10
+            }
+          },
+          "normal": 558,
+          "normal_review_rate": 0.942652329749104,
+          "pending": 10,
+          "requests": 591,
+          "retained_recall": 1.0,
+          "review_requests": 559
+        }
+      },
+      "overall": {
+        "alert_fpr": 0.06710310965630115,
+        "alert_recall": 0.14285714285714285,
+        "bola": 35,
+        "matrix": {
+          "bola": {
+            "alert": 5,
+            "clear": 0,
+            "held": 30
+          },
+          "normal": {
+            "alert": 41,
+            "clear": 32,
+            "held": 538
+          },
+          "pending": {
+            "alert": 0,
+            "clear": 0,
+            "held": 10
+          }
+        },
+        "normal": 611,
+        "normal_review_rate": 0.9476268412438625,
+        "pending": 10,
+        "requests": 656,
+        "retained_recall": 1.0,
+        "review_requests": 624
+      }
+    },
+    "jev_saved_policy-r1": {
+      "by_app": {
+        "crapi": {
+          "alert_fpr": 0.0,
+          "alert_recall": 0.0,
+          "bola": 1,
+          "matrix": {
+            "bola": {
+              "alert": 0,
+              "clear": 0,
+              "held": 1
+            },
+            "normal": {
+              "alert": 0,
+              "clear": 162,
+              "held": 0
+            },
+            "pending": {
+              "alert": 0,
+              "clear": 2,
+              "held": 1
+            }
+          },
+          "normal": 162,
+          "normal_review_rate": 0.0,
+          "pending": 3,
+          "requests": 166,
+          "retained_recall": 1.0,
+          "review_requests": 2
+        },
+        "dvapi": {
+          "alert_fpr": 0.07079646017699115,
+          "alert_recall": 0.8181818181818182,
+          "bola": 11,
+          "matrix": {
+            "bola": {
+              "alert": 9,
+              "clear": 1,
+              "held": 1
+            },
+            "normal": {
+              "alert": 8,
+              "clear": 90,
+              "held": 15
+            },
+            "pending": {
+              "alert": 0,
+              "clear": 0,
+              "held": 0
+            }
+          },
+          "normal": 113,
+          "normal_review_rate": 0.20353982300884957,
+          "pending": 0,
+          "requests": 124,
+          "retained_recall": 0.9090909090909091,
+          "review_requests": 33
+        },
+        "vuln-bank": {
+          "alert_fpr": 0.0,
+          "alert_recall": null,
+          "bola": 0,
+          "matrix": {
+            "bola": {
+              "alert": 0,
+              "clear": 0,
+              "held": 0
+            },
+            "normal": {
+              "alert": 0,
+              "clear": 189,
+              "held": 4
+            },
+            "pending": {
+              "alert": 0,
+              "clear": 0,
+              "held": 0
+            }
+          },
+          "normal": 193,
+          "normal_review_rate": 0.02072538860103627,
+          "pending": 0,
+          "requests": 193,
+          "retained_recall": null,
+          "review_requests": 4
+        },
+        "vulnshop": {
+          "alert_fpr": 0.0,
+          "alert_recall": 0.391304347826087,
+          "bola": 23,
+          "matrix": {
+            "bola": {
+              "alert": 9,
+              "clear": 0,
+              "held": 14
+            },
+            "normal": {
+              "alert": 0,
+              "clear": 142,
+              "held": 1
+            },
+            "pending": {
+              "alert": 0,
+              "clear": 4,
+              "held": 3
+            }
+          },
+          "normal": 143,
+          "normal_review_rate": 0.006993006993006993,
+          "pending": 7,
+          "requests": 173,
+          "retained_recall": 1.0,
+          "review_requests": 27
+        }
+      },
+      "by_owner_presence": {
+        "known": {
+          "alert_fpr": 0.1509433962264151,
+          "alert_recall": 0.75,
+          "bola": 12,
+          "matrix": {
+            "bola": {
+              "alert": 9,
+              "clear": 1,
+              "held": 2
+            },
+            "normal": {
+              "alert": 8,
+              "clear": 36,
+              "held": 9
+            },
+            "pending": {
+              "alert": 0,
+              "clear": 0,
+              "held": 0
+            }
+          },
+          "normal": 53,
+          "normal_review_rate": 0.32075471698113206,
+          "pending": 0,
+          "requests": 65,
+          "retained_recall": 0.9166666666666666,
+          "review_requests": 28
+        },
+        "unknown": {
+          "alert_fpr": 0.0,
+          "alert_recall": 0.391304347826087,
+          "bola": 23,
+          "matrix": {
+            "bola": {
+              "alert": 9,
+              "clear": 0,
+              "held": 14
+            },
+            "normal": {
+              "alert": 0,
+              "clear": 547,
+              "held": 11
+            },
+            "pending": {
+              "alert": 0,
+              "clear": 6,
+              "held": 4
+            }
+          },
+          "normal": 558,
+          "normal_review_rate": 0.01971326164874552,
+          "pending": 10,
+          "requests": 591,
+          "retained_recall": 1.0,
+          "review_requests": 38
+        }
+      },
+      "overall": {
+        "alert_fpr": 0.01309328968903437,
+        "alert_recall": 0.5142857142857142,
+        "bola": 35,
+        "matrix": {
+          "bola": {
+            "alert": 18,
+            "clear": 1,
+            "held": 16
+          },
+          "normal": {
+            "alert": 8,
+            "clear": 583,
+            "held": 20
+          },
+          "pending": {
+            "alert": 0,
+            "clear": 6,
+            "held": 4
+          }
+        },
+        "normal": 611,
+        "normal_review_rate": 0.04582651391162029,
+        "pending": 10,
+        "requests": 656,
+        "retained_recall": 0.9714285714285714,
+        "review_requests": 66
+      }
+    },
+    "jev_saved_policy-r2": {
+      "by_app": {
+        "crapi": {
+          "alert_fpr": 0.0,
+          "alert_recall": 1.0,
+          "bola": 1,
+          "matrix": {
+            "bola": {
+              "alert": 1,
+              "clear": 0,
+              "held": 0
+            },
+            "normal": {
+              "alert": 0,
+              "clear": 162,
+              "held": 0
+            },
+            "pending": {
+              "alert": 0,
+              "clear": 2,
+              "held": 1
+            }
+          },
+          "normal": 162,
+          "normal_review_rate": 0.0,
+          "pending": 3,
+          "requests": 166,
+          "retained_recall": 1.0,
+          "review_requests": 2
+        },
+        "dvapi": {
+          "alert_fpr": 0.07964601769911504,
+          "alert_recall": 0.7272727272727273,
+          "bola": 11,
+          "matrix": {
+            "bola": {
+              "alert": 8,
+              "clear": 1,
+              "held": 2
+            },
+            "normal": {
+              "alert": 9,
+              "clear": 91,
+              "held": 13
+            },
+            "pending": {
+              "alert": 0,
+              "clear": 0,
+              "held": 0
+            }
+          },
+          "normal": 113,
+          "normal_review_rate": 0.19469026548672566,
+          "pending": 0,
+          "requests": 124,
+          "retained_recall": 0.9090909090909091,
+          "review_requests": 32
+        },
+        "vuln-bank": {
+          "alert_fpr": 0.0051813471502590676,
+          "alert_recall": null,
+          "bola": 0,
+          "matrix": {
+            "bola": {
+              "alert": 0,
+              "clear": 0,
+              "held": 0
+            },
+            "normal": {
+              "alert": 1,
+              "clear": 188,
+              "held": 4
+            },
+            "pending": {
+              "alert": 0,
+              "clear": 0,
+              "held": 0
+            }
+          },
+          "normal": 193,
+          "normal_review_rate": 0.025906735751295335,
+          "pending": 0,
+          "requests": 193,
+          "retained_recall": null,
+          "review_requests": 5
+        },
+        "vulnshop": {
+          "alert_fpr": 0.0,
+          "alert_recall": 0.2608695652173913,
+          "bola": 23,
+          "matrix": {
+            "bola": {
+              "alert": 6,
+              "clear": 0,
+              "held": 17
+            },
+            "normal": {
+              "alert": 0,
+              "clear": 143,
+              "held": 0
+            },
+            "pending": {
+              "alert": 0,
+              "clear": 4,
+              "held": 3
+            }
+          },
+          "normal": 143,
+          "normal_review_rate": 0.0,
+          "pending": 7,
+          "requests": 173,
+          "retained_recall": 1.0,
+          "review_requests": 26
+        }
+      },
+      "by_owner_presence": {
+        "known": {
+          "alert_fpr": 0.16981132075471697,
+          "alert_recall": 0.75,
+          "bola": 12,
+          "matrix": {
+            "bola": {
+              "alert": 9,
+              "clear": 1,
+              "held": 2
+            },
+            "normal": {
+              "alert": 9,
+              "clear": 37,
+              "held": 7
+            },
+            "pending": {
+              "alert": 0,
+              "clear": 0,
+              "held": 0
+            }
+          },
+          "normal": 53,
+          "normal_review_rate": 0.3018867924528302,
+          "pending": 0,
+          "requests": 65,
+          "retained_recall": 0.9166666666666666,
+          "review_requests": 27
+        },
+        "unknown": {
+          "alert_fpr": 0.0017921146953405018,
+          "alert_recall": 0.2608695652173913,
+          "bola": 23,
+          "matrix": {
+            "bola": {
+              "alert": 6,
+              "clear": 0,
+              "held": 17
+            },
+            "normal": {
+              "alert": 1,
+              "clear": 547,
+              "held": 10
+            },
+            "pending": {
+              "alert": 0,
+              "clear": 6,
+              "held": 4
+            }
+          },
+          "normal": 558,
+          "normal_review_rate": 0.01971326164874552,
+          "pending": 10,
+          "requests": 591,
+          "retained_recall": 1.0,
+          "review_requests": 38
+        }
+      },
+      "overall": {
+        "alert_fpr": 0.016366612111292964,
+        "alert_recall": 0.42857142857142855,
+        "bola": 35,
+        "matrix": {
+          "bola": {
+            "alert": 15,
+            "clear": 1,
+            "held": 19
+          },
+          "normal": {
+            "alert": 10,
+            "clear": 584,
+            "held": 17
+          },
+          "pending": {
+            "alert": 0,
+            "clear": 6,
+            "held": 4
+          }
+        },
+        "normal": 611,
+        "normal_review_rate": 0.044189852700491,
+        "pending": 10,
+        "requests": 656,
+        "retained_recall": 0.9714285714285714,
+        "review_requests": 65
+      }
+    },
+    "jev_saved_policy-r3": {
+      "by_app": {
+        "crapi": {
+          "alert_fpr": 0.0,
+          "alert_recall": 0.0,
+          "bola": 1,
+          "matrix": {
+            "bola": {
+              "alert": 0,
+              "clear": 0,
+              "held": 1
+            },
+            "normal": {
+              "alert": 0,
+              "clear": 162,
+              "held": 0
+            },
+            "pending": {
+              "alert": 0,
+              "clear": 2,
+              "held": 1
+            }
+          },
+          "normal": 162,
+          "normal_review_rate": 0.0,
+          "pending": 3,
+          "requests": 166,
+          "retained_recall": 1.0,
+          "review_requests": 2
+        },
+        "dvapi": {
+          "alert_fpr": 0.07079646017699115,
+          "alert_recall": 0.8181818181818182,
+          "bola": 11,
+          "matrix": {
+            "bola": {
+              "alert": 9,
+              "clear": 1,
+              "held": 1
+            },
+            "normal": {
+              "alert": 8,
+              "clear": 91,
+              "held": 14
+            },
+            "pending": {
+              "alert": 0,
+              "clear": 0,
+              "held": 0
+            }
+          },
+          "normal": 113,
+          "normal_review_rate": 0.19469026548672566,
+          "pending": 0,
+          "requests": 124,
+          "retained_recall": 0.9090909090909091,
+          "review_requests": 32
+        },
+        "vuln-bank": {
+          "alert_fpr": 0.0051813471502590676,
+          "alert_recall": null,
+          "bola": 0,
+          "matrix": {
+            "bola": {
+              "alert": 0,
+              "clear": 0,
+              "held": 0
+            },
+            "normal": {
+              "alert": 1,
+              "clear": 188,
+              "held": 4
+            },
+            "pending": {
+              "alert": 0,
+              "clear": 0,
+              "held": 0
+            }
+          },
+          "normal": 193,
+          "normal_review_rate": 0.025906735751295335,
+          "pending": 0,
+          "requests": 193,
+          "retained_recall": null,
+          "review_requests": 5
+        },
+        "vulnshop": {
+          "alert_fpr": 0.0,
+          "alert_recall": 0.30434782608695654,
+          "bola": 23,
+          "matrix": {
+            "bola": {
+              "alert": 7,
+              "clear": 0,
+              "held": 16
+            },
+            "normal": {
+              "alert": 0,
+              "clear": 143,
+              "held": 0
+            },
+            "pending": {
+              "alert": 0,
+              "clear": 4,
+              "held": 3
+            }
+          },
+          "normal": 143,
+          "normal_review_rate": 0.0,
+          "pending": 7,
+          "requests": 173,
+          "retained_recall": 1.0,
+          "review_requests": 26
+        }
+      },
+      "by_owner_presence": {
+        "known": {
+          "alert_fpr": 0.1509433962264151,
+          "alert_recall": 0.75,
+          "bola": 12,
+          "matrix": {
+            "bola": {
+              "alert": 9,
+              "clear": 1,
+              "held": 2
+            },
+            "normal": {
+              "alert": 8,
+              "clear": 37,
+              "held": 8
+            },
+            "pending": {
+              "alert": 0,
+              "clear": 0,
+              "held": 0
+            }
+          },
+          "normal": 53,
+          "normal_review_rate": 0.3018867924528302,
+          "pending": 0,
+          "requests": 65,
+          "retained_recall": 0.9166666666666666,
+          "review_requests": 27
+        },
+        "unknown": {
+          "alert_fpr": 0.0017921146953405018,
+          "alert_recall": 0.30434782608695654,
+          "bola": 23,
+          "matrix": {
+            "bola": {
+              "alert": 7,
+              "clear": 0,
+              "held": 16
+            },
+            "normal": {
+              "alert": 1,
+              "clear": 547,
+              "held": 10
+            },
+            "pending": {
+              "alert": 0,
+              "clear": 6,
+              "held": 4
+            }
+          },
+          "normal": 558,
+          "normal_review_rate": 0.01971326164874552,
+          "pending": 10,
+          "requests": 591,
+          "retained_recall": 1.0,
+          "review_requests": 38
+        }
+      },
+      "overall": {
+        "alert_fpr": 0.014729950900163666,
+        "alert_recall": 0.45714285714285713,
+        "bola": 35,
+        "matrix": {
+          "bola": {
+            "alert": 16,
+            "clear": 1,
+            "held": 18
+          },
+          "normal": {
+            "alert": 9,
+            "clear": 584,
+            "held": 18
+          },
+          "pending": {
+            "alert": 0,
+            "clear": 6,
+            "held": 4
+          }
+        },
+        "normal": 611,
+        "normal_review_rate": 0.044189852700491,
+        "pending": 10,
+        "requests": 656,
+        "retained_recall": 0.9714285714285714,
+        "review_requests": 65
+      }
+    },
+    "jev_saved_policy_id_rule-r1": {
+      "by_app": {
+        "crapi": {
+          "alert_fpr": 0.0,
+          "alert_recall": 1.0,
+          "bola": 1,
+          "matrix": {
+            "bola": {
+              "alert": 1,
+              "clear": 0,
+              "held": 0
+            },
+            "normal": {
+              "alert": 0,
+              "clear": 162,
+              "held": 0
+            },
+            "pending": {
+              "alert": 0,
+              "clear": 2,
+              "held": 1
+            }
+          },
+          "normal": 162,
+          "normal_review_rate": 0.0,
+          "pending": 3,
+          "requests": 166,
+          "retained_recall": 1.0,
+          "review_requests": 2
+        },
+        "dvapi": {
+          "alert_fpr": 0.07079646017699115,
+          "alert_recall": 1.0,
+          "bola": 11,
+          "matrix": {
+            "bola": {
+              "alert": 11,
+              "clear": 0,
+              "held": 0
+            },
+            "normal": {
+              "alert": 8,
+              "clear": 90,
+              "held": 15
+            },
+            "pending": {
+              "alert": 0,
+              "clear": 0,
+              "held": 0
+            }
+          },
+          "normal": 113,
+          "normal_review_rate": 0.20353982300884957,
+          "pending": 0,
+          "requests": 124,
+          "retained_recall": 1.0,
+          "review_requests": 34
+        },
+        "vuln-bank": {
+          "alert_fpr": 0.0,
+          "alert_recall": null,
+          "bola": 0,
+          "matrix": {
+            "bola": {
+              "alert": 0,
+              "clear": 0,
+              "held": 0
+            },
+            "normal": {
+              "alert": 0,
+              "clear": 189,
+              "held": 4
+            },
+            "pending": {
+              "alert": 0,
+              "clear": 0,
+              "held": 0
+            }
+          },
+          "normal": 193,
+          "normal_review_rate": 0.02072538860103627,
+          "pending": 0,
+          "requests": 193,
+          "retained_recall": null,
+          "review_requests": 4
+        },
+        "vulnshop": {
+          "alert_fpr": 0.0,
+          "alert_recall": 0.9130434782608695,
+          "bola": 23,
+          "matrix": {
+            "bola": {
+              "alert": 21,
+              "clear": 0,
+              "held": 2
+            },
+            "normal": {
+              "alert": 0,
+              "clear": 142,
+              "held": 1
+            },
+            "pending": {
+              "alert": 0,
+              "clear": 4,
+              "held": 3
+            }
+          },
+          "normal": 143,
+          "normal_review_rate": 0.006993006993006993,
+          "pending": 7,
+          "requests": 173,
+          "retained_recall": 1.0,
+          "review_requests": 27
+        }
+      },
+      "by_owner_presence": {
+        "known": {
+          "alert_fpr": 0.1509433962264151,
+          "alert_recall": 1.0,
+          "bola": 12,
+          "matrix": {
+            "bola": {
+              "alert": 12,
+              "clear": 0,
+              "held": 0
+            },
+            "normal": {
+              "alert": 8,
+              "clear": 36,
+              "held": 9
+            },
+            "pending": {
+              "alert": 0,
+              "clear": 0,
+              "held": 0
+            }
+          },
+          "normal": 53,
+          "normal_review_rate": 0.32075471698113206,
+          "pending": 0,
+          "requests": 65,
+          "retained_recall": 1.0,
+          "review_requests": 29
+        },
+        "unknown": {
+          "alert_fpr": 0.0,
+          "alert_recall": 0.9130434782608695,
+          "bola": 23,
+          "matrix": {
+            "bola": {
+              "alert": 21,
+              "clear": 0,
+              "held": 2
+            },
+            "normal": {
+              "alert": 0,
+              "clear": 547,
+              "held": 11
+            },
+            "pending": {
+              "alert": 0,
+              "clear": 6,
+              "held": 4
+            }
+          },
+          "normal": 558,
+          "normal_review_rate": 0.01971326164874552,
+          "pending": 10,
+          "requests": 591,
+          "retained_recall": 1.0,
+          "review_requests": 38
+        }
+      },
+      "overall": {
+        "alert_fpr": 0.01309328968903437,
+        "alert_recall": 0.9428571428571428,
+        "bola": 35,
+        "matrix": {
+          "bola": {
+            "alert": 33,
+            "clear": 0,
+            "held": 2
+          },
+          "normal": {
+            "alert": 8,
+            "clear": 583,
+            "held": 20
+          },
+          "pending": {
+            "alert": 0,
+            "clear": 6,
+            "held": 4
+          }
+        },
+        "normal": 611,
+        "normal_review_rate": 0.04582651391162029,
+        "pending": 10,
+        "requests": 656,
+        "retained_recall": 1.0,
+        "review_requests": 67
+      }
+    },
+    "jev_saved_policy_id_rule-r2": {
+      "by_app": {
+        "crapi": {
+          "alert_fpr": 0.0,
+          "alert_recall": 1.0,
+          "bola": 1,
+          "matrix": {
+            "bola": {
+              "alert": 1,
+              "clear": 0,
+              "held": 0
+            },
+            "normal": {
+              "alert": 0,
+              "clear": 162,
+              "held": 0
+            },
+            "pending": {
+              "alert": 0,
+              "clear": 2,
+              "held": 1
+            }
+          },
+          "normal": 162,
+          "normal_review_rate": 0.0,
+          "pending": 3,
+          "requests": 166,
+          "retained_recall": 1.0,
+          "review_requests": 2
+        },
+        "dvapi": {
+          "alert_fpr": 0.07964601769911504,
+          "alert_recall": 1.0,
+          "bola": 11,
+          "matrix": {
+            "bola": {
+              "alert": 11,
+              "clear": 0,
+              "held": 0
+            },
+            "normal": {
+              "alert": 9,
+              "clear": 91,
+              "held": 13
+            },
+            "pending": {
+              "alert": 0,
+              "clear": 0,
+              "held": 0
+            }
+          },
+          "normal": 113,
+          "normal_review_rate": 0.19469026548672566,
+          "pending": 0,
+          "requests": 124,
+          "retained_recall": 1.0,
+          "review_requests": 33
+        },
+        "vuln-bank": {
+          "alert_fpr": 0.0051813471502590676,
+          "alert_recall": null,
+          "bola": 0,
+          "matrix": {
+            "bola": {
+              "alert": 0,
+              "clear": 0,
+              "held": 0
+            },
+            "normal": {
+              "alert": 1,
+              "clear": 188,
+              "held": 4
+            },
+            "pending": {
+              "alert": 0,
+              "clear": 0,
+              "held": 0
+            }
+          },
+          "normal": 193,
+          "normal_review_rate": 0.025906735751295335,
+          "pending": 0,
+          "requests": 193,
+          "retained_recall": null,
+          "review_requests": 5
+        },
+        "vulnshop": {
+          "alert_fpr": 0.0,
+          "alert_recall": 0.9130434782608695,
+          "bola": 23,
+          "matrix": {
+            "bola": {
+              "alert": 21,
+              "clear": 0,
+              "held": 2
+            },
+            "normal": {
+              "alert": 0,
+              "clear": 143,
+              "held": 0
+            },
+            "pending": {
+              "alert": 0,
+              "clear": 4,
+              "held": 3
+            }
+          },
+          "normal": 143,
+          "normal_review_rate": 0.0,
+          "pending": 7,
+          "requests": 173,
+          "retained_recall": 1.0,
+          "review_requests": 26
+        }
+      },
+      "by_owner_presence": {
+        "known": {
+          "alert_fpr": 0.16981132075471697,
+          "alert_recall": 1.0,
+          "bola": 12,
+          "matrix": {
+            "bola": {
+              "alert": 12,
+              "clear": 0,
+              "held": 0
+            },
+            "normal": {
+              "alert": 9,
+              "clear": 37,
+              "held": 7
+            },
+            "pending": {
+              "alert": 0,
+              "clear": 0,
+              "held": 0
+            }
+          },
+          "normal": 53,
+          "normal_review_rate": 0.3018867924528302,
+          "pending": 0,
+          "requests": 65,
+          "retained_recall": 1.0,
+          "review_requests": 28
+        },
+        "unknown": {
+          "alert_fpr": 0.0017921146953405018,
+          "alert_recall": 0.9130434782608695,
+          "bola": 23,
+          "matrix": {
+            "bola": {
+              "alert": 21,
+              "clear": 0,
+              "held": 2
+            },
+            "normal": {
+              "alert": 1,
+              "clear": 547,
+              "held": 10
+            },
+            "pending": {
+              "alert": 0,
+              "clear": 6,
+              "held": 4
+            }
+          },
+          "normal": 558,
+          "normal_review_rate": 0.01971326164874552,
+          "pending": 10,
+          "requests": 591,
+          "retained_recall": 1.0,
+          "review_requests": 38
+        }
+      },
+      "overall": {
+        "alert_fpr": 0.016366612111292964,
+        "alert_recall": 0.9428571428571428,
+        "bola": 35,
+        "matrix": {
+          "bola": {
+            "alert": 33,
+            "clear": 0,
+            "held": 2
+          },
+          "normal": {
+            "alert": 10,
+            "clear": 584,
+            "held": 17
+          },
+          "pending": {
+            "alert": 0,
+            "clear": 6,
+            "held": 4
+          }
+        },
+        "normal": 611,
+        "normal_review_rate": 0.044189852700491,
+        "pending": 10,
+        "requests": 656,
+        "retained_recall": 1.0,
+        "review_requests": 66
+      }
+    },
+    "jev_saved_policy_id_rule-r3": {
+      "by_app": {
+        "crapi": {
+          "alert_fpr": 0.0,
+          "alert_recall": 1.0,
+          "bola": 1,
+          "matrix": {
+            "bola": {
+              "alert": 1,
+              "clear": 0,
+              "held": 0
+            },
+            "normal": {
+              "alert": 0,
+              "clear": 162,
+              "held": 0
+            },
+            "pending": {
+              "alert": 0,
+              "clear": 2,
+              "held": 1
+            }
+          },
+          "normal": 162,
+          "normal_review_rate": 0.0,
+          "pending": 3,
+          "requests": 166,
+          "retained_recall": 1.0,
+          "review_requests": 2
+        },
+        "dvapi": {
+          "alert_fpr": 0.07079646017699115,
+          "alert_recall": 1.0,
+          "bola": 11,
+          "matrix": {
+            "bola": {
+              "alert": 11,
+              "clear": 0,
+              "held": 0
+            },
+            "normal": {
+              "alert": 8,
+              "clear": 91,
+              "held": 14
+            },
+            "pending": {
+              "alert": 0,
+              "clear": 0,
+              "held": 0
+            }
+          },
+          "normal": 113,
+          "normal_review_rate": 0.19469026548672566,
+          "pending": 0,
+          "requests": 124,
+          "retained_recall": 1.0,
+          "review_requests": 33
+        },
+        "vuln-bank": {
+          "alert_fpr": 0.0051813471502590676,
+          "alert_recall": null,
+          "bola": 0,
+          "matrix": {
+            "bola": {
+              "alert": 0,
+              "clear": 0,
+              "held": 0
+            },
+            "normal": {
+              "alert": 1,
+              "clear": 188,
+              "held": 4
+            },
+            "pending": {
+              "alert": 0,
+              "clear": 0,
+              "held": 0
+            }
+          },
+          "normal": 193,
+          "normal_review_rate": 0.025906735751295335,
+          "pending": 0,
+          "requests": 193,
+          "retained_recall": null,
+          "review_requests": 5
+        },
+        "vulnshop": {
+          "alert_fpr": 0.0,
+          "alert_recall": 0.9130434782608695,
+          "bola": 23,
+          "matrix": {
+            "bola": {
+              "alert": 21,
+              "clear": 0,
+              "held": 2
+            },
+            "normal": {
+              "alert": 0,
+              "clear": 143,
+              "held": 0
+            },
+            "pending": {
+              "alert": 0,
+              "clear": 4,
+              "held": 3
+            }
+          },
+          "normal": 143,
+          "normal_review_rate": 0.0,
+          "pending": 7,
+          "requests": 173,
+          "retained_recall": 1.0,
+          "review_requests": 26
+        }
+      },
+      "by_owner_presence": {
+        "known": {
+          "alert_fpr": 0.1509433962264151,
+          "alert_recall": 1.0,
+          "bola": 12,
+          "matrix": {
+            "bola": {
+              "alert": 12,
+              "clear": 0,
+              "held": 0
+            },
+            "normal": {
+              "alert": 8,
+              "clear": 37,
+              "held": 8
+            },
+            "pending": {
+              "alert": 0,
+              "clear": 0,
+              "held": 0
+            }
+          },
+          "normal": 53,
+          "normal_review_rate": 0.3018867924528302,
+          "pending": 0,
+          "requests": 65,
+          "retained_recall": 1.0,
+          "review_requests": 28
+        },
+        "unknown": {
+          "alert_fpr": 0.0017921146953405018,
+          "alert_recall": 0.9130434782608695,
+          "bola": 23,
+          "matrix": {
+            "bola": {
+              "alert": 21,
+              "clear": 0,
+              "held": 2
+            },
+            "normal": {
+              "alert": 1,
+              "clear": 547,
+              "held": 10
+            },
+            "pending": {
+              "alert": 0,
+              "clear": 6,
+              "held": 4
+            }
+          },
+          "normal": 558,
+          "normal_review_rate": 0.01971326164874552,
+          "pending": 10,
+          "requests": 591,
+          "retained_recall": 1.0,
+          "review_requests": 38
+        }
+      },
+      "overall": {
+        "alert_fpr": 0.014729950900163666,
+        "alert_recall": 0.9428571428571428,
+        "bola": 35,
+        "matrix": {
+          "bola": {
+            "alert": 33,
+            "clear": 0,
+            "held": 2
+          },
+          "normal": {
+            "alert": 9,
+            "clear": 584,
+            "held": 18
+          },
+          "pending": {
+            "alert": 0,
+            "clear": 6,
+            "held": 4
+          }
+        },
+        "normal": 611,
+        "normal_review_rate": 0.044189852700491,
+        "pending": 10,
+        "requests": 656,
+        "retained_recall": 1.0,
+        "review_requests": 66
+      }
+    },
+    "ocsvm_offline_transfer": {
+      "by_app": {
+        "crapi": {
+          "alert_fpr": 1.0,
+          "alert_recall": 1.0,
+          "bola": 1,
+          "matrix": {
+            "bola": {
+              "alert": 1,
+              "clear": 0,
+              "held": 0
+            },
+            "normal": {
+              "alert": 162,
+              "clear": 0,
+              "held": 0
+            },
+            "pending": {
+              "alert": 3,
+              "clear": 0,
+              "held": 0
+            }
+          },
+          "normal": 162,
+          "normal_review_rate": 1.0,
+          "pending": 3,
+          "requests": 166,
+          "retained_recall": 1.0,
+          "review_requests": 166
+        },
+        "dvapi": {
+          "alert_fpr": 1.0,
+          "alert_recall": 1.0,
+          "bola": 11,
+          "matrix": {
+            "bola": {
+              "alert": 11,
+              "clear": 0,
+              "held": 0
+            },
+            "normal": {
+              "alert": 113,
+              "clear": 0,
+              "held": 0
+            },
+            "pending": {
+              "alert": 0,
+              "clear": 0,
+              "held": 0
+            }
+          },
+          "normal": 113,
+          "normal_review_rate": 1.0,
+          "pending": 0,
+          "requests": 124,
+          "retained_recall": 1.0,
+          "review_requests": 124
+        },
+        "vuln-bank": {
+          "alert_fpr": 1.0,
+          "alert_recall": null,
+          "bola": 0,
+          "matrix": {
+            "bola": {
+              "alert": 0,
+              "clear": 0,
+              "held": 0
+            },
+            "normal": {
+              "alert": 193,
+              "clear": 0,
+              "held": 0
+            },
+            "pending": {
+              "alert": 0,
+              "clear": 0,
+              "held": 0
+            }
+          },
+          "normal": 193,
+          "normal_review_rate": 1.0,
+          "pending": 0,
+          "requests": 193,
+          "retained_recall": null,
+          "review_requests": 193
+        },
+        "vulnshop": {
+          "alert_fpr": 1.0,
+          "alert_recall": 1.0,
+          "bola": 23,
+          "matrix": {
+            "bola": {
+              "alert": 23,
+              "clear": 0,
+              "held": 0
+            },
+            "normal": {
+              "alert": 143,
+              "clear": 0,
+              "held": 0
+            },
+            "pending": {
+              "alert": 7,
+              "clear": 0,
+              "held": 0
+            }
+          },
+          "normal": 143,
+          "normal_review_rate": 1.0,
+          "pending": 7,
+          "requests": 173,
+          "retained_recall": 1.0,
+          "review_requests": 173
+        }
+      },
+      "by_owner_presence": {
+        "known": {
+          "alert_fpr": 1.0,
+          "alert_recall": 1.0,
+          "bola": 12,
+          "matrix": {
+            "bola": {
+              "alert": 12,
+              "clear": 0,
+              "held": 0
+            },
+            "normal": {
+              "alert": 53,
+              "clear": 0,
+              "held": 0
+            },
+            "pending": {
+              "alert": 0,
+              "clear": 0,
+              "held": 0
+            }
+          },
+          "normal": 53,
+          "normal_review_rate": 1.0,
+          "pending": 0,
+          "requests": 65,
+          "retained_recall": 1.0,
+          "review_requests": 65
+        },
+        "unknown": {
+          "alert_fpr": 1.0,
+          "alert_recall": 1.0,
+          "bola": 23,
+          "matrix": {
+            "bola": {
+              "alert": 23,
+              "clear": 0,
+              "held": 0
+            },
+            "normal": {
+              "alert": 558,
+              "clear": 0,
+              "held": 0
+            },
+            "pending": {
+              "alert": 10,
+              "clear": 0,
+              "held": 0
+            }
+          },
+          "normal": 558,
+          "normal_review_rate": 1.0,
+          "pending": 10,
+          "requests": 591,
+          "retained_recall": 1.0,
+          "review_requests": 591
+        }
+      },
+      "overall": {
+        "alert_fpr": 1.0,
+        "alert_recall": 1.0,
+        "bola": 35,
+        "matrix": {
+          "bola": {
+            "alert": 35,
+            "clear": 0,
+            "held": 0
+          },
+          "normal": {
+            "alert": 611,
+            "clear": 0,
+            "held": 0
+          },
+          "pending": {
+            "alert": 10,
+            "clear": 0,
+            "held": 0
+          }
+        },
+        "normal": 611,
+        "normal_review_rate": 1.0,
+        "pending": 10,
+        "requests": 656,
+        "retained_recall": 1.0,
+        "review_requests": 656
+      }
+    },
+    "ocsvm_scoped": {
+      "by_app": {
+        "crapi": {
+          "alert_fpr": 0.0,
+          "alert_recall": 0.0,
+          "bola": 1,
+          "matrix": {
+            "bola": {
+              "alert": 0,
+              "clear": 0,
+              "held": 1
+            },
+            "normal": {
+              "alert": 0,
+              "clear": 0,
+              "held": 162
+            },
+            "pending": {
+              "alert": 0,
+              "clear": 0,
+              "held": 3
+            }
+          },
+          "normal": 162,
+          "normal_review_rate": 1.0,
+          "pending": 3,
+          "requests": 166,
+          "retained_recall": 1.0,
+          "review_requests": 166
+        },
+        "dvapi": {
+          "alert_fpr": 0.0,
+          "alert_recall": 0.0,
+          "bola": 11,
+          "matrix": {
+            "bola": {
+              "alert": 0,
+              "clear": 0,
+              "held": 11
+            },
+            "normal": {
+              "alert": 0,
+              "clear": 0,
+              "held": 113
+            },
+            "pending": {
+              "alert": 0,
+              "clear": 0,
+              "held": 0
+            }
+          },
+          "normal": 113,
+          "normal_review_rate": 1.0,
+          "pending": 0,
+          "requests": 124,
+          "retained_recall": 1.0,
+          "review_requests": 124
+        },
+        "vuln-bank": {
+          "alert_fpr": 0.0,
+          "alert_recall": null,
+          "bola": 0,
+          "matrix": {
+            "bola": {
+              "alert": 0,
+              "clear": 0,
+              "held": 0
+            },
+            "normal": {
+              "alert": 0,
+              "clear": 0,
+              "held": 193
+            },
+            "pending": {
+              "alert": 0,
+              "clear": 0,
+              "held": 0
+            }
+          },
+          "normal": 193,
+          "normal_review_rate": 1.0,
+          "pending": 0,
+          "requests": 193,
+          "retained_recall": null,
+          "review_requests": 193
+        },
+        "vulnshop": {
+          "alert_fpr": 0.04195804195804196,
+          "alert_recall": 0.9130434782608695,
+          "bola": 23,
+          "matrix": {
+            "bola": {
+              "alert": 21,
+              "clear": 0,
+              "held": 2
+            },
+            "normal": {
+              "alert": 6,
+              "clear": 0,
+              "held": 137
+            },
+            "pending": {
+              "alert": 0,
+              "clear": 0,
+              "held": 7
+            }
+          },
+          "normal": 143,
+          "normal_review_rate": 1.0,
+          "pending": 7,
+          "requests": 173,
+          "retained_recall": 1.0,
+          "review_requests": 173
+        }
+      },
+      "by_owner_presence": {
+        "known": {
+          "alert_fpr": 0.0,
+          "alert_recall": 0.0,
+          "bola": 12,
+          "matrix": {
+            "bola": {
+              "alert": 0,
+              "clear": 0,
+              "held": 12
+            },
+            "normal": {
+              "alert": 0,
+              "clear": 0,
+              "held": 53
+            },
+            "pending": {
+              "alert": 0,
+              "clear": 0,
+              "held": 0
+            }
+          },
+          "normal": 53,
+          "normal_review_rate": 1.0,
+          "pending": 0,
+          "requests": 65,
+          "retained_recall": 1.0,
+          "review_requests": 65
+        },
+        "unknown": {
+          "alert_fpr": 0.010752688172043012,
+          "alert_recall": 0.9130434782608695,
+          "bola": 23,
+          "matrix": {
+            "bola": {
+              "alert": 21,
+              "clear": 0,
+              "held": 2
+            },
+            "normal": {
+              "alert": 6,
+              "clear": 0,
+              "held": 552
+            },
+            "pending": {
+              "alert": 0,
+              "clear": 0,
+              "held": 10
+            }
+          },
+          "normal": 558,
+          "normal_review_rate": 1.0,
+          "pending": 10,
+          "requests": 591,
+          "retained_recall": 1.0,
+          "review_requests": 591
+        }
+      },
+      "overall": {
+        "alert_fpr": 0.009819967266775777,
+        "alert_recall": 0.6,
+        "bola": 35,
+        "matrix": {
+          "bola": {
+            "alert": 21,
+            "clear": 0,
+            "held": 14
+          },
+          "normal": {
+            "alert": 6,
+            "clear": 0,
+            "held": 605
+          },
+          "pending": {
+            "alert": 0,
+            "clear": 0,
+            "held": 10
+          }
+        },
+        "normal": 611,
+        "normal_review_rate": 1.0,
+        "pending": 10,
+        "requests": 656,
+        "retained_recall": 1.0,
+        "review_requests": 656
+      }
+    },
+    "owner_only_rule": {
+      "by_app": {
+        "crapi": {
+          "alert_fpr": 0.0,
+          "alert_recall": 1.0,
+          "bola": 1,
+          "matrix": {
+            "bola": {
+              "alert": 1,
+              "clear": 0,
+              "held": 0
+            },
+            "normal": {
+              "alert": 0,
+              "clear": 0,
+              "held": 162
+            },
+            "pending": {
+              "alert": 0,
+              "clear": 0,
+              "held": 3
+            }
+          },
+          "normal": 162,
+          "normal_review_rate": 1.0,
+          "pending": 3,
+          "requests": 166,
+          "retained_recall": 1.0,
+          "review_requests": 166
+        },
+        "dvapi": {
+          "alert_fpr": 0.035398230088495575,
+          "alert_recall": 1.0,
+          "bola": 11,
+          "matrix": {
+            "bola": {
+              "alert": 11,
+              "clear": 0,
+              "held": 0
+            },
+            "normal": {
+              "alert": 4,
+              "clear": 27,
+              "held": 82
+            },
+            "pending": {
+              "alert": 0,
+              "clear": 0,
+              "held": 0
+            }
+          },
+          "normal": 113,
+          "normal_review_rate": 0.7610619469026548,
+          "pending": 0,
+          "requests": 124,
+          "retained_recall": 1.0,
+          "review_requests": 97
+        },
+        "vuln-bank": {
+          "alert_fpr": 0.0,
+          "alert_recall": null,
+          "bola": 0,
+          "matrix": {
+            "bola": {
+              "alert": 0,
+              "clear": 0,
+              "held": 0
+            },
+            "normal": {
+              "alert": 0,
+              "clear": 22,
+              "held": 171
+            },
+            "pending": {
+              "alert": 0,
+              "clear": 0,
+              "held": 0
+            }
+          },
+          "normal": 193,
+          "normal_review_rate": 0.8860103626943006,
+          "pending": 0,
+          "requests": 193,
+          "retained_recall": null,
+          "review_requests": 171
+        },
+        "vulnshop": {
+          "alert_fpr": 0.0,
+          "alert_recall": 0.0,
+          "bola": 23,
+          "matrix": {
+            "bola": {
+              "alert": 0,
+              "clear": 0,
+              "held": 23
+            },
+            "normal": {
+              "alert": 0,
+              "clear": 0,
+              "held": 143
+            },
+            "pending": {
+              "alert": 0,
+              "clear": 0,
+              "held": 7
+            }
+          },
+          "normal": 143,
+          "normal_review_rate": 1.0,
+          "pending": 7,
+          "requests": 173,
+          "retained_recall": 1.0,
+          "review_requests": 173
+        }
+      },
+      "by_owner_presence": {
+        "known": {
+          "alert_fpr": 0.07547169811320754,
+          "alert_recall": 1.0,
+          "bola": 12,
+          "matrix": {
+            "bola": {
+              "alert": 12,
+              "clear": 0,
+              "held": 0
+            },
+            "normal": {
+              "alert": 4,
+              "clear": 49,
+              "held": 0
+            },
+            "pending": {
+              "alert": 0,
+              "clear": 0,
+              "held": 0
+            }
+          },
+          "normal": 53,
+          "normal_review_rate": 0.07547169811320754,
+          "pending": 0,
+          "requests": 65,
+          "retained_recall": 1.0,
+          "review_requests": 16
+        },
+        "unknown": {
+          "alert_fpr": 0.0,
+          "alert_recall": 0.0,
+          "bola": 23,
+          "matrix": {
+            "bola": {
+              "alert": 0,
+              "clear": 0,
+              "held": 23
+            },
+            "normal": {
+              "alert": 0,
+              "clear": 0,
+              "held": 558
+            },
+            "pending": {
+              "alert": 0,
+              "clear": 0,
+              "held": 10
+            }
+          },
+          "normal": 558,
+          "normal_review_rate": 1.0,
+          "pending": 10,
+          "requests": 591,
+          "retained_recall": 1.0,
+          "review_requests": 591
+        }
+      },
+      "overall": {
+        "alert_fpr": 0.006546644844517185,
+        "alert_recall": 0.34285714285714286,
+        "bola": 35,
+        "matrix": {
+          "bola": {
+            "alert": 12,
+            "clear": 0,
+            "held": 23
+          },
+          "normal": {
+            "alert": 4,
+            "clear": 49,
+            "held": 558
+          },
+          "pending": {
+            "alert": 0,
+            "clear": 0,
+            "held": 10
+          }
+        },
+        "normal": 611,
+        "normal_review_rate": 0.9198036006546645,
+        "pending": 10,
+        "requests": 656,
+        "retained_recall": 1.0,
+        "review_requests": 607
+      }
+    },
+    "owner_signal": {
+      "by_app": {
+        "crapi": {
+          "alert_fpr": 0.0,
+          "alert_recall": 1.0,
+          "bola": 1,
+          "matrix": {
+            "bola": {
+              "alert": 1,
+              "clear": 0,
+              "held": 0
+            },
+            "normal": {
+              "alert": 0,
+              "clear": 0,
+              "held": 162
+            },
+            "pending": {
+              "alert": 0,
+              "clear": 0,
+              "held": 3
+            }
+          },
+          "normal": 162,
+          "normal_review_rate": 1.0,
+          "pending": 3,
+          "requests": 166,
+          "retained_recall": 1.0,
+          "review_requests": 166
+        },
+        "dvapi": {
+          "alert_fpr": 0.20353982300884957,
+          "alert_recall": 1.0,
+          "bola": 11,
+          "matrix": {
+            "bola": {
+              "alert": 11,
+              "clear": 0,
+              "held": 0
+            },
+            "normal": {
+              "alert": 23,
+              "clear": 8,
+              "held": 82
+            },
+            "pending": {
+              "alert": 0,
+              "clear": 0,
+              "held": 0
+            }
+          },
+          "normal": 113,
+          "normal_review_rate": 0.9292035398230089,
+          "pending": 0,
+          "requests": 124,
+          "retained_recall": 1.0,
+          "review_requests": 116
+        },
+        "vuln-bank": {
+          "alert_fpr": 0.0,
+          "alert_recall": null,
+          "bola": 0,
+          "matrix": {
+            "bola": {
+              "alert": 0,
+              "clear": 0,
+              "held": 0
+            },
+            "normal": {
+              "alert": 0,
+              "clear": 22,
+              "held": 171
+            },
+            "pending": {
+              "alert": 0,
+              "clear": 0,
+              "held": 0
+            }
+          },
+          "normal": 193,
+          "normal_review_rate": 0.8860103626943006,
+          "pending": 0,
+          "requests": 193,
+          "retained_recall": null,
+          "review_requests": 171
+        },
+        "vulnshop": {
+          "alert_fpr": 0.0,
+          "alert_recall": 0.0,
+          "bola": 23,
+          "matrix": {
+            "bola": {
+              "alert": 0,
+              "clear": 0,
+              "held": 23
+            },
+            "normal": {
+              "alert": 0,
+              "clear": 0,
+              "held": 143
+            },
+            "pending": {
+              "alert": 0,
+              "clear": 0,
+              "held": 7
+            }
+          },
+          "normal": 143,
+          "normal_review_rate": 1.0,
+          "pending": 7,
+          "requests": 173,
+          "retained_recall": 1.0,
+          "review_requests": 173
+        }
+      },
+      "by_owner_presence": {
+        "known": {
+          "alert_fpr": 0.4339622641509434,
+          "alert_recall": 1.0,
+          "bola": 12,
+          "matrix": {
+            "bola": {
+              "alert": 12,
+              "clear": 0,
+              "held": 0
+            },
+            "normal": {
+              "alert": 23,
+              "clear": 30,
+              "held": 0
+            },
+            "pending": {
+              "alert": 0,
+              "clear": 0,
+              "held": 0
+            }
+          },
+          "normal": 53,
+          "normal_review_rate": 0.4339622641509434,
+          "pending": 0,
+          "requests": 65,
+          "retained_recall": 1.0,
+          "review_requests": 35
+        },
+        "unknown": {
+          "alert_fpr": 0.0,
+          "alert_recall": 0.0,
+          "bola": 23,
+          "matrix": {
+            "bola": {
+              "alert": 0,
+              "clear": 0,
+              "held": 23
+            },
+            "normal": {
+              "alert": 0,
+              "clear": 0,
+              "held": 558
+            },
+            "pending": {
+              "alert": 0,
+              "clear": 0,
+              "held": 10
+            }
+          },
+          "normal": 558,
+          "normal_review_rate": 1.0,
+          "pending": 10,
+          "requests": 591,
+          "retained_recall": 1.0,
+          "review_requests": 591
+        }
+      },
+      "overall": {
+        "alert_fpr": 0.03764320785597381,
+        "alert_recall": 0.34285714285714286,
+        "bola": 35,
+        "matrix": {
+          "bola": {
+            "alert": 12,
+            "clear": 0,
+            "held": 23
+          },
+          "normal": {
+            "alert": 23,
+            "clear": 30,
+            "held": 558
+          },
+          "pending": {
+            "alert": 0,
+            "clear": 0,
+            "held": 10
+          }
+        },
+        "normal": 611,
+        "normal_review_rate": 0.9509001636661211,
+        "pending": 10,
+        "requests": 656,
+        "retained_recall": 1.0,
+        "review_requests": 626
+      }
+    }
+  },
+  "features_sha256": "58fb120518adc63e0afdda826bb9ffc1deb60554f8fb0398ae93b55e7bb982d4",
+  "ground_truth_sha256": "7e9a5d3f11415dc9d1064e281609104388ab18bc3b6ae329e3305d3e193df9d4",
+  "jev_results_sha256": "c8b1fa2e2e64887d758a5653785ede310ff15d509be388f89ce7f1de9aef1c94",
+  "limitations": [
+    "Existing synthetic development corpus; not a sealed final evaluation.",
+    "Offline transfer scores deliberately exceed the training app/API scope; not production activation.",
+    "Unknown ownership may be scored using a missing indicator; a clear score is not authorization proof.",
+    "Owner signal alone ignores sharing/public policy; owner_only_rule applies configured owner-only policy.",
+    "Query-owner rules follow the common layer and can signal a different target even with no object returned.",
+    "Jev insufficient and unavailable ML are held, not alerts or normal; pending gold labels are outside recall/FPR.",
+    "Saved Jev policy pipelines use the original 127 selection plus 529 prefilter clears, and may use later self observations; not the same causal information as recovered ML.",
+    "Ownership rules and labels describe related semantics; no independent superiority claim.",
+    "No training, threshold tuning, hosted model/API calls, or traffic collection."
+  ],
+  "python": "3.12.10",
+  "saved_policy_hashes": {
+    "docs/research/2026-12-04-jev-policy-screening/id_mismatch_rule.py": "201b3b0237d721567539a6f0494a27be8b9b9e788d25bafcc1ad5b1804ceca45",
+    "docs/research/2026-12-04-jev-policy-screening/jev-policy/requests-extra.jsonl": "75965f12e79930ff6fea184c3361bf92fe72a420b4eae07cff4019cd5d9112a5",
+    "docs/research/2026-12-04-jev-policy-screening/jev-policy/requests.jsonl": "678e3514a666ef7b4d7c81c8f1bb2bc34929efe1cd387ba4f3e11483b8dd26b4",
+    "docs/research/2026-12-04-jev-policy-screening/jev-policy/results-extra-r2.jsonl": "b50c34d616430cb7972b77adb1e0367461ed4cbb66265f214b31a87c5591d8a6",
+    "docs/research/2026-12-04-jev-policy-screening/jev-policy/results-extra-r3.jsonl": "20a7f8c92eb94ceb1aaf00a384bf5c92f5ae2602f592f1e28a50f6d5312b9edf",
+    "docs/research/2026-12-04-jev-policy-screening/jev-policy/results-extra.jsonl": "9c856277f8ab3c8b62e3502e6443fd4ca53a08951b582271b6c64dd47519c7b1",
+    "docs/research/2026-12-04-jev-policy-screening/jev-policy/results-r2.jsonl": "09b26e471dc904198bb1f00bd3c086feae207e77246d727b87e667f8436a3bb1",
+    "docs/research/2026-12-04-jev-policy-screening/jev-policy/results-r3.jsonl": "970ef9162a20da7de556189097347bd44123313196835490ba9e835c94730f78",
+    "docs/research/2026-12-04-jev-policy-screening/jev-policy/results.jsonl": "e756acddebda8cf15a0cff65e8a78f1fd887c4db4c1931219b59dbe220fa0ba2"
+  },
+  "schema": "artex-frozen-model-evaluation/1",
+  "versions": {
+    "joblib": "1.6.0",
+    "numpy": "2.5.5",
+    "pyod": "3.6.8",
+    "scikit-learn": "1.8.0",
+    "scipy": "1.18.1",
+    "skops": "0.16.0"
+  }
+}

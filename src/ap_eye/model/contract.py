@@ -272,6 +272,8 @@ def separate_fields(anomaly: dict | None, model_result: dict | None, verdict: di
 # anonymous request that was actually blocked is 정상 without authorization evidence.
 STAGE2_SCHEMA_VERSION = "ap-eye.stage2-analysis/5"
 STAGE2_RESULT_VERSION = "ap-eye.stage2-result/5"
+AZURE_STAGE2_DATA_SCOPE = "categorical_summary"
+STAGE2_DATA_SCOPES = (*DATA_SCOPES, AZURE_STAGE2_DATA_SCOPE)
 STAGE2_CONFIDENCE_UNKNOWN = -1
 STAGE2_DECISIONS = ("정상", "보류", "BOLA")
 STAGE2_BASIS_STATES = {
@@ -421,7 +423,7 @@ def stage2_result_schema() -> dict:
             "analysis": {"anyOf": [analysis_ref, {"type": "null"}]},
             "error_code": {"type": ["string", "null"]},
             "model": deepcopy(short_text), "model_version": short_text,
-            "transfer_policy": {"enum": [*DATA_SCOPES, None]},
+            "transfer_policy": {"enum": [*STAGE2_DATA_SCOPES, None]},
             "created_at": {"type": "string", "format": "date-time",
                            "pattern": r"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z(?![\s\S])"},
             "meaning": {"const": STAGE2_MEANING},
@@ -617,7 +619,7 @@ def make_stage2_result(status: str, *, analysis_id: str | int | None = None,
     for name, item in (("model", model), ("model_version", model_version)):
         if item is not None:
             _stage2_text(item, name, 256)
-    if transfer_policy is not None and transfer_policy not in DATA_SCOPES:
+    if transfer_policy is not None and transfer_policy not in STAGE2_DATA_SCOPES:
         raise ValueError("unsupported stage2 transfer policy")
     if status == "ok":
         if error_code is not None:

@@ -325,6 +325,87 @@ class BudgetAndCompactionTests(unittest.TestCase):
         self.assertTrue(any(e.get("anchor") for e in summary["events"]))
 
 
+class ActorSummaryTests(unittest.TestCase):
+    config = {
+        "selves": {"GET /api/profile": {"user": "/memberNo"}},
+        "owners": {"GET /api/docs/{id}": {"owner": "/writer", "owner_only": True}},
+    }
+
+    @staticmethod
+    def _row(i, path, body, *, anchor=False):
+        return {
+            "time": f"2026-11-27T01:{i // 60:02d}:{i % 60:02d}Z",
+            "method": "GET", "path": path, "status": 200, "anchor": anchor,
+            "actor": "memos_session=hmac:example", "basis": "cookie",
+            "response": {"logged": "full", "content": body},
+        }
+
+    def test_configured_profile_takes_priority_over_earlier_cookie(self):
+        issued = {
+            "time": "2026-11-27T01:00:00Z", "method": "POST", "path": "/api/signin",
+            "status": 200, "basis": "login",
+            "response": {"logged": "full", "set_cookie": {"memos_session": "hmac:example"}},
+        }
+        profile = self._row(1, "/api/profile", {"memberNo": 10})
+        anchor = self._row(2, "/api/docs/1", {"writer": 10}, anchor=True)
+        later = self._row(3, "/api/profile", {"memberNo": 20})
+        summary = summarize_session([issued, profile, anchor, later], ownership=self.config)
+        actor = summary["actors"]["A1"]
+        self.assertEqual(actor["login_seq"], 2)
+        self.assertEqual(actor["source"], "config")
+        self.assertEqual(actor["user"], summary["events"][2]["resp"]["owners"][0])
+
+        # A profile recorded only after the anchor cannot upgrade the earlier observation.
+        fallback = summarize_session([issued, anchor, later], ownership=self.config)
+        self.assertEqual(fallback["actors"]["A1"], {"login_seq": 1, "ids": {}})
+        self.assertEqual(summarize_session([anchor, later], ownership=self.config)["actors"], {})
+
+    def test_latest_configured_profile_through_anchor_is_used(self):
+        events = [
+            self._row(0, "/api/profile", {"memberNo": 10}),
+            self._row(1, "/api/profile", {"memberNo": 20}),
+            self._row(2, "/api/docs/1", {"writer": 20}, anchor=True),
+            self._row(3, "/api/profile", {"memberNo": 30}),
+        ]
+        summary = summarize_session(events, ownership=self.config)
+        actor = summary["actors"]["A1"]
+        self.assertEqual(actor["login_seq"], 2)
+        self.assertEqual(actor["user"], summary["events"][2]["resp"]["owners"][0])
+
+    def test_compaction_keeps_the_profile_linked_to_the_anchor(self):
+        from ap_eye.model.stage2 import session_facts
+
+        for budget, count in ((2048, 20), (24576, 160), (MAX_BYTES, 160)):
+            with self.subTest(budget=budget):
+                events = [self._row(0, "/api/profile", {"memberNo": 10})]
+                for i in range(1, count + 1):
+                    if i % 2:
+                        events.append(self._row(i, "/api/ping", {"ok": True}))
+                    else:
+                        events.append(self._row(i, f"/api/docs/{i}", {"writer": 10}, anchor=i == count))
+                full = summarize_session(events, ownership=self.config, max_bytes=1_000_000)
+                small = summarize_session(events, ownership=self.config, max_bytes=budget)
+                self.assertLessEqual(_size(small), budget)
+                self.assertLess(small["counts"]["kept"], len(events))
+                self.assertEqual(small["actors"], full["actors"])
+                self.assertIn(1, [row["seq"] for row in small["events"]])
+                self.assertEqual(session_facts(small), session_facts(full))
+
+    def test_budget_cannot_discard_the_only_configured_profile(self):
+        events = [
+            self._row(0, "/api/profile", {"memberNo": 10}),
+            self._row(1, "/api/docs/1", {"writer": 10}, anchor=True),
+        ]
+        minimum = summarize_session(events, ownership=self.config)
+        minimum.pop("relations", None)
+        for row in minimum["events"]:
+            row["resp"].pop("fields", None)
+        limit = _size(minimum)
+        self.assertEqual(summarize_session(events, ownership=self.config, max_bytes=limit), minimum)
+        with self.assertRaisesRegex(ValueError, "session summary budget too small"):
+            summarize_session(events, ownership=self.config, max_bytes=limit - 1)
+
+
 class EdgeCaseTests(unittest.TestCase):
     def test_empty_and_validation(self):
         empty = summarize_session([])

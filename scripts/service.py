@@ -118,8 +118,10 @@ def run_ml_smoke(compose, env):
 
 def main():
     command = sys.argv[1] if len(sys.argv) == 2 else ''
-    if command not in ('up', 'stop', 'status', 'logs', 'verify', 'verify-ml', 'restart', 'geo-demo'):
-        raise SystemExit('python scripts/service.py [up|stop|status|logs|verify|verify-ml|restart|geo-demo]')
+    if command not in ('up', 'stop', 'status', 'logs', 'verify', 'verify-ml', 'restart', 'geo-demo', 'reload-ops'):
+        raise SystemExit('python scripts/service.py [up|stop|status|logs|verify|verify-ml|restart|geo-demo|reload-ops]')
+    if command == 'reload-ops' and not (STATE / 'settings.json').is_file():
+        raise SystemExit('Run reload-ops from the checkout that already hosts the service.')
     try:
         env = settings()
     except ValueError as error:
@@ -145,6 +147,8 @@ def main():
         run([*compose, 'exec', '-T', 'ops', 'python', '-m', 'ap_eye.tests.run_service_smoke'], env=env)
         run([*compose, 'cp', 'ops:/tmp/ap-eye-service-check.json', str(STATE / 'last-check.json')], env=env)
         run_ml_smoke(compose, env)
+    elif command == 'reload-ops':
+        run([*compose, 'up', '-d', '--no-deps', '--build', '--wait', '--wait-timeout', '180', 'ops'], env=env)
     elif command == 'verify':
         run([*compose, 'exec', '-T', 'ops', 'python', '-m', 'ap_eye.tests.run_service_smoke'], env=env)
         run([*compose, 'cp', 'ops:/tmp/ap-eye-service-check.json', str(STATE / 'last-check.json')], env=env)

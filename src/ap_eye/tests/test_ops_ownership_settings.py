@@ -32,6 +32,21 @@ def evidence_only(records):
 
 
 class ConfigTests(unittest.TestCase):
+    class _SavedConnection:
+        def __init__(self, payload):
+            self.payload = payload
+
+        def execute(self, _sql, params):
+            class Result:
+                def __init__(self, payload, requested):
+                    self.payload = payload
+                    self.requested = requested
+
+                def fetchone(self):
+                    return {'payload': self.payload} if self.requested == 'ownership:v1' else None
+
+            return Result(self.payload, params[1])
+
     def test_owners_and_logins_are_kept_and_read_by_ownership(self):
         config = ownership_settings.validate_config({'owners': {'GET /api/users/{id}': {'owner': '/user/id'}}, **LOGINS})
         self.assertEqual(set(config), {'owners', 'logins'})
@@ -87,6 +102,45 @@ class ConfigTests(unittest.TestCase):
             with self.assertRaises(ownership_settings.OwnershipError, msg=name) as caught:
                 ownership_settings.validate_config(config)
             self.assertEqual(caught.exception.status, 400)
+
+    def test_query_absent_self_rule_survives_dashboard_validation(self):
+        config = {'owners': {}, 'logins': {},
+                  'selves': {'GET /api/cart': {'user': '/user_id', 'query_absent': True}}}
+        self.assertEqual(ownership_settings.validate_config(config), config)
+        with self.assertRaises(ownership_settings.OwnershipError):
+            ownership_settings.validate_config({
+                'selves': {'GET /api/cart': {'user': '/user_id', 'query_absent': 'yes'}}})
+
+    def test_active_resolves_the_exact_saved_provenance_and_rejects_drift(self):
+        context = {'environment': 'observed', 'source_name': 'fixture'}
+        config = {'selves': {'GET /api/cart': {'user': '/user_id', 'query_absent': True}}}
+        ownership = Ownership(config)
+        payload = {'environment': 'observed', 'source_name': 'fixture', 'config': config}
+        active = ownership_settings.Active(context, None)
+        expected = {'source': 'saved', 'version': 'ownership:v1', 'revision': ownership.revision}
+        resolved, info = active.resolve_provenance(self._SavedConnection(payload), expected)
+        self.assertEqual((resolved.to_dict(), info), (config, expected))
+
+        changed_environment = {**payload, 'environment': 'test'}
+        with self.assertRaises(ValueError):
+            active.resolve_provenance(self._SavedConnection(changed_environment), expected)
+        with self.assertRaises(ValueError):
+            active.resolve_provenance(self._SavedConnection(payload), {**expected, 'revision': '0' * 64})
+
+    def test_snapshot_rejects_tampered_config_or_empty_provenance(self):
+        from ap_eye.ops import stage2_jobs
+        config = {'selves': {'GET /me': {'user': '/id'}}}
+        ownership = Ownership(config)
+        with self.assertRaises(ValueError):
+            stage2_jobs._snapshot_ownership({
+                'provenance': {'source': 'saved', 'version': 'v1', 'revision': '0' * 64},
+                'config': config,
+            })
+        with self.assertRaises(ValueError):
+            stage2_jobs._snapshot_ownership({
+                'provenance': {'source': 'none', 'revision': ownership.revision},
+                'config': None,
+            })
 
     def test_fixed_routes_come_first(self):
         """#292 review: the first matching rule wins, so /api/users/profile must come before /api/users/{id}."""

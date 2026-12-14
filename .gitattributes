@@ -2,3 +2,4 @@
 docs/research/2026-12-04-jev-artex/**/*.jsonl -text
 docs/research/2026-12-04-jev-policy-screening/jev-policy/**/*.jsonl -text
 docs/research/2026-12-04-jev-artex/provenance/*.py -text
+docs/research/2026-12-13-artex-ml-features/*.json* text eol=lf

@@ -6,8 +6,9 @@
   ],
   "self": [
     "/api/profile", "/identity/api/v2/user/dashboard", "/identity/api/v2/vehicle/vehicles",
-    "/workshop/api/shop/orders/all", "/workshop/api/mechanic/service_requests", "/api/cart", "/api/orders",
+    "/workshop/api/shop/orders/all", "/workshop/api/mechanic/service_requests",
     "/api/transactions", "/api/v1/merchants/me", "/api/v1/payments"
   ],
+  "self_if_owner_matches": ["/api/cart", "/api/orders"],
   "admin": ["/api/admin/.+", "/workshop/api/management/.+", "/api/users"]
 }
