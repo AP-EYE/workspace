@@ -39,6 +39,22 @@
       "gold_pending_forced": 0
     }
   },
+  "comparison_33": {
+    "pending_reduction": 0.393939,
+    "normal_resolved_fraction": 0.619048,
+    "normal_retained_after_clarification": 12,
+    "additional_normal_after_clarification": 1,
+    "remaining_pending_by_gold": {"bola": 8, "normal": 8, "pending": 4}
+  },
+  "timing_seconds_33": {
+    "baseline": 370.990,
+    "context": 596.321,
+    "consistency": 1523.213,
+    "clarification": 544.391,
+    "combined": 850.000,
+    "combined_includes_clarification": true,
+    "additional_repeat_time": 305.609
+  },
   "baseline_49": {
     "decisive_cases": 16,
     "decisive_correct": 15,
