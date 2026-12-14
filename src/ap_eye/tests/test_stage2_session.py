@@ -310,6 +310,25 @@ class Stage2SessionTests(unittest.TestCase):
         self.assertEqual(non_policy_prepared["session"]["events"][1]["resp"]["owner_is_other"], 1)
         self.assertNotIn("authorization", input_facts(non_policy_prepared))
 
+        # #354: explicit false is a reviewed cross-owner read allowance. It is
+        # distinct from an omitted owner_only key and becomes typed evidence.
+        cross_owner_cfg = {
+            **cfg,
+            "owners": {"GET /api/memo/{id}": {"owner": "/data/creatorId", "owner_only": False}},
+        }
+        cross_owner_prepared = prepare_session_input(FIRST, events=[
+            login_ev,
+            {
+                "time": "2026-11-27T03:00:10Z", "method": "GET", "path": "/api/memo/2",
+                "status": 200, "actor": "memos_session=hmac:s1", "basis": "cookie", "anchor": True,
+                "response": {"logged": "full", "content": {"data": {"id": 2, "creatorId": 2}}},
+            },
+        ], ownership=cross_owner_cfg)
+        cross_owner_resp = cross_owner_prepared["session"]["events"][1]["resp"]
+        self.assertIs(cross_owner_resp["owner_only"], False)
+        self.assertEqual(input_facts(cross_owner_prepared)["authorization"], "allowed")
+        self.assertEqual(catalog(cross_owner_prepared)["ev:session:authorization"], "authorization")
+
         # Reviewed owner_only policy confirms authorization=denied and decides BOLA without model calls.
         owner_only_cfg = {
             **cfg,

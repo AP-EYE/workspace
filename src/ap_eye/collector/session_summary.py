@@ -761,8 +761,10 @@ def summarize_session(events: list[dict], *, max_bytes: int = MAX_BYTES, ownersh
             if (resp_part.get("logged") == "derived" and owner_rule.query is None and owner_status == "ok" and owners
                     and "content" not in resp_dict):
                 resp_dict["content"] = "present"
-            if owner_rule.owner_only:
-                resp_dict['owner_only'] = True
+            # Preserve the three policy states. True and False are reviewed
+            # decisions; a missing key remains unknown and is omitted.
+            if owner_rule.owner_only is not None:
+                resp_dict['owner_only'] = owner_rule.owner_only
                 if owner_rule.items:
                     resp_dict['owner_list'] = True  # 소유자 없는 항목은 건너뛰므로 목록이 완전한지 모른다
         elif phase != "auth" and configured_login is None and 200 <= status <= 299 and resp_part.get("logged") in ("full", None):

@@ -153,7 +153,7 @@ class BudgetAndCompactionTests(unittest.TestCase):
                 (["requester"], False, True, "allowed"),
                 (["requester"], True, True, None),
                 (["requester", "other-user"], True, True, "denied"),
-                (["other-user"], False, False, None),
+                (["other-user"], False, False, "allowed"),
             ):
                 with self.subTest(budget=budget, owners=owners, is_list=is_list, owner_only=owner_only):
                     rule = {"owner": "/writer", "owner_only": owner_only}

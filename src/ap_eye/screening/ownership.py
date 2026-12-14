@@ -43,7 +43,9 @@ another user; a missing query capture is not accepted as empty.
 Request owners (#281): when the response does not name the owner (DVAPI `GET /api/getNote` returns only
 the note), an owner rule may take it from a request query key instead: {"query": "username"}.
 `owner_only: true` records the reviewed policy that only the owner may read the object; stage 2 then
-reads a non-owner request as authorization=denied. Without it a mismatch stays a screening signal.
+reads a non-owner request as authorization=denied. An explicit `owner_only: false` records a reviewed
+cross-owner read allowance for authenticated users. If the key is absent, a mismatch stays a screening
+signal and stage 2 does not infer a policy.
 
 Nothing here keeps raw owner values, user IDs, tokens or bodies; values are never null (11/16).
 """
@@ -153,7 +155,9 @@ class OwnerRule:
     visibility: str | None = None
     public: frozenset = field(default_factory=frozenset)
     query: str | None = None
-    owner_only: bool = False
+    # None means the operator did not review this policy. False is an explicit
+    # reviewed cross-owner allowance and must not collapse into the default.
+    owner_only: bool | None = None
 
 
 @dataclass(frozen=True)
@@ -186,7 +190,7 @@ class Ownership:
                 raise ValueError(f"owner rule for {key!r} needs either an 'owner' pointer or a 'query' key")
             self.owners.append((*_route(key), OwnerRule(rule.get("owner"), rule.get("items"), rule.get("visibility"),
                                                         frozenset(rule.get("public") or ()), rule.get("query"),
-                                                        rule.get("owner_only", False))))
+                                                        rule.get("owner_only"))))
             owner_entry: dict[str, object] = {}
             for field_name in ("owner", "query", "items", "visibility"):
                 if rule.get(field_name):
