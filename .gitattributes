@@ -3,6 +3,7 @@ docs/research/2026-12-04-jev-artex/**/*.jsonl -text
 docs/research/2026-12-04-jev-policy-screening/jev-policy/**/*.jsonl -text
 docs/research/2026-12-04-jev-artex/provenance/*.py -text
 docs/research/2026-12-13-artex-ml-features/*.json* text eol=lf
+docs/research/2026-12-13-stage2-corrected-49/*.json* text eol=lf
 
 # #287 original paper PDFs are binary; use the adjacent Markdown files for review.
 docs/papers/BACGUARD_2611.10157.pdf binary
