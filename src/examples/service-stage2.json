@@ -4,6 +4,7 @@
   "endpoint": "http://127.0.0.1:11434",
   "timeout_seconds": 300,
   "temperature": 0,
+  "decision_repetitions": 3,
   "max_output_tokens": 2048,
   "data_scope": "summary"
 }

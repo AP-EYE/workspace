@@ -42,8 +42,9 @@ another user; a missing query capture is not accepted as empty.
 
 Request owners (#281): when the response does not name the owner (DVAPI `GET /api/getNote` returns only
 the note), an owner rule may take it from a request query key instead: {"query": "username"}.
-`owner_only: true` records the reviewed policy that only the owner may read the object; stage 2 then
-reads a non-owner request as authorization=denied. Without it a mismatch stays a screening signal.
+Legacy `owner_only: true` and `read_access: "owner_only"` record that only the owner may read the
+object. `read_access: "authenticated"` records a separately reviewed policy that any authenticated
+user may read it. A missing read policy, including legacy `owner_only: false`, stays unknown.
 
 Nothing here keeps raw owner values, user IDs, tokens or bodies; values are never null (11/16).
 """
@@ -54,7 +55,6 @@ import re
 import json
 import os
 import hashlib
-import copy
 from dataclasses import dataclass, field
 from urllib.parse import parse_qsl
 
@@ -62,6 +62,7 @@ from ap_eye.collector.gateway import EVIDENCE_SCHEMA
 from ap_eye.screening.features import MISSING, stamp
 
 OWNER_STATUSES = ("ok", "not_configured", "no_success", "no_body", "no_owner", "public")
+READ_ACCESS_POLICIES = frozenset({"owner_only", "authenticated"})
 
 
 def _parse_ownership_config(config: object) -> 'Ownership':
@@ -105,17 +106,6 @@ def load_ownership_from_env() -> 'Ownership | None':
         raise ValueError('invalid reviewed ownership configuration') from error
 
 
-def load_ownership_from_json(raw: str) -> 'Ownership':
-    """Load a reviewed ownership config from a JSON string used by the local MCP child."""
-    try:
-        config = json.loads(raw)
-        if not isinstance(config, dict):
-            raise ValueError('ownership config must be an object')
-        return Ownership(config)
-    except (ValueError, TypeError, KeyError) as error:
-        raise ValueError('invalid reviewed ownership configuration') from error
-
-
 def pointer_value(document: object, pointer: str) -> object:
     """RFC 6901 JSON Pointer (same rules as evidence._select). Raises LookupError when absent."""
     value = document
@@ -154,6 +144,8 @@ class OwnerRule:
     public: frozenset = field(default_factory=frozenset)
     query: str | None = None
     owner_only: bool = False
+    read_access: str | None = None
+    path_template: str | None = None
 
 
 @dataclass(frozen=True)
@@ -180,13 +172,24 @@ class Ownership:
         if "owners" in config and config["owners"] is not None:
             self._config["owners"] = {}
         for key, rule in (config.get("owners") or {}).items():
+            read_access = rule.get("read_access") if isinstance(rule, dict) else None
+            legacy_owner_only = rule.get("owner_only", False) if isinstance(rule, dict) else False
+            if isinstance(rule, dict) and read_access is not None and read_access not in READ_ACCESS_POLICIES:
+                raise ValueError(f"owner rule for {key!r} has unknown read_access {read_access!r}")
+            if isinstance(rule, dict) and "read_access" in rule and "owner_only" in rule:
+                raise ValueError(f"owner rule for {key!r} cannot combine 'read_access' and 'owner_only'")
             if (not isinstance(rule, dict)
                     or [isinstance(rule.get(name), str) and bool(rule.get(name)) for name in ("owner", "query")].count(True) != 1
-                    or not isinstance(rule.get("owner_only", False), bool)):
+                    or not isinstance(legacy_owner_only, bool)):
                 raise ValueError(f"owner rule for {key!r} needs either an 'owner' pointer or a 'query' key")
-            self.owners.append((*_route(key), OwnerRule(rule.get("owner"), rule.get("items"), rule.get("visibility"),
-                                                        frozenset(rule.get("public") or ()), rule.get("query"),
-                                                        rule.get("owner_only", False))))
+            effective_access = read_access or ("owner_only" if legacy_owner_only is True else None)
+            method, pattern = _route(key)
+            path_template = key.partition(" ")[2]
+            self.owners.append((method, pattern, OwnerRule(
+                rule.get("owner"), rule.get("items"), rule.get("visibility"),
+                frozenset(rule.get("public") or ()), rule.get("query"),
+                effective_access == "owner_only", effective_access, path_template,
+            )))
             owner_entry: dict[str, object] = {}
             for field_name in ("owner", "query", "items", "visibility"):
                 if rule.get(field_name):
@@ -195,6 +198,8 @@ class Ownership:
                 owner_entry["public"] = list(rule["public"])
             if "owner_only" in rule:
                 owner_entry["owner_only"] = rule["owner_only"]
+            if "read_access" in rule:
+                owner_entry["read_access"] = rule["read_access"]
             self._config["owners"][key] = owner_entry
         if "selves" in config and config["selves"] is not None:
             self._config["selves"] = {}

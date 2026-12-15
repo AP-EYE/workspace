@@ -592,24 +592,27 @@ function opsLineIcon(name) {
 
 const opsStage2States = {pending:'분석 대기', running:'분석 중', completed:'', failed:'분석 실패',
   interrupted:'분석 중단, 재시도 필요', superseded:'입력 변경, 이전 분석', skipped:'2차 분석 생략',
-  held:'판단 보류, 2차 모델 호출 없음'};
+  held:'입력 부족, 2차 모델 호출 없음'};
+const opsStage2State = (job) => job?.state === 'held' && job?.reason === 'decision_disagreement'
+  ? '3회 판정 불일치, 결과 미확정' : opsStage2States[job?.state];
 const opsStage2Decisions = {normal:'정상 의견', suspect:'의심 의견', insufficient:'추가 확인 필요'};
 
 // One line on the card; the full judgment lives in the detail drawer.
 function opsStage2Brief(job) {
   const body = job?.result?.status === 'ok' ? job.result.analysis : null;
-  const text = body ? opsStage2Decisions[body.decision] || body.decision : job ? opsStage2States[job.state] || '결과 확인 필요' : '분석 미요청';
-  return `<p class="stage2-brief">AI 의견<strong>${safe(text)}</strong></p>`;
+  const text = body ? opsStage2Decisions[body.decision] || body.decision : job ? opsStage2State(job) || '결과 확인 필요' : '분석 미요청';
+  const label = body && job?.result?.model === 'log-facts' ? '규칙 판정' : 'AI 의견';
+  return `<p class="stage2-brief">${label}<strong>${safe(text)}</strong></p>`;
 }
 
 function opsStage2(id, job, user, analysis) {
-  const states = opsStage2States;
   const disabled = analysis?.status === 'disabled' || job?.state === 'skipped';
   const busy = ['pending', 'running'].includes(job?.state);
   const button = user.role === 'viewer' || disabled ? ''
     : `<button type="button" data-stage2="${safe(id)}"${busy ? ' disabled' : ''}>${job ? '다시 분석' : '2차 분석 요청'}</button>`;
   const result = job?.result;
   const body = result?.status === 'ok' ? result.analysis : null;
+  const byFacts = Boolean(body && result?.model === 'log-facts');
   const basisNames = {identity:'요청자 신원', object:'대상 객체 대응', authorization:'읽기 허용 여부', access:'실제 반환, 차단'};
   const basisStates = {confirmed:'확인됨', unknown:'미확인', conflicting:'근거 충돌', allowed:'허용', denied:'금지', returned:'내용 반환', blocked:'안전한 차단'};
   const confidence = body && Number.isFinite(body.confidence) && body.confidence >= 0 && body.confidence <= 1
@@ -626,13 +629,14 @@ function opsStage2(id, job, user, analysis) {
     mcp_not_called:'모델이 ES MCP 조회 도구를 호출하지 않았습니다',
     mcp_invalid_call:'허용 범위를 벗어난 ES MCP 호출을 차단했습니다',
     invalid_stage2_json:'모델이 올바른 JSON을 반환하지 않았습니다', invalid_stage2_analysis:'모델 판단이 근거, 형식 검증을 통과하지 못했습니다',
-    unknown_stage2_reference:'제공하지 않은 근거를 인용했습니다', empty_response:'모델 응답이 비었습니다'};
+    unknown_stage2_reference:'제공하지 않은 근거를 인용했습니다', empty_response:'모델 응답이 비었습니다',
+    decision_disagreement:'같은 입력의 3회 판정이 일치하지 않아 결과를 확정하지 않았습니다'};
   const errorCode = result?.error_code || (job?.state === 'failed' ? job.reason : null);
   const detail = body ? `<p class="stage2-reason"><strong>판단 이유</strong> ${safe(body.reason)}</p>
     ${body.context.suggested_checks.length ? `<div class="stage2-checks"><strong>담당자가 확인할 것</strong><ul>${body.context.suggested_checks.map(text => `<li>${safe(text)}</li>`).join('')}</ul></div>` : ''}
     <p class="stage2-label">항목별 확인 결과</p>
     <dl class="stage2-basis">${Object.entries(body.basis).map(([kind, item]) => `<div><dt>${safe(basisNames[kind] || kind)}</dt><dd>${safe(basisStates[item.state] || item.state)}${item.refs.length ? `, ${item.refs.map(safe).join(', ')}` : ''}</dd></div>`).join('')}</dl>
-    <p class="stage2-label">AI가 인용한 로그 근거</p>
+    <p class="stage2-label">${byFacts ? '규칙이 사용한' : 'AI가 인용한'} 로그 근거</p>
     ${body.evidence.map(item => `<p class="stage2-evidence"><code>${safe(item.ref)}</code> ${safe(item.reason)}</p>`).join('')}
     ${body.context.limitations.length ? `<p class="hint">AI 판단의 한계: ${body.context.limitations.map(safe).join(', ')}</p>` : ''}`
     : job?.reason === 'signature_v2_requeue_required' ? '<p class="hint">기존 기록은 보존됩니다. 이전 버전의 작업은 자동으로 실행되지 않습니다.</p>'
@@ -641,11 +645,13 @@ function opsStage2(id, job, user, analysis) {
   const decisions = opsStage2Decisions;
   const summary = body ? `<strong class="stage2-decision">${safe(decisions[body.decision] || body.decision)}</strong><span class="stage2-confidence">신뢰도 ${confidence}</span>` : '';
   const session = job?.session ? `<details><summary>판단에 사용한 세션 흐름</summary><p class="hint">정찰, 로그인, 객체 조회와 응답을 시간순으로 모은 가명 처리 요약입니다.</p>${opsJson(job.session)}</details>` : '';
-  return `<section class="llm-explain stage2" data-stage2-section="${safe(id)}" aria-label="2차 LLM 판단"><div class="stage2-heading"><strong class="result-icon-label">${opsLineIcon('model')}2차 LLM</strong><span class="stage2-status" role="status">${safe(states[job?.state] ?? '분석 미요청')}</span>${summary}</div>
+  const source = byFacts ? '수집 로그 규칙' : 'LLM';
+  const heading = byFacts ? '2차 규칙 판정' : '2차 LLM';
+  return `<section class="llm-explain stage2" data-stage2-section="${safe(id)}" aria-label="${heading} 판단"><div class="stage2-heading"><strong class="result-icon-label">${opsLineIcon(byFacts ? 'analysis' : 'model')}${heading}</strong><span class="stage2-status" role="status">${safe(opsStage2State(job) ?? '분석 미요청')}</span>${summary}</div>
     ${errorCode ? `<p class="stage2-error">${safe(errorNames[errorCode] || errorCode)}</p>` : ''}
     ${job?.reason === 'session_waiting' ? '<p role="status">ES에 로그가 들어오기를 기다리고 있습니다.</p>' : ''}${session}
     <div class="stage2-details">${detail}
-    ${result ? `<p class="hint">출처 LLM, ${safe(result.model)}, ${safe(result.model_version)}, ${safe(kst(result.created_at))}, 실제 호출 ${safe(job.model_calls)}회, ${safe(Number(job.elapsed_seconds).toFixed(1))}초</p>` : ''}${button}</div></section>`;
+    ${result ? `<p class="hint">출처 ${source}, ${safe(result.model)}, ${safe(result.model_version)}, ${safe(kst(result.created_at))}, 실제 호출 ${safe(job.model_calls)}회, ${safe(Number(job.elapsed_seconds).toFixed(1))}초</p>` : ''}${button}</div></section>`;
 }
 
 function opsBindStage2(refresh) {
@@ -2227,6 +2233,8 @@ function opsInvestigationStatus(job) {
   if (['failed', 'interrupted', 'superseded'].includes(job.state) || ['error', 'unavailable'].includes(job.result?.status))
     return {key:'error', label:job.state === 'interrupted' ? '재시도 필요' : '분석 오류', tone:'danger'};
   if (job.state === 'skipped') return {key:'skipped', label:'2차 생략', tone:'neutral'};
+  if (job.state === 'held' && job.reason === 'decision_disagreement')
+    return {key:'disagreement', label:'판정 불일치', tone:'hold'};
   return {key:'not_run', label:job.state === 'held' ? '입력 부족' : '미실행', tone:'neutral'};
 }
 
@@ -2878,12 +2886,18 @@ const opsOwnerPointer = (rule) => (rule.query ? `?${rule.query}` : rule.items ? 
 const opsOwnerConfig = (source) => ({owners: {...(source.owners || {})}, logins: {...(source.logins || {})},
   ...(source.selves ? {selves: {...source.selves}} : {})});
 // Picking a candidate replaces only the field (#292 review): the same field keeps the person's rule as it is, and a
-// new field keeps owner_only and, while the list (`items`) is the same, the public exception (visibility/public).
+// new field keeps the reviewed read policy and, while the list (`items`) is the same, the public exception.
 // `dropped` names the exception the change removed, so the page can say so before a save.
 function opsOwnerPick(current, rule) {
   if (opsOwnerSame(current, rule)) return {rule: {...current}, dropped: false};
   const next = {...rule};
-  if (current && typeof current.owner_only === 'boolean') next.owner_only = current.owner_only;
+  if (current?.read_access === 'owner_only' || current?.read_access === 'authenticated') {
+    delete next.owner_only;
+    next.read_access = current.read_access;
+  } else if (current && typeof current.owner_only === 'boolean') {
+    delete next.read_access;
+    next.owner_only = current.owner_only;
+  }
   const exception = !!current && (current.visibility !== undefined || current.public !== undefined);
   const sameList = !!current && (current.items || '') === (rule.items || '');
   if (exception && sameList) Object.assign(next, {visibility: current.visibility, public: current.public});
@@ -2893,11 +2907,17 @@ const opsOwnerDroppedNote = (apis) => (apis.length
   ? `공개 글 예외(visibility·public)가 빠졌어요: ${apis.join(', ')}. 목록 위치가 바뀌어서예요. 저장 전에 설정 JSON을 확인하세요.` : '');
 const opsOwnerSame = (left, right) => !!left && !!right && left.owner === right.owner && (left.items || '') === (right.items || '')
   && (left.query || '') === (right.query || '');
+const opsOwnerReadAccess = (rule) => rule?.read_access === 'owner_only' || rule?.read_access === 'authenticated'
+  ? rule.read_access : rule?.owner_only === true ? 'owner_only' : '';
 // #313: a request query name as the target identity (#282 `query` rule), for APIs whose response holds no owner.
 const OPS_QUERY_KEY = /^[^\s=&?#]+$/;  // same as ownership_settings.QUERY_KEY
 function opsOwnerQuery(current, name) {
   const next = {query: name};
-  if (current && typeof current.owner_only === 'boolean') next.owner_only = current.owner_only;
+  if (current?.read_access === 'owner_only' || current?.read_access === 'authenticated') {
+    next.read_access = current.read_access;
+  } else if (current && typeof current.owner_only === 'boolean') {
+    next.owner_only = current.owner_only;
+  }
   return {rule: next, dropped: !!current && (current.visibility !== undefined || current.public !== undefined)};
 }
 
@@ -2918,8 +2938,11 @@ function opsOwnerRow(api, index, current, review) {
   return `<tr><th scope="row"><code>${safe(api.api_id)}</code><p class="hint">${safe(opsOwnerStatus[api.status] || api.status)} · 요청자 ${safe(api.actors)}명 · 조회 ${safe(api.reads)}건</p>${reason}</th>`
     + `<td><fieldset class="owner-choices"><legend class="sr-only">${safe(api.api_id)} 소유자 필드</legend>`
     + `<label class="owner-option"><input type="radio" name="owner-${index}" value="none"${current ? '' : ' checked'}>넣지 않음</label>${kept}${options.join('')}${query}</fieldset>${none}`
-    + `<label class="owner-only"><input type="checkbox" data-owner-only="${index}"${current?.owner_only === true ? ' checked' : ''}${current ? '' : ' disabled'}>`
-    + `본인 것만 보는 API예요 <span class="hint-inline">켜면 남의 것을 한 번만 조회해도 바로 의심해요(owner_only). 공개 글처럼 남의 것을 보는 게 정상인 API는 끄세요.</span></label></td></tr>`;
+    + `<label class="owner-policy">읽기 정책 <select data-read-access="${index}"${current ? '' : ' disabled'}>`
+    + `<option value=""${opsOwnerReadAccess(current) === '' ? ' selected' : ''}>미검토</option>`
+    + `<option value="owner_only"${opsOwnerReadAccess(current) === 'owner_only' ? ' selected' : ''}>소유자만 조회</option>`
+    + `<option value="authenticated"${opsOwnerReadAccess(current) === 'authenticated' ? ' selected' : ''}>인증 사용자의 타인 조회 허용</option></select>`
+    + `<span class="hint-inline">실제 API 정책을 확인한 뒤 고르세요. 미검토는 허용이나 금지로 추정하지 않아요.</span></label></td></tr>`;
 }
 
 // #288: what the first stage uses now, in words. Colour only marks a warning; the dot of "적용 중" uses the accent.
@@ -3091,15 +3114,15 @@ async function renderOwnership(user) {
       return null;
     }
   };
-  // owner_only follows the chosen rule: off and disabled for "넣지 않음", kept when another field is picked.
-  const syncOwnerOnly = () => {
+  // The reviewed read policy follows the chosen owner field and is disabled for "넣지 않음".
+  const syncReadAccess = () => {
     if (!result || result.status !== 'ok') return;
     result.apis.forEach((row, index) => {
-      const box = $('#owner-table').querySelector(`input[data-owner-only="${index}"]`);
-      if (!box) return;
+      const select = $('#owner-table').querySelector(`select[data-read-access="${index}"]`);
+      if (!select) return;
       const rule = config.owners[row.api_id];
-      box.disabled = !rule;
-      box.checked = rule?.owner_only === true;
+      select.disabled = !rule;
+      select.value = opsOwnerReadAccess(rule);
       $('#owner-table').querySelector(`[data-owner-none="${index}"]`).hidden = !!rule;
     });
   };
@@ -3146,7 +3169,7 @@ async function renderOwnership(user) {
         say(opsOwnerDroppedNote(picked.dropped ? [row.api_id] : []));
       }
       showConfig();
-      syncOwnerOnly();
+      syncReadAccess();
     }));
     $('#owner-table').querySelectorAll('input[data-owner-query]').forEach((box) => box.addEventListener('change', () => {
       if (!readConfig()) return;
@@ -3154,13 +3177,14 @@ async function renderOwnership(user) {
       if (!pickQuery(index)) return;
       $('#owner-table').querySelector(`input[name="owner-${index}"][value="query"]`).checked = true;
       showConfig();
-      syncOwnerOnly();
+      syncReadAccess();
     }));
-    $('#owner-table').querySelectorAll('input[data-owner-only]').forEach((box) => box.addEventListener('change', () => {
-      if (!readConfig()) { box.checked = !box.checked; return; }
-      const rule = config.owners[result.apis[Number(box.dataset.ownerOnly)].api_id];
-      if (!rule) { syncOwnerOnly(); return; }
-      if (box.checked) rule.owner_only = true; else delete rule.owner_only;
+    $('#owner-table').querySelectorAll('select[data-read-access]').forEach((select) => select.addEventListener('change', () => {
+      if (!readConfig()) { syncReadAccess(); return; }
+      const rule = config.owners[result.apis[Number(select.dataset.readAccess)].api_id];
+      if (!rule) { syncReadAccess(); return; }
+      delete rule.owner_only;
+      if (select.value) rule.read_access = select.value; else delete rule.read_access;
       showConfig();
     }));
     $('#owner-pick-confident')?.addEventListener('click', () => {
@@ -3216,7 +3240,7 @@ async function renderOwnership(user) {
       return !!input;
     });
   };
-  textarea.addEventListener('change', () => { if (readConfig()) { drawSelves(); if (syncChoices()) syncOwnerOnly(); else drawTable(); } });
+  textarea.addEventListener('change', () => { if (readConfig()) { drawSelves(); if (syncChoices()) syncReadAccess(); else drawTable(); } });
   $('#owner-save').addEventListener('click', async () => {
     const current = readConfig();
     if (!current || busy) return;

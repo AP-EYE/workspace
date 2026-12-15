@@ -59,6 +59,26 @@ class PointerAndConfigTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             Ownership({"owners": {"GET /x": {}}})
 
+    def test_reviewed_read_access_is_distinct_from_legacy_false(self):
+        authenticated = Ownership({"owners": {"GET /x": {
+            "owner": "/user/id", "read_access": "authenticated",
+        }}}).owner_rule("GET", "/x")
+        self.assertEqual((authenticated.read_access, authenticated.owner_only), ("authenticated", False))
+        legacy_false = Ownership({"owners": {"GET /x": {
+            "owner": "/user/id", "owner_only": False,
+        }}}).owner_rule("GET", "/x")
+        self.assertEqual((legacy_false.read_access, legacy_false.owner_only), (None, False))
+        legacy_true = Ownership({"owners": {"GET /x": {
+            "owner": "/user/id", "owner_only": True,
+        }}}).owner_rule("GET", "/x")
+        self.assertEqual((legacy_true.read_access, legacy_true.owner_only), ("owner_only", True))
+        with self.assertRaisesRegex(ValueError, "unknown read_access 'public'"):
+            Ownership({"owners": {"GET /x": {"owner": "/id", "read_access": "public"}}})
+        with self.assertRaisesRegex(ValueError, "cannot combine 'read_access' and 'owner_only'"):
+            Ownership({"owners": {"GET /x": {
+                "owner": "/id", "read_access": "authenticated", "owner_only": False,
+            }}})
+
 
 class VulnShopFlowTests(unittest.TestCase):
     """Demo flow (#229): log in -> my info -> someone else's info."""

@@ -11,7 +11,8 @@ from ap_eye.ops import auth, stage2_jobs as jobs
 from ap_eye.tests.test_inventory_store import DSN, database_up
 from ap_eye.tests import test_ops
 from ap_eye.tests.test_stage2_azure import CONFIG as AZURE_CONFIG, hold_without_evidence
-from ap_eye.tests.test_stage2_connector import Backend, CONFIG, FIRST
+from ap_eye.tests.test_stage2_abstention import SOURCES, SequenceBackend, changed_authorization_ref
+from ap_eye.tests.test_stage2_connector import Backend, CONFIG, FIRST, response
 from ap_eye.screening.ownership import Ownership
 
 
@@ -179,6 +180,27 @@ class Stage2JobTests(unittest.TestCase):
             self.assertGreaterEqual(result['worker_elapsed_seconds'], result['analysis_elapsed_seconds'])
         with connect(DSN) as conn:
             self.assertEqual(jobs.current(conn, 'case-176', payload)['result']['analysis']['decision'], '보류')
+
+    def test_three_way_gate_is_persisted_and_disagreement_is_held(self):
+        repeated = {**CONFIG, 'decision_repetitions': 3}
+        with connect(DSN) as conn:
+            accepted_payload = self.seed(conn, key='case-accepted')
+            jobs.enqueue(conn, 'case-accepted', accepted_payload, 'ana', config=repeated, evidence=SOURCES)
+            jobs.process_one(conn, 'observed', backend=SequenceBackend(*[response('정상')] * 3))
+            accepted = jobs.current(conn, 'case-accepted', accepted_payload)
+            self.assertEqual((accepted['state'], accepted['model_calls'], accepted['result']['analysis']['decision']),
+                             ('completed', 3, '정상'))
+            self.assertEqual(accepted['decision_gate']['outcome'], 'accepted')
+
+            held_payload = self.seed(conn, key='case-held')
+            jobs.enqueue(conn, 'case-held', held_payload, 'ana', config=repeated, evidence=SOURCES)
+            replies = SequenceBackend(response('정상'), changed_authorization_ref(), response('정상'))
+            jobs.process_one(conn, 'observed', backend=replies)
+            held = jobs.current(conn, 'case-held', held_payload)
+            self.assertEqual((held['state'], held['reason'], held['result']['status'],
+                              held['result']['error_code'], held['result']['analysis']),
+                             ('held', 'decision_disagreement', 'skipped', 'decision_disagreement', None))
+            self.assertEqual(held['decision_gate']['outcome'], 'disagreement')
 
     def test_terminal_retry_preserves_previous_result(self):
         with connect(DSN) as conn:

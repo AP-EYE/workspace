@@ -22,6 +22,20 @@ REASONS = {
 }
 
 
+def analysis_signature(value: dict) -> tuple:
+    """Semantic vote used by the repeated-decision gate.
+
+    Explanatory wording and self-reported confidence may vary. A decision is
+    stable only when the decision and every basis state/reference set match.
+    Reference order is not meaningful.
+    """
+    return (
+        value['decision'],
+        tuple((kind, value['basis'][kind]['state'], tuple(sorted(value['basis'][kind]['refs'])))
+              for kind in STAGE2_BASIS_STATES),
+    )
+
+
 def _reason_key(states: dict) -> str:
     if states.get('identity') == 'anonymous':
         return 'anonymous_blocked'

@@ -60,6 +60,8 @@ jobs:
           ap_eye.tests.test_stage2_contract
           ap_eye.tests.test_stage2_generation
           ap_eye.tests.test_stage2_connector
+          ap_eye.tests.test_stage2_abstention
+          ap_eye.tests.test_stage2_issue271
           ap_eye.tests.test_stage2_azure
           ap_eye.tests.test_stage2_model_compare
           ap_eye.tests.test_stage2_corrected_49

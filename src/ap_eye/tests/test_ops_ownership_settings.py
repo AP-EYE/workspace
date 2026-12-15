@@ -80,7 +80,7 @@ class ConfigTests(unittest.TestCase):
             self.assertIn('GET /a' if 'owners' in config else 'POST /login', caught.exception.message)
 
     def test_pr282_rules_are_accepted_and_selves_is_kept(self):
-        """#282 added query owners, owner_only and selves; a configuration using them must survive a save."""
+        """Reviewed owner, self and read-access rules survive a save."""
         folder = os.path.join(os.path.dirname(__file__), '..', '..', 'examples')
         with open(os.path.join(folder, 'ownership-issue214.json'), encoding='utf-8') as handle:
             config = json.load(handle)
@@ -89,8 +89,13 @@ class ConfigTests(unittest.TestCase):
                          (config['owners'], config['selves'], {}))
         self.assertEqual(len(Ownership(normalized).selves), 2)
         self.assertNotIn('selves', ownership_settings.validate_config({'owners': {}}))  # never added
+        access = {'owners': {'GET /a': {'owner': '/id', 'read_access': 'authenticated'}}, 'logins': {}}
+        self.assertEqual(ownership_settings.validate_config(access), access)
         broken = {
             'owner_only as text': {'owners': {'GET /a': {'query': 'username', 'owner_only': 'yes'}}},
+            'unknown read access': {'owners': {'GET /a': {'owner': '/id', 'read_access': 'public'}}},
+            'two policies': {'owners': {'GET /a': {'owner': '/id', 'owner_only': False,
+                                                    'read_access': 'authenticated'}}},
             'query with =': {'owners': {'GET /a': {'query': 'username=bob'}}},
             'query with items': {'owners': {'GET /a': {'query': 'username', 'items': '/data'}}},
             'owner and query': {'owners': {'GET /a': {'owner': '/id', 'query': 'username'}}},

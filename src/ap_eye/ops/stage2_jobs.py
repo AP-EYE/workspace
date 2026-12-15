@@ -128,7 +128,7 @@ def public(row) -> dict:
         'analysis_id', 'state', 'first_stage_state', 'attempt', 'reason', 'result',
         'model_calls', 'elapsed_seconds', 'analysis_elapsed_seconds', 'worker_elapsed_seconds',
         'model_call_telemetry', 'source_signature', 'input_digest',
-        'analyzer_version', 'validation_error', 'mcp', 'context_model_calls',
+        'analyzer_version', 'validation_error', 'decision_gate', 'mcp', 'context_model_calls',
         'authorization_evidence', 'authorization_evidence_version')},
         **({'ownership': value['ownership_snapshot']['provenance']}
            if isinstance(value.get('ownership_snapshot'), dict) else {}),
@@ -406,8 +406,14 @@ def process_one(conn, environment: str, *, backend=None, ownership=_FROM_ENV) ->
                      (job['analysis_id'],))
         job.update(outcome)
         job['worker_elapsed_seconds'] = perf_counter() - started
-        job['state'] = ('superseded' if not _source(conn, job) else
-                        'completed' if outcome['result']['status'] == 'ok' else 'failed')
+        if not _source(conn, job):
+            job['state'] = 'superseded'
+        elif outcome['result']['status'] == 'ok':
+            job['state'] = 'completed'
+        elif outcome['result'].get('error_code') == 'decision_disagreement':
+            job.update(state='held', reason='decision_disagreement')
+        else:
+            job['state'] = 'failed'
         conn.execute('UPDATE ops_records SET payload=%s,at=now() WHERE id=%s', (Jsonb(job), key))
         auth.audit(conn, row['username'], 'analysis.stage2.complete', job['state'], job['analysis_id'],
                    {'job_id': key, 'model_calls': job['model_calls'], 'error_code': job['result']['error_code']})
