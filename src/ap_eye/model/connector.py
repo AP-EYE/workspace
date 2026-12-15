@@ -12,6 +12,7 @@ without changing callers.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 import json
 from pathlib import Path
 from typing import Callable, Protocol
@@ -24,6 +25,34 @@ _CONFIG_PATH = Path(__file__).with_name("config.json")
 #: Only loopback endpoints are allowed, so the summary cannot leave this machine via a misconfigured
 #: address or proxy (데이터 외부 반출 방지). An external backend would be a different `backend` type.
 _LOOPBACK_HOSTS = {"localhost", "127.0.0.1", "::1"}
+
+_MAX_RECORDED_TOKENS = 1_000_000_000
+_USAGE_KEYS = ("input_tokens", "output_tokens", "cached_input_tokens", "reasoning_tokens")
+
+
+@dataclass(frozen=True)
+class ModelCallReply:
+    """One model reply plus an immutable, numeric-only usage snapshot.
+
+    Backends keep returning strings through their existing methods. Stage2 may use
+    an optional result method to collect only these reviewed counters; provider
+    envelopes, request identifiers and response text are never part of telemetry.
+    """
+
+    text: str
+    usage: tuple[tuple[str, int], ...] = ()
+
+
+def safe_model_usage(values: dict | None) -> tuple[tuple[str, int], ...]:
+    """Return a deterministic whitelist of plausible token counters."""
+    if not isinstance(values, dict):
+        return ()
+    result = []
+    for key in _USAGE_KEYS:
+        value = values.get(key)
+        if isinstance(value, int) and not isinstance(value, bool) and 0 <= value <= _MAX_RECORDED_TOKENS:
+            result.append((key, value))
+    return tuple(result)
 
 
 def validate_local_endpoint(endpoint: str) -> str:

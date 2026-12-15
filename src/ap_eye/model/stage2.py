@@ -1,4 +1,4 @@
-"""Bounded, local, structured read-BOLA analysis (#176).
+"""Structured read-BOLA analysis of server-prepared evidence (#176).
 
 Only server-prepared summaries enter the prompt. Optional evidence is an explicit
 integration seam for reviewed, redacted facts, never arbitrary collector fields.
@@ -17,19 +17,23 @@ from time import perf_counter
 from ap_eye.collector.masking import prepare_prefix_previews, stage2_prefix_previews_enabled
 from ap_eye.collector.session_summary import SCHEMA as SESSION_SCHEMA, summarize_session
 from ap_eye.screening.ownership import load_ownership_from_env
-from .connector import (ModelResponseError, ModelUnavailable, _model_identity,
-                        validate_config)
-from .contract import (STAGE2_BASIS_STATES, STAGE2_ERROR_CODES, STAGE2_SCHEMA_VERSION,
+from .backends.azure_openai import (BACKEND as AZURE_BACKEND, AzureOpenAIBackend,
+                                    validate_azure_deployment, validate_azure_endpoint)
+from .connector import (ModelCallReply, ModelResponseError, ModelUnavailable,
+                        _model_identity, safe_model_usage, validate_config)
+from .contract import (AZURE_STAGE2_DATA_SCOPE, STAGE2_BASIS_STATES, STAGE2_ERROR_CODES, STAGE2_SCHEMA_VERSION,
                        Stage2ContractError, build_summary, make_stage2_result,
                        parse_stage2_analysis, validate_stage2_analysis, _numbers_only)
 from .routing import ml_branch_state
-from .stage2_generation import (FACT_MODEL, REASONS, check_consistency, check_facts, consistency_note, fact_analysis,
-                                generation_schema, implied_decision, validate_conclusion)
+from .stage2_generation import (FACT_MODEL, REASONS, analysis_signature, check_consistency, check_facts,
+                                consistency_note, fact_analysis, generation_schema, implied_decision,
+                                validate_conclusion)
 
 CONFIG_PATH = Path(__file__).with_name('stage2-config.json')
 INPUT_VERSION = 'ap-eye.stage2-input/1'
 SESSION_INPUT_VERSION = 'ap-eye.stage2-input/2'
-ANALYZER_VERSION = 'ap-eye.stage2-analyzer/15'  # /11 (#312): fact decisions skip the model; /12: Jev policy evidence; /13: Jev suspect fact; /14: Jev is evidence only, never a fact; /15 (#259): name-based owner_candidates + causal owner_is_other
+ANALYZER_VERSION = 'ap-eye.stage2-analyzer/17'  # /16 is PR #343; /17 (#354): explicit policy + decision gate
+AUTHORIZATION_EVIDENCE_VERSION = 'ap-eye.authorization-evidence/1'
 _FROM_ENV = object()
 RULE_SOURCE_REF, ML_SOURCE_REF = 'first-stage-input', 'first-stage-ml'
 SEMIF_SOURCE_REF = 'first-stage-semif'
@@ -44,13 +48,22 @@ SEMIF_OBSERVED_KEYS = frozenset({'owner_other_ratio'})
 
 
 def load_stage2_config() -> dict:
-    # An operator may select an ignored config file; no credentials are required.
+    # This config is stored with jobs. Credentials live in the process environment.
     path = os.environ.get('AP_EYE_STAGE2_CONFIG') or CONFIG_PATH
     return validate_stage2_config(json.loads(Path(path).read_text(encoding='utf-8')))
 
 
 def validate_stage2_config(config: dict) -> dict:
-    config = deepcopy(validate_config(config))
+    if isinstance(config, dict) and config.get('backend') == AZURE_BACKEND:
+        allowed = {'backend', 'model', 'model_version', 'endpoint', 'data_scope',
+                   'timeout_seconds', 'max_output_tokens', 'temperature'}
+        if config.keys() - allowed or config.get('data_scope') != AZURE_STAGE2_DATA_SCOPE:
+            raise ValueError('Azure stage2 requires a categorical summary configuration')
+        validate_azure_deployment(config.get('model'))
+        config = {**config, 'endpoint': validate_azure_endpoint(config.get('endpoint'))}
+    else:
+        config = validate_config(config)
+    config = deepcopy(config)
     for key in ('model', 'model_version'):
         value = config.get(key)
         if value is not None and (not isinstance(value, str) or not value.strip() or len(value) > 256):
@@ -64,6 +77,10 @@ def validate_stage2_config(config: dict) -> dict:
     temperature = config.get('temperature', 0)
     if type(temperature) not in (int, float) or not math.isfinite(temperature) or not 0 <= temperature <= 2:
         raise ValueError('invalid stage2 temperature')
+    repetitions = config.get('decision_repetitions', 1)
+    if type(repetitions) is not int or repetitions not in (1, 3):
+        raise ValueError('invalid stage2 decision repetitions')
+    config['decision_repetitions'] = repetitions
     return config
 
 
@@ -93,6 +110,67 @@ def _session_anchor(session: dict | None) -> dict | None:
     return next((item for item in events if isinstance(item, dict) and item.get('anchor')), None)
 
 
+def local_authorization_evidence(session: dict | None) -> dict[str, str]:
+    """Resolve the four local read-authorization categories without model inference.
+
+    Only reviewed login/self and owner rules may establish identity, relation and
+    expected authorization. The packet contains enums only, never IDs or owners.
+    """
+    evidence = {
+        'identity_state': 'unknown',
+        'object_relation': 'unknown',
+        'authorization_expected': 'unknown',
+        'access_result': 'unknown',
+    }
+    anchor = _session_anchor(session)
+    if not anchor:
+        return evidence
+    resp = anchor.get('resp') if isinstance(anchor.get('resp'), dict) else {}
+    actors = session.get('actors') if isinstance(session, dict) and isinstance(session.get('actors'), dict) else {}
+    actor_info = actors.get(anchor.get('actor')) if isinstance(anchor.get('actor'), str) else None
+    login_seq = actor_info.get('login_seq') if isinstance(actor_info, dict) else None
+    anchor_seq = anchor.get('seq')
+    causal_identity = (type(login_seq) is int and type(anchor_seq) is int and login_seq <= anchor_seq)
+    user = (
+        actor_info.get('user')
+        if isinstance(actor_info, dict) and actor_info.get('source') == 'config' and causal_identity
+        else None
+    )
+    if anchor.get('auth') == 'none':
+        evidence['identity_state'] = 'anonymous'
+    elif isinstance(user, str) and user:
+        evidence['identity_state'] = 'confirmed'
+
+    owners = resp.get('owners')
+    owner_source = resp.get('owner_source')
+    owner_known = (
+        owner_source == 'config' and resp.get('owner_status') == 'ok'
+        and isinstance(owners, list) and owners and all(isinstance(owner, str) for owner in owners)
+    )
+    if owner_source == 'config' and resp.get('owner_status') == 'public':
+        evidence['object_relation'] = 'public'
+    elif evidence['identity_state'] == 'confirmed' and owner_known:
+        if any(owner != user for owner in owners):
+            evidence['object_relation'] = 'other'
+        elif not resp.get('owner_list'):
+            evidence['object_relation'] = 'self'
+
+    if resp.get('read_access') == 'authenticated' and evidence['identity_state'] == 'confirmed':
+        evidence['authorization_expected'] = 'allowed'
+    elif resp.get('read_access') == 'owner_only' or resp.get('owner_only') is True:
+        if evidence['object_relation'] == 'other':
+            evidence['authorization_expected'] = 'denied'
+        elif evidence['object_relation'] == 'self':
+            evidence['authorization_expected'] = 'allowed'
+
+    status = anchor.get('status')
+    if status in (401, 403) and resp.get('content') == 'none':
+        evidence['access_result'] = 'blocked'
+    elif isinstance(status, int) and 200 <= status < 300 and resp.get('content') == 'present':
+        evidence['access_result'] = 'returned'
+    return evidence
+
+
 def session_facts(session: dict | None) -> dict[str, str]:
     """#271: basis states read from the logs by rule, not left to the model.
 
@@ -102,56 +180,28 @@ def session_facts(session: dict | None) -> dict[str, str]:
     - access=returned: 2xx whose fully logged body holds something besides an error envelope (summary content=present).
       Empty JSON ([], {}, null) and error-only bodies are not read as "object returned".
     - identity=confirmed (#281): a reviewed login or self-endpoint rule linked the anchor's credential to a user.
-    - authorization (#281): the anchor's API is reviewed `owner_only` and its configured owners are known;
-      any returned owner other than the requester is denied; a single object of the requester's is allowed;
-      a list of only the requester's objects stays undecided because items without an owner are skipped.
-    - object=confirmed (#312): set with authorization, whose owners were read at the reviewed object location.
+    - authorization (#281, #354): a reviewed `read_access=authenticated` allows authenticated cross-owner reads.
+      With an owner-only policy and known owners, any returned owner other than the requester is denied; a single
+      object of the requester's is allowed; a list of only the requester's objects stays undecided because items
+      without an owner are skipped. A missing read policy remains unknown.
+    - object=confirmed (#312): set with authorization only when the anchor path/query identifies an object.
     """
-    anchor = _session_anchor(session)
-    if not anchor:
-        return {}
+    local = local_authorization_evidence(session)
     facts = {}
-    resp = anchor.get('resp') if isinstance(anchor.get('resp'), dict) else {}
-    actors = session.get('actors') if isinstance(session.get('actors'), dict) else {}
-    actor_info = actors.get(anchor.get('actor')) if isinstance(anchor.get('actor'), str) else None
-    login_seq = actor_info.get('login_seq') if isinstance(actor_info, dict) else None
-    anchor_seq = anchor.get('seq')
-    causal_login = (
-        isinstance(login_seq, int)
-        and not isinstance(login_seq, bool)
-        and (not isinstance(anchor_seq, int) or isinstance(anchor_seq, bool) or login_seq <= anchor_seq)
-    )
-    user = (
-        actor_info.get('user')
-        if isinstance(actor_info, dict) and actor_info.get('source') == 'config' and causal_login
-        else None
-    )
-    if anchor.get('auth') == 'none':
-        facts['identity'] = 'anonymous'
-    elif isinstance(user, str) and user:
-        facts['identity'] = 'confirmed'
-        owners = resp.get('owners')
-        if (resp.get('owner_only') is True and resp.get('owner_status') == 'ok'
-                and resp.get('owner_source', 'config') == 'config'
-                and isinstance(owners, list) and owners and all(isinstance(o, str) for o in owners)):
-            # Any foreign owner returned is denied. Allowed needs every returned object to be the requester's,
-            # which only a single-object rule shows: a list rule skips items without an owner (#282 review).
-            if any(owner != user for owner in owners):
-                facts['authorization'] = 'denied'
-            elif not resp.get('owner_list'):
-                facts['authorization'] = 'allowed'
-            if 'authorization' in facts:
-                facts['object'] = 'confirmed'
-    status = anchor.get('status')
-    if status in (401, 403) and resp.get('content') == 'none':
-        facts['access'] = 'blocked'
-    elif isinstance(status, int) and 200 <= status < 300 and resp.get('content') == 'present':
-        facts['access'] = 'returned'
+    if local['identity_state'] != 'unknown':
+        facts['identity'] = local['identity_state']
+    if local['authorization_expected'] != 'unknown':
+        facts['authorization'] = local['authorization_expected']
+    anchor = _session_anchor(session)
+    if local['authorization_expected'] != 'unknown' and anchor and anchor.get('object'):
+        facts['object'] = 'confirmed'
+    if local['access_result'] != 'unknown':
+        facts['access'] = local['access_result']
     return facts
 
 
 def session_refs(session: dict | None) -> dict[str, str]:
-    """세션 요약에서 계약 근거 카탈로그를 고정 순서로 만든다. authorization은 검토된 owner_only 정책이 있을 때만 만든다.
+    """세션 요약에서 계약 근거 카탈로그를 고정 순서로 만든다. authorization은 검토된 읽기 정책이 있을 때만 만든다.
 
     - identity: anchor.actor에 로그인 기록(login_seq)과 식별자(ids)가 확인됐거나, 인증 정보가 없는 익명 요청일 때 제공.
     - object: anchor.object가 있을 때 제공.
@@ -422,10 +472,10 @@ confidence는 0~1 숫자, 미확인은 -1. context.refs는 []이다.
 ''' + preview_guidance + '''- phase는 recon(인증 전 정찰), auth(로그인·인증), object(객체 조회), other(기타)다.
 - 반드시 "정찰 → 인증 → 객체 조회 → 응답" 순서와 요청·응답 연결 관계를 따라 읽는다.
 - actors.login_seq·ids는 로그인 응답으로 확인된 자기 가명 식별자이고, events[].from은 요청한 object가 앞서 나온 같은 종류 객체 응답(seq·field)과의 연결이다.
-- resp.owner_source=config는 운영자가 검토한 소유자 설정으로 읽은 owners/owner_status/owner_is_other(1=타인 소유 포함, 0=모두 요청자 소유, -1=미확인)다. resp.owner_source=name은 설정이 없는 API에서 필드 이름 목록으로 뽑은 미확인 후보(resp.owner_candidates)이며 확정 소유자가 아니다. public, 소유자 불일치(owner_is_other=1) 또는 이름 기반 후보(owner_candidates)만으로는 접근 허용/금지나 BOLA를 확정하지 않는다.
+- resp.owner_source=config는 운영자가 검토한 소유자 설정으로 읽은 owners/owner_status/owner_is_other(1=타인 소유 포함, 0=모두 요청자 소유, -1=미확인)다. resp.owner_source=name은 설정이 없는 API에서 필드 이름 목록으로 뽑은 미확인 후보(resp.owner_candidates)이며 확정 소유자가 아니다. read_access=owner_only는 소유자 전용, read_access=authenticated는 인증 사용자의 타인 객체 조회 허용 정책이다. 정책 키가 없거나 legacy owner_only=false이면 미확인이다. public, 소유자 불일치(owner_is_other=1) 또는 이름 기반 후보(owner_candidates)만으로는 접근 허용/금지나 BOLA를 확정하지 않는다.
 - session.relations는 이름과 무관하게 앞선 응답 값이 뒤 요청에 재사용된 후보 관측이다. 가명 값의 일치가 요청자 신원·소유자·접근 정책을 증명하지 않으며 ev:session:relations는 observation으로만 인용한다.
 - anchor의 object가 자기 식별자와 같은 가명인지, 정찰이나 앞선 응답에서 얻은 객체인지, anchor 응답(status·resp.fields·resp.owners 예: owner 가명)이 누구 객체를 반환했는지를 순서대로 확인한다.
-- 세션 근거 참조: ev:session:flow는 전체 흐름·생략 구간(observation), ev:session:identity는 로그인 응답 또는 검토된 자기 조회 응답(actors.source=config)으로 식별자가 확인된 요청 주체 또는 인증 정보 없는 익명 요청(identity), ev:session:authorization은 검토된 소유자 전용(owner_only) 정책에서 요청 주체(actors.user)와 anchor 소유자(resp.owners)를 비교한 결과(authorization), ev:session:object는 anchor.object와 from 연결(object), ev:session:access는 수집된 응답 본문(logged=="full" 및 fields/list) 또는 401/403 차단 근거(access)를 가리킨다.
+- 세션 근거 참조: ev:session:flow는 전체 흐름·생략 구간(observation), ev:session:identity는 로그인 응답 또는 검토된 자기 조회 응답(actors.source=config)으로 식별자가 확인된 요청 주체 또는 인증 정보 없는 익명 요청(identity), ev:session:authorization은 명시적으로 검토된 read_access 정책에서 나온 허용 또는 소유자 비교 결과(authorization), ev:session:object는 anchor.object와 from 연결(object), ev:session:access는 수집된 응답 본문(logged=="full" 및 fields/list) 또는 401/403 차단 근거(access)를 가리킨다.
 - 로그인 기록 없이 actor 별칭만 있으면 identity는 unknown, 응답 본문이 수집되지 않은 HTTP 200만 있으면 access는 unknown으로 둔다.
 - events[].auth는 요청에 인증 정보가 있었는지(present/none)만 나타낸다. object는 경로·쿼리의 객체 식별자(사용자 지칭 쿼리 키 포함)의 가명이다.
 - 세션 흐름이 있을 때 evidence[].reason에는 seq를 들어 흐름을 적는다(예: "정찰(seq 1) → 로그인(seq 3, A1 user.id=V3) → 객체 V2 조회(seq 5) → 200 owner=V5").
@@ -437,10 +487,46 @@ confidence는 0~1 숫자, 미확인은 -1. context.refs는 []이다.
                                'output_schema': generation_schema(catalog(prepared), facts)}, ensure_ascii=False)
 
 
+_AZURE_SYSTEM = """저장된 API 읽기 인가 근거를 한국어로 설명하고 주어진 JSON 규격을 따르라.
+근거는 log_facts와 observations에 있는 범주값이다. ref는 해당 범주와 같은 basis 항목에만 인용하라.
+log_facts에 명시된 상태는 고정이다. 연결된 로그인 기록과 식별 단서(login_link)는 신원 근거다.
+객체 지정과 응답이 확인된 상태(object_and_response)에서는 object=confirmed를 쓸 수 있다.
+독립적인 허용·거부 근거가 없으면 authorization=unknown이다. 근거가 없는 상태는 unknown으로 두라.
+신원과 객체가 확인된 경우 allowed+returned 또는 denied+blocked는 정상, denied+returned는 BOLA다.
+anonymous+blocked는 정상이다. 그 외는 보류이며 context.limitations에 부족한 근거를 쓰라.
+reason은 conclusion_reasons에서 판정 조합에 맞는 문장 그대로 골라라. evidence에는 전달된 각 ref의
+해석을 한 번씩 적어라. 근거를 지어내지 말라. confidence를 모르면 -1이다.
+context.refs와 context.suggested_checks는 빈 배열로 두라."""
+
+
+def _azure_prompt(prepared: dict, facts: dict[str, str]) -> tuple[str, dict[str, str]]:
+    """Build the external payload from fixed literals, never from evidence text or session values."""
+    session = prepared.get('session')
+    session_evidence = session_refs(session)
+    anchor = _session_anchor(session) or {}
+    status = anchor.get('status')
+    session_observations = {'identity': 'login_link'}
+    if type(status) is int and 100 <= status <= 599:
+        session_observations['object'] = 'object_and_response'
+    observations, refs = {}, {}
+    for kind in STAGE2_BASIS_STATES:
+        ref = f'ev:session:{kind}'
+        state = facts.get(kind)
+        if state is None and ref in session_evidence:
+            state = session_observations.get(kind)
+        if state is not None:
+            refs[ref] = kind
+            observations[ref] = state
+    return json.dumps({'log_facts': facts, 'observations': observations,
+                       'conclusion_reasons': REASONS}, ensure_ascii=False), refs
+
+
 def analyze_stage2(prepared: dict, *, analysis_id=None, backend=None, config=None) -> dict:
-    """Return {result, model_calls, elapsed_seconds}; failures remain execution failures."""
-    started, calls = perf_counter(), 0
+    """Return the result, analysis duration and safe per-call telemetry."""
+    started, calls, model_call_telemetry = perf_counter(), 0, []
     context = {'model': None, 'model_version': None, 'transfer_policy': None}
+    gate = {'configured_repetitions': 1, 'completed_repetitions': 0,
+            'outcome': 'not_run', 'decisions': []}
     valid_id = (analysis_id is None or type(analysis_id) is int and -(2**53 - 1) <= analysis_id <= 2**53 - 1
                 or isinstance(analysis_id, str) and bool(analysis_id.strip()) and len(analysis_id) <= 256)
     if not valid_id:
@@ -449,8 +535,31 @@ def analyze_stage2(prepared: dict, *, analysis_id=None, backend=None, config=Non
     def finish(status, code=None, analysis=None, validation_error=None):
         result = make_stage2_result(status, analysis_id=analysis_id, analysis=analysis, error_code=code,
                                     evidence_catalog=catalog(prepared) if analysis else {}, **context)
-        return {'result': result, 'model_calls': calls, 'elapsed_seconds': perf_counter() - started,
-                'analyzer_version': ANALYZER_VERSION, 'validation_error': validation_error}
+        analysis_elapsed = perf_counter() - started
+        return {'result': result, 'model_calls': calls, 'elapsed_seconds': analysis_elapsed,
+                'analysis_elapsed_seconds': analysis_elapsed,
+                'model_call_telemetry': model_call_telemetry,
+                'analyzer_version': ANALYZER_VERSION, 'validation_error': validation_error,
+                'decision_gate': deepcopy(gate)}
+
+    def fixed_error_code(error):
+        if isinstance(error, ModelUnavailable):
+            return error.code if error.code in STAGE2_ERROR_CODES['unavailable'] else 'model_error'
+        if isinstance(error, ModelResponseError):
+            return error.code if error.code in STAGE2_ERROR_CODES['error'] else 'backend_error'
+        if isinstance(error, Stage2ContractError):
+            return error.code if error.code in STAGE2_ERROR_CODES['error'] else 'backend_error'
+        return 'backend_error'
+
+    def call_record(attempt, call_elapsed, outcome, *, error_code=None, usage=()):
+        record = {'attempt': attempt, 'elapsed_seconds': call_elapsed,
+                  'outcome': outcome, 'error_code': error_code}
+        try:
+            record.update(dict(safe_model_usage(dict(usage))))
+        except (TypeError, ValueError):
+            pass
+        model_call_telemetry.append(record)
+        return record
 
     if not valid_id:
         return finish('error', 'invalid_input')
@@ -458,8 +567,10 @@ def analyze_stage2(prepared: dict, *, analysis_id=None, backend=None, config=Non
         config = load_stage2_config() if config is None else validate_stage2_config(config)
     except Exception:
         return finish('unavailable', 'config_invalid')
+    gate['configured_repetitions'] = config['decision_repetitions']
     context['model'], context['model_version'] = _model_identity(backend, config)
     context['transfer_policy'] = config['data_scope']
+    use_azure = config['backend'] == AZURE_BACKEND
     try:
         # Rebuild the snapshot to validate even stored/caller-supplied input.
         if prepared['schema_version'] not in (INPUT_VERSION, SESSION_INPUT_VERSION):
@@ -480,50 +591,115 @@ def analyze_stage2(prepared: dict, *, analysis_id=None, backend=None, config=Non
                 session, include_masked=stage2_prefix_previews_enabled())}
         if rebuilt != prepared:
             raise ValueError('invalid input')
-        system, user = render_stage2_prompt(prepared)
+        evidence_catalog = catalog(prepared)
         facts = input_facts(prepared)
         # #312: a decision whose whole combination is log facts needs no model call.
-        decided = fact_analysis(facts, catalog(prepared))
+        decided = fact_analysis(facts, evidence_catalog)
         if decided is not None:
             decided = validate_conclusion(check_facts(
-                validate_stage2_analysis(decided, evidence_catalog=catalog(prepared)), facts))
+                validate_stage2_analysis(decided, evidence_catalog=evidence_catalog), facts))
+        elif use_azure:
+            system = _AZURE_SYSTEM
+            user, evidence_catalog = _azure_prompt(prepared, facts)
+        else:
+            system, user = render_stage2_prompt(prepared)
     except Exception:
         return finish('error', 'invalid_input')
     if decided is not None:
         context['model'] = FACT_MODEL
+        if use_azure:
+            context['model_version'] = context['transfer_policy'] = None
+        gate.update(outcome='deterministic_facts', decisions=[decided['decision']])
         return finish('ok', analysis=decided)
     try:
         if backend is None:
             from .backends.ollama import OllamaBackend
-            backend = OllamaBackend(model=config['model'], endpoint=config['endpoint'],
-                                    timeout_seconds=config['timeout_seconds'], temperature=config.get('temperature', 0),
-                                    max_output_tokens=config['max_output_tokens'])
+            backend_type = AzureOpenAIBackend if use_azure else OllamaBackend
+            backend = backend_type(model=config['model'], endpoint=config['endpoint'],
+                                   timeout_seconds=config['timeout_seconds'], temperature=config.get('temperature', 0),
+                                   max_output_tokens=config['max_output_tokens'])
         context['model'], context['model_version'] = _model_identity(backend, config)
-        prompt = system
-        for retry in (False, True):
-            calls += 1
-            # Production Ollama uses constrained output. Injected text backends keep
-            # the same validation and are useful for deterministic failure tests.
-            if hasattr(backend, 'generate_structured'):
-                text = backend.generate_structured(prompt, user, generation_schema(catalog(prepared), input_facts(prepared)))
-            else:
-                text = backend.generate(prompt, user)
-            if not isinstance(text, str) or not text.strip():
-                return finish('error', 'empty_response')
-            analysis = parse_stage2_analysis(text, evidence_catalog=catalog(prepared))
-            analysis = validate_conclusion(check_facts(analysis, input_facts(prepared)))
-            # The model still decides; a basis that names one decision while it picks another is asked once more.
-            if retry or implied_decision(analysis) in (None, analysis['decision']):
-                break
-            prompt = system + '\n' + consistency_note(analysis)
-        return finish('ok', analysis=check_consistency(analysis))
+        schema = generation_schema(evidence_catalog, facts, azure=use_azure)
+
+        def generate_analysis() -> dict:
+            nonlocal calls
+            prompt = system
+            for retry in (False, True):
+                calls += 1
+                call_started, usage = perf_counter(), ()
+                # Production Ollama uses constrained output. Injected text backends keep
+                # the same validation and are useful for deterministic failure tests.
+                try:
+                    if hasattr(backend, 'generate_structured_result'):
+                        reply = backend.generate_structured_result(prompt, user, schema)
+                        if not isinstance(reply, ModelCallReply):
+                            raise ModelUnavailable(code='invalid_model_response')
+                        text, usage = reply.text, reply.usage
+                    elif hasattr(backend, 'generate_structured'):
+                        text = backend.generate_structured(prompt, user, schema)
+                    else:
+                        text = backend.generate(prompt, user)
+                except Exception as error:
+                    call_record(calls, perf_counter() - call_started, 'failed',
+                                error_code=fixed_error_code(error))
+                    raise
+                call_elapsed = perf_counter() - call_started
+                if not isinstance(text, str) or not text.strip():
+                    call_record(calls, call_elapsed, 'rejected', error_code='empty_response', usage=usage)
+                    raise Stage2ContractError('empty_response')
+                try:
+                    value = parse_stage2_analysis(text, evidence_catalog=evidence_catalog)
+                    if use_azure:
+                        if {item['ref'] for item in value['evidence']} != evidence_catalog.keys():
+                            raise Stage2ContractError('invalid_stage2_analysis', '$.evidence')
+                        if value['context']['suggested_checks']:
+                            raise Stage2ContractError('invalid_stage2_analysis', '$.context.suggested_checks')
+                    value = validate_conclusion(check_facts(value, facts))
+                except Exception as error:
+                    call_record(calls, call_elapsed, 'rejected', error_code=fixed_error_code(error), usage=usage)
+                    raise
+                # This corrective retry is separate from the repeated-decision gate.
+                if not retry and implied_decision(value) not in (None, value['decision']):
+                    call_record(calls, call_elapsed, 'retry', usage=usage)
+                    prompt = system + '\n' + consistency_note(value)
+                    continue
+                try:
+                    value = check_consistency(value)
+                except Exception as error:
+                    call_record(calls, call_elapsed, 'rejected', error_code=fixed_error_code(error), usage=usage)
+                    raise
+                call_record(calls, call_elapsed, 'accepted', usage=usage)
+                return value
+            raise AssertionError('unreachable')
+
+        analyses = [generate_analysis()]
+        gate['completed_repetitions'] = 1
+        gate['decisions'] = [analyses[0]['decision']]
+        if config['decision_repetitions'] == 1:
+            gate['outcome'] = 'single'
+            return finish('ok', analysis=analyses[0])
+        if analyses[0]['decision'] == '보류':
+            gate['outcome'] = 'early_pending'
+            return finish('ok', analysis=analyses[0])
+        for _ in range(config['decision_repetitions'] - 1):
+            analyses.append(generate_analysis())
+            gate['completed_repetitions'] += 1
+            gate['decisions'].append(analyses[-1]['decision'])
+        if len({analysis_signature(item) for item in analyses}) == 1:
+            gate['outcome'] = 'accepted'
+            return finish('ok', analysis=analyses[0])
+        gate['outcome'] = 'disagreement'
+        return finish('skipped', 'decision_disagreement')
     except Stage2ContractError as error:
         # Code/path are validator-owned. Do not store untrusted raw output or
         # exception text; the synthetic-fixture probe can opt in to raw capture.
+        gate['outcome'] = 'execution_failure'
         return finish('error', error.code, validation_error={'code': error.code, 'path': error.path})
     except (ModelUnavailable, ModelResponseError) as error:
+        gate['outcome'] = 'execution_failure'
         status = 'unavailable' if isinstance(error, ModelUnavailable) else 'error'
         code = error.code if error.code in STAGE2_ERROR_CODES[status] else 'backend_error'
         return finish(status, code if code in STAGE2_ERROR_CODES[status] else 'model_error')
     except Exception:
+        gate['outcome'] = 'execution_failure'
         return finish('error', 'backend_error')

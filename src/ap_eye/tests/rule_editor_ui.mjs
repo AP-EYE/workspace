@@ -7,6 +7,18 @@ const safe = (value) => String(value ?? '').replace(/[&<>"']/g, (char) =>
 const context = vm.createContext({safe, kst: String, opsTime: () => '방금', card: (_title, html) => html});
 vm.runInContext(code, context);
 
+const ownerApi = {api_id:'GET /api/users/{id}', status:'ok', actors:2, reads:10, candidates:[]};
+assert.match(context.opsOwnerRow(ownerApi, 0, {owner:'/user/id', read_access:'authenticated'}, null),
+  /value="authenticated" selected/);
+assert.match(context.opsOwnerRow(ownerApi, 0, {owner:'/user/id', owner_only:true}, null),
+  /value="owner_only" selected/);
+assert.match(context.opsOwnerRow(ownerApi, 0, {owner:'/user/id', owner_only:false}, null),
+  /value="" selected/);
+assert.equal(context.opsOwnerPick({owner:'/old', read_access:'authenticated'}, {owner:'/new'}).rule.read_access,
+  'authenticated');
+assert.equal(context.opsOwnerQuery({owner:'/old', read_access:'authenticated'}, 'userId').rule.read_access,
+  'authenticated');
+
 // #141: the rule editor uses fixed numeric conditions only; no calibrated baseline/limits.
 const initial = {version: 1, window_seconds: 300,
   event_variables: {}, derived_metrics: {},

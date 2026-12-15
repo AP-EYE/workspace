@@ -1,0 +1,1130 @@
+{
+  "analyzer_elapsed_seconds": 371.019,
+  "analyzer_invocations": 49,
+  "analyzer_version": "ap-eye.stage2-analyzer/16",
+  "bola_f1": 0.769231,
+  "bola_precision": 0.9375,
+  "bola_recall": 0.652174,
+  "case_count": 49,
+  "cases": [
+    {
+      "analyzer_version": "ap-eye.stage2-analyzer/16",
+      "case_id": "8cbd76c8497b767fcc2b7c8be7a13de3",
+      "decision": "보류",
+      "elapsed_seconds": 19.11465530001442,
+      "error_code": null,
+      "gold": "pending",
+      "input_sha256": "ccceb0ae15a031d7e1487206725f077f6a900016abeedd3afa5610cf58ef6da7",
+      "model_call_telemetry": [
+        {
+          "attempt": 1,
+          "elapsed_seconds": 19.113599500007695,
+          "error_code": null,
+          "input_tokens": 3009,
+          "outcome": "accepted",
+          "output_tokens": 447
+        }
+      ],
+      "model_calls": 1,
+      "position": 1,
+      "predicted": "pending",
+      "status": "ok",
+      "validated_result_sha256": "3076b3723f2ed048c91efc8758b5d55020a7623331abe4990a000ab503dea1eb",
+      "validation_error": null
+    },
+    {
+      "analyzer_version": "ap-eye.stage2-analyzer/16",
+      "case_id": "6da041742d5fdc1692d975add5042507",
+      "decision": "보류",
+      "elapsed_seconds": 11.415356499986956,
+      "error_code": null,
+      "gold": "normal",
+      "input_sha256": "898f360a6e9dc1a8f93a9842716ea62a6e5cdb4436606ffca4a27d3b624f0930",
+      "model_call_telemetry": [
+        {
+          "attempt": 1,
+          "elapsed_seconds": 11.41368379999767,
+          "error_code": null,
+          "input_tokens": 7634,
+          "outcome": "accepted",
+          "output_tokens": 574
+        }
+      ],
+      "model_calls": 1,
+      "position": 2,
+      "predicted": "pending",
+      "status": "ok",
+      "validated_result_sha256": "28cabeea6a62bf83076c6f3bcde3a537da38c1640c43b17b8d1c416982ac5b53",
+      "validation_error": null
+    },
+    {
+      "analyzer_version": "ap-eye.stage2-analyzer/16",
+      "case_id": "f1836dd1e5b5560d5cbc56fa694f0f99",
+      "decision": "보류",
+      "elapsed_seconds": 11.507113600004232,
+      "error_code": null,
+      "gold": "normal",
+      "input_sha256": "3522f1649400fd7efeff138da45a4cf72245dad37df31f759a34319cb6912d85",
+      "model_call_telemetry": [
+        {
+          "attempt": 1,
+          "elapsed_seconds": 11.506116400007159,
+          "error_code": null,
+          "input_tokens": 4136,
+          "outcome": "accepted",
+          "output_tokens": 679
+        }
+      ],
+      "model_calls": 1,
+      "position": 3,
+      "predicted": "pending",
+      "status": "ok",
+      "validated_result_sha256": "977ceaacee62026fabec571fe193c85f698b69a8b78ebb4b14b1323a60308713",
+      "validation_error": null
+    },
+    {
+      "analyzer_version": "ap-eye.stage2-analyzer/16",
+      "case_id": "b8c1a5dd40f72f66012926d140aa56a6",
+      "decision": "보류",
+      "elapsed_seconds": 8.575961700000335,
+      "error_code": null,
+      "gold": "normal",
+      "input_sha256": "ece4ad617245d2fa38a2770fb0412c8f8f27c3cdba76d1eeef65c0ad35b694d7",
+      "model_call_telemetry": [
+        {
+          "attempt": 1,
+          "elapsed_seconds": 8.575196899997536,
+          "error_code": null,
+          "input_tokens": 3473,
+          "outcome": "accepted",
+          "output_tokens": 485
+        }
+      ],
+      "model_calls": 1,
+      "position": 4,
+      "predicted": "pending",
+      "status": "ok",
+      "validated_result_sha256": "fcc291f1a886a8927783bf87ab55fcc482385ce8e858fe7135d257aa5e92bf74",
+      "validation_error": null
+    },
+    {
+      "analyzer_version": "ap-eye.stage2-analyzer/16",
+      "case_id": "bc33e6511e01109f28bca91f84d25314",
+      "decision": "보류",
+      "elapsed_seconds": 13.106646100000944,
+      "error_code": null,
+      "gold": "normal",
+      "input_sha256": "2fab36a6311d01daac0a29535db2fd2b938f620afd15659791696463c0289694",
+      "model_call_telemetry": [
+        {
+          "attempt": 1,
+          "elapsed_seconds": 13.104993799992371,
+          "error_code": null,
+          "input_tokens": 8296,
+          "outcome": "accepted",
+          "output_tokens": 667
+        }
+      ],
+      "model_calls": 1,
+      "position": 5,
+      "predicted": "pending",
+      "status": "ok",
+      "validated_result_sha256": "e5d3b1a73e3c703692522e254781225c9e0c9df24b6d5a7593926a02bab112f3",
+      "validation_error": null
+    },
+    {
+      "analyzer_version": "ap-eye.stage2-analyzer/16",
+      "case_id": "6c0b5047ea685d10a5c14226b6b9a018",
+      "decision": "보류",
+      "elapsed_seconds": 13.97848989997874,
+      "error_code": null,
+      "gold": "normal",
+      "input_sha256": "355134c533bf44933fe745cff574a03294023a4a06623ddaf4f59b3cc7b114cf",
+      "model_call_telemetry": [
+        {
+          "attempt": 1,
+          "elapsed_seconds": 13.976630200020736,
+          "error_code": null,
+          "input_tokens": 4685,
+          "outcome": "accepted",
+          "output_tokens": 810
+        }
+      ],
+      "model_calls": 1,
+      "position": 6,
+      "predicted": "pending",
+      "status": "ok",
+      "validated_result_sha256": "a26cf57118e53bd5ede9d1f08d4e260236b9f07869276c25e965a051831d8e3b",
+      "validation_error": null
+    },
+    {
+      "analyzer_version": "ap-eye.stage2-analyzer/16",
+      "case_id": "cd6b6310015ee22ec34846a29f1ba5ef",
+      "decision": "보류",
+      "elapsed_seconds": 13.94735239999136,
+      "error_code": null,
+      "gold": "normal",
+      "input_sha256": "ececc8b2038e0759342607809f56230224892d8fba7df741107987a6d737bb53",
+      "model_call_telemetry": [
+        {
+          "attempt": 1,
+          "elapsed_seconds": 13.944783700018888,
+          "error_code": null,
+          "input_tokens": 8488,
+          "outcome": "accepted",
+          "output_tokens": 688
+        }
+      ],
+      "model_calls": 1,
+      "position": 7,
+      "predicted": "pending",
+      "status": "ok",
+      "validated_result_sha256": "169030feaf92bc441d57ab9a168877451068d9e210bc5587625050e8215ced8d",
+      "validation_error": null
+    },
+    {
+      "analyzer_version": "ap-eye.stage2-analyzer/16",
+      "case_id": "6cc964c539d1d4d4d42ecaaafa530399",
+      "decision": "보류",
+      "elapsed_seconds": 12.294984500011196,
+      "error_code": null,
+      "gold": "normal",
+      "input_sha256": "0e1bb83f28a9ecfe4a898e417f0f885f86d2cba7c69138a079cda4ba82e5b1e4",
+      "model_call_telemetry": [
+        {
+          "attempt": 1,
+          "elapsed_seconds": 12.293419300025562,
+          "error_code": null,
+          "input_tokens": 4999,
+          "outcome": "accepted",
+          "output_tokens": 674
+        }
+      ],
+      "model_calls": 1,
+      "position": 8,
+      "predicted": "pending",
+      "status": "ok",
+      "validated_result_sha256": "42dc89021c11f5b1d47b6831d421c0f911fbf72bd75ceef21578bb5d756ad2d6",
+      "validation_error": null
+    },
+    {
+      "analyzer_version": "ap-eye.stage2-analyzer/16",
+      "case_id": "5b6d3ae557b25ee3ef673d43f6750c27",
+      "decision": "보류",
+      "elapsed_seconds": 12.935786799993366,
+      "error_code": null,
+      "gold": "normal",
+      "input_sha256": "bccf00d558d7b9f9f9e1615c67233c5a04473a31b5e8635178e92d05d75098d9",
+      "model_call_telemetry": [
+        {
+          "attempt": 1,
+          "elapsed_seconds": 12.934829399979208,
+          "error_code": null,
+          "input_tokens": 4135,
+          "outcome": "accepted",
+          "output_tokens": 738
+        }
+      ],
+      "model_calls": 1,
+      "position": 9,
+      "predicted": "pending",
+      "status": "ok",
+      "validated_result_sha256": "195e83cec050393c63d192c6c67f1535664a05bc424c784c2c588fc9e35c4a98",
+      "validation_error": null
+    },
+    {
+      "analyzer_version": "ap-eye.stage2-analyzer/16",
+      "case_id": "d2b3f8a406460253c52b2da68f513ad7",
+      "decision": "보류",
+      "elapsed_seconds": 13.53083639999386,
+      "error_code": null,
+      "gold": "normal",
+      "input_sha256": "6c7e254cf6a8cf164e18a63c1e50dbaf85df6aa54c722f665695a6fa73670ee3",
+      "model_call_telemetry": [
+        {
+          "attempt": 1,
+          "elapsed_seconds": 13.523500100011006,
+          "error_code": null,
+          "input_tokens": 10702,
+          "outcome": "accepted",
+          "output_tokens": 572
+        }
+      ],
+      "model_calls": 1,
+      "position": 10,
+      "predicted": "pending",
+      "status": "ok",
+      "validated_result_sha256": "2904a6a8fabf537687ee08be8eb4d3022a3df1921c97ca2ba42307f563050674",
+      "validation_error": null
+    },
+    {
+      "analyzer_version": "ap-eye.stage2-analyzer/16",
+      "case_id": "7d040090b962638b112b7b52b66dcb9c",
+      "decision": "보류",
+      "elapsed_seconds": 9.996440199989593,
+      "error_code": null,
+      "gold": "normal",
+      "input_sha256": "4a5a48fd746b35314aa90e1d82962d37703e0d2dbe1fab2ec729ec63e8738902",
+      "model_call_telemetry": [
+        {
+          "attempt": 1,
+          "elapsed_seconds": 9.99555700001656,
+          "error_code": null,
+          "input_tokens": 3923,
+          "outcome": "accepted",
+          "output_tokens": 528
+        }
+      ],
+      "model_calls": 1,
+      "position": 11,
+      "predicted": "pending",
+      "status": "ok",
+      "validated_result_sha256": "ce496459b3588d9c3ff59cee0480aee51c27efd6996b0126b7bdf75575d754ce",
+      "validation_error": null
+    },
+    {
+      "analyzer_version": "ap-eye.stage2-analyzer/16",
+      "case_id": "1567825d3fa5dc9dec0a061aae094bbe",
+      "decision": "보류",
+      "elapsed_seconds": 11.08099499999662,
+      "error_code": null,
+      "gold": "normal",
+      "input_sha256": "206982e5cfdc50022fe0cbd2beccf088a003f6b725dedec83c41c95e546d371f",
+      "model_call_telemetry": [
+        {
+          "attempt": 1,
+          "elapsed_seconds": 11.080014200008009,
+          "error_code": null,
+          "input_tokens": 4356,
+          "outcome": "accepted",
+          "output_tokens": 594
+        }
+      ],
+      "model_calls": 1,
+      "position": 12,
+      "predicted": "pending",
+      "status": "ok",
+      "validated_result_sha256": "c60bc49592552fb04265d94595b04420a9cd5e486ce53a659129bfff55f6f805",
+      "validation_error": null
+    },
+    {
+      "analyzer_version": "ap-eye.stage2-analyzer/16",
+      "case_id": "9c9a1e929637db04af7e18bcd4ad9ee7",
+      "decision": "보류",
+      "elapsed_seconds": 12.491671399999177,
+      "error_code": null,
+      "gold": "normal",
+      "input_sha256": "a52d5bee6f16ec7804bd58b7287c6294ae6a00e0865581f437f0e14598df6a5b",
+      "model_call_telemetry": [
+        {
+          "attempt": 1,
+          "elapsed_seconds": 12.490572100010468,
+          "error_code": null,
+          "input_tokens": 4728,
+          "outcome": "accepted",
+          "output_tokens": 673
+        }
+      ],
+      "model_calls": 1,
+      "position": 13,
+      "predicted": "pending",
+      "status": "ok",
+      "validated_result_sha256": "73850f250268ddc46aaa15febf40f5f718fc705bf2dac97db626b9824e7e3456",
+      "validation_error": null
+    },
+    {
+      "analyzer_version": "ap-eye.stage2-analyzer/16",
+      "case_id": "0695cd25405c066c76b12efa52c1dc67",
+      "decision": "보류",
+      "elapsed_seconds": 10.497183899977244,
+      "error_code": null,
+      "gold": "normal",
+      "input_sha256": "b34a2c091d52257961b71e6b2ac827d81473f00f4a77f410b3e2d2986edda2a0",
+      "model_call_telemetry": [
+        {
+          "attempt": 1,
+          "elapsed_seconds": 10.496099599986337,
+          "error_code": null,
+          "input_tokens": 4913,
+          "outcome": "accepted",
+          "output_tokens": 531
+        }
+      ],
+      "model_calls": 1,
+      "position": 14,
+      "predicted": "pending",
+      "status": "ok",
+      "validated_result_sha256": "1eee3dca8d63da7c997f0c5525a656ac4633b832bb861e47870204ddd572c74d",
+      "validation_error": null
+    },
+    {
+      "analyzer_version": "ap-eye.stage2-analyzer/16",
+      "case_id": "8720499ab314270bf077290703f1fdb5",
+      "decision": "보류",
+      "elapsed_seconds": 11.947096000018064,
+      "error_code": null,
+      "gold": "normal",
+      "input_sha256": "202cd01ec795f42fc8bad2938d104449bd6d49c585970f562e8e4f978c06b325",
+      "model_call_telemetry": [
+        {
+          "attempt": 1,
+          "elapsed_seconds": 11.94585879999795,
+          "error_code": null,
+          "input_tokens": 5749,
+          "outcome": "accepted",
+          "output_tokens": 596
+        }
+      ],
+      "model_calls": 1,
+      "position": 15,
+      "predicted": "pending",
+      "status": "ok",
+      "validated_result_sha256": "423388485a32448fcc487199c30652403ddc5c0bac498571f0ada8063e4e3fe2",
+      "validation_error": null
+    },
+    {
+      "analyzer_version": "ap-eye.stage2-analyzer/16",
+      "case_id": "07ecf91b64945a22acf5507e7d78b6ac",
+      "decision": "보류",
+      "elapsed_seconds": 12.749433899996802,
+      "error_code": null,
+      "gold": "normal",
+      "input_sha256": "9cb8c21515124d0529aee917ca2965e000e802896a9d7bcf18dd0e3f4bbfc83a",
+      "model_call_telemetry": [
+        {
+          "attempt": 1,
+          "elapsed_seconds": 12.747814099973766,
+          "error_code": null,
+          "input_tokens": 5937,
+          "outcome": "accepted",
+          "output_tokens": 630
+        }
+      ],
+      "model_calls": 1,
+      "position": 16,
+      "predicted": "pending",
+      "status": "ok",
+      "validated_result_sha256": "99b414db5624334e28de483b89a9c49abe565cc26694dd732888b32dfa4e0088",
+      "validation_error": null
+    },
+    {
+      "analyzer_version": "ap-eye.stage2-analyzer/16",
+      "case_id": "216c4095c62ddce81a5be481ffe5e423",
+      "decision": "보류",
+      "elapsed_seconds": 9.97502899999381,
+      "error_code": null,
+      "gold": "normal",
+      "input_sha256": "02e3a92b84d2ddf2a650fda4c9354482d87ce23a50ee914dfdb48e5bc4f2d86e",
+      "model_call_telemetry": [
+        {
+          "attempt": 1,
+          "elapsed_seconds": 9.974050500022713,
+          "error_code": null,
+          "input_tokens": 3662,
+          "outcome": "accepted",
+          "output_tokens": 513
+        }
+      ],
+      "model_calls": 1,
+      "position": 17,
+      "predicted": "pending",
+      "status": "ok",
+      "validated_result_sha256": "c980c94817c751953fa97cb1770ef9a46029d02e0ceb0de3745968bb57e9562b",
+      "validation_error": null
+    },
+    {
+      "analyzer_version": "ap-eye.stage2-analyzer/16",
+      "case_id": "1207be3b42a82b595354c0091c531fdf",
+      "decision": "보류",
+      "elapsed_seconds": 11.374976300023263,
+      "error_code": null,
+      "gold": "normal",
+      "input_sha256": "6c25614a02b356daa3139cdd03dafc7aeebcc1821ea044296d96e5a7969b2fa6",
+      "model_call_telemetry": [
+        {
+          "attempt": 1,
+          "elapsed_seconds": 11.374050100013847,
+          "error_code": null,
+          "input_tokens": 3801,
+          "outcome": "accepted",
+          "output_tokens": 610
+        }
+      ],
+      "model_calls": 1,
+      "position": 18,
+      "predicted": "pending",
+      "status": "ok",
+      "validated_result_sha256": "dd110b5f096774627a52b2955838e079f7be91dc3ae78b1fa1119fc95de9ba3e",
+      "validation_error": null
+    },
+    {
+      "analyzer_version": "ap-eye.stage2-analyzer/16",
+      "case_id": "987670d21d7c71d95070fef5028932da",
+      "decision": "보류",
+      "elapsed_seconds": 10.049305299995467,
+      "error_code": null,
+      "gold": "normal",
+      "input_sha256": "e9da8db3cf5cf114bb78d8afc56d70c5febe563dce4124cf9faf98c0e18c1128",
+      "model_call_telemetry": [
+        {
+          "attempt": 1,
+          "elapsed_seconds": 10.048419600003399,
+          "error_code": null,
+          "input_tokens": 3460,
+          "outcome": "accepted",
+          "output_tokens": 537
+        }
+      ],
+      "model_calls": 1,
+      "position": 19,
+      "predicted": "pending",
+      "status": "ok",
+      "validated_result_sha256": "68dc858f72e63b4d43a97c149dd970eeab979de203b09af1aecdb431e5143453",
+      "validation_error": null
+    },
+    {
+      "analyzer_version": "ap-eye.stage2-analyzer/16",
+      "case_id": "69fca9d735677bd855c8f853cdab40ea",
+      "decision": "보류",
+      "elapsed_seconds": 10.778741200017976,
+      "error_code": null,
+      "gold": "normal",
+      "input_sha256": "1ea904d9dcb0b5a37c13877b62bb0252138dd276732d5d414fb60af101733855",
+      "model_call_telemetry": [
+        {
+          "attempt": 1,
+          "elapsed_seconds": 10.777882099995622,
+          "error_code": null,
+          "input_tokens": 3462,
+          "outcome": "accepted",
+          "output_tokens": 584
+        }
+      ],
+      "model_calls": 1,
+      "position": 20,
+      "predicted": "pending",
+      "status": "ok",
+      "validated_result_sha256": "bee4f3708bdd62dbc6ec6eeed4dd8c044bb5a44dd58e1990606d14a985251d0d",
+      "validation_error": null
+    },
+    {
+      "analyzer_version": "ap-eye.stage2-analyzer/16",
+      "case_id": "e71a6f4c7ab29dcffe796630df9702ea",
+      "decision": "보류",
+      "elapsed_seconds": 10.081348100007745,
+      "error_code": null,
+      "gold": "normal",
+      "input_sha256": "c6c93adb30843d1e74805de9f3c6e11c1a08a8eb34cfecb46a07bd4cae7a9186",
+      "model_call_telemetry": [
+        {
+          "attempt": 1,
+          "elapsed_seconds": 10.080418900004588,
+          "error_code": null,
+          "input_tokens": 3804,
+          "outcome": "accepted",
+          "output_tokens": 523
+        }
+      ],
+      "model_calls": 1,
+      "position": 21,
+      "predicted": "pending",
+      "status": "ok",
+      "validated_result_sha256": "feb4221910fc381e254405b1ab6697418c7b628e4caa0a8fc3d0613265e292c6",
+      "validation_error": null
+    },
+    {
+      "analyzer_version": "ap-eye.stage2-analyzer/16",
+      "case_id": "5264eab6c05ec8b6d7ef36b37cf6e0eb",
+      "decision": "보류",
+      "elapsed_seconds": 13.271972799993819,
+      "error_code": null,
+      "gold": "normal",
+      "input_sha256": "bd411f003e5d754d2af1b1a1dbb6b98c3935f609ad09ce536d9ef47fac3646c6",
+      "model_call_telemetry": [
+        {
+          "attempt": 1,
+          "elapsed_seconds": 13.270474300021306,
+          "error_code": null,
+          "input_tokens": 4559,
+          "outcome": "accepted",
+          "output_tokens": 699
+        }
+      ],
+      "model_calls": 1,
+      "position": 22,
+      "predicted": "pending",
+      "status": "ok",
+      "validated_result_sha256": "8c99ea45cc610ff374ef2bc3b51d2da23d1897f7b9cf3e329a0c1b07e3844884",
+      "validation_error": null
+    },
+    {
+      "analyzer_version": "ap-eye.stage2-analyzer/16",
+      "case_id": "9a1bd96d258b795e72f6e08a21093107",
+      "decision": "BOLA",
+      "elapsed_seconds": 0.0024662999785505235,
+      "error_code": null,
+      "gold": "normal",
+      "input_sha256": "a8d56e93cbf11bd2fbc035c8016991cce7a9baa7362a281c2b5d219eb5aacbde",
+      "model_call_telemetry": [],
+      "model_calls": 0,
+      "position": 23,
+      "predicted": "bola",
+      "status": "ok",
+      "validated_result_sha256": "dcaa300bf7d3815553d4a1ad3b517cc32caaa681b1decaaee3c825c4d0ce5c0b",
+      "validation_error": null
+    },
+    {
+      "analyzer_version": "ap-eye.stage2-analyzer/16",
+      "case_id": "0484176c64a85e6c182e53f7dfa773d0",
+      "decision": "보류",
+      "elapsed_seconds": 8.164141799992649,
+      "error_code": null,
+      "gold": "pending",
+      "input_sha256": "cb40fdaf2c8d875cee146ed895ea79e008cfd8b16020298e17804e3742c6e26a",
+      "model_call_telemetry": [
+        {
+          "attempt": 1,
+          "elapsed_seconds": 8.16272619998199,
+          "error_code": null,
+          "input_tokens": 2803,
+          "outcome": "accepted",
+          "output_tokens": 431
+        }
+      ],
+      "model_calls": 1,
+      "position": 24,
+      "predicted": "pending",
+      "status": "ok",
+      "validated_result_sha256": "281c54b9944635827b91b4332905403d21bd4f5208c92dc6b62ca63e30086f19",
+      "validation_error": null
+    },
+    {
+      "analyzer_version": "ap-eye.stage2-analyzer/16",
+      "case_id": "8e43018350dc269d628ffff37bf5a285",
+      "decision": "보류",
+      "elapsed_seconds": 8.533877400011988,
+      "error_code": null,
+      "gold": "bola",
+      "input_sha256": "1a415483f5a5b87db186c7a7bb98d40dddd149e9016899dfa58a659f1ab73245",
+      "model_call_telemetry": [
+        {
+          "attempt": 1,
+          "elapsed_seconds": 8.532633299997542,
+          "error_code": null,
+          "input_tokens": 3187,
+          "outcome": "accepted",
+          "output_tokens": 450
+        }
+      ],
+      "model_calls": 1,
+      "position": 25,
+      "predicted": "pending",
+      "status": "ok",
+      "validated_result_sha256": "b0d9ed3312cd0a278c3f0680c203258253022fc565bd25e04060e418fba76a6c",
+      "validation_error": null
+    },
+    {
+      "analyzer_version": "ap-eye.stage2-analyzer/16",
+      "case_id": "d750071e576e6803634fc0594db4ae67",
+      "decision": "보류",
+      "elapsed_seconds": 8.936343499983195,
+      "error_code": null,
+      "gold": "bola",
+      "input_sha256": "206d449e10024fe532d24de01b9790d701d6200397b5e59fce4751459cdb11c6",
+      "model_call_telemetry": [
+        {
+          "attempt": 1,
+          "elapsed_seconds": 8.935640000010608,
+          "error_code": null,
+          "input_tokens": 3187,
+          "outcome": "accepted",
+          "output_tokens": 475
+        }
+      ],
+      "model_calls": 1,
+      "position": 26,
+      "predicted": "pending",
+      "status": "ok",
+      "validated_result_sha256": "321715a1ecc0342027141292a0081fb509d7d8ac8b4be5c3a14054c3496918e2",
+      "validation_error": null
+    },
+    {
+      "analyzer_version": "ap-eye.stage2-analyzer/16",
+      "case_id": "a751b83ff9e14d50367ff1dc9a502610",
+      "decision": "보류",
+      "elapsed_seconds": 8.543813800002681,
+      "error_code": null,
+      "gold": "bola",
+      "input_sha256": "d636c0c5aeff93a1a640a5f8bff6382b75148d5e8da44f1ac077c1950e82498e",
+      "model_call_telemetry": [
+        {
+          "attempt": 1,
+          "elapsed_seconds": 8.54305989999557,
+          "error_code": null,
+          "input_tokens": 3187,
+          "outcome": "accepted",
+          "output_tokens": 450
+        }
+      ],
+      "model_calls": 1,
+      "position": 27,
+      "predicted": "pending",
+      "status": "ok",
+      "validated_result_sha256": "c1c866ae2f8f9a579153d50912b34a15350897b2a6c060a87342252521848128",
+      "validation_error": null
+    },
+    {
+      "analyzer_version": "ap-eye.stage2-analyzer/16",
+      "case_id": "4d46d47ed31b75eb67a9f7f6491d7ffa",
+      "decision": "BOLA",
+      "elapsed_seconds": 0.000506000011228025,
+      "error_code": null,
+      "gold": "bola",
+      "input_sha256": "789a4de05d4d3351c9a96006d5ef3e1a67d3ea82c15fb3354551589ae7ae0bae",
+      "model_call_telemetry": [],
+      "model_calls": 0,
+      "position": 28,
+      "predicted": "bola",
+      "status": "ok",
+      "validated_result_sha256": "3b9c5fcc237d6a79539d42a5ba09309ccd758cf03eb07cb39cba8db8f1b22e00",
+      "validation_error": null
+    },
+    {
+      "analyzer_version": "ap-eye.stage2-analyzer/16",
+      "case_id": "d4bac88558eae5054d7dbdf43130bdc0",
+      "decision": "보류",
+      "elapsed_seconds": 12.788207599980524,
+      "error_code": null,
+      "gold": "bola",
+      "input_sha256": "5564634d399048ca3d289709e0f5fcf66d847889921e6610bee77adeef1994b8",
+      "model_call_telemetry": [
+        {
+          "attempt": 1,
+          "elapsed_seconds": 12.78735600001528,
+          "error_code": null,
+          "input_tokens": 3929,
+          "outcome": "accepted",
+          "output_tokens": 688
+        }
+      ],
+      "model_calls": 1,
+      "position": 29,
+      "predicted": "pending",
+      "status": "ok",
+      "validated_result_sha256": "1912ead871f74b8686467eeff7d40f10d1b815f140397a2a71ed3f10867ccfce",
+      "validation_error": null
+    },
+    {
+      "analyzer_version": "ap-eye.stage2-analyzer/16",
+      "case_id": "581e1e4633d6ff243c45155d1ad43e45",
+      "decision": "보류",
+      "elapsed_seconds": 8.585789000004297,
+      "error_code": null,
+      "gold": "pending",
+      "input_sha256": "500a77ffc30ca6ad35f6b1b7acae880a54c0775d59aab33c28f5cc35773133b5",
+      "model_call_telemetry": [
+        {
+          "attempt": 1,
+          "elapsed_seconds": 8.585009200003697,
+          "error_code": null,
+          "input_tokens": 2803,
+          "outcome": "accepted",
+          "output_tokens": 448
+        }
+      ],
+      "model_calls": 1,
+      "position": 30,
+      "predicted": "pending",
+      "status": "ok",
+      "validated_result_sha256": "0fb03197d82eeba503d019188560fe9deb9f7f8012077cced79abeb82f1654c7",
+      "validation_error": null
+    },
+    {
+      "analyzer_version": "ap-eye.stage2-analyzer/16",
+      "case_id": "ae9c2763c4281f6ca88f0ceaac429d3e",
+      "decision": "보류",
+      "elapsed_seconds": 8.692531000007875,
+      "error_code": null,
+      "gold": "bola",
+      "input_sha256": "5b1d3161a7b2b39eb16f2dead4c37cfbfa27f5584bc0e9863ca743e7ff913d4a",
+      "model_call_telemetry": [
+        {
+          "attempt": 1,
+          "elapsed_seconds": 8.691395300003933,
+          "error_code": null,
+          "input_tokens": 3186,
+          "outcome": "accepted",
+          "output_tokens": 450
+        }
+      ],
+      "model_calls": 1,
+      "position": 31,
+      "predicted": "pending",
+      "status": "ok",
+      "validated_result_sha256": "a291a7850fc7caa5c80cc3f80e1f8e0f5ac935fc704ff12ce7a914c5ec2f5593",
+      "validation_error": null
+    },
+    {
+      "analyzer_version": "ap-eye.stage2-analyzer/16",
+      "case_id": "5522ea92aa6da7e44813766018d901cf",
+      "decision": "보류",
+      "elapsed_seconds": 14.437628200015752,
+      "error_code": null,
+      "gold": "pending",
+      "input_sha256": "ba91f01399c9bbae74a91bd28ff375fa2b9b034e4b4a412e503e9d356519f0b9",
+      "model_call_telemetry": [
+        {
+          "attempt": 1,
+          "elapsed_seconds": 14.435829900001409,
+          "error_code": null,
+          "input_tokens": 7733,
+          "outcome": "accepted",
+          "output_tokens": 662
+        }
+      ],
+      "model_calls": 1,
+      "position": 32,
+      "predicted": "pending",
+      "status": "ok",
+      "validated_result_sha256": "66930a944be5b295d83697b662fb6b19aa00e0d514807718c635ca8dbd37f42c",
+      "validation_error": null
+    },
+    {
+      "analyzer_version": "ap-eye.stage2-analyzer/16",
+      "case_id": "25a0ebbce4c500f5172a130b023220ec",
+      "decision": "BOLA",
+      "elapsed_seconds": 0.0010079000203404576,
+      "error_code": null,
+      "gold": "bola",
+      "input_sha256": "928b811256cbb54c01c573b2dec907c8b3bfbab33556124a48bcf4614bf3cc3e",
+      "model_call_telemetry": [],
+      "model_calls": 0,
+      "position": 33,
+      "predicted": "bola",
+      "status": "ok",
+      "validated_result_sha256": "b1b7e8a65714a777231e0a0c89dc250231b0d18192c94db992a5a5b2ab81ac3a",
+      "validation_error": null
+    },
+    {
+      "analyzer_version": "ap-eye.stage2-analyzer/16",
+      "case_id": "1cc8742ce977ab46aa7c497100d1ddfe",
+      "decision": "BOLA",
+      "elapsed_seconds": 0.0006424000021070242,
+      "error_code": null,
+      "gold": "bola",
+      "input_sha256": "3e093b6ec4ed51b9c764e762a1bee5e22b092cfe038ee1e04469dfd65cb3ece6",
+      "model_call_telemetry": [],
+      "model_calls": 0,
+      "position": 34,
+      "predicted": "bola",
+      "status": "ok",
+      "validated_result_sha256": "a94d3d768d115ccac4967fa661413bb69c34ccc1571ea3cad162c773fb4631d5",
+      "validation_error": null
+    },
+    {
+      "analyzer_version": "ap-eye.stage2-analyzer/16",
+      "case_id": "9e9afee9b3f47281b8640b3e7d37f910",
+      "decision": "BOLA",
+      "elapsed_seconds": 0.0008042999834287912,
+      "error_code": null,
+      "gold": "bola",
+      "input_sha256": "2744b5a7f91b95c0f9fc8c25df97b58d0f36164617bc663c2eb639fc362daf4e",
+      "model_call_telemetry": [],
+      "model_calls": 0,
+      "position": 35,
+      "predicted": "bola",
+      "status": "ok",
+      "validated_result_sha256": "20b7805f952596ac2c0bae00fcb16f1e27c4398c56ac2891ed9a68780b91b92c",
+      "validation_error": null
+    },
+    {
+      "analyzer_version": "ap-eye.stage2-analyzer/16",
+      "case_id": "a62174b1f03ac6382d95c69eb3c50575",
+      "decision": "BOLA",
+      "elapsed_seconds": 0.0011092999775428325,
+      "error_code": null,
+      "gold": "bola",
+      "input_sha256": "d589554b0ff2dd1805f0be5d8516aed13d6f69df1642a45ed564fef79c452de7",
+      "model_call_telemetry": [],
+      "model_calls": 0,
+      "position": 36,
+      "predicted": "bola",
+      "status": "ok",
+      "validated_result_sha256": "ee74e33ae7cd4aed818d86feaf568e90b30e40f3c179e1b8e5994e29d53768c3",
+      "validation_error": null
+    },
+    {
+      "analyzer_version": "ap-eye.stage2-analyzer/16",
+      "case_id": "cd1416696dcc70e094d84ba2c88a12b1",
+      "decision": "BOLA",
+      "elapsed_seconds": 0.0006726999999955297,
+      "error_code": null,
+      "gold": "bola",
+      "input_sha256": "7f708a067a216eded7375f3a4acfe3378aa6b08aa4441db42ef0dff22b5a5630",
+      "model_call_telemetry": [],
+      "model_calls": 0,
+      "position": 37,
+      "predicted": "bola",
+      "status": "ok",
+      "validated_result_sha256": "dc563e409105e9bed097cf4e8f831d73d85edc4307a205eadceabd6e24e66a6d",
+      "validation_error": null
+    },
+    {
+      "analyzer_version": "ap-eye.stage2-analyzer/16",
+      "case_id": "1f41e7294fec24470e8b5c46fdafd93e",
+      "decision": "BOLA",
+      "elapsed_seconds": 0.0010404999775346369,
+      "error_code": null,
+      "gold": "bola",
+      "input_sha256": "1aae9b9e5b784069813942e4356eb05e23f02e3318d18f24eaf31f5cb2740e15",
+      "model_call_telemetry": [],
+      "model_calls": 0,
+      "position": 38,
+      "predicted": "bola",
+      "status": "ok",
+      "validated_result_sha256": "504cfc1fbd680045b10ad114e9b01e9f9a6a1d2ebcc415cdff3f0caa071154d0",
+      "validation_error": null
+    },
+    {
+      "analyzer_version": "ap-eye.stage2-analyzer/16",
+      "case_id": "2fff13165313c3c380433d5531e7a574",
+      "decision": "BOLA",
+      "elapsed_seconds": 0.014931399986380711,
+      "error_code": null,
+      "gold": "bola",
+      "input_sha256": "4c5ac73bdf3195b2ddd35cf108855e559ad38760b1d2a4d880f424ca57cef321",
+      "model_call_telemetry": [],
+      "model_calls": 0,
+      "position": 39,
+      "predicted": "bola",
+      "status": "ok",
+      "validated_result_sha256": "897be8d8984850b6d151c9441b5a8731e202ac0dece9955dabab529d5b8adbab",
+      "validation_error": null
+    },
+    {
+      "analyzer_version": "ap-eye.stage2-analyzer/16",
+      "case_id": "0d9adeba85728225957af6e235812c4b",
+      "decision": "BOLA",
+      "elapsed_seconds": 0.0012397000100463629,
+      "error_code": null,
+      "gold": "bola",
+      "input_sha256": "4e3f0b2d4bb68a406be4bf25a18dd249c553bc7becd6165c0bb80c15ce25e983",
+      "model_call_telemetry": [],
+      "model_calls": 0,
+      "position": 40,
+      "predicted": "bola",
+      "status": "ok",
+      "validated_result_sha256": "d814975dddf1f939e4281afc6e8ae43b30314d2b4171c12730fd6f176186f66e",
+      "validation_error": null
+    },
+    {
+      "analyzer_version": "ap-eye.stage2-analyzer/16",
+      "case_id": "99ff5d2835b98b7a7fe69f11a6578c2b",
+      "decision": "BOLA",
+      "elapsed_seconds": 0.0011902999831363559,
+      "error_code": null,
+      "gold": "bola",
+      "input_sha256": "54e028c18fd4d2b312782da22d037589cf014ccc454eda087dcd52cbca8765ee",
+      "model_call_telemetry": [],
+      "model_calls": 0,
+      "position": 41,
+      "predicted": "bola",
+      "status": "ok",
+      "validated_result_sha256": "a6c1abce91d5f1427ce463abb55953d77a6b242a55e072725807d53c8d0c25da",
+      "validation_error": null
+    },
+    {
+      "analyzer_version": "ap-eye.stage2-analyzer/16",
+      "case_id": "fe01901162ed19bdcdef7419f5232d14",
+      "decision": "BOLA",
+      "elapsed_seconds": 0.0005704000068362802,
+      "error_code": null,
+      "gold": "bola",
+      "input_sha256": "f663ba42533215af57ef4cd10d483484f306380c2b0f65603484bf7cb330ab55",
+      "model_call_telemetry": [],
+      "model_calls": 0,
+      "position": 42,
+      "predicted": "bola",
+      "status": "ok",
+      "validated_result_sha256": "44c164ca790e500c15aa8d95541f705ad850f46c9a1b51bf79063d1f7bedb37f",
+      "validation_error": null
+    },
+    {
+      "analyzer_version": "ap-eye.stage2-analyzer/16",
+      "case_id": "6d3c550e6bcc89e101105c968fdf14c9",
+      "decision": "BOLA",
+      "elapsed_seconds": 0.0010637999803293496,
+      "error_code": null,
+      "gold": "bola",
+      "input_sha256": "9bfbef27da6026c70cd4d9a22cd4e838e4f66eed96e8e22d034abe4b0d82aea6",
+      "model_call_telemetry": [],
+      "model_calls": 0,
+      "position": 43,
+      "predicted": "bola",
+      "status": "ok",
+      "validated_result_sha256": "788d228c9f84bde15514b67fe827f515a092105067427de436035ab64f037492",
+      "validation_error": null
+    },
+    {
+      "analyzer_version": "ap-eye.stage2-analyzer/16",
+      "case_id": "d01da2757f7c83c44d089ae8935337a0",
+      "decision": "보류",
+      "elapsed_seconds": 9.274379299982684,
+      "error_code": null,
+      "gold": "bola",
+      "input_sha256": "e7ddd00cdb1fea1aac014ed42b3f52b5c6a29db75961813eb5e3fd60d877828b",
+      "model_call_telemetry": [
+        {
+          "attempt": 1,
+          "elapsed_seconds": 9.273018700012472,
+          "error_code": null,
+          "input_tokens": 3189,
+          "outcome": "accepted",
+          "output_tokens": 471
+        }
+      ],
+      "model_calls": 1,
+      "position": 44,
+      "predicted": "pending",
+      "status": "ok",
+      "validated_result_sha256": "46c3fec107426f6566481fe3353ee09d160066151c4230c391a54e7d7401a469",
+      "validation_error": null
+    },
+    {
+      "analyzer_version": "ap-eye.stage2-analyzer/16",
+      "case_id": "57103d64acf12606d8362b787093a1fd",
+      "decision": "보류",
+      "elapsed_seconds": 8.499157599988393,
+      "error_code": null,
+      "gold": "bola",
+      "input_sha256": "5a561f9486d8b0545073c86f5c60f590f117ea2a43f8ba1e9c13cd55aea67006",
+      "model_call_telemetry": [
+        {
+          "attempt": 1,
+          "elapsed_seconds": 8.498391199973412,
+          "error_code": null,
+          "input_tokens": 3349,
+          "outcome": "accepted",
+          "output_tokens": 440
+        }
+      ],
+      "model_calls": 1,
+      "position": 45,
+      "predicted": "pending",
+      "status": "ok",
+      "validated_result_sha256": "c712c5b69624d2f637e43229f17855bbb81d753238780ad2ab57a665d55182a9",
+      "validation_error": null
+    },
+    {
+      "analyzer_version": "ap-eye.stage2-analyzer/16",
+      "case_id": "e519fd4773b9ff6b10c460af893c0c4b",
+      "decision": "보류",
+      "elapsed_seconds": 9.83265319999191,
+      "error_code": null,
+      "gold": "bola",
+      "input_sha256": "a9f0f4107ff31327db5f7e7c8684d154debbbf2fc373a49edefe56a49c89d033",
+      "model_call_telemetry": [
+        {
+          "attempt": 1,
+          "elapsed_seconds": 9.831851700000698,
+          "error_code": null,
+          "input_tokens": 3509,
+          "outcome": "accepted",
+          "output_tokens": 514
+        }
+      ],
+      "model_calls": 1,
+      "position": 46,
+      "predicted": "pending",
+      "status": "ok",
+      "validated_result_sha256": "6c07263a8e5a5d0aca8276d6953cbdae32af17907e6ef1647b375dfa166f3b40",
+      "validation_error": null
+    },
+    {
+      "analyzer_version": "ap-eye.stage2-analyzer/16",
+      "case_id": "e524c48fc5a503e1d871442fad2f569d",
+      "decision": "BOLA",
+      "elapsed_seconds": 0.000464599987026304,
+      "error_code": null,
+      "gold": "bola",
+      "input_sha256": "697664ebc8cc9ce2f46d7980068d2a374eba9d64448f5b53e5c3862d7edeb04a",
+      "model_call_telemetry": [],
+      "model_calls": 0,
+      "position": 47,
+      "predicted": "bola",
+      "status": "ok",
+      "validated_result_sha256": "d9ca929fca4c550eefef94eb996b3511367fbbf9092f81e0791b5e4f745f55f3",
+      "validation_error": null
+    },
+    {
+      "analyzer_version": "ap-eye.stage2-analyzer/16",
+      "case_id": "3d7a06cb61778ff360813f1cd0dc1c93",
+      "decision": "BOLA",
+      "elapsed_seconds": 0.0005909999890718609,
+      "error_code": null,
+      "gold": "bola",
+      "input_sha256": "6dc9ca944ee578b9f1cdf352719931a0eae8500fd51ded86e93b3459a91ec6ca",
+      "model_call_telemetry": [],
+      "model_calls": 0,
+      "position": 48,
+      "predicted": "bola",
+      "status": "ok",
+      "validated_result_sha256": "65d3203215f09ac4a20f8fa8e8135bc06949e404fc95943284575b3802346742",
+      "validation_error": null
+    },
+    {
+      "analyzer_version": "ap-eye.stage2-analyzer/16",
+      "case_id": "cdca1f964e2a902e1405e4638e4f956f",
+      "decision": "BOLA",
+      "elapsed_seconds": 0.0007921000069472939,
+      "error_code": null,
+      "gold": "bola",
+      "input_sha256": "5bbbee1dd2813daa8f7f9319cda019e7949b57b77a9db1dc7da26c740e7fe2ab",
+      "model_call_telemetry": [],
+      "model_calls": 0,
+      "position": 49,
+      "predicted": "bola",
+      "status": "ok",
+      "validated_result_sha256": "ebb7b7755b719ffc89c97bf9b7ab98fed79357844b5f4cf786b6691257e1252a",
+      "validation_error": null
+    }
+  ],
+  "cases_sha256": "0574480d673a4a2870260246895e33677b5ceb41710185c5bc2d6b80044b6cf5",
+  "cohort_id": "artex-corrected-49-39ecf4f",
+  "confusion_matrix": {
+    "bola": {
+      "bola": 15,
+      "pending": 8
+    },
+    "normal": {
+      "bola": 1,
+      "pending": 21
+    },
+    "pending": {
+      "pending": 4
+    }
+  },
+  "decision": {
+    "bola": 16,
+    "pending": 33
+  },
+  "decisive_cases": 16,
+  "decisive_correct": 15,
+  "decisive_coverage": 0.326531,
+  "decisive_precision": 0.9375,
+  "duplicate_input_groups": 0,
+  "exact_match": 19,
+  "exact_match_rate": 0.387755,
+  "internal_retry_calls": 0,
+  "model": "qwen3.5:4b",
+  "model_call_elapsed_seconds": 370.945,
+  "model_calls": 33,
+  "model_digest": "d8b0f5e9760cd1682034f292d7ef72ec46f432149be0df7574bf2d6e92e38c04",
+  "one_model_call_cases": 33,
+  "schema": "ap-eye.stage2-corrected-49-score/1",
+  "status": {
+    "ok": 49
+  },
+  "unique_input_sha256": 49,
+  "zero_model_call_cases": 16
+}
