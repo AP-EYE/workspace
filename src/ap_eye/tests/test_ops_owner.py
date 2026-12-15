@@ -214,6 +214,10 @@ class _FakeStage2Conn:
             key, username, payload_arg = params[0], params[1], params[2]
             self.records[key] = {"id": key, "kind": "analysis", "username": username, "payload": deepcopy(payload_arg.obj)}
             self._one = {"id": key}
+        elif text.startswith("INSERT INTO ops_records") and params[1] == stage2_jobs.KIND:
+            key, kind, username, payload = params
+            self.records[key] = {"id": key, "kind": kind, "username": username, "payload": deepcopy(payload.obj), "at": BASE}
+            self._one = deepcopy(self.records[key])
         elif text.startswith("SELECT id,username,payload FROM ops_records WHERE kind=%s") and params[0] == stage2_jobs.KIND:
             env = params[1]
             for rec in self.records.values():
@@ -347,7 +351,7 @@ class Stage1AndStage2ConsistencyTests(unittest.TestCase):
                 captured_envs = []
                 real_mcp_enrich = mcp_context.enrich
 
-                def fake_mcp_enrich(prep, req_id, cfg, trace, *, ownership=None):
+                def fake_mcp_enrich(prep, req_id, cfg, trace, *, ownership, evidence_config):
                     from ap_eye.collector.es_mcp import fetch_session
                     captured = {}
                     # mcp_context와 동일하게 AP_EYE_OWNERSHIP 대신 AP_EYE_OWNERSHIP_JSON을 전달하는지 검증
@@ -356,11 +360,14 @@ class Stage1AndStage2ConsistencyTests(unittest.TestCase):
                         raise OSError("stop")
                     with patch("ap_eye.ops.mcp_context.stdio_client", side_effect=spy_stdio):
                         try:
-                            real_mcp_enrich(prep, req_id, cfg, {}, backend=object(), ownership=ownership)
+                            real_mcp_enrich(prep, req_id, cfg, {}, backend=object(), ownership=ownership,
+                                            evidence_config=evidence_config)
                         except mcp_context.MCPContextError:
                             pass
                     captured_envs.append(captured)
-                    with patch.dict(os.environ, {"AP_EYE_OWNERSHIP_JSON": captured["AP_EYE_OWNERSHIP_JSON"]}), \
+                    policy = "AP_EYE_OWNERSHIP_EVIDENCE_JSON"
+                    self.assertEqual(json.loads(captured[policy]), [startup.revision[:12], None])
+                    with patch.dict(os.environ, {k: captured[k] for k in ("AP_EYE_OWNERSHIP_JSON", policy)}), \
                          patch("ap_eye.collector.es_mcp.es_search", return_value=search):
                         fetched = fetch_session(req_id)
                     trace.update(status="ok", context_model_calls=1)
@@ -423,7 +430,8 @@ class Stage1AndStage2ConsistencyTests(unittest.TestCase):
         }
         seen_ownerships = []
 
-        def fake_enrich(prep, _req_id, *, ownership=None):
+        def fake_enrich(prep, _req_id, *, ownership=None, evidence_config=None):
+            self.assertEqual(evidence_config, (resolved_obj.revision[:12],))
             seen_ownerships.append(ownership)
             return {**prep, "schema_version": "ap-eye.stage2-input/2",
                     "session": {"schema_version": "ap-eye.session-summary/1", "events": []}}
@@ -436,7 +444,7 @@ class Stage1AndStage2ConsistencyTests(unittest.TestCase):
         self.assertEqual((seen_ownerships[0].revision, seen_ownerships[0].to_dict()),
                          (resolved_obj.revision, resolved_obj.to_dict()))
 
-    def test_server_create_app_passes_startup_ownership_to_stage2_worker(self):
+    def test_server_create_app_passes_active_ownership_to_stage2_worker(self):
         from fastapi.testclient import TestClient
         from ap_eye.ops.server import create_app
         from ap_eye.tests.test_inventory_store import DSN
@@ -468,7 +476,7 @@ class Stage1AndStage2ConsistencyTests(unittest.TestCase):
 
         self.assertEqual(len(captured), 1)
         self.assertIs(captured[0][0], stage2_jobs.run_worker)
-        self.assertIs(captured[0][2]["ownership"], app.state.ownership)
+        self.assertIs(captured[0][2]["ownership"], app.state.active_ownership)
 
 
 if __name__ == "__main__":

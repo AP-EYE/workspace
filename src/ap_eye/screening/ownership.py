@@ -65,6 +65,19 @@ OWNER_STATUSES = ("ok", "not_configured", "no_success", "no_body", "no_owner", "
 READ_ACCESS_POLICIES = frozenset({"owner_only", "authenticated"})
 
 
+ANY_CONFIG = object()  # callers that do not know which configuration produced gateway evidence
+
+
+def other_evidence_config(event: dict, expected=ANY_CONFIG) -> bool:
+    """Both stages reject gateway owner/login evidence made with another configuration.
+
+    Body-only events are interpreted locally with the current rules. File settings may
+    explicitly accept None (unmarked gateway evidence); saved settings accept only their mark.
+    """
+    evidence = event.get("evidence")
+    return expected is not ANY_CONFIG and isinstance(evidence, dict) and evidence.get("config") not in expected
+
+
 def _parse_ownership_config(config: object) -> 'Ownership':
     if not isinstance(config, dict):
         raise ValueError('ownership config must be an object')

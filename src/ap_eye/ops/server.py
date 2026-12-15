@@ -115,7 +115,7 @@ def create_app(dsn: str, *, test_source: str | None = None, stage2_backend=None)
         stage2_worker = threading.Thread(target=run_stage2_worker, args=(dsn, stopped),
                                         kwargs={'environment': 'test' if test_source else 'observed',
                                                 'backend': stage2_backend,
-                                                'ownership': _app.state.ownership},
+                                                'ownership': _app.state.active_ownership},
                                         name='ap-eye-stage2', daemon=True)
         stage2_worker.start()
         worker = None

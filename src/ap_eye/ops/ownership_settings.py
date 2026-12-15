@@ -258,6 +258,15 @@ def provenance(info: dict) -> dict:
     return {key: info[key] for key in ('source', 'version', 'revision') if info.get(key) is not None}
 
 
+def evidence_marks(info: dict) -> tuple[str | None, ...]:
+    """Gateway marks accepted for the same policy, live or frozen in a queued job."""
+    source = info.get('source')
+    if source not in ('saved', 'env'):
+        return ()
+    mark = config_mark(info['revision'])
+    return (mark, None) if source == 'env' else (mark,)
+
+
 class Active:
     """Which ownership configuration the first stage uses now (#288, decision 3).
 
@@ -300,7 +309,7 @@ class Active:
         else:
             return None, dict(NONE), None
         info['revision'] = ownership.revision
-        info['evidence'] = (config_mark(ownership.revision),) + ((None,) if info['source'] == 'env' else ())
+        info['evidence'] = evidence_marks(info)
         info['logins'] = _digest({name: config.get(name) or {} for name in ('logins', 'selves')})
         return ownership, info, config
 

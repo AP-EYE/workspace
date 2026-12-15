@@ -25,7 +25,7 @@ from ap_eye.model.stage2 import (ANALYZER_VERSION, AUTHORIZATION_EVIDENCE_VERSIO
                                  analyze_stage2, first_stage_state, load_stage2_config,
                                  local_authorization_evidence, prepare_routed_input)
 from ap_eye.screening.ownership import Ownership, load_ownership_from_env
-from . import auth
+from . import auth, ownership_settings
 
 LOG = logging.getLogger(__name__)
 KIND = 'stage2_job'
@@ -232,7 +232,9 @@ def enqueue(conn, analysis_id: str, payload: dict, username: str, *, retry=False
             # Auto-generated rule/ML observations are rebuilt from the current source below.
             evidence = [item for item in previous['input']['evidence']
                         if item['source_ref'] not in GENERATED_SOURCE_REFS] if previous else ()
-        if session is None and previous is not None and os.environ.get('AP_EYE_ES_MCP') != '1':
+        # A pre-#332 summary may include gateway evidence from another revision.
+        if (session is None and previous is not None and previous.get('analyzer_version') == ANALYZER_VERSION
+                and os.environ.get('AP_EYE_ES_MCP') != '1'):
             session = previous['input'].get('session')
         ownership_snapshot = _ownership_snapshot(conn, payload, ownership, previous)
         if config is None:
@@ -319,7 +321,6 @@ def _source(conn, job):
 
 def process_one(conn, environment: str, *, backend=None, ownership=_FROM_ENV) -> bool:
     """Called by the lock-owning worker; backend injection is for integration tests."""
-    resolved_ownership = _FROM_ENV
     with conn.transaction():
         row = conn.execute("SELECT id,username,payload FROM ops_records WHERE kind=%s "
                            "AND payload->>'environment'=%s AND payload->>'state'='pending' "
@@ -337,11 +338,6 @@ def process_one(conn, environment: str, *, backend=None, ownership=_FROM_ENV) ->
             return True
         job['state'] = 'running' if payload is not None and matches_source(job, payload) else 'superseded'
         conn.execute('UPDATE ops_records SET payload=%s WHERE id=%s', (Jsonb(job), key))
-        if job['state'] == 'running' and job.get('session_required') and not job['input'].get('session'):
-            if isinstance(job.get('ownership_snapshot'), dict):
-                resolved_ownership = _snapshot_ownership(job['ownership_snapshot'])
-            else:  # Untagged historical jobs have no exact policy snapshot.
-                resolved_ownership = None
     if job['state'] == 'superseded':
         return True
     if job.get('session_required') and not job['input'].get('session'):
@@ -349,15 +345,20 @@ def process_one(conn, environment: str, *, backend=None, ownership=_FROM_ENV) ->
         try:
             if not job.get('session_request_id'):
                 raise ValueError('analysis has no gateway request ID')
+            # A switch change during the wait must not change either the rules or their accepted marks.
+            snapshot = job.get('ownership_snapshot')
+            if snapshot is None:  # Historical jobs have no reviewed policy.
+                kwargs = {'ownership': None, 'evidence_config': ()}
+            else:
+                kwargs = {'ownership': _snapshot_ownership(snapshot),
+                          'evidence_config': ownership_settings.evidence_marks(snapshot['provenance'])}
             # Azure gets the final categorical summary only. Session lookup remains local.
             if os.environ.get('AP_EYE_ES_MCP') == '1' and job['config'].get('backend') != AZURE_BACKEND:
                 from .mcp_context import enrich as mcp_enrich
                 job['mcp'] = {}
-                kwargs = {} if resolved_ownership is _FROM_ENV else {'ownership': resolved_ownership}
                 job['input'] = mcp_enrich(job['input'], job['session_request_id'], job['config'], job['mcp'], **kwargs)
                 job['context_model_calls'] = job['mcp']['context_model_calls']
             else:
-                kwargs = {} if resolved_ownership is _FROM_ENV else {'ownership': resolved_ownership}
                 job['input'] = enrich(job['input'], job['session_request_id'], **kwargs)
             job['input_digest'] = digest(job['input'])
             job['authorization_evidence'] = local_authorization_evidence(job['input'].get('session'))
