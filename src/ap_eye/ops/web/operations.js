@@ -2891,7 +2891,15 @@ function opsOwnerPick(current, rule) {
 }
 const opsOwnerDroppedNote = (apis) => (apis.length
   ? `공개 글 예외(visibility·public)가 빠졌어요: ${apis.join(', ')}. 목록 위치가 바뀌어서예요. 저장 전에 설정 JSON을 확인하세요.` : '');
-const opsOwnerSame = (left, right) => !!left && !!right && left.owner === right.owner && (left.items || '') === (right.items || '');
+const opsOwnerSame = (left, right) => !!left && !!right && left.owner === right.owner && (left.items || '') === (right.items || '')
+  && (left.query || '') === (right.query || '');
+// #313: a request query name as the target identity (#282 `query` rule), for APIs whose response holds no owner.
+const OPS_QUERY_KEY = /^[^\s=&?#]+$/;  // same as ownership_settings.QUERY_KEY
+function opsOwnerQuery(current, name) {
+  const next = {query: name};
+  if (current && typeof current.owner_only === 'boolean') next.owner_only = current.owner_only;
+  return {rule: next, dropped: !!current && (current.visibility !== undefined || current.public !== undefined)};
+}
 
 function opsOwnerRow(api, index, current, review) {
   const reason = (review ? `<p class="hint owner-reason">검토 필요: ${safe(opsOwnerReason[review.reason] || review.reason)}</p>` : '')
@@ -2901,11 +2909,15 @@ function opsOwnerRow(api, index, current, review) {
     return `<label class="owner-option"><input type="radio" name="owner-${index}" value="${at}"${opsOwnerSame(candidate.rule, current) ? ' checked' : ''}>`
       + `<code>${safe(opsOwnerPointer(candidate.rule))}</code> <span>점수 ${safe(candidate.score.toFixed(3))}</span>${notes ? ` <span class="hint-inline">${safe(notes)}</span>` : ''}</label>`;
   });
-  const kept = current && !api.candidates.some((candidate) => opsOwnerSame(candidate.rule, current))
+  const kept = current && !current.query && !api.candidates.some((candidate) => opsOwnerSame(candidate.rule, current))
     ? `<label class="owner-option"><input type="radio" name="owner-${index}" value="current" checked><code>${safe(opsOwnerPointer(current))}</code> <span class="hint-inline">지금 설정(후보에 없음)</span></label>` : '';
+  const query = `<label class="owner-option"><input type="radio" name="owner-${index}" value="query"${current?.query ? ' checked' : ''}>요청 쿼리 값과 비교 `
+    + `<input type="text" class="owner-query" data-owner-query="${index}" value="${safe(current?.query || '')}" placeholder="username" spellcheck="false" aria-label="${safe(api.api_id)} 대상 신원 쿼리 이름">`
+    + ` <span class="hint-inline">응답에 소유자가 없고 요청 쿼리가 대상 사용자를 가리킬 때(예: ?username=)</span></label>`;
+  const none = `<p class="hint owner-none" data-owner-none="${index}"${current ? ' hidden' : ''}>소유자 신호 없음: 이 API는 요청자와 소유자를 비교하지 않아요.</p>`;
   return `<tr><th scope="row"><code>${safe(api.api_id)}</code><p class="hint">${safe(opsOwnerStatus[api.status] || api.status)} · 요청자 ${safe(api.actors)}명 · 조회 ${safe(api.reads)}건</p>${reason}</th>`
     + `<td><fieldset class="owner-choices"><legend class="sr-only">${safe(api.api_id)} 소유자 필드</legend>`
-    + `<label class="owner-option"><input type="radio" name="owner-${index}" value="none"${current ? '' : ' checked'}>넣지 않음</label>${kept}${options.join('')}</fieldset>`
+    + `<label class="owner-option"><input type="radio" name="owner-${index}" value="none"${current ? '' : ' checked'}>넣지 않음</label>${kept}${options.join('')}${query}</fieldset>${none}`
     + `<label class="owner-only"><input type="checkbox" data-owner-only="${index}"${current?.owner_only === true ? ' checked' : ''}${current ? '' : ' disabled'}>`
     + `본인 것만 보는 API예요 <span class="hint-inline">켜면 남의 것을 한 번만 조회해도 바로 의심해요(owner_only). 공개 글처럼 남의 것을 보는 게 정상인 API는 끄세요.</span></label></td></tr>`;
 }
@@ -2970,16 +2982,47 @@ async function renderOwnership(user) {
       <button type="button" id="owner-select">로그 파일 올려 추천</button><input type="file" id="owner-file" class="sr-only" accept=".log,.jsonl,.json,text/plain"></div>
       <p id="owner-source" role="status"></p>`, {wide: true})}
     ${card('API별 후보', '<div id="owner-table"><p class="hint">추천을 받으면 API마다 후보 최대 3개와 점수가 보여요. 점수는 참고용이고, 고르는 것은 사람이에요.</p></div>', {wide: true})}
-    ${card('소유자 설정', `<p class="hint">후보를 고르면 아래 JSON이 바뀌어요. 로그인 위치(logins)는 직접 고쳐요.</p>
+    ${card('소유자 설정', `<p class="hint">후보를 고르면 아래 JSON이 바뀌어요. 로그인 위치(logins)는 직접 고쳐요. 신원 확인 API는 아래 카드에서 고쳐요.</p>
       <label for="owner-config">설정 JSON</label><textarea id="owner-config" class="ops-json" rows="14" spellcheck="false"></textarea>
       <p id="owner-config-error" class="form-error" role="alert"></p>
       <p id="owner-save-note" class="hint"></p>
       <div class="backup-actions"><button type="button" id="owner-save">서버에 저장</button><button type="button" id="owner-download">설정 파일 내려받기</button></div>
-      <p id="owner-status" role="status"></p>`, {wide: true})}</div>${OPS_OWNER_GUIDE}</div>`;
+      <p id="owner-status" role="status"></p>`, {wide: true})}
+    ${card('요청자 신원 확인 API (selves)', `<p class="hint">요청 쿼리 값과 비교하는 API는 요청자가 누구인지 알아야 해요. 요청자가 자기 정보를 조회하는 API와 응답에서 사용자 이름이 있는 위치를 적어요(예: <code>GET /api/profile</code> · <code>/user/username</code>). 바꾸면 위 설정 JSON에 들어가고, 저장은 위에서 해요.</p>
+      <div id="owner-selves" class="owner-selves"></div><div class="backup-actions"><button type="button" id="owner-selves-add" class="owner-btn secondary">신원 확인 API 추가</button></div>`, {wide: true})}</div>${OPS_OWNER_GUIDE}</div>`;
   $('#owner-guide-box').open = window.matchMedia('(min-width: 1101px)').matches;  // beside the page; folded above it on narrow screens
   const textarea = $('#owner-config');
   const say = (text) => { $('#owner-status').textContent = text; };
   const showConfig = () => { textarea.value = JSON.stringify(config, null, 2); $('#owner-config-error').textContent = ''; };
+  // #313: selves rows mirror config.selves; the server checks the pointer on save, as for the JSON.
+  const selfRow = (key = '', user = '') => `<div class="owner-self" data-owner-self>`
+    + `<input type="text" data-self-key value="${safe(key)}" placeholder="GET /api/profile" spellcheck="false" aria-label="신원 확인 API">`
+    + `<input type="text" data-self-user value="${safe(user)}" placeholder="/user/username" spellcheck="false" aria-label="응답의 사용자 이름 위치">`
+    + `<button type="button" class="secondary" data-self-remove>삭제</button></div>`;
+  const readSelves = () => Object.fromEntries([...$('#owner-selves').querySelectorAll('[data-owner-self]')]
+    .map((row) => [row.querySelector('[data-self-key]').value.trim(), row.querySelector('[data-self-user]').value.trim()])
+    .filter(([key]) => key).map(([key, user]) => [key, {...(config.selves?.[key] || {}), user}]));
+  const drawSelves = () => {
+    // Redraw only when the JSON changed them, so a row being edited is not replaced (see syncChoices).
+    if (JSON.stringify(readSelves()) === JSON.stringify(config.selves || {})) return;
+    $('#owner-selves').innerHTML = Object.entries(config.selves || {}).map(([key, rule]) => selfRow(key, rule?.user || '')).join('');
+  };
+  const applySelves = () => {
+    if (!readConfig()) return;
+    const selves = readSelves();
+    if (Object.keys(selves).length) config.selves = selves; else delete config.selves;
+    showConfig();
+  };
+  $('#owner-selves').addEventListener('change', applySelves);
+  $('#owner-selves').addEventListener('click', (event) => {
+    if (!event.target.matches('[data-self-remove]')) return;
+    event.target.closest('[data-owner-self]').remove();
+    applySelves();
+  });
+  $('#owner-selves-add').addEventListener('click', () => {
+    $('#owner-selves').insertAdjacentHTML('beforeend', selfRow());
+    $('#owner-selves').lastElementChild.querySelector('[data-self-key]').focus();
+  });
   const showState = () => {
     const saved = view.saved;
     const apis = opsOwnerApis(saved?.config);
@@ -3057,7 +3100,21 @@ async function renderOwnership(user) {
       const rule = config.owners[row.api_id];
       box.disabled = !rule;
       box.checked = rule?.owner_only === true;
+      $('#owner-table').querySelector(`[data-owner-none="${index}"]`).hidden = !!rule;
     });
+  };
+  // #313: the query option takes the typed name; an empty or malformed name is refused, not saved as a rule.
+  const pickQuery = (index) => {
+    const row = result.apis[index];
+    const name = $('#owner-table').querySelector(`input[data-owner-query="${index}"]`).value.trim();
+    if (!OPS_QUERY_KEY.test(name)) {
+      say(`${row.api_id}: 쿼리 이름을 적어 주세요(공백·=·&·?·# 없이, 예: username).`);
+      return false;
+    }
+    const picked = opsOwnerQuery(config.owners[row.api_id], name);
+    config.owners[row.api_id] = picked.rule;
+    say(opsOwnerDroppedNote(picked.dropped ? [row.api_id] : []));
+    return true;
   };
   const drawTable = () => {
     if (!result) return;
@@ -3082,11 +3139,20 @@ async function renderOwnership(user) {
       const row = result.apis[Number(input.name.slice('owner-'.length))];
       if (input.value === 'none') delete config.owners[row.api_id];
       else if (input.value === 'current') config.owners[row.api_id] = {...originals[row.api_id]};
+      else if (input.value === 'query') { if (!pickQuery(Number(input.name.slice('owner-'.length)))) { syncChoices(); return; } }
       else {
         const picked = opsOwnerPick(config.owners[row.api_id], row.candidates[Number(input.value)].rule);
         config.owners[row.api_id] = picked.rule;
         say(opsOwnerDroppedNote(picked.dropped ? [row.api_id] : []));
       }
+      showConfig();
+      syncOwnerOnly();
+    }));
+    $('#owner-table').querySelectorAll('input[data-owner-query]').forEach((box) => box.addEventListener('change', () => {
+      if (!readConfig()) return;
+      const index = Number(box.dataset.ownerQuery);
+      if (!pickQuery(index)) return;
+      $('#owner-table').querySelector(`input[name="owner-${index}"][value="query"]`).checked = true;
       showConfig();
       syncOwnerOnly();
     }));
@@ -3143,13 +3209,14 @@ async function renderOwnership(user) {
     return result.apis.every((row, index) => {
       const rule = config.owners[row.api_id];
       const at = row.candidates.findIndex((candidate) => opsOwnerSame(candidate.rule, rule));
-      const value = !rule ? 'none' : at >= 0 ? String(at) : opsOwnerSame(rule, originals[row.api_id]) ? 'current' : '';
+      const value = !rule ? 'none' : rule.query ? 'query' : at >= 0 ? String(at) : opsOwnerSame(rule, originals[row.api_id]) ? 'current' : '';
+      if (rule?.query) $('#owner-table').querySelector(`input[data-owner-query="${index}"]`).value = rule.query;
       const input = $('#owner-table').querySelector(`input[name="owner-${index}"][value="${value}"]`);
       if (input) input.checked = true;
       return !!input;
     });
   };
-  textarea.addEventListener('change', () => { if (readConfig()) { if (syncChoices()) syncOwnerOnly(); else drawTable(); } });
+  textarea.addEventListener('change', () => { if (readConfig()) { drawSelves(); if (syncChoices()) syncOwnerOnly(); else drawTable(); } });
   $('#owner-save').addEventListener('click', async () => {
     const current = readConfig();
     if (!current || busy) return;
@@ -3159,6 +3226,7 @@ async function renderOwnership(user) {
       view = await opsPost(OPS_OWNERSHIP, {config: current, revision: view.saved?.id ?? null});
       config = opsOwnerConfig(view.saved.config);
       showConfig();
+      drawSelves();
       showState();
       say(view.applied ? `${opsOwnerName(view.saved)}으로 저장했어요. 소유자 판정이 켜져 있어 다음 수집부터 이 설정을 써요.`
         : `${opsOwnerName(view.saved)}으로 저장했어요. 적용하려면 위에서 소유자 판정을 켜세요.`);
@@ -3182,6 +3250,7 @@ async function renderOwnership(user) {
     } catch (error) { say(error.message); } finally { busy = false; }
   });
   showConfig();
+  drawSelves();
   showState();
 }
 
