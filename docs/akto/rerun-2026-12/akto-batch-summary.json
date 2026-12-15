@@ -1,0 +1,338 @@
+{
+  "schema": "ap-eye.issue335.local-akto-pilot/1",
+  "dataset_manifest_sha256": "647a254d5de0da262a34014aaa74e41ca4c25a30d7c28e6378cee60a8a4304e3",
+  "akto_version": "1.78.5_local",
+  "stock_fuzz_yaml_sha256": "bd85d981d6acbebf166f13fead3365085625a6a8eb5b8705985401c1649eb7a1",
+  "variant_source_yaml_sha256": "f209187693ed04f538206d4cf5e9133831d8d9c93057ae182d6c1f2d71b50b0d",
+  "variant_loaded_yaml_sha256": "dcaf389eaec4d32a0534aaf31877510d54624d4920aad4fbe74c772a849755d4",
+  "batch_indices": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+  ],
+  "runs": [
+    {
+      "batch": 1,
+      "collection_id": 1797294940,
+      "har_sha256": "a7a2887d151f846597c6506aedfaca1b55a75435777ffc21f29045dfa450fa0e",
+      "baseline_run_id": "6b208b6ad32f631d47c0e52b",
+      "baseline_summary_id": "6b208b740ea1e87f69bd78af",
+      "variant_run_id": "6b208b79d32f631d47c0e539",
+      "variant_summary_id": "6b208b830ea1e87f69bd7ccc"
+    },
+    {
+      "batch": 2,
+      "collection_id": 1797295219,
+      "har_sha256": "99add528eb11aa40e9eeb6a496b53a5c38020f4a163992e53db2d469209fff42",
+      "baseline_run_id": "6b208c8cd32f631d47c0e606",
+      "baseline_summary_id": "6b208c970ea1e87f69be1e66",
+      "variant_run_id": "6b208c9cd32f631d47c0e615",
+      "variant_summary_id": "6b208ca70ea1e87f69be227f"
+    },
+    {
+      "batch": 3,
+      "collection_id": 1797295276,
+      "har_sha256": "f60a8f1883e8fda84887f9065474dccc8ebe68353d9b5bb9ca077918507d3a03",
+      "baseline_run_id": "6b208cc6d32f631d47c0e661",
+      "baseline_summary_id": "6b208cd10ea1e87f69be6f10",
+      "variant_run_id": "6b208cd6d32f631d47c0e67a",
+      "variant_summary_id": "6b208ce00ea1e87f69be733b"
+    },
+    {
+      "batch": 4,
+      "collection_id": 1797295334,
+      "har_sha256": "8200e6c145e94f2cd646f9cdff295096ffb60efc1555c76bec5748a11d9212da",
+      "baseline_run_id": "6b208cf4d32f631d47c0e6bc",
+      "baseline_summary_id": "6b208cfe0ea1e87f69bebee4",
+      "variant_run_id": "6b208d03d32f631d47c0e6ca",
+      "variant_summary_id": "6b208d0d0ea1e87f69bec2ef"
+    },
+    {
+      "batch": 5,
+      "collection_id": 1797295379,
+      "har_sha256": "927ef8a9bf66f06d7b0c3105e9f51ea4184ba88e34234acc9fb998cb2849ccfd",
+      "baseline_run_id": "6b208d2cd32f631d47c0e71b",
+      "baseline_summary_id": "6b208d370ea1e87f69bf1057",
+      "variant_run_id": "6b208d3cd32f631d47c0e72a",
+      "variant_summary_id": "6b208d470ea1e87f69bf1479"
+    },
+    {
+      "batch": 6,
+      "collection_id": 1797295437,
+      "har_sha256": "7d9b65866c3893e16f3aef45f526d092de7b587b6648af073f7e996e1469a17a",
+      "baseline_run_id": "6b208d66d32f631d47c0e777",
+      "baseline_summary_id": "6b208d710ea1e87f69bf6170",
+      "variant_run_id": "6b208d76d32f631d47c0e785",
+      "variant_summary_id": "6b208d800ea1e87f69bf6573"
+    },
+    {
+      "batch": 7,
+      "collection_id": 1797295496,
+      "har_sha256": "07cc1885a47b790499ebe94ffa7705cbff781b04677b7a6938f314a5ec09d3c3",
+      "baseline_run_id": "6b208d95d32f631d47c0e7c8",
+      "baseline_summary_id": "6b208da00ea1e87f69bfb15d",
+      "variant_run_id": "6b208da5d32f631d47c0e7d6",
+      "variant_summary_id": "6b208daf0ea1e87f69bfb571"
+    }
+  ],
+  "source_requests": 70,
+  "source_truth": {
+    "negative": 58,
+    "positive": 12
+  },
+  "source_response": {
+    "equal": 49,
+    "changed": 7,
+    "no_original_hash": 14
+  },
+  "imported_requests": 66,
+  "missing_import": {
+    "HTTP_404_not_imported": 4
+  },
+  "template_case_status": {
+    "baseline/ADD_USER_ID": {
+      "not_detected": 49,
+      "skip": 17
+    },
+    "baseline/FUZZ_USER_ID": {
+      "not_detected": 21,
+      "skip": 45
+    },
+    "baseline/REPLACE_AUTH_TOKEN": {
+      "detected": 28,
+      "skip": 38
+    },
+    "variant/ISSUE335_FUZZ_OWNER_NAMES": {
+      "not_detected": 21,
+      "skip": 45
+    }
+  },
+  "template_test_status": {
+    "baseline/ADD_USER_ID": {
+      "not_detected": 49,
+      "skip": 17,
+      "skip:api_selection_filters": 12,
+      "skip:authentication_check": 5
+    },
+    "baseline/FUZZ_USER_ID": {
+      "not_detected": 63,
+      "skip": 45,
+      "skip:api_selection_filters": 45
+    },
+    "baseline/REPLACE_AUTH_TOKEN": {
+      "detected": 28,
+      "skip": 38,
+      "skip:private_variable_context": 21,
+      "skip:api_selection_filters": 12,
+      "skip:authentication_check": 5
+    },
+    "variant/ISSUE335_FUZZ_OWNER_NAMES": {
+      "not_detected": 165,
+      "skip": 45,
+      "skip:api_selection_filters": 45
+    }
+  },
+  "template_by_api": [
+    {
+      "app": "crapi",
+      "api_id": "GET /identity/api/v2/vehicle/{id}/location",
+      "templates": {
+        "ADD_USER_ID": {
+          "not_detected": 7
+        },
+        "FUZZ_USER_ID": {
+          "skip": 7
+        },
+        "ISSUE335_FUZZ_OWNER_NAMES": {
+          "skip": 7
+        },
+        "REPLACE_AUTH_TOKEN": {
+          "detected": 7
+        }
+      }
+    },
+    {
+      "app": "dvapi",
+      "api_id": "GET /api/getNote",
+      "templates": {
+        "ADD_USER_ID": {
+          "not_detected": 7
+        },
+        "FUZZ_USER_ID": {
+          "not_detected": 7
+        },
+        "ISSUE335_FUZZ_OWNER_NAMES": {
+          "not_detected": 7
+        },
+        "REPLACE_AUTH_TOKEN": {
+          "skip": 7
+        }
+      }
+    },
+    {
+      "app": "dvapi",
+      "api_id": "GET /api/user/{username}",
+      "templates": {
+        "ADD_USER_ID": {
+          "not_detected": 7
+        },
+        "FUZZ_USER_ID": {
+          "skip": 7
+        },
+        "ISSUE335_FUZZ_OWNER_NAMES": {
+          "skip": 7
+        },
+        "REPLACE_AUTH_TOKEN": {
+          "detected": 7
+        }
+      }
+    },
+    {
+      "app": "vuln-bank",
+      "api_id": "GET /api/v1/payments/merchant_id/{id}",
+      "templates": {
+        "ADD_USER_ID": {
+          "skip": 7
+        },
+        "FUZZ_USER_ID": {
+          "skip": 7
+        },
+        "ISSUE335_FUZZ_OWNER_NAMES": {
+          "skip": 7
+        },
+        "REPLACE_AUTH_TOKEN": {
+          "skip": 7
+        }
+      }
+    },
+    {
+      "app": "vuln-bank",
+      "api_id": "GET /api/v1/payments/{paymentId}",
+      "templates": {
+        "ADD_USER_ID": {
+          "skip": 3
+        },
+        "FUZZ_USER_ID": {
+          "skip": 3
+        },
+        "ISSUE335_FUZZ_OWNER_NAMES": {
+          "skip": 3
+        },
+        "REPLACE_AUTH_TOKEN": {
+          "skip": 3
+        }
+      }
+    },
+    {
+      "app": "vulnshop",
+      "api_id": "GET /api/cart",
+      "templates": {
+        "ADD_USER_ID": {
+          "not_detected": 7
+        },
+        "FUZZ_USER_ID": {
+          "not_detected": 7
+        },
+        "ISSUE335_FUZZ_OWNER_NAMES": {
+          "not_detected": 7
+        },
+        "REPLACE_AUTH_TOKEN": {
+          "skip": 7
+        }
+      }
+    },
+    {
+      "app": "vulnshop",
+      "api_id": "GET /api/orders",
+      "templates": {
+        "ADD_USER_ID": {
+          "not_detected": 7
+        },
+        "FUZZ_USER_ID": {
+          "not_detected": 7
+        },
+        "ISSUE335_FUZZ_OWNER_NAMES": {
+          "not_detected": 7
+        },
+        "REPLACE_AUTH_TOKEN": {
+          "skip": 7
+        }
+      }
+    },
+    {
+      "app": "vulnshop",
+      "api_id": "GET /api/orders/{id}",
+      "templates": {
+        "ADD_USER_ID": {
+          "not_detected": 7
+        },
+        "FUZZ_USER_ID": {
+          "skip": 7
+        },
+        "ISSUE335_FUZZ_OWNER_NAMES": {
+          "skip": 7
+        },
+        "REPLACE_AUTH_TOKEN": {
+          "detected": 7
+        }
+      }
+    },
+    {
+      "app": "vulnshop",
+      "api_id": "GET /api/products/{id}",
+      "templates": {
+        "ADD_USER_ID": {
+          "skip": 7
+        },
+        "FUZZ_USER_ID": {
+          "skip": 7
+        },
+        "ISSUE335_FUZZ_OWNER_NAMES": {
+          "skip": 7
+        },
+        "REPLACE_AUTH_TOKEN": {
+          "skip": 7
+        }
+      }
+    },
+    {
+      "app": "vulnshop",
+      "api_id": "GET /api/users/{id}",
+      "templates": {
+        "ADD_USER_ID": {
+          "not_detected": 7
+        },
+        "FUZZ_USER_ID": {
+          "skip": 7
+        },
+        "ISSUE335_FUZZ_OWNER_NAMES": {
+          "skip": 7
+        },
+        "REPLACE_AUTH_TOKEN": {
+          "detected": 7
+        }
+      }
+    }
+  ],
+  "fuzz_before_after": {
+    "skip->skip": 45,
+    "before_probe_attempts": 63,
+    "after_probe_attempts": 165,
+    "not_detected->not_detected": 21
+  },
+  "baseline_alerts_by_source_truth": {
+    "negative": 23,
+    "positive": 5
+  },
+  "auth_probe_alerts": {
+    "auth_changed": 28,
+    "response_equal": 28
+  },
+  "public_profile_auth_alerts": 7,
+  "ap_eye_final_request_verdicts": 0,
+  "paired_performance": null
+}
