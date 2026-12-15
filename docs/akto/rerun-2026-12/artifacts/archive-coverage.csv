@@ -1,0 +1,18 @@
+app,api_id,source_label,requests,byte_equal,partial_only,content_changed,with_query,outside_pilot,not_imported,all_skip,executed_no_alert,alert
+crapi,GET /identity/api/v2/vehicle/{id}/location,negative,1502,1502,0,0,0,1496,0,0,0,6
+crapi,GET /identity/api/v2/vehicle/{id}/location,positive,201,201,0,0,0,200,0,0,0,1
+dvapi,GET /api/getNote,negative,1560,1500,60,0,1560,1554,0,0,6,0
+dvapi,GET /api/getNote,positive,199,199,0,0,199,198,0,0,1,0
+dvapi,GET /api/user/{username},negative,40,0,40,0,0,33,0,0,0,7
+vuln-bank,GET /api/v1/payments/merchant_id/{id},negative,1503,1498,5,0,0,1496,0,7,0,0
+vuln-bank,GET /api/v1/payments/merchant_id/{id},positive,204,202,2,0,0,204,0,0,0,0
+vuln-bank,GET /api/v1/payments/{paymentId},negative,804,800,4,0,0,797,4,3,0,0
+vulnshop,GET /api/cart,negative,25,0,5,20,25,21,0,0,4,0
+vulnshop,GET /api/cart,positive,24,0,4,20,24,21,0,0,3,0
+vulnshop,GET /api/orders,negative,22,20,2,0,22,18,0,0,4,0
+vulnshop,GET /api/orders,positive,23,20,3,0,23,20,0,0,3,0
+vulnshop,GET /api/orders/{id},negative,28,20,8,0,0,24,0,0,0,4
+vulnshop,GET /api/orders/{id},positive,28,20,8,0,0,25,0,0,0,3
+vulnshop,GET /api/products/{id},negative,8,0,0,8,0,1,0,7,0,0
+vulnshop,GET /api/users/{id},negative,1544,1517,27,0,0,1538,0,0,0,6
+vulnshop,GET /api/users/{id},positive,214,206,8,0,0,213,0,0,0,1

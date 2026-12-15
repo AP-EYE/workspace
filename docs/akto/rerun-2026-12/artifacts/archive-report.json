@@ -1,0 +1,313 @@
+{
+  "akto_version": "1.78.5_local",
+  "alert_source_truth": {
+    "allowed_cross_user_public_profile": 4,
+    "allowed_owner_public_profile": 3,
+    "allowed_owner_read": 16,
+    "confirmed_exposure": 5
+  },
+  "by_template": {
+    "ADD_USER_ID": {
+      "alert": 0,
+      "api_selection_filters": 12,
+      "attempts": 49,
+      "auth_changed": 0,
+      "authentication_check": 5,
+      "common_200": 0,
+      "common_500": 0,
+      "executed": 49,
+      "executed_no_alert": 49,
+      "http_200": 49,
+      "http_500": 0,
+      "mixed_200_500": 0,
+      "only_200": 49,
+      "only_500": 0,
+      "other_200": 49,
+      "other_500": 0,
+      "private_variable_context": 0,
+      "response_equal": 47,
+      "skip": 17,
+      "sources_with_200": 49
+    },
+    "FUZZ_USER_ID": {
+      "alert": 0,
+      "api_selection_filters": 45,
+      "attempts": 63,
+      "auth_changed": 0,
+      "authentication_check": 0,
+      "common_200": 21,
+      "common_500": 42,
+      "executed": 21,
+      "executed_no_alert": 21,
+      "http_200": 21,
+      "http_500": 42,
+      "mixed_200_500": 0,
+      "only_200": 7,
+      "only_500": 14,
+      "other_200": 0,
+      "other_500": 0,
+      "private_variable_context": 0,
+      "response_equal": 0,
+      "skip": 45,
+      "sources_with_200": 7
+    },
+    "ISSUE335_FUZZ_OWNER_NAMES": {
+      "alert": 0,
+      "api_selection_filters": 45,
+      "attempts": 165,
+      "auth_changed": 0,
+      "authentication_check": 0,
+      "common_200": 21,
+      "common_500": 42,
+      "executed": 21,
+      "executed_no_alert": 21,
+      "http_200": 75,
+      "http_500": 90,
+      "mixed_200_500": 14,
+      "only_200": 7,
+      "only_500": 0,
+      "other_200": 54,
+      "other_500": 48,
+      "private_variable_context": 0,
+      "response_equal": 0,
+      "skip": 45,
+      "sources_with_200": 21
+    },
+    "REPLACE_AUTH_TOKEN": {
+      "alert": 28,
+      "api_selection_filters": 12,
+      "attempts": 28,
+      "auth_changed": 28,
+      "authentication_check": 5,
+      "common_200": 0,
+      "common_500": 0,
+      "executed": 28,
+      "executed_no_alert": 0,
+      "http_200": 28,
+      "http_500": 0,
+      "mixed_200_500": 0,
+      "only_200": 0,
+      "only_500": 0,
+      "other_200": 28,
+      "other_500": 0,
+      "private_variable_context": 21,
+      "response_equal": 28,
+      "skip": 38,
+      "sources_with_200": 28
+    }
+  },
+  "dataset_manifest_sha256": "647a254d5de0da262a34014aaa74e41ca4c25a30d7c28e6378cee60a8a4304e3",
+  "distinct_batch_sources": 80,
+  "early_pilot_overlap": {
+    "pilot": 1,
+    "setup": 1
+  },
+  "fuzz_pairs": {
+    "api_selection_filters -> api_selection_filters": 45,
+    "only_200 -> only_200": 7,
+    "only_500 -> mixed_200_500": 14
+  },
+  "original_request_metrics": null,
+  "outside_all_batches": 7849,
+  "pilot": 70,
+  "pilot_by_preflight": {
+    "byte_equal": {
+      "negative": {
+        "alert": 16,
+        "all_skip": 10,
+        "executed_no_alert": 10,
+        "not_imported": 4
+      },
+      "positive": {
+        "alert": 5,
+        "executed_no_alert": 4
+      }
+    },
+    "content_changed": {
+      "negative": {
+        "all_skip": 7,
+        "executed_no_alert": 4
+      },
+      "positive": {
+        "executed_no_alert": 3
+      }
+    },
+    "partial_only": {
+      "negative": {
+        "alert": 7
+      }
+    }
+  },
+  "pilot_linkage": {
+    "attempts": 305,
+    "direct_template_rows": 119,
+    "not_imported_sources": 4,
+    "single_sample_skip_rows": 145
+  },
+  "schema": "ap-eye.issue335.archive-audit/1",
+  "setup_only": {
+    "by_template": {
+      "ADD_USER_ID": {
+        "alert": 0,
+        "api_selection_filters": 2,
+        "attempts": 7,
+        "auth_changed": 0,
+        "authentication_check": 1,
+        "common_200": 0,
+        "common_500": 0,
+        "executed": 7,
+        "executed_no_alert": 7,
+        "http_200": 7,
+        "http_500": 0,
+        "mixed_200_500": 0,
+        "only_200": 7,
+        "only_500": 0,
+        "other_200": 7,
+        "other_500": 0,
+        "private_variable_context": 0,
+        "response_equal": 7,
+        "skip": 3,
+        "sources_with_200": 7
+      },
+      "FUZZ_USER_ID": {
+        "alert": 0,
+        "api_selection_filters": 7,
+        "attempts": 9,
+        "auth_changed": 0,
+        "authentication_check": 0,
+        "common_200": 3,
+        "common_500": 6,
+        "executed": 3,
+        "executed_no_alert": 3,
+        "http_200": 3,
+        "http_500": 6,
+        "mixed_200_500": 0,
+        "only_200": 1,
+        "only_500": 2,
+        "other_200": 0,
+        "other_500": 0,
+        "private_variable_context": 0,
+        "response_equal": 0,
+        "skip": 7,
+        "sources_with_200": 1
+      },
+      "ISSUE335_FUZZ_OWNER_NAMES": {
+        "alert": 0,
+        "api_selection_filters": 7,
+        "attempts": 27,
+        "auth_changed": 0,
+        "authentication_check": 0,
+        "common_200": 3,
+        "common_500": 6,
+        "executed": 3,
+        "executed_no_alert": 3,
+        "http_200": 13,
+        "http_500": 14,
+        "mixed_200_500": 2,
+        "only_200": 1,
+        "only_500": 0,
+        "other_200": 10,
+        "other_500": 8,
+        "private_variable_context": 0,
+        "response_equal": 0,
+        "skip": 7,
+        "sources_with_200": 3
+      },
+      "REPLACE_AUTH_TOKEN": {
+        "alert": 4,
+        "api_selection_filters": 2,
+        "attempts": 4,
+        "auth_changed": 4,
+        "authentication_check": 1,
+        "common_200": 0,
+        "common_500": 0,
+        "executed": 4,
+        "executed_no_alert": 0,
+        "http_200": 4,
+        "http_500": 0,
+        "mixed_200_500": 0,
+        "only_200": 0,
+        "only_500": 0,
+        "other_200": 4,
+        "other_500": 0,
+        "private_variable_context": 3,
+        "response_equal": 4,
+        "skip": 6,
+        "sources_with_200": 4
+      }
+    },
+    "fuzz_pairs": {
+      "api_selection_filters -> api_selection_filters": 7,
+      "only_200 -> only_200": 1,
+      "only_500 -> mixed_200_500": 2
+    },
+    "pilot": 10,
+    "pilot_by_preflight": {
+      "byte_equal": {
+        "negative": {
+          "alert": 2,
+          "all_skip": 2,
+          "executed_no_alert": 1
+        },
+        "positive": {
+          "alert": 1,
+          "executed_no_alert": 1
+        }
+      },
+      "content_changed": {
+        "negative": {
+          "all_skip": 1
+        },
+        "positive": {
+          "executed_no_alert": 1
+        }
+      },
+      "partial_only": {
+        "negative": {
+          "alert": 1
+        }
+      }
+    },
+    "pilot_linkage": {
+      "attempts": 47,
+      "direct_template_rows": 17,
+      "not_imported_sources": 0,
+      "single_sample_skip_rows": 23
+    },
+    "source_states": {
+      "alert": 4,
+      "all_skip": 3,
+      "executed_no_alert": 3
+    }
+  },
+  "source_association": {
+    "negative": {
+      "alert": 23,
+      "all_skip": 17,
+      "executed_no_alert": 14,
+      "not_imported": 4,
+      "outside_pilot": 6978
+    },
+    "positive": {
+      "alert": 5,
+      "executed_no_alert": 7,
+      "outside_pilot": 881
+    }
+  },
+  "source_requests": 7929,
+  "static_name_match_only": {
+    "negative": {
+      "name_gate_after": 1607,
+      "name_gate_before": 1607,
+      "newly_name_matched": 0,
+      "total": 7036
+    },
+    "positive": {
+      "name_gate_after": 246,
+      "name_gate_before": 246,
+      "newly_name_matched": 0,
+      "total": 893
+    }
+  },
+  "unit": "source association only"
+}
