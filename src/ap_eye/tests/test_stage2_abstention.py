@@ -82,6 +82,14 @@ class Stage2AbstentionTests(unittest.TestCase):
                          ('skipped', 'decision_disagreement', None))
         self.assertEqual(run['decision_gate']['outcome'], 'disagreement')
 
+    def test_two_to_one_decision_split_is_held(self):
+        backend = SequenceBackend(response('BOLA'), response('BOLA'), response('정상'))
+        run = self.run_model(backend)
+        self.assertEqual((run['result']['status'], run['result']['error_code'], run['result']['analysis']),
+                         ('skipped', 'decision_disagreement', None))
+        self.assertEqual((run['decision_gate']['outcome'], run['decision_gate']['decisions']),
+                         ('disagreement', ['BOLA', 'BOLA', '정상']))
+
     def test_reference_order_does_not_change_signature(self):
         first = json.loads(changed_authorization_ref())
         second = json.loads(changed_authorization_ref(reverse=True))

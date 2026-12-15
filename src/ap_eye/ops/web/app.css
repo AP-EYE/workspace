@@ -1248,6 +1248,10 @@ button.inventory-endpoint:hover code { color: var(--accent); text-decoration: un
 .owner-choices { display: grid; gap: var(--space-2); border: 0; margin: 0; padding: 0; min-width: 0; }
 .owner-option { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; overflow-wrap: anywhere; }
 .owner-option code { overflow-wrap: anywhere; }
+.owner-query { width: 10rem; max-width: 100%; }
+.owner-selves { display: grid; gap: var(--space-2); }
+.owner-self { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.owner-self input { flex: 1 1 12rem; min-width: 0; }
 .hint-inline { color: var(--faint); font-size: var(--text-sm); }
 #owner-config { width: 100%; box-sizing: border-box; min-height: 14rem; resize: vertical; border: 1px solid var(--line); border-radius: 6px; }
 /* #288 switch, post-apply check and usage guide. Neutral by default; colour only for a warning. */

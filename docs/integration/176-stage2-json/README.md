@@ -42,7 +42,7 @@
 
 분석기 v2는 생성용 Schema를 별도로 사용한다. 입력에 실제 존재하는 종류별 ref와 근거 상태를 제한하고, 판정 요약 `reason`을 판정·상태와 일치하는 4개 문장 중 선택하게 한다. 사례별 상세 설명은 `evidence[].reason`·`context`에 유지한다. 선택한 요약이 근거와 다르면 `$.reason` 검증 오류로 거절하며 모델 답을 보정하지 않는다. 공개 저장 규격 v4와 과거 자유 서술 기록은 변경하지 않는다. [원인 분석·실제 모델 재검증](failure-analysis.md)을 참고한다.
 
-전용 설정 `src/ap_eye/model/stage2-config.json`은 로컬 `qwen3:8b`, 루프백 `localhost:11434`, 온도 0, 출력 상한 2,048토큰, 호출 제한 300초, 판정 반복 3회다. `decision_repetitions`는 1 또는 3만 받는다. `AP_EYE_STAGE2_CONFIG`로 별도 JSON 설정 경로를 지정할 수 있다. `model_version`은 운영자가 실제 digest를 기록하며 미확인이면 `unknown`이다. 기존 평문 설명 설정과 분리했다.
+전용 설정 `src/ap_eye/model/stage2-config.json`은 로컬 `qwen3:8b`, 루프백 `localhost:11434`, 온도 0, 출력 상한 2,048토큰, 호출 제한 300초, 판정 반복 3회다. `decision_repetitions`는 1 또는 3만 받는다. 온도 0도 모델의 결정성을 보장하지 않으므로 세 응답이 다르면 `held`로 남겨 재현율이 낮아질 수 있다. 뒤 호출에서 오류나 시간 초과가 나면 앞선 의견도 채택하지 않고 전체 실행을 실패로 기록한다. `AP_EYE_STAGE2_CONFIG`로 별도 JSON 설정 경로를 지정할 수 있다. `model_version`은 운영자가 실제 digest를 기록하며 미확인이면 `unknown`이다. 기존 평문 설명 설정과 분리했다.
 
 루프백 주소 검증·프록시 비사용·리다이렉트 차단은 기존 백엔드를 따른다. 모델 미설치·미실행은 `unavailable`로 저장한다. 자동 모델 다운로드나 외부 API 전환은 수행하지 않는다.
 

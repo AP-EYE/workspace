@@ -59,7 +59,7 @@
 | `endpoint` | Ollama 주소. 기본 `http://localhost:11434` |
 | `timeout_seconds` | 한 번 호출의 제한 시간. 넘으면 `unavailable` |
 | `temperature`, `max_output_tokens` | 생성 옵션 |
-| `decision_repetitions` | `1` 또는 `3`. `3`이면 정상·BOLA 첫 판정을 같은 입력으로 총 3회 확인하고 decision·basis·refs가 모두 같을 때만 채택 |
+| `decision_repetitions` | `1` 또는 `3`. `3`이면 정상·BOLA 첫 판정을 같은 입력으로 총 3회 확인하고 decision·basis·refs가 모두 같을 때만 채택. 모델 출력의 결정성을 보장하지 않으므로 불일치는 `held`로 남겨 재현율이 낮아질 수 있고, 뒤 호출의 오류·시간 초과도 앞선 의견을 버리고 실패로 기록한다. |
 | `data_scope` | 전송 범위. 지금은 `"summary"`(요약만)만 허용 |
 
 ## 결과 읽기

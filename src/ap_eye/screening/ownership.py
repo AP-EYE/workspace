@@ -174,11 +174,13 @@ class Ownership:
         for key, rule in (config.get("owners") or {}).items():
             read_access = rule.get("read_access") if isinstance(rule, dict) else None
             legacy_owner_only = rule.get("owner_only", False) if isinstance(rule, dict) else False
+            if isinstance(rule, dict) and read_access is not None and read_access not in READ_ACCESS_POLICIES:
+                raise ValueError(f"owner rule for {key!r} has unknown read_access {read_access!r}")
+            if isinstance(rule, dict) and "read_access" in rule and "owner_only" in rule:
+                raise ValueError(f"owner rule for {key!r} cannot combine 'read_access' and 'owner_only'")
             if (not isinstance(rule, dict)
                     or [isinstance(rule.get(name), str) and bool(rule.get(name)) for name in ("owner", "query")].count(True) != 1
-                    or not isinstance(legacy_owner_only, bool)
-                    or (read_access is not None and read_access not in READ_ACCESS_POLICIES)
-                    or ("read_access" in rule and "owner_only" in rule)):
+                    or not isinstance(legacy_owner_only, bool)):
                 raise ValueError(f"owner rule for {key!r} needs either an 'owner' pointer or a 'query' key")
             effective_access = read_access or ("owner_only" if legacy_owner_only is True else None)
             method, pattern = _route(key)

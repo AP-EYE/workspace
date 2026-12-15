@@ -72,10 +72,12 @@ class PointerAndConfigTests(unittest.TestCase):
             "owner": "/user/id", "owner_only": True,
         }}}).owner_rule("GET", "/x")
         self.assertEqual((legacy_true.read_access, legacy_true.owner_only), ("owner_only", True))
-        for rule in ({"owner": "/id", "read_access": "public"},
-                     {"owner": "/id", "read_access": "authenticated", "owner_only": False}):
-            with self.assertRaises(ValueError):
-                Ownership({"owners": {"GET /x": rule}})
+        with self.assertRaisesRegex(ValueError, "unknown read_access 'public'"):
+            Ownership({"owners": {"GET /x": {"owner": "/id", "read_access": "public"}}})
+        with self.assertRaisesRegex(ValueError, "cannot combine 'read_access' and 'owner_only'"):
+            Ownership({"owners": {"GET /x": {
+                "owner": "/id", "read_access": "authenticated", "owner_only": False,
+            }}})
 
 
 class VulnShopFlowTests(unittest.TestCase):

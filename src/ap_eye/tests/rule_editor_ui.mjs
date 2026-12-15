@@ -16,6 +16,8 @@ assert.match(context.opsOwnerRow(ownerApi, 0, {owner:'/user/id', owner_only:fals
   /value="" selected/);
 assert.equal(context.opsOwnerPick({owner:'/old', read_access:'authenticated'}, {owner:'/new'}).rule.read_access,
   'authenticated');
+assert.equal(context.opsOwnerQuery({owner:'/old', read_access:'authenticated'}, 'userId').rule.read_access,
+  'authenticated');
 
 // #141: the rule editor uses fixed numeric conditions only; no calibrated baseline/limits.
 const initial = {version: 1, window_seconds: 300,
