@@ -85,14 +85,19 @@ PERSONAL_SEGMENT = re.compile(r"[^/]*(?:@|%40)[^/]*|\+?\d[\d.\-]{6,}\d")
 PARAM = re.compile(r"\{[^/{}]+\}")
 
 
+def _safe_route(path: str, templates, method: str) -> str:
+    """A spec or normalized route with personal path segments replaced by {id}."""
+    template = normalize_path(path, templates, method)
+    return "/".join("{id}" if PERSONAL_SEGMENT.fullmatch(part) else part for part in template.split("/"))
+
+
 def _api_template(path: str, templates) -> str:
-    """The API path of a GET read: the spec template, else normalize_path with personal segments as {id}.
+    """The API path of a GET read: the spec template, else a safe normalized path.
 
     One path alone cannot tell a username segment (/users/alice) from a fixed one (/users/me);
     _value_segments() and _group() find the ones the responses show to be a value.
     """
-    template = normalize_path(path, templates, "GET")
-    return "/".join("{id}" if PERSONAL_SEGMENT.fullmatch(part) else part for part in template.split("/"))
+    return _safe_route(path, templates, "GET")
 
 
 def _scalar_texts(node: object, depth: int = 0, found: set | None = None) -> set:
@@ -500,7 +505,9 @@ def _same_value(api: _Api) -> dict:
         owners.sort(key=lambda owner: (owner.count("/"), len(owner), owner))
         shown[(items, owners[0])] = [{"owner": owner, **({"items": items} if items else {})} for owner in owners[1:]]
     top = {response: values for items, _actor, values, response in api.item_values if not items}
-    tops = sorted((owner for items, owner in shown if not items), key=lambda owner: (owner.count("/"), len(owner), owner))
+    tops = sorted((owner for items, owner in shown
+                   if not items and api.candidates[(items, owner)].present >= MIN_COVERAGE * api.slots[items]),
+                  key=lambda owner: (owner.count("/"), len(owner), owner))
     for items, owner in [key for key in shown if key[0]]:
         entries = [(values, response) for group, _actor, values, response in api.item_values if group == items]
         if not entries or any(owner not in values for values, _response in entries):
@@ -538,7 +545,7 @@ def _rank(api_id: str, api: _Api, hidden: int = 0, known: set = frozenset()) -> 
     echoes = set()
     for key in peers:
         items, owner = key
-        kept = rival_kept = disagreeing = 0
+        pair_stats: dict[tuple, list[int]] = {}
         for group, actor, values, response in api.item_values:
             if group != items or owner not in values:
                 continue
@@ -549,12 +556,13 @@ def _rank(api_id: str, api: _Api, hidden: int = 0, known: set = frozenset()) -> 
                 others += [((inner, name), value) for inner, item in listed.get(response, ()) for name, value in item.items()]
             for rival, value in others:
                 if rival != key and rival in peers and value != values[owner]:
-                    disagreeing += 1
-                    kept += values[owner] == usual[key].get(actor)
-                    rival_kept += value == usual[rival].get(actor)
-                    break
-        if (disagreeing >= MIN_FOREIGN and kept >= MIN_COVERAGE * disagreeing
-                and kept - rival_kept >= ECHO_MARGIN * disagreeing):
+                    stats = pair_stats.setdefault(rival, [0, 0, 0])
+                    stats[0] += 1
+                    stats[1] += values[owner] == usual[key].get(actor)
+                    stats[2] += value == usual[rival].get(actor)
+        if any(disagreeing >= MIN_FOREIGN and kept >= MIN_COVERAGE * disagreeing
+               and kept - rival_kept >= ECHO_MARGIN * disagreeing
+               for disagreeing, kept, rival_kept in pair_stats.values()):
             echoes.add(key)
     alternatives = _same_value(api)
     ranked = []
@@ -669,7 +677,7 @@ def suggest_logins(events: list[dict], templates=()) -> list[dict]:
             later = [i for i in requests.get(credential, ()) if position[i] > position[index]][:LATER_READS]
             if not later:
                 continue
-            entry = routes.setdefault(("POST " + normalize_path(event["path"], templates, "POST"), place),
+            entry = routes.setdefault(("POST " + _safe_route(event["path"], templates, "POST"), place),
                                       {"logins": 0, "users": {}})
             entry["logins"] += 1
             seen: set = set()

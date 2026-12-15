@@ -325,6 +325,10 @@ class Stage1AndStage2ConsistencyTests(unittest.TestCase):
                         "elapsed_seconds": 0, "analyzer_version": stage2_jobs.ANALYZER_VERSION,
                         "validation_error": None, "session_request_id": "a" * 32,
                         "session_required": True, "session_deadline": 10**12,
+                        "ownership_snapshot": {
+                            "provenance": {"source": "env", "revision": startup.revision},
+                            "config": startup.to_dict(),
+                        },
                     },
                 }
                 with patch("ap_eye.ops.session_context.es_search", return_value=search):
@@ -370,7 +374,7 @@ class Stage1AndStage2ConsistencyTests(unittest.TestCase):
                 self.assertNotIn("AP_EYE_OWNERSHIP", captured_envs[0])
                 self.assertEqual(mcp_job["input"]["session"]["events"][1]["resp"]["owner_is_other"], 1)
 
-    def test_stage2_jobs_process_one_resolves_dynamic_active_ownership(self):
+    def test_stage2_jobs_process_one_uses_enqueued_ownership_snapshot(self):
         from ap_eye.tests.test_stage2_connector import Backend, CONFIG as MODEL_CONFIG
         cfg = {
             "owners": {"GET /api/docs/{id}": {"owner": "/writer", "owner_only": True}},
@@ -378,15 +382,15 @@ class Stage1AndStage2ConsistencyTests(unittest.TestCase):
         }
         resolved_obj = Ownership(cfg)
 
-        class FakeActive:
+        class ChangedActive:
             def __init__(self):
                 self.calls = 0
 
             def resolve(self, _conn):
                 self.calls += 1
-                return resolved_obj, {"source": "saved", "version": "ver-1", "revision": resolved_obj.revision}
+                raise AssertionError("worker must not read ownership after enqueue")
 
-        active = FakeActive()
+        active = ChangedActive()
         conn = _FakeStage2Conn()
         analysis_payload = {
             "environment": "observed", "source_id": "s", "source_name": "n", "api_id": "GET /api/docs/{id}",
@@ -411,6 +415,10 @@ class Stage1AndStage2ConsistencyTests(unittest.TestCase):
                 "elapsed_seconds": 0, "analyzer_version": stage2_jobs.ANALYZER_VERSION,
                 "validation_error": None, "session_request_id": "a" * 32,
                 "session_required": True, "session_deadline": 10**12,
+                "ownership_snapshot": {
+                    "provenance": {"source": "saved", "version": "ver-1", "revision": resolved_obj.revision},
+                    "config": resolved_obj.to_dict(),
+                },
             },
         }
         seen_ownerships = []
@@ -423,8 +431,10 @@ class Stage1AndStage2ConsistencyTests(unittest.TestCase):
         with patch.dict(os.environ, {"AP_EYE_ES_MCP": "0"}), \
              patch("ap_eye.ops.session_context.enrich", side_effect=fake_enrich):
             self.assertTrue(stage2_jobs.process_one(conn, "observed", backend=Backend(), ownership=active))
-        self.assertEqual(active.calls, 1)
-        self.assertEqual(seen_ownerships, [resolved_obj])
+        self.assertEqual(active.calls, 0)
+        self.assertEqual(len(seen_ownerships), 1)
+        self.assertEqual((seen_ownerships[0].revision, seen_ownerships[0].to_dict()),
+                         (resolved_obj.revision, resolved_obj.to_dict()))
 
     def test_server_create_app_passes_startup_ownership_to_stage2_worker(self):
         from fastapi.testclient import TestClient

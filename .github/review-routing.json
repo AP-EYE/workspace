@@ -1,0 +1,85 @@
+{
+  "targetBranch": "develop",
+  "slaHours": 24,
+  "maxActiveReviews": 2,
+  "requiredChecks": [
+    "Python and UI tests",
+    "PostgreSQL integration tests",
+    "Demo startup and log ingestion"
+  ],
+  "fallbackReviewers": [
+    "J4EH00N",
+    "h34hg0",
+    "kkaturi14",
+    "yangyu0330"
+  ],
+  "routes": [
+    {
+      "name": "request-ml-and-screening",
+      "paths": [
+        "src/ap_eye/analyzers/**",
+        "src/ap_eye/screening/**",
+        "src/ap_eye/ml/**",
+        "src/ap_eye/verdict/**"
+      ],
+      "reviewers": [
+        "h34hg0",
+        "J4EH00N"
+      ]
+    },
+    {
+      "name": "ownership-and-session-evidence",
+      "paths": [
+        "src/ap_eye/collector/**",
+        "src/ap_eye/gateway/**",
+        "src/ap_eye/ops/ownership*.py",
+        "src/ap_eye/tests/test_ownership*.py"
+      ],
+      "reviewers": [
+        "kkaturi14",
+        "yangyu0330",
+        "J4EH00N"
+      ]
+    },
+    {
+      "name": "operations-and-dashboard",
+      "paths": [
+        "src/ap_eye/ops/**",
+        "src/ap_eye/dashboard/**",
+        "src/platform_demo/**"
+      ],
+      "reviewers": [
+        "J4EH00N",
+        "kkaturi14",
+        "yangyu0330"
+      ]
+    },
+    {
+      "name": "experiments-and-research",
+      "paths": [
+        "src/ap_eye/experiments/**",
+        "docs/research/**",
+        "docs/akto/**"
+      ],
+      "reviewers": [
+        "yangyu0330",
+        "kkaturi14",
+        "h34hg0",
+        "J4EH00N"
+      ]
+    },
+    {
+      "name": "documents",
+      "paths": [
+        "docs/**",
+        "discussion/**",
+        "review/**"
+      ],
+      "reviewers": [
+        "kkaturi14",
+        "yangyu0330",
+        "J4EH00N"
+      ]
+    }
+  ]
+}

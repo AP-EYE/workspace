@@ -11,7 +11,8 @@ import json
 import urllib.error
 import urllib.request
 
-from ..connector import ModelResponseError, ModelUnavailable, validate_local_endpoint
+from ..connector import (ModelCallReply, ModelResponseError, ModelUnavailable,
+                         safe_model_usage, validate_local_endpoint)
 
 # Shared by tool selection and judgment so Ollama keeps one loaded context. #312: an 8192 window let
 # ~7.8k-token session prompts leave only a few hundred output tokens and the reply was cut off.
@@ -42,6 +43,9 @@ class OllamaBackend:
     def generate_structured(self, system: str, user: str, schema: dict) -> str:
         return self._generate(system, user, schema=schema)
 
+    def generate_structured_result(self, system: str, user: str, schema: dict) -> ModelCallReply:
+        return self._generate_result(system, user, schema=schema)
+
     def select_tool(self, tool: dict) -> dict:
         """One bounded native tool-selection call. Never execute model-provided commands."""
         endpoint = validate_local_endpoint(self.endpoint)
@@ -58,6 +62,9 @@ class OllamaBackend:
         return body.get('message', {})
 
     def _generate(self, system: str, user: str, *, schema: dict | None = None) -> str:
+        return self._generate_result(system, user, schema=schema).text
+
+    def _generate_result(self, system: str, user: str, *, schema: dict | None = None) -> ModelCallReply:
         # Validate at the network boundary too, including directly supplied configs.
         endpoint = validate_local_endpoint(self.endpoint)
         payload = {
@@ -77,7 +84,12 @@ class OllamaBackend:
             headers={"Content-Type": "application/json"},
             method="POST",
         )
-        return self._content(self._open(request, self.timeout_seconds))
+        body = self._open(request, self.timeout_seconds)
+        text = self._content(body)
+        return ModelCallReply(text=text, usage=safe_model_usage({
+            'input_tokens': body.get('prompt_eval_count') if isinstance(body, dict) else None,
+            'output_tokens': body.get('eval_count') if isinstance(body, dict) else None,
+        }))
 
     @staticmethod
     def _open(request: urllib.request.Request, timeout: float) -> dict:

@@ -1,0 +1,9 @@
+{
+  "backend": "azure_openai",
+  "model": "ap-eye-41mini",
+  "endpoint": "https://ap-eye-test-resource.openai.azure.com",
+  "timeout_seconds": 60,
+  "temperature": 0,
+  "max_output_tokens": 2048,
+  "data_scope": "categorical_summary"
+}

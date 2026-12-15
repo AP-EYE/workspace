@@ -1262,6 +1262,10 @@ button.inventory-endpoint:hover code { color: var(--accent); text-decoration: un
 .owner-stale > p { margin: 0 0 var(--space-2); }
 .owner-advice ul { margin: 0; padding-left: 1.2em; }
 .owner-option code { overflow-wrap: anywhere; }
+.owner-query { width: 10rem; max-width: 100%; }
+.owner-selves { display: grid; gap: var(--space-2); }
+.owner-self { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.owner-self input { flex: 1 1 12rem; min-width: 0; }
 .hint-inline { color: var(--faint); font-size: var(--text-sm); }
 #owner-config { width: 100%; box-sizing: border-box; min-height: 14rem; resize: vertical; border: 1px solid var(--line); border-radius: 6px;
   font-family: ui-monospace, Consolas, "Liberation Mono", monospace; font-size: 13px; line-height: 1.6; }
@@ -1300,9 +1304,9 @@ button.inventory-endpoint:hover code { color: var(--accent); text-decoration: un
 .owner-more > summary { font-size: var(--text-sm); }
 #owner-gateway-error:empty, #owner-switch-status:empty { display: none; }
 .owner-state { display: grid; gap: var(--space-1); margin: var(--space-3) 0 0; padding-left: 1.2rem; color: var(--sub); font-size: var(--text-sm); overflow-wrap: anywhere; }
-.owner-only { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; margin-top: var(--space-3); padding-top: var(--space-2); border-top: 1px dashed var(--line); }
+.owner-policy { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; margin-top: var(--space-3); padding-top: var(--space-2); border-top: 1px dashed var(--line); }
 /* Table cells do not wrap by default (td { white-space: nowrap }): the long note must, or it runs past the card. */
-.owner-only { white-space: normal; }
+.owner-policy { white-space: normal; }
 .owner-check th, .owner-check td { vertical-align: top; text-align: left; }
 .owner-check th[scope="row"] { min-width: 12rem; }
 .owner-check th[scope="row"] code { overflow-wrap: anywhere; }

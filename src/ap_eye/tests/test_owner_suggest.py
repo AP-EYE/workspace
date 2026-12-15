@@ -689,6 +689,23 @@ class EchoTests(unittest.TestCase):
                     configuration, _ = draft(results, config, events=events)
                     self.assertNotEqual(configuration["owners"].get(api_id), echo)
 
+    def test_echo_detection_is_independent_of_json_field_order(self):
+        records = [{**record, "path": record["path"].replace("/payments/", "/notes/")}
+                   for record in payments(attacks=True, linked_attacker=True)]
+        for record in records:
+            body = record["response"]["body"].get("content")
+            if record["method"] == "GET":
+                owner, looker = body["merchant_id"], body["debug"]["looked_up_by"]["id"]
+                record["response"]["body"]["content"] = {
+                    "requester": {"id": looker}, "data": [{"id": owner * 10, "owner_id": owner}],
+                }
+        reversed_records = json.loads(json.dumps(records))
+        for record in reversed_records:
+            body = record["response"]["body"].get("content")
+            if isinstance(body, dict):
+                record["response"]["body"]["content"] = dict(reversed(list(body.items())))
+        self.assertEqual(suggest_all(records, LOGINS), suggest_all(reversed_records, LOGINS))
+
 
 class SameValueTests(unittest.TestCase):
     """#309: Memos answers /creatorId and /creator/id with the same value; they were a tie (close_to_next)."""
@@ -750,6 +767,15 @@ class SameValueAcrossListTests(unittest.TestCase):
     def test_one_item_of_another_owner_keeps_them_apart(self):
         rules = [c["rule"] for c in suggest_all(self.merchants(other_in_list=True), LOGINS)]
         self.assertIn({"owner": "/merchant_id", "items": "/payments"}, rules)
+
+    def test_sparse_top_field_does_not_absorb_the_list_candidate(self):
+        records = self.merchants()
+        reads = [record for record in records if record["method"] == "GET"]
+        for record in reads[:3]:
+            record["response"]["body"]["content"] = {"payments": []}
+        rules = [c["rule"] for c in suggest_all(records, LOGINS)]
+        self.assertIn({"owner": "/merchant_id", "items": "/payments"}, rules)
+        self.assertNotIn({"owner": "/merchant_id"}, rules)
 
 
 class OthersOwnedTests(unittest.TestCase):
@@ -875,6 +901,18 @@ class LoginSuggestTests(unittest.TestCase):
         self.assertEqual(found["rule"], {"cookie": "memos_session", "user": "/data/id"})
         top = run(memos_cookie(), config={"logins": {found["route"]: found["rule"]}})["GET /api/memo"]["candidates"][0]
         self.assertEqual(top["signals"]["login_match"], 1.0)
+
+    def test_personal_post_path_segments_are_normalized(self):
+        records, t = [], 0
+        for user, token in USERS.items():
+            records.append(line(t, "POST", f"/api/auth/user{user}@x.test",
+                                body={"token": token, "user": {"id": user}}))
+            for _ in range(4):
+                t += 1
+                records.append(line(t, "GET", f"/api/users/{user}", token=token, body=profile(user)))
+        (found,) = self.logins(records)
+        self.assertEqual(found["route"], "POST /api/auth/{id}")
+        self.assertNotIn("@x.test", json.dumps(found))
 
     def test_too_few_logins_or_unused_credentials_suggest_nothing(self):
         one = [r for r in vulnshop() if r["method"] == "GET" or r["response"]["body"]["content"]["user"]["id"] == 5]

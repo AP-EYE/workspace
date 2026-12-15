@@ -706,6 +706,6 @@ def evaluate_import(conn, batch_id: str, batch: dict, username: str, default_rul
                                        "RETURNING id",
                                        (key, username, Jsonb(payload))).fetchone()
                 if created is not None and window_complete:
-                    enqueue(conn, key, payload, username)
+                    enqueue(conn, key, payload, username, ownership=ownership)
             saved += int(created is not None)
     return saved

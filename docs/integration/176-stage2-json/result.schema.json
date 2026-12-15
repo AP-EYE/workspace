@@ -76,6 +76,7 @@
     "transfer_policy": {
       "enum": [
         "summary",
+        "categorical_summary",
         null
       ]
     },
@@ -743,7 +744,8 @@
               "skipped_insufficient_data",
               "skipped_disabled",
               "skipped_no_alert",
-              "skipped_no_signals"
+              "skipped_no_signals",
+              "decision_disagreement"
             ]
           }
         }
