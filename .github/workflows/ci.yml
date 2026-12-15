@@ -36,6 +36,9 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: "24"
+      - name: Test review routing
+        working-directory: ${{ github.workspace }}
+        run: node --test .github/scripts/review-routing.test.cjs
       - run: python -m pip install -r platform_demo/requirements.txt -r ap_eye/analyzers/requirements.txt jsonschema
       - name: Test collectors, features and analysis contracts
         run: >-
@@ -59,8 +62,11 @@ jobs:
           ap_eye.tests.test_stage2_contract
           ap_eye.tests.test_stage2_generation
           ap_eye.tests.test_stage2_connector
+          ap_eye.tests.test_stage2_abstention
+          ap_eye.tests.test_stage2_issue271
           ap_eye.tests.test_stage2_azure
           ap_eye.tests.test_stage2_model_compare
+          ap_eye.tests.test_stage2_corrected_49
           ap_eye.tests.test_table6_causal
           ap_eye.tests.test_ml_mode_policy
           ap_eye.tests.test_ml_request_unit

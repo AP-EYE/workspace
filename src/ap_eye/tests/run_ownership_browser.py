@@ -187,6 +187,44 @@ def main():
                 expect(page.locator('#owner-state')).to_contain_text('API 3개')
                 assert json.loads(page.locator('#owner-config').input_value()) == with282
 
+                # #313: selves are edited as rows, not only in the JSON.
+                expect(page.locator('#owner-selves [data-self-user]')).to_have_value('/user/username')
+                page.locator('#owner-selves-add').click()
+                page.locator('#owner-selves [data-self-key]').nth(1).fill('GET /api/me')
+                page.locator('#owner-selves [data-self-user]').nth(1).fill('/name')
+                page.locator('#owner-selves [data-self-user]').nth(1).dispatch_event('change')
+                assert json.loads(page.locator('#owner-config').input_value())['selves'] == {
+                    'GET /api/profile': {'user': '/user/username'}, 'GET /api/me': {'user': '/name'}}
+                page.locator('#owner-selves [data-self-remove]').nth(1).click()
+                assert json.loads(page.locator('#owner-config').input_value()) == with282
+
+                # A field added by a newer Ownership contract is not discarded when this screen edits `user`.
+                future_self = json.loads(json.dumps(with282))
+                future_self['selves']['GET /api/profile']['query_absent'] = True
+                page.locator('#owner-config').fill(json.dumps(future_self))
+                page.locator('#owner-config').dispatch_event('change')
+                page.locator('#owner-selves [data-self-user]').fill('/user/name')
+                page.locator('#owner-selves [data-self-user]').dispatch_event('change')
+                assert json.loads(page.locator('#owner-config').input_value())['selves'] == {
+                    'GET /api/profile': {'user': '/user/name', 'query_absent': True}}
+
+                # #313: a query rule is picked on the table; no rule shows "소유자 신호 없음".
+                page.locator('#owner-config').fill(json.dumps({'owners': {}, **LOGINS}))
+                page.locator('#owner-file').set_input_files(str(logs['full']))
+                expect(page.locator('[data-owner-none="1"]')).to_be_visible()
+                page.locator('input[data-owner-query="1"]').fill('a b')
+                page.locator('input[data-owner-query="1"]').dispatch_event('change')
+                expect(page.locator('#owner-status')).to_contain_text('쿼리 이름을 적어 주세요')
+                assert json.loads(page.locator('#owner-config').input_value())['owners'] == {}
+                page.locator('input[data-owner-query="1"]').fill('userId')
+                page.locator('input[data-owner-query="1"]').dispatch_event('change')
+                expect(page.locator('input[name="owner-1"][value="query"]')).to_be_checked()
+                expect(page.locator('[data-owner-none="1"]')).to_be_hidden()
+                assert json.loads(page.locator('#owner-config').input_value())['owners'] == {'GET /api/users/{id}': {'query': 'userId'}}
+                page.screenshot(path=str(args.output / 'query-rule.png'), full_page=True)
+                page.locator('input[name="owner-1"][value="none"]').check()
+                expect(page.locator('[data-owner-none="1"]')).to_be_visible()
+
                 # #292 3rd review: /api/users/me (another structure) is not folded into the name lookups, the
                 # group is left for review with the reason, and neither names nor /me show on the page.
                 page.locator('#owner-config').fill(json.dumps({'owners': {}, **LOGINS}))

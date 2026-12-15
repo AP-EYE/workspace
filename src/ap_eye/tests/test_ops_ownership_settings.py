@@ -80,7 +80,7 @@ class ConfigTests(unittest.TestCase):
             self.assertIn('GET /a' if 'owners' in config else 'POST /login', caught.exception.message)
 
     def test_pr282_rules_are_accepted_and_selves_is_kept(self):
-        """#282 added query owners, owner_only and selves; a configuration using them must survive a save."""
+        """Reviewed owner, self and read-access rules survive a save."""
         folder = os.path.join(os.path.dirname(__file__), '..', '..', 'examples')
         with open(os.path.join(folder, 'ownership-issue214.json'), encoding='utf-8') as handle:
             config = json.load(handle)
@@ -89,8 +89,13 @@ class ConfigTests(unittest.TestCase):
                          (config['owners'], config['selves'], {}))
         self.assertEqual(len(Ownership(normalized).selves), 2)
         self.assertNotIn('selves', ownership_settings.validate_config({'owners': {}}))  # never added
+        access = {'owners': {'GET /a': {'owner': '/id', 'read_access': 'authenticated'}}, 'logins': {}}
+        self.assertEqual(ownership_settings.validate_config(access), access)
         broken = {
             'owner_only as text': {'owners': {'GET /a': {'query': 'username', 'owner_only': 'yes'}}},
+            'unknown read access': {'owners': {'GET /a': {'owner': '/id', 'read_access': 'public'}}},
+            'two policies': {'owners': {'GET /a': {'owner': '/id', 'owner_only': False,
+                                                    'read_access': 'authenticated'}}},
             'query with =': {'owners': {'GET /a': {'query': 'username=bob'}}},
             'query with items': {'owners': {'GET /a': {'query': 'username', 'items': '/data'}}},
             'owner and query': {'owners': {'GET /a': {'owner': '/id', 'query': 'username'}}},
@@ -271,6 +276,35 @@ class OwnershipApiTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(self.admin.get(BASE).json()['saved']['config'], config)
         self.assertEqual(self.admin.post(f'{BASE}/check', json={'config': config}).json()['config'], config)
+
+    def test_applied_self_lookup_supplies_identity_to_query_comparison(self):
+        config = {'owners': {'GET /api/getNote': {'query': 'username'}}, 'logins': {},
+                  'selves': {'GET /api/profile': {'user': '/user/username'}}}
+        request = {'headers': {'authorization': 'hmac:synthetic-requester'}}
+
+        def request_row(second, path, content, query=None):
+            return {'time': f'2026-11-25T21:13:{second:02d}Z', 'method': 'GET', 'path': path,
+                    'query': query, 'status': 200, 'request': request,
+                    'response': {'body': {'logged': 'full', 'content': content}}}
+
+        logs = [
+            request_row(20, '/api/getNote', {'note': 'sample'}, 'username=synthetic-owner'),
+            request_row(21, '/api/profile', {'user': {'username': 'synthetic-owner'}}),
+            request_row(22, '/api/getNote', {'note': 'sample'}, 'username=synthetic-owner'),
+            request_row(23, '/api/getNote', {'note': 'sample'}, 'username=synthetic-other'),
+        ]
+        saved = self.admin.post(BASE, json={'config': config, 'revision': None})
+        self.assertEqual(saved.status_code, 200, saved.text)
+        activated = self.admin.post(f'{BASE}/switch', json={'enabled': True})
+        self.assertTrue(activated.json()['applied'])
+        imported = self.admin.post('/api/inputs/gateway', json={
+            'text': log_text(logs), 'source_name': 'synthetic self lookup', 'confirmed_real': True})
+        self.assertEqual(imported.status_code, 200, imported.text)
+        with connect(DSN) as conn:
+            batch = conn.execute("SELECT payload FROM ops_records WHERE id=%s", (imported.json()['id'],)).fetchone()['payload']
+        notes = [event for event in batch['events'] if event['api_id'] == 'GET /api/getNote']
+        self.assertEqual([event['owner_is_other'] for event in notes], [-1, 0, 1])
+        self.assertEqual(batch['ownership']['version'], saved.json()['saved']['id'])
 
     def test_rule_order_and_matches_survive_save_reload_and_download(self):
         """#292 review: JSONB reorders keys; a saved and reloaded configuration must match like the one sent."""

@@ -309,6 +309,7 @@ STAGE2_MAX_RESPONSE_BYTES = 65536
 STAGE2_MEANING = "LLM의 읽기 BOLA 판단 결과(정상·보류·BOLA)"
 STAGE2_ERROR_CODES = {
     **ERROR_CODES,
+    "skipped": ERROR_CODES["skipped"] + ("decision_disagreement",),
     "error": ERROR_CODES["error"] + (
         "invalid_stage2_json", "invalid_stage2_analysis", "unknown_stage2_reference",
         "stage2_response_too_large",

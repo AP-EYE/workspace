@@ -110,23 +110,22 @@ def main():
                 expect(page.locator('#owner-check')).to_contain_text('지금 쓰는 소유자 설정이 없어')
                 checked.append('switch off by default, disabled without a saved version')
 
-                # Pick: login rules, suggest, pick the confident candidate, tick "own objects only" (owner_only, #301).
+                # Pick: login rules, suggest, pick the candidate, then review the read policy (#354).
                 page.locator('#owner-config').fill(json.dumps({'owners': {}, **LOGINS}))
                 page.locator('#owner-file').set_input_files(str(suggest_log))
                 expect(page.locator('#owner-pick-confident')).to_contain_text('1개')
-                owner_only = page.locator('input[data-owner-only="0"]')
-                expect(owner_only).to_be_disabled()  # nothing picked yet
+                read_access = page.locator('select[data-read-access="0"]')
+                expect(read_access).to_be_disabled()  # nothing picked yet
                 page.locator('#owner-pick-confident').click()
                 assert json.loads(page.locator('#owner-config').input_value())['owners'][API] == {'owner': '/user/id'}
-                expect(owner_only).to_be_enabled()
-                owner_only.check()
+                expect(read_access).to_be_enabled()
+                read_access.select_option('owner_only')
                 picked = json.loads(page.locator('#owner-config').input_value())
-                assert picked['owners'][API] == {'owner': '/user/id', 'owner_only': True}, picked
+                assert picked['owners'][API] == {'owner': '/user/id', 'read_access': 'owner_only'}, picked
                 page.locator('input[name="owner-0"][value="none"]').check()  # "넣지 않음" clears and disables it
-                expect(owner_only).to_be_disabled()
-                expect(owner_only).not_to_be_checked()
+                expect(read_access).to_be_disabled()
                 page.locator('#owner-pick-confident').click()
-                owner_only.check()
+                read_access.select_option('owner_only')
                 page.screenshot(path=str(args.output / 'pick.png'), full_page=True)
                 page.locator('#owner-save').click()
                 expect(page.locator('#owner-status')).to_contain_text('저장했어요. 적용하려면 위에서 소유자 판정을 켜세요')
@@ -152,7 +151,7 @@ def main():
                 expect(page.locator('#owner-summary')).to_contain_text('1번째 저장본')
                 expect(page.locator('#owner-state')).to_contain_text('적용 중')
                 shared = json.loads((share / 'active.json').read_text(encoding='utf-8'))
-                assert shared['owners'][API]['owner_only'] is True, shared
+                assert shared['owners'][API]['read_access'] == 'owner_only', shared
                 checked.append('switch on: applied, gateway share file holds the saved version')
 
                 during = upload(20)

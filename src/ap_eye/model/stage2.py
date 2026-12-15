@@ -25,13 +25,14 @@ from .contract import (AZURE_STAGE2_DATA_SCOPE, STAGE2_BASIS_STATES, STAGE2_ERRO
                        Stage2ContractError, build_summary, make_stage2_result,
                        parse_stage2_analysis, validate_stage2_analysis, _numbers_only)
 from .routing import ml_branch_state
-from .stage2_generation import (FACT_MODEL, REASONS, check_consistency, check_facts, consistency_note, fact_analysis,
-                                generation_schema, implied_decision, validate_conclusion)
+from .stage2_generation import (FACT_MODEL, REASONS, analysis_signature, check_consistency, check_facts,
+                                consistency_note, fact_analysis, generation_schema, implied_decision,
+                                validate_conclusion)
 
 CONFIG_PATH = Path(__file__).with_name('stage2-config.json')
 INPUT_VERSION = 'ap-eye.stage2-input/1'
 SESSION_INPUT_VERSION = 'ap-eye.stage2-input/2'
-ANALYZER_VERSION = 'ap-eye.stage2-analyzer/17'  # #332: bind gateway evidence to the queued ownership revision
+ANALYZER_VERSION = 'ap-eye.stage2-analyzer/18'  # /17: #354 policy/gate; /18: #332 queued ownership evidence binding
 AUTHORIZATION_EVIDENCE_VERSION = 'ap-eye.authorization-evidence/1'
 _FROM_ENV = object()
 RULE_SOURCE_REF, ML_SOURCE_REF = 'first-stage-input', 'first-stage-ml'
@@ -76,6 +77,10 @@ def validate_stage2_config(config: dict) -> dict:
     temperature = config.get('temperature', 0)
     if type(temperature) not in (int, float) or not math.isfinite(temperature) or not 0 <= temperature <= 2:
         raise ValueError('invalid stage2 temperature')
+    repetitions = config.get('decision_repetitions', 1)
+    if type(repetitions) is not int or repetitions not in (1, 3):
+        raise ValueError('invalid stage2 decision repetitions')
+    config['decision_repetitions'] = repetitions
     return config
 
 
@@ -150,7 +155,9 @@ def local_authorization_evidence(session: dict | None) -> dict[str, str]:
         elif not resp.get('owner_list'):
             evidence['object_relation'] = 'self'
 
-    if resp.get('owner_only') is True:
+    if resp.get('read_access') == 'authenticated' and evidence['identity_state'] == 'confirmed':
+        evidence['authorization_expected'] = 'allowed'
+    elif resp.get('read_access') == 'owner_only' or resp.get('owner_only') is True:
         if evidence['object_relation'] == 'other':
             evidence['authorization_expected'] = 'denied'
         elif evidence['object_relation'] == 'self':
@@ -173,10 +180,11 @@ def session_facts(session: dict | None) -> dict[str, str]:
     - access=returned: 2xx whose fully logged body holds something besides an error envelope (summary content=present).
       Empty JSON ([], {}, null) and error-only bodies are not read as "object returned".
     - identity=confirmed (#281): a reviewed login or self-endpoint rule linked the anchor's credential to a user.
-    - authorization (#281): the anchor's API is reviewed `owner_only` and its configured owners are known;
-      any returned owner other than the requester is denied; a single object of the requester's is allowed;
-      a list of only the requester's objects stays undecided because items without an owner are skipped.
-    - object=confirmed (#312): set with authorization, whose owners were read at the reviewed object location.
+    - authorization (#281, #354): a reviewed `read_access=authenticated` allows authenticated cross-owner reads.
+      With an owner-only policy and known owners, any returned owner other than the requester is denied; a single
+      object of the requester's is allowed; a list of only the requester's objects stays undecided because items
+      without an owner are skipped. A missing read policy remains unknown.
+    - object=confirmed (#312): set with authorization only when the anchor path/query identifies an object.
     """
     local = local_authorization_evidence(session)
     facts = {}
@@ -184,6 +192,8 @@ def session_facts(session: dict | None) -> dict[str, str]:
         facts['identity'] = local['identity_state']
     if local['authorization_expected'] != 'unknown':
         facts['authorization'] = local['authorization_expected']
+    anchor = _session_anchor(session)
+    if local['authorization_expected'] != 'unknown' and anchor and anchor.get('object'):
         facts['object'] = 'confirmed'
     if local['access_result'] != 'unknown':
         facts['access'] = local['access_result']
@@ -191,7 +201,7 @@ def session_facts(session: dict | None) -> dict[str, str]:
 
 
 def session_refs(session: dict | None) -> dict[str, str]:
-    """세션 요약에서 계약 근거 카탈로그를 고정 순서로 만든다. authorization은 검토된 owner_only 정책이 있을 때만 만든다.
+    """세션 요약에서 계약 근거 카탈로그를 고정 순서로 만든다. authorization은 검토된 읽기 정책이 있을 때만 만든다.
 
     - identity: anchor.actor에 로그인 기록(login_seq)과 식별자(ids)가 확인됐거나, 인증 정보가 없는 익명 요청일 때 제공.
     - object: anchor.object가 있을 때 제공.
@@ -462,10 +472,10 @@ confidence는 0~1 숫자, 미확인은 -1. context.refs는 []이다.
 ''' + preview_guidance + '''- phase는 recon(인증 전 정찰), auth(로그인·인증), object(객체 조회), other(기타)다.
 - 반드시 "정찰 → 인증 → 객체 조회 → 응답" 순서와 요청·응답 연결 관계를 따라 읽는다.
 - actors.login_seq·ids는 로그인 응답으로 확인된 자기 가명 식별자이고, events[].from은 요청한 object가 앞서 나온 같은 종류 객체 응답(seq·field)과의 연결이다.
-- resp.owner_source=config는 운영자가 검토한 소유자 설정으로 읽은 owners/owner_status/owner_is_other(1=타인 소유 포함, 0=모두 요청자 소유, -1=미확인)다. resp.owner_source=name은 설정이 없는 API에서 필드 이름 목록으로 뽑은 미확인 후보(resp.owner_candidates)이며 확정 소유자가 아니다. public, 소유자 불일치(owner_is_other=1) 또는 이름 기반 후보(owner_candidates)만으로는 접근 허용/금지나 BOLA를 확정하지 않는다.
+- resp.owner_source=config는 운영자가 검토한 소유자 설정으로 읽은 owners/owner_status/owner_is_other(1=타인 소유 포함, 0=모두 요청자 소유, -1=미확인)다. resp.owner_source=name은 설정이 없는 API에서 필드 이름 목록으로 뽑은 미확인 후보(resp.owner_candidates)이며 확정 소유자가 아니다. read_access=owner_only는 소유자 전용, read_access=authenticated는 인증 사용자의 타인 객체 조회 허용 정책이다. 정책 키가 없거나 legacy owner_only=false이면 미확인이다. public, 소유자 불일치(owner_is_other=1) 또는 이름 기반 후보(owner_candidates)만으로는 접근 허용/금지나 BOLA를 확정하지 않는다.
 - session.relations는 이름과 무관하게 앞선 응답 값이 뒤 요청에 재사용된 후보 관측이다. 가명 값의 일치가 요청자 신원·소유자·접근 정책을 증명하지 않으며 ev:session:relations는 observation으로만 인용한다.
 - anchor의 object가 자기 식별자와 같은 가명인지, 정찰이나 앞선 응답에서 얻은 객체인지, anchor 응답(status·resp.fields·resp.owners 예: owner 가명)이 누구 객체를 반환했는지를 순서대로 확인한다.
-- 세션 근거 참조: ev:session:flow는 전체 흐름·생략 구간(observation), ev:session:identity는 로그인 응답 또는 검토된 자기 조회 응답(actors.source=config)으로 식별자가 확인된 요청 주체 또는 인증 정보 없는 익명 요청(identity), ev:session:authorization은 검토된 소유자 전용(owner_only) 정책에서 요청 주체(actors.user)와 anchor 소유자(resp.owners)를 비교한 결과(authorization), ev:session:object는 anchor.object와 from 연결(object), ev:session:access는 수집된 응답 본문(logged=="full" 및 fields/list) 또는 401/403 차단 근거(access)를 가리킨다.
+- 세션 근거 참조: ev:session:flow는 전체 흐름·생략 구간(observation), ev:session:identity는 로그인 응답 또는 검토된 자기 조회 응답(actors.source=config)으로 식별자가 확인된 요청 주체 또는 인증 정보 없는 익명 요청(identity), ev:session:authorization은 명시적으로 검토된 read_access 정책에서 나온 허용 또는 소유자 비교 결과(authorization), ev:session:object는 anchor.object와 from 연결(object), ev:session:access는 수집된 응답 본문(logged=="full" 및 fields/list) 또는 401/403 차단 근거(access)를 가리킨다.
 - 로그인 기록 없이 actor 별칭만 있으면 identity는 unknown, 응답 본문이 수집되지 않은 HTTP 200만 있으면 access는 unknown으로 둔다.
 - events[].auth는 요청에 인증 정보가 있었는지(present/none)만 나타낸다. object는 경로·쿼리의 객체 식별자(사용자 지칭 쿼리 키 포함)의 가명이다.
 - 세션 흐름이 있을 때 evidence[].reason에는 seq를 들어 흐름을 적는다(예: "정찰(seq 1) → 로그인(seq 3, A1 user.id=V3) → 객체 V2 조회(seq 5) → 200 owner=V5").
@@ -515,6 +525,8 @@ def analyze_stage2(prepared: dict, *, analysis_id=None, backend=None, config=Non
     """Return the result, analysis duration and safe per-call telemetry."""
     started, calls, model_call_telemetry = perf_counter(), 0, []
     context = {'model': None, 'model_version': None, 'transfer_policy': None}
+    gate = {'configured_repetitions': 1, 'completed_repetitions': 0,
+            'outcome': 'not_run', 'decisions': []}
     valid_id = (analysis_id is None or type(analysis_id) is int and -(2**53 - 1) <= analysis_id <= 2**53 - 1
                 or isinstance(analysis_id, str) and bool(analysis_id.strip()) and len(analysis_id) <= 256)
     if not valid_id:
@@ -527,7 +539,8 @@ def analyze_stage2(prepared: dict, *, analysis_id=None, backend=None, config=Non
         return {'result': result, 'model_calls': calls, 'elapsed_seconds': analysis_elapsed,
                 'analysis_elapsed_seconds': analysis_elapsed,
                 'model_call_telemetry': model_call_telemetry,
-                'analyzer_version': ANALYZER_VERSION, 'validation_error': validation_error}
+                'analyzer_version': ANALYZER_VERSION, 'validation_error': validation_error,
+                'decision_gate': deepcopy(gate)}
 
     def fixed_error_code(error):
         if isinstance(error, ModelUnavailable):
@@ -554,6 +567,7 @@ def analyze_stage2(prepared: dict, *, analysis_id=None, backend=None, config=Non
         config = load_stage2_config() if config is None else validate_stage2_config(config)
     except Exception:
         return finish('unavailable', 'config_invalid')
+    gate['configured_repetitions'] = config['decision_repetitions']
     context['model'], context['model_version'] = _model_identity(backend, config)
     context['transfer_policy'] = config['data_scope']
     use_azure = config['backend'] == AZURE_BACKEND
@@ -595,6 +609,7 @@ def analyze_stage2(prepared: dict, *, analysis_id=None, backend=None, config=Non
         context['model'] = FACT_MODEL
         if use_azure:
             context['model_version'] = context['transfer_policy'] = None
+        gate.update(outcome='deterministic_facts', decisions=[decided['decision']])
         return finish('ok', analysis=decided)
     try:
         if backend is None:
@@ -605,59 +620,86 @@ def analyze_stage2(prepared: dict, *, analysis_id=None, backend=None, config=Non
                                    max_output_tokens=config['max_output_tokens'])
         context['model'], context['model_version'] = _model_identity(backend, config)
         schema = generation_schema(evidence_catalog, facts, azure=use_azure)
-        prompt = system
-        for retry in (False, True):
-            calls += 1
-            call_started, usage = perf_counter(), ()
-            # Production Ollama uses constrained output. Injected text backends keep
-            # the same validation and are useful for deterministic failure tests.
-            try:
-                if hasattr(backend, 'generate_structured_result'):
-                    reply = backend.generate_structured_result(prompt, user, schema)
-                    if not isinstance(reply, ModelCallReply):
-                        raise ModelUnavailable(code='invalid_model_response')
-                    text, usage = reply.text, reply.usage
-                elif hasattr(backend, 'generate_structured'):
-                    text = backend.generate_structured(prompt, user, schema)
-                else:
-                    text = backend.generate(prompt, user)
-            except Exception as error:
-                call_record(calls, perf_counter() - call_started, 'failed', error_code=fixed_error_code(error))
-                raise
-            call_elapsed = perf_counter() - call_started
-            if not isinstance(text, str) or not text.strip():
-                call_record(calls, call_elapsed, 'rejected', error_code='empty_response', usage=usage)
-                return finish('error', 'empty_response')
-            try:
-                analysis = parse_stage2_analysis(text, evidence_catalog=evidence_catalog)
-                if use_azure:
-                    if {item['ref'] for item in analysis['evidence']} != evidence_catalog.keys():
-                        raise Stage2ContractError('invalid_stage2_analysis', '$.evidence')
-                    if analysis['context']['suggested_checks']:
-                        raise Stage2ContractError('invalid_stage2_analysis', '$.context.suggested_checks')
-                analysis = validate_conclusion(check_facts(analysis, facts))
-            except Exception as error:
-                call_record(calls, call_elapsed, 'rejected', error_code=fixed_error_code(error), usage=usage)
-                raise
-            # The model still decides; a basis that names one decision while it picks another is asked once more.
-            if not retry and implied_decision(analysis) not in (None, analysis['decision']):
-                call_record(calls, call_elapsed, 'retry', usage=usage)
-                prompt = system + '\n' + consistency_note(analysis)
-                continue
-            try:
-                analysis = check_consistency(analysis)
-            except Exception as error:
-                call_record(calls, call_elapsed, 'rejected', error_code=fixed_error_code(error), usage=usage)
-                raise
-            call_record(calls, call_elapsed, 'accepted', usage=usage)
-            return finish('ok', analysis=analysis)
+
+        def generate_analysis() -> dict:
+            nonlocal calls
+            prompt = system
+            for retry in (False, True):
+                calls += 1
+                call_started, usage = perf_counter(), ()
+                # Production Ollama uses constrained output. Injected text backends keep
+                # the same validation and are useful for deterministic failure tests.
+                try:
+                    if hasattr(backend, 'generate_structured_result'):
+                        reply = backend.generate_structured_result(prompt, user, schema)
+                        if not isinstance(reply, ModelCallReply):
+                            raise ModelUnavailable(code='invalid_model_response')
+                        text, usage = reply.text, reply.usage
+                    elif hasattr(backend, 'generate_structured'):
+                        text = backend.generate_structured(prompt, user, schema)
+                    else:
+                        text = backend.generate(prompt, user)
+                except Exception as error:
+                    call_record(calls, perf_counter() - call_started, 'failed',
+                                error_code=fixed_error_code(error))
+                    raise
+                call_elapsed = perf_counter() - call_started
+                if not isinstance(text, str) or not text.strip():
+                    call_record(calls, call_elapsed, 'rejected', error_code='empty_response', usage=usage)
+                    raise Stage2ContractError('empty_response')
+                try:
+                    value = parse_stage2_analysis(text, evidence_catalog=evidence_catalog)
+                    if use_azure:
+                        if {item['ref'] for item in value['evidence']} != evidence_catalog.keys():
+                            raise Stage2ContractError('invalid_stage2_analysis', '$.evidence')
+                        if value['context']['suggested_checks']:
+                            raise Stage2ContractError('invalid_stage2_analysis', '$.context.suggested_checks')
+                    value = validate_conclusion(check_facts(value, facts))
+                except Exception as error:
+                    call_record(calls, call_elapsed, 'rejected', error_code=fixed_error_code(error), usage=usage)
+                    raise
+                # This corrective retry is separate from the repeated-decision gate.
+                if not retry and implied_decision(value) not in (None, value['decision']):
+                    call_record(calls, call_elapsed, 'retry', usage=usage)
+                    prompt = system + '\n' + consistency_note(value)
+                    continue
+                try:
+                    value = check_consistency(value)
+                except Exception as error:
+                    call_record(calls, call_elapsed, 'rejected', error_code=fixed_error_code(error), usage=usage)
+                    raise
+                call_record(calls, call_elapsed, 'accepted', usage=usage)
+                return value
+            raise AssertionError('unreachable')
+
+        analyses = [generate_analysis()]
+        gate['completed_repetitions'] = 1
+        gate['decisions'] = [analyses[0]['decision']]
+        if config['decision_repetitions'] == 1:
+            gate['outcome'] = 'single'
+            return finish('ok', analysis=analyses[0])
+        if analyses[0]['decision'] == '보류':
+            gate['outcome'] = 'early_pending'
+            return finish('ok', analysis=analyses[0])
+        for _ in range(config['decision_repetitions'] - 1):
+            analyses.append(generate_analysis())
+            gate['completed_repetitions'] += 1
+            gate['decisions'].append(analyses[-1]['decision'])
+        if len({analysis_signature(item) for item in analyses}) == 1:
+            gate['outcome'] = 'accepted'
+            return finish('ok', analysis=analyses[0])
+        gate['outcome'] = 'disagreement'
+        return finish('skipped', 'decision_disagreement')
     except Stage2ContractError as error:
         # Code/path are validator-owned. Do not store untrusted raw output or
         # exception text; the synthetic-fixture probe can opt in to raw capture.
+        gate['outcome'] = 'execution_failure'
         return finish('error', error.code, validation_error={'code': error.code, 'path': error.path})
     except (ModelUnavailable, ModelResponseError) as error:
+        gate['outcome'] = 'execution_failure'
         status = 'unavailable' if isinstance(error, ModelUnavailable) else 'error'
         code = error.code if error.code in STAGE2_ERROR_CODES[status] else 'backend_error'
         return finish(status, code if code in STAGE2_ERROR_CODES[status] else 'model_error')
     except Exception:
+        gate['outcome'] = 'execution_failure'
         return finish('error', 'backend_error')
