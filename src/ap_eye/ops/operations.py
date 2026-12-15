@@ -400,9 +400,9 @@ def normalize_events(conn, events: list[dict], *, ownership=None, identity: dict
     it is discarded, and each event gets `owners` (fingerprinted owner IDs, [] when unknown),
     `owner_status`, `owner_is_other` (1/0/-1) and `owner_config` (#288: the first characters of the
     configuration's revision, so the post-apply check counts only reads made with it). A login response
-    (even an anonymous request) links its token fingerprint to the user ID in `identity`, which callers
-    keep between reads; only reads
-    after the login use it. `rule_paths` are the original paths for matching the configured routes
+    (even an anonymous request) or an authenticated self lookup links its credential fingerprint to the
+    user ID in `identity`, which callers keep between reads. Only that request and later reads use it.
+    `rule_paths` are the original paths for matching the configured routes
     when `events` had unregistered paths masked; they are never stored.
 
     Gateway evidence (#317 review): the integrated service's gateway derives owners and logins itself, with the
