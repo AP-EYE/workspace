@@ -114,10 +114,53 @@ class CorrectedStage2ReplayTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'prefix previews'):
                 replay.freeze(private_bulk=root / 'missing.ndjson', output_dir=root / 'output')
 
+    def test_public_error_fields_only_keep_contract_codes(self):
+        self.assertEqual('model_timeout', replay._safe_code('model_timeout'))
+        self.assertEqual({'code': 'invalid_stage2_json'}, replay._safe_validation_error(
+            {'code': 'invalid_stage2_json', 'path': 'PRIVATE', 'message': 'PRIVATE'}))
+        for value in ('PRIVATE', 'model_timeout PRIVATE', ['PRIVATE'], {}, None):
+            self.assertIsNone(replay._safe_code(value))
+            self.assertIsNone(replay._safe_validation_error({'code': value}))
+            self.assertIsNone(replay._safe_telemetry([{'error_code': value}])[0]['error_code'])
+
+    def test_score_redacts_legacy_error_fields(self):
+        with tempfile.TemporaryDirectory() as temporary, patch.dict(os.environ, {'AP_EYE_STAGE2_PREFIX_PREVIEWS': '0'}):
+            root = Path(temporary)
+            input_dir, _ = self._frozen(root, scoring=True)
+
+            def analyzer(prepared, *, analysis_id, config):
+                return {'result': {'status': 'error', 'error_code': 'PRIVATE'},
+                        'model_calls': 1, 'elapsed_seconds': 0.01, 'analyzer_version': ANALYZER_VERSION,
+                        'model_call_telemetry': [{'error_code': 'PRIVATE'}],
+                        'validation_error': {'code': 'invalid_stage2_json', 'path': 'PRIVATE'}}
+
+            with patch('builtins.print'):
+                replay.run(input_dir=input_dir, output_dir=root / 'run', analyzer=analyzer,
+                           model_probe=lambda endpoint, model: replay.MODEL_DIGEST)
+            path = root / 'run' / 'cases.jsonl'
+            self.assertNotIn(b'PRIVATE', path.read_bytes())
+            cases = replay._read_jsonl(path)
+            cases[0].update(error_code='PRIVATE', validation_error={'code': 'PRIVATE'},
+                            model_call_telemetry=[{'error_code': 'PRIVATE'}])
+            self._write_jsonl(path, cases)
+            manifest_path = root / 'run' / 'run.json'
+            manifest = replay._read_json(manifest_path)
+            manifest['cases_sha256'] = file_digest(path)
+            self._write_json(manifest_path, manifest)
+            replay.score(input_dir=input_dir, run_dir=root / 'run', output=root / 'summary.json')
+            self.assertNotIn(b'PRIVATE', (root / 'summary.json').read_bytes())
+
     def test_run_reads_no_scoring_file_and_invokes_analyzer_once_per_case(self):
         with tempfile.TemporaryDirectory() as temporary, patch.dict(os.environ, {'AP_EYE_STAGE2_PREFIX_PREVIEWS': '0'}):
             root = Path(temporary)
-            input_dir, case_ids = self._frozen(root, scoring=False)
+            input_dir, case_ids = self._frozen(root, scoring=True)
+            opened = []
+            original_open = Path.open
+
+            def track_open(path, *args, **kwargs):
+                opened.append(path)
+                return original_open(path, *args, **kwargs)
+
             seen = []
 
             def analyzer(prepared, *, analysis_id, config):
@@ -129,13 +172,14 @@ class CorrectedStage2ReplayTest(unittest.TestCase):
                                                   'input_tokens': 10, 'output_tokens': 5}],
                         'validation_error': None, 'analyzer_version': ANALYZER_VERSION}
 
-            with patch('builtins.print'):
+            with patch('builtins.print'), patch.object(Path, 'open', track_open):
                 manifest = replay.run(input_dir=input_dir, output_dir=root / 'run', analyzer=analyzer,
                                       model_probe=lambda endpoint, model: replay.MODEL_DIGEST)
             self.assertEqual('complete', manifest['state'])
             self.assertEqual(case_ids, [item[0] for item in seen])
             self.assertEqual(49, manifest['analyzer_invocations'])
-            self.assertFalse((input_dir / 'scoring.jsonl').exists())
+            self.assertIn(input_dir / 'inputs.jsonl', opened)
+            self.assertNotIn(input_dir / 'scoring.jsonl', opened)
             cases = replay._read_jsonl(root / 'run' / 'cases.jsonl')
             self.assertEqual(49, len(cases))
             self.assertNotIn('analysis', cases[0])

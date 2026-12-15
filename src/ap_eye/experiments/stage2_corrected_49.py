@@ -21,6 +21,7 @@ import urllib.request
 from ap_eye.collector.masking import stage2_prefix_previews_enabled
 from ap_eye.collector.session import group_session
 from ap_eye.model.connector import validate_local_endpoint
+from ap_eye.model.contract import STAGE2_ERROR_CODES
 from ap_eye.model.stage2 import ANALYZER_VERSION, analyze_stage2, local_authorization_evidence, prepare_session_input
 from ap_eye.screening.ownership import Ownership
 from ap_eye.experiments.table6_causal import RawSearch, canonical, file_digest, read_bulk
@@ -266,6 +267,19 @@ _TELEMETRY_KEYS = {'attempt', 'elapsed_seconds', 'outcome', 'error_code', 'input
                    'cached_input_tokens', 'reasoning_tokens'}
 
 
+_PUBLIC_ERROR_CODES = frozenset(code for codes in STAGE2_ERROR_CODES.values() for code in codes)
+
+
+def _safe_code(value: Any) -> str | None:
+    return value if isinstance(value, str) and value in _PUBLIC_ERROR_CODES else None
+
+
+def _safe_validation_error(value: Any) -> dict | None:
+    # Paths and messages may contain arbitrary model output.
+    code = _safe_code(value.get('code')) if isinstance(value, dict) else None
+    return {'code': code} if code else None
+
+
 def _safe_telemetry(value: Any) -> list[dict]:
     if not isinstance(value, list):
         return []
@@ -273,7 +287,10 @@ def _safe_telemetry(value: Any) -> list[dict]:
     for item in value:
         if not isinstance(item, dict) or item.keys() - _TELEMETRY_KEYS:
             raise ValueError('unexpected model telemetry')
-        output.append(dict(item))
+        clean = dict(item)
+        if 'error_code' in clean:
+            clean['error_code'] = _safe_code(clean['error_code'])
+        output.append(clean)
     return output
 
 
@@ -320,11 +337,11 @@ def run(*, input_dir: Path, output_dir: Path, endpoint: str = MODEL_ENDPOINT, mo
                 'input_sha256': row['input_sha256'],
                 'status': result.get('status'),
                 'decision': decision,
-                'error_code': result.get('error_code'),
+                'error_code': _safe_code(result.get('error_code')),
                 'model_calls': outcome.get('model_calls'),
                 'elapsed_seconds': outcome.get('elapsed_seconds'),
                 'model_call_telemetry': _safe_telemetry(outcome.get('model_call_telemetry')),
-                'validation_error': outcome.get('validation_error'),
+                'validation_error': _safe_validation_error(outcome.get('validation_error')),
                 'validated_result_sha256': _digest(result),
                 'analyzer_version': outcome.get('analyzer_version'),
             }
@@ -390,7 +407,13 @@ def score(*, input_dir: Path, run_dir: Path, output: Path) -> dict:
         predicted = ('error' if case.get('status') != 'ok'
                      else decisions.get(case.get('decision'), 'error'))
         matrix[gold][predicted] += 1
-        public_rows.append({**case, 'gold': gold, 'predicted': predicted})
+        # Older run directories may predate error filtering.
+        public_rows.append({
+            **case, 'gold': gold, 'predicted': predicted,
+            'error_code': _safe_code(case.get('error_code')),
+            'validation_error': _safe_validation_error(case.get('validation_error')),
+            'model_call_telemetry': _safe_telemetry(case.get('model_call_telemetry')),
+        })
     input_groups = Counter(row['input_sha256'] for row in inputs)
     correct = sum(matrix[label][label] for label in matrix)
     model_calls = sum(int(case.get('model_calls') or 0) for case in cases)
