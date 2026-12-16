@@ -81,13 +81,13 @@ class ArchiveValidation(unittest.TestCase):
             with self.subTest(metadata=metadata), self.assertRaises(ValueError):
                 replay_classes(self.cases, metadata)
 
-    def test_alert_on_owner_only_resource_is_pending(self):
+    def test_archive_alone_cannot_verify_protected_probe_identity(self):
         self.rows[1] = event(AUTH, "alert", other_200=1, auth_changed=1, response_equal=1)
         policy = {"demo": {"owners": {"GET /example": {"owner_only": True}}}}
         result, reviews = alert_audit(self.cases, {1: self.join(self.rows)}, ["byte_equal"], policy)
-        self.assertEqual(reviews, {1: "owner_only_role_unverified"})
-        self.assertEqual(result["owner_only_role_unverified"], 1)
-        self.assertIsNone(result["precision_among_alerts"])
+        self.assertEqual(reviews, {1: "owner_only_needs_private_identity_evidence"})
+        self.assertEqual(result["owner_only_identity_not_in_archive"], 1)
+        self.assertIsNone(result["precision_from_archive"])
         self.rows[1]["auth_changed"] = 0
         with self.assertRaisesRegex(ValueError, "missing alert evidence"):
             alert_audit(self.cases, {1: self.join(self.rows)}, ["byte_equal"], policy)
@@ -130,7 +130,8 @@ class SavedArchive(unittest.TestCase):
                          {"pilot": 70, "setup": 10, "outside_batches": 7849})
         self.assertTrue(all(r["original_request_verdict"] == "unavailable" for r in rows))
         self.assertEqual(Counter(r["alert_policy_review"] for r in pilot),
-                         {"owner_only_role_unverified": 21, "false_alert_public_profile": 7, "": 42})
+                         {"owner_only_needs_private_identity_evidence": 21,
+                          "false_alert_public_profile": 7, "": 42})
         self.assertEqual(sum(int(r["fuzz_common_attempts"] or 0) for r in pilot), 63)
         for template, status, count in [(BEFORE, "500", 42), (AFTER, "500", 90),
                                         (BEFORE, "200", 21), (AFTER, "200", 75)]:
@@ -153,8 +154,8 @@ class SavedArchive(unittest.TestCase):
         self.assertEqual((before["alert"], after["alert"]), (0, 0))
         self.assertEqual(alerts["alerts_reviewed"], 28)
         self.assertEqual(alerts["false_alert_public_profile"], 7)
-        self.assertEqual(alerts["owner_only_role_unverified"], 21)
-        self.assertIsNone(alerts["precision_among_alerts"])
+        self.assertEqual(alerts["owner_only_identity_not_in_archive"], 21)
+        self.assertIsNone(alerts["precision_from_archive"])
         self.assertIsNone(report["original_request_metrics"])
 
 

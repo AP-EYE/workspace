@@ -1,0 +1,33 @@
+{
+  "alerts_by_api": {
+    "crapi GET /identity/api/v2/vehicle/{id}/location": 7,
+    "dvapi GET /api/user/{username}": 7,
+    "vulnshop GET /api/orders/{id}": 7,
+    "vulnshop GET /api/users/{id}": 7
+  },
+  "alerts_reviewed": 28,
+  "confirmed_probe_bola": 21,
+  "crapi_public_jwk_sha256": "732a6719824ebac79543493e1dda8edb9838d52aa3ca4208473a7c625b47f917",
+  "dataset_manifest_sha256": "647a254d5de0da262a34014aaa74e41ca4c25a30d7c28e6378cee60a8a4304e3",
+  "false_alert_public_profile": 7,
+  "original_request_metrics": null,
+  "original_request_truth_of_alerts": {
+    "allowed_cross_user_public_profile": 4,
+    "allowed_owner_public_profile": 3,
+    "allowed_owner_read": 16,
+    "confirmed_exposure": 5
+  },
+  "paired_ap_eye_performance": null,
+  "probe_alert_precision": 0.75,
+  "probe_recall": null,
+  "protected_by_app": {
+    "crapi": 7,
+    "vulnshop": 14
+  },
+  "protected_subject_differs_from_response_owner": 21,
+  "protected_token_signatures_verified": 21,
+  "same_json_and_http_200": 28,
+  "same_method_target_query": 28,
+  "schema": "ap-eye.issue335.probe-role-evidence/1",
+  "scope": "seven saved nonrandom baseline batches; REPLACE_AUTH_TOKEN alerts"
+}

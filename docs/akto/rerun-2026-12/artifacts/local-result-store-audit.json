@@ -1,0 +1,58 @@
+{
+  "akto": {
+    "batch_ids_without_sample": 4,
+    "collections_with_scored_development_samples": 21,
+    "emitted_tests_on_scored_development": 373,
+    "emitted_tests_with_case_id_all_projects": 2227,
+    "sample_documents_all_projects": 3930,
+    "sample_records_on_scored_development": 133,
+    "sample_records_with_case_id_all_projects": 3832,
+    "samples_all_projects": 4258,
+    "scored_development_ids_outside_archived_batches": 0,
+    "summaries_with_scored_development_test": 26,
+    "testing_result_documents_all_projects": 10319,
+    "testing_result_summaries_all_projects": 3602,
+    "unique_case_ids_all_projects": 887,
+    "unique_sample_case_ids_all_projects": 1841,
+    "unique_scored_development_ids_in_samples": 76,
+    "unique_scored_development_ids_with_emitted_test": 56
+  },
+  "ap_eye_postgres": {
+    "by_kind": {
+      "analysis": 1,
+      "ingest_cursor": 1,
+      "rules": 1,
+      "stage2_job": 1,
+      "traffic": 1
+    },
+    "development_id_overlap_by_kind": {
+      "analysis": 0,
+      "ingest_cursor": 0,
+      "rules": 0,
+      "stage2_job": 0,
+      "traffic": 0
+    },
+    "records": 5
+  },
+  "archived_batch_unique_requests": 80,
+  "attack_generation": {
+    "assessments": {
+      "continue": 858,
+      "inconclusive": 146,
+      "possible_exposure": 416
+    },
+    "decision_rows": 1420,
+    "development_reference_ids": 794,
+    "files": 707,
+    "programs": {
+      "daybreak_blue": 1420
+    },
+    "result_type": "attack-generation model decisions; not AP-EYE stage 1 or final verdicts",
+    "scored_get_reference_ids": 792,
+    "unique_referenced_ids": 1360
+  },
+  "dataset_manifest_sha256": "647a254d5de0da262a34014aaa74e41ca4c25a30d7c28e6378cee60a8a4304e3",
+  "schema": "ap-eye.issue335.local-result-store-audit/1",
+  "scored_get_requests": 7929,
+  "scored_outside_archived_batches": 7849
+}

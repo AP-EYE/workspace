@@ -250,7 +250,7 @@ def verify_templates(metadata, previous, cases):
 
 
 def alert_audit(cases, groups, classes, policy):
-    """A changed credential does not establish the observed subject's identity."""
+    """The body-free archive cannot establish the probe's authenticated subject."""
     source_truth = Counter()
     reviews = {}
     owner_only = public = 0
@@ -271,7 +271,7 @@ def alert_audit(cases, groups, classes, policy):
             require(classes[i - 1] == "byte_equal"
                     and truth in ("allowed_owner_read", "confirmed_exposure"), "owner evidence")
             owner_only += 1
-            reviews[i] = "owner_only_role_unverified"
+            reviews[i] = "owner_only_needs_private_identity_evidence"
         else:
             require(restricted is False and (app, api) == ("dvapi", "GET /api/user/{username}")
                     and truth in ("allowed_owner_public_profile", "allowed_cross_user_public_profile"),
@@ -280,13 +280,13 @@ def alert_audit(cases, groups, classes, policy):
             reviews[i] = "false_alert_public_profile"
     n = owner_only + public
     return {
-        "schema": "ap-eye.issue335.probe-alert-audit/2",
-        "scope": "REPLACE_AUTH_TOKEN alerts in seven nonrandom local Akto batches",
+        "schema": "ap-eye.issue335.probe-alert-audit/3",
+        "scope": "body-free archive of REPLACE_AUTH_TOKEN alerts in seven nonrandom local Akto batches",
         "alerts_reviewed": n,
-        "owner_only_role_unverified": owner_only,
+        "owner_only_identity_not_in_archive": owner_only,
         "false_alert_public_profile": public,
-        "precision_among_alerts": None,
-        "conditional_precision_if_all_owner_only_confirmed": owner_only / n if n else None,
+        "precision_from_archive": None,
+        "private_identity_evidence": "artifacts/probe-role-evidence.json",
         "original_request_truth_of_alerts": dict(source_truth),
         "recall": None,
         "paired_ap_eye_performance": None,

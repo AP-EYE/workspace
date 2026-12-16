@@ -49,8 +49,9 @@
 모두 `REPLACE_AUTH_TOKEN`에서 나왔다. 저장된 인증값이 바뀌었고 HTTP 200으로 반환된 JSON이 실험 당시 원본과 같았다. [관측 정책](../../dataset/issue289-development-v1/policy-observation-config.json)과 대조했다.
 
 - 공개 프로필 7건은 소유자 3건, 다른 사용자에게 허용된 조회 4건이다. 공개가 허용된 동일 프로필을 반환해 경고가 발생했다. 이 정책 아래에서는 변형 요청 기준 오경고다.
-- 소유자 전용 21건의 원본은 소유자 조회 16건과 확인 노출 5건이다. 이전 집계는 설정상 역할 계정을 실제 호출자로 간주했다. 저장된 인증값 변경 표시만으로는 앱이 요청마다 누구로 인식했는지 확인할 수 없다. 21건은 보류한다.
-- 이전의 21/28 = 75%는 보류 21건을 모두 정탐으로 가정했을 때의 값이다. [경고 판정 파일](akto-probe-alert-audit.json)은 이 조건부 값과 실제 정밀도 `null`을 구분한다.
+- 소유자 전용 21건의 원본은 소유자 조회 16건과 확인 노출 5건이다. 본문과 토큰이 빠진 [공개 경고 기록](akto-probe-alert-audit.json)만으로는 변형 요청의 호출자를 확인할 수 없다.
+- 2026-12-16에 [저장된 변형 요청 검증기](verify_saved_probe_roles.py)로 로컬 Akto DB의 토큰을 앱의 검증 키와 대조했다. crAPI 7건의 RS256, VulnShop 14건의 HS256 서명이 유효했고, 서명된 호출자 식별자가 응답 객체의 소유자와 모두 달랐다. 21건 모두 원본과 메서드·대상·질의가 같고 응답 JSON이 같았으며 HTTP 200이었다. 소유자 전용 정책과 실제 앱 경로를 확인해 21건을 변형 요청의 정탐으로 분류했다.
+- 따라서 **이 비무작위 본 실험에서 경고를 낸 변형 요청 28건의 정밀도는 21/28 = 75%**다. [검증 집계](artifacts/probe-role-evidence.json)에는 crAPI 차량 위치 7건, VulnShop 주문 단건 7건·사용자 단건 7건의 정탐과 DVAPI 공개 프로필 7건의 오탐을 분리했다. 경고가 없던 변형 요청 전체의 정답을 확정하지 못해 재현율은 `NA`다. 원본 7,929건의 TP·FP·FN이나 AP-EYE 비교 성능에도 이 75%를 적용하지 않는다.
 
 ### 확인 노출과 연결됐지만 경고가 없던 7건
 
@@ -104,6 +105,6 @@ python -B -m unittest discover -p "test_*.py"
 
 - 본 실험은 `scope=pilot`인 1–7번 묶음이다. [요약 JSON](artifacts/archive-report.json)의 `outside_pilot`에는 준비용이 포함되고 `outside_all_batches`에는 포함되지 않는다.
 - 각 템플릿의 `_http_200`과 `_http_500`은 해당 원본에서 발생한 시험 응답 수다. Skip이면 0, 미등록이거나 묶음 밖이면 빈칸이다.
-- `alert_policy_review`는 공개 프로필 오경고, 호출자 미확정, 준비용 검토 제외를 구분한다. 경고가 없으면 빈칸이다. `original_request_verdict`는 모든 행에서 `unavailable`이다.
+- `alert_policy_review`는 공개 스냅샷만으로 판단되는 공개 프로필 오경고와, 비공개 호출자 근거가 필요한 소유자 전용 경고를 구분한다. 후자의 신원 검증 결과는 별도 [변형 요청 검증 집계](artifacts/probe-role-evidence.json)에 있다. 경고가 없으면 빈칸이고 `original_request_verdict`는 모든 행에서 `unavailable`이다.
 
 [#335](https://github.com/AP-EYE/workspace/issues/335)의 데이터 버전, Akto 설정 기록, 이름 수정 전후의 표본 결과, 앱별 Skip과 오류 분포를 여기까지 확인했다. 전체 판정표에는 원본별로 검증된 Akto 결과와 같은 원본의 AP-EYE 최종 판정이 필요하다. 변형 요청의 정밀도에는 실제 호출자·대상·정책·반환 근거가 별도로 필요하다. 이 자료는 실험 범위와 동작 차이를 설명할 수 있으며 논문용 전체 성능표는 보류한다.
