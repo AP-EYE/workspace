@@ -11,7 +11,7 @@ import os
 from pathlib import Path
 import socket
 import time
-from urllib.error import URLError
+from urllib.error import HTTPError, URLError
 from urllib.request import Request, build_opener, HTTPCookieProcessor
 
 from ap_eye.collector.session import es_search
@@ -19,18 +19,27 @@ from ap_eye.inventory.store import connect
 
 
 DNS_RETRIES = 10
+SERVER_RETRIES = 3
 
 
 def _open_json(opener, request):
-    """Retry only Docker's temporary DNS response; keep HTTP and analysis failures visible."""
-    for attempt in range(DNS_RETRIES):
+    """Retry bounded startup-only DNS and server failures; keep persistent failures visible."""
+    dns_retries_left = DNS_RETRIES - 1
+    server_retries_left = SERVER_RETRIES - 1
+    while True:
         try:
             with opener.open(request, timeout=15) as response:
                 return json.load(response), response.headers.get('X-AP-EYE-Request-ID')
+        except HTTPError as error:
+            if not 500 <= error.code < 600 or not server_retries_left:
+                raise
+            server_retries_left -= 1
+            time.sleep(2)
         except URLError as error:
             temporary_dns = isinstance(error.reason, socket.gaierror) and error.reason.errno == socket.EAI_AGAIN
-            if not temporary_dns or attempt + 1 == DNS_RETRIES:
+            if not temporary_dns or not dns_retries_left:
                 raise
+            dns_retries_left -= 1
             time.sleep(1)
 
 

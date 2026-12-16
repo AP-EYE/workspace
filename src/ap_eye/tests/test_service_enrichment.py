@@ -5,10 +5,11 @@ from pathlib import Path
 import tempfile
 import time
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from ap_eye.collector.ip_reputation import Reputation, sanitize
-from ap_eye.collector.es_mcp import fetch_session
+from ap_eye.collector.es_mcp import ANCHOR_INDEX_RETRIES, SEARCH_BUDGET, fetch_session
+from ap_eye.collector.exact_search import CollectionError, NoIndexMappings
 from ap_eye.ops import mcp_context
 from ap_eye.screening.features import collector_events, window
 from ap_eye.screening.ownership import Ownership
@@ -99,7 +100,7 @@ class MCPTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             fetch_session('../_all')
         with self.assertRaises(ValueError):
-            fetch_session('a'*32, anchor_index_retries=12)
+            fetch_session('a'*32, anchor_index_retries=ANCHOR_INDEX_RETRIES + 1)
         with patch('ap_eye.collector.es_mcp.es_search') as es:
             es.return_value.return_value = []
             result = fetch_session('a'*32)
@@ -137,6 +138,73 @@ class MCPTests(unittest.TestCase):
         self.assertEqual(result['search_calls'], 3)
         self.assertEqual(waited.call_count, 2)
         self.assertTrue(all(query['timeout'] == '5s' for query in queries))
+
+    def test_first_missing_mapping_retries_but_other_collection_errors_do_not(self):
+        request_id = 'a' * 32
+
+        def grouped(bounded, received, *, through_anchor):
+            self.assertEqual(received, request_id)
+            self.assertTrue(through_anchor)
+            bounded({'query': {'term': {'http.request.id': received}}, 'size': 1})
+            return [{'anchor': True, 'request_id': received}]
+
+        summary = {'events': [{'anchor': True, 'request_id': request_id}]}
+        anchor = [{'_source': {'@timestamp': '2026-11-27T00:00:00Z'}}]
+        search = Mock(side_effect=[NoIndexMappings('not indexed'), anchor])
+        with patch('ap_eye.collector.es_mcp.es_search', return_value=search), \
+             patch('ap_eye.collector.es_mcp.group_session', side_effect=grouped), \
+             patch('ap_eye.collector.es_mcp.summarize_session', return_value=summary), \
+             patch('ap_eye.collector.es_mcp.sleep') as waited:
+            result = fetch_session(request_id, anchor_index_retries=1)
+        self.assertEqual(result['status'], 'ok')
+        waited.assert_called_once_with(2)
+
+        search = Mock(side_effect=CollectionError('unsafe mapping'))
+        with patch('ap_eye.collector.es_mcp.es_search', return_value=search), \
+             patch('ap_eye.collector.es_mcp.sleep') as waited:
+            with self.assertRaisesRegex(CollectionError, 'unsafe mapping'):
+                fetch_session(request_id, anchor_index_retries=2)
+        waited.assert_not_called()
+
+    def test_missing_mapping_after_the_last_retry_stays_a_collection_failure(self):
+        search = Mock(side_effect=NoIndexMappings('not indexed'))
+        with patch('ap_eye.collector.es_mcp.es_search', return_value=search), \
+             patch('ap_eye.collector.es_mcp.sleep') as waited:
+            with self.assertRaises(NoIndexMappings):
+                fetch_session('a' * 32, anchor_index_retries=2)
+        self.assertEqual(search.call_count, 3)
+        self.assertEqual(waited.call_count, 2)
+
+    def test_last_anchor_retry_preserves_five_session_searches(self):
+        request_id = 'a' * 32
+        queries = []
+
+        def search(body):
+            queries.append(body)
+            if len(queries) <= ANCHOR_INDEX_RETRIES:
+                return []
+            if len(queries) == ANCHOR_INDEX_RETRIES + 1:
+                return [{'_source': {'@timestamp': '2026-11-27T00:00:00Z'}}]
+            return []
+
+        def grouped(bounded, received, *, through_anchor):
+            self.assertEqual(received, request_id)
+            self.assertTrue(through_anchor)
+            bounded({'query': {'term': {'http.request.id': received}}, 'size': 1})
+            for _ in range(5):
+                bounded({'query': {'match_all': {}}, 'size': 1})
+            return [{'anchor': True, 'request_id': received}]
+
+        summary = {'events': [{'anchor': True, 'request_id': request_id}]}
+        with patch('ap_eye.collector.es_mcp.es_search', return_value=search), \
+             patch('ap_eye.collector.es_mcp.group_session', side_effect=grouped), \
+             patch('ap_eye.collector.es_mcp.summarize_session', return_value=summary), \
+             patch('ap_eye.collector.es_mcp.sleep') as waited:
+            result = fetch_session(request_id, anchor_index_retries=ANCHOR_INDEX_RETRIES)
+        self.assertEqual(result['status'], 'ok')
+        self.assertEqual(result['search_calls'], SEARCH_BUDGET)
+        self.assertEqual(len(queries), SEARCH_BUDGET)
+        self.assertEqual(waited.call_count, ANCHOR_INDEX_RETRIES)
 
     def test_actual_stdio_handshake_without_a_model_call_is_not_success(self):
         class NoCall:

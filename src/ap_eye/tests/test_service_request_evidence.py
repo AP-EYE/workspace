@@ -31,6 +31,7 @@ from urllib.request import Request
 from ap_eye.tests import run_service_ml_smoke as smoke
 from ap_eye.tests import run_service_model_warmup as model_warmup
 from ap_eye.tests import run_service_smoke as service_smoke
+from ap_eye.tests import run_service_worker_release as worker_release
 from ap_eye.ops import server as ops_server
 from ap_eye.tests.test_gateway_request_metadata import NGINX_IMAGE, docker_exe, docker_ready
 
@@ -198,7 +199,7 @@ class ComposeAssemblyTests(unittest.TestCase):
 
 
 class LauncherTests(unittest.TestCase):
-    def test_service_smoke_retries_only_temporary_docker_dns(self):
+    def test_service_smoke_retries_only_temporary_startup_failures(self):
         class Reply(io.BytesIO):
             headers = {'X-AP-EYE-Request-ID': 'a' * 32}
 
@@ -234,6 +235,19 @@ class LauncherTests(unittest.TestCase):
             service_smoke._open_json(permanent, Request('http://gateway:8080/api/products'))
         self.assertEqual(permanent.calls, 1)
 
+        temporary_server = Opener([HTTPError('http://gateway/api/products', 500, 'temporary', {}, None), Reply(b'{}')])
+        with patch.object(service_smoke.time, 'sleep') as waited:
+            payload, _request_id = service_smoke._open_json(
+                temporary_server, Request('http://gateway:8080/api/products'))
+        self.assertEqual(payload, {})
+        self.assertEqual(temporary_server.calls, 2)
+        waited.assert_called_once_with(2)
+
+        permanent_server = Opener([HTTPError('http://gateway/api/products', 400, 'bad request', {}, None)])
+        with self.assertRaises(HTTPError):
+            service_smoke._open_json(permanent_server, Request('http://gateway:8080/api/products'))
+        self.assertEqual(permanent_server.calls, 1)
+
     def test_staged_start_builds_then_warms_the_model_before_the_full_stack(self):
         compose = ['docker', 'compose', '-f', 'service.yml']
         env = {'COMPOSE_PROJECT_NAME': 'isolated'}
@@ -248,16 +262,35 @@ class LauncherTests(unittest.TestCase):
             [*compose, 'exec', '-T', 'ollama', 'ollama', 'pull', SERVICE.LOCAL_MODEL],
             [*compose, 'exec', '-T', 'ops', 'python', '-m', 'ap_eye.tests.run_service_model_warmup'],
             [*compose, 'up', '-d', '--no-build', '--wait', '--wait-timeout', '240'],
+            [*compose, 'exec', '-T', 'ops', 'python', '-m', 'ap_eye.tests.run_service_worker_release'],
         ], [args for args, _env in calls])
         self.assertTrue(all(call_env is env for _args, call_env in calls))
 
-    def test_restart_uses_the_same_staged_start(self):
-        with tempfile.TemporaryDirectory() as tmp, patch.object(SERVICE, 'STATE', Path(tmp)), \
-                patch.object(SERVICE, 'compose_base', return_value=['docker', 'compose']), \
-                patch.object(SERVICE, 'start_service') as start, \
-                patch.object(SERVICE.sys, 'argv', ['service.py', 'restart']):
-            SERVICE.main()
-        start.assert_called_once()
+    def test_up_and_restart_validate_the_target_before_stopping(self):
+        for command in ('up', 'restart'):
+            order = []
+            with self.subTest(command=command), tempfile.TemporaryDirectory() as tmp, \
+                    patch.object(SERVICE, 'STATE', Path(tmp)), \
+                    patch.object(SERVICE, 'compose_base', return_value=['docker', 'compose']), \
+                    patch.object(SERVICE, 'prepare_target', side_effect=lambda env: order.append('prepare')), \
+                    patch.object(SERVICE, 'start_service', side_effect=lambda compose, env: order.append('start')), \
+                    patch.object(SERVICE, 'run'), patch.object(SERVICE, 'run_ml_smoke'), \
+                    patch.object(SERVICE.sys, 'argv', ['service.py', command]):
+                SERVICE.main()
+            self.assertEqual(['prepare', 'start'], order)
+
+    def test_restart_refuses_a_changed_target_before_stopping_the_service(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            state = Path(tmp)
+            (state / 'vulnshop').mkdir()
+            with patch.object(SERVICE, 'STATE', state), \
+                    patch.object(SERVICE, 'compose_base', return_value=['docker', 'compose']), \
+                    patch.object(SERVICE.subprocess, 'check_output', return_value='wrong-revision\n'), \
+                    patch.object(SERVICE, 'start_service') as start, \
+                    patch.object(SERVICE.sys, 'argv', ['service.py', 'restart']):
+                with self.assertRaisesRegex(SystemExit, 'VulnShop revision must be'):
+                    SERVICE.main()
+        start.assert_not_called()
 
     def test_reload_ops_recreates_its_shared_ollama_network_and_warms_it(self):
         calls = []
@@ -274,6 +307,9 @@ class LauncherTests(unittest.TestCase):
         self.assertIn('--force-recreate', calls[0])
         self.assertEqual(['ops', 'ollama'], calls[0][-2:])
         self.assertEqual('ap_eye.tests.run_service_model_warmup', calls[1][-1])
+        prefix = calls[0][:calls[0].index('up')]
+        self.assertEqual([*prefix, 'up', '-d', '--no-build', '--wait', '--wait-timeout', '240'], calls[2])
+        self.assertEqual('ap_eye.tests.run_service_worker_release', calls[3][-1])
 
     def test_ownership_string_is_compact_valid_json_the_ops_loader_accepts(self):
         from ap_eye.screening.ownership import Ownership
@@ -407,6 +443,7 @@ class OpsBuildContextTests(unittest.TestCase):
         modules = set(re.findall(r"'-m', '(ap_eye\.[\w.]+)'", SERVICE_SCRIPT.read_text(encoding='utf-8')))
         self.assertIn('ap_eye.tests.run_service_ml_smoke', modules)
         self.assertIn('ap_eye.tests.run_service_model_warmup', modules)
+        self.assertIn('ap_eye.tests.run_service_worker_release', modules)
         self.assertIn('ap_eye.tests.run_service_smoke', modules)
         for module in modules:
             path = module.replace('.', '/') + '.py'
@@ -467,6 +504,18 @@ class ModelWarmupTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, 'read_session exactly once'):
             model_warmup.warm(self.CONFIG, NoCall())
 
+    def test_warmup_and_worker_release_are_separate_steps(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            gate = Path(tmp) / 'ready'
+            with patch.dict(os.environ, {'AP_EYE_STAGE2_WORKER_GATE': str(gate)}), \
+                    patch.object(model_warmup, 'warm', return_value={'status': 'ok'}), \
+                    patch('builtins.print'):
+                model_warmup.main()
+                self.assertFalse(gate.exists())
+                result = worker_release.release()
+            self.assertEqual('released', result['gate'])
+            self.assertEqual('ready\n', gate.read_text(encoding='utf-8'))
+
     def test_stage2_worker_waits_for_the_warmup_gate(self):
         with tempfile.TemporaryDirectory() as tmp:
             gate = Path(tmp) / 'ready'
@@ -489,6 +538,15 @@ class ModelWarmupTests(unittest.TestCase):
 
 
 class SmokeHelperTests(unittest.TestCase):
+    def journal(self, **over):
+        run_id = 'c' * 32
+        value = {'version': smoke.JOURNAL_VERSION, 'run_id': run_id, 'model_id': 'f' * 32,
+                 'fixture_name': f'{smoke.FIXTURE_NAME} [{run_id}]',
+                 'previous_model_id': 'a' * 32, 'previous_revision': 'd' * 32,
+                 'activation_revision': 'e' * 32,
+                 'source_name': SOURCE, 'started_at': '2026-12-17T00:00:00+00:00'}
+        return {**value, **over}
+
     def test_fresh_bundle_upload_has_a_cold_start_timeout(self):
         self.assertGreaterEqual(smoke.REQUEST_TIMEOUT_SECONDS, 60)
 
@@ -528,26 +586,179 @@ class SmokeHelperTests(unittest.TestCase):
             smoke._open_json(permanent, Request('http://gateway:8080/api/users/1'))
         self.assertEqual(permanent.calls, 1)
 
-    def test_ml_smoke_clears_an_interrupted_fixture_before_recording_previous(self):
-        states = iter((
-            ({'models': [{'id': 'stale', 'name': smoke.FIXTURE_NAME}, {'id': 'real', 'name': 'real'}],
-              'active_model_id': 'stale', 'active_revision': 'r1'}, {}),
-            ({'models': [{'id': 'stale', 'name': smoke.FIXTURE_NAME}, {'id': 'real', 'name': 'real'}],
-              'active_model_id': None, 'active_revision': 'r2'}, {}),
-        ))
+    def test_ml_smoke_refuses_a_concurrent_run_before_model_mutation(self):
+        class Result:
+            def fetchone(self):
+                return {'locked': False}
+
+        class Connection:
+            def __init__(self):
+                self.calls = []
+
+            def execute(self, sql, params):
+                self.calls.append((sql, params))
+                return Result()
+
+        conn = Connection()
+        with self.assertRaisesRegex(RuntimeError, 'still running'):
+            smoke.acquire_run_lock(conn)
+        self.assertEqual((smoke.RUN_LOCK,), conn.calls[0][1])
+
+    def test_ml_smoke_recovers_only_the_journal_model_and_previous_selection(self):
+        journal = self.journal()
         calls = []
 
         def call(_base, path, body=None, method=None):
             calls.append((path, body, method))
-            if path.endswith('?limit=200'):
-                return next(states)
+            if path.endswith('?limit=1'):
+                return {'active_model_id': journal['model_id'], 'active_revision': 'e' * 32}, {}
             return {}, {}
 
-        state = smoke.clear_stale_fixtures(call)
-        self.assertIsNone(state['active_model_id'])
-        self.assertIn(('/api/analyzers/ml-models/default', {'active_revision': 'r1'}, None), calls)
-        self.assertIn(('/api/analyzers/ml-models/stale', None, 'DELETE'), calls)
-        self.assertNotIn(('/api/analyzers/ml-models/real', None, 'DELETE'), calls)
+        conn = object()
+        with patch.object(smoke, 'read_journal', return_value=journal), \
+                patch.object(smoke, 'journal_model_exists', return_value=True), \
+                patch.object(smoke, 'clear_journal') as cleared:
+            smoke.recover_interrupted_run(call, conn, SOURCE)
+        self.assertIn((f"/api/analyzers/ml-models/{journal['previous_model_id']}/activate",
+                       {'active_revision': 'e' * 32}, None), calls)
+        self.assertIn((f"/api/analyzers/ml-models/{journal['model_id']}", None, 'DELETE'), calls)
+        cleared.assert_called_once_with(conn, journal['run_id'])
+
+    def test_ml_smoke_recovery_preserves_a_newer_external_selection(self):
+        journal = self.journal()
+        external = 'b' * 32
+        calls = []
+
+        def call(_base, path, body=None, method=None):
+            calls.append((path, body, method))
+            if path.endswith('?limit=1'):
+                return {'active_model_id': external, 'active_revision': 'e' * 32}, {}
+            return {}, {}
+
+        conn = object()
+        with patch.object(smoke, 'read_journal', return_value=journal), \
+                patch.object(smoke, 'journal_model_exists', return_value=True), \
+                patch.object(smoke, 'clear_journal') as cleared:
+            smoke.recover_interrupted_run(call, conn, SOURCE)
+        self.assertEqual([
+            ('/api/analyzers/ml-models?limit=1', None, None),
+            (f"/api/analyzers/ml-models/{journal['model_id']}", None, 'DELETE'),
+        ], calls)
+        cleared.assert_called_once_with(conn, journal['run_id'])
+
+    def test_ml_smoke_recovery_does_not_overwrite_a_reselected_fixture(self):
+        journal = self.journal()
+        calls = []
+
+        def call(_base, path, body=None, method=None):
+            calls.append((path, body, method))
+            if path.endswith('?limit=1'):
+                return {'active_model_id': journal['model_id'], 'active_revision': 'b' * 32}, {}
+            return {}, {}
+
+        with patch.object(smoke, 'read_journal', return_value=journal), \
+                patch.object(smoke, 'journal_model_exists', return_value=True), \
+                patch.object(smoke, 'clear_journal') as cleared:
+            with self.assertRaisesRegex(RuntimeError, 'recovery failed'):
+                smoke.recover_interrupted_run(call, object(), SOURCE)
+        self.assertEqual([('/api/analyzers/ml-models?limit=1', None, None)], calls)
+        cleared.assert_not_called()
+
+    def test_ml_smoke_recovery_retains_journal_when_cleanup_fails(self):
+        journal = self.journal()
+        calls = []
+
+        def call(_base, path, body=None, method=None):
+            calls.append((path, body, method))
+            if path.endswith('?limit=1'):
+                return {'active_model_id': journal['model_id'], 'active_revision': 'e' * 32}, {}
+            if path.endswith('/activate'):
+                raise ValueError('restore failed')
+            if method == 'DELETE':
+                raise ValueError('fixture remains active')
+            return {}, {}
+
+        with patch.object(smoke, 'read_journal', return_value=journal), \
+                patch.object(smoke, 'journal_model_exists', return_value=True), \
+                patch.object(smoke, 'clear_journal') as cleared:
+            with self.assertRaisesRegex(RuntimeError, 'recovery failed'):
+                smoke.recover_interrupted_run(call, object(), SOURCE)
+        self.assertIn((f"/api/analyzers/ml-models/{journal['model_id']}", None, 'DELETE'), calls)
+        cleared.assert_not_called()
+
+    def test_ml_smoke_journal_requires_exact_run_owned_model_identity(self):
+        journal = self.journal()
+
+        class Result:
+            def fetchone(self):
+                return {'exists': 1}
+
+        class Connection:
+            def __init__(self):
+                self.call = None
+
+            def execute(self, sql, params):
+                self.call = (sql, params)
+                return Result()
+
+        conn = Connection()
+        self.assertTrue(smoke.journal_model_exists(conn, journal))
+        self.assertIn("payload->>'name'=%s", conn.call[0])
+        self.assertEqual((journal['model_id'], SOURCE, journal['fixture_name']), conn.call[1])
+        self.assertIsNone(smoke._validate_journal({**journal, 'activation_revision': None}, SOURCE)
+                          ['activation_revision'])
+        with self.assertRaisesRegex(RuntimeError, 'journal is invalid'):
+            smoke._validate_journal({**journal, 'fixture_name': smoke.FIXTURE_NAME}, SOURCE)
+
+    def test_ml_smoke_records_the_exact_activation_revision(self):
+        class Result:
+            rowcount = 1
+
+        class Connection:
+            def __init__(self):
+                self.call = None
+                self.commits = 0
+
+            def execute(self, sql, params):
+                self.call = (sql, params)
+                return Result()
+
+            def commit(self):
+                self.commits += 1
+
+        journal = self.journal()
+        conn = Connection()
+        smoke.mark_journal_activated(conn, journal['run_id'], journal['model_id'], journal['activation_revision'])
+        self.assertIn("payload->>'activation_revision' IS NULL", conn.call[0])
+        self.assertEqual((smoke.JOURNAL_ID, smoke.JOURNAL_KIND, journal['run_id'], journal['model_id']),
+                         conn.call[1][1:])
+        self.assertEqual(1, conn.commits)
+
+    def test_ml_smoke_commits_each_recovery_journal_boundary(self):
+        class Result:
+            rowcount = 1
+
+        class Connection:
+            def __init__(self):
+                self.calls = []
+                self.commits = 0
+
+            def execute(self, sql, params):
+                self.calls.append((sql, params))
+                return Result()
+
+            def commit(self):
+                self.commits += 1
+
+        journal = self.journal()
+        conn = Connection()
+        smoke.write_journal(conn, journal, SOURCE)
+        self.assertEqual(1, conn.commits)
+        smoke.mark_journal_activated(
+            conn, journal['run_id'], journal['model_id'], journal['activation_revision'])
+        self.assertEqual(2, conn.commits)
+        smoke.clear_journal(conn, journal['run_id'])
+        self.assertEqual(3, conn.commits)
 
     def test_ml_smoke_cleanup_still_deletes_after_restore_failure(self):
         calls = []
@@ -560,9 +771,10 @@ class SmokeHelperTests(unittest.TestCase):
                 raise ValueError('restore failed')
             return {}, {}
 
-        errors = smoke.cleanup_fixture(call, 'fixture', 'real')
+        errors, active_after = smoke.cleanup_fixture(call, 'fixture', 'real', 'r1')
         self.assertEqual(1, len(errors))
         self.assertEqual('restore failed', str(errors[0]))
+        self.assertEqual('fixture', active_after)
         self.assertIn(('/api/analyzers/ml-models/fixture', None, 'DELETE'), calls)
 
     def test_ml_smoke_cleanup_retries_only_server_errors(self):

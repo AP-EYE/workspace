@@ -2,8 +2,6 @@
 from __future__ import annotations
 
 import json
-import os
-from pathlib import Path
 
 from ap_eye.model.backends.azure_openai import BACKEND as AZURE_BACKEND
 from ap_eye.model.backends.ollama import NUM_CTX, OllamaBackend
@@ -42,9 +40,6 @@ def main():
         result = warm()
     except (ModelUnavailable, ModelResponseError) as error:
         raise SystemExit(f'Local model warm-up failed: {error.code}') from None
-    gate = os.environ.get('AP_EYE_STAGE2_WORKER_GATE', '').strip()
-    if gate:
-        Path(gate).write_text(json.dumps(result, ensure_ascii=False), encoding='utf-8')
     print(json.dumps(result, ensure_ascii=False), flush=True)
 
 

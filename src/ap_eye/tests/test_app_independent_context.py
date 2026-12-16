@@ -3,7 +3,7 @@ import json
 import unittest
 from unittest.mock import patch
 
-from ap_eye.collector.exact_search import CollectionError, exact_field, mapped_body
+from ap_eye.collector.exact_search import CollectionError, NoIndexMappings, exact_field, mapped_body
 from ap_eye.collector.session import es_search, group_session
 from ap_eye.collector.session_summary import summarize_session
 from ap_eye.model.stage2 import prepare_input, session_facts, session_refs, render_stage2_prompt
@@ -52,8 +52,10 @@ class MappingTests(unittest.TestCase):
 
     def test_unmapped_field_and_no_mappings_are_distinct(self):
         self.assertIsNone(exact_field({},'f',['id']))
-        with self.assertRaises(CollectionError):mapped_body({'query':{'term':{'f':'id'}}},{})
-        with self.assertRaises(CollectionError):mapped_body({'query':{'term':{'f':'id'}}},{'one':{'mappings':{}}})
+        with self.assertRaises(NoIndexMappings):mapped_body({'query':{'term':{'f':'id'}}},{})
+        with self.assertRaises(CollectionError) as raised:
+            mapped_body({'query':{'term':{'f':'id'}}},{'one':{'mappings':{}}})
+        self.assertNotIsInstance(raised.exception, NoIndexMappings)
 
     def test_transport_maps_search_and_rejects_partial_results(self):
         class Reply:

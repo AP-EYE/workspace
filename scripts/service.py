@@ -111,6 +111,19 @@ def prepare_frontend(target):
     (STATE / 'vulnshop-app.js').write_text(original.replace(old, "const API_URL = '/api';"), encoding='utf-8')
 
 
+def prepare_target(env):
+    """Prepare and validate the pinned target before a running service is stopped."""
+    target = Path(env['AP_EYE_VULNSHOP_DIR'])
+    if not target.exists():
+        run(['git', 'clone', 'https://github.com/sr33jih/vulnshop.git', str(target)])
+        run(['git', '-C', str(target), 'checkout', '--detach', TARGET_REV])
+    revision = subprocess.check_output(['git', '-C', str(target), 'rev-parse', 'HEAD'], text=True).strip()
+    if revision != TARGET_REV:
+        raise SystemExit(f'VulnShop revision must be {TARGET_REV}. Set AP_EYE_VULNSHOP_DIR to a pinned checkout.')
+    prepare_frontend(target)
+    return target
+
+
 def run_ml_smoke(compose, env):
     # Test-owned /2 scoring check: fixture model, isolated test scope only (no quality claim). See run_service_ml_smoke.
     run([*compose, 'exec', '-T', 'ops', 'python', '-m', 'ap_eye.tests.run_service_ml_smoke'], env=env)
@@ -129,6 +142,7 @@ def start_service(compose, env):
     run([*compose, 'exec', '-T', 'ollama', 'ollama', 'pull', LOCAL_MODEL], env=env)
     run([*compose, 'exec', '-T', 'ops', 'python', '-m', 'ap_eye.tests.run_service_model_warmup'], env=env)
     run([*compose, 'up', '-d', '--no-build', '--wait', '--wait-timeout', '240'], env=env)
+    run([*compose, 'exec', '-T', 'ops', 'python', '-m', 'ap_eye.tests.run_service_worker_release'], env=env)
 
 
 def main():
@@ -143,15 +157,9 @@ def main():
         raise SystemExit(str(error)) from None
     compose = [*compose_base(), '-f', 'src/docker-compose.yml', '-f', 'src/docker-compose.demo.yml',
                '-f', 'src/docker-compose.service.yml']
+    if command in ('up', 'restart'):
+        prepare_target(env)
     if command == 'up':
-        target = Path(env['AP_EYE_VULNSHOP_DIR'])
-        if not target.exists():
-            run(['git', 'clone', 'https://github.com/sr33jih/vulnshop.git', str(target)])
-            run(['git', '-C', str(target), 'checkout', '--detach', TARGET_REV])
-        revision = subprocess.check_output(['git', '-C', str(target), 'rev-parse', 'HEAD'], text=True).strip()
-        if revision != TARGET_REV:
-            raise SystemExit(f'VulnShop revision must be {TARGET_REV}. Set AP_EYE_VULNSHOP_DIR to a pinned checkout.')
-        prepare_frontend(target)
         start_service(compose, env)
         ports = host_ports(env)
         guide = STATE / 'login.txt'
@@ -167,6 +175,8 @@ def main():
         run([*compose, 'up', '-d', '--no-deps', '--build', '--force-recreate', '--wait',
              '--wait-timeout', '180', 'ops', 'ollama'], env=env)
         run([*compose, 'exec', '-T', 'ops', 'python', '-m', 'ap_eye.tests.run_service_model_warmup'], env=env)
+        run([*compose, 'up', '-d', '--no-build', '--wait', '--wait-timeout', '240'], env=env)
+        run([*compose, 'exec', '-T', 'ops', 'python', '-m', 'ap_eye.tests.run_service_worker_release'], env=env)
     elif command == 'verify':
         run([*compose, 'exec', '-T', 'ops', 'python', '-m', 'ap_eye.tests.run_service_smoke'], env=env)
         run([*compose, 'cp', 'ops:/tmp/ap-eye-service-check.json', str(STATE / 'last-check.json')], env=env)

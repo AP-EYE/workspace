@@ -12,6 +12,10 @@ class CollectionError(OSError):
     """A collection failure must never become evidence that no traffic exists."""
 
 
+class NoIndexMappings(CollectionError):
+    """No concrete index exists yet, so the first exact lookup may be retried."""
+
+
 EXACT_TYPES = frozenset({'keyword', 'constant_keyword', 'wildcard', 'ip', 'boolean',
                          'byte', 'short', 'integer', 'long', 'unsigned_long', 'date', 'date_nanos'})
 
@@ -75,7 +79,7 @@ def mapped_query(query: dict, mapping: dict) -> dict:
 def mapped_body(body: dict, mappings: dict) -> dict:
     """Bind each rewritten query to its concrete index so mixed mappings cannot leak."""
     if not mappings:
-        raise CollectionError('no index mappings available')
+        raise NoIndexMappings('no index mappings available')
     branches = []
     for index, definition in mappings.items():
         mapping = definition.get('mappings', {})

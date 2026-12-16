@@ -37,7 +37,7 @@ python scripts/service.py logs
 
 `up`과 `restart`는 이 통합 서비스 Compose 프로젝트의 컨테이너만 멈춘 뒤 모델 선적재 순서로 다시 켜요. 다른 Compose 프로젝트의 컨테이너는 멈추지 않아요. `stop`은 이 프로젝트 컨테이너만 정지해요. 다시 켤 때는 `up`을 실행해요. 계정, 규칙, 인벤토리와 분석 결과는 PostgreSQL 볼륨에, 로그·Filebeat 읽기 위치·ES 데이터와 모델은 각각의 볼륨에 남아요. `.runtime/service/settings.json`에는 최초 관리자 비밀번호와 지문 키가 있으므로 Git에 올리지 않고 같은 PC에 보관해요. 화면에서 비밀번호를 바꿨다면 `login.txt`는 최초 안내 값이에요.
 
-모델 워밍업이 끝나기 전에는 기존 대기 작업도 처리하지 않아요. Filebeat가 막 시작돼 기준 요청의 첫 색인이 늦으면 MCP가 고정된 조회 권한과 16회 검색 상한 안에서 최대 22초 기다려요. MCP 도구 선택 중 로컬 모델이 시간 초과되거나 내부 오류를 반환하면 `mcp_unavailable`로 뭉개지 않고 `model_timeout`, `model_error` 같은 실제 모델 오류를 남겨요. `logs`와 화면의 분석 상세에서 원인을 확인해요.
+모델 워밍업과 전체 서비스의 healthy 확인이 끝나기 전에는 기존 대기 작업도 처리하지 않아요. Filebeat가 막 시작돼 기준 요청의 첫 색인이 늦으면 MCP가 고정된 조회 권한과 16회 검색 상한 안에서 최대 20초 기다려요. MCP 도구 선택 중 로컬 모델이 시간 초과되거나 내부 오류를 반환하면 `mcp_unavailable`로 뭉개지 않고 `model_timeout`, `model_error` 같은 실제 모델 오류를 남겨요. `logs`와 화면의 분석 상세에서 원인을 확인해요.
 
 마지막 성공 결과의 분석 ID, 모델 호출 수와 확인 시각은 `.runtime/service/last-check.json`에 남아요. PR 자동 검사는 작은 테스트와 기본 로그 수집을 확인해요. 워크플로가 기본 브랜치에 머지된 뒤 GitHub Actions의 `AP-EYE CI`를 수동 실행하면 실제 VulnShop과 로컬 LLM의 연결 및 재시작 검사도 진행해요.
 
@@ -45,7 +45,7 @@ python scripts/service.py logs
 
 통합 환경의 게이트웨이는 `nginx.evidence.conf`(요청 증거)를 쓰고, `ops`는 `AP_EYE_ML_MODE=request`로 실행돼요. 다른 환경의 기본값은 그대로 `window`예요. 기본으로 켜진 요청 단위 모델은 없어요. 모델이 없으면 구간은 보류(`unavailable`)로 남고 정상으로 처리되지 않아요.
 
-`python scripts/service.py verify-ml`(`up`·`verify`도 마지막에 실행)은 시험용 모델을 이 환경의 시험 범위에만 올려 규칙을 통과하는 요청 1건을 실제 게이트웨이로 보내고, 저장된 점수·모델·커버리지·요청 ID를 읽어 확인해요. 끝나면 이전 모델 선택을 되돌리고 시험 모델을 지워요. 합성 데이터로 만든 시험 모델이라 탐지 품질을 뜻하지 않아요.
+`python scripts/service.py verify-ml`(`up`·`verify`도 마지막에 실행)은 시험용 모델을 이 환경의 시험 범위에만 올려 규칙을 통과하는 요청 1건을 실제 게이트웨이로 보내고, 저장된 점수·모델·커버리지·요청 ID를 읽어 확인해요. 검사별 모델 ID와 직전 선택은 DB에 기록하며, 중단된 검사를 다음 실행에서 확인한 경우에만 그 모델을 복구해요. 끝나면 이전 모델 선택을 되돌리고 시험 모델을 지워요. 합성 데이터로 만든 시험 모델이라 탐지 품질을 뜻하지 않아요.
 
 게이트웨이는 `AP_EYE_OWNERSHIP`을 파일 경로가 아니라 JSON 문자열로 받아요. `scripts/service.py`가 `src/examples/ownership-vulnshop.json`을 검증해 환경 변수로 넘기며, 출력하지 않아요.
 
