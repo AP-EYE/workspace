@@ -5,6 +5,7 @@ import json
 import os
 import re
 from datetime import datetime, timedelta
+from time import sleep
 
 from mcp.server.fastmcp import FastMCP
 
@@ -16,6 +17,12 @@ from ap_eye.screening.ownership import ANY_CONFIG, Ownership, load_ownership_fro
 from ap_eye.collector.exact_search import CollectionError
 
 mcp = FastMCP('ap-eye-es-session')
+
+# A freshly started Filebeat can report a healthy Elasticsearch output just before its
+# first bulk request becomes searchable. Keep the retry inside the fixed read_session
+# capability: the model still cannot supply an index, query, request ID, or retry budget.
+ANCHOR_INDEX_RETRIES = 11
+ANCHOR_INDEX_RETRY_SECONDS = 2
 
 
 def _load_mcp_ownership() -> Ownership | None:
@@ -36,15 +43,18 @@ def _load_mcp_evidence_config():
     return tuple(marks)
 
 
-def fetch_session(request_id: str) -> dict:
+def fetch_session(request_id: str, *, anchor_index_retries: int = 0) -> dict:
     if not OPAQUE_REQUEST_ID.fullmatch(request_id):
         raise ValueError('invalid anchor')
+    if not isinstance(anchor_index_retries, int) or not 0 <= anchor_index_retries <= ANCHOR_INDEX_RETRIES:
+        raise ValueError('invalid anchor retry budget')
     calls = 0
     anchor_time = None
+    retries_left = anchor_index_retries
     search = es_search('filebeat-*', strict=True)
 
     def bounded(body):
-        nonlocal calls, anchor_time
+        nonlocal calls, anchor_time, retries_left
         calls += 1
         if calls > 16 or not 1 <= body.get('size', 10) <= 500:
             raise ValueError('search budget exceeded')
@@ -54,7 +64,17 @@ def fetch_session(request_id: str) -> dict:
             body = {**body, 'query': {'bool': {'filter': [body['query'], {'range': {'@timestamp': {
                 'gte': (anchor_time - timedelta(hours=6)).isoformat(),
                 'lte': (anchor_time + timedelta(hours=6)).isoformat()}}}]}}}
-        hits = search({**body, 'timeout': '5s'})
+        query = {**body, 'timeout': '5s'}
+        hits = search(query)
+        # Only the first exact anchor lookup is eventually consistent. Once it is
+        # visible, empty session-expansion queries are valid and must not be retried.
+        while anchor_time is None and not hits and retries_left:
+            retries_left -= 1
+            sleep(ANCHOR_INDEX_RETRY_SECONDS)
+            calls += 1
+            if calls > 16:
+                raise ValueError('search budget exceeded')
+            hits = search(query)
         if anchor_time is None and hits:
             anchor_time = datetime.fromisoformat(hits[0]['_source']['@timestamp'].replace('Z', '+00:00'))
             if anchor_time.tzinfo is None:
@@ -81,7 +101,8 @@ def fetch_session(request_id: str) -> dict:
 def read_session() -> dict:
     """Read the current analysis's ES session in chronological order. Read-only; no arguments."""
     try:
-        return fetch_session(os.environ.get('AP_EYE_MCP_ANCHOR', ''))
+        return fetch_session(os.environ.get('AP_EYE_MCP_ANCHOR', ''),
+                             anchor_index_retries=ANCHOR_INDEX_RETRIES)
     except CollectionError:
         return {'status': 'unavailable', 'error_code': 'collection_failed'}
     except Exception:

@@ -9,11 +9,29 @@ import http.cookiejar
 import json
 import os
 from pathlib import Path
+import socket
 import time
+from urllib.error import URLError
 from urllib.request import Request, build_opener, HTTPCookieProcessor
 
 from ap_eye.collector.session import es_search
 from ap_eye.inventory.store import connect
+
+
+DNS_RETRIES = 10
+
+
+def _open_json(opener, request):
+    """Retry only Docker's temporary DNS response; keep HTTP and analysis failures visible."""
+    for attempt in range(DNS_RETRIES):
+        try:
+            with opener.open(request, timeout=15) as response:
+                return json.load(response), response.headers.get('X-AP-EYE-Request-ID')
+        except URLError as error:
+            temporary_dns = isinstance(error.reason, socket.gaierror) and error.reason.errno == socket.EAI_AGAIN
+            if not temporary_dns or attempt + 1 == DNS_RETRIES:
+                raise
+            time.sleep(1)
 
 
 def main():
@@ -33,10 +51,10 @@ def main():
         if token:
             headers['Authorization'] = 'Bearer ' + token
         req = Request(base + path, headers=headers, data=json.dumps(body).encode() if body is not None else None)
-        with opener.open(req, timeout=15) as response:
-            if base == 'http://gateway:8080':
-                request_ids[path] = response.headers.get('X-AP-EYE-Request-ID')
-            return json.load(response)
+        payload, request_id = _open_json(opener, req)
+        if base == 'http://gateway:8080':
+            request_ids[path] = request_id
+        return payload
 
     ops, gateway = 'http://127.0.0.1:52180', 'http://gateway:8080'
     call(ops, '/api/login', {'username': 'admin', 'password': os.environ['AP_EYE_SERVICE_ADMIN_PASSWORD']})

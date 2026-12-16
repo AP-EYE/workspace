@@ -11,19 +11,27 @@
 from __future__ import annotations
 
 import importlib.util
+import io
 import json
 import os
 import re
 import shutil
+import socket
 import subprocess
 import tempfile
+import threading
 import time
 import unittest
 import uuid
 from pathlib import Path
 from unittest.mock import patch
+from urllib.error import HTTPError, URLError
+from urllib.request import Request
 
 from ap_eye.tests import run_service_ml_smoke as smoke
+from ap_eye.tests import run_service_model_warmup as model_warmup
+from ap_eye.tests import run_service_smoke as service_smoke
+from ap_eye.ops import server as ops_server
 from ap_eye.tests.test_gateway_request_metadata import NGINX_IMAGE, docker_exe, docker_ready
 
 SRC = Path(__file__).resolve().parents[2]
@@ -144,6 +152,20 @@ class ComposeAssemblyTests(unittest.TestCase):
         self.assertEqual(0, base.returncode, base.stderr[-300:])
         self.assertNotIn('AP_EYE_ML_MODE', json.dumps(json.loads(base.stdout)))
 
+    def test_ollama_keeps_the_same_16k_runner_loaded_after_warmup(self):
+        ollama = self.config['services']['ollama']['environment']
+        self.assertEqual('16384', ollama['OLLAMA_CONTEXT_LENGTH'])
+        self.assertEqual('-1', ollama['OLLAMA_KEEP_ALIVE'])
+        self.assertEqual('1', ollama['OLLAMA_FLASH_ATTENTION'])
+        self.assertEqual('q8_0', ollama['OLLAMA_KV_CACHE_TYPE'])
+        self.assertEqual('1', ollama['OLLAMA_NUM_PARALLEL'])
+        self.assertEqual('/tmp/ap-eye-model-ready',
+                         self.config['services']['ops']['environment']['AP_EYE_STAGE2_WORKER_GATE'])
+
+    def test_service_elasticsearch_heap_leaves_room_for_the_16k_runner(self):
+        elasticsearch = self.config['services']['elasticsearch']['environment']
+        self.assertEqual('-Xms256m -Xmx256m', elasticsearch['ES_JAVA_OPTS'])
+
     def test_missing_ownership_is_refused_not_silently_dropped(self):
         done = compose_config(AP_EYE_SERVICE_GATEWAY_OWNERSHIP=None)
         self.assertNotEqual(0, done.returncode)
@@ -176,6 +198,83 @@ class ComposeAssemblyTests(unittest.TestCase):
 
 
 class LauncherTests(unittest.TestCase):
+    def test_service_smoke_retries_only_temporary_docker_dns(self):
+        class Reply(io.BytesIO):
+            headers = {'X-AP-EYE-Request-ID': 'a' * 32}
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_):
+                self.close()
+
+        class Opener:
+            def __init__(self, replies):
+                self.replies = iter(replies)
+                self.calls = 0
+
+            def open(self, *_args, **_kwargs):
+                self.calls += 1
+                reply = next(self.replies)
+                if isinstance(reply, Exception):
+                    raise reply
+                return reply
+
+        temporary = URLError(socket.gaierror(socket.EAI_AGAIN, 'temporary failure'))
+        opener = Opener([temporary, Reply(b'{}')])
+        with patch.object(service_smoke.time, 'sleep') as waited:
+            payload, request_id = service_smoke._open_json(opener, Request('http://gateway:8080/api/products'))
+        self.assertEqual(payload, {})
+        self.assertEqual(request_id, 'a' * 32)
+        self.assertEqual(opener.calls, 2)
+        waited.assert_called_once_with(1)
+
+        permanent = Opener([URLError(socket.gaierror(socket.EAI_NONAME, 'not found'))])
+        with self.assertRaises(URLError):
+            service_smoke._open_json(permanent, Request('http://gateway:8080/api/products'))
+        self.assertEqual(permanent.calls, 1)
+
+    def test_staged_start_builds_then_warms_the_model_before_the_full_stack(self):
+        compose = ['docker', 'compose', '-f', 'service.yml']
+        env = {'COMPOSE_PROJECT_NAME': 'isolated'}
+        calls = []
+        with patch.object(SERVICE, 'run', side_effect=lambda args, env=None: calls.append((args, env))):
+            SERVICE.start_service(compose, env)
+        self.assertEqual([
+            [*compose, 'stop'],
+            [*compose, 'create', '--build'],
+            [*compose, 'up', '-d', '--no-build', '--force-recreate', '--wait', '--wait-timeout', '180',
+             'postgres', 'ops', 'ollama'],
+            [*compose, 'exec', '-T', 'ollama', 'ollama', 'pull', SERVICE.LOCAL_MODEL],
+            [*compose, 'exec', '-T', 'ops', 'python', '-m', 'ap_eye.tests.run_service_model_warmup'],
+            [*compose, 'up', '-d', '--no-build', '--wait', '--wait-timeout', '240'],
+        ], [args for args, _env in calls])
+        self.assertTrue(all(call_env is env for _args, call_env in calls))
+
+    def test_restart_uses_the_same_staged_start(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(SERVICE, 'STATE', Path(tmp)), \
+                patch.object(SERVICE, 'compose_base', return_value=['docker', 'compose']), \
+                patch.object(SERVICE, 'start_service') as start, \
+                patch.object(SERVICE.sys, 'argv', ['service.py', 'restart']):
+            SERVICE.main()
+        start.assert_called_once()
+
+    def test_reload_ops_recreates_its_shared_ollama_network_and_warms_it(self):
+        calls = []
+        with tempfile.TemporaryDirectory() as tmp:
+            state = Path(tmp)
+            (state / 'settings.json').write_text(json.dumps({
+                'admin_password': 'p' * 24, 'log_key': 'k' * 64,
+            }), encoding='utf-8')
+            with patch.object(SERVICE, 'STATE', state), \
+                    patch.object(SERVICE, 'compose_base', return_value=['docker', 'compose']), \
+                    patch.object(SERVICE, 'run', side_effect=lambda args, env=None: calls.append(args)), \
+                    patch.object(SERVICE.sys, 'argv', ['service.py', 'reload-ops']):
+                SERVICE.main()
+        self.assertIn('--force-recreate', calls[0])
+        self.assertEqual(['ops', 'ollama'], calls[0][-2:])
+        self.assertEqual('ap_eye.tests.run_service_model_warmup', calls[1][-1])
+
     def test_ownership_string_is_compact_valid_json_the_ops_loader_accepts(self):
         from ap_eye.screening.ownership import Ownership
         text = SERVICE.gateway_ownership()
@@ -307,6 +406,7 @@ class OpsBuildContextTests(unittest.TestCase):
     def test_every_module_the_launcher_runs_in_ops_is_in_the_build_context(self):
         modules = set(re.findall(r"'-m', '(ap_eye\.[\w.]+)'", SERVICE_SCRIPT.read_text(encoding='utf-8')))
         self.assertIn('ap_eye.tests.run_service_ml_smoke', modules)
+        self.assertIn('ap_eye.tests.run_service_model_warmup', modules)
         self.assertIn('ap_eye.tests.run_service_smoke', modules)
         for module in modules:
             path = module.replace('.', '/') + '.py'
@@ -341,7 +441,143 @@ class EnvironmentIsolationTests(unittest.TestCase):
                     self.assertEqual(before, os.environ.get('AP_EYE_ML_MODE'))
 
 
+class ModelWarmupTests(unittest.TestCase):
+    CONFIG = {'backend': 'ollama', 'model': 'qwen3:1.7b', 'endpoint': 'http://127.0.0.1:11434',
+              'timeout_seconds': 300}
+
+    def test_warmup_uses_the_production_16k_tool_selection_contract(self):
+        class Backend:
+            def select_tool(self, tool):
+                self.tool = tool
+                return {'tool_calls': [{'function': {'name': 'read_session', 'arguments': {}}}]}
+
+        backend = Backend()
+        result = model_warmup.warm(self.CONFIG, backend)
+        self.assertEqual(16384, result['context_tokens'])
+        self.assertEqual('read_session', result['tool'])
+        self.assertEqual('read_session', backend.tool['function']['name'])
+        self.assertEqual({'type': 'object', 'properties': {}, 'additionalProperties': False},
+                         backend.tool['function']['parameters'])
+
+    def test_warmup_rejects_a_model_that_does_not_call_the_tool(self):
+        class NoCall:
+            def select_tool(self, _tool):
+                return {'content': 'done'}
+
+        with self.assertRaisesRegex(RuntimeError, 'read_session exactly once'):
+            model_warmup.warm(self.CONFIG, NoCall())
+
+    def test_stage2_worker_waits_for_the_warmup_gate(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            gate = Path(tmp) / 'ready'
+            stopped = threading.Event()
+            called = threading.Event()
+
+            def worker(_dsn, _stopped, **kwargs):
+                self.assertEqual('observed', kwargs['environment'])
+                called.set()
+
+            thread = threading.Thread(target=ops_server._run_stage2_after_gate,
+                                      args=(worker, 'dsn', stopped, gate),
+                                      kwargs={'environment': 'observed'})
+            thread.start()
+            self.assertFalse(called.wait(0.2))
+            gate.write_text('ok', encoding='utf-8')
+            self.assertTrue(called.wait(1))
+            thread.join(timeout=1)
+            self.assertFalse(thread.is_alive())
+
+
 class SmokeHelperTests(unittest.TestCase):
+    def test_fresh_bundle_upload_has_a_cold_start_timeout(self):
+        self.assertGreaterEqual(smoke.REQUEST_TIMEOUT_SECONDS, 60)
+
+    def test_ml_smoke_retries_only_temporary_docker_dns(self):
+        class Reply(io.BytesIO):
+            headers = {'X-AP-EYE-Request-ID': 'b' * 32}
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_):
+                self.close()
+
+        class Opener:
+            def __init__(self, replies):
+                self.replies = iter(replies)
+                self.calls = 0
+
+            def open(self, *_args, **_kwargs):
+                self.calls += 1
+                reply = next(self.replies)
+                if isinstance(reply, Exception):
+                    raise reply
+                return reply
+
+        temporary = URLError(socket.gaierror(socket.EAI_AGAIN, 'temporary failure'))
+        opener = Opener([temporary, Reply(b'{}')])
+        with patch.object(smoke.time, 'sleep') as waited:
+            payload, headers = smoke._open_json(opener, Request('http://gateway:8080/api/users/1'))
+        self.assertEqual(payload, {})
+        self.assertEqual(headers['X-AP-EYE-Request-ID'], 'b' * 32)
+        self.assertEqual(opener.calls, 2)
+        waited.assert_called_once_with(1)
+
+        permanent = Opener([URLError(socket.gaierror(socket.EAI_NONAME, 'not found'))])
+        with self.assertRaises(URLError):
+            smoke._open_json(permanent, Request('http://gateway:8080/api/users/1'))
+        self.assertEqual(permanent.calls, 1)
+
+    def test_ml_smoke_clears_an_interrupted_fixture_before_recording_previous(self):
+        states = iter((
+            ({'models': [{'id': 'stale', 'name': smoke.FIXTURE_NAME}, {'id': 'real', 'name': 'real'}],
+              'active_model_id': 'stale', 'active_revision': 'r1'}, {}),
+            ({'models': [{'id': 'stale', 'name': smoke.FIXTURE_NAME}, {'id': 'real', 'name': 'real'}],
+              'active_model_id': None, 'active_revision': 'r2'}, {}),
+        ))
+        calls = []
+
+        def call(_base, path, body=None, method=None):
+            calls.append((path, body, method))
+            if path.endswith('?limit=200'):
+                return next(states)
+            return {}, {}
+
+        state = smoke.clear_stale_fixtures(call)
+        self.assertIsNone(state['active_model_id'])
+        self.assertIn(('/api/analyzers/ml-models/default', {'active_revision': 'r1'}, None), calls)
+        self.assertIn(('/api/analyzers/ml-models/stale', None, 'DELETE'), calls)
+        self.assertNotIn(('/api/analyzers/ml-models/real', None, 'DELETE'), calls)
+
+    def test_ml_smoke_cleanup_still_deletes_after_restore_failure(self):
+        calls = []
+
+        def call(_base, path, body=None, method=None):
+            calls.append((path, body, method))
+            if path.endswith('?limit=1'):
+                return {'active_model_id': 'fixture', 'active_revision': 'r1'}, {}
+            if path.endswith('/real/activate'):
+                raise ValueError('restore failed')
+            return {}, {}
+
+        errors = smoke.cleanup_fixture(call, 'fixture', 'real')
+        self.assertEqual(1, len(errors))
+        self.assertEqual('restore failed', str(errors[0]))
+        self.assertIn(('/api/analyzers/ml-models/fixture', None, 'DELETE'), calls)
+
+    def test_ml_smoke_cleanup_retries_only_server_errors(self):
+        replies = iter((HTTPError('http://ops', 500, 'temporary', {}, None), ({}, {})))
+
+        def call(*_args, **_kwargs):
+            reply = next(replies)
+            if isinstance(reply, Exception):
+                raise reply
+            return reply
+
+        with patch.object(smoke.time, 'sleep') as waited:
+            self.assertEqual(({}, {}), smoke._cleanup_call(call, smoke.OPS, '/state'))
+        waited.assert_called_once_with(1)
+
     @classmethod
     def setUpClass(cls):
         cls.data = smoke.fixture_bundle_bytes()

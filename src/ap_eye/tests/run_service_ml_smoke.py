@@ -19,7 +19,9 @@ import json
 import math
 import os
 from pathlib import Path
+import socket
 import time
+from urllib.error import HTTPError, URLError
 from urllib.request import Request, build_opener, HTTPCookieProcessor
 from uuid import uuid4
 
@@ -29,6 +31,71 @@ OPS, GATEWAY = 'http://127.0.0.1:52180', 'http://gateway:8080'
 GATEWAY_LOG = '/var/log/ap_eye/access.log'
 REPORT = Path('/tmp/ap-eye-service-ml-check.json')
 CAVEAT = 'fixture model on synthetic data: plumbing check only, no detection-quality claim, not a BOLA verdict'
+REQUEST_TIMEOUT_SECONDS = 90  # fresh containers import and validate the skops bundle on the first upload
+DNS_RETRIES = 10
+CLEANUP_HTTP_RETRIES = 3
+
+
+def _open_json(opener, request):
+    """Retry only Docker's temporary DNS response; keep HTTP and model failures visible."""
+    for attempt in range(DNS_RETRIES):
+        try:
+            with opener.open(request, timeout=REQUEST_TIMEOUT_SECONDS) as response:
+                return json.load(response), response.headers
+        except URLError as error:
+            temporary_dns = isinstance(error.reason, socket.gaierror) and error.reason.errno == socket.EAI_AGAIN
+            if not temporary_dns or attempt + 1 == DNS_RETRIES:
+                raise
+            time.sleep(1)
+
+
+def _cleanup_call(call, *args, **kwargs):
+    """Retry transient server failures only while restoring test-owned model state."""
+    for attempt in range(CLEANUP_HTTP_RETRIES):
+        try:
+            return call(*args, **kwargs)
+        except HTTPError as error:
+            if not 500 <= error.code < 600 or attempt + 1 == CLEANUP_HTTP_RETRIES:
+                raise
+            time.sleep(1)
+
+
+def clear_stale_fixtures(call) -> dict:
+    """Repair a prior interrupted smoke before recording the real previous selection."""
+    state, _ = _cleanup_call(call, OPS, '/api/analyzers/ml-models?limit=200')
+    stale = [model['id'] for model in state['models'] if model.get('name') == FIXTURE_NAME]
+    if state['active_model_id'] in stale:
+        _cleanup_call(call, OPS, '/api/analyzers/ml-models/default',
+                      {'active_revision': state['active_revision']})
+        state, _ = _cleanup_call(call, OPS, '/api/analyzers/ml-models?limit=200')
+    for model_id in stale:
+        _cleanup_call(call, OPS, f'/api/analyzers/ml-models/{model_id}', method='DELETE')
+    return state
+
+
+def cleanup_fixture(call, model_id: str, previous: str | None) -> list[Exception]:
+    """Attempt both restoration and deletion; never replace the smoke's original failure."""
+    errors = []
+    state = None
+    try:
+        state, _ = _cleanup_call(call, OPS, '/api/analyzers/ml-models?limit=1')
+    except Exception as error:
+        errors.append(error)
+    if state is not None:
+        try:
+            if previous is None:
+                _cleanup_call(call, OPS, '/api/analyzers/ml-models/default',
+                              {'active_revision': state['active_revision']})
+            else:
+                _cleanup_call(call, OPS, f'/api/analyzers/ml-models/{previous}/activate',
+                              {'active_revision': state['active_revision']})
+        except Exception as error:
+            errors.append(error)
+    try:
+        _cleanup_call(call, OPS, f'/api/analyzers/ml-models/{model_id}', method='DELETE')
+    except Exception as error:
+        errors.append(error)
+    return errors
 
 
 def fixture_projections(api_id: str = API_ID) -> list[dict]:
@@ -141,28 +208,25 @@ def main():
             merged['Authorization'] = 'Bearer ' + token
         req = Request(base + path, headers=merged, method=method,
                       data=json.dumps(body).encode() if body is not None else None)
-        with opener.open(req, timeout=30) as response:
-            return json.load(response), response.headers
+        return _open_json(opener, req)
 
     call(OPS, '/api/login', {'username': 'admin', 'password': os.environ['AP_EYE_SERVICE_ADMIN_PASSWORD']})
-    state, _ = call(OPS, '/api/analyzers/ml-models?limit=1')
+    state = clear_stale_fixtures(call)
     previous = state['active_model_id']
     data = fixture_bundle_bytes()
     sha = hashlib.sha256(data).hexdigest()
     created, _ = call(OPS, '/api/analyzers/ml-models', {
         'name': FIXTURE_NAME, 'detector_name': 'iforest', 'bundle_b64': base64.b64encode(data).decode('ascii')})
     model_id = created['model']['id']
+    cleanup_errors = []
     try:
         state, _ = call(OPS, '/api/analyzers/ml-models?limit=1')
         call(OPS, f'/api/analyzers/ml-models/{model_id}/activate', {'active_revision': state['active_revision']})
         report = drive_and_check(call, dsn, connect, model_id=model_id, sha=sha, source=source)
-    finally:  # restore the previous selection even when the check failed; never leave the fixture active
-        state, _ = call(OPS, '/api/analyzers/ml-models?limit=1')
-        if previous is None:
-            call(OPS, '/api/analyzers/ml-models/default', {'active_revision': state['active_revision']})
-        else:
-            call(OPS, f'/api/analyzers/ml-models/{previous}/activate', {'active_revision': state['active_revision']})
-        call(OPS, f'/api/analyzers/ml-models/{model_id}', method='DELETE')
+    finally:  # cleanup_fixture records its own errors so an original smoke failure stays visible
+        cleanup_errors = cleanup_fixture(call, model_id, previous)
+    if cleanup_errors:
+        raise RuntimeError('ML smoke cleanup failed; no detection result was accepted') from cleanup_errors[0]
     report['restored_active_model_id'] = previous
     REPORT.write_text(json.dumps(report, ensure_ascii=False, indent=2))
     print(json.dumps(report, ensure_ascii=False), flush=True)

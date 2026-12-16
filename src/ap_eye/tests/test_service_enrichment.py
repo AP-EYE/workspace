@@ -13,6 +13,7 @@ from ap_eye.ops import mcp_context
 from ap_eye.screening.features import collector_events, window
 from ap_eye.screening.ownership import Ownership
 from ap_eye.collector.gateway import to_event
+from ap_eye.model.connector import ModelResponseError, ModelUnavailable
 from ap_eye.model.stage2 import prepare_input
 from ap_eye.tests.test_collector_session import FakeES, JOHN, doc
 
@@ -97,6 +98,8 @@ class MCPTests(unittest.TestCase):
     def test_anchor_and_search_budget_cannot_be_supplied_by_model(self):
         with self.assertRaises(ValueError):
             fetch_session('../_all')
+        with self.assertRaises(ValueError):
+            fetch_session('a'*32, anchor_index_retries=12)
         with patch('ap_eye.collector.es_mcp.es_search') as es:
             es.return_value.return_value = []
             result = fetch_session('a'*32)
@@ -107,6 +110,33 @@ class MCPTests(unittest.TestCase):
             es.return_value.side_effect = KeyError('malformed ES response')
             with self.assertRaises(KeyError):
                 fetch_session('a'*32)
+
+    def test_fixed_capability_waits_for_a_fresh_filebeat_anchor(self):
+        request_id = 'a' * 32
+        queries = []
+
+        def search(body):
+            queries.append(body)
+            if len(queries) < 3:
+                return []
+            return [{'_source': {'@timestamp': '2026-11-27T00:00:00Z'}}]
+
+        def grouped(bounded, received, *, through_anchor):
+            self.assertEqual(received, request_id)
+            self.assertTrue(through_anchor)
+            bounded({'query': {'term': {'http.request.id': received}}, 'size': 1})
+            return [{'anchor': True, 'request_id': received}]
+
+        summary = {'events': [{'anchor': True, 'request_id': request_id}]}
+        with patch('ap_eye.collector.es_mcp.es_search', return_value=search), \
+             patch('ap_eye.collector.es_mcp.group_session', side_effect=grouped), \
+             patch('ap_eye.collector.es_mcp.summarize_session', return_value=summary), \
+             patch('ap_eye.collector.es_mcp.sleep') as waited:
+            result = fetch_session(request_id, anchor_index_retries=2)
+        self.assertEqual(result['status'], 'ok')
+        self.assertEqual(result['search_calls'], 3)
+        self.assertEqual(waited.call_count, 2)
+        self.assertTrue(all(query['timeout'] == '5s' for query in queries))
 
     def test_actual_stdio_handshake_without_a_model_call_is_not_success(self):
         class NoCall:
@@ -134,6 +164,52 @@ class MCPTests(unittest.TestCase):
                 mcp_context.enrich(prepare_input({'status':'ok', 'decision':'suspect'}),
                                    'a'*32, config, {})
         self.assertEqual(backend.call_args.kwargs['timeout_seconds'], 300)
+
+    def test_tool_selection_preserves_model_failure_codes(self):
+        from ap_eye.tests.test_stage2_connector import CONFIG
+        prepared = prepare_input({'status': 'ok', 'decision': 'suspect'})
+        cases = (
+            ModelUnavailable('runner failed', code='model_error'),
+            ModelResponseError('cut off', code='response_truncated'),
+        )
+        for failure in cases:
+            trace = {}
+
+            def stopped(coroutine):
+                coroutine.close()
+                raise failure
+
+            with self.subTest(code=failure.code), patch.object(mcp_context.asyncio, 'run', side_effect=stopped):
+                with self.assertRaises(mcp_context.MCPContextError) as raised:
+                    mcp_context.enrich(prepared, 'a' * 32, dict(CONFIG), trace, backend=object())
+            self.assertEqual(failure.code, raised.exception.code)
+            self.assertEqual(failure.code, trace['status'])
+
+    def test_stdio_task_group_does_not_hide_model_failure_codes(self):
+        from ap_eye.tests.test_stage2_connector import CONFIG
+        prepared = prepare_input({'status': 'ok', 'decision': 'suspect'})
+
+        class WrappedFailures(Exception):
+            def __init__(self, failure):
+                super().__init__('stdio task group')
+                self.exceptions = (failure,)
+
+        failures = (
+            ModelUnavailable('runner failed', code='model_error'),
+            ModelResponseError('cut off', code='response_truncated'),
+        )
+        for failure in failures:
+            trace = {}
+
+            def stopped(coroutine):
+                coroutine.close()
+                raise WrappedFailures(failure)
+
+            with self.subTest(code=failure.code), patch.object(mcp_context.asyncio, 'run', side_effect=stopped):
+                with self.assertRaises(mcp_context.MCPContextError) as raised:
+                    mcp_context.enrich(prepared, 'a' * 32, dict(CONFIG), trace, backend=object())
+            self.assertEqual(failure.code, raised.exception.code)
+            self.assertEqual(failure.code, trace['status'])
 
     def test_fetch_session_uses_ownership_json_and_file_env(self):
         request_id = 'd' * 32
