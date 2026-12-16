@@ -23,7 +23,7 @@ from ap_eye.tests.test_inventory_store import DSN
 from ap_eye.tests.test_ops import PASSWORD, OpsServerTests
 from ap_eye.tests.test_ops_ownership_settings import RAW, evidence_only, log_text
 from ap_eye.tests.test_owner_suggest import (COMMON, LOGIN_LINES, LOGINS, NAMES, USERS, OthersOwnedTests, SameValueTests,
-                                            by_name, line, me, memos, vulnshop)
+                                            by_name, line, me, memos, payments, vulnshop)
 
 
 def main():
@@ -46,6 +46,8 @@ def main():
     logs['same-value'].write_text(log_text(SameValueTests().memos_twice()), encoding='utf-8')
     logs['board'] = args.output / 'board.log'  # users read each other's posts (#309)
     logs['board'].write_text(log_text(OthersOwnedTests().board()), encoding='utf-8')
+    logs['echo'] = args.output / 'payments-echo.log'  # the requester's ID next to the owner, others' reads (#326 review)
+    logs['echo'].write_text(log_text(payments(attacks=True)), encoding='utf-8')
     named = lambda u: {'user': {'username': NAMES[u], 'id': u}}
     logs['grouping'].write_text(log_text(LOGIN_LINES + by_name(4, named) + me(1)), encoding='utf-8')
     # #292 4th review: /me answering /ownerId next to names answering /id with four shared fields, and one
@@ -183,6 +185,12 @@ def main():
                 expect(page.locator('#owner-table')).to_contain_text('/authorId의 값은 사용자 ID인데 대부분 요청자 본인이 아니에요')
                 expect(page.locator('#owner-table')).to_contain_text('다른 사용자의 ID')
                 page.screenshot(path=str(args.output / 'board.png'), full_page=True)
+                # #326 review: the field an echo was told apart from goes to review, the echo named beside it.
+                page.locator('#owner-file').set_input_files(str(logs['echo']))
+                expect(page.locator('#owner-table')).to_contain_text('검토 필요 다른 필드를 요청자 ID로 보고 고른 1순위라 확인 필요')
+                expect(page.locator('#owner-table')).to_contain_text('요청자 ID로 본 필드(/debug/looked_up_by/id)의 값이 달랐어요')
+                expect(page.locator('#owner-table')).to_contain_text('요청자 ID로 본 필드와 값이 갈림')
+                page.screenshot(path=str(args.output / 'echo.png'), full_page=True)
                 page.locator('#owner-config').fill(saved_config)
                 page.locator('#owner-file').set_input_files(str(logs['full']))
                 expect(page.locator('#owner-pick-confident')).to_contain_text('2개')

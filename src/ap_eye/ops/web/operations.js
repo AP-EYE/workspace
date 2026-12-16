@@ -2858,6 +2858,7 @@ const opsOwnerReason = {close_to_next: '1·2순위 점수가 비슷함', no_logi
   missing_on_paths: '1순위 필드가 없는 경로가 있음', inferred_path: '명세 없이 경로 조각을 {id}로 묶음',
   fails_on_paths: '이 로그에 적용하면 소유자를 읽지 못하는 경로가 있음',
   echoes_requester: '후보가 모두 요청자 자신의 ID라 소유자가 아님',
+  against_echo: '다른 필드를 요청자 ID로 보고 고른 1순위라 확인 필요',
   reads_others: '남의 것을 보는 게 정상인 API(공개 글)일 수 있음'};
 // Why a rule would also read paths it was not ranked on (#292 review): the reason alone does not say which.
 const opsOwnerReach = (api, review) => [
@@ -2866,11 +2867,14 @@ const opsOwnerReach = (api, review) => [
   review?.covered_paths ? `이 규칙은 이 로그에서 다른 API의 경로 ${review.covered_paths}개에도 적용돼요(보이지 않는 경로 포함).` : '',
   review?.failed_paths ? `1순위 규칙을 이 로그에 적용하면 경로 ${review.failed_paths}개에서 소유자를 읽지 못해요(다른 API 경로 포함).` : '',
   review?.reason === 'inferred_path' ? '서로 다른 경로를 같은 API로 본 것은 추정이에요. OpenAPI 명세를 등록하면 확실해져요.' : '',
+  // #326 review: an echo next to the owner and an owner next to other users' IDs (editors) look the same in a log.
+  review?.reason === 'against_echo' ? `몇몇 응답에서 1순위 필드와 요청자 ID로 본 필드(${(review.echoes || []).map(opsOwnerPointer).join(', ')})의 값이 달랐어요. 남의 것을 조회해서 갈렸다면 1순위가 소유자예요. 1순위가 편집자·참여자처럼 다른 사용자 ID를 담는 필드라면 요청자 ID로 본 필드가 소유자예요. 응답을 보고 직접 고르세요.` : '',
   // #309: user IDs that are mostly not the requester's. A rule here makes every normal read "someone else's".
   api.others_owned?.length ? `${api.others_owned.map(opsOwnerPointer).join(', ')}의 값은 사용자 ID인데 대부분 요청자 본인이 아니에요. 게시판·공개 프로필처럼 남의 것을 보는 게 정상인 API라면 규칙을 넣지 않거나 공개 예외(visibility·public)를 함께 넣으세요. 이 로그에 남의 것 조회(공격)가 많아도 이렇게 보여요.` : '',
 ].filter(Boolean).map((text) => `<li>${safe(text)}</li>`).join('');
 const opsOwnerNote = {no_login_link: '로그인 근거 없음', close_to_next: '다음 후보와 비슷', same_for_all_requesters: '모든 요청자에게 같음',
-  equals_path_id: '경로 ID와 같음', echoes_requester: '요청자 자신의 ID(소유자 아님)', user_id_of_others: '다른 사용자의 ID'};
+  equals_path_id: '경로 ID와 같음', echoes_requester: '요청자 자신의 ID(소유자 아님)', user_id_of_others: '다른 사용자의 ID',
+  against_echo: '요청자 ID로 본 필드와 값이 갈림'};
 // #292 4th review: a candidate missing on some paths of its API reads no owner there.
 // #309: fields with the same value on every object are one candidate; the others are listed as alternatives.
 const opsOwnerNotes = (candidate) => [...candidate.notes.map((note) => (note === 'missing_on_paths'

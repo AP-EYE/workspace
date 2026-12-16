@@ -41,6 +41,11 @@ victim read again and again) nothing is decided. Such a
 candidate is marked "echoes_requester", ranked after the others and never drafted. A log of own reads only has
 no disagreeing read and cannot tell the two apart (docs section 12).
 
+The same disagreement also fits an owner and a list of others' IDs (#326 review: /ownerId keeps the requester
+on own documents while /edits[]/editorId names other editors in three responses), and the log cannot tell
+which one it is. Disagreeing reads are counted by response, not by list item, but the choice stays a guess: the
+field an echo was told apart from is marked "against_echo" and goes to review instead of into the draft.
+
 Values are turned into keyed fingerprints (a fresh key per call) as soon as they are read; the output
 has field pointers, counts and scores only, never values, user IDs or tokens. No null anywhere.
 Decisions and limits: docs/research/2026-11-25-owner-field-suggestion/README.md.
@@ -66,7 +71,7 @@ MIN_ACTORS = 2  # requesters with at least MIN_PER_ACTOR successful reads
 MIN_PER_ACTOR = 3
 MIN_TOTAL = 10  # successful reads on the API
 MIN_COVERAGE = 0.8  # share of items (or responses) that carry the field
-MIN_FOREIGN = 3  # disagreeing reads before a field can be called an echo of the requester (#309)
+MIN_FOREIGN = 3  # disagreeing responses before a field can be called an echo of the requester (#309)
 ECHO_PEER = 0.5  # S3 of a field that behaves like the requester's ID
 MIN_LOGINS = 2  # login responses whose credential later requests used, before a login location is suggested
 LATER_READS = 50  # later reads of one credential searched for the user ID its login response named
@@ -277,6 +282,14 @@ def _named(api_id: str, names: set, fingerprint) -> bool:
     """Whether a fixed segment past the first one (/api is a prefix, not a name) is a user's name."""
     parts = api_id.partition(" ")[2].split("/")[2:]
     return any(fingerprint(_same_text(unquote(part))) in names for part in parts if part and not PARAM.fullmatch(part))
+
+
+def _unnamed(path: str, names: set, fingerprint) -> str:
+    """The path with each fixed segment past the first one that is a user's name (_named) replaced by {id}."""
+    parts = path.split("/")
+    return "/".join(part if i < 2 or not part or PARAM.fullmatch(part)
+                    or fingerprint(_same_text(unquote(part))) not in names else "{id}"
+                    for i, part in enumerate(parts))
 
 
 def _token(name: str) -> str:
@@ -525,7 +538,7 @@ def _rank(api_id: str, api: _Api, hidden: int = 0, known: set = frozenset()) -> 
     qualified = sum(1 for count in api.reads.values() if count >= MIN_PER_ACTOR)
     # hidden_paths: paths in the same place left out for another response structure; the rule still covers them
     result = {"api_id": api_id, "status": "ok", "actors": len(api.reads), "reads": total, "hidden_paths": hidden,
-              "inferred": api.inferred, "candidates": [], "others_owned": []}
+              "inferred": api.inferred, "candidates": [], "others_owned": [], "echoes": []}
     if qualified < MIN_ACTORS or total < MIN_TOTAL:
         result["status"] = "insufficient_traffic"  # counts above say why
         return result
@@ -542,10 +555,12 @@ def _rank(api_id: str, api: _Api, hidden: int = 0, known: set = frozenset()) -> 
     for group, _actor, values, response in api.item_values:
         if group:
             listed.setdefault(response, []).append((group, values))
-    echoes = set()
+    echoes, against = set(), set()  # against: the fields an echo was told apart from (#326 review)
     for key in peers:
         items, owner = key
-        pair_stats: dict[tuple, list[int]] = {}
+        # rival -> response -> [kept on every disagreeing pair, rival kept on any]: a response counts once however
+        # many of its items disagree (#326 review: three foreign editors in one response made the owner an echo)
+        pair_stats: dict[tuple, dict[int, list[bool]]] = {}
         for group, actor, values, response in api.item_values:
             if group != items or owner not in values:
                 continue
@@ -556,14 +571,17 @@ def _rank(api_id: str, api: _Api, hidden: int = 0, known: set = frozenset()) -> 
                 others += [((inner, name), value) for inner, item in listed.get(response, ()) for name, value in item.items()]
             for rival, value in others:
                 if rival != key and rival in peers and value != values[owner]:
-                    stats = pair_stats.setdefault(rival, [0, 0, 0])
-                    stats[0] += 1
-                    stats[1] += values[owner] == usual[key].get(actor)
-                    stats[2] += value == usual[rival].get(actor)
-        if any(disagreeing >= MIN_FOREIGN and kept >= MIN_COVERAGE * disagreeing
-               and kept - rival_kept >= ECHO_MARGIN * disagreeing
-               for disagreeing, kept, rival_kept in pair_stats.values()):
-            echoes.add(key)
+                    stats = pair_stats.setdefault(rival, {}).setdefault(response, [True, False])
+                    stats[0] &= values[owner] == usual[key].get(actor)
+                    stats[1] |= value == usual[rival].get(actor)
+        for rival, responses in pair_stats.items():
+            disagreeing = len(responses)
+            kept = sum(own_kept for own_kept, _ in responses.values())
+            rival_kept = sum(other_kept for _, other_kept in responses.values())
+            if (disagreeing >= MIN_FOREIGN and kept >= MIN_COVERAGE * disagreeing
+                    and kept - rival_kept >= ECHO_MARGIN * disagreeing):
+                echoes.add(key)
+                against.add(rival)
     alternatives = _same_value(api)
     ranked = []
     for candidate in api.candidates.values():
@@ -598,6 +616,10 @@ def _rank(api_id: str, api: _Api, hidden: int = 0, known: set = frozenset()) -> 
             notes.append("missing_on_paths")
         if (candidate.items, candidate.owner) in echoes:
             notes.append("echoes_requester")  # the requester's own ID, not the object's owner (#309)
+        elif (candidate.items, candidate.owner) in against:
+            # The same disagreement fits the owner kept by own reads next to an editor list (#326 review): a
+            # person decides, the draft does not (module docstring).
+            notes.append("against_echo")
         rule = {"owner": candidate.owner, **({"items": candidate.items} if candidate.items else {})}
         ranked.append({"rule": rule, "score": round(score, 3),
                        "signals": {"consistency": round(s1, 3), "distinctness": round(s2, 3),
@@ -623,6 +645,8 @@ def _rank(api_id: str, api: _Api, hidden: int = 0, known: set = frozenset()) -> 
                 if "close_to_next" not in candidate["notes"]:
                     candidate["notes"].append("close_to_next")
     result["candidates"] = ranked[:TOP]
+    # every field taken for the requester's ID, named even past TOP: with "against_echo" one may be the owner
+    result["echoes"] = [c["rule"] for c in ranked if "echoes_requester" in c["notes"]]
     if not ranked:
         result["status"] = "no_candidates"
     elif ranked[0]["score"] < CONFIDENT:
@@ -647,19 +671,25 @@ def suggest_logins(events: list[dict], templates=()) -> list[dict]:
     {"route", "rule": {"token": pointer} or {"cookie": name}, plus "user" when one was picked, "logins",
     "user_ambiguous", "user_candidates": [{"user", "share", "id_shape"}]}. Pointers and counts only; values
     are keyed fingerprints held in memory for this call.
+
+    A route segment equal to a user's name anywhere in the log (_identity_values, as rank() hides such GET paths)
+    becomes {id}: POST /api/auth/staff5test answering "username": "staff5test" is shown as POST /api/auth/{id}
+    (#326 review), which is also the rule that reads every user's login on that route. So does a segment that
+    changes with the user logging in when no response names it (_per_user_segments).
     """
     key = secrets.token_bytes(32)
 
     def fingerprint(text: str) -> str:
         return hmac.new(key, text.encode(), hashlib.sha256).hexdigest()
 
+    names = _identity_values(events, fingerprint)
     order = sorted(range(len(events)), key=lambda i: (stamp(events[i]["time"]), i))
     position = {index: place for place, index in enumerate(order)}
     requests: dict = {}  # credential (the event actor) -> its requests, in time order
     for index in order:
         if events[index].get("actor"):
             requests.setdefault(events[index]["actor"], []).append(index)
-    routes: dict = {}
+    logins = []  # (event index, route parts, rule place, later requests of the credential)
     for index in order:
         event = events[index]
         body = _kept_body(event)
@@ -675,31 +705,39 @@ def suggest_logins(events: list[dict], templates=()) -> list[dict]:
                        if isinstance(value, str) and value.startswith("hmac:")]
         for place, credential in issued:
             later = [i for i in requests.get(credential, ()) if position[i] > position[index]][:LATER_READS]
-            if not later:
+            if later:
+                parts = _unnamed(_safe_route(event["path"], templates, "POST"), names, fingerprint).split("/")
+                logins.append((index, parts, place, later))
+    per_user = _per_user_segments(logins, events, fingerprint)
+    routes: dict = {}
+    for index, parts, place, later in logins:
+        body = _kept_body(events[index])
+        route = "/".join("{id}" if (place, _place(parts, i)) in per_user else part for i, part in enumerate(parts))
+        entry = routes.setdefault(("POST " + route, place), {"logins": 0, "users": {}})
+        entry["logins"] += 1
+        seen: set = set()
+        for i in later:
+            if (read := _readable(events[i])) is not None:
+                _scalar_texts(read, found=seen)
+        seen = {fingerprint(text) for text in seen}
+        for pointer, raw in _leaves(body) if isinstance(body, dict) else ():
+            if (text := _usable(raw)) is None:
                 continue
-            entry = routes.setdefault(("POST " + _safe_route(event["path"], templates, "POST"), place),
-                                      {"logins": 0, "users": {}})
-            entry["logins"] += 1
-            seen: set = set()
-            for i in later:
-                if (read := _readable(events[i])) is not None:
-                    _scalar_texts(read, found=seen)
-            seen = {fingerprint(text) for text in seen}
-            for pointer, raw in _leaves(body) if isinstance(body, dict) else ():
-                if (text := _usable(raw)) is None:
-                    continue
-                user = entry["users"].setdefault(pointer, {"back": 0, "values": set(), "shaped": True})
-                user["values"].add(fingerprint(text))
-                user["shaped"] &= _id_shaped(text)
-                user["back"] += fingerprint(text) in seen
+            user = entry["users"].setdefault(pointer, {"back": 0, "values": set(), "shaped": True})
+            user["values"].add(fingerprint(text))
+            user["shaped"] &= _id_shaped(text)
+            user["back"] += fingerprint(text) in seen
     out = []
     for (route, (kind, where)), entry in routes.items():
-        if entry["logins"] < MIN_LOGINS:
-            continue
         users = sorted(((round(user["back"] / entry["logins"], 3), user["shaped"], pointer)
                         for pointer, user in entry["users"].items()
                         if len(user["values"]) >= MIN_LOGINS and user["back"] >= MIN_COVERAGE * entry["logins"]),
                        key=lambda item: (-item[0], not item[1], item[2]))
+        # A route with no user ID candidate is not shown (#326 review): no rule can be made of it, and one user's
+        # logins, or responses giving a token and a login time, cannot tell a name in the path from a route word
+        # (_per_user_segments needs a user ID that stays the same per segment).
+        if entry["logins"] < MIN_LOGINS or not users:
+            continue
         # the fields as good as the first by how often they come back, then by shape (see above)
         tied = [item for item in users if users[0][0] - item[0] < CLOSE]
         tied = [item for item in tied if item[1]] or tied
@@ -711,16 +749,52 @@ def suggest_logins(events: list[dict], templates=()) -> list[dict]:
     return out
 
 
+def _per_user_segments(logins: list[tuple], events: list[dict], fingerprint) -> set:
+    """(rule place, segment place) of login route segments that name the user logging in (#326 review).
+
+    _unnamed() hides a segment some response shows as a user's name; a login answering only a token and a
+    numeric ID shows none, and one path cannot tell /api/auth/staff5test from /api/auth/local. Like _group() for
+    GET paths, a segment is a value when two or more literals sit in the same place of logins handing out the
+    credential at the same place, and one field of the login response (the user ID) has a single value per
+    literal and a different one for each literal. /api/auth/local and /api/auth/google, each used by many users,
+    stay. Where no such field exists (one user per route, or no user ID in the responses) the two cannot be told
+    apart, and suggest_logins() leaves out a route with no user ID candidate: a hidden route word costs a wider
+    rule or a login place a person writes, a shown name leaks a person.
+    """
+    places: dict = {}  # (rule place, segment place) -> literal -> fields of each login: {pointer: fingerprint}
+    for index, parts, place, _later in logins:
+        body = _kept_body(events[index])
+        fields = {pointer: fingerprint(text) for pointer, raw in (_leaves(body) if isinstance(body, dict) else ())
+                  if (text := _usable(raw)) is not None}
+        for i, part in enumerate(parts):
+            if i >= 2 and part and not PARAM.fullmatch(part):  # past the first segment, as _named()
+                places.setdefault((place, _place(parts, i)), {}).setdefault(part, []).append(fields)
+    found = set()
+    for key, literals in places.items():
+        if len(literals) < 2:
+            continue
+        logged = [fields for each in literals.values() for fields in each]
+        for pointer in set.intersection(*(set(fields) for fields in logged)):
+            values = [{fields[pointer] for fields in each} for each in literals.values()]
+            if all(len(value) == 1 for value in values) and len(set().union(*values)) == len(values):
+                found.add(key)
+                break
+    return found
+
+
 def inferred_logins(events: list[dict], templates=(), *, found: list[dict] | None = None) -> dict | None:
     """The `logins` section suggest_logins() would fill: each route's best rule that names a user, or None.
 
     `found` is suggest_logins()'s result when the caller already has it, so the log is read once (#326 review).
+    The rules come in the order a save keeps (fixed_first): the first rule whose route matches reads a login, so
+    POST /api/auth/{id} before POST /api/auth/local (more logins) would read local logins until a save
+    reordered them, and the suggestions would change with it (#326 review).
     """
     rules = {}
     for item in (suggest_logins(events, templates) if found is None else found):
         if "user" in item["rule"] and item["route"] not in rules:
             rules[item["route"]] = item["rule"]
-    return {"logins": rules} if rules else None
+    return {"logins": fixed_first(rules)} if rules else None
 
 
 def draft(results: list[dict], config: dict | None = None, *, events: list[dict] | None,
@@ -766,6 +840,8 @@ def draft(results: list[dict], config: dict | None = None, *, events: list[dict]
             reasons[api["api_id"]] = api["status"]
         elif "echoes_requester" in notes:  # every candidate echoes the requester (#309)
             reasons[api["api_id"]] = "echoes_requester"
+        elif "against_echo" in notes:  # first only because another field was taken for an echo (#326 review)
+            reasons[api["api_id"]] = "against_echo"
         elif "close_to_next" in notes or "no_login_link" in notes:
             reasons[api["api_id"]] = "close_to_next" if "close_to_next" in notes else "no_login_link"
         elif api.get("hidden_paths"):
@@ -818,6 +894,8 @@ def draft(results: list[dict], config: dict | None = None, *, events: list[dict]
             item["failed_paths"] = failed[name]
         elif reasons[name] == "reads_others":
             item["others_owned"] = api["others_owned"]
+        elif reasons[name] == "against_echo":
+            item["echoes"] = api.get("echoes", [])
         review.append(item)
     configuration = {"owners": fixed_first(owners), "logins": dict((config or {}).get("logins") or {})}
     if (config or {}).get("selves"):
@@ -971,7 +1049,8 @@ def main(argv: list[str] | None = None) -> int:
                 + (f": {item['missing_paths']} path(s) without the field" if item.get("missing_paths") else "") \
                 + (f": no owner read on {item['failed_paths']} path(s)" if item.get("failed_paths") else "") \
                 + (f": also reads {item['covered_paths']} path(s) of other APIs" if item.get("covered_paths") else "") \
-                + (f": user IDs of others at {_rule_text(item['others_owned'][0])}" if item.get("others_owned") else "")
+                + (f": user IDs of others at {_rule_text(item['others_owned'][0])}" if item.get("others_owned") else "") \
+                + (f": taken for the requester's ID {', '.join(map(_rule_text, item['echoes']))}" if item.get("echoes") else "")
             print(f"review: {item['api_id']} ({why})" + (f" -> {shown}" if shown else ""), file=sys.stderr)
     return 0
 
