@@ -1,0 +1,80 @@
+{
+  "analysis_count": 4165,
+  "by_api": {
+    "GET /api/cart": {
+      "bola_window/anchor/positive": 14,
+      "bola_window/anchor/unscored": 1,
+      "bola_window/count": 15,
+      "negative/direct_owner_only_signal/False": 25,
+      "positive/direct_owner_only_signal/True": 24
+    },
+    "GET /api/getNote": {
+      "bola_window/anchor/positive": 141,
+      "bola_window/count": 141,
+      "negative/direct_owner_only_signal/False": 1560,
+      "positive/direct_owner_only_signal/True": 199
+    },
+    "GET /api/orders": {
+      "bola_window/anchor/positive": 12,
+      "bola_window/count": 12,
+      "negative/direct_owner_only_signal/False": 22,
+      "positive/direct_owner_only_signal/True": 23
+    },
+    "GET /api/orders/{id}": {
+      "bola_window/anchor/positive": 16,
+      "bola_window/count": 16,
+      "negative/direct_owner_only_signal/False": 28,
+      "positive/direct_owner_only_signal/True": 28
+    },
+    "GET /api/products/{id}": {
+      "negative/direct_owner_only_signal/False": 8
+    },
+    "GET /api/user/{username}": {
+      "negative/direct_owner_only_signal/False": 40
+    },
+    "GET /api/users/{id}": {
+      "bola_window/anchor/positive": 163,
+      "bola_window/count": 163,
+      "negative/direct_owner_only_signal/False": 1544,
+      "positive/direct_owner_only_signal/True": 214
+    },
+    "GET /api/v1/payments/merchant_id/{id}": {
+      "bola_window/anchor/positive": 152,
+      "bola_window/count": 152,
+      "negative/direct_owner_only_signal/False": 1503,
+      "positive/direct_owner_only_signal/True": 204
+    },
+    "GET /api/v1/payments/{paymentId}": {
+      "negative/direct_owner_only_signal/False": 804
+    },
+    "GET /identity/api/v2/vehicle/{id}/location": {
+      "bola_window/anchor/positive": 151,
+      "bola_window/count": 151,
+      "negative/direct_owner_only_signal/False": 1502,
+      "positive/direct_owner_only_signal/True": 201
+    }
+  },
+  "cohort": 7929,
+  "job_count": 4192,
+  "metrics": {
+    "bola_window/anchor/positive": 649,
+    "bola_window/anchor/unscored": 1,
+    "bola_window/negative_member/False": 303,
+    "bola_window/negative_member/True": 347,
+    "bola_window/positive_member/False": 1,
+    "bola_window/positive_member/True": 649,
+    "bola_window/unscored_anchor_truth/inconclusive": 1,
+    "negative/direct_owner_only_signal/False": 7036,
+    "negative/missing_reason/anonymous_or_unmapped": 2,
+    "normal_window/positive_member/False": 157,
+    "positive/direct_owner_only_signal/True": 893,
+    "window/decision/BOLA": 650,
+    "window/decision/None": 3358,
+    "window/decision/\uc815\uc0c1": 157,
+    "window/model_calls/0": 4165,
+    "window/state/completed": 807,
+    "window/state/held": 3262,
+    "window/state/skipped": 96
+  },
+  "missing": 2
+}
