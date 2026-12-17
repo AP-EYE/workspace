@@ -526,7 +526,7 @@ VulnBank는 정답 API 4개 중 `/api/v1/merchants/me`(8건)가 트래픽이 적
 - `seconds_since_previous`는 같은 요청자·API의 300초 안 첫 요청에서만 -1이다(`no_recent_request`, Memos 36, VulnShop 52, VulnBank 45). 정의대로다. 다시 로그인하면 요청자(토큰)가 바뀌어 첫 요청이 늘어난다.
 - `owner_is_other`는 VulnShop에서 추천 초안을 적용하면 상품 조회 12건만 -1이다(`not_configured`, 공개 데이터). 내 것은 0, 남의 것은 1로 나온다(위 탐지 표와 같음).
 - VulnBank `owner_is_other`는 0% 로그 초안을 적용하면 404 47건(`no_success`)과 `/api/v1/merchants/me` 8건(`not_configured`)만 -1이다.
-- Memos `owner_is_other` 결측은 본문 없음 44건(#374), 403 112건, 공개 메모 83건이다. `response_objects`도 본문 없는 44건이 -1이다(#374).
+- Memos `owner_is_other`는 0% 로그 초안(`/api/user/me` 하나)을 적용하면 나머지 284건이 `not_configured`다. 예시 설정 전체를 적용해도 본문 없음 44건(#374), 403 112건, 공개 메모 83건이 -1이다. `response_objects`도 본문 없는 44건이 -1이다(#374).
 
 **관리자가 직접 설정해야 하는 것 (PR #326 리뷰 제안)**
 
