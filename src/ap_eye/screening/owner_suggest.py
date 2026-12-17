@@ -11,10 +11,40 @@ Signals per candidate, each 0..1:
 - S2 distinctness: different requesters see different values, times S1 (a value that changes on
   every item also differs between requesters, but says nothing about owners).
 - S3 login match: the value equals the requester's user ID from a login response (#233 stage 2;
-  needs the login rules and, on real logs, #222). -1 when no read could be linked to a login.
+  needs the login rules and, on real logs, #222) or, as in the first stage (ownership.mark_owners), from a
+  self endpoint (#282 `selves`, e.g. crAPI's dashboard: its login response names no user, #309). -1 when no
+  read could be linked.
 - S4 ID shape: numbers, UUIDs or long hex get 1, anything else 0.5.
+- S5 user ID (`user_id`, #309, shown only, not in the score): the share of values that are the user ID of
+  anyone a login (or self endpoint) of the log named, the requester or not. -1 with fewer than MIN_ACTORS
+  such users. It needs the same login rules as S3.
 
 score = 0.5*S3 + 0.2*S1 + 0.2*S2 + 0.1*S4 with S3, else 0.4*S1 + 0.4*S2 + 0.2*S4.
+
+An API where no field behaves like the requester's ID (every S3 under ECHO_PEER) while one field holds user IDs
+(S5 at least MIN_COVERAGE, on at least MIN_TOTAL linked reads) is read mostly for others' objects: a board or
+public profiles, where that is normal, or a log full of reads of others' objects (attacks). Its "others_owned"
+names that field, which is marked "user_id_of_others", and the draft sends the API to review as
+"reads_others": an owner rule there would make every normal read "someone else's" unless the public
+exception (visibility/public) is set. S5 stays out of the score because it adds no data S3 lacks (both need
+logins) and no log of ours shows it helping (#289 victims never log in); #308 may revisit it.
+
+A field that echoes the requester (#309: VulnBank `/debug_info/looked_up_by_merchant/id`, the merchant who
+looked the payment up) matches the requester on every read, so S3 ranks it above the real owner, which misses
+on the reads of others' objects. Both behave like the requester's ID (S3 at least ECHO_PEER on linked reads),
+so they are told apart on the reads where two such fields disagree: there the echo keeps the value its
+requester usually sees (at least MIN_COVERAGE of those reads) and clearly more often than the other field
+(ECHO_MARGIN). "Usually" is the requester's most frequent value, so reads no login linked count too (in #289
+every attack read came from an unlinked token with one or two reads, and no victim ever logged in: the echo
+kept its value on 102 of 102 disagreeing reads, `/merchant_id` on 54). When both keep their usual values (one
+victim read again and again) nothing is decided. Such a
+candidate is marked "echoes_requester", ranked after the others and never drafted. A log of own reads only has
+no disagreeing read and cannot tell the two apart (docs section 12).
+
+The same disagreement also fits an owner and a list of others' IDs (#326 review: /ownerId keeps the requester
+on own documents while /edits[]/editorId names other editors in three responses), and the log cannot tell
+which one it is. Disagreeing reads are counted by response, not by list item, but the choice stays a guess: the
+field an echo was told apart from is marked "against_echo" and goes to review instead of into the draft.
 
 Values are turned into keyed fingerprints (a fresh key per call) as soon as they are read; the output
 has field pointers, counts and scores only, never values, user IDs or tokens. No null anywhere.
@@ -34,12 +64,19 @@ from urllib.parse import unquote
 
 from ap_eye.inventory.traffic import ID_SEGMENT, normalize_path
 from ap_eye.screening.features import MISSING, stamp
-from ap_eye.screening.ownership import Ownership, _scalar, login_identity, pointer_value, response_owners
+from ap_eye.screening.ownership import (Ownership, _scalar, login_identity, pointer_value, response_owners,
+                                        self_identity)
 
 MIN_ACTORS = 2  # requesters with at least MIN_PER_ACTOR successful reads
 MIN_PER_ACTOR = 3
 MIN_TOTAL = 10  # successful reads on the API
 MIN_COVERAGE = 0.8  # share of items (or responses) that carry the field
+MIN_FOREIGN = 3  # disagreeing responses before a field can be called an echo of the requester (#309)
+ECHO_PEER = 0.5  # S3 of a field that behaves like the requester's ID
+MIN_LOGINS = 2  # login responses whose credential later requests used, before a login location is suggested
+LATER_READS = 50  # later reads of one credential searched for the user ID its login response named
+ECHO_MARGIN = 0.3  # how much more often an echo keeps its usual value than the field it disagrees with
+                   # (set on the #289 "tune" half: 1.0 against 0.53; check on the "report" half, #308)
 TOP = 3
 CONFIDENT = 0.8  # a lower first score is reported as "low_confidence"
 CLOSE = 0.05  # candidates this close in score are marked "close_to_next"
@@ -53,14 +90,19 @@ PERSONAL_SEGMENT = re.compile(r"[^/]*(?:@|%40)[^/]*|\+?\d[\d.\-]{6,}\d")
 PARAM = re.compile(r"\{[^/{}]+\}")
 
 
+def _safe_route(path: str, templates, method: str) -> str:
+    """A spec or normalized route with personal path segments replaced by {id}."""
+    template = normalize_path(path, templates, method)
+    return "/".join("{id}" if PERSONAL_SEGMENT.fullmatch(part) else part for part in template.split("/"))
+
+
 def _api_template(path: str, templates) -> str:
-    """The API path of a GET read: the spec template, else normalize_path with personal segments as {id}.
+    """The API path of a GET read: the spec template, else a safe normalized path.
 
     One path alone cannot tell a username segment (/users/alice) from a fixed one (/users/me);
     _value_segments() and _group() find the ones the responses show to be a value.
     """
-    template = normalize_path(path, templates, "GET")
-    return "/".join("{id}" if PERSONAL_SEGMENT.fullmatch(part) else part for part in template.split("/"))
+    return _safe_route(path, templates, "GET")
 
 
 def _scalar_texts(node: object, depth: int = 0, found: set | None = None) -> set:
@@ -242,6 +284,14 @@ def _named(api_id: str, names: set, fingerprint) -> bool:
     return any(fingerprint(_same_text(unquote(part))) in names for part in parts if part and not PARAM.fullmatch(part))
 
 
+def _unnamed(path: str, names: set, fingerprint) -> str:
+    """The path with each fixed segment past the first one that is a user's name (_named) replaced by {id}."""
+    parts = path.split("/")
+    return "/".join(part if i < 2 or not part or PARAM.fullmatch(part)
+                    or fingerprint(_same_text(unquote(part))) not in names else "{id}"
+                    for i, part in enumerate(parts))
+
+
 def _token(name: str) -> str:
     return name.replace("~", "~0").replace("/", "~1")
 
@@ -306,6 +356,7 @@ class _Api:
     path_slots: dict = field(default_factory=dict)  # (items, observed path) -> objects seen there
     paths: dict = field(default_factory=dict)  # observed path -> list pointers its responses had (empty too)
     inferred: bool = False  # a literal path segment became {id} by _group, not by a spec or normalize_path
+    item_values: list = field(default_factory=list)  # (items, requester, {pointer: value}, response) per object (#309)
     spec: bool = False  # the API name is a spec template
 
 
@@ -337,12 +388,13 @@ def suggest(events: list[dict], *, ownership: Ownership | dict | None = None, te
 def rank(events: list[dict], *, ownership: Ownership | dict | None = None, templates=()) -> dict:
     """Rank owner field candidates per GET API from read_gateway_log() events.
 
-    `ownership` supplies the login rules for S3 (its `owners` are ignored). Returns {"apis": [...], "hidden":
+    `ownership` supplies the login and self-endpoint rules for S3 (its `owners` are ignored). Returns {"apis": [...], "hidden":
     {"paths", "reads"}}. Each API entry is {"api_id", "status", "actors", "reads", "hidden_paths", "inferred",
     "candidates": [...]} where status is "ok", "low_confidence" (first score under CONFIDENT),
     "insufficient_traffic" or "no_candidates", hidden_paths counts paths of another response structure left
     out of the API (_group), and inferred says a literal path segment was taken for a value ({id}) without a
-    spec. Each candidate counts in `missing_paths` the observed paths of the API that lack the field.
+    spec. Each candidate counts in `missing_paths` the observed paths of the API that lack the field, and lists
+    in `same_value` the rules of the fields with the same value on every object (_same_value, #309).
 
     Without a spec, a literal path segment may be a name (/api/users/alice) and nothing in one path tells it
     from a route word (/api/memo): the same log fits both (#292 4th review). So an API not named by a spec
@@ -383,7 +435,8 @@ def rank(events: list[dict], *, ownership: Ownership | dict | None = None, templ
     apis: dict = {}
     for index in sorted(range(len(events)), key=lambda i: (stamp(events[i]["time"]), i)):
         event = events[index]
-        login = login_identity(event, ownership.login_rule(event["method"], event["path"]))
+        login = (login_identity(event, ownership.login_rule(event["method"], event["path"]))
+                 or self_identity(event, ownership.self_rule(event["method"], event["path"])))
         if login is not None:
             identity[fingerprint(login[0])] = fingerprint(login[1])
         body = _readable(event)
@@ -399,6 +452,7 @@ def rank(events: list[dict], *, ownership: Ownership | dict | None = None, templ
         api.inferred |= template != observed
         actor = fingerprint(actor)
         api.reads[actor] = api.reads.get(actor, 0) + 1
+        response = sum(api.reads.values())  # numbers this API's responses, for _same_value
         own = identity.get(actor)
         path_id = _path_id(template, event["path"])
         groups = [("", [body])] + list(_lists(body))
@@ -407,12 +461,12 @@ def rank(events: list[dict], *, ownership: Ownership | dict | None = None, templ
             api.slots[items] = api.slots.get(items, 0) + len(objects)
             api.path_slots[(items, observed)] = api.path_slots.get((items, observed), 0) + len(objects)
             for item in objects:
-                for owner, raw in _leaves(item):
-                    text = _usable(raw)
-                    if text is None:
-                        continue
+                fields = [(owner, text) for owner, raw in _leaves(item) if (text := _usable(raw)) is not None]
+                values = {owner: fingerprint(text) for owner, text in fields}
+                api.item_values.append((items, actor, values, response))  # fingerprints only, in memory (#309)
+                for owner, text in fields:
                     candidate = api.candidates.setdefault((items, owner), _Candidate(items, owner))
-                    value = fingerprint(text)
+                    value = values[owner]
                     counts = candidate.per_actor.setdefault(actor, {})
                     counts[value] = counts.get(value, 0) + 1
                     candidate.present += 1
@@ -429,7 +483,7 @@ def rank(events: list[dict], *, ownership: Ownership | dict | None = None, templ
     shown, masked = [], {"paths": 0, "reads": 0, "named_paths": 0}
     for api_id in sorted(apis):
         left_out, left_reads = hidden.get(api_id.partition(" ")[2], (0, 0))
-        result = _rank(api_id, apis[api_id], left_out)
+        result = _rank(api_id, apis[api_id], left_out, known=set(identity.values()))
         named = not apis[api_id].spec and _named(api_id, names, fingerprint)
         if apis[api_id].spec or (result["status"] != "insufficient_traffic" and not named):
             shown.append(result)
@@ -440,19 +494,101 @@ def rank(events: list[dict], *, ownership: Ownership | dict | None = None, templ
     return {"apis": shown, "hidden": masked}
 
 
-def _rank(api_id: str, api: _Api, hidden: int = 0) -> dict:
+def _same_value(api: _Api) -> dict:
+    """Each shown field -> the rules of other fields with the same value on every object of the API (#309).
+
+    Memos answers both /creatorId and /creator/id: the scores tie, so neither could be drafted, though either
+    names the owner. Fields of one list present on the same objects with equal values there are one candidate,
+    shown at the shallowest pointer (fewest parts, then shortest, then by name); the others are its
+    "same_value" list. So is a list item field equal, on every item, to a field at the top of the same response
+    (#289 VulnBank: /payments[]/merchant_id and /merchant_id): it goes under the top-level field, which also
+    reads an owner when the list is empty. Fields left out of this map are such others. A log cannot tell
+    such fields apart, whatever they mean: with own reads only, a field echoing the requester equals the owner
+    field too (docs section 12).
+    """
+    signatures: dict = {}
+    for index, (items, _actor, values, _response) in enumerate(api.item_values):
+        for owner, value in values.items():
+            signatures.setdefault((items, owner), []).append((index, value))
+    groups: dict = {}
+    for (items, owner), signature in signatures.items():
+        groups.setdefault((items, tuple(signature)), []).append(owner)
+    shown: dict = {}
+    for (items, _signature), owners in groups.items():
+        owners.sort(key=lambda owner: (owner.count("/"), len(owner), owner))
+        shown[(items, owners[0])] = [{"owner": owner, **({"items": items} if items else {})} for owner in owners[1:]]
+    top = {response: values for items, _actor, values, response in api.item_values if not items}
+    tops = sorted((owner for items, owner in shown
+                   if not items and api.candidates[(items, owner)].present >= MIN_COVERAGE * api.slots[items]),
+                  key=lambda owner: (owner.count("/"), len(owner), owner))
+    for items, owner in [key for key in shown if key[0]]:
+        entries = [(values, response) for group, _actor, values, response in api.item_values if group == items]
+        if not entries or any(owner not in values for values, _response in entries):
+            continue
+        match = next((name for name in tops if all(top.get(response, {}).get(name) == values[owner]
+                                                   for values, response in entries)), None)
+        if match is not None:
+            shown[("", match)] += [{"owner": owner, "items": items}] + shown.pop((items, owner))
+    return shown
+
+
+def _rank(api_id: str, api: _Api, hidden: int = 0, known: set = frozenset()) -> dict:
+    """One API of rank(); `known` holds the fingerprints of every user ID the log's logins named (S5)."""
     total = sum(api.reads.values())
     qualified = sum(1 for count in api.reads.values() if count >= MIN_PER_ACTOR)
     # hidden_paths: paths in the same place left out for another response structure; the rule still covers them
     result = {"api_id": api_id, "status": "ok", "actors": len(api.reads), "reads": total, "hidden_paths": hidden,
-              "inferred": api.inferred, "candidates": []}
+              "inferred": api.inferred, "candidates": [], "others_owned": [], "echoes": []}
     if qualified < MIN_ACTORS or total < MIN_TOTAL:
         result["status"] = "insufficient_traffic"  # counts above say why
         return result
+    # Fields that behave like the requester's ID; where two of them disagree, the one still showing the
+    # requester echoes them instead of naming the object's owner (#309).
+    peers = {(c.items, c.owner): c for c in api.candidates.values()
+             if c.linked >= MIN_FOREIGN and c.matched >= ECHO_PEER * c.linked}
+    usual = {key: {actor: max(counts, key=counts.get) for actor, counts in c.per_actor.items()}
+             for key, c in peers.items()}
+    # A rival may sit elsewhere in the same response: the requester's ID at the top, the owner's inside a list
+    # (#326 review). A list item is compared with its response's top level, the top level with every item.
+    top = {response: values for group, _actor, values, response in api.item_values if not group}
+    listed: dict = {}
+    for group, _actor, values, response in api.item_values:
+        if group:
+            listed.setdefault(response, []).append((group, values))
+    echoes, against = set(), set()  # against: the fields an echo was told apart from (#326 review)
+    for key in peers:
+        items, owner = key
+        # rival -> response -> [kept on every disagreeing pair, rival kept on any]: a response counts once however
+        # many of its items disagree (#326 review: three foreign editors in one response made the owner an echo)
+        pair_stats: dict[tuple, dict[int, list[bool]]] = {}
+        for group, actor, values, response in api.item_values:
+            if group != items or owner not in values:
+                continue
+            others = [((items, name), value) for name, value in values.items()]  # the same object first
+            if items:
+                others += [(("", name), value) for name, value in top.get(response, {}).items()]
+            else:
+                others += [((inner, name), value) for inner, item in listed.get(response, ()) for name, value in item.items()]
+            for rival, value in others:
+                if rival != key and rival in peers and value != values[owner]:
+                    stats = pair_stats.setdefault(rival, {}).setdefault(response, [True, False])
+                    stats[0] &= values[owner] == usual[key].get(actor)
+                    stats[1] |= value == usual[rival].get(actor)
+        for rival, responses in pair_stats.items():
+            disagreeing = len(responses)
+            kept = sum(own_kept for own_kept, _ in responses.values())
+            rival_kept = sum(other_kept for _, other_kept in responses.values())
+            if (disagreeing >= MIN_FOREIGN and kept >= MIN_COVERAGE * disagreeing
+                    and kept - rival_kept >= ECHO_MARGIN * disagreeing):
+                echoes.add(key)
+                against.add(rival)
+    alternatives = _same_value(api)
     ranked = []
     for candidate in api.candidates.values():
         if candidate.present < MIN_COVERAGE * api.slots[candidate.items]:
             continue  # optional fields cannot mark every read
+        if (candidate.items, candidate.owner) not in alternatives:
+            continue  # the same values as a field shown instead of it (_same_value)
         modes = {actor: max(counts, key=counts.get) for actor, counts in candidate.per_actor.items()}
         s1 = sum(counts[modes[actor]] for actor, counts in candidate.per_actor.items()) / candidate.present
         # A value that changes on every item (memo ID, timestamp) also gives every requester a
@@ -460,6 +596,8 @@ def _rank(api_id: str, api: _Api, hidden: int = 0) -> dict:
         s2 = s1 * (len(set(modes.values())) - 1) / (len(modes) - 1) if len(modes) > 1 else 0.0
         s3 = candidate.matched / candidate.linked if candidate.linked else MISSING
         s4 = 1.0 if candidate.id_shaped else 0.5
+        s5 = (sum(count for counts in candidate.per_actor.values() for value, count in counts.items() if value in known)
+              / candidate.present) if len(known) >= MIN_ACTORS else MISSING
         score = 0.5 * s3 + 0.2 * s1 + 0.2 * s2 + 0.1 * s4 if s3 != MISSING else 0.4 * s1 + 0.4 * s2 + 0.2 * s4
         notes = []
         if s3 == MISSING:
@@ -476,23 +614,187 @@ def _rank(api_id: str, api: _Api, hidden: int = 0) -> dict:
                       or candidate.per_path.get(path, 0) < MIN_COVERAGE * api.path_slots.get((candidate.items, path), 0))
         if missing:
             notes.append("missing_on_paths")
+        if (candidate.items, candidate.owner) in echoes:
+            notes.append("echoes_requester")  # the requester's own ID, not the object's owner (#309)
+        elif (candidate.items, candidate.owner) in against:
+            # The same disagreement fits the owner kept by own reads next to an editor list (#326 review): a
+            # person decides, the draft does not (module docstring).
+            notes.append("against_echo")
         rule = {"owner": candidate.owner, **({"items": candidate.items} if candidate.items else {})}
         ranked.append({"rule": rule, "score": round(score, 3),
                        "signals": {"consistency": round(s1, 3), "distinctness": round(s2, 3),
-                                   "login_match": round(s3, 3), "id_shape": s4},
-                       "notes": notes, "missing_paths": missing})
-    ranked.sort(key=lambda c: (-c["score"], c["rule"].get("items", ""), c["rule"]["owner"]))
+                                   "login_match": round(s3, 3), "id_shape": s4, "user_id": round(s5, 3)},
+                       "notes": notes, "missing_paths": missing,
+                       "same_value": alternatives[(candidate.items, candidate.owner)], "linked": candidate.linked})
+    # No field is the requester's own ID, but one holds user IDs: others' objects are read (module docstring).
+    own = [c for c in ranked if c["signals"]["login_match"] >= ECHO_PEER]
+    others = [c for c in ranked if c["signals"]["user_id"] >= MIN_COVERAGE and c["linked"] >= MIN_TOTAL]
+    if others and not own:
+        best = max(others, key=lambda c: (c["signals"]["user_id"], c["score"]))
+        best["notes"].append("user_id_of_others")
+        result["others_owned"] = [best["rule"]]
+    for candidate in ranked:
+        del candidate["linked"]  # used above only
+    ranked.sort(key=lambda c: ("echoes_requester" in c["notes"], -c["score"], c["rule"].get("items", ""),
+                               c["rule"]["owner"]))
     for upper, lower in zip(ranked, ranked[1:]):
+        if ("echoes_requester" in upper["notes"]) != ("echoes_requester" in lower["notes"]):
+            continue  # an echo ranks after every other candidate whatever its score (#309)
         if round(upper["score"] - lower["score"], 3) < CLOSE:  # patterns cannot choose; a person must
             for candidate in (upper, lower):
                 if "close_to_next" not in candidate["notes"]:
                     candidate["notes"].append("close_to_next")
     result["candidates"] = ranked[:TOP]
+    # every field taken for the requester's ID, named even past TOP: with "against_echo" one may be the owner
+    result["echoes"] = [c["rule"] for c in ranked if "echoes_requester" in c["notes"]]
     if not ranked:
         result["status"] = "no_candidates"
     elif ranked[0]["score"] < CONFIDENT:
         result["status"] = "low_confidence"  # e.g. traffic that is mostly reads of others' objects
     return result
+
+
+def suggest_logins(events: list[dict], templates=()) -> list[dict]:
+    """Login rules (`logins`) read from the log itself, for when nobody wrote them (#309).
+
+    The gateway fingerprints a login response's token and later Authorization headers by the same rule (#222),
+    and a session cookie it set by name (#213), so a successful POST that hands out a value later requests carry
+    as their credential is a login. Its user ID is the field of that response whose value comes back in the
+    responses those requests got (the user's own records name them), with at least MIN_LOGINS different
+    values (a constant such as "ok" or a role names nobody). A login response usually holds several such fields
+    (id, e-mail, user name, creation time: one value per user, each coming back in the user's own records), and
+    the values cannot tell them apart. Picking one by its name order made the #289 VulnBank log link requesters
+    by /merchant/created_at, which only an echo of the requester carries, and the owner suggestion confidently
+    chose that echo. So among the fields that come back as often (within CLOSE), the ID-shaped ones (numbers,
+    UUIDs, long hex, as S4) go first, and when that leaves more than one, none is picked: "user" is left out,
+    "user_ambiguous" is true, and a person picks from "user_candidates". Returns, most logins first:
+    {"route", "rule": {"token": pointer} or {"cookie": name}, plus "user" when one was picked, "logins",
+    "user_ambiguous", "user_candidates": [{"user", "share", "id_shape"}]}. Pointers and counts only; values
+    are keyed fingerprints held in memory for this call.
+
+    A route segment equal to a user's name anywhere in the log (_identity_values, as rank() hides such GET paths)
+    becomes {id}: POST /api/auth/staff5test answering "username": "staff5test" is shown as POST /api/auth/{id}
+    (#326 review), which is also the rule that reads every user's login on that route. So does a segment that
+    changes with the user logging in when no response names it (_per_user_segments).
+    """
+    key = secrets.token_bytes(32)
+
+    def fingerprint(text: str) -> str:
+        return hmac.new(key, text.encode(), hashlib.sha256).hexdigest()
+
+    names = _identity_values(events, fingerprint)
+    order = sorted(range(len(events)), key=lambda i: (stamp(events[i]["time"]), i))
+    position = {index: place for place, index in enumerate(order)}
+    requests: dict = {}  # credential (the event actor) -> its requests, in time order
+    for index in order:
+        if events[index].get("actor"):
+            requests.setdefault(events[index]["actor"], []).append(index)
+    logins = []  # (event index, route parts, rule place, later requests of the credential)
+    for index in order:
+        event = events[index]
+        body = _kept_body(event)
+        if event["method"] != "POST" or not 200 <= event["status"] <= 299:
+            continue
+        issued = []  # (rule kind and place, the credential later requests would carry)
+        if isinstance(body, dict):
+            issued += [(("token", pointer), raw) for pointer, raw in _leaves(body)
+                       if isinstance(raw, str) and raw.startswith("hmac:")]
+        cookies = (event.get("response") or {}).get("set_cookie") or {}
+        if isinstance(cookies, dict):
+            issued += [(("cookie", name), f"{name}={value}") for name, value in cookies.items()
+                       if isinstance(value, str) and value.startswith("hmac:")]
+        for place, credential in issued:
+            later = [i for i in requests.get(credential, ()) if position[i] > position[index]][:LATER_READS]
+            if later:
+                parts = _unnamed(_safe_route(event["path"], templates, "POST"), names, fingerprint).split("/")
+                logins.append((index, parts, place, later))
+    per_user = _per_user_segments(logins, events, fingerprint)
+    routes: dict = {}
+    for index, parts, place, later in logins:
+        body = _kept_body(events[index])
+        route = "/".join("{id}" if (place, _place(parts, i)) in per_user else part for i, part in enumerate(parts))
+        entry = routes.setdefault(("POST " + route, place), {"logins": 0, "users": {}})
+        entry["logins"] += 1
+        seen: set = set()
+        for i in later:
+            if (read := _readable(events[i])) is not None:
+                _scalar_texts(read, found=seen)
+        seen = {fingerprint(text) for text in seen}
+        for pointer, raw in _leaves(body) if isinstance(body, dict) else ():
+            if (text := _usable(raw)) is None:
+                continue
+            user = entry["users"].setdefault(pointer, {"back": 0, "values": set(), "shaped": True})
+            user["values"].add(fingerprint(text))
+            user["shaped"] &= _id_shaped(text)
+            user["back"] += fingerprint(text) in seen
+    out = []
+    for (route, (kind, where)), entry in routes.items():
+        users = sorted(((round(user["back"] / entry["logins"], 3), user["shaped"], pointer)
+                        for pointer, user in entry["users"].items()
+                        if len(user["values"]) >= MIN_LOGINS and user["back"] >= MIN_COVERAGE * entry["logins"]),
+                       key=lambda item: (-item[0], not item[1], item[2]))
+        # A route with no user ID candidate is not shown (#326 review): no rule can be made of it, and one user's
+        # logins, or responses giving a token and a login time, cannot tell a name in the path from a route word
+        # (_per_user_segments needs a user ID that stays the same per segment).
+        if entry["logins"] < MIN_LOGINS or not users:
+            continue
+        # the fields as good as the first by how often they come back, then by shape (see above)
+        tied = [item for item in users if users[0][0] - item[0] < CLOSE]
+        tied = [item for item in tied if item[1]] or tied
+        rule = {kind: where, **({"user": tied[0][2]} if len(tied) == 1 else {})}
+        out.append({"route": route, "rule": rule, "logins": entry["logins"], "user_ambiguous": len(tied) > 1,
+                    "user_candidates": [{"user": pointer, "share": share, "id_shape": 1.0 if shaped else 0.5}
+                                        for share, shaped, pointer in users[:TOP]]})
+    out.sort(key=lambda item: (-item["logins"], item["route"]))
+    return out
+
+
+def _per_user_segments(logins: list[tuple], events: list[dict], fingerprint) -> set:
+    """(rule place, segment place) of login route segments that name the user logging in (#326 review).
+
+    _unnamed() hides a segment some response shows as a user's name; a login answering only a token and a
+    numeric ID shows none, and one path cannot tell /api/auth/staff5test from /api/auth/local. Like _group() for
+    GET paths, a segment is a value when two or more literals sit in the same place of logins handing out the
+    credential at the same place, and one field of the login response (the user ID) has a single value per
+    literal and a different one for each literal. /api/auth/local and /api/auth/google, each used by many users,
+    stay. Where no such field exists (one user per route, or no user ID in the responses) the two cannot be told
+    apart, and suggest_logins() leaves out a route with no user ID candidate: a hidden route word costs a wider
+    rule or a login place a person writes, a shown name leaks a person.
+    """
+    places: dict = {}  # (rule place, segment place) -> literal -> fields of each login: {pointer: fingerprint}
+    for index, parts, place, _later in logins:
+        body = _kept_body(events[index])
+        fields = {pointer: fingerprint(text) for pointer, raw in (_leaves(body) if isinstance(body, dict) else ())
+                  if (text := _usable(raw)) is not None}
+        for i, part in enumerate(parts):
+            if i >= 2 and part and not PARAM.fullmatch(part):  # past the first segment, as _named()
+                places.setdefault((place, _place(parts, i)), {}).setdefault(part, []).append(fields)
+    found = set()
+    for key, literals in places.items():
+        if len(literals) < 2:
+            continue
+        logged = [fields for each in literals.values() for fields in each]
+        for pointer in set.intersection(*(set(fields) for fields in logged)):
+            values = [{fields[pointer] for fields in each} for each in literals.values()]
+            if all(len(value) == 1 for value in values) and len(set().union(*values)) == len(values):
+                found.add(key)
+                break
+    return found
+
+
+def inferred_logins(events: list[dict], templates=(), *, found: list[dict] | None = None) -> dict | None:
+    """The `logins` section suggest_logins() would fill: each route's best rule that names a user, or None.
+
+    `found` is suggest_logins()'s result when the caller already has it, so the log is read once (#326 review).
+    The rules come in the order a save keeps (fixed_first): the first rule whose route matches reads a login, so
+    POST /api/auth/{id} before POST /api/auth/local (more logins) would read local logins until a save
+    reordered them, and the suggestions would change with it (#326 review).
+    """
+    rules = {}
+    for item in (suggest_logins(events, templates) if found is None else found):
+        if "user" in item["rule"] and item["route"] not in rules:
+            rules[item["route"]] = item["rule"]
+    return {"logins": fixed_first(rules)} if rules else None
 
 
 def draft(results: list[dict], config: dict | None = None, *, events: list[dict] | None,
@@ -532,8 +834,14 @@ def draft(results: list[dict], config: dict | None = None, *, events: list[dict]
     for api in results:
         top = api["candidates"][0] if api["candidates"] else None
         notes = top["notes"] if top else []
-        if api["status"] != "ok" or not top:
+        if api.get("others_owned") and api["status"] in ("ok", "low_confidence"):
+            reasons[api["api_id"]] = "reads_others"  # others' objects are read, not just "low_confidence" (#309)
+        elif api["status"] != "ok" or not top:
             reasons[api["api_id"]] = api["status"]
+        elif "echoes_requester" in notes:  # every candidate echoes the requester (#309)
+            reasons[api["api_id"]] = "echoes_requester"
+        elif "against_echo" in notes:  # first only because another field was taken for an echo (#326 review)
+            reasons[api["api_id"]] = "against_echo"
         elif "close_to_next" in notes or "no_login_link" in notes:
             reasons[api["api_id"]] = "close_to_next" if "close_to_next" in notes else "no_login_link"
         elif api.get("hidden_paths"):
@@ -584,6 +892,10 @@ def draft(results: list[dict], config: dict | None = None, *, events: list[dict]
             item["missing_paths"] = api["candidates"][0]["missing_paths"]
         elif reasons[name] == "fails_on_paths":
             item["failed_paths"] = failed[name]
+        elif reasons[name] == "reads_others":
+            item["others_owned"] = api["others_owned"]
+        elif reasons[name] == "against_echo":
+            item["echoes"] = api.get("echoes", [])
         review.append(item)
     configuration = {"owners": fixed_first(owners), "logins": dict((config or {}).get("logins") or {})}
     if (config or {}).get("selves"):
@@ -698,6 +1010,18 @@ def main(argv: list[str] | None = None) -> int:
             config = json.load(handle)
     with open(args.log, encoding="utf-8") as handle:
         events, _ = read_gateway_log(handle)
+    if not (config or {}).get("logins") and not (config or {}).get("selves"):
+        found = suggest_logins(events)
+        inferred = inferred_logins(events, found=found)  # #309: the login locations the log itself shows
+        for item in found:
+            if item["user_ambiguous"]:
+                print(f"login {item['route']} found, but its user ID could be any of "
+                      + ", ".join(c["user"] for c in item["user_candidates"]) + "; write the logins rule by hand",
+                      file=sys.stderr)
+        if inferred is not None:
+            config = {**(config or {}), **inferred}
+            print("logins found in the log (check before use): "
+                  + json.dumps(inferred["logins"], ensure_ascii=False), file=sys.stderr)
     report = rank(events, ownership=config)
     results = report["apis"]
     json.dump(results, sys.stdout, ensure_ascii=False, indent=2)
@@ -724,7 +1048,9 @@ def main(argv: list[str] | None = None) -> int:
                 + (f": {item['hidden_paths']} path(s) of another structure" if item.get("hidden_paths") else "") \
                 + (f": {item['missing_paths']} path(s) without the field" if item.get("missing_paths") else "") \
                 + (f": no owner read on {item['failed_paths']} path(s)" if item.get("failed_paths") else "") \
-                + (f": also reads {item['covered_paths']} path(s) of other APIs" if item.get("covered_paths") else "")
+                + (f": also reads {item['covered_paths']} path(s) of other APIs" if item.get("covered_paths") else "") \
+                + (f": user IDs of others at {_rule_text(item['others_owned'][0])}" if item.get("others_owned") else "") \
+                + (f": taken for the requester's ID {', '.join(map(_rule_text, item['echoes']))}" if item.get("echoes") else "")
             print(f"review: {item['api_id']} ({why})" + (f" -> {shown}" if shown else ""), file=sys.stderr)
     return 0
 

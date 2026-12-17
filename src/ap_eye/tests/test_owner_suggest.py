@@ -11,7 +11,8 @@ from unittest.mock import patch
 
 from ap_eye.collector.gateway import to_event
 from ap_eye.inventory.traffic import normalize_path, spec_templates
-from ap_eye.screening.owner_suggest import MIN_ACTORS, MIN_COVERAGE, MIN_PER_ACTOR, draft, main, rank, suggest
+from ap_eye.screening.owner_suggest import (MIN_ACTORS, MIN_COVERAGE, MIN_PER_ACTOR, draft, fixed_first,
+                                            inferred_logins, main, rank, suggest, suggest_logins)
 from ap_eye.screening.ownership import Ownership, pointer_value, response_owners
 
 BASE = datetime(2026, 11, 25, tzinfo=timezone.utc)
@@ -200,11 +201,12 @@ class DraftTests(unittest.TestCase):
         self.assertNotIn("review:", err.getvalue())
 
     def test_without_login_rules_the_review_lines_carry_the_candidates(self):
-        """PR #265 review: main() prints the arrow and list-item pointers (/data[]/...) when candidates exist."""
+        """PR #265 review: main() prints the arrow and list-item pointers (/data[]/...) when candidates exist.
+        The log has no login either, so none can be inferred (#309)."""
         with tempfile.TemporaryDirectory() as folder:
             log, out = os.path.join(folder, "access.log"), os.path.join(folder, "draft.json")
             with open(log, "w", encoding="utf-8") as handle:
-                handle.write("".join(json.dumps(r) + "\n" for r in vulnshop() + memos()))
+                handle.write("".join(json.dumps(r) + "\n" for r in vulnshop(logins=False) + memos()))
             err = io.StringIO()
             with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
                 self.assertEqual(main([log, "--draft", out]), 0)  # no --config: no login link anywhere
@@ -586,6 +588,519 @@ class FourthReviewTests(unittest.TestCase):
                 written = handle.read()
         for raw in ("alice", "bob", "carol"):
             self.assertNotIn(raw, printed.getvalue() + err.getvalue() + written)
+
+
+def payments(*, attacks: bool, linked_attacker: bool = False):
+    """VulnBank-like GET /api/payments/{id}: `merchant_id` names the owner, `debug/looked_up_by/id` echoes the
+    merchant who looked the payment up (#309). Users log in and read their own payments; attackers read
+    other merchants' payments with one or two reads each, from tokens no login in the log issued (as in #289)."""
+    records, t = [], 0
+    users = {5: "hmac:alice-token", 6: "hmac:bob-token", 7: "hmac:carol-token", 8: "hmac:dave-token"}
+
+    def payment(owner, looker):
+        return {"id": 1000 + owner, "merchant_id": owner, "amount": 10,
+                "debug": {"looked_up_by": {"id": looker, "name": f"m{looker}"}}}
+    for user, token in users.items():
+        records.append(line(t, "POST", "/api/auth/login", body={"message": "ok", "token": token, "user": {"id": user}}))
+        for _ in range(4):
+            t += 1
+            records.append(line(t, "GET", f"/api/payments/{user}", token=token, body=payment(user, user)))
+    if attacks:
+        for attacker in range(20, 26):  # merchants 20..25 attack; victims 30.. never log in
+            token = f"hmac:attacker-{attacker}"
+            if linked_attacker:
+                records.append(line(t, "POST", "/api/auth/login",
+                                    body={"message": "ok", "token": token, "user": {"id": attacker}}))
+            for victim in (30 + attacker, 40 + attacker):
+                t += 1
+                records.append(line(t, "GET", f"/api/payments/{victim}", token=token, body=payment(victim, attacker)))
+    return records
+
+
+class EchoTests(unittest.TestCase):
+    """#309: a field echoing the requester's own ID must not be suggested as the owner."""
+    API = "GET /api/payments/{id}"
+    ECHO = {"owner": "/debug/looked_up_by/id"}
+
+    def candidates(self, records):
+        with patch("ap_eye.screening.owner_suggest.TOP", 99):
+            return {c["rule"]["owner"]: c for c in run(records)[self.API]["candidates"]}
+
+    def test_with_attacks_the_echo_is_marked_and_the_owner_comes_first(self):
+        for linked in (False, True):
+            api = run(payments(attacks=True, linked_attacker=linked))[self.API]
+            ranked = self.candidates(payments(attacks=True, linked_attacker=linked))
+            self.assertIn("echoes_requester", ranked["/debug/looked_up_by/id"]["notes"], linked)
+            self.assertNotIn("echoes_requester", ranked["/merchant_id"]["notes"], linked)
+            self.assertEqual(api["candidates"][0]["rule"], {"owner": "/merchant_id"}, linked)
+            # the echo's login match stays perfect; only its place changes
+            self.assertEqual(ranked["/debug/looked_up_by/id"]["signals"]["login_match"], 1.0)
+
+    def test_an_echo_is_never_drafted(self):
+        events = [to_event(r) for r in payments(attacks=True)]
+        configuration, review = draft(suggest(events, ownership=LOGINS), LOGINS, events=events)
+        self.assertNotEqual(configuration["owners"].get(self.API), self.ECHO)
+        only_echo = [{"api_id": self.API, "status": "ok", "hidden_paths": 0, "inferred": False,
+                      "candidates": [{"rule": self.ECHO, "score": 0.99, "notes": ["echoes_requester"], "missing_paths": 0}]}]
+        configuration, review = draft(only_echo, LOGINS, events=None)
+        self.assertNotIn(self.API, configuration["owners"])
+        self.assertEqual(review[0]["reason"], "echoes_requester")
+
+    def test_own_reads_only_cannot_tell_them_apart(self):
+        """Documented limit: without a read of someone else's object the two fields never disagree, so they are
+        one candidate (_same_value) shown at the shallower pointer, the echo listed beside it."""
+        ranked = self.candidates(payments(attacks=False))
+        self.assertNotIn("echoes_requester", ranked["/merchant_id"]["notes"])
+        self.assertEqual(ranked["/merchant_id"]["same_value"], [{"owner": "/debug/looked_up_by/id"}])
+        self.assertNotIn("/debug/looked_up_by/id", ranked)
+
+    def test_one_victim_read_again_and_again_decides_nothing(self):
+        records = payments(attacks=False)
+        t = 100
+        for _ in range(6):  # one attacker keeps reading the same victim: both fields keep their usual values
+            t += 1
+            records.append(line(t, "GET", "/api/payments/30", token="hmac:attacker-20",
+                                body={"id": 1030, "merchant_id": 30, "amount": 10,
+                                      "debug": {"looked_up_by": {"id": 20, "name": "m20"}}}))
+        ranked = self.candidates(records)
+        self.assertNotIn("echoes_requester", ranked["/debug/looked_up_by/id"]["notes"])
+
+    def test_an_echo_at_the_top_is_compared_with_the_owner_inside_a_list(self):
+        """#326 review: the requester's ID at the top of the response, the owner's inside a list. The two were
+        never compared, so the echo was drafted (1.0) and every read of someone else's notes looked like one's own."""
+        api_id, echo = "GET /api/notes/{id}", {"owner": "/requester/id"}
+        for linked in (False, True):
+            records = [{**record, "path": record["path"].replace("/payments/", "/notes/")}
+                       for record in payments(attacks=True, linked_attacker=linked)]
+            for record in records:
+                body = record["response"]["body"].get("content")
+                if record["method"] == "GET":
+                    owner, looker = body["merchant_id"], body["debug"]["looked_up_by"]["id"]
+                    record["response"]["body"]["content"] = {
+                        "requester": {"id": looker}, "data": [{"id": owner * 10 + k, "owner_id": owner} for k in range(2)]}
+            events = [to_event(r) for r in records]
+            for config in (LOGINS, inferred_logins(events)):
+                with self.subTest(linked=linked, config=config), patch("ap_eye.screening.owner_suggest.TOP", 99):
+                    results = suggest(events, ownership=config)
+                    ranked = {c["rule"]["owner"]: c for c in results[0]["candidates"]}
+                    self.assertIn("echoes_requester", ranked["/requester/id"]["notes"])
+                    self.assertNotIn("echoes_requester", ranked["/owner_id"]["notes"])
+                    self.assertEqual(results[0]["candidates"][-1]["rule"], echo)
+                    configuration, _ = draft(results, config, events=events)
+                    self.assertNotEqual(configuration["owners"].get(api_id), echo)
+
+    def test_items_of_one_response_count_as_one_disagreeing_read(self):
+        """#326 review: three foreign editors in one response counted as three disagreeing reads, so /ownerId was
+        called an echo and /edits[]/editorId went into the draft."""
+        records, t = [], 0
+        for user, token in USERS.items():
+            records.append(line(t, "POST", "/api/auth/login", body={"token": token, "user": {"id": user}}))
+            for k in range(4):
+                t += 1
+                records.append(line(t, "GET", f"/api/docs/{user * 10 + k}", token=token,
+                                    body={"id": user * 10 + k, "ownerId": user, "edits": [{"editorId": user}]}))
+        records.append(line(t + 1, "GET", "/api/docs/50", token=USERS[5], body={
+            "id": 50, "ownerId": 5, "edits": [{"editorId": 6}, {"editorId": 7}, {"editorId": 6}]}))
+        events = [to_event(r) for r in records]
+        with patch("ap_eye.screening.owner_suggest.TOP", 99):
+            results = suggest(events, ownership=LOGINS)
+        ranked = {c["rule"]["owner"]: c for c in results[0]["candidates"]}
+        self.assertNotIn("echoes_requester", ranked["/ownerId"]["notes"])
+        configuration, _ = draft(results, LOGINS, events=events)
+        self.assertEqual(configuration["owners"].get("GET /api/docs/{id}"), {"owner": "/ownerId"})
+
+    def test_the_field_an_echo_was_told_apart_from_goes_to_review(self):
+        """#326 review: one foreign editor in each of three responses looks just like VulnBank's echo (the owner keeps
+        the requester, the other field does not). The log cannot tell which, so neither side is drafted."""
+        records, t = [], 0
+        for user, token in USERS.items():
+            records.append(line(t, "POST", "/api/auth/login", body={"token": token, "user": {"id": user}}))
+            for k in range(4):
+                t += 1
+                records.append(line(t, "GET", f"/api/docs/{user * 10 + k}", token=token,
+                                    body={"id": user * 10 + k, "ownerId": user, "edits": [{"editorId": user}]}))
+        for n, (user, other) in enumerate(((5, 6), (6, 7), (7, 5))):
+            t += 1
+            records.append(line(t, "GET", f"/api/docs/{90 + n}", token=USERS[user],
+                                body={"id": 90 + n, "ownerId": user, "edits": [{"editorId": other}]}))
+        for records, api_id, rival in ((records, "GET /api/docs/{id}", "/editorId"),
+                                       (payments(attacks=True), self.API, "/merchant_id")):
+            events = [to_event(r) for r in records]
+            results = suggest(events, ownership=LOGINS)
+            with self.subTest(api_id):
+                self.assertEqual(results[0]["candidates"][0]["rule"]["owner"], rival)
+                self.assertIn("against_echo", results[0]["candidates"][0]["notes"])
+                configuration, review = draft(results, LOGINS, events=events)
+                self.assertNotIn(api_id, configuration["owners"])
+                (item,) = [item for item in review if item["api_id"] == api_id]
+                self.assertEqual(item["reason"], "against_echo")
+                self.assertEqual(item["echoes"], results[0]["echoes"])  # named for the person, even past TOP
+                self.assertTrue(item["echoes"])
+
+    def test_echo_detection_is_independent_of_json_field_order(self):
+        records = [{**record, "path": record["path"].replace("/payments/", "/notes/")}
+                   for record in payments(attacks=True, linked_attacker=True)]
+        for record in records:
+            body = record["response"]["body"].get("content")
+            if record["method"] == "GET":
+                owner, looker = body["merchant_id"], body["debug"]["looked_up_by"]["id"]
+                record["response"]["body"]["content"] = {
+                    "requester": {"id": looker}, "data": [{"id": owner * 10, "owner_id": owner}],
+                }
+        reversed_records = json.loads(json.dumps(records))
+        for record in reversed_records:
+            body = record["response"]["body"].get("content")
+            if isinstance(body, dict):
+                record["response"]["body"]["content"] = dict(reversed(list(body.items())))
+        self.assertEqual(suggest_all(records, LOGINS), suggest_all(reversed_records, LOGINS))
+
+
+class SameValueTests(unittest.TestCase):
+    """#309: Memos answers /creatorId and /creator/id with the same value; they were a tie (close_to_next)."""
+
+    def memos_twice(self, nested=lambda user: {"id": user}):
+        records = memos()
+        for record in records:
+            for memo in record["response"]["body"]["content"]["data"]:
+                memo["creator"] = nested(memo["creatorId"])
+        return LOGIN_LINES + records
+
+    def test_equal_fields_are_one_candidate_and_no_tie(self):
+        api = run(self.memos_twice())["GET /api/memo"]
+        first = api["candidates"][0]
+        self.assertEqual(first["rule"], {"owner": "/creatorId", "items": "/data"})
+        self.assertEqual(first["same_value"], [{"owner": "/creator/id", "items": "/data"}])
+        self.assertNotIn("close_to_next", first["notes"])
+        self.assertNotIn("/creator/id", [c["rule"]["owner"] for c in api["candidates"]])
+        events = [to_event(r) for r in self.memos_twice()]
+        configuration, _ = draft(suggest(events, ownership=LOGINS), LOGINS, events=events)
+        self.assertEqual(configuration["owners"]["GET /api/memo"], {"owner": "/creatorId", "items": "/data"})
+
+    def test_one_different_value_keeps_them_apart(self):
+        records = self.memos_twice()
+        records[-1]["response"]["body"]["content"]["data"][0]["creator"]["id"] = 999
+        ranked = {c["rule"]["owner"]: c for c in suggest_all(records, LOGINS)}
+        self.assertIn("/creator/id", ranked)
+        self.assertEqual(ranked["/creatorId"]["same_value"], [])
+
+    def test_a_field_missing_where_the_other_is_present_keeps_them_apart(self):
+        records = self.memos_twice()
+        del records[-1]["response"]["body"]["content"]["data"][0]["creator"]
+        self.assertEqual({c["rule"]["owner"]: c for c in suggest_all(records, LOGINS)}["/creatorId"]["same_value"], [])
+
+
+class SameValueAcrossListTests(unittest.TestCase):
+    """#289 VulnBank: /merchant_id at the top and /payments[]/merchant_id in every item tied (close_to_next)."""
+    API = "GET /api/merchants/{id}/payments"
+
+    def merchants(self, other_in_list=False):
+        records = list(LOGIN_LINES)
+        for t in range(4):
+            for user, token in USERS.items():
+                payments = [{"id": 100 * user + n, "merchant_id": user, "amount": n} for n in range(2)]
+                if other_in_list and t == 3 and user == 5:
+                    payments[1]["merchant_id"] = 6
+                records.append(line(10 * t + user, "GET", f"/api/merchants/{user}/payments", token=token,
+                                    body={"merchant_id": user, "payments": payments}))
+        return records
+
+    def test_a_list_field_equal_to_the_top_field_goes_under_it(self):
+        api = run(self.merchants())[self.API]
+        first = api["candidates"][0]
+        self.assertEqual(first["rule"], {"owner": "/merchant_id"})
+        self.assertEqual(first["same_value"], [{"owner": "/merchant_id", "items": "/payments"}])
+        self.assertNotIn("close_to_next", first["notes"])
+        self.assertNotIn({"owner": "/merchant_id", "items": "/payments"}, [c["rule"] for c in api["candidates"]])
+
+    def test_one_item_of_another_owner_keeps_them_apart(self):
+        rules = [c["rule"] for c in suggest_all(self.merchants(other_in_list=True), LOGINS)]
+        self.assertIn({"owner": "/merchant_id", "items": "/payments"}, rules)
+
+    def test_sparse_top_field_does_not_absorb_the_list_candidate(self):
+        records = self.merchants()
+        reads = [record for record in records if record["method"] == "GET"]
+        for record in reads[:3]:
+            record["response"]["body"]["content"] = {"payments": []}
+        rules = [c["rule"] for c in suggest_all(records, LOGINS)]
+        self.assertIn({"owner": "/merchant_id", "items": "/payments"}, rules)
+        self.assertNotIn({"owner": "/merchant_id"}, rules)
+
+
+class OthersOwnedTests(unittest.TestCase):
+    """#309: user IDs that are mostly not the requester's mean others' objects are read (a board, public profiles)."""
+    API = "GET /api/posts/{id}"
+
+    def board(self, logins=True):
+        """Each user reads the posts of the other two; a post names its author and the author's phone."""
+        records = list(LOGIN_LINES) if logins else []
+        t = 0
+        for _ in range(2):
+            for user, token in USERS.items():
+                for author in USERS:
+                    if author == user:
+                        continue
+                    t += 1
+                    records.append(line(t, "GET", f"/api/posts/{100 * author + t}", token=token,
+                                        body={"id": 100 * author + t, "authorId": author, "phone": f"010-555-{author:04d}",
+                                              "title": "hello"}))
+        return records
+
+    def test_a_board_is_marked_and_sent_to_review(self):
+        api = run(self.board())[self.API]
+        self.assertEqual(api["others_owned"], [{"owner": "/authorId"}])
+        ranked = {c["rule"]["owner"]: c for c in suggest_all(self.board(), LOGINS)}
+        self.assertEqual(ranked["/authorId"]["signals"]["user_id"], 1.0)
+        self.assertEqual(ranked["/authorId"]["signals"]["login_match"], 0.0)
+        self.assertIn("user_id_of_others", ranked["/authorId"]["notes"])
+        self.assertEqual(ranked["/phone"]["signals"]["user_id"], 0.0)  # a per-user number, not a user ID
+        events = [to_event(r) for r in self.board()]
+        configuration, review = draft(suggest(events, ownership=LOGINS), LOGINS, events=events)
+        self.assertNotIn(self.API, configuration["owners"])
+        (item,) = [r for r in review if r["api_id"] == self.API]
+        self.assertEqual((item["reason"], item["others_owned"]), ("reads_others", [{"owner": "/authorId"}]))
+        dumped = json.dumps(suggest(events, ownership=LOGINS))
+        self.assertNotIn("010-555", dumped)
+
+    def test_own_reads_are_not_marked(self):
+        api = run(vulnshop())["GET /api/users/{id}"]
+        self.assertEqual(api["others_owned"], [])
+        self.assertGreater(api["candidates"][0]["signals"]["user_id"], 0.9)
+
+    def test_a_field_of_others_next_to_the_own_owner_is_not_marked(self):
+        """Memos-like: /creatorId is the requester's, /lastEditorId names another user; the API is not a board."""
+        records = list(LOGIN_LINES) + memos()
+        for record in records:
+            for memo in (record["response"]["body"].get("content") or {}).get("data", []):
+                memo["lastEditorId"] = 5 if memo["creatorId"] != 5 else 6
+        api = run(records)["GET /api/memo"]
+        self.assertEqual(api["others_owned"], [])
+        self.assertEqual(api["candidates"][0]["rule"], {"owner": "/creatorId", "items": "/data"})
+
+    def test_without_logins_there_is_no_user_id_signal(self):
+        api = run(self.board(logins=False), config=None)[self.API]
+        self.assertEqual(api["others_owned"], [])
+        self.assertTrue(all(c["signals"]["user_id"] == -1 for c in api["candidates"]))
+
+
+class SelfEndpointTests(unittest.TestCase):
+    """#309: crAPI's login response names no user; its dashboard (a self endpoint, #282 `selves`) does."""
+    SELVES = {"selves": {"GET /identity/api/v2/user/dashboard": {"user": "/email"}}}
+    API = "GET /identity/api/v2/vehicle/{id}/location"
+
+    def crapi(self):
+        records, t = [], 0
+        for user, token in USERS.items():
+            email = f"user{user}@crapi.test"
+            records.append(line(t, "POST", "/identity/api/auth/login", body={"token": token, "type": "Bearer"}))
+            records.append(line(t, "GET", "/identity/api/v2/user/dashboard", token=token, body={"email": email, "name": f"n{user}"}))
+            for car in range(4):
+                t += 1
+                records.append(line(t, "GET", f"/identity/api/v2/vehicle/{100 * user + car}/location", token=token,
+                                    body={"carId": f"car-{100 * user + car}", "email": email, "fullName": f"n{user}"}))
+        return records
+
+    def test_the_self_endpoint_links_the_requester(self):
+        first = run(self.crapi(), config=self.SELVES)[self.API]["candidates"][0]
+        self.assertEqual(first["rule"], {"owner": "/email"})
+        self.assertEqual(first["signals"]["login_match"], 1.0)
+
+    def test_without_it_there_is_no_login_link(self):
+        first = run(self.crapi(), config=None)[self.API]["candidates"][0]
+        self.assertIn("no_login_link", first["notes"])
+
+
+def memos_cookie():
+    """Memos signs in with a session cookie; the sign-in response names the user at /data/id."""
+    records, memo = [], 100
+    for user in USERS:
+        records.append({**line(user, "POST", "/api/auth/signin", body={"data": {"id": user}}),
+                        "response": {"headers": {"content-type": "application/json",
+                                                 "set-cookie": {"memos_session": f"hmac:session-{user}"}},
+                                     "body": {"bytes": 40, "logged": "full", "content": {"data": {"id": user}}}}})
+    for t in range(4):
+        for user in USERS:
+            data = []
+            for _ in range(2):
+                memo += 1
+                data.append({"id": memo, "creatorId": user, "visibility": "PRIVATE", "workspaceId": 1})
+            read = line(10 + 10 * t + user, "GET", "/api/memo", body={"data": data})
+            read["request"]["headers"] = {"cookie": {"memos_session": f"hmac:session-{user}"}}
+            records.append(read)
+    return records
+
+
+class LoginSuggestTests(unittest.TestCase):
+    """#309: the login location is read from the log when nobody wrote the `logins` rules."""
+
+    def logins(self, records):
+        return suggest_logins([to_event(r) for r in records])
+
+    def test_a_token_login_and_its_user_id_are_found(self):
+        (found,) = self.logins(vulnshop())
+        self.assertEqual(found["route"], "POST /api/auth/login")
+        self.assertEqual(found["rule"], {"token": "/token", "user": "/user/id"})
+        self.assertEqual(found["logins"], 3)
+        # "ok" is the same for everyone and names nobody
+        self.assertNotIn("/message", [c["user"] for c in found["user_candidates"]])
+        self.assertEqual(inferred_logins([to_event(r) for r in vulnshop()]), LOGINS)
+
+    def test_a_cookie_login_is_found(self):
+        (found,) = self.logins(memos_cookie())
+        self.assertEqual(found["rule"], {"cookie": "memos_session", "user": "/data/id"})
+        top = run(memos_cookie(), config={"logins": {found["route"]: found["rule"]}})["GET /api/memo"]["candidates"][0]
+        self.assertEqual(top["signals"]["login_match"], 1.0)
+
+    def test_personal_post_path_segments_are_normalized(self):
+        records, t = [], 0
+        for user, token in USERS.items():
+            records.append(line(t, "POST", f"/api/auth/user{user}@x.test",
+                                body={"token": token, "user": {"id": user}}))
+            for _ in range(4):
+                t += 1
+                records.append(line(t, "GET", f"/api/users/{user}", token=token, body=profile(user)))
+        (found,) = self.logins(records)
+        self.assertEqual(found["route"], "POST /api/auth/{id}")
+        self.assertNotIn("@x.test", json.dumps(found))
+
+    def test_a_user_name_in_the_login_path_is_hidden(self):
+        """#326 review: POST /api/auth/staff5test answering "username": "staff5test" showed the name as the route."""
+        records, t = [], 0
+        for user, name in ((5, "staff5test"), (6, "staff6test")):
+            for n in range(2):  # each logs in twice
+                token = f"{USERS[user]}-{n}"
+                records.append(line(t, "POST", f"/api/auth/{name}", body={"token": token, "username": name, "id": user}))
+                for _ in range(4):
+                    t += 1
+                    records.append(line(t, "GET", f"/api/users/{user}", token=token,
+                                        body={"user": {"id": user, "username": name}}))
+        (found,) = self.logins(records)
+        self.assertEqual(found["route"], "POST /api/auth/{id}")
+        self.assertEqual(found["rule"], {"token": "/token", "user": "/id"})
+        self.assertNotIn("staff", json.dumps(found))
+
+    def login_paths(self, paths, *, name=False):
+        """Each (user, path) logs in twice; the response names the user only when `name` is set."""
+        records, t = [], 0
+        for user, path in paths:
+            for n in range(2):
+                token = f"{USERS[user]}-{path}-{n}"
+                extra = {"username": f"staff{user}test"} if name else {}
+                records.append(line(t, "POST", path, body={"token": token, "id": user, **extra}))
+                for _ in range(4):
+                    t += 1
+                    records.append(line(t, "GET", f"/api/users/{user}", token=token, body={"user": {"id": user}}))
+        return self.logins(records)
+
+    def test_a_login_path_that_changes_with_the_user_is_hidden_without_a_name_in_any_response(self):
+        (found,) = self.login_paths([(5, "/api/auth/staff5test"), (6, "/api/auth/staff6test")])
+        self.assertEqual(found["route"], "POST /api/auth/{id}")
+        self.assertEqual(found["rule"], {"token": "/token", "user": "/id"})
+        self.assertNotIn("staff", json.dumps(found))
+
+    def test_login_route_words_used_by_several_users_stay(self):
+        found = self.login_paths([(5, "/api/auth/local"), (6, "/api/auth/local"),
+                                  (5, "/api/auth/google"), (6, "/api/auth/google")])
+        self.assertEqual(sorted(item["route"] for item in found), ["POST /api/auth/google", "POST /api/auth/local"])
+
+    def test_one_users_logins_are_not_shown(self):
+        """Nothing in one user's logins tells their name in the path from a route word, and no user ID is found."""
+        self.assertEqual(self.login_paths([(5, "/api/auth/staff5test")]), [])
+        self.assertEqual(self.login_paths([(5, "/api/auth/login")]), [])
+
+    def test_a_login_naming_no_user_is_not_shown(self):
+        """A token and a login time only: nothing stays the same per path, and no rule could be made of the route."""
+        records, t = [], 0
+        for user in (5, 6):
+            for n in range(2):
+                token, t = f"{USERS[user]}-{n}", t + 1
+                records.append(line(t, "POST", f"/api/auth/staff{user}test",
+                                    body={"token": token, "loginAt": f"2026-12-17T10:0{t % 10}:00Z"}))
+                for _ in range(4):
+                    t += 1
+                    records.append(line(t, "GET", f"/api/users/{user}", token=token, body={"user": {"id": user}}))
+        self.assertEqual(self.logins(records), [])
+
+    def test_inferred_logins_come_in_the_order_a_save_keeps(self):
+        """#326 review: /api/auth/{id} (more logins) came before /api/auth/local and read its logins until a save
+        put the fixed route first, so the suggestions changed after the save."""
+        records, t = [], 0
+        for user in (1, 2, 3):
+            for n in range(3):
+                token, t = f"hmac:a{user}-{n}", t + 1
+                records.append(line(t, "POST", f"/api/auth/{user}", body={"jwt": token, "account": {"id": user}}))
+                for k in range(2):
+                    t += 1
+                    records.append(line(t, "GET", f"/api/orders/{user}{k}", token=token,
+                                        body={"id": user * 100 + k, "buyer": user}))
+        for user in (5, 6):
+            token, t = f"hmac:b{user}", t + 1
+            records.append(line(t, "POST", "/api/auth/local", body={"token": token, "user": {"id": user}}))
+            for k in range(4):
+                t += 1
+                records.append(line(t, "GET", f"/api/orders/{user}{k}", token=token,
+                                    body={"id": user * 100 + k, "buyer": user}))
+        events = [to_event(r) for r in records]
+        self.assertEqual([item["route"] for item in suggest_logins(events)][:2],
+                         ["POST /api/auth/{id}", "POST /api/auth/local"])  # most logins first, as shown
+        inferred = inferred_logins(events)
+        self.assertEqual(list(inferred["logins"]), ["POST /api/auth/local", "POST /api/auth/{id}"])
+        saved = {"logins": fixed_first(inferred["logins"])}
+        self.assertEqual(suggest(events, ownership=inferred), suggest(events, ownership=saved))
+
+    def test_too_few_logins_or_unused_credentials_suggest_nothing(self):
+        one = [r for r in vulnshop() if r["method"] == "GET" or r["response"]["body"]["content"]["user"]["id"] == 5]
+        self.assertEqual(self.logins(one), [])  # one login is not a pattern
+        unused = [r for r in vulnshop() if r["method"] == "POST"]
+        self.assertEqual(self.logins(unused), [])  # no later request carried the token
+        self.assertIsNone(inferred_logins([to_event(r) for r in unused]))
+
+    def several(self, extra):
+        """Logins answering the user's ID and other per-user fields, all of which come back in the user's records."""
+        records, t = [], 0
+        for user, token in USERS.items():
+            fields = {"id": user, **extra(user)}
+            records.append(line(t, "POST", "/api/auth/login", body={"token": token, "user": fields}))
+            for _ in range(4):
+                t += 1
+                records.append(line(t, "GET", f"/api/accounts/{user}", token=token,
+                                    body={"account": {**fields, "balance": 10}}))
+        return records
+
+    def test_an_id_shaped_field_goes_before_an_email_or_a_time(self):
+        """#289 VulnBank: /merchant/created_at came back as often as /merchant/id and was picked by name order."""
+        (found,) = self.logins(self.several(lambda u: {"created_at": f"2026-12-0{u}T10:00:00Z",
+                                                       "email": f"user{u}@x.test"}))
+        self.assertEqual(found["rule"]["user"], "/user/id")
+        self.assertFalse(found["user_ambiguous"])
+        self.assertEqual({c["user"]: c["id_shape"] for c in found["user_candidates"]},
+                         {"/user/id": 1.0, "/user/email": 0.5, "/user/created_at": 0.5})
+
+    def test_two_id_shaped_fields_are_left_to_a_person(self):
+        records = self.several(lambda u: {"account_no": 9000 + u})
+        (found,) = self.logins(records)
+        self.assertNotIn("user", found["rule"])
+        self.assertTrue(found["user_ambiguous"])
+        self.assertEqual({c["user"] for c in found["user_candidates"]}, {"/user/id", "/user/account_no"})
+        self.assertIsNone(inferred_logins([to_event(r) for r in records]))
+
+    def test_the_output_keeps_no_values(self):
+        dumped = json.dumps(self.logins(vulnshop()) + self.logins(memos_cookie()))
+        for raw in ("hmac:alice-token", "hmac:session-5", "user5@x.test"):
+            self.assertNotIn(raw, dumped)
+
+    def test_main_uses_the_logins_of_the_log_and_says_so(self):
+        with tempfile.TemporaryDirectory() as folder:
+            log, out = os.path.join(folder, "access.log"), os.path.join(folder, "draft.json")
+            with open(log, "w", encoding="utf-8") as handle:
+                handle.write("".join(json.dumps(r) + "\n" for r in vulnshop() + memos()))
+            err = io.StringIO()
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+                self.assertEqual(main([log, "--draft", out]), 0)
+            with open(out, encoding="utf-8") as handle:
+                written = json.load(handle)
+        self.assertIn("logins found in the log (check before use)", err.getvalue())
+        self.assertEqual(written["logins"], LOGINS["logins"])
+        self.assertEqual(written["owners"].get("GET /api/users/{id}"), {"owner": "/user/id"})
 
 
 class InvariantTests(unittest.TestCase):
