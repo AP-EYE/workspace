@@ -34,16 +34,24 @@ class AutomaticIngestTests(unittest.TestCase):
         from ap_eye.screening.prefilter import Prefilter
 
         api = TestClient(create_app(DSN, test_source='replay-test'), base_url='http://127.0.0.1')
+        path = '/api/traffic/progress'
+        self.assertEqual(api.get(path).status_code, 401)
+        upload = 'upload-' + 'a' * 32
+        progress = []
         self.assertEqual(api.post('/api/login', json={'username': 'ana', 'password': test_ops.PASSWORD}).status_code, 200)
         with connect(DSN) as conn:
             upsert_api(conn, 'GET', '/api/records/{id}', 'openapi')
         order = []
 
         def score(*args, **kwargs):
+            if not order:
+                progress.append(api.get(path, params={'replay': upload}).json()[0]['steps'])
             order.append('ml')
             return {'status': 'ok', 'anomalous': True, 'score': 2, 'threshold': 1}
 
         def jev(payload):
+            if len(order) == 1:
+                progress.append(api.get(path, params={'replay': upload}).json()[0]['steps'])
             order.append('jev')
             self.assertRegex(payload['state']['current_request']['path'], r'^/api/records/\{ref_[a-f0-9]{20}\}$')
             return {'choice': 'normal', 'probabilities': {'normal': 1}}
@@ -58,7 +66,18 @@ class AutomaticIngestTests(unittest.TestCase):
         with patch.dict('os.environ', {'AP_EYE_FIRST_STAGE': 'rules', 'AP_EYE_ML_MODE': 'window'}), \
              patch('ap_eye.ops.operations.screening_config', return_value=screening), \
              patch('ap_eye.ops.live_analysis.build_ml_result', side_effect=score):
-            first = api.post(endpoint, json={'text': text})
+            first = api.post(endpoint, json={'text': text, 'upload': upload})
+            self.assertEqual(progress, [{'filter': 'done', 'ml': 'running'},
+                                        {'filter': 'done', 'ml': 'done', 'jev': 'running'}])
+            self.assertEqual(api.get(path).json(), [])
+            self.assertEqual(api.get(path, params={'replay': 'unrelated'}).json(), [])
+            latest = api.get(path, params={'replay': first.json()['id']}).json()
+            self.assertEqual(len(latest), 2)
+            self.assertEqual(latest[0]['steps'], {'filter': 'done', 'ml': 'skipped', 'jev': 'skipped'})
+            self.assertEqual(set(latest[0]), {'analysis_id', 'job_id', 'run', 'steps', 'state'})
+            viewer = TestClient(api.app, base_url='http://127.0.0.1')
+            self.assertEqual(viewer.post('/api/login', json={'username': 'view', 'password': test_ops.PASSWORD}).status_code, 200)
+            self.assertEqual(viewer.get(path, params={'replay': upload}).json(), [])
             second = api.post(endpoint, json={'text': text})
         self.assertEqual(first.status_code, 200, first.text)
         self.assertEqual(second.status_code, 200, second.text)

@@ -987,7 +987,7 @@ button.inventory-endpoint:hover code { color: var(--accent); text-decoration: un
 .iv-comparison-reason { color: var(--sub); font-size: var(--iv-text-body); line-height: 1.65; overflow-wrap: anywhere; }
 .iv-path-steps { --iv-path-node-size: 2.5rem; --iv-path-gap: var(--space-2); display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--iv-path-gap); list-style: none; margin: var(--space-3) 0 0; padding: 0; }
 .iv-path-steps li { position: relative; min-inline-size: 0; color: var(--sub); }
-.iv-path-steps a { display: grid; align-content: start; justify-items: center; gap: var(--space-1); border-radius: .5rem; color: inherit; font-size: var(--iv-text-meta); text-align: center; text-decoration: none; overflow-wrap: anywhere; }
+.iv-path-steps li > :is(a,div) { display: grid; align-content: start; justify-items: center; gap: var(--space-1); border-radius: .5rem; color: inherit; font-size: var(--iv-text-meta); text-align: center; text-decoration: none; overflow-wrap: anywhere; }
 .iv-path-steps a:hover strong { text-decoration: underline; text-underline-offset: .2em; }
 .iv-path-steps li:not(:last-child)::after { content: ""; position: absolute; inset-block-start: calc(var(--iv-path-node-size) / 2); inset-inline-start: calc(50% + var(--iv-path-node-size) / 2 + .25rem); inline-size: calc(100% + var(--iv-path-gap) - var(--iv-path-node-size) - .5rem); block-size: 2px; background: var(--line); }
 .iv-path-node { display: grid; place-items: center; box-sizing: border-box; inline-size: var(--iv-path-node-size); block-size: var(--iv-path-node-size); margin-block-end: var(--space-1); border: 2px solid transparent; border-radius: 50%; background: var(--iv-selected); color: var(--text); font-weight: 700; }
@@ -1001,9 +1001,25 @@ button.inventory-endpoint:hover code { color: var(--accent); text-decoration: un
 .iv-path-steps [data-verdict-tone="danger"] .iv-path-node { background: var(--iv-danger-bg); }
 .iv-path-steps [data-verdict-tone="hold"] :is(.iv-path-node,.iv-path-result) { color: var(--iv-hold); }
 .iv-path-steps [data-verdict-tone="hold"] .iv-path-node { background: var(--iv-hold-bg); }
+#iv-live-toggle { border: 1px solid var(--line); border-radius: .5rem; background: var(--iv-surface); color: var(--text); padding: var(--space-2) var(--space-3); font-size: var(--iv-text-body); }
+#iv-live-toggle[aria-pressed="true"] { background: var(--iv-selected); border-color: currentColor; color: var(--accent); }
+#iv-live { padding: var(--space-4); margin-block-end: var(--space-4); border: 1px solid var(--line); border-radius: .5rem; background: var(--iv-surface); }
+#iv-live-title { font-size: var(--text-title); font-weight: 600; }
+#iv-live-status { color: var(--sub); font-variant-numeric: tabular-nums; }
+.iv-path-steps :is([data-path-state="waiting"],[data-path-state="unknown"],[data-path-state="skipped"]) .iv-path-node { color: var(--sub); background: var(--iv-subtle); border-color: var(--line); }
+.iv-path-steps [data-path-state="skipped"] .iv-path-node { border-style: dashed; background: transparent; }
+.iv-path-steps [data-path-state="error"] .iv-path-node { color: var(--red); background: var(--iv-danger-bg); border-color: currentColor; }
+.iv-path-steps [data-path-state="done"] .iv-path-node { background: var(--iv-selected); color: var(--accent); border-color: currentColor; }
+.iv-path-steps li[data-path-state="done"]:not(:last-child)::after { background: var(--accent); }
+.iv-path-steps [data-path-state="running"] .iv-path-node { position: relative; color: var(--accent); background: var(--iv-selected); border-color: currentColor; }
+.iv-path-steps [data-path-state="running"] .iv-path-result { color: var(--accent); font-weight: 700; }
+@media (prefers-reduced-motion: no-preference) {
+  .iv-path-steps [data-path-state="running"] .iv-path-node::before { content: ""; position: absolute; inset: -6px; border: 3px solid transparent; border-block-start-color: currentColor; border-inline-end-color: currentColor; border-radius: 50%; animation: iv-live-spin 1s linear infinite; }
+  @keyframes iv-live-spin { to { transform: rotate(1turn); } }
+}
 @media (max-width: 560px) {
   .iv-path-steps { grid-template-columns: minmax(0, 1fr); }
-  .iv-path-steps a { grid-template-columns: var(--iv-path-node-size) minmax(0, 1fr); justify-items: start; align-items: center; column-gap: var(--space-3); text-align: start; }
+  .iv-path-steps li > :is(a,div) { grid-template-columns: var(--iv-path-node-size) minmax(0, 1fr); justify-items: start; align-items: center; column-gap: var(--space-3); text-align: start; }
   .iv-path-steps li:not(:last-child)::after { inset-block: calc(var(--iv-path-node-size) + .125rem) calc(-1 * var(--iv-path-gap) + .125rem); inset-inline-start: calc(var(--iv-path-node-size) / 2 - 1px); inline-size: 2px; block-size: auto; }
   .iv-path-node { grid-row: span 2; align-self: start; margin-block-end: 0; }
 }

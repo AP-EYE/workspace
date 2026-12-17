@@ -85,15 +85,16 @@ END
 """
 
 
-def connect(dsn: str | None = None) -> psycopg.Connection:
+def connect(dsn: str | None = None, *, initialize: bool = True) -> psycopg.Connection:
     dsn = dsn or os.environ.get("AP_EYE_DATABASE_URL")
     if not dsn:
         raise ValueError("no database: pass dsn or set AP_EYE_DATABASE_URL")
     # 제한이 없으면 꺼진 DB에 붙을 때 Windows에서 2분 넘게 멈춘다(실측 130초)
     conn = psycopg.connect(dsn, row_factory=dict_row, autocommit=True, connect_timeout=CONNECT_TIMEOUT)
-    conn.execute(SCHEMA)
-    conn.execute(HISTORY_SCHEMA)
-    conn.execute(OPERATOR_SCHEMA)
+    if initialize:
+        conn.execute(SCHEMA)
+        conn.execute(HISTORY_SCHEMA)
+        conn.execute(OPERATOR_SCHEMA)
     return conn
 
 
