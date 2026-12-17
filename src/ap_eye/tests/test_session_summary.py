@@ -149,6 +149,26 @@ class ReviewRegressionTests(unittest.TestCase):
                     self.assertEqual(item["object"], item["resp"]["owners"][0])
                     self.assertNotIn(username, json.dumps(summary))
 
+    def test_reviewed_path_masks_parameter_alongside_numeric_path_id(self):
+        for route in ("GET /api/users/{username}/posts/{post_id}", "GET /api/users/{username}/posts/123"):
+            with self.subTest(route=route):
+                event = {
+                    "time": "2026-12-14T00:00:00Z", "method": "GET",
+                    "path": "/api/users/Alice/posts/123", "query": "username=bob",
+                    "status": 200, "actor": JOHN, "basis": "token", "anchor": True,
+                }
+                summary = summarize_session([event], ownership={
+                    "owners": {route: {"query": "username", "owner_only": True}},
+                })
+                item = summary["events"][0]
+                self.assertEqual(item["path"], "/api/users/{id}/posts/{id}")
+                self.assertRegex(item["object"], r"^V\d+$")
+                self.assertNotEqual(item["object"], item["resp"]["owners"][0])
+                raw = json.dumps(summary, ensure_ascii=False)
+                self.assertNotIn("Alice", raw)
+                self.assertNotIn("bob", raw)
+                self.assertNotIn("123", json.dumps(summary["events"], ensure_ascii=False))
+
     def test_from_excludes_owner_ids_and_different_resource_kinds(self):
         events = [
             {
