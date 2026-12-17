@@ -114,7 +114,7 @@ def create_app(dsn: str, *, test_source: str | None = None, stage2_backend=None)
         from .stage2_jobs import run_worker as run_stage2_worker
         stage2_worker = threading.Thread(target=run_stage2_worker, args=(dsn, stopped),
                                         kwargs={'environment': 'test' if test_source else 'observed',
-                                                'backend': stage2_backend,
+                                                'backend': stage2_backend, 'progress': _app.state.progress,
                                                 'ownership': _app.state.active_ownership},
                                         name='ap-eye-stage2', daemon=True)
         stage2_worker.start()
@@ -123,7 +123,8 @@ def create_app(dsn: str, *, test_source: str | None = None, stage2_backend=None)
             from .auto_ingest import run_worker
             worker = threading.Thread(target=run_worker,
                                       args=(dsn, gateway_log, source_id, stopped),
-                                      kwargs={'test_source': test_source, 'ownership': _app.state.active_ownership},
+                                      kwargs={'test_source': test_source, 'ownership': _app.state.active_ownership,
+                                              'progress': _app.state.progress},
                                       name='ap-eye-gateway-ingest', daemon=True)
             worker.start()
         try:
@@ -156,8 +157,10 @@ def create_app(dsn: str, *, test_source: str | None = None, stage2_backend=None)
         with lock:
             failures.setdefault(username, []).append(time.monotonic())
 
-    def db():
-        with connect(dsn) as conn:
+    def db(request: Request):
+        # Startup has initialized the schema. Repeating ALTER TABLE for a progress
+        # read would block authorization until the ingestion transaction ends.
+        with connect(dsn, initialize=request.url.path != '/api/traffic/progress') as conn:
             yield conn
 
     def current_user(request: Request, conn=Depends(db)) -> dict | None:

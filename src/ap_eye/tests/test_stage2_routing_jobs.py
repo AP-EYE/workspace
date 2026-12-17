@@ -186,6 +186,26 @@ class RoutedQueueTests(unittest.TestCase):
         self.assertNotIn('SECRET_OWNER', backend.calls[0][1])
         self.assertNotIn('SECRET_ACTOR', backend.calls[0][1])
 
+    def test_live_progress_is_bound_to_the_running_attempt(self):
+        viewer = {'role': 'viewer'}
+        progress = self.app.state.progress
+        seen = []
+
+        class ObservedBackend(Backend):
+            def generate(self, system, user):
+                seen.extend(progress.snapshot(viewer))
+                return super().generate(system, user)
+
+        with connect(DSN) as conn:
+            payload = self.seed(conn, rule=RULE_HIT)
+            job = jobs.enqueue(conn, 'route-1', payload, 'ana', config=CONFIG)
+            backend = ObservedBackend(text=response())
+            self.assertTrue(jobs.process_one(conn, 'observed', backend=backend, progress=progress))
+        self.assertEqual(seen[0]['job_id'], job['id'])
+        self.assertEqual(seen[0]['steps'], {'rules': 'done', 'llm': 'running'})
+        self.assertEqual(progress.snapshot(viewer)[0]['steps'], {'rules': 'done', 'llm': 'done'})
+        self.assertEqual(progress.snapshot(viewer)[0]['state'], 'completed')
+
     def test_rule_hit_without_ml_and_rule_clear_with_ml_hit_reach_the_fake_model(self):
 
         not_run = {'status': 'not_run', 'reason': 'rule_hit'}

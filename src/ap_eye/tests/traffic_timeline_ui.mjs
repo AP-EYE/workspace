@@ -12,6 +12,24 @@ assert.equal(status({state:'running'}).key, 'busy');
 assert.equal(status({state:'failed'}).key, 'error');
 assert.equal(status({state:'held'}).key, 'not_run');
 assert.equal(status({state:'skipped'}).key, 'skipped'); // first stage passed it; not "not run"
+// A queued job may still be waiting for context or terminate on facts alone.
+for (const state of ['pending','running']) {
+  assert.notEqual(ctx.opsInvestigationStages({}, {state}).steps[4].state, '진행 중');
+}
+const firstPass = {analysis_id:'x', job_id:'job', run:1, state:'pending', steps:{filter:'done',ml:'skipped',jev:'done'}};
+const deciding = {analysis_id:'x', job_id:'job', run:2, state:'running', steps:{rules:'running'}};
+const otherRun = {...deciding, analysis_id:'y', job_id:'other', steps:{rules:'done',llm:'running'}};
+const progress = ctx.opsLiveProgress([otherRun, deciding, firstPass], {}, 'x');
+assert.equal(progress.steps.ml, 'skipped');
+assert.equal(progress.steps.rules, 'running');
+assert.equal(progress.steps.llm, undefined);
+assert.equal(ctx.opsLiveProgress([{...deciding, job_id:'retry'}, firstPass], {}, 'x').steps.ml, 'unknown');
+assert.equal(ctx.opsLiveProgress([{...deciding, state:'completed', steps:{rules:'done'}}], {}, 'x').steps.llm, 'skipped');
+assert.equal(ctx.opsLiveProgress([otherRun], {}, 'y').steps.llm, 'running');
+const waitingForSession = ctx.opsLiveProgress([{...deciding, steps:{session:'running'}}], {}, 'x');
+assert.match(waitingForSession.title, /세션 확인 중/);
+assert.equal(waitingForSession.steps.llm, undefined);
+assert.equal(ctx.opsLiveProgress([], {}, null).steps.llm, undefined);
 assert.match(ctx.opsSkipReason({payload:{routing:{reason:'prefilter_drop'}}}), /사전 필터.*LLM이 정상으로 판정한 것은 아닙니다/);
 const job = {state:'completed',model_calls:1,elapsed_seconds:1,result:{status:'ok',analysis:{decision:'보류',reason:'권한 근거 부족',basis:{authorization:{state:'unknown'}},evidence:[]}},
   session:{start:'2026-11-25T21:00:00Z',anchor_seq:2,counts:{total:2},events:[

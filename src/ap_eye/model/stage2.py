@@ -521,7 +521,7 @@ def _azure_prompt(prepared: dict, facts: dict[str, str]) -> tuple[str, dict[str,
                        'conclusion_reasons': REASONS}, ensure_ascii=False), refs
 
 
-def analyze_stage2(prepared: dict, *, analysis_id=None, backend=None, config=None) -> dict:
+def analyze_stage2(prepared: dict, *, analysis_id=None, backend=None, config=None, on_stage=None) -> dict:
     """Return the result, analysis duration and safe per-call telemetry."""
     started, calls, model_call_telemetry = perf_counter(), 0, []
     context = {'model': None, 'model_version': None, 'transfer_policy': None}
@@ -594,6 +594,8 @@ def analyze_stage2(prepared: dict, *, analysis_id=None, backend=None, config=Non
         evidence_catalog = catalog(prepared)
         facts = input_facts(prepared)
         # #312: a decision whose whole combination is log facts needs no model call.
+        if on_stage is not None:
+            on_stage('rules')
         decided = fact_analysis(facts, evidence_catalog)
         if decided is not None:
             decided = validate_conclusion(check_facts(
@@ -625,6 +627,8 @@ def analyze_stage2(prepared: dict, *, analysis_id=None, backend=None, config=Non
             nonlocal calls
             prompt = system
             for retry in (False, True):
+                if on_stage is not None:
+                    on_stage('llm')
                 calls += 1
                 call_started, usage = perf_counter(), ()
                 # Production Ollama uses constrained output. Injected text backends keep
