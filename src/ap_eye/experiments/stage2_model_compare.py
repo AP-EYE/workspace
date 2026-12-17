@@ -24,6 +24,7 @@ from typing import Any, Protocol
 from urllib import error, request
 from urllib.parse import urlsplit
 
+from ap_eye.json_utils import DuplicateJSONKey, unique_object
 from ap_eye.model.stage2_generation import REASONS
 
 PROTOCOL = 'ap-eye.stage2-model-compare/2'
@@ -476,17 +477,6 @@ class OllamaProvider:
                              eval_duration_seconds=seconds('eval_duration'))
 
 
-class _DuplicateKey(ValueError):
-    pass
-
-
-def _unique_object(pairs: list[tuple[str, Any]]) -> dict:
-    value = dict(pairs)
-    if len(value) != len(pairs):
-        raise _DuplicateKey('duplicate JSON key')
-    return value
-
-
 def _schema_error(value: Any, schema: Any, path: str = '$') -> str | None:
     """Validate the JSON-Schema subset emitted by ``generation_schema``."""
     if not isinstance(schema, dict):
@@ -563,8 +553,8 @@ def validate_output(text: str | None, case: LockedCase) -> tuple[str, str | None
     if not isinstance(text, str) or not text.strip():
         return 'format_error', None, 'empty_response'
     try:
-        value = json.loads(text, object_pairs_hook=_unique_object)
-    except _DuplicateKey:
+        value = json.loads(text, object_pairs_hook=unique_object)
+    except DuplicateJSONKey:
         return 'format_error', None, 'duplicate_json_key'
     except (ValueError, RecursionError):
         return 'format_error', None, 'invalid_json'

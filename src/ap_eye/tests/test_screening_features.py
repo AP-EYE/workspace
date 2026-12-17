@@ -152,6 +152,21 @@ class FeatureTests(SharedFixture, unittest.TestCase):
         training[0]["values"]["requests_per_second"] = 999
         self.assertNotEqual(reference.training[0]["values"]["requests_per_second"], 999)
 
+    def test_fit_rows_and_frame_follow_reference_order_not_dictionary_order(self):
+        training, calibration, observed = copy.deepcopy((self.training, self.calibration, self.cases[0][1]))
+        for item in [*training, *calibration, observed]:
+            item["values"] = dict(reversed(item["values"].items()))
+        reference = Reference(training, calibration)
+        rows, held_out = reference.fit_rows()
+        frame = reference.frame(observed, case_id="reordered")
+        names = self.reference.features
+        self.assertEqual(rows, [[item["values"][name] for name in names] for item in self.training])
+        self.assertEqual(held_out, [[item["values"][name] for name in names] for item in self.calibration])
+        self.assertEqual(frame["baseline_windows"], rows)
+        self.assertEqual(frame["observed_window"], [observed["values"][name] for name in names])
+        rows[0][0] = -1
+        reference.check_frame(frame)
+
 
 class AnalyzerTests(SharedFixture, unittest.TestCase):
     def test_local_backend_rejects_unc_and_invalid_resource_settings(self):
@@ -191,6 +206,28 @@ class AnalyzerTests(SharedFixture, unittest.TestCase):
         a, b = IsolationForest(self.reference), IsolationForest(self.reference)
         self.assertEqual(a.predict(frame)["score"], b.predict(frame)["score"])
         self.assertEqual(a.threshold, b.threshold)
+
+    def test_fitted_models_keep_calibration_boundary_and_result_details(self):
+        forest = IsolationForest(self.reference)
+        distance = StandardizedDistance(self.reference)
+        for model, method, metric, extra in (
+            (forest, "IsolationForest", "score", {"random_state": 172}),
+            (distance, "maximum absolute learned standardized distance", "distance",
+             {"mean": distance.scaler.mean_.tolist(), "scale": distance.scaler.scale_.tolist()}),
+        ):
+            with self.subTest(model=model.name):
+                results = []
+                for item in self.calibration:
+                    row = [item["values"][name] for name in self.reference.features]
+                    results.append(model.evaluate({"api_id": item["api_id"], "observed_window": row}))
+                boundary = max(results, key=lambda result: result["score"])
+                self.assertEqual(boundary["score"], boundary["threshold"])
+                self.assertFalse(boundary["anomalous"])
+                self.assertEqual(boundary["detail"], {
+                    "method": method, "library": model.library_version, **extra,
+                    "training_windows": len(self.training), "calibration_windows": len(self.calibration),
+                    "threshold_method": f"max held-out normal calibration {metric}; provisional",
+                })
 
     def test_same_frame_reaches_rules_ml_and_semif_without_expectations(self):
         frame = self.reference.frame(self.cases[1][1], case_id="burst")

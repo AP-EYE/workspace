@@ -7,6 +7,29 @@ const safe = (value) => String(value ?? '').replace(/[&<>"']/g, (char) =>
 const context = vm.createContext({safe, kst: String, opsTime: () => '방금', card: (_title, html) => html});
 vm.runInContext(code, context);
 
+// The model picker refreshes the list on a stale revision, including POST conflicts.
+const url = '/api/analyzers/ml-models/default';
+const body = {active_revision: 'old'};
+const requests = vm.createContext({location: {}});
+vm.runInContext(code, requests);
+for (const method of ['GET', 'POST', 'DELETE']) {
+  const send = () => method === 'POST' ? requests.opsPost(url, body) : requests.opsRequest(url, method);
+  requests.fetch = async (target, options) => {
+    assert.equal(target, url);
+    assert.equal(options.method, method);
+    assert.equal(options.body, method === 'POST' ? JSON.stringify(body) : undefined);
+    if (method === 'POST') assert.equal(options.headers['Content-Type'], 'application/json');
+    return {ok: true, status: 200, json: async () => ({saved: true})};
+  };
+  assert.deepEqual(await send(), {saved: true});
+  requests.fetch = async () => ({ok: false, status: 409, json: async () => ({error: 'version changed'})});
+  await assert.rejects(send, {status: 409, message: 'version changed'});
+  requests.location.href = '/analyzers/ml-models';
+  requests.fetch = async () => ({ok: false, status: 401});
+  await assert.rejects(send, {status: 401, message: '로그인이 필요합니다'});
+  assert.equal(requests.location.href, '/login');
+}
+
 const rule = {api_id: 'GET /notes/{id}', status: 'ok', alert: false, signals: {}};
 const detail = {detector_name: 'iforest', model_source: 'uploaded', model_name: 'req-model'};
 const item = (n, over = {}) => ({request_key: `key${String(n).padStart(4, '0')}${'a'.repeat(20)}`, status: 'ok', score: 0.1 * n, threshold: 0.5, anomalous: false, ...over});

@@ -1,10 +1,13 @@
 """Import evaluation persists the rule branch, ML branch and the server-derived route separately."""
 from contextlib import nullcontext
+from datetime import datetime, timezone
 import os
 import unittest
 from unittest.mock import patch
 
-from ap_eye.ops import live_analysis
+from ap_eye.analyzers import behavior_rules
+from ap_eye.ops import live_analysis, stage2_jobs
+from ap_eye.screening import features
 from ap_eye.tests.sample_rules import fixed_rules
 from ap_eye.tests.test_default_analyzer import event_batch
 from ap_eye.tests.test_first_stage_routing import ML_CLEAR, ML_HIT
@@ -29,6 +32,35 @@ def tearDownModule():
 SEMIF = {'status': 'ok', 'decision': 'suspect', 'alert': True, 'detail': {'numeric_guard_triggered': True}}
 OWNER_SEMIF = {'status': 'ok', 'decision': 'suspect', 'alert': True,
                'detail': {'owner_rule_triggered': True}}
+
+
+class AnalysisInputCompatibilityTests(unittest.TestCase):
+    def test_utc_conversion_and_missing_timezone_errors(self):
+        expected = datetime(2026, 12, 16, 15, tzinfo=timezone.utc)
+        for parse, message in ((live_analysis._utc, 'window start needs a timezone'),
+                               (features.stamp, 'timestamp needs timezone'),
+                               (behavior_rules._time, 'timestamps must include a timezone')):
+            with self.subTest(message=message):
+                for text in ('2026-12-16T15:00:00Z', '2026-12-17T00:00:00+09:00'):
+                    moment = parse(text)
+                    self.assertEqual(expected, moment)
+                    self.assertIs(moment.tzinfo, timezone.utc)
+                with self.assertRaisesRegex(ValueError, message):
+                    parse('2026-12-17T00:00:00')
+
+    def test_persisted_digests_keep_escaping_and_signed_zero_rules(self):
+        # Captured before #367 at 081d0ae. Only current jobs normalize signed zero for JSONB.
+        value = {'result': {'note': '한글', 'scores': [-0.0, 2.5]}, 'batch_id': 'old'}
+        for digest, expected in (
+            (live_analysis._digest, '67dc974f4408970eb4ebfae3fb55f37c3c8d176bbb3cd024b12d9593ee8570f6'),
+            (features.fingerprint, '5f9dc429373c9abd474a10a7d88c21b45790b73a0c40b594e05e6f72ea5bdb6a'),
+            (stage2_jobs.digest, 'ae1778af84aac81f23b955ae02a4b0be9495dafa3057e0b2825ab2b6fa2a46e8'),
+            (stage2_jobs.legacy_source_signature, '44f390bf080aef224082f861283d91bd9085cde60a2d381cae1b0566470f39a4'),
+        ):
+            with self.subTest(digest=digest.__name__):
+                self.assertEqual(expected, digest(value))
+                with self.assertRaises(ValueError):
+                    digest({'result': float('nan')})
 
 
 class Connection:

@@ -1,7 +1,50 @@
 // 요청 출처(#188): IP·User-Agent 원문은 로그에 쓰지 않고 지문과 종류만 남긴다.
 // 지문은 같은 값이면 같아서 원문 없이 개수를 셀 수 있다. 종류(사설/공인 IP, UA 종류)는
 // 원문이 있어야 알 수 있으므로 지문으로 바꾸기 전에 여기서 뽑는다.
-// log.js(내장 게이트웨이)와 metadata.js(대상 앱 게이트웨이)가 같이 쓴다. 지문 함수는 각자 넘긴다.
+// 세 게이트웨이가 공유하는 요청 메타데이터. 본문 접근과 요청 ID 고정은 호출하는 모드가 결정한다.
+
+const crypto = require('crypto');
+
+function fingerprint(value, length) {
+    const key = process.env.AP_EYE_LOG_KEY;
+    return key ? 'hmac:' + crypto.createHmac('sha256', key).update(value).digest('hex').slice(0, length) : null;
+}
+
+// 자유 텍스트는 남기지 않는다. 정규 UUID 또는 32자리 16진수만 허용한다.
+const OPAQUE_ID = /^(?:[0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
+function isRequestId(value) {
+    return typeof value === 'string' && OPAQUE_ID.test(value);
+}
+
+function requestId(r) {
+    const candidates = [r.headersIn['X-Request-ID'], r.variables.request_id];
+    for (let i = 0; i < candidates.length; i++) {
+        if (typeof candidates[i] !== 'string') continue;
+        const value = candidates[i].toLowerCase();
+        if (isRequestId(value)) return value;
+    }
+    return null;
+}
+
+// Content-Length 하나만 신뢰한다. 길이 헤더가 없는 HTTP/1 요청은 0, HTTP/2 이상은 미측정이다.
+// Transfer-Encoding이 있으면 실제 바이트를 셀 수 있는 모드에서만 콜백을 넘긴다.
+function requestBodyBytes(r, encodedBytes) {
+    const raw = r.rawHeadersIn || [];
+    let lengths = 0;
+    let encoded = false;
+    for (let i = 0; i < raw.length; i++) {
+        const name = String(raw[i][0]).toLowerCase();
+        if (name === 'content-length') lengths++;
+        if (name === 'transfer-encoding') encoded = true;
+    }
+    if (encoded) return encodedBytes ? encodedBytes(r) : null;
+    if (lengths > 1) return null;
+    if (lengths === 1) {
+        const text = String(r.headersIn['Content-Length']).trim();
+        return /^[0-9]{1,12}$/.test(text) ? Number(text) : null;
+    }
+    return /^HTTP\/1\.[01]$/.test(String(r.variables.server_protocol || '')) ? 0 : null;
+}
 
 // UA 종류. 위에서부터 처음 맞는 것. UA는 클라이언트가 마음대로 바꿀 수 있어 1차 선별 보조 신호로만 쓴다
 // ponytail: 대표 이름만 본다. 브라우저인 척하는 도구는 browser로 나온다. 목록은 필요할 때 늘린다
@@ -72,4 +115,5 @@ function client(r, print) {
     return result;
 }
 
-export default {client: client, ipKind: ipKind, uaKind: uaKind};  // ipKind, uaKind는 단위 테스트용
+export default {client: client, ipKind: ipKind, uaKind: uaKind, fingerprint: fingerprint,
+                isRequestId: isRequestId, requestId: requestId, requestBodyBytes: requestBodyBytes};

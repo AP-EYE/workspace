@@ -272,25 +272,18 @@ def lookup(conn, key: str, kind: str, user: dict) -> dict:
     return row["payload"]
 
 
-def rule_config(conn) -> dict:
-    """Active saved config, falling back to the shipped default when it no longer validates."""
-    saved = latest(conn, "rules")
-    if saved:
-        try:
-            return validate_rules(saved["payload"]["config"])
-        except (ValueError, TypeError, KeyError, OverflowError, RecursionError):
-            pass
-    return load_rules()
-
-
-def rule_snapshot(conn) -> tuple[dict, str | None]:
-    saved = latest(conn, 'rules')
+def _active_rules(saved: dict | None) -> tuple[dict, str | None]:
+    """Use the saved revision only when its config is valid under the current schema."""
     if saved:
         try:
             return validate_rules(saved['payload']['config']), saved['id']
         except (ValueError, TypeError, KeyError, OverflowError, RecursionError):
             pass
     return load_rules(), None
+
+
+def rule_snapshot(conn) -> tuple[dict, str | None]:
+    return _active_rules(latest(conn, 'rules'))
 
 
 def fingerprint(value: object) -> str:
@@ -698,13 +691,7 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
                 group = groups.setdefault(key, {"api_id": key[0], "actor": key[1], "requests": 0})
                 group["requests"] += 1
         rule_history = records(conn, "rules")
-        active_rule = rule_history[0] if rule_history else None
-        try:
-            active_config = validate_rules(active_rule['payload']['config']) if active_rule else load_rules()
-            active_revision = active_rule['id'] if active_rule else None
-        except (ValueError, TypeError, KeyError, OverflowError, RecursionError):
-            # A legacy saved config (e.g. old baseline/limit keys) must not crash the dashboard.
-            active_config, active_revision = load_rules(), None
+        active_config, active_revision = _active_rules(rule_history[0] if rule_history else None)
         analyses, stage2_totals = dashboard_analyses(conn)
         ingest = read_ingest_status(conn, batch['id'] if batch else None)
         traffic = ({**batch, "payload": {k: v for k, v in batch["payload"].items()
@@ -987,10 +974,12 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
             raise HTTPException(400, '현재 규칙 버전을 확인하세요')
         with conn.transaction():
             conn.execute('SELECT pg_advisory_xact_lock(41108)')
-            revision = (latest(conn, 'rules') or {}).get('id')
+            saved = latest(conn, 'rules')
+            # Preserve the write conflict check even when an obsolete config falls back to defaults.
+            revision = (saved or {}).get('id')
             if revision != body.rules_revision:
                 raise HTTPException(409, '규칙이 변경됐습니다. 새로고침 후 다시 백업하세요')
-            config = validate_rules(rule_config(conn))
+            config, _ = _active_rules(saved)
             key = secrets.token_hex(16)
             stamp = datetime.now(ZoneInfo('Asia/Seoul')).strftime('%Y-%m-%d_%H%M%S')
             filename = f'rules_{stamp}_{key[:8]}.json'
@@ -1018,12 +1007,7 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
             config = validate_rules(body.config)
         except (ValueError, TypeError, KeyError, OverflowError, RecursionError):
             raise HTTPException(400, '규칙 백업 파일의 설정을 확인하세요') from None
-        active_rule = latest(conn, 'rules')
-        try:
-            active_config = validate_rules(active_rule['payload']['config']) if active_rule else load_rules()
-            active_revision = active_rule['id'] if active_rule else None
-        except (ValueError, TypeError, KeyError, OverflowError, RecursionError):
-            active_config, active_revision = load_rules(), None
+        active_config, active_revision = rule_snapshot(conn)
         return {'config': config,
                 'active_config': active_config,
                 'rules_revision': active_revision}
@@ -1105,27 +1089,29 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
             auth.audit(conn, user['username'], 'ml_model.upload', 'ok', key)
         return {'model': ml_models.model_metadata(conn, context, key)}
 
+    def ml_audit(conn, username):
+        def record(action, target):
+            auth.audit(conn, username, action, 'ok', target)
+        return record
+
     @app.post('/api/analyzers/ml-models/default')
     def use_default_ml_model(body: MlModelRevision, user=Depends(require('admin')), conn=Depends(db)):
-        def run():
-            return ml_models.use_default(conn, context, user['username'], body.active_revision,
-                                         lambda action, target: auth.audit(conn, user['username'], action, 'ok', target))
-        result = ml_call(run)
-        return {'active_model_id': None, 'active_revision': result['active_revision']}
+        username = user['username']
+        result = ml_call(lambda: ml_models.use_default(conn, context, username, body.active_revision,
+                                                       ml_audit(conn, username)))
+        return {'active_model_id': result['active_model_id'], 'active_revision': result['active_revision']}
 
     @app.post('/api/analyzers/ml-models/{key}/activate')
     def activate_ml_model(key: str, body: MlModelRevision, user=Depends(require('admin')), conn=Depends(db)):
-        def run():
-            return ml_models.activate(conn, context, user['username'], key, body.active_revision,
-                                      lambda action, target: auth.audit(conn, user['username'], action, 'ok', target))
-        result = ml_call(run)
-        return {'active_model_id': key, 'active_revision': result['active_revision'],
+        username = user['username']
+        result = ml_call(lambda: ml_models.activate(conn, context, username, key, body.active_revision,
+                                                    ml_audit(conn, username)))
+        return {'active_model_id': result['active_model_id'], 'active_revision': result['active_revision'],
                 'model': ml_call(lambda: ml_models.model_metadata(conn, context, key))}
 
     @app.delete('/api/analyzers/ml-models/{key}')
     def delete_ml_model(key: str, user=Depends(require('admin')), conn=Depends(db)):
-        ml_call(lambda: ml_models.delete(conn, context, key,
-                                         lambda action, target: auth.audit(conn, user['username'], action, 'ok', target)))
+        ml_call(lambda: ml_models.delete(conn, context, key, ml_audit(conn, user['username'])))
         return {'deleted': key}
 
     # #286: owner field suggestions and the saved ownership configuration. #288: saving alone does not apply it;

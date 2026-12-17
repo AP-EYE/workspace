@@ -34,10 +34,10 @@ from __future__ import annotations
 
 import hashlib
 import json
-import math
 from collections import Counter
 
-from .security_features import _bounded_number
+from ap_eye.measurements import (MAX_BODY_BYTES, MAX_DURATION_MS, MAX_QUERY_PARAMS, MAX_RESPONSE_OBJECTS,
+                                 bounded_count, bounded_number, finite)
 
 REQUEST_FEATURE_SCHEMA = 'ap-eye.ml-request-features/2'
 LEGACY_REQUEST_FEATURE_SCHEMA = 'ap-eye.ml-request-features/1'  # 4-feature contract: rejected (fail closed)
@@ -58,9 +58,9 @@ ESTIMATOR_FEATURES = REQUEST_FEATURES + tuple(name + MISSING_SUFFIX for name in 
 MANDATORY_FEATURES = ('response_bytes', 'status_class', 'duration_ms', 'request_bytes', 'query_param_count')
 PROJECTION_FIELDS = ('request_key', 'timestamp', 'api_id', 'actor', 'features')
 # Inclusive bounds per feature for a MEASURED value (-1 = missing is separate); never clamp, never zero-fill.
-FEATURE_BOUNDS = {'response_bytes': (0, 1_000_000_000), 'response_object_count': (0, 1_000_000),
-                  'status_class': (1, 5), 'duration_ms': (0, 86_400_000), 'request_bytes': (0, 1_000_000_000),
-                  'query_param_count': (0, 100_000), 'record_sequential': (0, 1), 'owner_is_other': (0, 1)}
+FEATURE_BOUNDS = {'response_bytes': (0, MAX_BODY_BYTES), 'response_object_count': (0, MAX_RESPONSE_OBJECTS),
+                  'status_class': (1, 5), 'duration_ms': (0, MAX_DURATION_MS), 'request_bytes': (0, MAX_BODY_BYTES),
+                  'query_param_count': (0, MAX_QUERY_PARAMS), 'record_sequential': (0, 1), 'owner_is_other': (0, 1)}
 _BINARY = ('record_sequential', 'owner_is_other')
 _INTEGER = ('response_object_count', 'status_class', 'query_param_count', 'record_sequential', 'owner_is_other')
 
@@ -88,11 +88,6 @@ def query_param_count(query: object) -> int | None:
     return sum(1 for part in query.split('&') if part)
 
 
-def _count(value: object, maximum: int) -> int | None:
-    """A measured non-negative integer count, or ``None`` (bools, floats, negatives, over-range are not counts)."""
-    return value if type(value) is int and 0 <= value <= maximum else None
-
-
 def safe_features(event: dict, *, record_sequential: object = MISSING, owner_is_other: object = MISSING) -> dict:
     """The eight persisted features of one raw collector event; absent/invalid measurements stay ``-1``.
 
@@ -107,9 +102,9 @@ def safe_features(event: dict, *, record_sequential: object = MISSING, owner_is_
     if evidence is not None:  # explicit versioned gateway extension: the only source of body-derived counts
         evidence_response = evidence.get('response') if isinstance(evidence.get('response'), dict) else {}
         evidence_request = evidence.get('request') if isinstance(evidence.get('request'), dict) else {}
-        response_object = _count(evidence_response.get('objects'), 1_000_000)
+        response_object = bounded_count(evidence_response.get('objects'), MAX_RESPONSE_OBJECTS)
         if params is None:
-            params = _count(evidence_request.get('query_params'), 100_000)
+            params = bounded_count(evidence_request.get('query_params'), MAX_QUERY_PARAMS)
     else:
         content = response.get('content') if response.get('logged') == 'full' else None
         response_object = len(content) if isinstance(content, list) else 1 if isinstance(content, dict) else None
@@ -117,11 +112,11 @@ def safe_features(event: dict, *, record_sequential: object = MISSING, owner_is_
         params = 0  # gateway observed "no query string"; an unmeasured count is NOT zero
     status = event.get('status')
     values = {
-        'response_bytes': _bounded_number(response.get('bytes'), 1_000_000_000),
+        'response_bytes': bounded_number(response.get('bytes'), MAX_BODY_BYTES),
         'response_object_count': response_object,
         'status_class': status // 100 if type(status) is int and 100 <= status <= 599 else None,
-        'duration_ms': _bounded_number(event.get('duration_ms'), 86_400_000),
-        'request_bytes': _bounded_number(request.get('bytes'), 1_000_000_000),
+        'duration_ms': bounded_number(event.get('duration_ms'), MAX_DURATION_MS),
+        'request_bytes': bounded_number(request.get('bytes'), MAX_BODY_BYTES),
         'query_param_count': params,
         'record_sequential': record_sequential if type(record_sequential) is int and record_sequential in (0, 1) else None,
         'owner_is_other': owner_is_other if type(owner_is_other) is int and owner_is_other in (0, 1) else None,
@@ -219,16 +214,21 @@ def unscorable_reason(features: object) -> str | None:
     if not isinstance(features, dict) or set(features) - set(REQUEST_FEATURES) - set(EXTRA_FEATURES) \
             or not set(REQUEST_FEATURES) <= set(features):
         return 'invalid_feature'  # wrong/missing schema keys, or an extra key that could smuggle an identifier
-    for name in REQUEST_FEATURES:
+    return _measurement_problem(features, REQUEST_FEATURES)
+
+
+def _measurement_problem(features: dict, bases: tuple[str, ...] | list[str]) -> str | None:
+    """Validate only the base features declared by the selected schema."""
+    for name in bases:
         value = features[name]
-        if type(value) not in (int, float) or not math.isfinite(value):
+        if not finite(value):
             return 'invalid_feature'  # null, bool, str, NaN, Inf
         if value == MISSING:
             continue
-        low, high = FEATURE_BOUNDS[name]
-        if not low <= value <= high or ((name in _BINARY or name in _INTEGER) and value != int(value)):
+        low, high = KNOWN_FEATURES[name]
+        if not low <= value <= high or ((name in KNOWN_BINARY or name in KNOWN_INTEGER) and value != int(value)):
             return 'invalid_feature'
-    if any(features[name] == MISSING for name in MANDATORY_FEATURES):
+    if any(features[name] == MISSING for name in bases if name in MANDATORY_FEATURES):
         return 'missing_feature'
     return None
 
@@ -301,20 +301,7 @@ def unscorable_reason_variable(names: list[str], features: object) -> str | None
     bases = sorted({name.removesuffix(MISSING_SUFFIX) for name in names})
     if not isinstance(features, dict) or not set(bases) <= set(features):
         return 'invalid_feature'
-    for name in bases:
-        value = features[name]
-        if type(value) not in (int, float) or not math.isfinite(value):
-            return 'invalid_feature'
-        if value == MISSING:
-            continue
-        low, high = KNOWN_FEATURES[name]
-        if not low <= value <= high or ((name in KNOWN_BINARY or name in KNOWN_INTEGER) and value != int(value)):
-            return 'invalid_feature'
-    # Mandatory only for bases this bundle actually declares: a model that never uses e.g.
-    # query_param_count is not held just because that value happens to be unmeasured.
-    if any(features[name] == MISSING for name in bases if name in MANDATORY_FEATURES):
-        return 'missing_feature'
-    return None
+    return _measurement_problem(features, bases)
 
 
 def variable_request_row(names: list[str], features: object) -> list[float] | None:

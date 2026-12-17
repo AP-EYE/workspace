@@ -6,6 +6,7 @@ import pickle
 import threading
 import unittest
 import zipfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
@@ -147,6 +148,8 @@ class MlModelApiTests(unittest.TestCase):
         self.assertEqual(default.status_code, 200, default.text)
         self.assertIsNone(default.json()['active_model_id'])
         self.assertEqual(self.listing()['active_model_id'], None)
+        repeated = self.admin.post(f'{BASE}/default', json={'active_revision': default.json()['active_revision']})
+        self.assertEqual(repeated.json(), default.json())
         self.assertEqual(self.admin.post(f'{BASE}/default', json={'active_revision': 'stale'}).status_code, 409)
         self.assertEqual(self.admin.delete(f"{BASE}/{first['id']}").json(), {'deleted': first['id']})
         self.assertEqual(self.admin.delete(f"{BASE}/{first['id']}").status_code, 404)
@@ -155,6 +158,33 @@ class MlModelApiTests(unittest.TestCase):
         self.assertEqual(actions, [('root', 'ml_model.upload', 'ok', first['id']), ('root', 'ml_model.upload', 'ok', second['id']),
                                    ('root', 'ml_model.activate', 'ok', first['id']), ('root', 'ml_model.activate', 'ok', second['id']),
                                    ('root', 'ml_model.deactivate', 'ok', second['id']), ('root', 'ml_model.delete', 'ok', first['id'])])
+
+    def test_activate_and_default_with_same_revision_only_commit_one_change(self):
+        first = self.upload(request=True)['id']
+        second = self.upload(request=True)['id']
+        initial = self.admin.post(f'{BASE}/{first}/activate', json={'active_revision': None}).json()
+        other = self.login('root')
+        ready = threading.Barrier(2)
+
+        def switch(client, endpoint):
+            ready.wait(timeout=10)
+            return client.post(endpoint, json={'active_revision': initial['active_revision']})
+
+        with ThreadPoolExecutor(max_workers=2) as workers:
+            activate = workers.submit(switch, self.admin, f'{BASE}/{second}/activate')
+            restore = workers.submit(switch, other, f'{BASE}/default')
+            responses = [activate.result(), restore.result()]
+
+        self.assertCountEqual([r.status_code for r in responses], [200, 409])
+        winner = next(r.json() for r in responses if r.status_code == 200)
+        selected = self.listing()
+        self.assertNotEqual(selected['active_revision'], initial['active_revision'])
+        self.assertEqual((selected['active_model_id'], selected['active_revision']),
+                         (winner['active_model_id'], winner['active_revision']))
+        actions = [(action, target) for _, action, _, target in self.audit()
+                   if action in ('ml_model.activate', 'ml_model.deactivate')]
+        expected = ('ml_model.activate', second) if responses[0].status_code == 200 else ('ml_model.deactivate', first)
+        self.assertEqual(actions, [('ml_model.activate', first), expected])
 
     def test_every_registry_detector_can_be_uploaded_and_a_foreign_label_is_rejected(self):
         from ap_eye.analyzers.ml_detectors import DETECTOR_NAMES
@@ -381,7 +411,7 @@ class MlModelApiTests(unittest.TestCase):
     # --- concurrency / snapshots ---
     def test_concurrent_activate_and_delete_never_leave_a_dangling_pointer(self):
         for _ in range(4):
-            model = self.upload(name='race')
+            model = self.upload(name='race', request=True)
             revision = self.listing()['active_revision']
             results = []
 
