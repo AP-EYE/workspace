@@ -439,9 +439,10 @@ def normalize_events(conn, events: list[dict], *, ownership=None, identity: dict
         if ownership is not None:
             route = rule_paths[index] if rule_paths is not None else event["path"]
             other_config = _other_config(event, evidence_config)
-            # A login the gateway linked with other rules is not used; self endpoints are read from the body here.
+            # Gateway login/self evidence made with other rules is never used.
             login = None if other_config else login_identity(event, ownership.login_rule(event["method"], route))
-            login = login or self_identity(event, ownership.self_rule(event["method"], route))
+            login = login or self_identity(
+                event, ownership.self_rule(event["method"], route), evidence_config=evidence_config)
             if login is not None:
                 identity.pop(fingerprint(login[0]), None)  # newest login last, so trimming keeps it
                 identity[fingerprint(login[0])] = fingerprint(login[1])

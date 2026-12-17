@@ -127,7 +127,8 @@ def pseud(value, key=LOG_KEY):
 
 OWNERSHIP = {'owners': {'GET /api/users/{id}': {'owner': '/user/id'},
                         'GET /api/notes': {'items': '/data', 'owner': '/owner', 'visibility': '/vis', 'public': ['PUBLIC']}},
-             'logins': {'POST /api/login': {'token': '/token', 'user': '/user/id'}}}
+             'logins': {'POST /api/login': {'token': '/token', 'user': '/user/id'}},
+             'selves': {'GET /api/profile': {'user': '/user/id'}}}
 
 
 # --------------------------------------------------------------------------------------------------------------
@@ -246,6 +247,64 @@ class EvidenceOwnershipTests(unittest.TestCase):
         self.assertNotIn('Bearer', json.dumps(lines))
         self.assertEqual(pseud(7), login['evidence']['login']['user'])
         self.assertEqual([pseud(7)], bearer['evidence']['owners']['ids'])  # same domain: user id == owner id
+
+    def test_self_endpoint_evidence_links_credential_to_user_end_to_end(self):
+        from ap_eye.ops import operations
+        lines = self.lines([
+            case(uri='/api/profile', body={'user': {'id': 7, 'email': 'a@x.example'}},
+                 headers=[('Authorization', 'Bearer ALICE-TOKEN-1')]),
+            case(uri='/api/users/7', body={'user': {'id': 7}},
+                 headers=[('Authorization', 'Bearer ALICE-TOKEN-1')]),
+            case(uri='/api/users/8', body={'user': {'id': 8}},
+                 headers=[('Authorization', 'Bearer ALICE-TOKEN-1')]),
+        ])
+        profile = json.loads(lines[0])
+        self.assertEqual({'credential': jprint('ALICE-TOKEN-1'), 'user': pseud(7)}, profile['evidence']['self'])
+        self.assertEqual(False, profile['evidence']['request']['query_present'])
+        events, summary = read_gateway_log(lines)
+        self.assertEqual(0, summary['failed'])
+        projected = []
+        with patch.object(operations, 'list_apis', return_value=[]):
+            operations.normalize_events(None, events, ownership=Ownership(OWNERSHIP), projected=projected,
+                                        evidence_config=(None,))
+        self.assertEqual([0, 1], [row['features']['owner_is_other'] for row in projected[-2:]])
+        for secret in ('ALICE-TOKEN-1', 'a@x.example'):
+            self.assertNotIn(secret, '\n'.join(lines))
+
+    def test_cookie_self_endpoint_uses_the_same_actor_as_the_collector(self):
+        from ap_eye.ops import operations
+        config = {**OWNERSHIP, 'selves': {'GET /api/profile': {'user': '/user/id'}}}
+        cookie = 'memos_session=ALICE-SESSION; theme=dark'
+        lines = run_module(EVIDENCE, [
+            case(uri='/api/profile', body={'user': {'id': 7}}, headers=[('Cookie', cookie)]),
+            case(uri='/api/users/8', body={'user': {'id': 8}}, headers=[('Cookie', cookie)]),
+        ], ownership=config)
+        events, _ = read_gateway_log(lines)
+        expected = 'memos_session=' + jprint('ALICE-SESSION')
+        self.assertEqual(expected, json.loads(lines[0])['evidence']['self']['credential'])
+        self.assertEqual(expected, events[0]['actor'])
+        projected = []
+        with patch.object(operations, 'list_apis', return_value=[]):
+            operations.normalize_events(None, events, ownership=Ownership(config), projected=projected,
+                                        evidence_config=(None,))
+        self.assertEqual(1, projected[-1]['features']['owner_is_other'])
+        self.assertNotIn('ALICE-SESSION', '\n'.join(lines))
+
+    def test_query_absent_self_rule_uses_only_query_presence_and_fails_closed(self):
+        config = {'selves': {'GET /api/cart': {'user': '/user/id', 'query_absent': True}}}
+        lines = run_module(EVIDENCE, [
+            case(uri='/api/cart', body={'user': {'id': 7}}, headers=[('Authorization', 'Bearer T')]),
+            case(uri='/api/cart?', body={'user': {'id': 7}}, headers=[('Authorization', 'Bearer T')]),
+            case(uri='/api/cart?user=8', body={'user': {'id': 7}}, headers=[('Authorization', 'Bearer T')]),
+        ], ownership=config)
+        records = [json.loads(line) for line in lines]
+        self.assertEqual([False, True, True], [row['evidence']['request']['query_present'] for row in records])
+        self.assertEqual([False, True, True], [row['evidence']['self'] is None for row in records])
+        self.assertNotIn('user=8', '\n'.join(lines))
+        malformed, = run_module(EVIDENCE, [
+            case(uri='/api/cart', body={'user': {'id': 7}}, headers=[('Authorization', 'Bearer T')]),
+        ], ownership={'selves': {'GET /api/cart': {'user': '/user/id', 'query_absent': 'yes'}}})
+        self.assertIsNone(json.loads(malformed)['evidence']['self'])
 
     COOKIE_OWNERSHIP = {'owners': OWNERSHIP['owners'],
                         'logins': {'POST /api/login': {'cookie': 'memos_session', 'user': '/user/id'}}}
@@ -376,7 +435,8 @@ FIXTURE_USER = {'user': {'id': 'OWNERID-4242', 'username': 'alice-the-user', 'em
                          'password': '$2b$12$fixturehashABCDEFGHIJ', 'credit_card': '4111111111111111',
                          'notes': 'MARKER-NOTE-777', 'lat': 37.123456, 'lng': 127.0}}
 LEAK_OWNERSHIP = {'owners': {'GET /api/users/{id}': {'owner': '/user/id'}},
-                  'logins': {'POST /api/login': {'token': '/token', 'user': '/user/id'}}}
+                  'logins': {'POST /api/login': {'token': '/token', 'user': '/user/id'}},
+                  'selves': {'GET /api/profile': {'user': '/user/id'}}}
 
 
 def leak_cases():
@@ -468,11 +528,22 @@ class EvidenceLeakTests(unittest.TestCase):
         self.assertNotIn("config", expected)
         evidence["extra"] = FIXTURE_USER
         self.assertEqual(expected, to_event(record)["evidence"])
-        for invalid in ({"schema": "unsupported"}, {"config": "invalid"}, {"owners": None}):
+        for invalid in ({"schema": "unsupported"}, {"config": "invalid"}, {"owners": None},
+                        {"self": {"credential": "raw-token", "user": pseud(7)}}):
             with self.subTest(invalid=invalid):
                 event = to_event({**record, "evidence": {**evidence, **invalid}})
                 self.assertIsNone(event["evidence"])
                 self.assertEqual([], leaks(json.dumps(event)))
+
+        profile, = run_module(EVIDENCE, [
+            case(uri='/api/profile', body=FIXTURE_USER,
+                 headers=[('Authorization', 'Bearer SECRETTOKEN-9')]),
+        ], ownership=LEAK_OWNERSHIP)
+        profile = json.loads(profile)
+        profile['evidence']['self']['raw'] = FIXTURE_USER
+        safe = to_event(profile)['evidence']['self']
+        self.assertEqual({'credential', 'user'}, set(safe))
+        self.assertEqual([], leaks(json.dumps(safe)))
 
     def test_gateway_file_line_has_no_marker_in_any_scenario(self):
         for name, line in self.lines.items():
@@ -721,6 +792,7 @@ STUB = """
         access_log off;
         default_type application/json;
         location = /api/login { return 200 '{"token":"LOGINTOKEN-abc","user":{"id":"OWNERID-4242","email":"victim@example.com","password":"hashFIXTURE-abcdef"}}'; }
+        location = /api/profile { return 200 '{"user":{"id":"OWNERID-4242","email":"victim@example.com","notes":"MARKER-NOTE-777"}}'; }
         location /api/users/ { return 200 '{"user":{"id":"OWNERID-4242","email":"victim@example.com","notes":"MARKER-NOTE-777","credit_card":"4111111111111111"}}'; }
         location /api/list { return 200 '[{"user":{"id":1}},{"user":{"id":2}},{"user":{"id":3}}]'; }
         location /api/bad { return 200 '{"user": {"email": "victim@example.com"'; }
@@ -764,6 +836,7 @@ class EvidenceRealNginxTests(unittest.TestCase):
         auth = ['-H', 'Authorization: Bearer SECRETTOKEN-9']
         for key, args in {
                 'login': ['-X', 'POST', '-H', 'Content-Length: 0', 'http://127.0.0.1:8080/api/login'],
+                'profile': [*auth, 'http://127.0.0.1:8080/api/profile'],
                 'read': [*auth, 'http://127.0.0.1:8080/api/users/42?note=LEAKQ-1&email=victim%40example.com&a=2'],
                 'list': [*auth, 'http://127.0.0.1:8080/api/list'], 'bad': [*auth, 'http://127.0.0.1:8080/api/bad'],
                 'err': [*auth, 'http://127.0.0.1:8080/api/err'], 'big': [*auth, 'http://127.0.0.1:8080/api/big.json'],
@@ -821,6 +894,8 @@ class EvidenceRealNginxTests(unittest.TestCase):
         self.assertEqual([pseud('OWNERID-4242')], found['read']['evidence']['owners']['ids'])
         self.assertEqual(pseud('OWNERID-4242'), found['login']['evidence']['login']['user'])
         self.assertEqual(jprint('LOGINTOKEN-abc'), found['login']['evidence']['login']['token'])
+        self.assertEqual({'credential': jprint('SECRETTOKEN-9'), 'user': pseud('OWNERID-4242')},
+                         found['profile']['evidence']['self'])
         self.assertEqual(jprint('SECRETTOKEN-9'), self.line('read')['request']['headers']['authorization'])
 
     def test_no_marker_in_the_gateway_file_or_container_stdout_stderr(self):
