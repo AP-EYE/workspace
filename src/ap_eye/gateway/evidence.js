@@ -15,7 +15,6 @@
 import origin from 'origin.js';  // IP·UA 지문과 종류(#188)
 import log from 'log.js';  // #295 일반 로그와 같은 부분 마스킹 규칙
 
-const crypto = require('crypto');
 const fs = require('fs');
 
 const EVIDENCE_SCHEMA = 'ap-eye.request-evidence/1';
@@ -23,27 +22,9 @@ const BODY_LIMIT = 65536;  // 응답 본문을 읽는 최대 길이. 넘으면 �
 const JSON_TYPE = /json/i;
 const MAX_OWNERS = 64;
 
-// 지문. 같은 값이면 같은 지문. 키가 없으면 null (log.js와 같은 규칙: hmac: + 16 hex)
-function print(text) {
-    const key = process.env.AP_EYE_LOG_KEY;
-    return key ? 'hmac:' + crypto.createHmac('sha256', key).update(text).digest('hex').slice(0, 16) : null;
-}
-
-// 소유자·로그인 사용자 ID는 같은 도메인으로 가명화한다: 같은 원본 ID <=> 같은 가명
+// 소유자·로그인 사용자 ID는 같은 도메인으로 가명화한다.
 function pseudonym(value) {
-    return print('id:' + String(value));
-}
-
-// 쿠키는 이름별 지문(log.js와 같은 규칙). 빈 값은 빈 문자열
-function cookieFingerprints(text) {
-    const out = {};
-    text.split(';').forEach(function (part) {
-        const cut = part.indexOf('=');
-        const name = cut < 0 ? '' : part.slice(0, cut).trim();
-        const value = (cut < 0 ? part : part.slice(cut + 1)).trim();
-        out[name] = value ? (print(value) || '***') : '';
-    });
-    return out;
+    return log.print('id:' + String(value));
 }
 
 // 인증 헤더 지문: "Bearer abc" -> print("abc"). 로그인 응답의 token 지문과 같아야 한 사용자로 이어진다
@@ -51,29 +32,14 @@ function authorizationFingerprint(value) {
     if (typeof value !== 'string' || !value) {
         return null;
     }
-    return print(value.replace(/^[A-Za-z][\w-]*\s+/, ''));
+    return log.print(value.replace(/^[A-Za-z][\w-]*\s+/, ''));
 }
 
-// 요청 본문 바이트: 명시적 Content-Length 하나, 아니면 HTTP/1 틀(본문 없음 = 0). chunked는 메모리에 받은 길이, 없으면 모름(null)
 function requestBodyBytes(r) {
-    const raw = r.rawHeadersIn || [];
-    let lengths = 0;
-    let encoded = false;
-    for (let i = 0; i < raw.length; i++) {
-        const name = String(raw[i][0]).toLowerCase();
-        if (name === 'content-length') lengths++;
-        if (name === 'transfer-encoding') encoded = true;
-    }
-    if (encoded) {
-        const text = r.variables.request_body;
+    return origin.requestBodyBytes(r, function (request) {
+        const text = request.variables.request_body;
         return text ? Buffer.from(text).length : null;
-    }
-    if (lengths > 1) return null;
-    if (lengths === 1) {
-        const text = String(r.headersIn['Content-Length']).trim();
-        return /^[0-9]{1,12}$/.test(text) ? Number(text) : null;
-    }
-    return /^HTTP\/1\.[01]$/.test(String(r.variables.server_protocol || '')) ? 0 : null;
+    });
 }
 
 // 쿼리 파라미터 수: 비어 있지 않은 &-조각 수(같은 이름 반복은 따로 센다). 쿼리가 없으면 0
@@ -83,23 +49,14 @@ function queryParamCount(uri) {
     return uri.slice(cut + 1).split('&').filter(function (part) { return part.length > 0; }).length;
 }
 
-// 불투명 상관 ID: 정규 UUID 또는 32 hex만 받는다. 토큰·경로·자유 텍스트는 버린다. 없으면 nginx $request_id, 그것도 아니면 null
-const OPAQUE_ID = /^(?:[0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
 // nginx의 $request_id는 이름으로 읽으면(설정에서 쓰지 않은 변수) 읽을 때마다 새 값이 만들어진다. 헤더 응답(X-Request-ID)과
 // access.log 줄이 같은 ID를 가지도록 처음 고른 값을 js_var $ap_eye_rid에 고정한다(실제 nginx 1.31 + njs에서 확인).
 function requestId(r) {
     const stored = r.variables.ap_eye_rid;
-    if (typeof stored === 'string' && OPAQUE_ID.test(stored)) return stored;
-    const candidates = [r.headersIn['X-Request-ID'], r.variables.request_id];
-    for (let i = 0; i < candidates.length; i++) {
-        const value = candidates[i];
-        if (typeof value === 'string' && OPAQUE_ID.test(value.toLowerCase())) {
-            const chosen = value.toLowerCase();
-            r.variables.ap_eye_rid = chosen;
-            return chosen;
-        }
-    }
-    return null;
+    if (origin.isRequestId(stored)) return stored;
+    const chosen = origin.requestId(r);
+    if (chosen) r.variables.ap_eye_rid = chosen;
+    return chosen;
 }
 
 // ---- 소유권 설정: screening/ownership.py와 같은 의미(JSON Pointer, {name} 경로, items/visibility/public) ----
@@ -271,7 +228,7 @@ function derive(method, path, status, text, complete, config, setCookies) {
             credential = issuedCookie(setCookies, login.cookie);  // 쿠키 값은 지문으로만 쓰고 버린다
         }
         if (credential !== null && userId !== null) {
-            const credentialPrint = print(credential);
+            const credentialPrint = log.print(credential);
             const userPrint = pseudonym(userId);
             if (credentialPrint && userPrint) evidence.login = {token: credentialPrint, user: userPrint};
         }
@@ -317,12 +274,12 @@ function line(r) {
     const headers = {};
     const authorization = authorizationFingerprint(r.headersIn.Authorization);
     if (authorization) headers.authorization = authorization;
-    if (r.headersIn.Cookie) headers.cookie = cookieFingerprints(r.headersIn.Cookie);
+    if (r.headersIn.Cookie) headers.cookie = log.cookies({}, r.headersIn.Cookie, false);
     const requestBytes = requestBodyBytes(r);
     const record = {
         time: v.time_iso8601,
-        client: origin.client(r, print),
-        connection: {id: print(v.remote_addr + ' ' + v.remote_port + ' ' + v.connection) || '', seq: Number(v.connection_requests)},
+        client: origin.client(r, log.print),
+        connection: log.connection(v),
         method: r.method,
         host: v.host,
         path: path,

@@ -3,8 +3,6 @@
 
 import origin from 'origin.js';  // IP·UA 지문과 종류(#188)
 
-const crypto = require('crypto');
-
 const BODY_LIMIT = 65536;  // 본문을 읽는 최대 길이(약 64KiB). 넘으면 잘려서 내용을 남기지 않는다(withheld)
 const FORM_TYPE = /x-www-form-urlencoded/i;
 // 키를 확실히 찾아 가릴 수 있는 형식만 내용을 남긴다. XML·텍스트·HTML은 가리지 못한 값이 남을 수 있어 남기지 않는다
@@ -23,8 +21,18 @@ function secretName(name) {
 
 // 지문. 같은 값이면 같은 지문이 나와서 원문 없이 요청자를 묶을 수 있다. 키가 없으면 null
 function print(text) {
-    const key = process.env.AP_EYE_LOG_KEY;
-    return key ? 'hmac:' + crypto.createHmac('sha256', key).update(text).digest('hex').slice(0, 16) : null;
+    return origin.fingerprint(text, 16);
+}
+
+// #224 같은 TCP 연결의 요청은 주소·포트·연결 번호로 묶는다. seq는 연결 안에서 몇 번째 요청인지 나타낸다.
+function connection(v) {
+    return {id: print(v.remote_addr + ' ' + v.remote_port + ' ' + v.connection) || '', seq: Number(v.connection_requests)};
+}
+
+// 일반 로그는 chunked인 경우만 메모리의 본문 길이를 센다.
+function requestBodyBytes(r, text) {
+    return /chunked/i.test(r.headersIn['Transfer-Encoding'] || '')
+        ? (text ? Buffer.from(text).length : null) : Number(r.headersIn['Content-Length'] || 0);
 }
 
 // Unicode 코드 포인트 기준 앞 3글자 + 고정 ***. 짧거나 손상된 값은 ***, 빈 값은 빈 문자열.
@@ -95,8 +103,7 @@ function previews(r) {
     const uri = v.request_uri || '';
     const cut = uri.indexOf('?');
     const text = v.request_body || '';
-    const bytes = /chunked/i.test(r.headersIn['Transfer-Encoding'] || '')
-        ? (text ? Buffer.from(text).length : null) : Number(r.headersIn['Content-Length'] || 0);
+    const bytes = requestBodyBytes(r, text);
     return {
         request: side(r.rawHeadersIn, text.slice(0, BODY_LIMIT), r.headersIn['Content-Type'], bytes,
             cut < 0 ? '' : uri.slice(cut + 1)),
@@ -240,17 +247,12 @@ function line(r) {
     const uri = v.request_uri || '';
     const cut = uri.indexOf('?');
     const requestText = v.request_body || '';
-    // chunked 요청에는 Content-Length가 없다. 받은 본문 길이로 세고, 메모리에 없으면 크기를 모른다(null)
-    const requestBytes = /chunked/i.test(r.headersIn['Transfer-Encoding'] || '')
-        ? (requestText ? Buffer.from(requestText).length : null)
-        : Number(r.headersIn['Content-Length'] || 0);
+    const requestBytes = requestBodyBytes(r, requestText);
     return JSON.stringify({
         time: v.time_iso8601,
         request_id: v.request_id,
         client: origin.client(r, print),
-        // #224 같은 TCP 연결(keep-alive)로 온 요청은 같은 클라이언트다. IP가 같아도(NAT) 갈린다.
-        // 연결 번호는 nginx를 다시 켜면 1부터 다시 세서, 접속 주소·포트와 묶어 지문으로 남긴다. seq는 연결 안에서 몇 번째 요청인지
-        connection: {id: print(v.remote_addr + ' ' + v.remote_port + ' ' + v.connection) || '', seq: Number(v.connection_requests)},
+        connection: connection(v),
         method: r.method,
         host: v.host,
         path: cut < 0 ? uri : uri.slice(0, cut),
@@ -272,4 +274,5 @@ function line(r) {
     });
 }
 
-export default {capture: capture, line: line, body: body, maskPairs: maskPairs, headers: headers, previews: previews};
+export default {capture: capture, line: line, body: body, maskPairs: maskPairs, headers: headers, previews: previews,
+                print: print, connection: connection, cookies: cookies};

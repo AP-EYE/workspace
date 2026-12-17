@@ -9,7 +9,6 @@ wiring only, not measured normal traffic, not an operator-chosen baseline); it n
 """
 from __future__ import annotations
 
-import hashlib
 import json
 import logging
 import os
@@ -20,6 +19,8 @@ from pathlib import Path
 
 from psycopg.types.json import Jsonb
 
+from ap_eye.json_utils import json_digest
+from ap_eye.measurements import parse_utc
 from ap_eye.model.routing import route_first_stage, sequential_first_stage
 from .stage2_jobs import enqueue
 
@@ -232,10 +233,7 @@ logger = logging.getLogger(__name__)
 
 
 def _utc(value: str) -> datetime:
-    moment = datetime.fromisoformat(value.replace('Z', '+00:00'))
-    if moment.utcoffset() is None:
-        raise ValueError('window start needs a timezone')
-    return moment.astimezone(timezone.utc)
+    return parse_utc(value, missing_timezone='window start needs a timezone')
 
 
 def _stamp(moment: datetime) -> str:
@@ -243,8 +241,7 @@ def _stamp(moment: datetime) -> str:
 
 
 def _digest(value: object) -> str:
-    return hashlib.sha256(json.dumps(value, sort_keys=True, ensure_ascii=False,
-                                     separators=(',', ':'), allow_nan=False).encode('utf-8')).hexdigest()
+    return json_digest(value, ensure_ascii=False)
 
 
 def _result_decision(result: object) -> dict:

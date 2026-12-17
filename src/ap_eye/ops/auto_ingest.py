@@ -56,6 +56,19 @@ def _tail_at_end(stream, offset: int) -> bytes:
     return stream.read(min(offset, 256))
 
 
+def _lock_cursor(conn, key: str) -> dict | None:
+    """Serialize writers in the caller's transaction, even before the first cursor exists."""
+    conn.execute('SELECT pg_advisory_xact_lock(hashtext(%s))', (key,))
+    row = conn.execute("SELECT payload FROM ops_records WHERE kind='ingest_cursor' AND id=%s FOR UPDATE",
+                       (key,)).fetchone()
+    return row['payload'] if row else None
+
+
+def _save_cursor(conn, key: str, state: dict) -> None:
+    conn.execute("INSERT INTO ops_records (id, kind, username, payload) VALUES (%s,'ingest_cursor','gateway-worker',%s) "
+                 'ON CONFLICT (id) DO UPDATE SET payload=EXCLUDED.payload', (key, Jsonb(state)))
+
+
 def _invalid_record_gap(conn, key: str, previous: dict, environment: str,
                         source_id: str, identity: str, offset: int, reason: str,
                         failed: int = 1) -> dict:
@@ -64,8 +77,7 @@ def _invalid_record_gap(conn, key: str, previous: dict, environment: str,
              'reason': reason, 'failed': previous.get('failed', 0) + failed,
              'received': previous.get('received', 0), 'parsed': previous.get('parsed', 0),
              'checked_at': datetime.now(timezone.utc).isoformat()}
-    conn.execute("INSERT INTO ops_records (id,kind,username,payload) VALUES (%s,'ingest_cursor','gateway-worker',%s) "
-                 'ON CONFLICT (id) DO UPDATE SET payload=EXCLUDED.payload', (key, Jsonb(state)))
+    _save_cursor(conn, key, state)
     return {'state': 'gap', 'parsed': 0, 'failed': failed,
             'pending_bytes': 0, 'evaluations_changed': 0}
 
@@ -73,10 +85,8 @@ def _invalid_record_gap(conn, key: str, previous: dict, environment: str,
 def recover_gap(conn, path: Path, environment: str, token: str) -> dict:
     """Explicitly discard an uncertain tail at a checked EOF; start a new source generation."""
     key = _cursor_id(path, environment)
-    conn.execute('SELECT pg_advisory_xact_lock(hashtext(%s))', (key,))
-    row = conn.execute("SELECT payload FROM ops_records WHERE kind='ingest_cursor' AND id=%s FOR UPDATE",
-                       (key,)).fetchone()
-    if not row or row['payload'].get('state') != 'gap':
+    previous = _lock_cursor(conn, key)
+    if not previous or previous.get('state') != 'gap':
         raise ValueError('No ingestion gap is waiting for recovery')
     with path.open('rb') as stream:
         stat = os.fstat(stream.fileno())
@@ -89,11 +99,11 @@ def recover_gap(conn, path: Path, environment: str, token: str) -> dict:
         now = datetime.now(timezone.utc)
         seconds = rule_snapshot(conn)[0]['window_seconds']
         next_window = datetime.fromtimestamp((int(now.timestamp()) // seconds + 1) * seconds, timezone.utc)
-        state = {**row['payload'], 'state': 'waiting', 'reason': 'lost requests acknowledged; awaiting new complete window',
+        state = {**previous, 'state': 'waiting', 'reason': 'lost requests acknowledged; awaiting new complete window',
                  'file_id': f'{stat.st_dev}:{stat.st_ino}', 'offset': stat.st_size,
                  'tail_digest': hashlib.sha256(b'' if not stat.st_size else _tail_at_end(stream, stat.st_size)).hexdigest(),
                  'generation': secrets.token_hex(12), 'events': [], 'chart_events': [],
-                 'discarded_batch_id': row['payload'].get('batch_id'),
+                 'discarded_batch_id': previous.get('batch_id'),
                  'security': {'evaluated': 0, 'alert_count': 0, 'unavailable': 0, 'alerts': []},
                  'batch_id': None, 'min_valid_start': next_window.isoformat(),
                  'checked_at': now.isoformat()}
@@ -131,9 +141,7 @@ def ingest_once(dsn: str, path: Path, source_id: str, *, test_source: str | None
     key = _cursor_id(path, environment)
     with connect(dsn) as conn:
         with conn.transaction():
-            conn.execute('SELECT pg_advisory_xact_lock(hashtext(%s))', (key,))
-            row = conn.execute("SELECT payload FROM ops_records WHERE kind='ingest_cursor' AND id=%s FOR UPDATE", (key,)).fetchone()
-            previous = row['payload'] if row else {}
+            previous = _lock_cursor(conn, key) or {}
             applied = None
             if active is not None:
                 active.publish(conn)
@@ -182,8 +190,7 @@ def ingest_once(dsn: str, path: Path, source_id: str, *, test_source: str | None
                              'received': previous.get('received', 0), 'parsed': previous.get('parsed', 0),
                              'failed': previous.get('failed', 0)}
                     state.pop('reason', None)
-                    conn.execute("INSERT INTO ops_records (id,kind,username,payload) VALUES (%s,'ingest_cursor','gateway-worker',%s) "
-                                 'ON CONFLICT (id) DO UPDATE SET payload=EXCLUDED.payload', (key, Jsonb(state)))
+                    _save_cursor(conn, key, state)
                     return {'state': state['state'], 'parsed': 0, 'failed': 0,
                             'pending_bytes': pending, 'evaluations_changed': changed}
                 try:
@@ -292,8 +299,7 @@ def ingest_once(dsn: str, path: Path, source_id: str, *, test_source: str | None
                      'received': previous.get('received', 0) + counts['received'],
                      'parsed': previous.get('parsed', 0) + counts['parsed'],
                      'failed': previous.get('failed', 0) + counts['failed']}
-            conn.execute("INSERT INTO ops_records (id, kind, username, payload) VALUES (%s,'ingest_cursor','gateway-worker',%s) "
-                         'ON CONFLICT (id) DO UPDATE SET payload=EXCLUDED.payload', (key, Jsonb(state)))
+            _save_cursor(conn, key, state)
         _SEQUENCES[key] = sequence  # committed: the cursor moved past these lines
         if read_screening is not None:
             _SCREENING[key] = {'users': read_screening['users'], 'history': read_screening['history']}
@@ -305,17 +311,15 @@ def _record_failure(dsn: str, path: Path, source_id: str, environment: str, reas
     key = _cursor_id(path, environment)
     with connect(dsn) as conn:
         with conn.transaction():
-            conn.execute('SELECT pg_advisory_xact_lock(hashtext(%s))', (key,))
-            row = conn.execute("SELECT payload FROM ops_records WHERE kind='ingest_cursor' AND id=%s FOR UPDATE",
-                               (key,)).fetchone()
-            state = row['payload'] if row else {'source_name': source_id, 'environment': environment,
-                                               'received': 0, 'parsed': 0, 'failed': 0}
+            state = _lock_cursor(conn, key)
+            if state is None:
+                state = {'source_name': source_id, 'environment': environment,
+                         'received': 0, 'parsed': 0, 'failed': 0}
             if state.get('state') == 'gap':
                 return
             state = {**state, 'state': 'stopped' if reason == 'stopped' else 'error',
                      'reason': reason, 'checked_at': datetime.now(timezone.utc).isoformat()}
-            conn.execute("INSERT INTO ops_records (id,kind,username,payload) VALUES (%s,'ingest_cursor','gateway-worker',%s) "
-                         'ON CONFLICT (id) DO UPDATE SET payload=EXCLUDED.payload', (key, Jsonb(state)))
+            _save_cursor(conn, key, state)
 
 
 def run_worker(dsn: str, path: Path, source_id: str, stopped: threading.Event, *,

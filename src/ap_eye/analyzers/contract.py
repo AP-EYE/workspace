@@ -49,6 +49,8 @@ import math
 from datetime import datetime
 from typing import Any, Callable
 
+from ap_eye.measurements import finite
+
 STATUSES = ("ok", "unavailable", "error")
 RESULT_KEYS = ("analyzer", "version", "api_id", "status", "score", "threshold", "anomalous", "error", "detail")
 
@@ -140,7 +142,7 @@ def validate_input(data: dict) -> None:
     if not isinstance(observed, list) or len(observed) != len(features):
         raise ValueError("observed_window must have one value per feature")
     for row in [*baseline, observed]:  # finite real numbers only: no bool, NaN/Inf, text or null
-        if not all(type(value) in (int, float) and math.isfinite(value) for value in row):
+        if not all(finite(value) for value in row):
             raise ValueError("vector values must be finite real numbers")
     unit = data.get("unit", "window")
     if unit not in ("window", "request"):

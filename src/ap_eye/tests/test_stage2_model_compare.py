@@ -5,7 +5,7 @@ import unittest
 
 from ap_eye.experiments.stage2_model_compare import (
     EvaluationError, ProviderReply, build_schedule, canonical, digest, load_cohort,
-    run_experiment, score_experiment,
+    run_experiment, score_experiment, validate_output,
 )
 from ap_eye.model.stage2_generation import REASONS
 
@@ -58,6 +58,14 @@ def fixture(root: Path, count=4, common=None, commons=None):
 
 
 class Stage2ModelCompareTests(unittest.TestCase):
+    def test_nested_duplicate_keys_remain_distinct_from_invalid_json(self):
+        with tempfile.TemporaryDirectory() as folder:
+            lock, inputs, _ = fixture(Path(folder), 1)
+            case = load_cohort(lock, inputs).cases[0]
+            self.assertEqual(('format_error', None, 'duplicate_json_key'),
+                             validate_output('{"nested":{"key":0,"key":1}}', case))
+            self.assertEqual(('format_error', None, 'invalid_json'), validate_output('{', case))
+
     def test_rejects_non_allowlisted_common_input_before_provider_call(self):
         safe = {'log_facts': {}, 'observations': {}, 'conclusion_reasons': REASONS}
         invalid = [

@@ -285,12 +285,22 @@ class ReplayTests(unittest.TestCase):
         self.assertIsNone(result['signals']['burst']['matched'])
         self.assertEqual(result['observed']['requests'], 5)
 
+    def test_overlapping_prefixes_keep_history_and_all_consumed_events(self):
+        config = make_config({'sequence': {'enabled': True, 'alert': True,
+            'scope': {'type': 'last_requests', 'count': 4},
+            'all': [{'metric': 'fixed_status_404_count', 'op': 'gte', 'value': 1}]}})
+        prior = {**event(1, 1), 'timestamp': '2026-09-30T23:59:59Z'}
+        events = [prior, event(1, 2), event(1, 2), event(2, 3)]
+        for rows, expected in ((events[:3], None), (events, None), (events + [event(3, 4, status=404)], True)):
+            with self.subTest(count=len(rows)):
+                _, result, used = evaluate_events(rows, api_id=API, actor='alice', start=START,
+                                                  seconds=300, config=config)
+                self.assertIs(result['signals']['sequence']['matched'], expected)
+                self.assertEqual([id(row) for row in used], [id(row) for row in rows])
+
     def test_last_requests_scope_worst_case_cost_is_bounded(self):
-        # #152 review: cost of a last_requests scope is roughly
-        # bucket_size * min(count, bucket_size) aggregate_window calls.
-        # This measures the documented worst case (count == bucket_size == 5000,
-        # the validated maximum for scope.count) so a future change that makes
-        # it asymptotically worse is caught by a regression in CI time, not silently.
+        # #152 review: maximum scope.count and a bucket of the same size.
+        # Recomputing every incomplete prefix used to make this case quadratic.
         import time
         config = make_config({'dense': {'enabled': True, 'alert': True,
             'scope': {'type': 'last_requests', 'count': 5000},

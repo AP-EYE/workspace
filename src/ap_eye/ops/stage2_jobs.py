@@ -5,8 +5,6 @@ Ingestion only enqueues; inference never holds an ingestion transaction open.
 """
 from __future__ import annotations
 
-import hashlib
-import json
 import logging
 import os
 import re
@@ -17,6 +15,7 @@ from http.client import HTTPException
 from psycopg.types.json import Jsonb
 
 from ap_eye.inventory.store import connect
+from ap_eye.json_utils import json_digest
 from ap_eye.collector.exact_search import CollectionError
 from ap_eye.model.contract import STAGE2_RESULT_VERSION, Stage2ContractError
 from ap_eye.model.routing import ROUTING_VERSION, route_first_stage
@@ -53,8 +52,7 @@ def _canonical_numbers(value):
 
 
 def digest(value) -> str:
-    return hashlib.sha256(json.dumps(_canonical_numbers(value), sort_keys=True, ensure_ascii=False,
-                                     separators=(',', ':'), allow_nan=False).encode('utf-8')).hexdigest()
+    return json_digest(_canonical_numbers(value), ensure_ascii=False)
 
 
 def source_signature(payload: dict) -> str:
@@ -71,8 +69,7 @@ def source_signature(payload: dict) -> str:
 def legacy_source_signature(payload: dict) -> str:
     """The exact pre-#238 signature (no routing fields, no -0.0 canonicalization), for matching old jobs only."""
     value = {key: payload.get(key) for key in LEGACY_SIGNATURE_KEYS}
-    return hashlib.sha256(json.dumps(value, sort_keys=True, ensure_ascii=False, separators=(',', ':'),
-                                     allow_nan=False).encode('utf-8')).hexdigest()
+    return json_digest(value, ensure_ascii=False)
 
 
 def _legacy_shaped(payload: dict) -> bool:
@@ -319,6 +316,14 @@ def _source(conn, job):
     return payload is not None and matches_source(job, payload)
 
 
+def _save_session_progress(conn, key: str, job: dict) -> None:
+    """Persist the intermediate state, marking stale work before the worker can continue."""
+    with conn.transaction():
+        if not _source(conn, job):
+            job['state'] = 'superseded'
+        conn.execute('UPDATE ops_records SET payload=%s WHERE id=%s', (Jsonb(job), key))
+
+
 def process_one(conn, environment: str, *, backend=None, ownership=_FROM_ENV) -> bool:
     """Called by the lock-owning worker; backend injection is for integration tests."""
     with conn.transaction():
@@ -368,36 +373,24 @@ def process_one(conn, environment: str, *, backend=None, ownership=_FROM_ENV) ->
                                          'result_version': STAGE2_RESULT_VERSION, 'analyzer_version': ANALYZER_VERSION})
             job['reason'] = None
             # Keep the successful tool audit even if the final model call is interrupted.
-            with conn.transaction():
-                if not _source(conn, job):
-                    job['state'] = 'superseded'
-                conn.execute('UPDATE ops_records SET payload=%s WHERE id=%s', (Jsonb(job), key))
+            _save_session_progress(conn, key, job)
             if job['state'] == 'superseded':
                 return True
         except CollectionError:
             job.update(state='failed', reason='session_collection_failed')
-            with conn.transaction():
-                if not _source(conn, job):
-                    job['state'] = 'superseded'
-                conn.execute('UPDATE ops_records SET payload=%s WHERE id=%s', (Jsonb(job), key))
+            _save_session_progress(conn, key, job)
             return True
         except (LookupError, OSError, URLError, HTTPException):
             job['state'] = 'pending' if time() < job['session_deadline'] else 'failed'
             job['reason'] = 'session_waiting' if job['state'] == 'pending' else 'session_unavailable'
             job['retry_after'] = time() + 5
-            with conn.transaction():
-                if not _source(conn, job):
-                    job['state'] = 'superseded'
-                conn.execute('UPDATE ops_records SET payload=%s WHERE id=%s', (Jsonb(job), key))
+            _save_session_progress(conn, key, job)
             return True
         except (ValueError, KeyError) as error:
             from .mcp_context import MCPContextError
             job.update(state='failed', reason=error.code if isinstance(error, MCPContextError) else 'session_invalid')
             job['context_model_calls'] = job.get('mcp', {}).get('context_model_calls', 0)
-            with conn.transaction():
-                if not _source(conn, job):
-                    job['state'] = 'superseded'
-                conn.execute('UPDATE ops_records SET payload=%s WHERE id=%s', (Jsonb(job), key))
+            _save_session_progress(conn, key, job)
             return True
     started = perf_counter()
     outcome = analyze_stage2(job['input'], analysis_id=job['analysis_id'], backend=backend, config=job['config'])

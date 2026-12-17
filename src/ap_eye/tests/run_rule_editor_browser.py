@@ -27,13 +27,16 @@ RULES = validate_rules({
                     'all': [{'metric': 'fixed_status_403_count', 'op': 'gte', 'value': 1}]}}})
 JS = SRC / 'ap_eye/ops/web/operations.js'
 CSS = SRC / 'ap_eye/ops/web/app.css'
+# This isolated editor fixture does not load the app.js shell.
+EDITOR_PAGE = '<!doctype html><main id="page" class="page"></main>'
+MOTION = 'const opsMotionQuery = {matches: true}; function opsMotionEntry() {}'
 
 with sync_playwright() as playwright:
     browser = playwright.chromium.launch(channel='chrome', headless=True)
     page = browser.new_page(viewport={'width': 1280, 'height': 900})
     errors = []
     page.on('pageerror', lambda error: errors.append(str(error)))
-    page.set_content('<main id="page" class="page"></main>')
+    page.set_content(EDITOR_PAGE)
     page.add_style_tag(path=str(CSS))
     page.add_script_tag(content=r'''
       const $ = (selector) => document.querySelector(selector);
@@ -43,6 +46,7 @@ with sync_playwright() as playwright:
       const kst = String;
       const api = async () => ({rules_revision: null});
     ''')
+    page.add_script_tag(content=MOTION)
     page.add_script_tag(path=str(JS))
     page.evaluate('''() => {
       document.querySelector('#page').innerHTML = opsSecurityStatus({security:{
@@ -170,6 +174,7 @@ with sync_playwright() as playwright:
     links.first.select_option('or')
     page.locator('#ops-condition-list > .rule-group-actions [data-add-condition]').click()
     expect(page.locator('[data-condition]')).to_have_count(3)
+    expect(page.locator('[data-rule-metric]').last).to_be_focused()
     links.nth(1).select_option('or')
     page.locator('#ops-rule-edit-form button[type=submit]').click()
     or_config = page.evaluate('JSON.parse(document.querySelector("[name=config]").value)')
@@ -198,6 +203,11 @@ with sync_playwright() as playwright:
     page.locator('#ops-condition-list [data-add-group]').first.click()
     expect(page.locator('[data-rule-group]')).to_have_count(2)
     nested_group = page.locator('[data-rule-group]').nth(1)
+    expect(nested_group.locator('[data-rule-metric]')).to_be_focused()
+    nested_group.locator('[data-remove-group]').click()
+    expect(page.locator('[data-rule-group]')).to_have_count(1)
+    expect(links).to_have_count(1)
+    page.locator('#ops-condition-list [data-add-group]').first.click()
     page.locator('#ops-rule-edit-form button[type=submit]').click()
     expect(page.locator('#ops-rule-edit-form [role=status]')).to_contain_text('묶음에는 조건이 2개')
     assert page.evaluate('JSON.parse(document.querySelector("[name=config]").value).rules.burst.when') is None
@@ -290,7 +300,7 @@ with sync_playwright() as playwright:
     saved_page = browser.new_page(viewport={'width': 1280, 'height': 900})
     saved_errors = []
     saved_page.on('pageerror', lambda error: saved_errors.append(str(error)))
-    saved_page.set_content('<main id="page" class="page"></main>')
+    saved_page.set_content(EDITOR_PAGE)
     saved_page.add_script_tag(content=r'''
       const $ = (selector) => document.querySelector(selector);
       const safe = (value) => String(value ?? '').replace(/[&<>"']/g, (char) =>
@@ -312,6 +322,7 @@ with sync_playwright() as playwright:
         throw new Error('unexpected path ' + path);
       };
     ''')
+    saved_page.add_script_tag(content=MOTION)
     saved_page.add_script_tag(path=str(JS))
     saved_page.evaluate('(() => { opsPost = window.mockPost; })()')
     saved_page.evaluate('''(rules) => {
@@ -361,7 +372,7 @@ with sync_playwright() as playwright:
     create_page = browser.new_page(viewport={'width': 1280, 'height': 900})
     create_errors = []
     create_page.on('pageerror', lambda error: create_errors.append(str(error)))
-    create_page.set_content('<main id="page" class="page"></main>')
+    create_page.set_content(EDITOR_PAGE)
     create_page.add_script_tag(content=r'''
       const $ = (selector) => document.querySelector(selector);
       const safe = (value) => String(value ?? '').replace(/[&<>"']/g, (char) =>
@@ -382,6 +393,7 @@ with sync_playwright() as playwright:
         return {id};
       };
     ''')
+    create_page.add_script_tag(content=MOTION)
     create_page.add_script_tag(path=str(JS))
     create_page.evaluate('(() => { opsPost = window.mockPost; })()')
     create_page.evaluate('''(rules) => {

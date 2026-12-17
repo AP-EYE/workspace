@@ -64,9 +64,23 @@ const actual=JSON.parse(await downloads[0].text());
 assert.equal(actual.analyses.length,1);
 assert.equal(actual.history[row.id].length,1);
 const importFile=async content=>el('#iv-import').listeners.change({target:{files:[{size:content.length,name:'case.json',text:async()=>content}],value:'case.json'}});
+const filters = ['#analysis-search', '#analysis-api', '#analysis-outcome', '#analysis-ml', '#analysis-order'];
+function setFilters() {
+  const values = ['notes', 'GET /notes', 'replay', 'missing', 'asc'];
+  filters.forEach((id, index) => { el(id).value = values[index]; });
+  return values;
+}
+const filterValues = () => filters.map(id => el(id).value);
+const reset = ['', 'all', 'all', 'all', 'asc'];
+setFilters();
+el('#analysis-clear').listeners.click();
+assert.deepEqual(filterValues(), reset);
+const previousFilters = setFilters();
 const before=el('#iv-detail').innerHTML;
 await importFile('{bad'); assert.equal(el('#iv-detail').innerHTML,before);
+assert.deepEqual(filterValues(), previousFilters);
 await importFile(JSON.stringify(actual));
+assert.deepEqual(filterValues(), reset);
 assert.equal(el('#iv-file-notice').hidden,false);
 assert.doesNotMatch(el('#iv-detail').innerHTML,/id="iv-rerun"|data-result-state=/);
 const count=requests.length, bound=bindings;
@@ -84,15 +98,24 @@ browser.replayPost=async(url, body)=>{
   return {id:'run-1'};
 };
 vm.runInContext('opsPost = replayPost;',browser);
+setFilters();
 await el('#iv-replay').listeners.change({target:{files:[{size:16,name:'sample.log',text:async()=>'gateway test log'}],value:'sample.log'}});
+assert.deepEqual(filterValues(), reset);
 assert.match(el('#iv-file-name').textContent,/로그 재분석/);
 assert.match(el('#iv-detail').innerHTML,/GET \/replay/);
 assert.match(el('#iv-detail').innerHTML,/판정 LLM<\/strong><span class="iv-path-result">생략<\/span>/);
 assert.match(el('#iv-counts').innerHTML,/전체/);
 await el('#iv-export').listeners.click();
 assert.equal(JSON.parse(await downloads[1].text()).analyses[0].id,replayRow.id);
+live.analyses.push({...replayRow, id:'skipped-live', payload:{origin:'auto_window', api_id:'GET /live'}});
+live.stage2['skipped-live'] = replayJob;
+browser.location.search = '?analysis=skipped-live';
+setFilters();
 await el('#iv-file-close').listeners.click();
 assert.equal(el('#iv-file-notice').hidden,true);
+assert.deepEqual(filterValues(), reset);
+assert.match(el('#iv-counts').innerHTML, /data-verdict-filter="skipped" aria-pressed="true"/);
+assert.match(el('#analysis-results').innerHTML, /data-investigation-select="skipped-live" aria-pressed="true"/);
 if (process.argv[2]) {
   const input=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));
   const archive=ctx.opsResultFileBuild(input.analyses,input.stage2,input.history,input.analyses[0]?.id);

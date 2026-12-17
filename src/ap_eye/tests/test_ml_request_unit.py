@@ -16,7 +16,8 @@ import skops.io as skops_io
 from ap_eye.analyzers import ml_bundle
 from ap_eye.analyzers.ml_bundle import BundleError, load_bundle, load_bundle_bytes
 from ap_eye.analyzers.ml_request_adapter import (ESTIMATOR_FEATURES, EXTRA_FEATURES, REQUEST_FEATURE_SCHEMA,
-                                                 REQUEST_FEATURES, project_requests, request_row, request_to_vector)
+                                                 REQUEST_FEATURES, project_requests, request_row, request_to_vector,
+                                                 safe_features, unscorable_reason, unscorable_reason_variable)
 from ap_eye.analyzers.ml_request_scoring import score_requests, window_requests
 from ap_eye.analyzers.ml_window_adapter import WINDOW_FEATURES
 from ap_eye.analyzers.train_ml_screening import main as train_cli
@@ -427,6 +428,27 @@ def legacy_v1_bundle(path: Path):
 
 
 class Request2ContractTests(unittest.TestCase):
+    def test_gateway_and_projection_agree_on_count_limits(self):
+        from ap_eye.collector.gateway import EVIDENCE_SCHEMA, to_event
+        for value, expected in ((0, 0), (100_000, 100_000), (100_001, None), (-1, None),
+                                (True, None), (1.0, None), (None, None)):
+            with self.subTest(value=value):
+                evidence = {'schema': EVIDENCE_SCHEMA, 'request': {'query_params': value},
+                            'response': {}, 'owners': {'status': 'not_configured', 'ids': []}}
+                event = to_event({'time': T0, 'method': 'GET', 'path': '/test', 'status': 200, 'evidence': evidence})
+                self.assertEqual(expected, event['evidence']['request']['query_params'])
+                projected = safe_features({'evidence': evidence})
+                self.assertEqual(-1 if expected is None else expected, projected['query_param_count'])
+
+    def test_variable_and_fixed_schemas_validate_only_their_own_measurements(self):
+        for value, reason in ((0, None), (0.5, None), (-1, 'missing_feature'), (True, 'invalid_feature'),
+                              (float('nan'), 'invalid_feature'), (float('inf'), 'invalid_feature')):
+            with self.subTest(value=value):
+                features = {**GOOD2, 'duration_ms': value}
+                self.assertEqual(reason, unscorable_reason(features))
+                self.assertEqual(reason, unscorable_reason_variable(['duration_ms'], features))
+                self.assertIsNone(unscorable_reason_variable(['response_bytes'], features))
+
     def test_persisted_and_estimator_order_are_exactly_the_frozen_contract(self):
         self.assertEqual('ap-eye.ml-request-features/2', REQUEST_FEATURE_SCHEMA)
         self.assertEqual('request', __import__('ap_eye.analyzers.ml_request_adapter', fromlist=['x']).REQUEST_UNIT)
