@@ -89,6 +89,21 @@ with sync_playwright() as playwright:
     page.locator('.ops-variable-panel summary').click()
     page.locator('[data-rule-edit="many_objects"]').click()
     expect(page.locator('#ops-rule-edit-form')).to_be_visible()
+    scope = page.locator('#ops-rule-edit-form [name=scope_type]')
+    expect(scope.locator('option:checked')).to_have_text('공통 시간 구간 (300초)')
+    for width in (390, 320):
+        page.set_viewport_size({'width': width, 'height': 844})
+        assert scope.evaluate('''select => {
+            const tools = select.closest('.inventory-tools');
+            const style = getComputedStyle(select);
+            const ctx = document.createElement('canvas').getContext('2d');
+            ctx.font = style.font;
+            const textWidth = ctx.measureText(select.selectedOptions[0].text).width;
+            const available = select.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+            // Reserve 20px for the native dropdown arrow.
+            return select.offsetWidth >= tools.clientWidth - 1 && textWidth + 20 <= available;
+        }'''), f'rule scope should show its full label at {width}px'
+    page.set_viewport_size({'width': 1280, 'height': 900})
     page.locator('#ops-rule-edit-form [name=scope_type]').select_option('last_requests')
     page.locator('#ops-rule-edit-form [name=scope_value]').fill('1')
     page.locator('#ops-rule-edit-form [name=description]').fill('단일 요청 감시')
