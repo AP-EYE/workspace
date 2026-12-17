@@ -22,7 +22,8 @@ from ap_eye.ops.server import create_app
 from ap_eye.tests.test_inventory_store import DSN
 from ap_eye.tests.test_ops import PASSWORD, OpsServerTests
 from ap_eye.tests.test_ops_ownership_settings import RAW, evidence_only, log_text
-from ap_eye.tests.test_owner_suggest import COMMON, LOGIN_LINES, LOGINS, NAMES, USERS, by_name, line, me, memos, vulnshop
+from ap_eye.tests.test_owner_suggest import (COMMON, LOGIN_LINES, LOGINS, NAMES, USERS, OthersOwnedTests, SameValueTests,
+                                            by_name, line, me, memos, payments, vulnshop)
 
 
 def main():
@@ -39,6 +40,14 @@ def main():
             'grouping': args.output / 'names-and-me.log'}
     logs['full'].write_text(log_text(vulnshop() + memos()), encoding='utf-8')
     logs['evidence'].write_text(log_text(evidence_only(vulnshop())), encoding='utf-8')
+    logs['no-login'] = args.output / 'vulnshop-memos-no-login.log'  # no login line to infer one from (#309)
+    logs['no-login'].write_text(log_text(vulnshop(logins=False) + memos()), encoding='utf-8')
+    logs['same-value'] = args.output / 'memos-same-value.log'  # /creatorId and /creator/id (#309)
+    logs['same-value'].write_text(log_text(SameValueTests().memos_twice()), encoding='utf-8')
+    logs['board'] = args.output / 'board.log'  # users read each other's posts (#309)
+    logs['board'].write_text(log_text(OthersOwnedTests().board()), encoding='utf-8')
+    logs['echo'] = args.output / 'payments-echo.log'  # the requester's ID next to the owner, others' reads (#326 review)
+    logs['echo'].write_text(log_text(payments(attacks=True)), encoding='utf-8')
     named = lambda u: {'user': {'username': NAMES[u], 'id': u}}
     logs['grouping'].write_text(log_text(LOGIN_LINES + by_name(4, named) + me(1)), encoding='utf-8')
     # #292 4th review: /me answering /ownerId next to names answering /id with four shared fields, and one
@@ -97,12 +106,55 @@ def main():
                 page.locator('#owner-file').set_input_files(str(logs['evidence']))
                 expect(page.locator('#owner-table')).to_contain_text('응답 본문이 남은 줄이 없어')
 
-                # A log.js log without login rules: candidates show, none is confident.
-                page.locator('#owner-file').set_input_files(str(logs['full']))
+                # A log.js log with no login rules and no login line: candidates show, none is confident.
+                page.locator('#owner-file').set_input_files(str(logs['no-login']))
                 expect(page.locator('#owner-table')).to_contain_text('GET /api/users/{id}')
-                expect(page.locator('#owner-table')).to_contain_text('검토 필요: 로그인 근거 없음')
+                expect(page.locator('#owner-table')).to_contain_text('검토 필요 로그인 근거 없음')
                 expect(page.locator('#owner-pick-confident')).to_have_count(0)
+                expect(page.locator('[data-owner-logins]')).to_have_count(0)
                 page.screenshot(path=str(args.output / 'no-login.png'), full_page=True)
+
+                # #309: no login rules, but the log has login lines: the found location is used, shown and copied.
+                page.locator('#owner-file').set_input_files(str(logs['full']))
+                expect(page.locator('[data-owner-logins]')).to_contain_text('로그에서 찾은 로그인 위치')
+                expect(page.locator('[data-owner-logins]')).to_contain_text('POST /api/auth/login')
+                expect(page.locator('[data-owner-logins]')).to_contain_text('사용자 ID /user/id')
+                expect(page.locator('#owner-pick-confident')).to_contain_text('2개')
+                page.screenshot(path=str(args.output / 'inferred-login.png'), full_page=True)
+                page.locator('#owner-use-logins').click()
+                found = json.loads(page.locator('#owner-config').input_value())
+                assert found['logins'] == LOGINS['logins'] and found['owners'] == {}, found
+                expect(page.locator('#owner-use-logins')).to_have_count(0)
+                expect(page.locator('[data-owner-logins]')).to_contain_text('logins에 들어 있어요')
+                page.locator('#owner-config').fill(json.dumps({'owners': {}, 'logins': {}}))
+                page.locator('#owner-pick-confident').click()  # the picks bring the logins they counted on
+                found = json.loads(page.locator('#owner-config').input_value())
+                assert found['logins'] == LOGINS['logins'] and len(found['owners']) == 2, found
+                expect(page.locator('#owner-status')).to_contain_text('로그인 위치도 logins에 넣었어요')
+                # #326 review: a login rule edited by hand after the suggestion withdraws the old confidence,
+                # is never replaced by the found one, and the suggestion is computed again with it.
+                mine = {'POST /api/auth/login': {'token': '/token', 'user': '/user/uid'}}
+                page.locator('#owner-config').fill(json.dumps({'owners': {}, 'logins': mine}))
+                page.locator('#owner-config').dispatch_event('change')
+                expect(page.locator('#owner-rerun')).to_be_visible()
+                expect(page.locator('#owner-pick-confident')).to_have_count(0)
+                expect(page.locator('#owner-use-logins')).to_have_count(0)
+                page.screenshot(path=str(args.output / 'stale-logins.png'), full_page=True)
+                page.locator('#owner-rerun').click()
+                expect(page.locator('#owner-rerun')).to_have_count(0)
+                expect(page.locator('#owner-source')).to_contain_text('확신 있는 API')
+                assert json.loads(page.locator('#owner-config').input_value())['logins'] == mine
+                # Back to the rules the suggestion used: the confidence comes back without a new suggestion.
+                page.locator('#owner-config').fill(json.dumps({'owners': {}, 'logins': {}}))
+                page.locator('#owner-file').set_input_files(str(logs['full']))
+                expect(page.locator('#owner-pick-confident')).to_contain_text('2개')
+                page.locator('#owner-config').fill(json.dumps({'owners': {}, 'logins': mine}))
+                page.locator('#owner-config').dispatch_event('change')
+                expect(page.locator('#owner-pick-confident')).to_have_count(0)
+                page.locator('#owner-config').fill(json.dumps({'owners': {}, 'logins': {}}))
+                page.locator('#owner-config').dispatch_event('change')
+                expect(page.locator('#owner-pick-confident')).to_contain_text('2개')
+                page.locator('#owner-config').fill(json.dumps({'owners': {}, 'logins': {}}))
 
                 # Login rules in the JSON, suggest again: now both APIs are confident; picking is a click.
                 page.locator('#owner-config').fill(json.dumps({'owners': {}, **LOGINS}))
@@ -120,6 +172,28 @@ def main():
                 after = json.loads(page.locator('#owner-config').input_value())
                 assert after['owners'] == {'GET /api/memo': {'owner': '/creatorId', 'items': '/data'}}, after
                 page.locator('input[name="owner-1"][value="0"]').check()
+
+                # #309: two fields with the same value on every memo are one candidate; the other is named beside it.
+                saved_config = page.locator('#owner-config').input_value()
+                page.locator('#owner-file').set_input_files(str(logs['same-value']))
+                expect(page.locator('#owner-table')).to_contain_text('값이 늘 같은 위치: /data[]/creator/id')
+                expect(page.locator('#owner-table')).not_to_contain_text('다음 후보와 비슷')
+                page.screenshot(path=str(args.output / 'same-value.png'), full_page=True)
+                # #309: a board, user IDs of others everywhere: sent to review with the reason and the advice.
+                page.locator('#owner-file').set_input_files(str(logs['board']))
+                expect(page.locator('#owner-table')).to_contain_text('검토 필요 남의 것을 보는 게 정상인 API(공개 글)일 수 있음')
+                expect(page.locator('#owner-table')).to_contain_text('/authorId의 값은 사용자 ID인데 대부분 요청자 본인이 아니에요')
+                expect(page.locator('#owner-table')).to_contain_text('다른 사용자의 ID')
+                page.screenshot(path=str(args.output / 'board.png'), full_page=True)
+                # #326 review: the field an echo was told apart from goes to review, the echo named beside it.
+                page.locator('#owner-file').set_input_files(str(logs['echo']))
+                expect(page.locator('#owner-table')).to_contain_text('검토 필요 다른 필드를 요청자 ID로 보고 고른 1순위라 확인 필요')
+                expect(page.locator('#owner-table')).to_contain_text('요청자 ID로 본 필드(/debug/looked_up_by/id)의 값이 달랐어요')
+                expect(page.locator('#owner-table')).to_contain_text('요청자 ID로 본 필드와 값이 갈림')
+                page.screenshot(path=str(args.output / 'echo.png'), full_page=True)
+                page.locator('#owner-config').fill(saved_config)
+                page.locator('#owner-file').set_input_files(str(logs['full']))
+                expect(page.locator('#owner-pick-confident')).to_contain_text('2개')
 
                 # #292 review: picking the same field again keeps the public exception the person wrote.
                 memos_rule = {'owner': '/creatorId', 'items': '/data', 'visibility': '/visibility', 'public': ['PUBLIC']}
