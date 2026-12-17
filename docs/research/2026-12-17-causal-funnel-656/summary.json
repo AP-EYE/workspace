@@ -1,0 +1,344 @@
+{
+  "issue": 368,
+  "scope": "fixed offline archive; aggregate only",
+  "source_commit": "081d0ae35f3378750f00d0e6feeddc92ab6a07c7",
+  "analyzer": "ap-eye.stage2-analyzer/18",
+  "start_utc": "2026-12-17T11:50:42.890737Z",
+  "end_utc": "2026-12-17T12:05:47.440143Z",
+  "config": {
+    "backend": "ollama",
+    "model": "qwen3.5:4b",
+    "model_version": "d8b0f5e9760cd1682034f292d7ef72ec46f432149be0df7574bf2d6e92e38c04",
+    "data_scope": "summary",
+    "temperature": 0,
+    "max_output_tokens": 2048,
+    "decision_repetitions": 3,
+    "timeout_seconds": 300,
+    "num_ctx": 16384,
+    "think": false
+  },
+  "prefix_previews": false,
+  "through_anchor": true,
+  "identity_missing": 591,
+  "feature_delta_vs_344": {
+    "record_sequential": 4
+  },
+  "same_timestamp_history": 213,
+  "history_all": {
+    "order": 265,
+    "same": 280,
+    "future": 111
+  },
+  "history_after_ml": {
+    "order": 60,
+    "same": 37,
+    "future": 30
+  },
+  "jev_after_ml": {
+    "insufficient": 76,
+    "not_reused": 30,
+    "suspect": 20,
+    "normal": 1
+  },
+  "jev_external_calls": 0,
+  "jev_cost_usd": 0,
+  "jev_version": "jev-1.14.0",
+  "causal_mismatch_after_ml": 31,
+  "normal_overridden": 0,
+  "handoff": {
+    "insufficient": 80,
+    "suspect": 46
+  },
+  "models": {
+    "cblof": {
+      "threshold": 0.9989517053649181,
+      "alert": 635,
+      "max_abs_delta": 0.007675304610927469,
+      "matching_decisions": 656,
+      "model_sha256": "911726528aa94620996f945d74389bd6f969fb61575e9f213beb1d81c5471bf3"
+    },
+    "ocsvm": {
+      "threshold": 25.156919068619345,
+      "alert": 656,
+      "max_abs_delta": 0.0,
+      "matching_decisions": 656,
+      "model_sha256": "1a1f75e35c37510e35bf7e6c4e41f7e24dd42734b115dc77b88daa9ad35cc5f9"
+    }
+  },
+  "primary_model": "cblof",
+  "ml_input_comparison": {
+    "cblof": {
+      "threshold": 0.9989517053649181,
+      "alert": 635,
+      "max_abs_delta": 0.0,
+      "matching_decisions": 656,
+      "model_sha256": "911726528aa94620996f945d74389bd6f969fb61575e9f213beb1d81c5471bf3"
+    },
+    "ocsvm": {
+      "threshold": 25.156919068619345,
+      "alert": 656,
+      "max_abs_delta": 0.0,
+      "matching_decisions": 656,
+      "model_sha256": "1a1f75e35c37510e35bf7e6c4e41f7e24dd42734b115dc77b88daa9ad35cc5f9"
+    }
+  },
+  "total": 656,
+  "gold": {
+    "bola": 35,
+    "normal": 611,
+    "pending": 10
+  },
+  "filter_breakdown": {
+    "3_no_object_data": 36,
+    "1_non_2xx": 350,
+    "2_public_or_self_endpoint": 143
+  },
+  "stages": [
+    {
+      "stage": "rule",
+      "entered": 656,
+      "removed": 529,
+      "removed_gold": {
+        "bola": 0,
+        "normal": 529,
+        "pending": 0
+      },
+      "remaining": 127,
+      "remaining_gold": {
+        "bola": 35,
+        "normal": 82,
+        "pending": 10
+      }
+    },
+    {
+      "stage": "ml",
+      "entered": 127,
+      "removed": 0,
+      "removed_gold": {
+        "bola": 0,
+        "normal": 0,
+        "pending": 0
+      },
+      "remaining": 127,
+      "remaining_gold": {
+        "bola": 35,
+        "normal": 82,
+        "pending": 10
+      }
+    },
+    {
+      "stage": "jev",
+      "entered": 127,
+      "removed": 1,
+      "removed_gold": {
+        "bola": 0,
+        "normal": 1,
+        "pending": 0
+      },
+      "remaining": 126,
+      "remaining_gold": {
+        "bola": 35,
+        "normal": 81,
+        "pending": 10
+      }
+    }
+  ],
+  "stage2": {
+    "all": {
+      "n": 126,
+      "confusion": {
+        "bola": {
+          "bola": 27,
+          "normal": 0,
+          "pending": 8,
+          "unresolved": 0,
+          "error": 0
+        },
+        "normal": {
+          "bola": 1,
+          "normal": 40,
+          "pending": 40,
+          "unresolved": 0,
+          "error": 0
+        },
+        "pending": {
+          "bola": 0,
+          "normal": 0,
+          "pending": 10,
+          "unresolved": 0,
+          "error": 0
+        }
+      },
+      "predicted": {
+        "bola": 28,
+        "normal": 40,
+        "pending": 58,
+        "unresolved": 0,
+        "error": 0
+      },
+      "tp": 27,
+      "fp": 1,
+      "fn": 8,
+      "precision": 0.96428571,
+      "recall": 0.77142857,
+      "hold_rate": 0.46031746,
+      "f1": 0.85714286,
+      "correct_3way": 77
+    },
+    "log_rules": {
+      "n": 68,
+      "confusion": {
+        "bola": {
+          "bola": 27,
+          "normal": 0,
+          "pending": 0,
+          "unresolved": 0,
+          "error": 0
+        },
+        "normal": {
+          "bola": 1,
+          "normal": 40,
+          "pending": 0,
+          "unresolved": 0,
+          "error": 0
+        },
+        "pending": {
+          "bola": 0,
+          "normal": 0,
+          "pending": 0,
+          "unresolved": 0,
+          "error": 0
+        }
+      },
+      "predicted": {
+        "bola": 28,
+        "normal": 40,
+        "pending": 0,
+        "unresolved": 0,
+        "error": 0
+      },
+      "tp": 27,
+      "fp": 1,
+      "fn": 0,
+      "precision": 0.96428571,
+      "recall": 1.0,
+      "hold_rate": 0.0,
+      "f1": 0.98181818,
+      "correct_3way": 67
+    },
+    "model": {
+      "n": 58,
+      "confusion": {
+        "bola": {
+          "bola": 0,
+          "normal": 0,
+          "pending": 8,
+          "unresolved": 0,
+          "error": 0
+        },
+        "normal": {
+          "bola": 0,
+          "normal": 0,
+          "pending": 40,
+          "unresolved": 0,
+          "error": 0
+        },
+        "pending": {
+          "bola": 0,
+          "normal": 0,
+          "pending": 10,
+          "unresolved": 0,
+          "error": 0
+        }
+      },
+      "predicted": {
+        "bola": 0,
+        "normal": 0,
+        "pending": 58,
+        "unresolved": 0,
+        "error": 0
+      },
+      "tp": 0,
+      "fp": 0,
+      "fn": 8,
+      "precision": null,
+      "recall": 0.0,
+      "hold_rate": 1.0,
+      "f1": 0.0,
+      "correct_3way": 10
+    }
+  },
+  "schema_check": {
+    "cases": 126,
+    "log_rules": 68,
+    "model_cases": 58,
+    "hold_only": 58,
+    "without_authorization_ref": 53,
+    "version": "ap-eye.stage2-analyzer/18",
+    "distinct_prepared": 125
+  },
+  "historical_audit": {
+    "pr350": {
+      "cases": 49,
+      "log_rules": 16,
+      "model_cases": 33,
+      "hold_only": 33,
+      "without_authorization_ref": 33,
+      "version": "ap-eye.stage2-analyzer/16",
+      "distinct_prepared": 49
+    },
+    "pr343": {
+      "quality_cases": 30,
+      "decision_choices": [
+        "normal",
+        "hold",
+        "bola"
+      ],
+      "quality_decisions": {
+        "normal": 18,
+        "bola": 8,
+        "hold": 4
+      },
+      "calls_sha256": "08b4f2d10090d6ec920a85c2d74f78fdeebb5d73236a3a637a4aa9a2012f909a"
+    },
+    "overlap": {
+      "both": 18,
+      "both_model": 10,
+      "to_hold_from": {
+        "normal": 8,
+        "hold": 2
+      },
+      "authorization_unknown_in_343": 10
+    }
+  },
+  "model_calls": 58,
+  "statuses": {
+    "ok": 126
+  },
+  "gate": {
+    "early_pending": 58,
+    "deterministic_facts": 68
+  },
+  "analyzer_seconds": 903.979,
+  "full_cohort_bola_detected": 27,
+  "full_cohort_bola_recall": 0.77142857,
+  "integrity": {
+    "private_bulk_sha256": "409d057a5af2f1af864d6455d0d52f7f4628df189776a124a16de8dbef84cf4a",
+    "canonical_gold_sha256": "f2a0c5a84f7583fc0609df952b796812dc5843814d1b2810d77a049b44641484",
+    "ordered_features_sha256": "2efcd3c8650f0c4283ef9d5fa8c1c0c243b89b7a31957a402fbc49c25d179a49",
+    "ordered_scores_sha256": "97fe85a3421d29e873b78cadc81a950d7cac1a0f54ff13efe51ab77bf77a0f8f",
+    "ownership_effective_sha256": "f3a9db2b3765fcd068c94f64cec4d3115740b3710e047fa7f82afceab9adb6e3",
+    "frozen_inputs_sha256": "57b040428de5fe859033659beef2a6b35f71680bb3e56586190d2914527ccd80",
+    "decisions_sha256": "62fce4792b31457b15f402a0c91e80b31a2d0753d80f14d17d37125df379dd34",
+    "decision_content_sha256": "d5094e1adc89f6afdee955b540f4f041d138e153fb54f5c73ffd2e2028483cee",
+    "files_sha256": {
+      "docs/research/2026-12-13-artex-ml-features/features.jsonl": "58fb120518adc63e0afdda826bb9ffc1deb60554f8fb0398ae93b55e7bb982d4",
+      "docs/research/2026-12-13-artex-ml-features/ownership.json": "6552ad77408492773aa629561358842fd507d09f15f612d63b9479b13403e48a",
+      "docs/research/2026-12-04-jev-artex/prepared/requests.jsonl": "9662d6b123e4550bfcb64e0eaf80876d4f54f33963c6ab54f2245dd353f58ad9",
+      "docs/research/2026-12-04-jev-artex/live-first/results.jsonl": "c8b1fa2e2e64887d758a5653785ede310ff15d509be388f89ce7f1de9aef1c94",
+      "docs/research/2026-12-04-jev-policy-screening/prefilter.py": "2064efeea438a992b9562e172f212b98f73a02a381b5124dff9866c43dac470e",
+      "docs/research/2026-12-04-artex-ground-truth/label_all.py": "74bfc50d36e96d544433704083dfdfc6da4a4199bccbdbcfe3e92e633fa852b6",
+      "src/examples/ownership-artex.json": "0e2b832a0acd39ebb4ebbbcd1a9be7a2d78b915e22ff091cae53938b683a90b8"
+    }
+  }
+}
