@@ -44,6 +44,15 @@ ASSETS['/environment.js'] = WEB / 'environment.js'
 ASSETS["/fonts/NotoSansKRVariable.woff2"] = WEB / "fonts" / "NotoSansKRVariable.woff2"
 # 로그인 실패 제한: 같은 계정으로 15분 안에 5번 틀리면 15분 동안 막는다
 FAIL_LIMIT, FAIL_WINDOW = 5, 15 * 60
+STAGE2_GATE_POLL_SECONDS = 0.1
+
+
+def _run_stage2_after_gate(run_worker, dsn, stopped, gate: Path | None, **kwargs) -> None:
+    """Keep durable jobs pending until the service launcher's model warm-up succeeds."""
+    while gate is not None and not gate.is_file():
+        if stopped.wait(STAGE2_GATE_POLL_SECONDS):
+            return
+    run_worker(dsn, stopped, **kwargs)
 
 
 class Login(BaseModel):
@@ -96,6 +105,10 @@ def create_app(dsn: str, *, test_source: str | None = None, stage2_backend=None)
         gateway_log == demo_log or gateway_log.as_posix().endswith('/.runtime/gateway/access.log'))
     if enabled and (gateway_log is None or not source_id or (not test_source and is_demo_log)):
         raise ValueError('Automatic ingestion requires a configured real gateway log and stable source ID')
+    gate_value = os.environ.get('AP_EYE_STAGE2_WORKER_GATE', '').strip()
+    stage2_gate = Path(gate_value) if gate_value else None
+    if stage2_gate is not None and not stage2_gate.is_absolute():
+        raise ValueError('AP_EYE_STAGE2_WORKER_GATE must be an absolute path')
 
     @asynccontextmanager
     async def lifespan(_app):
@@ -112,7 +125,8 @@ def create_app(dsn: str, *, test_source: str | None = None, stage2_backend=None)
         _app.state.artex_runs.recover()
         stopped = threading.Event()
         from .stage2_jobs import run_worker as run_stage2_worker
-        stage2_worker = threading.Thread(target=run_stage2_worker, args=(dsn, stopped),
+        stage2_worker = threading.Thread(target=_run_stage2_after_gate,
+                                        args=(run_stage2_worker, dsn, stopped, stage2_gate),
                                         kwargs={'environment': 'test' if test_source else 'observed',
                                                 'backend': stage2_backend, 'progress': _app.state.progress,
                                                 'ownership': _app.state.active_ownership},

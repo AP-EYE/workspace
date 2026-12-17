@@ -446,7 +446,7 @@ class Stage1AndStage2ConsistencyTests(unittest.TestCase):
 
     def test_server_create_app_passes_active_ownership_to_stage2_worker(self):
         from fastapi.testclient import TestClient
-        from ap_eye.ops.server import create_app
+        from ap_eye.ops.server import _run_stage2_after_gate, create_app
         from ap_eye.tests.test_inventory_store import DSN
         with tempfile.TemporaryDirectory() as folder:
             good = os.path.join(folder, "good.json")
@@ -475,7 +475,8 @@ class Stage1AndStage2ConsistencyTests(unittest.TestCase):
                 pass
 
         self.assertEqual(len(captured), 1)
-        self.assertIs(captured[0][0], stage2_jobs.run_worker)
+        self.assertIs(captured[0][0], _run_stage2_after_gate)
+        self.assertIs(captured[0][1][0], stage2_jobs.run_worker)
         self.assertIs(captured[0][2]["ownership"], app.state.active_ownership)
 
 
