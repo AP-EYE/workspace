@@ -63,6 +63,24 @@ email is not redacted. `EvidenceRealNginxTests` ran the capture against a real `
 (request id, measurements and hostile-marker absence checked in the log file and container output); Filebeat/ES were not
 run in this change.
 
+### Compatibility and privacy of existing logs ([#345](https://github.com/AP-EYE/workspace/issues/345))
+
+Keep existing `ap-eye.request-evidence/1` records unchanged. The collector accepts valid v1 evidence
+without a `config` mark and leaves that mark absent. A missing mark does not establish which settings
+produced the record. Do not backfill it from the current configuration or infer a user identity from a
+missing field. Preserve unknown values when reading historical records.
+
+The [collector](../src/ap_eye/collector/gateway.py) copies only recognized evidence fields.
+An unsupported schema, malformed configuration mark or missing required section yields
+`evidence=None` on an otherwise valid event. This rule applies to the evidence extension only.
+It does not sanitize the raw path or remove data from older full-body logs.
+
+From `src/`, run
+`python -m unittest -v ap_eye.tests.test_gateway_request_metadata.EvidenceLeakTests -k privacy`
+with Node.js installed. The synthetic profile cases check the gateway line and collected event
+for raw authorization, cookie, user ID, email and body markers, with and without a query.
+These tests use a mocked njs request and do not cover deployed log storage or identity parity.
+
 ## Bundles
 - Schema 2 carries `unit='request'` and `feature_schema`. Schema 1 (aggregate-window 4D/17D) is rejected at load
   with an explicit "legacy aggregate-window" error. A schema-2 bundle labelled `unit='window'` loads, but is not

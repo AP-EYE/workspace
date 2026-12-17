@@ -445,6 +445,35 @@ class EvidenceLeakTests(unittest.TestCase):
         # the existing full-body logger masks by key NAME only: it would have persisted notes/email/card/owner id
         self.assertIn('const SECRET = /(password|passwd|pwd|secret|token', (GATEWAY / 'log.js').read_text(encoding='utf-8'))
 
+    def test_profile_privacy_in_gateway_and_collector(self):
+        for query in ("", "?email=victim%40example.com"):
+            with self.subTest(query=query):
+                profile = case(uri="/api/profile" + query, chunk=7, body=FIXTURE_USER, headers=[
+                    ("Authorization", "Bearer SECRETTOKEN-9"), ("Cookie", "sid=sessioncookie-SECRET")])
+                line, = run_module(EVIDENCE, [profile], ownership=LEAK_OWNERSHIP)
+                self.assertEqual([], leaks(line))
+                event = to_event(json.loads(line))
+                self.assertEqual([], leaks(json.dumps(event)))
+                self.assertIsNone(event["query"])
+                self.assertEqual("derived", event["response"]["logged"])
+                self.assertIsNone(event["response"]["content"])
+
+    def test_v1_privacy_compatibility(self):
+        record = json.loads(self.lines["ordinary_read"])
+        evidence = record["evidence"]
+        self.assertEqual("ap-eye.request-evidence/1", evidence["schema"])
+        evidence.pop("config", None)
+        expected = to_event(record)["evidence"]
+        self.assertIsNotNone(expected)
+        self.assertNotIn("config", expected)
+        evidence["extra"] = FIXTURE_USER
+        self.assertEqual(expected, to_event(record)["evidence"])
+        for invalid in ({"schema": "unsupported"}, {"config": "invalid"}, {"owners": None}):
+            with self.subTest(invalid=invalid):
+                event = to_event({**record, "evidence": {**evidence, **invalid}})
+                self.assertIsNone(event["evidence"])
+                self.assertEqual([], leaks(json.dumps(event)))
+
     def test_gateway_file_line_has_no_marker_in_any_scenario(self):
         for name, line in self.lines.items():
             with self.subTest(name):
