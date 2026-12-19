@@ -1,0 +1,20 @@
+{
+  "scope": "Akto only, evaluation protocol v1",
+  "locked_at": "2026-12-19T05:54:40+09:00",
+  "criteria_sha256": "880cc9df509c8a1522f9b2b6d49e55164ce0f5f8858c44299909c4fa462ddecd",
+  "original_plan_sha256": "a17041d15b5f3919ce1e3b711b4bfce18a5862a95a76c6feef56c9aab59bde6f",
+  "github_issue_updated_utc": {
+    "379": "2026-12-18T20:46:50Z",
+    "289": "2026-12-18T20:46:48Z"
+  },
+  "final_manifest_sha256": "ef2180a4e425aa9fe3282df77bc364938d6333049311d4e722805909eb8a1189",
+  "development_git_blob": "98a8087aab574a04a4e2bd565daf232614088463",
+  "candidate_n": 17168,
+  "development_n": 74621,
+  "app_keys": [
+    "crapi",
+    "dvapi",
+    "vuln-bank",
+    "vulnshop"
+  ]
+}
