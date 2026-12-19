@@ -57,9 +57,16 @@
 
 ## 재현
 
-이 결과는 분석기 `/16` 기준이다. 버전이 바뀌면 이 PR의 [실험 커밋](https://github.com/AP-EYE/workspace/commit/5423862cce82d63f1cef0d215da15cfba71d78f3)에서 재현한다. 다른 버전의 분석기에 동결 입력을 섞어 쓰지 않는다.
+이 결과는 분석기 `/16` 기준이다. `/16`은 이 실험 시점에 고정된 역사적 버전이고, 지금 develop은 이미 `/18`로 넘어갔다. `_validate_frozen_inputs`가 동결 입력의 `analyzer_version`을 현재 `ANALYZER_VERSION`과 맞춰보고 다르면 바로 거부하므로, 지금 체크아웃한 develop에서는 이 동결 입력을 그대로 실행할 수 없다. 재현하려면 [실험 커밋](https://github.com/AP-EYE/workspace/commit/5423862cce82d63f1cef0d215da15cfba71d78f3)(`5423862c`)을 쓰는 별도 작업 트리가 필요하다. 다른 버전의 분석기에 이 동결 입력을 섞어 쓰지 않는다.
 
-비공개 경로와 실행 결과는 `.runtime/issue349-stage2-49/` 아래에 둔다. 아래 명령은 프로젝트 의존성을 설치한 전용 venv `.runtime/issue349-venv`를 활성화한 PowerShell에서 실행했다.
+기존에 쓰던 체크아웃을 전환하거나 되돌리지 말고, 저장소 루트에서 아래처럼 격리된 detached worktree를 새로 만들어 그 안에서만 작업한다.
+
+```powershell
+git worktree add -d ..\ap-eye-stage2-16-repro 5423862cce82d63f1cef0d215da15cfba71d78f3
+Set-Location ..\ap-eye-stage2-16-repro
+```
+
+비공개 경로와 실행 결과는 `.runtime/issue349-stage2-49/` 아래에 둔다. 아래 명령은 방금 만든 worktree 안에서, 프로젝트 의존성을 설치한 전용 venv `.runtime/issue349-venv`를 활성화한 PowerShell로 실행했다.
 
 ```powershell
 $env:PYTHONPATH = 'src'
@@ -79,10 +86,10 @@ python -m ap_eye.experiments.stage2_corrected_49 run `
 python -m ap_eye.experiments.stage2_corrected_49 score `
   --input-dir .runtime/issue349-stage2-49/inputs-v1 `
   --run-dir .runtime/issue349-stage2-49/run-20261213-v1 `
-  --output docs/research/2026-12-13-stage2-corrected-49/results.json
+  --output .runtime/issue349-stage2-49/results-reproduced-v1.json
 ```
 
-`freeze`와 `run`의 출력 경로는 새 디렉터리만 허용한다. 분석기, 텔레메트리 검증 또는 진행 출력에서 예외가 나면 `run.json`을 `incomplete`로 바꾸고 그때까지의 `cases.jsonl` 해시를 남긴다. 원인을 고친 뒤 기존 디렉터리를 이어 쓰지 않고 새 실행 디렉터리에서 처음부터 다시 실행한다. `score`는 완료되지 않은 실행, 다른 입력 잠금에서 나온 실행, 사례별 입력 해시가 바뀐 실행을 거부한다.
+`freeze`와 `run`의 출력 경로는 새 디렉터리만 허용한다. `score`의 `--output`도 마찬가지로 매번 새 경로를 줘야 한다. `score()`는 지정한 출력 파일이 이미 있으면 실행 결과를 읽기 전에 바로 `FileExistsError`를 내므로, 이 문서가 참조하는 추적 파일인 `docs/research/2026-12-13-stage2-corrected-49/results.json`을 `--output`으로 주면 그 자리에서 실패한다. 재현을 다시 돌릴 때마다 `.runtime/issue349-stage2-49/` 아래에 `results-reproduced-v2.json`처럼 전과 겹치지 않는 파일명이나 디렉터리를 새로 고른다. 분석기, 텔레메트리 검증 또는 진행 출력에서 예외가 나면 `run.json`을 `incomplete`로 바꾸고 그때까지의 `cases.jsonl` 해시를 남긴다. 원인을 고친 뒤 기존 디렉터리를 이어 쓰지 않고 새 실행 디렉터리에서 처음부터 다시 실행한다. `score`는 완료되지 않은 실행, 다른 입력 잠금에서 나온 실행, 사례별 입력 해시가 바뀐 실행을 거부한다.
 
 ## 결과
 
