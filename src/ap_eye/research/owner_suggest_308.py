@@ -80,6 +80,10 @@ def load(folder: Path) -> tuple[list[str], dict]:
         if line.strip():
             label = json.loads(line)
             labels[label["request_id"]] = label
+    missing = [rid for rid in (json.loads(line).get("request_id") for line in lines) if rid not in labels]
+    if missing:  # every later lookup assumes a label per log line, so stop here and name the lines
+        raise ValueError(f"{folder}: {len(missing)} log lines have no label in labels.jsonl, "
+                         f"first request_id: {', '.join(map(str, missing[:5]))}")
     return lines, labels
 
 

@@ -161,7 +161,7 @@ def stop_app(app: str) -> None:
 
 def down() -> None:
     """Remove every container, volume and network this script started (nothing else)."""
-    for app in ("crapi", *DRIVERS):
+    for app in DRIVERS:
         stop_app(app)
     for network in docker("network", "ls", "-q", "--filter", f"label={LABEL}").split():
         docker("network", "rm", network, check=False)
@@ -191,12 +191,16 @@ class Recorder:
             connection.close()
         self.labels.append({"request_id": request_id, "app": self.app, "phase": phase or self.phase,
                             "actor": client.alias, "action": action, "target": target, "status": response.status})
-        if self.phase != "probe":
-            time.sleep(self.rng.uniform(0.02, 0.12))  # a short pause between a user's clicks
+        self.pause()
         try:
             return response.status, json.loads(raw) if raw else None
         except ValueError:
             return response.status, None
+
+    def pause(self) -> None:
+        """A short pause between a user's clicks (none while probing for the app to start)."""
+        if self.phase != "probe":
+            time.sleep(self.rng.uniform(0.02, 0.12))
 
 
 class Client:
@@ -381,6 +385,7 @@ class DVAPI(App):
                                     "status": response.status})
         finally:
             connection.close()
+        self.rec.pause()
         if not client.token:
             raise RuntimeError("DVAPI login gave no token")
         self.ids[alias] = f"{alias}_308"
