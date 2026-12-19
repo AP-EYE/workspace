@@ -1,0 +1,133 @@
+{
+  "artifacts": [
+    {
+      "id_columns": [
+        "case_id"
+      ],
+      "matching_development_ids": 0,
+      "path": "docs/akto/baseline/runs/20261015-memos36/memos36-results.csv",
+      "rows": 36,
+      "sha256": "58cbbce0e4cf235e5d993dac6c4b627b0e8aa5ac6ee502f400a9bb2d75a79f12"
+    },
+    {
+      "id_columns": [
+        "case_id"
+      ],
+      "matching_development_ids": 0,
+      "path": "docs/akto/baseline/runs/20261015-wger60/wger60-results.csv",
+      "rows": 60,
+      "sha256": "85b6b481edafbafa2f4e17a8d6906af0e54619b267b1201170e9a9e13edd5bc1"
+    },
+    {
+      "id_columns": [
+        "case_id"
+      ],
+      "matching_development_ids": 0,
+      "path": "docs/akto/baseline/runs/20261020-wger24-har/results.csv",
+      "rows": 30,
+      "sha256": "6ffe407002a4865c66fe8814eb7f874e8a181461e5dbe6d7fe2661d802d6ed15"
+    },
+    {
+      "id_columns": [],
+      "matching_development_ids": 0,
+      "path": "docs/akto/baseline/runs/20261021-memos090-har/results.csv",
+      "rows": 36,
+      "sha256": "4e9cb2f9d71874471148df0b893ddaad99e7f4e6404b9ebde9d65f80228ff9a4"
+    },
+    {
+      "id_columns": [
+        "case_id"
+      ],
+      "matching_development_ids": 0,
+      "path": "docs/akto/route-comparison-127/2026-11-05-isolated/results.csv",
+      "rows": 123,
+      "sha256": "49207f97aadfeaf97fb7e88c5f637dd16ab760a807e84eed5a7130419cb65d06"
+    },
+    {
+      "id_columns": [
+        "case_id"
+      ],
+      "matching_development_ids": 0,
+      "path": "docs/akto/route-comparison-127/2026-11-05-pilot/results.csv",
+      "rows": 124,
+      "sha256": "4fdf143c8be8d3cb2dea681bc779d1ebaddbb8c2948600670be73c6c7409b399"
+    },
+    {
+      "id_columns": [
+        "case_id"
+      ],
+      "matching_development_ids": 0,
+      "path": "docs/akto/route-comparison-127/2026-11-06-worker/results.csv",
+      "rows": 12,
+      "sha256": "ad777dcd363f5963499d59b6f75b340723ca801e9d76ab9cae34e7a0df533c47"
+    },
+    {
+      "id_columns": [
+        "case_id"
+      ],
+      "matching_development_ids": 0,
+      "path": "docs/akto/three-way-eval/2026-10-24-A-memos36/results.csv",
+      "rows": 36,
+      "sha256": "b5f7276b3172784247d43eeda6965a9acd40e053712db088ea7bd0671a601a7b"
+    },
+    {
+      "id_columns": [
+        "case_id"
+      ],
+      "matching_development_ids": 0,
+      "path": "docs/akto/three-way-eval/2026-10-24-B-memos36/results.csv",
+      "rows": 36,
+      "sha256": "126102205a4ba086bdf4827afaf5f5b6555b806e2be98df239e70ccfe57ff99f"
+    },
+    {
+      "id_columns": [
+        "case_id"
+      ],
+      "matching_development_ids": 0,
+      "path": "docs/akto/three-way-eval/2026-10-26-C-memos36/results.csv",
+      "rows": 36,
+      "sha256": "6572a228ca00568af9e31fb90164c9027473f66a70dfd3decf180c986ca6b05b"
+    },
+    {
+      "id_columns": [
+        "case_id"
+      ],
+      "matching_development_ids": 0,
+      "path": "docs/akto/three-way-eval/2026-10-27-D-memos36/results.csv",
+      "rows": 36,
+      "sha256": "a1048fdf7d486a84b5fc9252c9cd83c5175de764d1b8f1ed5273382d28eb49c1"
+    },
+    {
+      "id_columns": [
+        "case_id"
+      ],
+      "matching_development_ids": 0,
+      "path": "docs/akto/three-way-eval/2026-10-27-E-memos36/results.csv",
+      "rows": 36,
+      "sha256": "623c08a5d0e941aa4c304907f775d06934605f2b01a694b70895e79695706341"
+    },
+    {
+      "distinct_request_ids": 60,
+      "matching_development_ids": 0,
+      "path": "docs/research/2026-12-05-ml-jev-llm-funnel/funnel.llm.partial.jsonl",
+      "rows": 60,
+      "sha256": "37f855283495e8b52652f26e86dd1299d150e4bb0b5bd3c678efe001f83a462f"
+    },
+    {
+      "api_id": "GET /api/users/{id}",
+      "dataset": "issue289-development-v1",
+      "full_pipeline_result": false,
+      "limitation": "Aggregate stage-1 benchmark for one API; not a complete four-app final-verdict export.",
+      "path": "src/ap_eye/analyzers/ml_assets/request_bola_multimodel_v1/metrics.json",
+      "request_verdicts_present": false,
+      "sha256": "c1487bedc5a00f16b275a62972029c0a3dda155eb7a9ec862abd7d6d10ae58a5"
+    }
+  ],
+  "limitation": "Scoped inventory, not an exhaustive search of private systems. IDs are compared only where present; no direct match does not rule out an external mapping.",
+  "repository_commit": "49f4d5911ed647bbb42f4231a84eecf95ce478ff",
+  "scope": [
+    "docs/akto/**/*result*.csv",
+    "docs/research/2026-12-05-ml-jev-llm-funnel/funnel.llm.partial.jsonl",
+    "src/ap_eye/analyzers/ml_assets/request_bola_multimodel_v1/metrics.json"
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "crapi": {
+    "bytes": 4133436,
+    "context_rows": 522,
+    "credentials": 392,
+    "development_rows": 2721,
+    "prior_login": 392,
+    "prior_self": 261,
+    "sha256": "8a384cd4d44a686623d8fd51224df0badfbf7d9488468ca2365c9def8d82199c",
+    "total_rows": 3243
+  },
+  "dvapi": {
+    "bytes": 2866537,
+    "context_rows": 262,
+    "credentials": 412,
+    "development_rows": 2836,
+    "prior_login": 0,
+    "prior_self": 262,
+    "sha256": "3a398c1c02e81713d0d2850d03bd5d1e6f54dc527fb0d6ce6c2afad7b69927b8",
+    "total_rows": 3098
+  },
+  "vuln-bank": {
+    "bytes": 5135533,
+    "context_rows": 856,
+    "credentials": 979,
+    "development_rows": 3240,
+    "prior_login": 979,
+    "prior_self": 0,
+    "sha256": "9645b76e342e294c0956e04079cc2ddfa9228d683dc193e461d213b51500386c",
+    "total_rows": 4096
+  },
+  "vulnshop": {
+    "bytes": 3476929,
+    "context_rows": 292,
+    "credentials": 431,
+    "development_rows": 2664,
+    "prior_login": 431,
+    "prior_self": 0,
+    "sha256": "c6932a2bd029d8a70db6feb2bd8b6094099157cda688d0f9e6bc0601a37ad32e",
+    "total_rows": 2956
+  }
+}

@@ -1,0 +1,125 @@
+{
+  "archived_akto_scope": {
+    "outside_batches": 7849,
+    "pilot": 70,
+    "setup": 10
+  },
+  "context_requests_on_model_api": 34,
+  "dataset_manifest_sha256": "647a254d5de0da262a34014aaa74e41ca4c25a30d7c28e6378cee60a8a4304e3",
+  "execution_unit": "one request per score_requests call",
+  "input_requests_on_model_api": 1792,
+  "input_truth_separation": "predict on development-input before opening development-truth",
+  "model_api": {
+    "api_id": "GET /api/users/{id}",
+    "app": "vulnshop"
+  },
+  "models": {
+    "cblof": {
+      "applicable_scored_get": 1758,
+      "bundle_sha256": "911726528aa94620996f945d74389bd6f969fb61575e9f213beb1d81c5471bf3",
+      "by_archived_akto_scope": {
+        "outside_batches": {
+          "fn": 0,
+          "fp": 330,
+          "tn": 1207,
+          "tp": 213,
+          "unavailable": 0
+        },
+        "pilot": {
+          "fn": 0,
+          "fp": 3,
+          "tn": 3,
+          "tp": 1,
+          "unavailable": 0
+        },
+        "setup": {
+          "fn": 0,
+          "fp": 0,
+          "tn": 1,
+          "tp": 0,
+          "unavailable": 0
+        }
+      },
+      "context": {
+        "alert": 3,
+        "clear": 31
+      },
+      "decided_scored_get": 1758,
+      "detector_name": "cblof",
+      "fn": 0,
+      "fp": 333,
+      "load_warnings": {},
+      "model_training_sklearn_version": "1.8.0",
+      "negative": 1544,
+      "positive": 214,
+      "precision_decided": 0.3912248628884826,
+      "published_attack_intent_subset_reproduced": {
+        "fp": 314,
+        "tn": 1203,
+        "tp": 206
+      },
+      "recall_decided": 1.0,
+      "runtime_sklearn_version": "1.8.0",
+      "threshold": 0.9989517053649181,
+      "threshold_validated": false,
+      "tn": 1211,
+      "tp": 214,
+      "unavailable_by_truth_status": {}
+    },
+    "ocsvm": {
+      "applicable_scored_get": 1758,
+      "bundle_sha256": "1a1f75e35c37510e35bf7e6c4e41f7e24dd42734b115dc77b88daa9ad35cc5f9",
+      "by_archived_akto_scope": {
+        "outside_batches": {
+          "fn": 0,
+          "fp": 646,
+          "tn": 891,
+          "tp": 213,
+          "unavailable": 0
+        },
+        "pilot": {
+          "fn": 0,
+          "fp": 4,
+          "tn": 2,
+          "tp": 1,
+          "unavailable": 0
+        },
+        "setup": {
+          "fn": 0,
+          "fp": 1,
+          "tn": 0,
+          "tp": 0,
+          "unavailable": 0
+        }
+      },
+      "context": {
+        "alert": 34
+      },
+      "decided_scored_get": 1758,
+      "detector_name": "ocsvm",
+      "fn": 0,
+      "fp": 651,
+      "load_warnings": {},
+      "model_training_sklearn_version": "1.8.0",
+      "negative": 1544,
+      "positive": 214,
+      "precision_decided": 0.24739884393063583,
+      "published_attack_intent_subset_reproduced": {
+        "fp": 632,
+        "tn": 885,
+        "tp": 206
+      },
+      "recall_decided": 1.0,
+      "runtime_sklearn_version": "1.8.0",
+      "threshold": 25.156919068619345,
+      "threshold_validated": false,
+      "tn": 893,
+      "tp": 214,
+      "unavailable_by_truth_status": {}
+    }
+  },
+  "schema": "ap-eye.issue335.offline-request-ml/1",
+  "scope": "shipped optional request ML components, one VulnShop API; not an active first-stage or final BOLA verdict",
+  "scored_get_outside_model_api": 6171,
+  "scored_get_total": 7929
+}

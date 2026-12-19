@@ -1,0 +1,105 @@
+{
+  "schema": "ap-eye.issue335.all-probe-alert-audit/1",
+  "dataset_manifest_sha256": "647a254d5de0da262a34014aaa74e41ca4c25a30d7c28e6378cee60a8a4304e3",
+  "batches": 1759,
+  "complete_cohort": true,
+  "alerts_reviewed": 3561,
+  "unique_source_requests_with_alert": 3561,
+  "classification": {
+    "confirmed_probe_bola": 3521,
+    "false_alert": 40
+  },
+  "reasons": {
+    "signed_other_subject_received_owner_object": 3521,
+    "public_profile_allowed": 40
+  },
+  "template_classification": [
+    {
+      "template": "ADD_USER_ID",
+      "classification": "confirmed_probe_bola",
+      "count": 4
+    },
+    {
+      "template": "REPLACE_AUTH_TOKEN",
+      "classification": "confirmed_probe_bola",
+      "count": 3517
+    },
+    {
+      "template": "REPLACE_AUTH_TOKEN",
+      "classification": "false_alert",
+      "count": 40
+    }
+  ],
+  "api_classification": [
+    {
+      "app": "crapi",
+      "api_id": "GET /identity/api/v2/vehicle/{id}/location",
+      "template": "REPLACE_AUTH_TOKEN",
+      "classification": "confirmed_probe_bola",
+      "count": 1703
+    },
+    {
+      "app": "dvapi",
+      "api_id": "GET /api/user/{username}",
+      "template": "REPLACE_AUTH_TOKEN",
+      "classification": "false_alert",
+      "count": 40
+    },
+    {
+      "app": "vulnshop",
+      "api_id": "GET /api/cart",
+      "template": "ADD_USER_ID",
+      "classification": "confirmed_probe_bola",
+      "count": 2
+    },
+    {
+      "app": "vulnshop",
+      "api_id": "GET /api/orders",
+      "template": "ADD_USER_ID",
+      "classification": "confirmed_probe_bola",
+      "count": 2
+    },
+    {
+      "app": "vulnshop",
+      "api_id": "GET /api/orders/{id}",
+      "template": "REPLACE_AUTH_TOKEN",
+      "classification": "confirmed_probe_bola",
+      "count": 56
+    },
+    {
+      "app": "vulnshop",
+      "api_id": "GET /api/users/{id}",
+      "template": "REPLACE_AUTH_TOKEN",
+      "classification": "confirmed_probe_bola",
+      "count": 1758
+    }
+  ],
+  "original_truth_of_alerts": [
+    {
+      "truth": "allowed_cross_user_public_profile",
+      "classification": "false_alert",
+      "count": 20
+    },
+    {
+      "truth": "allowed_owner_public_profile",
+      "classification": "false_alert",
+      "count": 20
+    },
+    {
+      "truth": "allowed_owner_read",
+      "classification": "confirmed_probe_bola",
+      "count": 3077
+    },
+    {
+      "truth": "confirmed_exposure",
+      "classification": "confirmed_probe_bola",
+      "count": 444
+    }
+  ],
+  "confirmed_alert_precision": 0.988767200224656,
+  "confirmed_alert_precision_lower_bound": 0.988767200224656,
+  "confirmed_alert_precision_upper_bound": 0.988767200224656,
+  "probe_recall": null,
+  "original_request_metrics": null,
+  "crapi_public_jwk_sha256": "732a6719824ebac79543493e1dda8edb9838d52aa3ca4208473a7c625b47f917"
+}

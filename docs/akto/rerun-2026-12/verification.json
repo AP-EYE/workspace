@@ -1,0 +1,38 @@
+{
+  "date_kst": "2026-12-12",
+  "repository_commit": "49f4d5911ed647bbb42f4231a84eecf95ce478ff",
+  "python": "3.12.10",
+  "dataset_manifest_sha256": "647a254d5de0da262a34014aaa74e41ca4c25a30d7c28e6378cee60a8a4304e3",
+  "bundled_dataset_verifier": {
+    "exit_code": 0,
+    "verified_requests": 74621,
+    "splits": {"train": 52632, "calibration": 10528, "development": 11461},
+    "ai_runs": 408,
+    "decision_rows": 823,
+    "known_unresolved_model_response_references": 1
+  },
+  "offline_scorer_tests": {"exit_code": 0, "tests": 10, "failures": 0},
+  "offline_audit": {
+    "exit_code": 0,
+    "development_requests": 11461,
+    "read_bola_scoring_requests": 7929,
+    "positive": 893,
+    "negative": 7036,
+    "context_only": 3523,
+    "unknown_truth": 9
+  },
+  "existing_results_inventory": {"artifacts": 14, "direct_request_id_matches": 0},
+  "new_detector_experiments_executed": true,
+  "new_active_requests_sent": true,
+  "live_pilot": {
+    "scope": "two positive VulnShop development GET cases; API-level results only",
+    "akto_version": "1.78.5_local",
+    "stock_three_run_id": "6b1cf00d9ef2cf76f42f6503",
+    "fuzz_before_run_id": "6b1cef279ef2cf76f42f64e5",
+    "fuzz_after_run_id": "6b1cef479ef2cf76f42f64f4",
+    "stock_three_result": "artifacts/stock-three-pilot.json",
+    "fuzz_before_after_result": "artifacts/fuzz-name-pilot-outcomes.json",
+    "request_level_metrics_available": false
+  },
+  "issue_335_complete": false
+}

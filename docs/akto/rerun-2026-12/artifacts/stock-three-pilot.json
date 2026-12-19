@@ -1,0 +1,123 @@
+{
+  "schema": "ap-eye.issue335.stock-three-pilot/1",
+  "scope": "Two positive VulnShop GET cases; two API routes in one collection",
+  "case_ids": [
+    "a78dbc2a7a194bb785150cdbbc78d170",
+    "43a7033b3bb7454785529293681f139c"
+  ],
+  "collection_id": 1797058339,
+  "har_sha256": "22ac951b354bbd0a5e6c6d495b7ed8d51131ba540e9929da9997fd26cf392a2c",
+  "akto_version": "1.78.5_local",
+  "templates": [
+    "ADD_USER_ID",
+    "REPLACE_AUTH_TOKEN",
+    "FUZZ_USER_ID"
+  ],
+  "run_id": "6b1cf00d9ef2cf76f42f6503",
+  "summary_id": "6b1cf01801614f3995e84ba8",
+  "state": "COMPLETED",
+  "issue_counts": {
+    "HIGH": 1,
+    "MEDIUM": 0,
+    "LOW": 0,
+    "CRITICAL": 0
+  },
+  "rows": [
+    {
+      "route": "api/cart",
+      "template": "ADD_USER_ID",
+      "tests": [
+        {
+          "status": "not_detected",
+          "skip_reason": null,
+          "emitted": true,
+          "source_http_status": 200,
+          "test_http_status": 200,
+          "query_changed": true,
+          "percentage_match": 50,
+          "error_count": 0
+        }
+      ]
+    },
+    {
+      "route": "api/cart",
+      "template": "FUZZ_USER_ID",
+      "tests": [
+        {
+          "status": "not_detected",
+          "skip_reason": null,
+          "emitted": true,
+          "source_http_status": 200,
+          "test_http_status": 200,
+          "query_changed": true,
+          "percentage_match": 50,
+          "error_count": 0
+        }
+      ]
+    },
+    {
+      "route": "api/cart",
+      "template": "REPLACE_AUTH_TOKEN",
+      "tests": [
+        {
+          "status": "skip",
+          "skip_reason": "api_selection_filters.private_variable_context",
+          "emitted": false,
+          "source_http_status": null,
+          "test_http_status": null,
+          "query_changed": null,
+          "percentage_match": 0,
+          "error_count": 2
+        }
+      ]
+    },
+    {
+      "route": "api/orders",
+      "template": "ADD_USER_ID",
+      "tests": [
+        {
+          "status": "detected",
+          "skip_reason": null,
+          "emitted": true,
+          "source_http_status": 200,
+          "test_http_status": 200,
+          "query_changed": true,
+          "percentage_match": 42.857142857142854,
+          "error_count": 0
+        }
+      ]
+    },
+    {
+      "route": "api/orders",
+      "template": "FUZZ_USER_ID",
+      "tests": [
+        {
+          "status": "not_detected",
+          "skip_reason": null,
+          "emitted": true,
+          "source_http_status": 200,
+          "test_http_status": 200,
+          "query_changed": true,
+          "percentage_match": 42.857142857142854,
+          "error_count": 0
+        }
+      ]
+    },
+    {
+      "route": "api/orders",
+      "template": "REPLACE_AUTH_TOKEN",
+      "tests": [
+        {
+          "status": "skip",
+          "skip_reason": "api_selection_filters.private_variable_context",
+          "emitted": false,
+          "source_http_status": null,
+          "test_http_status": null,
+          "query_changed": null,
+          "percentage_match": 0,
+          "error_count": 2
+        }
+      ]
+    }
+  ]
+}

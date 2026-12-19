@@ -1,0 +1,23 @@
+{
+  "crapi": {
+    "bytes": 3489529,
+    "rows": 2721,
+    "sha256": "33c8ae24cc2d470b45637b545aa430b12e13387b175344f88be64b187936aa36"
+  },
+  "dvapi": {
+    "bytes": 2623097,
+    "rows": 2836,
+    "sha256": "d1321b56e6ea46d739900197f5ff27218a1f89b448638bdc6428641ed0c1846f"
+  },
+  "total": 11461,
+  "vuln-bank": {
+    "bytes": 4145148,
+    "rows": 3240,
+    "sha256": "f82680ad53d3caba698bb8fbec407c3c3932b0ccc75b479f5a9d41980c1833d9"
+  },
+  "vulnshop": {
+    "bytes": 3094620,
+    "rows": 2664,
+    "sha256": "81f40eef7cf58d77370cc4c59400244eb22460bfa148635656b956d440135d84"
+  }
+}

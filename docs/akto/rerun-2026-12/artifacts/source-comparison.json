@@ -1,0 +1,197 @@
+{
+  "all_apps": {
+    "akto_scope": {
+      "outside_batches": 7849,
+      "pilot": 70,
+      "setup": 10
+    },
+    "feature_baseline": {
+      "accuracy": 0.9974776138226763,
+      "fn": 0,
+      "fp": 20,
+      "fpr": 0.0028425241614553724,
+      "n": 7929,
+      "precision": 0.9780941949616648,
+      "recall": 1.0,
+      "tn": 7016,
+      "tp": 893,
+      "unknown_negative": 439,
+      "unknown_positive": 0
+    },
+    "flagged_by_truth": {
+      "allowed_cross_user_public_profile": 20,
+      "confirmed_exposure": 893
+    },
+    "pilot_source_states_by_feature": {
+      "alert": {
+        "0": 19,
+        "1": 9
+      },
+      "all_skip": {
+        "-1": 7,
+        "0": 10
+      },
+      "executed_no_alert": {
+        "0": 14,
+        "1": 7
+      },
+      "not_imported": {
+        "-1": 4
+      }
+    },
+    "unknown_by_truth": {
+      "allowed_owner_read": 30,
+      "allowed_public_read": 8,
+      "blocked": 401
+    }
+  },
+  "archive_sources_sha256_lf": "2f800e398d08c58b3274b62b3ed2375f458df27a39621453bc2ef86c7920cb5a",
+  "baseline": "owner_is_other == 1",
+  "by_app": {
+    "crapi": {
+      "akto_scope": {
+        "outside_batches": 1695,
+        "pilot": 7,
+        "setup": 1
+      },
+      "feature_baseline": {
+        "accuracy": 1.0,
+        "fn": 0,
+        "fp": 0,
+        "fpr": 0.0,
+        "n": 1703,
+        "precision": 1.0,
+        "recall": 1.0,
+        "tn": 1502,
+        "tp": 201,
+        "unknown_negative": 0,
+        "unknown_positive": 0
+      },
+      "flagged_by_truth": {
+        "confirmed_exposure": 201
+      },
+      "pilot_source_states_by_feature": {
+        "alert": {
+          "0": 6,
+          "1": 1
+        }
+      },
+      "unknown_by_truth": {}
+    },
+    "dvapi": {
+      "akto_scope": {
+        "outside_batches": 1783,
+        "pilot": 14,
+        "setup": 2
+      },
+      "feature_baseline": {
+        "accuracy": 0.9888827126181212,
+        "fn": 0,
+        "fp": 20,
+        "fpr": 0.0125,
+        "n": 1799,
+        "precision": 0.908675799086758,
+        "recall": 1.0,
+        "tn": 1580,
+        "tp": 199,
+        "unknown_negative": 30,
+        "unknown_positive": 0
+      },
+      "flagged_by_truth": {
+        "allowed_cross_user_public_profile": 20,
+        "confirmed_exposure": 199
+      },
+      "pilot_source_states_by_feature": {
+        "alert": {
+          "0": 3,
+          "1": 4
+        },
+        "executed_no_alert": {
+          "0": 6,
+          "1": 1
+        }
+      },
+      "unknown_by_truth": {
+        "allowed_owner_read": 30
+      }
+    },
+    "vuln-bank": {
+      "akto_scope": {
+        "outside_batches": 2495,
+        "pilot": 14,
+        "setup": 2
+      },
+      "feature_baseline": {
+        "accuracy": 1.0,
+        "fn": 0,
+        "fp": 0,
+        "fpr": 0.0,
+        "n": 2511,
+        "precision": 1.0,
+        "recall": 1.0,
+        "tn": 2307,
+        "tp": 204,
+        "unknown_negative": 401,
+        "unknown_positive": 0
+      },
+      "flagged_by_truth": {
+        "confirmed_exposure": 204
+      },
+      "pilot_source_states_by_feature": {
+        "all_skip": {
+          "0": 10
+        },
+        "not_imported": {
+          "-1": 4
+        }
+      },
+      "unknown_by_truth": {
+        "blocked": 401
+      }
+    },
+    "vulnshop": {
+      "akto_scope": {
+        "outside_batches": 1876,
+        "pilot": 35,
+        "setup": 5
+      },
+      "feature_baseline": {
+        "accuracy": 1.0,
+        "fn": 0,
+        "fp": 0,
+        "fpr": 0.0,
+        "n": 1916,
+        "precision": 1.0,
+        "recall": 1.0,
+        "tn": 1627,
+        "tp": 289,
+        "unknown_negative": 8,
+        "unknown_positive": 0
+      },
+      "flagged_by_truth": {
+        "confirmed_exposure": 289
+      },
+      "pilot_source_states_by_feature": {
+        "alert": {
+          "0": 10,
+          "1": 4
+        },
+        "all_skip": {
+          "-1": 7
+        },
+        "executed_no_alert": {
+          "0": 8,
+          "1": 6
+        }
+      },
+      "unknown_by_truth": {
+        "allowed_public_read": 8
+      }
+    }
+  },
+  "development": 11461,
+  "excluded": 3532,
+  "manifest_sha256": "647a254d5de0da262a34014aaa74e41ca4c25a30d7c28e6378cee60a8a4304e3",
+  "schema": "ap-eye.issue335.source-comparison/1",
+  "unknown_feature": -1
+}

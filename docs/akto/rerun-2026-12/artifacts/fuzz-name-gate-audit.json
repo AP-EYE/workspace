@@ -1,0 +1,103 @@
+{
+  "by_app_and_truth": {
+    "crapi": {
+      "negative": {
+        "has_auth_header": 1502,
+        "http_2xx": 1502,
+        "name_gate_after": 0,
+        "name_gate_before": 0,
+        "newly_name_matched": 0,
+        "parameter_names": {},
+        "total": 1502
+      },
+      "positive": {
+        "has_auth_header": 201,
+        "http_2xx": 201,
+        "name_gate_after": 0,
+        "name_gate_before": 0,
+        "newly_name_matched": 0,
+        "parameter_names": {},
+        "total": 201
+      }
+    },
+    "dvapi": {
+      "negative": {
+        "has_auth_header": 1600,
+        "http_2xx": 1600,
+        "name_gate_after": 1560,
+        "name_gate_before": 1560,
+        "newly_name_matched": 0,
+        "parameter_names": {
+          "username": 1560
+        },
+        "total": 1600
+      },
+      "positive": {
+        "has_auth_header": 199,
+        "http_2xx": 199,
+        "name_gate_after": 199,
+        "name_gate_before": 199,
+        "newly_name_matched": 0,
+        "parameter_names": {
+          "username": 199
+        },
+        "total": 199
+      }
+    },
+    "vuln-bank": {
+      "negative": {
+        "has_auth_header": 2307,
+        "http_2xx": 1906,
+        "name_gate_after": 0,
+        "name_gate_before": 0,
+        "newly_name_matched": 0,
+        "parameter_names": {},
+        "total": 2307
+      },
+      "positive": {
+        "has_auth_header": 204,
+        "http_2xx": 204,
+        "name_gate_after": 0,
+        "name_gate_before": 0,
+        "newly_name_matched": 0,
+        "parameter_names": {},
+        "total": 204
+      }
+    },
+    "vulnshop": {
+      "negative": {
+        "has_auth_header": 1625,
+        "http_2xx": 1627,
+        "name_gate_after": 47,
+        "name_gate_before": 47,
+        "newly_name_matched": 0,
+        "parameter_names": {
+          "user_id": 47
+        },
+        "total": 1627
+      },
+      "positive": {
+        "has_auth_header": 289,
+        "http_2xx": 289,
+        "name_gate_after": 47,
+        "name_gate_before": 47,
+        "newly_name_matched": 0,
+        "parameter_names": {
+          "user_id": 47
+        },
+        "total": 289
+      }
+    }
+  },
+  "dataset_manifest_sha256": "647a254d5de0da262a34014aaa74e41ca4c25a30d7c28e6378cee60a8a4304e3",
+  "development_raw_ids_matched": 11461,
+  "method": "Static query/body parameter-name match only; Akto auth, response, wordlist, execution and validation not assessed.",
+  "proposed_added_names": [
+    "email",
+    "merchant_id",
+    "paymentId",
+    "creatorId"
+  ],
+  "schema": "ap-eye.issue335.fuzz-name-gate-audit/1",
+  "template_sha256": "95fb0551520c1f9219bf2ed91f24378849f4833aa0142b14bc6d1f29e07f060c"
+}

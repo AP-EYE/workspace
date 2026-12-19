@@ -1,0 +1,51 @@
+{
+  "artex": {
+    "development": 0,
+    "distinct_ids": 656,
+    "scorable": 0,
+    "scores_commit": "381ea95b9d108d74dbba8ca60d9dce449bbc9641",
+    "scores_file": "docs/research/2026-12-13-artex-ml-features/scores.jsonl",
+    "scores_rows": 1312,
+    "truth_file": "docs/research/2026-12-04-artex-ground-truth/ground-truth-656.jsonl"
+  },
+  "dataset_manifest_sha256": "647a254d5de0da262a34014aaa74e41ca4c25a30d7c28e6378cee60a8a4304e3",
+  "directories": [
+    "docs/akto",
+    "docs/research",
+    "docs/results",
+    "docs/dataset"
+  ],
+  "excluded_path_substrings": [
+    "issue289-development-v1/",
+    "candidate",
+    "raw/",
+    "secret",
+    "credential",
+    "token",
+    "har/",
+    "private/"
+  ],
+  "files_checked": 1047,
+  "inventory_sha256": "f5e5573aee8d2e3e726d8b7397d6e3f5877e686bff254caf7d801d0d006a7413",
+  "literal_id_matches": [
+    {
+      "development": 2,
+      "path": "docs/akto/rerun-2026-12/artifacts/fuzz-name-variant-pilot.json",
+      "scorable": 2
+    },
+    {
+      "development": 2,
+      "path": "docs/akto/rerun-2026-12/artifacts/stock-three-pilot.json",
+      "scorable": 2
+    }
+  ],
+  "scope": "Literal 32-hex source IDs in selected files only; no implicit mapping or verdict.",
+  "snapshot": "3a0f1c4c7dc65ada22fee9711139d392d90e9431",
+  "suffixes": [
+    ".csv",
+    ".json",
+    ".jsonl",
+    ".ndjson",
+    ".gz"
+  ]
+}
