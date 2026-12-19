@@ -4,7 +4,8 @@
 //
 // 기본으로 남기는 것: 요청 시각·메서드·경로·상태·소요시간, 요청/응답 본문 바이트, 쿼리 파라미터 개수, 응답 JSON 객체 수,
 //   토큰 지문(Authorization에서 "Bearer " 같은 방식 이름을 뗀 값과 로그인 응답의 token, 같은 지문 규칙),
-//   소유자·로그인 사용자 가명(같은 가명 도메인), 공개/공유 제외 상태, IP·UA 지문과 종류, 불투명한 상관 ID.
+//   소유자·로그인·자기 조회 사용자 가명(같은 가명 도메인), 자기 조회 요청 인증 지문, 쿼리 존재 여부,
+//   공개/공유 제외 상태, IP·UA 지문과 종류, 불투명한 상관 ID.
 // 전체 본문, 이메일·메모·카드, 원본 소유자 ID, 좌표, 임의 헤더는 버린다. 부분 미리보기는 설정한 경우만 남긴다.
 // record_sequential은 여기서 계산하지 않는다: 원본 숫자 ID가 필요하므로 경로에서 수집기(screening.features)가 계산한다.
 // 설정: AP_EYE_LOG_KEY(지문 키, 없으면 지문·소유자 증거는 null/no_owner), AP_EYE_OWNERSHIP(ownership.py와 같은 JSON, 선택),
@@ -22,6 +23,7 @@ const EVIDENCE_SCHEMA = 'ap-eye.request-evidence/1';
 const BODY_LIMIT = 65536;  // 응답 본문을 읽는 최대 길이. 넘으면 객체 수·소유자는 알 수 없다(null / no_body), 바이트 수는 안다
 const JSON_TYPE = /json/i;
 const MAX_OWNERS = 64;
+const SESSION_COOKIE = /(?:^(?:jsessionid|phpsessid)|(?:^|[._-])(?:session(?:id)?|sess(?:id)?|sid))$/i;
 
 // 지문. 같은 값이면 같은 지문. 키가 없으면 null (log.js와 같은 규칙: hmac: + 16 hex)
 function print(text) {
@@ -54,6 +56,18 @@ function authorizationFingerprint(value) {
     return print(value.replace(/^[A-Za-z][\w-]*\s+/, ''));
 }
 
+// collector.gateway._actor와 같은 요청자 표현. 원문은 받지 않고 이미 지문화한 헤더만 조합한다.
+function requestCredential(headers) {
+    if (headers.authorization) return headers.authorization;
+    const cookies = headers.cookie;
+    if (cookies === null || typeof cookies !== 'object' || Array.isArray(cookies)) return null;
+    const all = Object.keys(cookies);
+    const sessions = all.filter(function (name) { return SESSION_COOKIE.test(name); });
+    const names = (sessions.length ? sessions : all).filter(function (name) { return cookies[name]; }).sort();
+    if (!names.length || names.some(function (name) { return !String(cookies[name]).startsWith('hmac:'); })) return null;
+    return names.map(function (name) { return name + '=' + cookies[name]; }).join('; ');
+}
+
 // 요청 본문 바이트: 명시적 Content-Length 하나, 아니면 HTTP/1 틀(본문 없음 = 0). chunked는 메모리에 받은 길이, 없으면 모름(null)
 function requestBodyBytes(r) {
     const raw = r.rawHeadersIn || [];
@@ -81,6 +95,11 @@ function queryParamCount(uri) {
     const cut = uri.indexOf('?');
     if (cut < 0) return 0;
     return uri.slice(cut + 1).split('&').filter(function (part) { return part.length > 0; }).length;
+}
+
+// 값은 버리고 쿼리 구분자 존재 여부만 남긴다. query_absent 규칙은 '?'만 있어도 실패 폐쇄한다.
+function queryPresent(uri) {
+    return uri.indexOf('?') >= 0;
 }
 
 // 불투명 상관 ID: 정규 UUID 또는 32 hex만 받는다. 토큰·경로·자유 텍스트는 버린다. 없으면 nginx $request_id, 그것도 아니면 null
@@ -205,9 +224,9 @@ function issuedCookie(headers, name) {
     return count === 1 && found && found.length <= MAX_COOKIE ? found : null;
 }
 
-// 응답 본문에서 (객체 수, 소유자 가명들, 상태, 로그인 증거). 본문은 여기서만 쓰고 반환값에는 숫자·가명뿐이다
-function derive(method, path, status, text, complete, config, setCookies) {
-    const evidence = {objects: null, owners: [], status: 'not_configured', login: null};
+// 응답 본문에서 (객체 수, 소유자 가명들, 상태, 로그인·자기 조회 증거). 본문은 여기서만 쓴다.
+function derive(method, path, status, text, complete, config, setCookies, credential, hasQuery) {
+    const evidence = {objects: null, owners: [], status: 'not_configured', login: null, self: null};
     let body = null;
     if (complete && text) {
         try {
@@ -276,6 +295,16 @@ function derive(method, path, status, text, complete, config, setCookies) {
             if (credentialPrint && userPrint) evidence.login = {token: credentialPrint, user: userPrint};
         }
     }
+    const selfRule = findRule(config.selves, method, path);
+    if (selfRule && typeof selfRule.user === 'string'
+            && (selfRule.query_absent === undefined || typeof selfRule.query_absent === 'boolean')
+            && success && body !== null && !Array.isArray(body)
+            && credential !== null && (selfRule.query_absent !== true || hasQuery === false)) {
+        const user = pointerValue(body, selfRule.user);
+        const userId = user.found ? scalar(user.value) : null;
+        const userPrint = userId === null ? null : pseudonym(userId);
+        if (userPrint) evidence.self = {credential: credential, user: userPrint};
+    }
     return evidence;
 }
 
@@ -311,13 +340,14 @@ function line(r) {
     const seen = Number(v.ap_eye_res_seen || 0);
     const complete = JSON_TYPE.test(r.headersOut['Content-Type'] || '') && responseBytes !== null
         && seen === responseBytes && seen <= BODY_LIMIT && seen > 0;
-    const config = loadOwnership();
-    const evidence = derive(r.method, path, status, v.ap_eye_res_body || '', complete, config, setCookies(r));
-    const mark = configMark(config);
     const headers = {};
     const authorization = authorizationFingerprint(r.headersIn.Authorization);
     if (authorization) headers.authorization = authorization;
     if (r.headersIn.Cookie) headers.cookie = cookieFingerprints(r.headersIn.Cookie);
+    const config = loadOwnership();
+    const evidence = derive(r.method, path, status, v.ap_eye_res_body || '', complete, config, setCookies(r),
+                            requestCredential(headers), queryPresent(uri));
+    const mark = configMark(config);
     const requestBytes = requestBodyBytes(r);
     const record = {
         time: v.time_iso8601,
@@ -332,10 +362,11 @@ function line(r) {
         response: {body: {bytes: responseBytes, logged: 'derived'}},
         evidence: {
             schema: EVIDENCE_SCHEMA,
-            request: {query_params: queryParamCount(uri)},
+            request: {query_params: queryParamCount(uri), query_present: queryPresent(uri)},
             response: {objects: evidence.objects},
             owners: {status: evidence.status, ids: evidence.owners},
             login: evidence.login,
+            self: evidence.self,
         },
     };
     if (mark !== null) record.evidence.config = mark;  // 표시 없는 줄은 이전과 같은 모양
@@ -350,4 +381,5 @@ function line(r) {
 }
 
 export default {capture: capture, line: line, requestId: requestId, derive: derive, queryParamCount: queryParamCount,
-                requestBodyBytes: requestBodyBytes, authorizationFingerprint: authorizationFingerprint};  // 뒤쪽은 단위 테스트용
+                queryPresent: queryPresent, requestBodyBytes: requestBodyBytes,
+                authorizationFingerprint: authorizationFingerprint, requestCredential: requestCredential};  // 뒤쪽은 단위 테스트용

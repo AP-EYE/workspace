@@ -40,6 +40,10 @@ not a claim read from the token. `query_absent: true` additionally requires the 
 be captured and empty. It is for endpoints such as a caller-scoped cart whose query form can select
 another user; a missing query capture is not accepted as empty.
 
+The integrated gateway can persist the same link as a credential fingerprint and user pseudonym. It is
+accepted only with an explicitly allowed ownership configuration mark. The gateway stores query presence,
+never the query value, and a missing presence flag fails `query_absent: true` closed.
+
 Request owners (#281): when the response does not name the owner (DVAPI `GET /api/getNote` returns only
 the note), an owner rule may take it from a request query key instead: {"query": "username"}.
 Legacy `owner_only: true` and `read_access: "owner_only"` record that only the owner may read the
@@ -367,11 +371,28 @@ def login_identity(event: dict, rule: LoginRule | None) -> tuple[str, str] | Non
     return token, user
 
 
-def self_identity(event: dict, rule: SelfRule | None) -> tuple[str, str] | None:
-    """(requester credential, raw user ID) from a 2xx self-endpoint response the server answered for that credential."""
+def self_identity(event: dict, rule: SelfRule | None, evidence_config=ANY_CONFIG) -> tuple[str, str] | None:
+    """(requester credential, user ID) from a reviewed 2xx self endpoint.
+
+    A full-body event is interpreted locally. Gateway-derived evidence is used only when its
+    configuration mark is explicitly accepted by the caller. Historical callers that do not
+    provide an evidence policy therefore keep the identity unknown.
+    """
     actor = event.get("actor")
-    if (rule is None or not isinstance(actor, str) or not actor or not 200 <= event["status"] <= 299
-            or rule.query_absent and event.get("query") != ""):
+    if rule is None or not isinstance(actor, str) or not actor or not 200 <= event["status"] <= 299:
+        return None
+    evidence = _evidence(event)
+    if evidence is not None and event.get("response", {}).get("logged") == "derived":
+        if evidence_config is ANY_CONFIG or other_evidence_config(event, evidence_config):
+            return None
+        identity = evidence.get("self")
+        if not isinstance(identity, dict) or identity.get("credential") != actor:
+            return None
+        query_present = evidence.get("request", {}).get("query_present")
+        if rule.query_absent and query_present is not False:
+            return None
+        return identity["credential"], identity["user"]
+    if rule.query_absent and event.get("query") != "":
         return None
     body = _body(event)
     if not isinstance(body, dict):

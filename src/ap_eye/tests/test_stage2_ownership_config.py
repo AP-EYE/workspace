@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 from ap_eye.collector.gateway import EVIDENCE_SCHEMA
 from ap_eye.collector.session_summary import summarize_session
-from ap_eye.model.stage2 import prepare_input, session_facts
+from ap_eye.model.stage2 import local_authorization_evidence, prepare_input, session_facts
 from ap_eye.ops import mcp_context, ownership_settings, session_context, stage2_jobs
 from ap_eye.screening.ownership import Ownership
 from ap_eye.tests.test_ops_owner import _FakeStage2Conn, normalize
@@ -26,17 +26,33 @@ REQUEST_ID = 'a' * 32
 POLICY_ENV = 'AP_EYE_OWNERSHIP_EVIDENCE_JSON'
 
 
+def evidence(mark, *, login=None, self_identity=None, owners=(), query_present=False):
+    value = {'schema': EVIDENCE_SCHEMA, 'request': {'query_params': 0, 'query_present': query_present},
+             'response': {'objects': 1}, 'owners': {'status': 'ok', 'ids': list(owners)}, 'login': login}
+    if self_identity is not None:
+        value['self'] = self_identity
+    if mark is not None:
+        value['config'] = mark
+    return value
+
+
 def events(login_mark=CURRENT, owner_mark=CURRENT):
-    def evidence(mark, *, login=None, owners=()):
-        value = {'schema': EVIDENCE_SCHEMA, 'request': {'query_params': 0},
-                 'response': {'objects': 1}, 'owners': {'status': 'ok', 'ids': list(owners)}, 'login': login}
-        if mark is not None:
-            value['config'] = mark
-        return value
     return [
         {'time': '2026-12-13T00:00:00Z', 'method': 'POST', 'path': '/api/signin',
          'status': 200, 'actor': None, 'basis': 'login', 'response': {'logged': 'derived'},
          'evidence': evidence(login_mark, login={'token': TOKEN, 'user': USER})},
+        {'time': '2026-12-13T00:00:01Z', 'method': 'GET', 'path': '/api/docs/2',
+         'status': 200, 'actor': TOKEN, 'basis': 'token', 'anchor': True, 'request_id': REQUEST_ID,
+         'response': {'logged': 'derived'}, 'evidence': evidence(owner_mark, owners=[OTHER])},
+    ]
+
+
+def self_events(self_mark=CURRENT, owner_mark=CURRENT, *, query_present=False):
+    return [
+        {'time': '2026-12-13T00:00:00Z', 'method': 'GET', 'path': '/api/me',
+         'status': 200, 'actor': TOKEN, 'basis': 'token', 'response': {'logged': 'derived'},
+         'evidence': evidence(self_mark, self_identity={'credential': TOKEN, 'user': USER},
+                              query_present=query_present)},
         {'time': '2026-12-13T00:00:01Z', 'method': 'GET', 'path': '/api/docs/2',
          'status': 200, 'actor': TOKEN, 'basis': 'token', 'anchor': True, 'request_id': REQUEST_ID,
          'response': {'logged': 'derived'}, 'evidence': evidence(owner_mark, owners=[OTHER])},
@@ -58,6 +74,53 @@ class SummaryConfigTests(unittest.TestCase):
         self.assertEqual(session_facts(summary)['authorization'], 'denied')
         self.assertNotIn('hmac:', json.dumps(summary))
         self.assertEqual(rows, original)
+
+    def test_current_gateway_self_identity_matches_full_body_in_both_stages(self):
+        rows = self_events()
+        summary = self.summarize(rows)
+        normalized, _ = normalize(rows, ownership=CONFIG, evidence_config=(CURRENT,))
+        derived = local_authorization_evidence(summary)
+        self.assertEqual(derived, {
+            'identity_state': 'confirmed', 'object_relation': 'other',
+            'authorization_expected': 'denied', 'access_result': 'returned',
+        })
+        self.assertEqual(normalized[-1]['owner_is_other'], 1)
+
+        full = self_events()
+        for row in full:
+            row.pop('evidence')
+        full[0]['response'] = {'logged': 'full', 'content': {'member': 'caller'}}
+        full[1]['response'] = {'logged': 'full', 'content': {'writer': 'another-user'}}
+        full_summary = self.summarize(full, marks=())
+        full_normalized, _ = normalize(full, ownership=CONFIG, evidence_config=())
+        self.assertEqual(local_authorization_evidence(full_summary), derived)
+        self.assertEqual(full_normalized[-1]['owner_is_other'], normalized[-1]['owner_is_other'])
+
+    def test_stale_or_unreviewed_gateway_self_identity_stays_unknown(self):
+        for marks, mark in (((CURRENT,), OLD), ((), CURRENT)):
+            with self.subTest(marks=marks, mark=mark):
+                rows = self_events(self_mark=mark)
+                summary = self.summarize(rows, marks=marks)
+                normalized, _ = normalize(rows, ownership=CONFIG, evidence_config=marks)
+                self.assertEqual(local_authorization_evidence(summary)['identity_state'], 'unknown')
+                self.assertEqual(normalized[-1]['owner_is_other'], -1)
+
+        rows = self_events()
+        rows[0]['evidence']['self']['credential'] = OTHER
+        summary = self.summarize(rows)
+        normalized, _ = normalize(rows, ownership=CONFIG, evidence_config=(CURRENT,))
+        self.assertEqual(local_authorization_evidence(summary)['identity_state'], 'unknown')
+        self.assertEqual(normalized[-1]['owner_is_other'], -1)
+
+    def test_query_absent_gateway_self_identity_fails_closed_on_presence(self):
+        config = deepcopy(CONFIG)
+        config['selves']['GET /api/me']['query_absent'] = True
+        current = Ownership(config).revision[:12]
+        for present, expected in ((False, 'confirmed'), (True, 'unknown')):
+            with self.subTest(present=present):
+                rows = self_events(self_mark=current, owner_mark=current, query_present=present)
+                summary = self.summarize(rows, marks=(current,), config=config)
+                self.assertEqual(local_authorization_evidence(summary)['identity_state'], expected)
 
     def test_stale_owner_evidence_is_unknown_in_both_stages(self):
         rows = events(owner_mark=OLD)

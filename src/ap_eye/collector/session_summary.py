@@ -714,7 +714,8 @@ def summarize_session(events: list[dict], *, max_bytes: int = MAX_BYTES, ownersh
         # #281: a reviewed self endpoint names the requester when no logged login issued the token
         self_rule = parsed_ownership.self_rule(method, raw_path) if parsed_ownership and not configured_login else None
         if self_rule:
-            configured_rule, configured_login = self_rule, self_identity(event, self_rule)
+            configured_rule, configured_login = self_rule, self_identity(
+                event, self_rule, evidence_config=evidence_config)
             issues = None
             if configured_login is None:
                 configured_login_failed_seqs.add(seq)
