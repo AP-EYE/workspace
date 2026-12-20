@@ -82,6 +82,12 @@ CONFIDENT = 0.8  # a lower first score is reported as "low_confidence"
 CLOSE = 0.05  # candidates this close in score are marked "close_to_next"
 MAX_DEPTH = 4  # nesting levels searched inside one object
 UUID = re.compile(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
+# A login response number read as a Unix time, not a user ID (#377): seconds from 2001-09-09 (1e9, the first
+# ten-digit second) to a day after the login's log time, or the same in milliseconds. The lower end is not near
+# the log time because an account's creation time can be years before the login. Small serial IDs sit below it,
+# IDs of 14 digits and more (snowflakes have 18 or 19) above the millisecond range.
+UNIX_FROM = 1_000_000_000
+CLOCK_SLACK = 86_400  # seconds after the log time still read as a time (clock skew, time zones)
 # A path segment normalize_path keeps but that holds a person's identifier (#292 review): an email, also
 # %40-encoded, or a phone-like run of digits. It becomes {id} so the API name never carries the value.
 PERSONAL_SEGMENT = re.compile(r"[^/]*(?:@|%40)[^/]*|\+?\d[\d.\-]{6,}\d")
@@ -332,6 +338,14 @@ def _usable(value: object) -> str | None:
 
 def _id_shaped(text: str) -> bool:
     return bool(ID_SEGMENT.fullmatch(text) or UUID.fullmatch(text))
+
+
+def _unix_time(text: str, moment: float) -> bool:
+    """True when the digits read as a Unix time in seconds or milliseconds up to `moment` (a log time) (#377)."""
+    if not (text.isascii() and text.isdigit()) or text.startswith("0"):  # "²" is a digit int() refuses
+        return False
+    number, latest = int(text), moment + CLOCK_SLACK
+    return UNIX_FROM <= number <= latest or UNIX_FROM * 1000 <= number <= latest * 1000
 
 
 @dataclass
@@ -667,7 +681,9 @@ def suggest_logins(events: list[dict], templates=()) -> list[dict]:
     by /merchant/created_at, which only an echo of the requester carries, and the owner suggestion confidently
     chose that echo. So among the fields that come back as often (within CLOSE), the ID-shaped ones (numbers,
     UUIDs, long hex, as S4) go first, and when that leaves more than one, none is picked: "user" is left out,
-    "user_ambiguous" is true, and a person picks from "user_candidates". Returns, most logins first:
+    "user_ambiguous" is true, and a person picks from "user_candidates". A number that reads as a Unix time
+    (_unix_time) is not ID-shaped here: Memos answers /data/id with /data/createdTs and /data/updatedTs, all
+    numbers, one value per user, each back in the user's memos, and the three tied (#377). Returns, most logins first:
     {"route", "rule": {"token": pointer} or {"cookie": name}, plus "user" when one was picked, "logins",
     "user_ambiguous", "user_candidates": [{"user", "share", "id_shape"}]}. Pointers and counts only; values
     are keyed fingerprints held in memory for this call.
@@ -720,12 +736,13 @@ def suggest_logins(events: list[dict], templates=()) -> list[dict]:
             if (read := _readable(events[i])) is not None:
                 _scalar_texts(read, found=seen)
         seen = {fingerprint(text) for text in seen}
+        moment = stamp(events[index]["time"]).timestamp()
         for pointer, raw in _leaves(body) if isinstance(body, dict) else ():
             if (text := _usable(raw)) is None:
                 continue
             user = entry["users"].setdefault(pointer, {"back": 0, "values": set(), "shaped": True})
             user["values"].add(fingerprint(text))
-            user["shaped"] &= _id_shaped(text)
+            user["shaped"] &= _id_shaped(text) and not _unix_time(text, moment)
             user["back"] += fingerprint(text) in seen
     out = []
     for (route, (kind, where)), entry in routes.items():
