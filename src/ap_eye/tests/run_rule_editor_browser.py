@@ -28,6 +28,9 @@ RULES = validate_rules({
 JS = SRC / 'ap_eye/ops/web/operations.js'
 CSS = SRC / 'ap_eye/ops/web/app.css'
 
+# The isolated editor pages omit app.js and its motion helpers.
+MOTION_STUB = 'const opsMotionQuery = {matches: true}; function opsMotionEntry() {}'
+
 with sync_playwright() as playwright:
     browser = playwright.chromium.launch(channel='chrome', headless=True)
     page = browser.new_page(viewport={'width': 1280, 'height': 900})
@@ -43,6 +46,7 @@ with sync_playwright() as playwright:
       const kst = String;
       const api = async () => ({rules_revision: null});
     ''')
+    page.add_script_tag(content=MOTION_STUB)
     page.add_script_tag(path=str(JS))
     page.evaluate('''() => {
       document.querySelector('#page').innerHTML = opsSecurityStatus({security:{
@@ -85,6 +89,21 @@ with sync_playwright() as playwright:
     page.locator('.ops-variable-panel summary').click()
     page.locator('[data-rule-edit="many_objects"]').click()
     expect(page.locator('#ops-rule-edit-form')).to_be_visible()
+    scope = page.locator('#ops-rule-edit-form [name=scope_type]')
+    expect(scope.locator('option:checked')).to_have_text('공통 시간 구간 (300초)')
+    for width in (390, 320):
+        page.set_viewport_size({'width': width, 'height': 844})
+        assert scope.evaluate('''select => {
+            const tools = select.closest('.inventory-tools');
+            const style = getComputedStyle(select);
+            const ctx = document.createElement('canvas').getContext('2d');
+            ctx.font = style.font;
+            const textWidth = ctx.measureText(select.selectedOptions[0].text).width;
+            const available = select.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+            // Reserve 20px for the native dropdown arrow.
+            return select.offsetWidth >= tools.clientWidth - 1 && textWidth + 20 <= available;
+        }'''), f'rule scope should show its full label at {width}px'
+    page.set_viewport_size({'width': 1280, 'height': 900})
     page.locator('#ops-rule-edit-form [name=scope_type]').select_option('last_requests')
     page.locator('#ops-rule-edit-form [name=scope_value]').fill('1')
     page.locator('#ops-rule-edit-form [name=description]').fill('단일 요청 감시')
@@ -281,7 +300,15 @@ with sync_playwright() as playwright:
     page.set_viewport_size({'width': 390, 'height': 844})
     page.locator('#ops-add-derived-variable').click()
     expect(page.locator('.variable-keypad button').first).to_be_visible()
-    assert page.evaluate('document.documentElement.scrollWidth <= window.innerWidth + 1'), 'mobile horizontal overflow'
+    for width in (320, 390):
+        page.set_viewport_size({'width': width, 'height': 844})
+        assert page.evaluate('document.documentElement.scrollWidth <= window.innerWidth + 1'), 'mobile horizontal overflow'
+        assert page.locator('#ops-variable-form').evaluate('''form => {
+            const targets = [...form.querySelectorAll('button')].filter(el => el.getClientRects().length)
+                .map(el => el.getBoundingClientRect());
+            return targets.every((a, i) => a.width >= 48 && a.height >= 48 && targets.slice(i + 1).every(b =>
+                Math.max(a.left - b.right, b.left - a.right, a.top - b.bottom, b.top - a.bottom) >= 8));
+        }'''), f'variable editor button size or spacing at {width}px'
     page.locator('#ops-variable-form').screenshot(path=str(SRC / '.runtime/rule-derived-variable-mobile.png'))
     page.locator('[data-variable-cancel]').click()
     page.screenshot(path=str(SRC / '.runtime/rule-editor-check.png'), full_page=True)
@@ -312,6 +339,7 @@ with sync_playwright() as playwright:
         throw new Error('unexpected path ' + path);
       };
     ''')
+    saved_page.add_script_tag(content=MOTION_STUB)
     saved_page.add_script_tag(path=str(JS))
     saved_page.evaluate('(() => { opsPost = window.mockPost; })()')
     saved_page.evaluate('''(rules) => {
@@ -382,6 +410,7 @@ with sync_playwright() as playwright:
         return {id};
       };
     ''')
+    create_page.add_script_tag(content=MOTION_STUB)
     create_page.add_script_tag(path=str(JS))
     create_page.evaluate('(() => { opsPost = window.mockPost; })()')
     create_page.evaluate('''(rules) => {
