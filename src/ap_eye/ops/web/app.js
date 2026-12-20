@@ -8,8 +8,8 @@ const kstFormat = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul', yea
   hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
 const kst = (iso) => (iso ? kstFormat.format(new Date(iso)) : '');
 
-async function api(url) {
-  const response = await fetch(url);
+async function api(url, options) {
+  const response = await fetch(url, options);
   if (response.status === 401) { location.href = '/login'; throw new Error('로그인이 필요합니다'); }
   const body = await response.json();
   if (!response.ok) throw new Error(body.error);

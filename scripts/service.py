@@ -12,6 +12,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 STATE = ROOT / '.runtime' / 'service'
 TARGET_REV = '1da4c184a4b47dc3c0e01c8723d86ed64efe32d0'
+LOCAL_MODEL = 'qwen3:1.7b'
 OWNERSHIP_SOURCE = ROOT / 'src' / 'examples' / 'ownership-vulnshop.json'
 OWNERSHIP_LIMIT = 16384  # bytes of compact JSON passed through an environment variable
 
@@ -110,10 +111,38 @@ def prepare_frontend(target):
     (STATE / 'vulnshop-app.js').write_text(original.replace(old, "const API_URL = '/api';"), encoding='utf-8')
 
 
+def prepare_target(env):
+    """Prepare and validate the pinned target before a running service is stopped."""
+    target = Path(env['AP_EYE_VULNSHOP_DIR'])
+    if not target.exists():
+        run(['git', 'clone', 'https://github.com/sr33jih/vulnshop.git', str(target)])
+        run(['git', '-C', str(target), 'checkout', '--detach', TARGET_REV])
+    revision = subprocess.check_output(['git', '-C', str(target), 'rev-parse', 'HEAD'], text=True).strip()
+    if revision != TARGET_REV:
+        raise SystemExit(f'VulnShop revision must be {TARGET_REV}. Set AP_EYE_VULNSHOP_DIR to a pinned checkout.')
+    prepare_frontend(target)
+    return target
+
+
 def run_ml_smoke(compose, env):
     # Test-owned /2 scoring check: fixture model, isolated test scope only (no quality claim). See run_service_ml_smoke.
     run([*compose, 'exec', '-T', 'ops', 'python', '-m', 'ap_eye.tests.run_service_ml_smoke'], env=env)
     run([*compose, 'cp', 'ops:/tmp/ap-eye-service-ml-check.json', str(STATE / 'last-ml-check.json')], env=env)
+
+
+def start_service(compose, env):
+    """Build first, then load the 16K local model before the memory-heavier services."""
+    run([*compose, 'stop'], env=env)
+    run([*compose, 'create', '--build'], env=env)
+    core = ['postgres', 'ops', 'ollama']
+    # A fresh ops container starts without the model-ready gate file, so its
+    # durable stage2 worker cannot consume pending jobs before warm-up succeeds.
+    run([*compose, 'up', '-d', '--no-build', '--force-recreate', '--wait',
+         '--wait-timeout', '180', *core], env=env)
+    run([*compose, 'exec', '-T', 'ollama', 'ollama', 'pull', LOCAL_MODEL], env=env)
+    run([*compose, 'exec', '-T', 'ops', 'python', '-m', 'ap_eye.tests.run_service_model_warmup'], env=env)
+    run([*compose, 'up', '-d', '--no-build', '--wait', '--wait-timeout', '240'], env=env)
+    run([*compose, 'exec', '-T', 'ops', 'python', '-m', 'ap_eye.tests.run_service_worker_release'], env=env)
 
 
 def main():
@@ -128,17 +157,10 @@ def main():
         raise SystemExit(str(error)) from None
     compose = [*compose_base(), '-f', 'src/docker-compose.yml', '-f', 'src/docker-compose.demo.yml',
                '-f', 'src/docker-compose.service.yml']
+    if command in ('up', 'restart'):
+        prepare_target(env)
     if command == 'up':
-        target = Path(env['AP_EYE_VULNSHOP_DIR'])
-        if not target.exists():
-            run(['git', 'clone', 'https://github.com/sr33jih/vulnshop.git', str(target)])
-            run(['git', '-C', str(target), 'checkout', '--detach', TARGET_REV])
-        revision = subprocess.check_output(['git', '-C', str(target), 'rev-parse', 'HEAD'], text=True).strip()
-        if revision != TARGET_REV:
-            raise SystemExit(f'VulnShop revision must be {TARGET_REV}. Set AP_EYE_VULNSHOP_DIR to a pinned checkout.')
-        prepare_frontend(target)
-        run([*compose, 'up', '-d', '--build', '--wait', '--wait-timeout', '240'], env=env)
-        run([*compose, 'exec', '-T', 'ollama', 'ollama', 'pull', 'qwen3:1.7b'], env=env)
+        start_service(compose, env)
         ports = host_ports(env)
         guide = STATE / 'login.txt'
         guide.write_text('http://127.0.0.1:52183/traffic\nID: admin\nPassword: ' + env['AP_EYE_SERVICE_ADMIN_PASSWORD'] + '\n', encoding='utf-8')
@@ -148,7 +170,13 @@ def main():
         run([*compose, 'cp', 'ops:/tmp/ap-eye-service-check.json', str(STATE / 'last-check.json')], env=env)
         run_ml_smoke(compose, env)
     elif command == 'reload-ops':
-        run([*compose, 'up', '-d', '--no-deps', '--build', '--wait', '--wait-timeout', '180', 'ops'], env=env)
+        # Ollama shares the ops network namespace. Recreating ops alone leaves the
+        # existing runner attached to the old namespace and makes 127.0.0.1:11434 fail.
+        run([*compose, 'up', '-d', '--no-deps', '--build', '--force-recreate', '--wait',
+             '--wait-timeout', '180', 'ops', 'ollama'], env=env)
+        run([*compose, 'exec', '-T', 'ops', 'python', '-m', 'ap_eye.tests.run_service_model_warmup'], env=env)
+        run([*compose, 'up', '-d', '--no-build', '--wait', '--wait-timeout', '240'], env=env)
+        run([*compose, 'exec', '-T', 'ops', 'python', '-m', 'ap_eye.tests.run_service_worker_release'], env=env)
     elif command == 'verify':
         run([*compose, 'exec', '-T', 'ops', 'python', '-m', 'ap_eye.tests.run_service_smoke'], env=env)
         run([*compose, 'cp', 'ops:/tmp/ap-eye-service-check.json', str(STATE / 'last-check.json')], env=env)
@@ -160,9 +188,10 @@ def main():
         run([*demo, '--profile', 'geo-demo', 'run', '--rm', 'geo-client'], env=env)
     elif command == 'verify-ml':
         run_ml_smoke(compose, env)
+    elif command == 'restart':
+        start_service(compose, env)
     else:
-        args = {'stop': ['stop'], 'status': ['ps'], 'logs': ['logs', '--tail', '80'],
-                'restart': ['restart', '--wait', '--wait-timeout', '180']}[command]
+        args = {'stop': ['stop'], 'status': ['ps'], 'logs': ['logs', '--tail', '80']}[command]
         run([*compose, *args], env=env)
 
 

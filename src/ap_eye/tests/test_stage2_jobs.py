@@ -130,9 +130,17 @@ class Stage2JobTests(unittest.TestCase):
             conn.execute('UPDATE ops_records SET payload=%s WHERE id=%s', (Jsonb(payload), 'case-176'))
             initial = jobs.enqueue(conn, 'case-176', payload, 'ana', config=CONFIG)
             backend = Backend()
-            with patch('ap_eye.ops.session_context.enrich', side_effect=LookupError):
-                self.assertTrue(jobs.process_one(conn, 'observed', backend=backend))
+            progress = self.app.state.progress
+            viewer = {'role': 'viewer'}
+
+            def delayed(*args, **kwargs):
+                self.assertEqual(progress.snapshot(viewer)[0]['steps'], {'session': 'running'})
+                raise LookupError
+
+            with patch('ap_eye.ops.session_context.enrich', side_effect=delayed):
+                self.assertTrue(jobs.process_one(conn, 'observed', backend=backend, progress=progress))
                 self.assertFalse(jobs.process_one(conn, 'observed', backend=backend))
+            self.assertEqual(progress.snapshot(viewer)[0]['steps'], {'session': 'waiting'})
             self.assertEqual(backend.calls, [])
             self.assertEqual(jobs.current(conn, 'case-176', payload)['reason'], 'session_waiting')
             conn.execute("UPDATE ops_records SET payload=payload || %s WHERE id=%s", (Jsonb({'retry_after': 0}), initial['id']))

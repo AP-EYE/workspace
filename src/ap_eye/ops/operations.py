@@ -39,6 +39,7 @@ from ap_eye.screening.ownership import ANY_CONFIG, other_evidence_config as _oth
 from . import auth, ml_models, ownership_settings
 from ap_eye.model.routing import sequential_first_stage
 from .live_analysis import evaluate_import, resolve_ml_mode, retained_input_start, route_window, window_screen
+from .analysis_progress import Progress
 from .traffic_chart import read_local, summarize
 from . import stage2_jobs
 from . import finding_summary
@@ -60,6 +61,10 @@ class Body(BaseModel):
 
 class TextInput(Body):
     text: str = Field(min_length=1, max_length=2_000_000)
+
+
+class LogReplayInput(TextInput):
+    upload: str | None = Field(default=None, pattern=r'^upload-[0-9a-f]{32}$')
 
 
 class GatewayInput(TextInput):
@@ -439,9 +444,10 @@ def normalize_events(conn, events: list[dict], *, ownership=None, identity: dict
         if ownership is not None:
             route = rule_paths[index] if rule_paths is not None else event["path"]
             other_config = _other_config(event, evidence_config)
-            # A login the gateway linked with other rules is not used; self endpoints are read from the body here.
+            # Gateway login/self evidence made with other rules is never used.
             login = None if other_config else login_identity(event, ownership.login_rule(event["method"], route))
-            login = login or self_identity(event, ownership.self_rule(event["method"], route))
+            login = login or self_identity(
+                event, ownership.self_rule(event["method"], route), evidence_config=evidence_config)
             if login is not None:
                 identity.pop(fingerprint(login[0]), None)  # newest login last, so trimming keeps it
                 identity[fingerprint(login[0])] = fingerprint(login[1])
@@ -687,6 +693,12 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
                 'parsed': batch['payload']['parsed'], 'failed': batch['payload']['failed'], 'truncated': False,
                 'stale': batch['payload'].get('inventory_signature') != inventory_signature(conn)}
 
+    app.state.progress = Progress()
+
+    @app.get('/api/traffic/progress')
+    def analysis_progress(replay: str | None = None, user=Depends(require('viewer'))):
+        return app.state.progress.snapshot(user, replay)
+
     @app.get("/api/operations")
     def overview(_user=Depends(require("viewer")), conn=Depends(db)):
         batch = current_traffic(conn)
@@ -758,7 +770,7 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
         return import_gateway(body, user, conn, source_id)
 
     @app.post('/api/traffic/log-replays')
-    def replay_log(body: TextInput, user=Depends(require('analyst')), conn=Depends(db)):
+    def replay_log(body: LogReplayInput, user=Depends(require('analyst')), conn=Depends(db)):
         if not test_source:
             raise HTTPException(403, '로그 다시 분석은 시험 환경에서 사용할 수 있습니다')
         events, counts = read_gateway_log(body.text.splitlines())
@@ -788,7 +800,8 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
                          'ownership': ownership_settings.provenance(applied)}
                 rules, revision = rule_snapshot(conn)
                 evaluated = evaluate_import(conn, batch_id, batch, user['username'], rules, revision,
-                                            origin='log_replay', ownership=ownership, pending_jev=pending_jev)
+                                            origin='log_replay', ownership=ownership, pending_jev=pending_jev,
+                                            progress=app.state.progress, upload=body.upload)
                 metadata = {**context, 'parsed': counts['parsed'], 'evaluated': evaluated}
                 put(conn, 'traffic_replay', user, metadata, record_id=batch_id)
                 auth.audit(conn, user['username'], 'traffic.log_replay', 'ok', batch_id, metadata)
@@ -847,7 +860,7 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
             key = save(conn, "traffic", user, payload)
             rules, revision = rule_snapshot(conn)
             evaluations = evaluate_import(conn, key, {**payload, **context}, user['username'], rules, revision,
-                                          ownership=ownership)
+                                          ownership=ownership, progress=app.state.progress)
             auth.audit(conn, user["username"], "gateway.import", "ok", key,
                        {**counts, "anonymous": anonymous, "analyzable": len(normalized), "evaluations": evaluations})
         return {"id": key, **counts, "anonymous": anonymous, "analyzable": len(normalized),
