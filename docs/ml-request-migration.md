@@ -51,8 +51,9 @@ section 12.
 ## Privacy-safe capture (`gateway/evidence.js`, `nginx.evidence.conf`)
 `log.js` persists redacted body content (its secret regex misses notes/email/card/owner ids) and `metadata.js`
 captures no response data. `evidence.js` reads request/response bodies **transiently** in njs and writes only: byte
-sizes, JSON object count, query-param count, token fingerprints (Authorization scheme prefix stripped, same rule as the
-login-response token), owner/login-user pseudonyms from one domain, owner status (`public` = shared-excluded),
+sizes, JSON object count, query-param count and query presence, token fingerprints (Authorization scheme prefix
+stripped, same rule as the login-response token), owner/login/self-user pseudonyms from one domain, reviewed
+self-endpoint credential fingerprints, owner status (`public` = shared-excluded),
 IP/UA fingerprints+kinds, an opaque correlation id and the raw path (needed for `record_sequential`, which is computed
 in `normalize_events` from the numeric id before it is discarded and only the flag is stored). Bodies, query values
 and names, emails, notes, cards, hashes, raw owner ids, coordinates, arbitrary and response headers never reach
@@ -62,6 +63,35 @@ never `full`. Residual: the request path itself is logged (as by `metadata.js`);
 email is not redacted. `EvidenceRealNginxTests` ran the capture against a real `nginx:1.31.5-alpine` + njs container
 (request id, measurements and hostile-marker absence checked in the log file and container output); Filebeat/ES were not
 run in this change.
+
+### Compatibility and privacy of existing logs ([#345](https://github.com/AP-EYE/workspace/issues/345))
+
+The v1 change is additive. New records can contain `request.query_present` and a `self` pair made only
+from the request credential fingerprint and self-response user pseudonym. Existing
+`ap-eye.request-evidence/1` records remain valid without either field. Their missing `self` remains an
+unknown identity and is never reconstructed from current settings. The collector also accepts valid v1
+evidence without a `config` mark and leaves that mark absent. A missing mark does not establish which
+settings produced the record, so saved settings do not accept it. The environment policy can explicitly
+accept an unmarked record because it also accepts its own marked shared-file records.
+
+The first stage and session summary use a `self` pair only when all of these are true: the active reviewed
+configuration still contains the matching `selves` route, the evidence `config` mark is accepted by that
+configuration, the stored credential equals the request actor, and the response is successful. For
+`query_absent: true`, the gateway stores only a boolean query-presence flag. `true` or a missing flag fails
+closed; the query text is never persisted.
+
+The [collector](../src/ap_eye/collector/gateway.py) copies only recognized evidence fields.
+An unsupported schema, malformed configuration mark or missing required section yields
+`evidence=None` on an otherwise valid event. This rule applies to the evidence extension only.
+It does not sanitize the raw path or remove data from older full-body logs.
+
+From `src/`, run
+`python -m unittest -v ap_eye.tests.test_gateway_request_metadata.EvidenceOwnershipTests
+ap_eye.tests.test_gateway_request_metadata.EvidenceLeakTests ap_eye.tests.test_stage2_ownership_config`
+with Node.js installed. The synthetic profile cases cover Authorization and cookie credentials, query-presence
+failure, configuration revision mismatch, full-body/derived identity parity, and absence of raw authorization,
+cookie, user ID, email and body markers. The Node.js gateway tests use a mocked njs request. They do not by
+themselves prove the deployed Filebeat/Elasticsearch retention state.
 
 ## Bundles
 - Schema 2 carries `unit='request'` and `feature_schema`. Schema 1 (aggregate-window 4D/17D) is rejected at load

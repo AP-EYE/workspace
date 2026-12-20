@@ -141,11 +141,24 @@ def _print(value) -> str | None:
     return value if isinstance(value, str) and value.startswith("hmac:") and 6 < len(value) <= 80 else None
 
 
+COOKIE_CREDENTIAL = re.compile(
+    r"[A-Za-z0-9_.-]{1,128}=hmac:[A-Za-z0-9]{1,74}"
+    r"(?:; [A-Za-z0-9_.-]{1,128}=hmac:[A-Za-z0-9]{1,74})*"
+)
+
+
+def _credential(value) -> str | None:
+    """A request actor made only from gateway fingerprints, never a raw credential."""
+    if _print(value):
+        return value
+    return value if isinstance(value, str) and len(value) <= 1024 and COOKIE_CREDENTIAL.fullmatch(value) else None
+
+
 def _evidence(value) -> dict | None:
     """Strictly re-validated gateway evidence, or None (absent, other schema or malformed: unknown, never guessed).
 
-    Only counts, an owner status, owner pseudonyms and one login token/user fingerprint pair can pass; nothing else
-    is copied, so a hostile or buggy log line cannot smuggle a body, a query value or an identifier through here.
+    Only counts, query presence, owner status and bounded login/self fingerprint pairs can pass; nothing else is
+    copied, so a hostile or buggy log line cannot smuggle a body, a query value or an identifier through here.
     `config` (#317 review) is the mark of the shared ownership file the gateway derived the line with (12 hex
     characters, ownership_settings.config_mark); absent when it used its own AP_EYE_OWNERSHIP.
     """
@@ -161,14 +174,28 @@ def _evidence(value) -> dict | None:
     login = value.get("login")
     if login is not None and not (isinstance(login, dict) and _print(login.get("token")) and _print(login.get("user"))):
         return None
+    query_present = request.get("query_present")
+    if "query_present" in request and not isinstance(query_present, bool):
+        return None
+    self_identity = value.get("self")
+    if self_identity is not None and not (
+            isinstance(query_present, bool) and isinstance(self_identity, dict)
+            and _credential(self_identity.get("credential")) and _print(self_identity.get("user"))):
+        return None
     mark = value.get("config")
     if mark is not None and not (isinstance(mark, str) and CONFIG_MARK.fullmatch(mark)):
         return None
+    safe_request = {"query_params": _count(request.get("query_params"), 100_000)}
+    if "query_present" in request:
+        safe_request["query_present"] = query_present
     evidence = {"schema": EVIDENCE_SCHEMA,
-                "request": {"query_params": _count(request.get("query_params"), 100_000)},
+                "request": safe_request,
                 "response": {"objects": _count(response.get("objects"), 1_000_000)},
                 "owners": {"status": owners["status"], "ids": sorted(set(ids))},
                 "login": {"token": login["token"], "user": login["user"]} if login else None}
+    if "self" in value:
+        evidence["self"] = ({"credential": self_identity["credential"], "user": self_identity["user"]}
+                            if self_identity else None)
     if mark is not None:
         evidence["config"] = mark
     return evidence
