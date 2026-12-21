@@ -14,15 +14,16 @@ const MAP_CREDIT = [
   '국가 정보는 DB-IP (CC BY 4.0)를 사용합니다. 원본 IP는 저장하지 않습니다.',
   '지도는 Natural Earth 1:50m와 d3-geo (ISC), 국기는 flag-icons (MIT)를 사용합니다.',
 ];
-const flowLabel = { bola: 'BOLA 판정', suspect: '1차 의심', normal: '정상 흐름' };
-const flowOrder = { normal: 0, suspect: 1, bola: 2 };
+const flowLabel = { bola: 'BOLA 판정', suspect: '1차 의심', hold: '보류', held: '입력 부족',
+  undecided: '2차 판정 없음', normal: '정상 흐름' };
+const flowOrder = { normal: 0, undecided: 1, held: 2, hold: 3, suspect: 4, bola: 5 };
 const MAP_MAX_FLOWS = 15;
 
 const mapXY = (point) => mapProjection(point);
 // 국경 링은 d3-geo 방향(바깥 시계방향)으로 저장돼 있다(world-50m.json). 투영 경계를 넘는 다각형은 d3가 잘라 준다.
 const mapPath = (polygons) => mapGeoPath({ type: 'MultiPolygon', coordinates: polygons }) || '';
 
-const flowLevel = (flow) => (flow.bola ? 'bola' : flow.suspect ? 'suspect' : 'normal');
+const flowLevel = (flow) => flow.level || 'undecided';
 
 function flowCurve(from, to) {
   const [x1, y1] = mapXY(from), [x2, y2] = mapXY(to);
@@ -44,7 +45,8 @@ function attackMapPanel() {
 const nf = new Intl.NumberFormat('ko-KR');
 const mapKpi = (label, value, note = '', tone = '') => `<div class="map-metric"><span class="map-metric-label">${safe(label)}</span>`
   + `<strong class="map-metric-value${tone ? ' is-' + tone : ''}">${safe(value)}</strong>${note ? `<span class="map-metric-note">${safe(note)}</span>` : ''}</div>`;
-const mapStatus = { bola: 'BOLA 판정', suspect: '1차 의심', normal: '정상' };
+const mapStatus = { bola: 'BOLA 판정', suspect: '1차 의심', hold: '보류', held: '입력 부족',
+  undecided: '2차 판정 없음', normal: '정상' };
 
 async function bindAttackMap() {
   const root = $('#attack-map');
@@ -59,7 +61,7 @@ async function bindAttackMap() {
     <div class="map-zoom" role="group" aria-label="지도 확대"><button type="button" data-zoom="in" aria-label="확대" title="확대"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><button type="button" data-zoom="out" aria-label="축소" title="축소"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M5 12h14"/></svg></button><button type="button" data-zoom="reset" aria-label="전체 보기" title="전체 보기"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></div>
     <div class="map-tip" hidden></div></div>
     <aside class="map-rail"><div class="map-metrics" id="map-kpis"></div><div class="map-rail-head"><h3>국가별 요청</h3></div><ol class="map-rank"></ol></aside></div>
-    <div class="map-foot"><div class="map-legend"><span class="map-key map-key-bola">BOLA 판정</span><span class="map-key map-key-suspect">1차 의심</span><span class="map-key map-key-normal">정상</span><span class="map-key map-key-server">${safe(SERVER.label)}</span>
+    <div class="map-foot"><div class="map-legend"><span class="map-key map-key-bola">BOLA 판정</span><span class="map-key map-key-suspect">1차 의심</span><span class="map-key map-key-hold">보류</span><span class="map-key map-key-held">입력 부족·판정 없음</span><span class="map-key map-key-normal">정상</span><span class="map-key map-key-server">${safe(SERVER.label)}</span>
       <span class="map-scale">요청량 <span>적음</span><i></i><span>많음</span></span></div></div>`;
   const svg = root.querySelector('svg'), tip = root.querySelector('.map-tip'), stage = root.querySelector('.map-stage');
   let view = { x: 0, y: 0, w: MAP_W, h: MAP_H }, flows = new Map();
@@ -198,7 +200,7 @@ async function bindAttackMap() {
       return `<g class="map-marker" data-code="${safe(flow.country)}" data-x="${x}" data-y="${y}">${metrics && flow.bola > (oldFlows.get(flow.country)?.bola || 0) ? `<circle class="map-pulse map-pulse-bola" r="${r}"></circle>` : ''}<circle class="map-origin map-origin-${lv}" r="${r}"></circle></g>`;
     }).join('');
     applyView();
-    const ranked = [...geo.flows].sort((a, b) => (b.bola - a.bola) || (b.suspect - a.suspect) || (b.requests - a.requests));
+    const ranked = [...geo.flows].sort((a, b) => (flowOrder[flowLevel(b)] - flowOrder[flowLevel(a)]) || (b.requests - a.requests));
     const unknownBola = totals.unknown_traffic_bola ?? totals.unknown_country_bola ?? 0;
     const item = (code, start, label, value, status) => `<li class="map-item"${code ? ` data-code="${safe(code)}"` : ''}>${start}`
       + `<span class="map-item-text"><span class="map-item-label">${label}</span>${status}</span>`
@@ -207,7 +209,7 @@ async function bindAttackMap() {
     const rows = ranked.slice(0, 8).map((flow) => {
       const lv = flowLevel(flow);
       return item(flow.country, flagImg(flow.country), `${safe(byCode[flow.country]?.n || flow.country)}${flow.country === SERVER.country ? ' <em>국내</em>' : ''}`,
-        `${nf.format(flow.requests)}건`, status(lv, lv === 'bola' ? flow.bola : flow.suspect));
+        `${nf.format(flow.requests)}건`, status(lv, flow[lv]));
     });
     if (unknownBola || geo.unknown_requests) {
       rows.push(item('', '<span class="map-item-icon" aria-hidden="true">?</span>', '국가 미확인',

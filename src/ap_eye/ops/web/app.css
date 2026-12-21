@@ -1331,17 +1331,22 @@ button.inventory-endpoint:hover code { color: var(--accent); text-decoration: un
 .map-graticule { fill: none; stroke: light-dark(#E4E9EF, var(--line)); stroke-width: .5; vector-effect: non-scaling-stroke; }
 .map-land { fill: light-dark(#E4E9EF, #333); stroke: var(--card); stroke-width: .6; transition: fill .2s; }
 .map-land-normal, .map-land-suspect, .map-land-bola { fill: color-mix(in srgb, var(--color-data-blue-4) calc(var(--level, .4) * 100%), var(--color-data-blue-1)); }
+.map-land-hold { fill: color-mix(in srgb, var(--map-suspect) 45%, var(--color-data-gray-1)); }
+.map-land-held, .map-land-undecided { fill: color-mix(in srgb, var(--color-data-gray-4) 35%, var(--color-data-gray-1)); }
 .map-land-server { stroke: var(--color-data-gray-4); stroke-width: 1; }
 .map-land:hover, .map-land.is-focus { filter: brightness(.92); }
 .map-flow { fill: none; stroke-linecap: round; opacity: .35; }
 .map-flow-normal { stroke: var(--map-normal); } .map-flow-suspect { stroke: var(--map-suspect); opacity: .5; } .map-flow-bola { stroke: var(--map-bola); opacity: .6; }
+.map-flow-hold { stroke: var(--map-suspect); } .map-flow-held, .map-flow-undecided { stroke: var(--color-data-gray-4); }
 .map-comet { fill: none; stroke-linecap: round; stroke-dasharray: 6 94; animation: map-comet 3s linear infinite; }
 .map-comet-normal { stroke: var(--map-normal); } .map-comet-suspect { stroke: var(--map-suspect); animation-duration: 2.4s; } .map-comet-bola { stroke: var(--map-bola); animation-duration: 1.8s; }
+.map-comet-hold { stroke: var(--map-suspect); } .map-comet-held, .map-comet-undecided { stroke: var(--color-data-gray-4); }
 @keyframes map-comet { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
 .has-focus .map-flow-group:not(.is-focus) { opacity: .2; }
 .map-flow-group.is-focus .map-flow { opacity: .9; }
 .map-origin { stroke: none; }
 .map-origin-normal { fill: var(--map-normal); } .map-origin-suspect { fill: var(--map-suspect); } .map-origin-bola { fill: var(--map-bola); }
+.map-origin-hold { fill: var(--map-suspect); } .map-origin-held, .map-origin-undecided { fill: var(--color-data-gray-4); }
 .map-server { fill: light-dark(var(--bar), var(--text)); stroke: var(--card); stroke-width: 2; }
 .map-key-server::before { background: light-dark(var(--bar), var(--text)); box-shadow: 0 0 0 2px var(--card), 0 0 0 3px light-dark(var(--bar), var(--text)); }
 .map-pulse { fill: none; stroke: light-dark(var(--bar), var(--text)); stroke-width: 1.2; transform-box: fill-box; transform-origin: center; animation: map-pulse 2.6s ease-out infinite; }
@@ -1374,17 +1379,22 @@ button.inventory-endpoint:hover code { color: var(--accent); text-decoration: un
 .map-item-status.is-bola { color: var(--map-bola); }
 .map-item-status.is-suspect { color: var(--map-suspect); }
 .map-item-status.is-normal { color: var(--faint); font-weight: 400; }
+.map-item-status.is-hold { color: var(--map-suspect); }
+.map-item-status.is-held, .map-item-status.is-undecided { color: var(--sub); font-weight: 400; }
 .map-item-value { font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
 .map-item-empty { padding: var(--space-4) 4px; color: var(--sub); font-size: var(--text-sm); border-bottom: 1px solid var(--line); }
 .map-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); }
 .map-legend { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .8rem; font-size: .8125rem; color: var(--sub); }
 .map-key::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
-.map-key-bola::before { background: var(--map-bola); } .map-key-suspect::before { background: var(--map-suspect); } .map-key-normal::before { background: var(--map-normal); }
+.map-key-bola::before { background: var(--map-bola); } .map-key-suspect::before, .map-key-hold::before { background: var(--map-suspect); }
+.map-key-held::before { background: var(--color-data-gray-4); } .map-key-normal::before { background: var(--map-normal); }
 .map-scale { display: inline-flex; align-items: center; gap: var(--space-2); }
 .map-scale i { width: 72px; height: 8px; border-radius: 2px; background: linear-gradient(90deg, var(--color-data-blue-1), var(--color-data-blue-4)); }
 .map-status { font-weight: 600; }
 .map-status-bola { color: var(--map-bola); }
 .map-status-suspect { color: light-dark(#8a4100, var(--dark-amber-text)); }
+.map-status-hold { color: var(--map-suspect); }
+.map-status-held, .map-status-undecided { color: var(--color-data-gray-4); }
 .map-status-normal { color: var(--color-data-gray-4); }
 
 /* #286 owner field page */

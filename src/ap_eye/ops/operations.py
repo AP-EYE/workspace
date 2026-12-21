@@ -241,7 +241,7 @@ def dashboard_list(analyses, jobs, selected_ids):
 
 
 def geo_flows(analyses: list[dict], jobs: dict, scans=()) -> dict:
-    """Source country -> this server, per recent analysis window. A country line is BOLA when the 2nd stage said so."""
+    """Source country -> this server, preserving missing 2nd-stage decisions."""
     from ap_eye.collector.geoip import PROVIDER
     selected, _, _ = finding_summary.select_traffic(analyses, jobs)
     totals = finding_summary.summarize(analyses, jobs, scans)
@@ -255,16 +255,30 @@ def geo_flows(analyses: list[dict], jobs: dict, scans=()) -> dict:
             continue
         decision = finding_summary.decision(job)
         suspect = (payload.get('result') or {}).get('alert') is True
+        held = decision is None and job and job.get('state') == 'held' and job.get('reason') != 'decision_disagreement'
         for country, count in countries.items():
             flow = flows.setdefault(country, {'country': country, 'requests': 0, 'windows': 0, 'suspect': 0,
-                                              'bola': 0, 'apis': set()})
+                                              'bola': 0, 'normal': 0, 'hold': 0, 'held': 0,
+                                              'undecided': 0, 'apis': set()})
             flow['requests'] += count
             flow['windows'] += 1
             flow['suspect'] += suspect
             flow['bola'] += decision == 'BOLA'
+            flow['normal'] += decision == '정상'
+            flow['hold'] += decision == '보류'
+            flow['held'] += bool(held)
+            flow['undecided'] += decision is None and not held
             flow['apis'].add(payload.get('api_id'))
-    rows = sorted(({**flow, 'apis': sorted(a for a in flow['apis'] if a)} for flow in flows.values()),
-                  key=lambda flow: (-flow['bola'], -flow['suspect'], -flow['requests']))
+    def level(flow):
+        for key in ('bola', 'suspect', 'hold', 'held', 'undecided', 'normal'):
+            if flow[key]:
+                return key
+        return 'undecided'
+
+    rows = sorted(({**flow, 'level': level(flow), 'apis': sorted(a for a in flow['apis'] if a)}
+                   for flow in flows.values()),
+                  key=lambda flow: (-flow['bola'], -flow['suspect'], -flow['hold'], -flow['held'],
+                                    -flow['undecided'], -flow['requests']))
     return {'provider': PROVIDER, 'credit': 'IP Geolocation by DB-IP (CC BY 4.0)', 'windows': len(selected),
             'unknown_requests': unknown, 'flows': rows, 'findings': totals}
 

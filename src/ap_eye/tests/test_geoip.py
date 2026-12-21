@@ -63,6 +63,25 @@ class GeoFlowTests(unittest.TestCase):
         self.assertEqual(result['unknown_requests'], 4)
         self.assertEqual([(f['country'], f['requests'], f['windows'], f['suspect'], f['bola']) for f in result['flows']],
                          [('CN', 12, 2, 2, 1), ('KR', 3, 1, 0, 0)])
+        self.assertEqual(result['flows'][1]['level'], 'undecided')
+
+    def test_input_shortage_is_not_shown_as_normal(self):
+        def row(country, count):
+            return {'id': country, 'payload': {'api_id': 'GET /api/users/{id}', 'result': {'alert': False},
+                                               'geo': {'countries': {country: count}}}}
+
+        analyses = [row('KR', 2), row('PL', 1), row('DE', 4), row('JP', 1)]
+        jobs = {
+            'KR': {'state': 'completed', 'result': {'status': 'ok', 'analysis': {'decision': '정상'}}},
+            'PL': {'state': 'held', 'reason': 'ml_unusable'},
+            'DE': {'state': 'completed', 'result': {'status': 'ok', 'analysis': {'decision': 'BOLA'}}},
+            'JP': {'state': 'held', 'reason': 'ml_unusable'},
+        }
+        flows = {flow['country']: flow for flow in operations.geo_flows(analyses, jobs)['flows']}
+        self.assertEqual({country: flow['level'] for country, flow in flows.items()},
+                         {'KR': 'normal', 'PL': 'held', 'DE': 'bola', 'JP': 'held'})
+        self.assertEqual((flows['PL']['held'], flows['PL']['normal']), (1, 0))
+        self.assertEqual((flows['JP']['held'], flows['JP']['normal']), (1, 0))
 
 
 if __name__ == '__main__':
