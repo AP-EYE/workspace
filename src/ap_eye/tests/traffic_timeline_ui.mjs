@@ -8,28 +8,32 @@ vm.runInContext(fs.readFileSync(new URL('../ops/web/operations.js', import.meta.
 const status = job => ctx.opsInvestigationStatus(job);
 assert.equal(status(null).key, 'not_run');
 assert.equal(status({state:'pending'}).label, '분석 대기');
+assert.equal(status({state:'pending'}).key, 'pending');
 assert.equal(status({state:'running'}).key, 'busy');
 assert.equal(status({state:'failed'}).key, 'error');
 assert.equal(status({state:'held'}).key, 'not_run');
 assert.equal(status({state:'skipped'}).key, 'skipped'); // first stage passed it; not "not run"
 // A queued job may still be waiting for context or terminate on facts alone.
 for (const state of ['pending','running']) {
-  assert.notEqual(ctx.opsInvestigationStages({}, {state}).steps[4].state, '진행 중');
+  assert.notEqual(ctx.opsInvestigationStages({}, {state}).steps.find(step => step.id === 'llm').state, '진행 중');
 }
 const firstPass = {analysis_id:'x', job_id:'job', run:1, state:'pending', steps:{filter:'done',ml:'skipped',jev:'done'}};
 const deciding = {analysis_id:'x', job_id:'job', run:2, state:'running', steps:{rules:'running'}};
 const otherRun = {...deciding, analysis_id:'y', job_id:'other', steps:{rules:'done',llm:'running'}};
-const progress = ctx.opsLiveProgress([otherRun, deciding, firstPass], {}, 'x');
+const progress = ctx.opsLiveProgress([otherRun, deciding, firstPass], 'x', {id:'job'});
 assert.equal(progress.steps.ml, 'skipped');
+assert.equal(progress.steps.prefilter, 'done');
 assert.equal(progress.steps.rules, 'running');
 assert.equal(progress.steps.llm, undefined);
-assert.equal(ctx.opsLiveProgress([{...deciding, job_id:'retry'}, firstPass], {}, 'x').steps.ml, 'unknown');
-assert.equal(ctx.opsLiveProgress([{...deciding, state:'completed', steps:{rules:'done'}}], {}, 'x').steps.llm, 'skipped');
-assert.equal(ctx.opsLiveProgress([otherRun], {}, 'y').steps.llm, 'running');
-const waitingForSession = ctx.opsLiveProgress([{...deciding, steps:{session:'running'}}], {}, 'x');
-assert.match(waitingForSession.title, /세션 확인 중/);
+assert.equal(ctx.opsLiveProgress([otherRun], 'x', {id:'job'}), null);
+assert.equal(ctx.opsLiveProgress([deciding,firstPass], 'x', {id:'retry'}), null);
+assert.equal(ctx.opsLiveProgress([{...deciding, state:'completed', steps:{rules:'done'}}], 'x', {id:'job'}).steps.llm, 'skipped');
+assert.equal(ctx.opsLiveProgress([otherRun], 'y', {id:'other'}).steps.llm, 'running');
+const waitingForSession = ctx.opsLiveProgress([{...deciding, steps:{session:'running'}}], 'x', {id:'job'});
+assert.equal(waitingForSession.steps.session, 'running');
 assert.equal(waitingForSession.steps.llm, undefined);
-assert.equal(ctx.opsLiveProgress([], {}, null).steps.llm, undefined);
+assert.equal(ctx.opsLiveProgress([otherRun], null, null), null);
+assert.equal(ctx.opsLiveProgress([{...firstPass, job_id:null, state:'running',steps:{filter:'running'}}], 'x', null).steps.filter, 'running');
 assert.match(ctx.opsSkipReason({payload:{routing:{reason:'prefilter_drop'}}}), /사전 필터.*LLM이 정상으로 판정한 것은 아닙니다/);
 const job = {state:'completed',model_calls:1,elapsed_seconds:1,result:{status:'ok',analysis:{decision:'보류',reason:'권한 근거 부족',basis:{authorization:{state:'unknown'}},evidence:[]}},
   session:{start:'2026-11-25T21:00:00Z',anchor_seq:2,counts:{total:2},events:[
@@ -44,7 +48,24 @@ job.state='failed';
 assert.equal(status(job).key,'error'); // A stale successful payload never hides a failed attempt.
 job.state='completed';
 const row = {id:'fixture',at:'2026-11-25T21:00:00Z',payload:{origin:'manual_replay',gold_truth:{outcome:'blocked'},anchor_request_id:'request-1',result:{status:'ok',alert:true,api_id:'GET /api/notes'}}};
+
+const firstLive={id:'live-1',job:{state:'skipped'}}, secondLive={id:'live-2',job:{state:'running'}};
+const firstPin=ctx.opsPinnedLiveRows([firstLive,secondLive],null);
+assert.equal(firstPin.picked,secondLive.id);
+assert.deepEqual(firstPin.rows.map(item=>item.id),[secondLive.id]);
+const stablePin=ctx.opsPinnedLiveRows([secondLive,firstLive],firstPin.picked);
+assert.equal(stablePin.picked,secondLive.id);
+assert.deepEqual(stablePin.rows.map(item=>item.id),[secondLive.id]);
+assert.equal(ctx.opsPinnedLiveRows([firstLive],null).rows.length,0);
+const pendingJev={id:'live-3',payload:{routing:{reason:'jev_kept'}}};
+firstLive.payload={routing:{reason:'rule_hit'}}; secondLive.payload={routing:{reason:'rule_hit'}};
+assert.equal(ctx.opsLiveSavedSelection({analyses:[firstLive,secondLive,pendingJev],stage2:{'live-1':{state:'pending'},'live-2':{state:'running'},'live-3':{state:'pending'}}},null),pendingJev.id);
 assert.equal(ctx.opsInvestigationFirst(row),'평가용 재생');
+for (const [state, label] of [['pending','대기'],['running','중'],['failed','오류'],['skipped','생략']]) {
+  const detail = ctx.opsInvestigationDetail(row,{state},{role:'analyst'});
+  assert(detail.includes(`<h3>2차 분석 ${label}</h3>`));
+  assert.doesNotMatch(detail,/2차 분석 분석/);
+}
 assert.equal(ctx.opsInvestigationEndpoint(row,job),'GET /api/notes');
 assert.equal(ctx.opsInvestigationAnchor({session:{events:[{path:'/no-anchor'}]}}),undefined);
 const sessionHtml = ctx.opsInvestigationSession(job);

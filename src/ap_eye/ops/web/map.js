@@ -167,7 +167,7 @@ async function bindAttackMap() {
       ['요청 국가', geo.flows.length, '개국', ''],
       ['국가 확인 요청', requests, '건', ''],
       ['1차 의심', geo.flows.reduce((sum, flow) => sum + flow.suspect, 0), '건', 'suspect'],
-      ['BOLA 판정', totals.total_bola ?? 0, '건', 'bola'],
+      ['BOLA 판정', totals.traffic_bola ?? totals.total_bola ?? 0, '건', 'bola'],
     ];
     const kpis = root.querySelector('#map-kpis');
     const changes = next.map((row, i) => metrics ? row[1] - metrics[i][1] : 0);
@@ -199,7 +199,7 @@ async function bindAttackMap() {
     }).join('');
     applyView();
     const ranked = [...geo.flows].sort((a, b) => (b.bola - a.bola) || (b.suspect - a.suspect) || (b.requests - a.requests));
-    const unknownBola = totals.unknown_country_bola ?? 0;
+    const unknownBola = totals.unknown_traffic_bola ?? totals.unknown_country_bola ?? 0;
     const item = (code, start, label, value, status) => `<li class="map-item"${code ? ` data-code="${safe(code)}"` : ''}>${start}`
       + `<span class="map-item-text"><span class="map-item-label">${label}</span>${status}</span>`
       + `<span class="map-item-value">${safe(value)}</span></li>`;

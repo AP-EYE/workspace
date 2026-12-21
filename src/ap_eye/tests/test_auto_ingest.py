@@ -483,7 +483,9 @@ class AutomaticIngestTests(unittest.TestCase):
                 self.assertEqual(len(rows), 1)
                 self.assertFalse(rows[0]['payload']['window_complete'])
                 Clock.current = start + 301
-                ingest_once(DSN, path, 'trusted-gateway', test_source='auto-test')
+                idle_progress = Mock()
+                ingest_once(DSN, path, 'trusted-gateway', test_source='auto-test', progress=idle_progress)
+                idle_progress.publish.assert_not_called()
             with connect(DSN) as conn:
                 rows = conn.execute("SELECT payload FROM ops_records WHERE kind='analysis'").fetchall()
             # Same window key, so the in-progress record is revised in place rather than

@@ -171,9 +171,11 @@ def ingest_once(dsn: str, path: Path, source_id: str, *, test_source: str | None
                                              (previous['batch_id'],)).fetchone()
                         if batch:
                             rules, revision = rule_snapshot(conn)
+                            # Recheck window closure and rule changes without advertising
+                            # previously saved requests as new work on every idle poll.
                             changed = evaluate_import(conn, previous['batch_id'], batch['payload'],
                                                       'gateway-worker', rules, revision, origin='auto_window',
-                                                      ownership=ownership, progress=progress)
+                                                      ownership=ownership)
                     state = {**previous, 'environment': environment, 'source_name': source_id,
                              'source_id': file_source_id, 'file_id': identity, 'offset': offset,
                              'tail_digest': tail_digest,

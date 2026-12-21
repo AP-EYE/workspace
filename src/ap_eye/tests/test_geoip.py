@@ -4,7 +4,6 @@ import gzip
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
 
 from ap_eye.collector import geoip
 from ap_eye.collector.gateway import read_gateway_log
@@ -58,9 +57,9 @@ class GeoFlowTests(unittest.TestCase):
                                            'geo': {'countries': countries, 'unknown': 1}}}
         analyses = [row('a', {'CN': 9}, True), row('b', {'CN': 3}, True), row('c', {'KR': 3}, False), row('d', {}, False)]
         decisions = {'a': 'BOLA', 'b': '보류'}
-        with patch.object(operations.stage2_jobs, 'current',
-                          lambda conn, key, payload: {'state': 'completed', 'result': {'status': 'ok', 'analysis': {'decision': decisions[key]}}} if key in decisions else None):
-            result = operations.geo_flows(None, analyses)
+        jobs = {key: {'state': 'completed', 'result': {'status': 'ok', 'analysis': {'decision': label}}}
+                for key, label in decisions.items()}
+        result = operations.geo_flows(analyses, jobs)
         self.assertEqual(result['unknown_requests'], 4)
         self.assertEqual([(f['country'], f['requests'], f['windows'], f['suspect'], f['bola']) for f in result['flows']],
                          [('CN', 12, 2, 2, 1), ('KR', 3, 1, 0, 0)])

@@ -193,48 +193,54 @@ def real_traffic(conn, *, test_source: str | None = None) -> dict | None:
     return {**row, 'at': row['at'].astimezone(timezone.utc).isoformat()} if row else None
 
 
-def real_analyses(conn, *, test_source: str | None = None) -> list[dict]:
-    rows = conn.execute("SELECT a.id, a.username, a.payload, a.at FROM ops_records a JOIN ops_records t ON t.id=a.payload->>'batch_id' AND t.kind='traffic' WHERE a.kind='analysis' AND "
-                        + traffic_scope(test_source, 't.') + " AND length(trim(t.payload->>'source_name')) > 0 ORDER BY a.at DESC, a.id DESC LIMIT 50")
-    return [{**row, 'at': row['at'].astimezone(timezone.utc).isoformat()} for row in rows]
+def dashboard_analyses(conn, *, test_source: str | None = None) -> tuple[list[dict], dict]:
+    """Current traffic and its matching jobs, read together before the UI list is limited.
 
-
-def stage2_overview(conn, environment: str, *, flagged_limit: int = 100) -> tuple[dict, list[str]]:
-    """#312: totals over the latest attempt of every analysis' stage-2 job, and the analyses decided BOLA or 보류.
-
-    The dashboard lists only the 50 newest windows; a verdict on an older window must still be counted and listed.
+    A window without a job is still visible. A job from an older routing generation
+    belongs to history, not to the current worklist. Retries are newest first.
     """
-    rows = conn.execute(
-        "SELECT DISTINCT ON (payload->>'analysis_id') payload->>'analysis_id' AS id, payload->>'state' AS state, "
-        "payload->'result'->'analysis'->>'decision' AS decision, at FROM ops_records "
-        "WHERE kind='stage2_job' AND payload->>'environment'=%s "
-        "AND NOT EXISTS (SELECT 1 FROM ops_records replay_analysis "
-        "WHERE replay_analysis.id=ops_records.payload->>'analysis_id' "
-        "AND replay_analysis.payload->>'origin'='log_replay') "
-        "ORDER BY payload->>'analysis_id', (payload->>'attempt')::integer DESC, at DESC", (environment,)).fetchall()
-    totals = {'BOLA': 0, '보류': 0, '정상': 0, 'failed': 0, 'waiting': 0}
+    environment = 'test' if test_source else 'observed'
+    rows = conn.execute(f"""
+        SELECT a.id, a.username, a.at, a.payload, j.id AS job_id, j.at AS job_at, j.payload AS job
+        FROM ops_records a
+        JOIN ops_records t ON t.id = a.payload->>'batch_id' AND t.kind = 'traffic'
+        LEFT JOIN ops_records j ON j.kind = 'stage2_job' AND j.payload->>'analysis_id' = a.id
+        WHERE a.kind = 'analysis' AND {traffic_scope(test_source, 't.')}
+          AND length(trim(t.payload->>'source_name')) > 0
+          AND COALESCE(a.payload->>'environment', 'observed') = %s
+          AND a.payload->>'origin' IS DISTINCT FROM 'log_replay'
+          AND (j.id IS NULL OR (j.payload->>'environment' = %s AND j.payload->'signature_version' = %s))
+        ORDER BY a.at DESC, a.id DESC, (j.payload->>'attempt')::integer DESC, j.at DESC, j.id DESC
+    """, (environment, environment, Jsonb(stage2_jobs.SIGNATURE_VERSION)))
+    analyses, jobs = [], {}
     for row in rows:
-        if row['state'] == 'completed' and row['decision'] in totals:
-            totals[row['decision']] += 1
-        elif row['state'] == 'failed':
-            totals['failed'] += 1
-        elif row['state'] in ('pending', 'running'):
-            totals['waiting'] += 1
-    flagged = sorted((row for row in rows if row['state'] == 'completed' and row['decision'] in ('BOLA', '보류')),
-                     key=lambda row: (row['decision'] != 'BOLA', -row['at'].timestamp()))
-    return totals, [row['id'] for row in flagged[:flagged_limit]]
+        key, payload, job = row['id'], row['payload'], row['job']
+        if key in jobs or (job is not None and not stage2_jobs.matches_source(job, payload)):
+            continue
+        analyses.append({'id': key, 'username': row['username'], 'payload': payload,
+                         'at': row['at'].astimezone(timezone.utc).isoformat()})
+        jobs[key] = stage2_jobs.public({'id': row['job_id'], 'at': row['job_at'], 'payload': job}) if job else None
+    return analyses, jobs
 
 
-def analyses_by_id(conn, ids: list[str], *, test_source: str | None = None) -> list[dict]:
-    rows = conn.execute("SELECT a.id, a.username, a.payload, a.at FROM ops_records a JOIN ops_records t ON t.id=a.payload->>'batch_id' AND t.kind='traffic' WHERE a.kind='analysis' AND a.id = ANY(%s) AND "
-                        + traffic_scope(test_source, 't.') + " AND length(trim(t.payload->>'source_name')) > 0 ORDER BY a.at DESC, a.id DESC", (ids,))
-    return [{**row, 'at': row['at'].astimezone(timezone.utc).isoformat()} for row in rows]
+def dashboard_list(analyses, jobs, selected_ids):
+    """Keep the latest 50 and up to 100 additional current decisions, prioritizing flagged windows (#312)."""
+    selected = set(selected_ids)
+    rows = [row for row in analyses if row['id'] in selected]
+    priority = {'BOLA': 0, 'waiting': 1, 'failed': 2, '보류': 3, '정상': 4}
+    extra = []
+    for row in rows[50:]:
+        job = jobs[row['id']]
+        status = finding_summary.stage2_status(job)
+        if status:
+            extra.append((priority[status], row))
+    extra.sort(key=lambda item: item[0])
+    return rows[:50] + [row for _, row in extra[:100]]
 
 
-def geo_flows(conn, analyses: list[dict], scans=()) -> dict:
+def geo_flows(analyses: list[dict], jobs: dict, scans=()) -> dict:
     """Source country -> this server, per recent analysis window. A country line is BOLA when the 2nd stage said so."""
     from ap_eye.collector.geoip import PROVIDER
-    jobs = {row['id']: stage2_jobs.current(conn, row['id'], row['payload']) for row in analyses}
     selected, _, _ = finding_summary.select_traffic(analyses, jobs)
     totals = finding_summary.summarize(analyses, jobs, scans)
     flows, unknown = {}, 0
@@ -656,17 +662,10 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
         except (ValueError, OSError):
             raise HTTPException(409, '로그가 바뀌었거나 완전한 줄에서 끝나지 않습니다. 확인 후 다시 시도하세요') from None
 
-    def dashboard_analyses(conn):
-        """Newest windows plus every window stage 2 decided BOLA or 보류 (#312), so home and map count the same set."""
-        analyses = real_analyses(conn, test_source=test_source)
-        stage2_totals, flagged = stage2_overview(conn, context['environment'])
-        listed = {row['id'] for row in analyses}
-        analyses += analyses_by_id(conn, [key for key in flagged if key not in listed], test_source=test_source)
-        return analyses, stage2_totals
-
     @app.get('/api/traffic/geo')
     def traffic_geo(_user=Depends(require('viewer')), conn=Depends(db)):
-        return geo_flows(conn, dashboard_analyses(conn)[0], records(conn, 'scan'))
+        analyses, jobs = dashboard_analyses(conn, test_source=test_source)
+        return geo_flows(analyses, jobs, records(conn, 'scan'))
 
     @app.get('/api/traffic/chart')
     def traffic_chart(minutes: int = 60, source: str = 'auto', _user=Depends(require('viewer')), conn=Depends(db)):
@@ -717,7 +716,7 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
         except (ValueError, TypeError, KeyError, OverflowError, RecursionError):
             # A legacy saved config (e.g. old baseline/limit keys) must not crash the dashboard.
             active_config, active_revision = load_rules(), None
-        analyses, stage2_totals = dashboard_analyses(conn)
+        analyses, jobs = dashboard_analyses(conn, test_source=test_source)
         ingest = read_ingest_status(conn, batch['id'] if batch else None)
         traffic = ({**batch, "payload": {k: v for k, v in batch["payload"].items()
                                        if k not in {"events", "chart_events"}}, "stale": stale,
@@ -726,8 +725,11 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
             # Preserve the historical DB row, but do not present its previous
             # generation's alert count as the current collector snapshot.
             traffic['payload']['security'] = None
-        jobs = {row['id']: stage2_jobs.current(conn, row['id'], row['payload']) for row in analyses}
         scans = records(conn, 'scan')
+        findings = finding_summary.summarize(analyses, jobs, scans)
+        selected_ids = findings['selected_analysis_ids']
+        stage2_totals = finding_summary.stage2_totals(jobs[key] for key in selected_ids)
+        analyses = dashboard_list(analyses, jobs, selected_ids)
         return {"environment": context['environment'], "source_name": test_source,
                 "log_replay": bool(test_source),
                 "log_replay_hosted": bool(test_source and os.environ.get('AP_EYE_JEV_POLICY', '').strip()),
@@ -738,10 +740,10 @@ def mount(app: FastAPI, db, require, *, test_source: str | None = None) -> None:
                 "rules_revision": active_revision,
                 "rule_history": rule_history,
                 "analyses": analyses, "explanations": explanations(conn, analyses),
-                "stage2": jobs,
+                "stage2": {row['id']: jobs[row['id']] for row in analyses},
                 "stage2_totals": stage2_totals,
                 "scans": scans,
-                "findings": finding_summary.summarize(analyses, jobs, scans),
+                "findings": findings,
                 "analyzers": [{"name": "baseline-rules", "status": "available", "meaning": "정규화 이벤트 규칙 분석"},
                               {"name": "조직 ML 분석기", "status": "unavailable", "meaning": "연결된 실제 분석기 없음"}]}
 

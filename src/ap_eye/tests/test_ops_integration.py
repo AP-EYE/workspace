@@ -11,7 +11,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from unittest.mock import patch
 
 from ap_eye.inventory.store import connect
-from ap_eye.ops import auth
+from ap_eye.ops import auth, operations, stage2_jobs
 from ap_eye.ops.server import create_app
 from ap_eye.analyzers.behavior_rules import evaluate_events
 from ap_eye.analyzers.rule_config import load_rules, validate_rules
@@ -123,6 +123,54 @@ class OpsIntegrationTests(unittest.TestCase):
         payload = {"api_id": batch['api_id'], "observed_start": batch['observed_start'],
                    "actor": data['groups'][0]['actor'], "config": data['rules']}
         return client, payload
+
+    def test_dashboard_counts_only_current_source_and_version_before_list_limit(self):
+        client = self.login('view')
+        user = {'username': 'fixture'}
+        with connect(DSN) as conn:
+            batch = operations.put(conn, 'traffic', user,
+                                   {'confirmed_real': True, 'source_name': 'fixture', 'events': []})
+
+            def window(key, **fields):
+                payload = {'batch_id': batch, 'environment': 'observed', 'origin': 'auto_window',
+                           'anchor_request_id': key, 'geo': {'unknown': 1}, **fields}
+                operations.put(conn, 'analysis', user, payload, key)
+                return {'analysis_id': key, 'environment': 'observed', 'attempt': 1,
+                        'signature_version': stage2_jobs.SIGNATURE_VERSION,
+                        'source_signature': stage2_jobs.source_signature(payload)}
+
+            def decide(job, label='BOLA', **overrides):
+                operations.put(conn, 'stage2_job', user, {
+                    **job, 'state': 'completed', 'result': {'status': 'ok', 'analysis': {'decision': label}},
+                    **overrides})
+
+            decide(window('old'), signature_version=stage2_jobs.SIGNATURE_VERSION - 1)
+            decide(window('stale'), source_signature='outdated')
+            decide(window('other'), environment='test')
+            decide(window('replay', origin='log_replay'))
+            decide(window('invalid'), result={'status': 'error', 'analysis': {'decision': 'BOLA'}})
+            decide(window('waiting'), state='running')
+            decide(window('first', anchor_request_id='shared'))
+            decide(window('second', anchor_request_id='shared'), '정상')
+            decide(window('current'))
+            retry = window('retry')
+            decide(retry)
+            decide(retry, '보류', attempt=2)
+            decide(retry, '정상', attempt=3, source_signature='different-revision')
+            # All of the above sort behind the newest 50 at the same timestamp.
+            for i in range(51):
+                window(f'z-{i}')
+
+        data = client.get('/api/operations').json()
+        geo = client.get('/api/traffic/geo').json()
+        self.assertEqual(data['stage2_totals'], {'BOLA': 1, '정상': 1, '보류': 1, 'waiting': 1, 'failed': 1})
+        self.assertEqual(data['stage2']['retry']['attempt'], 2)
+        self.assertEqual(data['stage2']['second']['result']['analysis']['decision'], '정상')
+        self.assertEqual(data['findings']['traffic_bola'], 1)
+        self.assertEqual(data['findings']['automatic'], 56)
+        self.assertEqual(geo['findings'], data['findings'])
+        self.assertEqual(geo['unknown_requests'], 56)
+        self.assertEqual(geo['findings']['unknown_traffic_bola'], 1)
 
     def assert_stage2_registration_failure(self, client, analysis_id, reason):
         response = client.get(f'/api/results/{analysis_id}/stage2')

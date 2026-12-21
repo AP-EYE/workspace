@@ -48,16 +48,19 @@ const live={analyses:[row],stage2:{[row.id]:job},log_replay:true};
 const replayRow={...row,id:'new-run',payload:{origin:'log_replay',api_id:'GET /replay',screen:{prefilter_passed:1}}};
 const replayJob={id:'replay-job',state:'skipped'};
 const replayData={analyses:[replayRow],stage2:{[replayRow.id]:replayJob},history:{[replayRow.id]:[replayJob]},parsed:1,evaluated:1};
-const browser=vm.createContext({safe,kst:String,structuredClone,Blob,URLSearchParams,
+const location={pathname:'/traffic',search:''};
+const history={replaceState(_state,_title,url){location.search=String(url).includes('?')?'?'+String(url).split('?')[1]:'';}};
+const browser=vm.createContext({safe,kst:String,structuredClone,Blob,URLSearchParams,crypto,AbortSignal,clearTimeout(){},
   URL:{createObjectURL:blob=>{downloads.push(blob);return 'blob:test';},revokeObjectURL(){}},
-  $:el,api:async path=>{requests.push(path);return path.startsWith('/api/traffic/log-replays/')?replayData:path.endsWith('/stage2')?{history:[job]}:live;},
-  setTimeout:fn=>{timers.push(fn);return timers.length;},location:{pathname:'/traffic',search:''},
+  $:el,api:async path=>{requests.push(path);return path.startsWith('/api/traffic/progress')?[]:path.startsWith('/api/traffic/log-replays/')?replayData:path.endsWith('/stage2')?{history:[job]}:live;},
+  setTimeout:fn=>{timers.push(fn);return timers.length;},location,history,
   document:{hidden:false,activeElement:null,getElementById:id=>el('#'+id),body:{append(){}},createElement:()=>({click(){},remove(){}})}});
 vm.runInContext(code,browser);
 let bindings=0; browser.binding=()=>bindings++;
 vm.runInContext('opsBindStates = binding;',browser);
 browser.opsMountInvestigation({role:'admin'},live);
 assert.match(el('#page').innerHTML,/id="iv-export"/);
+assert.doesNotMatch(el('#page').innerHTML,/iv-live|실시간 경로/);
 await el('#iv-export').listeners.click();
 assert.equal(downloads.length,1);
 const actual=JSON.parse(await downloads[0].text());
@@ -80,14 +83,23 @@ assert.match(el('#page').innerHTML,/로그 다시 분석/);
 browser.replayPost=async(url, body)=>{
   assert.equal(url,'/api/traffic/log-replays');
   assert.equal(body.text,'gateway test log');
-  assert.match(el('#iv-file-status').textContent,/1차 선별 실행 중/);
+  assert.match(body.upload,/^upload-[a-f0-9]{32}$/);
+  assert.equal(el('#iv-file-status').textContent,'');
   return {id:'run-1'};
 };
 vm.runInContext('opsPost = replayPost;',browser);
+// After a skipped job, clearing the live overlay still visits the selected path nodes.
+const skippedNode = {dataset:{pathState:'muted'},querySelector:sel=>sel==='a'?{hash:'#iv-stage-prefilter'}:{textContent:'0건 통과'}};
+el('#iv-detail').querySelectorAll = sel => sel === '.iv-path-steps li' ? [skippedNode] : [];
 await el('#iv-replay').listeners.change({target:{files:[{size:16,name:'sample.log',text:async()=>'gateway test log'}],value:'sample.log'}});
-assert.match(el('#iv-file-name').textContent,/로그 재분석/);
+assert.equal(el('#iv-replay').disabled,false);
+assert.match(location.search,/replay=run-1/);
+assert.equal(skippedNode.dataset.pathState,'muted');
+assert.equal(el('#iv-file-notice').hidden,true);
+assert.equal(el('#iv-file-name').textContent,'');
+assert.equal(el('#iv-file-status').textContent,'');
 assert.match(el('#iv-detail').innerHTML,/GET \/replay/);
-assert.match(el('#iv-detail').innerHTML,/판정 LLM<\/strong><span class="iv-path-result">생략<\/span>/);
+assert.match(el('#iv-detail').innerHTML,/2차 LLM<\/strong><span class="iv-path-result">생략<\/span>/);
 assert.match(el('#iv-counts').innerHTML,/전체/);
 await el('#iv-export').listeners.click();
 assert.equal(JSON.parse(await downloads[1].text()).analyses[0].id,replayRow.id);
