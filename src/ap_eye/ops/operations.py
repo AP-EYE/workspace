@@ -205,21 +205,23 @@ def dashboard_analyses(conn, *, test_source: str | None = None) -> tuple[list[di
         FROM ops_records a
         JOIN ops_records t ON t.id = a.payload->>'batch_id' AND t.kind = 'traffic'
         LEFT JOIN ops_records j ON j.kind = 'stage2_job' AND j.payload->>'analysis_id' = a.id
+          AND j.payload->>'environment' = %s AND j.payload->'signature_version' = %s
         WHERE a.kind = 'analysis' AND {traffic_scope(test_source, 't.')}
           AND length(trim(t.payload->>'source_name')) > 0
           AND COALESCE(a.payload->>'environment', 'observed') = %s
           AND a.payload->>'origin' IS DISTINCT FROM 'log_replay'
-          AND (j.id IS NULL OR (j.payload->>'environment' = %s AND j.payload->'signature_version' = %s))
         ORDER BY a.at DESC, a.id DESC, (j.payload->>'attempt')::integer DESC, j.at DESC, j.id DESC
-    """, (environment, environment, Jsonb(stage2_jobs.SIGNATURE_VERSION)))
+    """, (environment, Jsonb(stage2_jobs.SIGNATURE_VERSION), environment))
     analyses, jobs = [], {}
     for row in rows:
         key, payload, job = row['id'], row['payload'], row['job']
-        if key in jobs or (job is not None and not stage2_jobs.matches_source(job, payload)):
-            continue
-        analyses.append({'id': key, 'username': row['username'], 'payload': payload,
-                         'at': row['at'].astimezone(timezone.utc).isoformat()})
-        jobs[key] = stage2_jobs.public({'id': row['job_id'], 'at': row['job_at'], 'payload': job}) if job else None
+        # Keep the traffic window even when every attempt belongs to an old configuration.
+        if key not in jobs:
+            analyses.append({'id': key, 'username': row['username'], 'payload': payload,
+                             'at': row['at'].astimezone(timezone.utc).isoformat()})
+            jobs[key] = None
+        if jobs[key] is None and job is not None and stage2_jobs.matches_source(job, payload):
+            jobs[key] = stage2_jobs.public({'id': row['job_id'], 'at': row['job_at'], 'payload': job})
     return analyses, jobs
 
 

@@ -2284,7 +2284,7 @@ function opsResultFileHistory(jobs) {
 }
 
 function opsInvestigationStatus(job) {
-  if (!job) return {key:'not_run', label:'미실행', tone:'neutral'};
+  if (!job) return {key:'not_run', label:'2차 판정 없음', tone:'neutral'};
   if (job.state === 'pending') return {key:'pending', label:'분석 대기', tone:'info'};
   if (job.state === 'running') return {key:'busy', label:'분석 중', tone:'info'};
   if (job.state === 'completed' && job.result?.status === 'ok') {
@@ -2781,7 +2781,7 @@ function opsMountInvestigation(user, initialData, initialReplay = null) {
     });
   };
   function drawCounts() {
-    const filters = [['all',logReplay ? '전체' : '2차 대상'],['BOLA','BOLA'],['보류','보류'],['정상','정상'],['skipped','2차 생략'],['not_run','미실행'],['pending','대기'],['busy','실행 중'],['error','오류']];
+    const filters = [['all',logReplay ? '전체' : '2차 대상'],['BOLA','BOLA'],['보류','보류'],['정상','정상'],['skipped','2차 생략'],['not_run','2차 판정 없음'],['pending','대기'],['busy','실행 중'],['error','오류']];
     if (!archive && scopedRows().some(opsInvestigationReplay)) filters.push(['evaluation','평가 이력']);
     if (scopedRows().some(row => opsInvestigationStatus(jobOf(row)).key === 'legacy')) filters.push(['legacy','이전 형식']);
     $('#iv-counts').innerHTML = filters.map(([key,label]) => {

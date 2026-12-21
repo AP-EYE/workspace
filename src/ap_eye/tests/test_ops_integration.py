@@ -144,9 +144,14 @@ class OpsIntegrationTests(unittest.TestCase):
                     **job, 'state': 'completed', 'result': {'status': 'ok', 'analysis': {'decision': label}},
                     **overrides})
 
-            decide(window('old'), signature_version=stage2_jobs.SIGNATURE_VERSION - 1)
-            decide(window('stale'), source_signature='outdated')
-            decide(window('other'), environment='test')
+            old = window('old', geo={'countries': {'KR': 3}})
+            stale = window('stale', geo={'countries': {'KR': 2}})
+            other = window('other')
+            before = operations.geo_flows(*operations.dashboard_analyses(conn))
+            decide(old, signature_version=stage2_jobs.SIGNATURE_VERSION - 1)
+            decide(stale, source_signature='outdated')
+            decide(other, environment='test')
+            self.assertEqual(operations.geo_flows(*operations.dashboard_analyses(conn)), before)
             decide(window('replay', origin='log_replay'))
             decide(window('invalid'), result={'status': 'error', 'analysis': {'decision': 'BOLA'}})
             decide(window('waiting'), state='running')
@@ -157,6 +162,13 @@ class OpsIntegrationTests(unittest.TestCase):
             decide(retry)
             decide(retry, '보류', attempt=2)
             decide(retry, '정상', attempt=3, source_signature='different-revision')
+            analyses, jobs = operations.dashboard_analyses(conn)
+            ids = [row['id'] for row in analyses]
+            for key in ('old', 'stale', 'other'):
+                self.assertEqual(ids.count(key), 1, key)
+                self.assertIsNone(jobs[key])
+            self.assertEqual(ids.count('retry'), 1)
+            self.assertNotIn('replay', ids)
             # All of the above sort behind the newest 50 at the same timestamp.
             for i in range(51):
                 window(f'z-{i}')
@@ -167,9 +179,12 @@ class OpsIntegrationTests(unittest.TestCase):
         self.assertEqual(data['stage2']['retry']['attempt'], 2)
         self.assertEqual(data['stage2']['second']['result']['analysis']['decision'], '정상')
         self.assertEqual(data['findings']['traffic_bola'], 1)
-        self.assertEqual(data['findings']['automatic'], 56)
+        self.assertEqual(data['findings']['automatic'], 59)
         self.assertEqual(geo['findings'], data['findings'])
-        self.assertEqual(geo['unknown_requests'], 56)
+        self.assertEqual(geo['windows'], 59)
+        self.assertEqual(geo['unknown_requests'], 57)
+        flow, = geo['flows']
+        self.assertEqual((flow['country'], flow['requests'], flow['windows'], flow['bola']), ('KR', 5, 2, 0))
         self.assertEqual(geo['findings']['unknown_traffic_bola'], 1)
 
     def assert_stage2_registration_failure(self, client, analysis_id, reason):

@@ -7,6 +7,7 @@ const ctx = vm.createContext({safe, kst: String});
 vm.runInContext(fs.readFileSync(new URL('../ops/web/operations.js', import.meta.url), 'utf8'), ctx);
 const status = job => ctx.opsInvestigationStatus(job);
 assert.equal(status(null).key, 'not_run');
+assert.equal(status(null).label, '2차 판정 없음');
 assert.equal(status({state:'pending'}).label, '분석 대기');
 assert.equal(status({state:'pending'}).key, 'pending');
 assert.equal(status({state:'running'}).key, 'busy');
