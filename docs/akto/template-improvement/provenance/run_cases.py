@@ -7,6 +7,10 @@ usage: python run_cases.py import        # save APEYE383_* templates (stock is r
 Per case: create a collection, upload a one-entry HAR, set ATTACKER_TOKEN_ALL to the app's attacker
 Authorization header, start the test, read results from Mongo (read-only) and record per template
 stage: ALERT / NO_ALERT / SKIP(reason). Secrets stay in private/.
+
+The shared ATTACKER_TOKEN_ALL role is read before the run and written back on normal exit and on
+any exception (the saved value goes to private/role-backup.json first). Do not run other scans that
+use this role on the same Akto while this script runs; use a dedicated Akto instance if that is not possible.
 """
 import hashlib
 import json
@@ -82,12 +86,24 @@ def import_templates():
     print(json.dumps({'loaded': VARIANTS, 'stock_unchanged': True}))
 
 
-def set_role(auth_value):
+def get_role_params():
+    roles = api('/api/fetchTestRoles', {}).get('testRoles', [])
+    role = [x for x in roles if x.get('name') == ROLE]
+    assert len(role) == 1 and role[0].get('authWithCondList'), (ROLE, 'missing')
+    params = role[0]['authWithCondList'][0]['authMechanism']['authParams']
+    return [{'where': p.get('where', 'HEADER'), 'key': p['key'], 'value': p['value']} for p in params]
+
+
+def put_role_params(params):
     r = api('/api/updateAuthInRole', {'roleName': ROLE, 'index': 0, 'authAutomationType': 'HARDCODED',
-                                      'authParamData': [{'where': 'HEADER', 'key': 'Authorization', 'value': auth_value}],
-                                      'reqData': None, 'apiCond': {}, 'recordedLoginFlowInput': None})
-    params = r['selectedRole']['authWithCondList'][0]['authMechanism']['authParams']
-    assert [p['key'] for p in params] == ['Authorization'] and params[0]['value'] == auth_value
+                                      'authParamData': params, 'reqData': None, 'apiCond': {},
+                                      'recordedLoginFlowInput': None})
+    got = r['selectedRole']['authWithCondList'][0]['authMechanism']['authParams']
+    assert [(p['key'], p['value']) for p in got] == [(p['key'], p['value']) for p in params], 'role not updated'
+
+
+def set_role(auth_value):
+    put_role_params([{'where': 'HEADER', 'key': 'Authorization', 'value': auth_value}])
 
 
 def start(case):
@@ -159,6 +175,21 @@ def main():
     cases = json.loads((PRIVATE / 'cases.json').read_text(encoding='utf-8'))
     only = set(sys.argv[2:])
     results = []
+    saved = get_role_params()
+    (PRIVATE / 'role-backup.json').write_text(json.dumps({'at_utc': utc(), 'params': saved}), encoding='utf-8')
+    try:
+        run_apps(cases, only, attacker, results)
+    finally:
+        put_role_params(saved)
+        print(json.dumps({'role_restored': ROLE, 'keys': [p['key'] for p in saved]}), flush=True)
+    out = RUN / 'results' / f'{LABEL}-{datetime.now().strftime("%Y%m%d-%H%M%S")}.json'
+    out.parent.mkdir(exist_ok=True)
+    out.write_text(json.dumps({'at_utc': utc(), 'templates': TEMPLATES, 'rows': results}, ensure_ascii=False, indent=1),
+                   encoding='utf-8')
+    print(out)
+
+
+def run_apps(cases, only, attacker, results):
     for app in ('dvapi', 'vbank'):
         todo = [c for c in cases if c['app'] == app and (not only or c['case_id'] in only)]
         if not todo:
@@ -178,11 +209,6 @@ def main():
             results.append(row)
             print(json.dumps({'case': case['case_id'], 'expected': case['expected'],
                               **{t: stages.get(t, {}).get('stage') for t in TEMPLATES}}), flush=True)
-    out = RUN / 'results' / f'{LABEL}-{datetime.now().strftime("%Y%m%d-%H%M%S")}.json'
-    out.parent.mkdir(exist_ok=True)
-    out.write_text(json.dumps({'at_utc': utc(), 'templates': TEMPLATES, 'rows': results}, ensure_ascii=False, indent=1),
-                   encoding='utf-8')
-    print(out)
 
 
 if __name__ == '__main__':
