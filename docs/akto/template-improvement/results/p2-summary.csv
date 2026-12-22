@@ -1,0 +1,64 @@
+﻿case_id,app,expected,template,stage,test_status,percentage_match,skip_reason
+D1,dvapi,BOLA,ADD_USER_ID,SKIP,,,api_selection_filters: param_context
+D1,dvapi,BOLA,FUZZ_USER_ID,SKIP,,,no_test_requests_created
+D1,dvapi,BOLA,REPLACE_AUTH_TOKEN,SKIP,,,api_selection_filters: private_variable_context
+D1,dvapi,BOLA,APEYE383_MID_NO_PRIVATE_GATE,ALERT,200,100.0,
+D1,dvapi,BOLA,APEYE383_OWNER_REQ,ALERT,200,100.0,
+D1,dvapi,BOLA,APEYE383_OWNER_RESP,SKIP,,,api_selection_filters: response_payload:for_one key
+D1,dvapi,BOLA,APEYE383_OWNER_RESP_POLICY,SKIP,,,api_selection_filters: response_payload:for_one key
+D1,dvapi,BOLA,APEYE383_OWNER_RESP2,SKIP,,,api_selection_filters: response_payload:for_one key
+D1,dvapi,BOLA,APEYE383_OWNER_RESP2_POLICY,SKIP,,,api_selection_filters: response_payload:for_one key
+D2,dvapi,NORMAL,ADD_USER_ID,SKIP,,,api_selection_filters: param_context
+D2,dvapi,NORMAL,FUZZ_USER_ID,SKIP,,,api_selection_filters: or
+D2,dvapi,NORMAL,REPLACE_AUTH_TOKEN,SKIP,,,api_selection_filters: private_variable_context
+D2,dvapi,NORMAL,APEYE383_MID_NO_PRIVATE_GATE,ALERT,200,100.0,
+D2,dvapi,NORMAL,APEYE383_OWNER_REQ,SKIP,,,api_selection_filters: query_param:for_one key
+D2,dvapi,NORMAL,APEYE383_OWNER_RESP,ALERT,200,100.0,
+D2,dvapi,NORMAL,APEYE383_OWNER_RESP_POLICY,SKIP,,,api_selection_filters: url:not_contains
+D2,dvapi,NORMAL,APEYE383_OWNER_RESP2,ALERT,200,100.0,
+D2,dvapi,NORMAL,APEYE383_OWNER_RESP2_POLICY,SKIP,,,api_selection_filters: url:not_contains
+D3,dvapi,NORMAL,ADD_USER_ID,SKIP,,,api_selection_filters: param_context
+D3,dvapi,NORMAL,FUZZ_USER_ID,SKIP,,,api_selection_filters: or
+D3,dvapi,NORMAL,REPLACE_AUTH_TOKEN,SKIP,,,api_selection_filters: private_variable_context
+D3,dvapi,NORMAL,APEYE383_MID_NO_PRIVATE_GATE,NO_ALERT,200,60.0,
+D3,dvapi,NORMAL,APEYE383_OWNER_REQ,SKIP,,,api_selection_filters: query_param:for_one key
+D3,dvapi,NORMAL,APEYE383_OWNER_RESP,NO_ALERT,200,60.0,
+D3,dvapi,NORMAL,APEYE383_OWNER_RESP_POLICY,NO_ALERT,200,60.0,
+D3,dvapi,NORMAL,APEYE383_OWNER_RESP2,NO_ALERT,200,60.0,
+D3,dvapi,NORMAL,APEYE383_OWNER_RESP2_POLICY,NO_ALERT,200,60.0,
+V1,vbank,BOLA,ADD_USER_ID,SKIP,,,api_selection_filters: param_context
+V1,vbank,BOLA,FUZZ_USER_ID,SKIP,,,api_selection_filters: or
+V1,vbank,BOLA,REPLACE_AUTH_TOKEN,NO_ALERT,200,76.2,
+V1,vbank,BOLA,APEYE383_MID_NO_PRIVATE_GATE,NO_ALERT,200,76.2,
+V1,vbank,BOLA,APEYE383_OWNER_REQ,SKIP,,,api_selection_filters: query_param:for_one key
+V1,vbank,BOLA,APEYE383_OWNER_RESP,NO_ALERT,200,76.2,
+V1,vbank,BOLA,APEYE383_OWNER_RESP_POLICY,NO_ALERT,200,76.2,
+V1,vbank,BOLA,APEYE383_OWNER_RESP2,ALERT,200,76.2,
+V1,vbank,BOLA,APEYE383_OWNER_RESP2_POLICY,ALERT,200,76.2,
+V2,vbank,BOLA,ADD_USER_ID,SKIP,,,api_selection_filters: param_context
+V2,vbank,BOLA,FUZZ_USER_ID,SKIP,,,api_selection_filters: or
+V2,vbank,BOLA,REPLACE_AUTH_TOKEN,SKIP,,,api_selection_filters: response_payload:not_contains
+V2,vbank,BOLA,APEYE383_MID_NO_PRIVATE_GATE,SKIP,,,api_selection_filters: response_payload:not_contains
+V2,vbank,BOLA,APEYE383_OWNER_REQ,SKIP,,,api_selection_filters: query_param:for_one key
+V2,vbank,BOLA,APEYE383_OWNER_RESP,NO_ALERT,200,76.2,
+V2,vbank,BOLA,APEYE383_OWNER_RESP_POLICY,NO_ALERT,200,76.2,
+V2,vbank,BOLA,APEYE383_OWNER_RESP2,ALERT,200,76.2,
+V2,vbank,BOLA,APEYE383_OWNER_RESP2_POLICY,ALERT,200,76.2,
+V3,vbank,NORMAL,ADD_USER_ID,SKIP,,,api_selection_filters: param_context
+V3,vbank,NORMAL,FUZZ_USER_ID,SKIP,,,api_selection_filters: or
+V3,vbank,NORMAL,REPLACE_AUTH_TOKEN,NO_ALERT,404,0.0,
+V3,vbank,NORMAL,APEYE383_MID_NO_PRIVATE_GATE,NO_ALERT,404,0.0,
+V3,vbank,NORMAL,APEYE383_OWNER_REQ,SKIP,,,api_selection_filters: query_param:for_one key
+V3,vbank,NORMAL,APEYE383_OWNER_RESP,NO_ALERT,404,0.0,
+V3,vbank,NORMAL,APEYE383_OWNER_RESP_POLICY,NO_ALERT,404,0.0,
+V3,vbank,NORMAL,APEYE383_OWNER_RESP2,NO_ALERT,404,0.0,
+V3,vbank,NORMAL,APEYE383_OWNER_RESP2_POLICY,NO_ALERT,404,0.0,
+V4,vbank,NORMAL,ADD_USER_ID,SKIP,,,api_selection_filters: param_context
+V4,vbank,NORMAL,FUZZ_USER_ID,SKIP,,,api_selection_filters: or
+V4,vbank,NORMAL,REPLACE_AUTH_TOKEN,SKIP,,,api_selection_filters: private_variable_context
+V4,vbank,NORMAL,APEYE383_MID_NO_PRIVATE_GATE,NO_ALERT,200,40.0,
+V4,vbank,NORMAL,APEYE383_OWNER_REQ,SKIP,,,api_selection_filters: query_param:for_one key
+V4,vbank,NORMAL,APEYE383_OWNER_RESP,SKIP,,,api_selection_filters: response_payload:for_one key
+V4,vbank,NORMAL,APEYE383_OWNER_RESP_POLICY,SKIP,,,api_selection_filters: response_payload:for_one key
+V4,vbank,NORMAL,APEYE383_OWNER_RESP2,SKIP,,,api_selection_filters: response_payload:for_one key
+V4,vbank,NORMAL,APEYE383_OWNER_RESP2_POLICY,SKIP,,,api_selection_filters: response_payload:for_one key
