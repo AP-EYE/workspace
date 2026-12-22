@@ -1,0 +1,11 @@
+{
+  "raw_result_rows": 67752,
+  "unique_result_keys": 67752,
+  "alert_source_counts": {
+    "baseline": 3561,
+    "mid": 5410,
+    "owner": 7117,
+    "policy": 7117,
+    "improved_only": 5374
+  }
+}
