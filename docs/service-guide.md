@@ -6,7 +6,7 @@
 
 1. [ES MCP 연동 #256](https://github.com/AP-EYE/workspace/issues/256): 2차 모델이 MCP 도구를 실제 호출해 ES 로그를 추가 조회하고 판단에 사용하는 것까지 확인해요. 현재 Python 직접 검색은 MCP 연동 완료로 세지 않아요.
 2. [IP 평판 조회 #257](https://github.com/AP-EYE/workspace/issues/257): 실제 평판 출처의 조회 결과를 피처와 화면에 반영해요. IP 지문·공인/사설 구분이나 예시 점수 표시만으로 완료 처리하지 않아요.
-3. 두 항목의 로컬 구현을 추가했어요. 실제 모델의 MCP 조회와 로컬 IP 목록 대조를 통합 실행에 포함해요. 근거는 [연동 확인 기록](research/2026-11-27-mcp-ip-reputation.md)에 남겨요. 아직 PR에 제출하거나 머지한 변경은 아니에요.
+3. 두 항목의 로컬 구현을 추가했어요. 실제 모델의 MCP 조회와 로컬 IP 목록 대조를 통합 실행에 포함해요. 근거는 [연동 확인 기록](research/2026-11-27-mcp-ip-reputation.md)에 남겨요.
 
 ## 기본 통합 환경 실행
 
@@ -16,7 +16,7 @@
 python scripts/service.py up
 ```
 
-처음에는 VulnShop 소스와 컨테이너 이미지, 약 1.4GB의 `qwen3:1.7b` 모델을 받아요. Docker 메모리를 8GB 이상 배정해요. 모델은 CPU로 실행하므로 최초 확인에 수 분 걸릴 수 있어요. 소스는 `sr33jih/vulnshop`의 `1da4c184a4b47dc3c0e01c8723d86ed64efe32d0`에 고정해요.
+처음에는 VulnShop 소스와 컨테이너 이미지, 약 1.4GB의 `qwen3:1.7b` 모델을 받아요. 실행기는 이미지를 모두 만든 뒤 PostgreSQL, 운영 화면, Ollama만 먼저 켜서 16K 컨텍스트 모델을 적재하고, 그 다음 Elasticsearch를 포함한 나머지 서비스를 켜요. 16K는 유지하되 KV 캐시는 `q8_0`으로 저장해 기본 `f16`보다 메모리 사용을 줄이고, 통합 데모의 Elasticsearch 힙은 256MB로 제한해요. Docker 메모리를 8GB 이상 배정해요. 모델은 CPU로 실행하므로 최초 확인에 수 분 걸릴 수 있어요. 소스는 `sr33jih/vulnshop`의 `1da4c184a4b47dc3c0e01c8723d86ed64efe32d0`에 고정해요.
 
 1. 운영 화면은 http://127.0.0.1:52183/traffic 에서 열어요. 최초 아이디와 비밀번호는 `.runtime/service/login.txt`에서 확인해요. 계정과 비밀번호는 처음 한 번만 준비하고 재시작 때 바꾸지 않아요.
 2. 쇼핑몰 화면은 http://127.0.0.1:58084 에서 열어요. 기본 시험 계정은 `john_doe / password123`이에요. 브라우저의 API 요청도 게이트웨이를 거쳐 자동 수집돼요. 직접 API를 호출하려면 http://127.0.0.1:58083 을 사용해요.
@@ -35,7 +35,9 @@ python scripts/service.py logs
 
 `up`과 `verify`는 실제 VulnShop 시드 계정으로 상품 조회, 로그인, 본인 프로필, 타인 프로필 조회를 보내요. ES 기준 요청, 2차 모델 호출과 로그인한 화면 API의 저장 결과까지 확인해야 성공해요. 요청은 이 Compose 내부의 VulnShop에만 보내요.
 
-`stop`은 컨테이너만 정지해요. 다시 켤 때는 `up`을 실행해요. 계정, 규칙, 인벤토리와 분석 결과는 PostgreSQL 볼륨에, 로그·Filebeat 읽기 위치·ES 데이터와 모델은 각각의 볼륨에 남아요. `.runtime/service/settings.json`에는 최초 관리자 비밀번호와 지문 키가 있으므로 Git에 올리지 않고 같은 PC에 보관해요. 화면에서 비밀번호를 바꿨다면 `login.txt`는 최초 안내 값이에요.
+`up`과 `restart`는 이 통합 서비스 Compose 프로젝트의 컨테이너만 멈춘 뒤 모델 선적재 순서로 다시 켜요. 다른 Compose 프로젝트의 컨테이너는 멈추지 않아요. `stop`은 이 프로젝트 컨테이너만 정지해요. 다시 켤 때는 `up`을 실행해요. 계정, 규칙, 인벤토리와 분석 결과는 PostgreSQL 볼륨에, 로그·Filebeat 읽기 위치·ES 데이터와 모델은 각각의 볼륨에 남아요. `.runtime/service/settings.json`에는 최초 관리자 비밀번호와 지문 키가 있으므로 Git에 올리지 않고 같은 PC에 보관해요. 화면에서 비밀번호를 바꿨다면 `login.txt`는 최초 안내 값이에요.
+
+모델 워밍업과 전체 서비스의 healthy 확인이 끝나기 전에는 기존 대기 작업도 처리하지 않아요. Filebeat가 막 시작돼 기준 요청의 첫 색인이 늦으면 MCP가 고정된 조회 권한과 16회 검색 상한 안에서 최대 20초 기다려요. MCP 도구 선택 중 로컬 모델이 시간 초과되거나 내부 오류를 반환하면 `mcp_unavailable`로 뭉개지 않고 `model_timeout`, `model_error` 같은 실제 모델 오류를 남겨요. `logs`와 화면의 분석 상세에서 원인을 확인해요.
 
 마지막 성공 결과의 분석 ID, 모델 호출 수와 확인 시각은 `.runtime/service/last-check.json`에 남아요. PR 자동 검사는 작은 테스트와 기본 로그 수집을 확인해요. 워크플로가 기본 브랜치에 머지된 뒤 GitHub Actions의 `AP-EYE CI`를 수동 실행하면 실제 VulnShop과 로컬 LLM의 연결 및 재시작 검사도 진행해요.
 
@@ -43,7 +45,7 @@ python scripts/service.py logs
 
 통합 환경의 게이트웨이는 `nginx.evidence.conf`(요청 증거)를 쓰고, `ops`는 `AP_EYE_ML_MODE=request`로 실행돼요. 다른 환경의 기본값은 그대로 `window`예요. 기본으로 켜진 요청 단위 모델은 없어요. 모델이 없으면 구간은 보류(`unavailable`)로 남고 정상으로 처리되지 않아요.
 
-`python scripts/service.py verify-ml`(`up`·`verify`도 마지막에 실행)은 시험용 모델을 이 환경의 시험 범위에만 올려 규칙을 통과하는 요청 1건을 실제 게이트웨이로 보내고, 저장된 점수·모델·커버리지·요청 ID를 읽어 확인해요. 끝나면 이전 모델 선택을 되돌리고 시험 모델을 지워요. 합성 데이터로 만든 시험 모델이라 탐지 품질을 뜻하지 않아요.
+`python scripts/service.py verify-ml`(`up`·`verify`도 마지막에 실행)은 시험용 모델을 이 환경의 시험 범위에만 올려 규칙을 통과하는 요청 1건을 실제 게이트웨이로 보내고, 저장된 점수·모델·커버리지·요청 ID를 읽어 확인해요. 검사별 모델 ID와 직전 선택은 DB에 기록하며, 중단된 검사를 다음 실행에서 확인한 경우에만 그 모델을 복구해요. 끝나면 이전 모델 선택을 되돌리고 시험 모델을 지워요. 합성 데이터로 만든 시험 모델이라 탐지 품질을 뜻하지 않아요.
 
 게이트웨이는 `AP_EYE_OWNERSHIP`을 파일 경로가 아니라 JSON 문자열로 받아요. `scripts/service.py`가 `src/examples/ownership-vulnshop.json`을 검증해 환경 변수로 넘기며, 출력하지 않아요.
 

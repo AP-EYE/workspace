@@ -117,7 +117,7 @@ def recover_gap(conn, path: Path, environment: str, token: str) -> dict:
 
 
 def ingest_once(dsn: str, path: Path, source_id: str, *, test_source: str | None = None,
-                ownership=_FROM_ENV, screening=_FROM_ENV) -> dict:
+                ownership=_FROM_ENV, screening=_FROM_ENV, progress=None) -> dict:
     """Read new whole lines once; persist a sanitized bounded snapshot and cursor atomically.
 
     `ownership` is the response owner configuration loaded at startup (#244 review). Without it this
@@ -181,7 +181,7 @@ def ingest_once(dsn: str, path: Path, source_id: str, *, test_source: str | None
                             rules, revision = rule_snapshot(conn)
                             changed = evaluate_import(conn, previous['batch_id'], batch['payload'],
                                                       'gateway-worker', rules, revision, origin='auto_window',
-                                                      ownership=ownership)
+                                                      ownership=ownership, progress=progress)
                     state = {**previous, 'environment': environment, 'source_name': source_id,
                              'source_id': file_source_id, 'file_id': identity, 'offset': offset,
                              'tail_digest': tail_digest,
@@ -277,7 +277,7 @@ def ingest_once(dsn: str, path: Path, source_id: str, *, test_source: str | None
             batch = previous_batch or secrets.token_hex(16)
             rules, revision = rule_snapshot(conn)
             changed = evaluate_import(conn, batch, payload, 'gateway-worker', rules, revision, origin='auto_window',
-                                      pending_jev=pending_jev, ownership=ownership)
+                                      pending_jev=pending_jev, ownership=ownership, progress=progress)
             if previous_batch:
                 updated = conn.execute("UPDATE ops_records SET payload=%s, at=now() WHERE id=%s AND kind='traffic' RETURNING id",
                                        (Jsonb(payload), batch)).fetchone()
@@ -324,7 +324,7 @@ def _record_failure(dsn: str, path: Path, source_id: str, environment: str, reas
 
 def run_worker(dsn: str, path: Path, source_id: str, stopped: threading.Event, *,
                test_source: str | None = None, interval: float = 2.0, ownership=_FROM_ENV,
-               screening=_FROM_ENV) -> None:
+               screening=_FROM_ENV, progress=None) -> None:
     """Dedicated loop; chart requests never drive this worker or mutate the DB.
 
     The server passes its `ownership_settings.Active` (#288): the AP_EYE_OWNERSHIP file it loaded at startup,
@@ -339,7 +339,8 @@ def run_worker(dsn: str, path: Path, source_id: str, stopped: threading.Event, *
     try:
         while not stopped.is_set():
             try:
-                ingest_once(dsn, path, source_id, test_source=test_source, ownership=ownership, screening=screening)
+                ingest_once(dsn, path, source_id, test_source=test_source, ownership=ownership,
+                            screening=screening, progress=progress)
             except (OSError, UnicodeError, ValueError) as error:
                 reason = 'source_unavailable' if isinstance(error, OSError) else 'processing_failed'
                 try:

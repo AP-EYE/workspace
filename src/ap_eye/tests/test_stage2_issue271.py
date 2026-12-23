@@ -132,7 +132,9 @@ class AnonymousBlockedDecisionTests(unittest.TestCase):
 
     def test_fact_decision_skips_the_model(self):
         # #312: anonymous+blocked is decided by log facts alone; the backend is never called.
-        run = analyze_stage2(self.prepared, config=CONFIG, backend=Backend(text="not json"))
+        stages = []
+        run = analyze_stage2(self.prepared, config=CONFIG, backend=Backend(text="not json"), on_stage=stages.append)
+        self.assertEqual(stages, ["rules"])
         self.assertEqual((run["model_calls"], run["result"]["status"], run["result"]["model"]), (0, "ok", "log-facts"))
         analysis = run["result"]["analysis"]
         self.assertEqual((analysis["decision"], analysis["reason"]), ("정상", REASONS["anonymous_blocked"]))

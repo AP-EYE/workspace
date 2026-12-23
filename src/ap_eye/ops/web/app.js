@@ -8,8 +8,8 @@ const kstFormat = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul', yea
   hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
 const kst = (iso) => (iso ? kstFormat.format(new Date(iso)) : '');
 
-function api(url) {
-  return opsRequest(url);
+function api(url, options) {
+  return opsRequest(url, "GET", undefined, options);
 }
 
 const opsMotionQuery = matchMedia('(prefers-reduced-motion: reduce)');

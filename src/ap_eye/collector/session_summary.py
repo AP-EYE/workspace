@@ -672,10 +672,17 @@ def summarize_session(events: list[dict], *, max_bytes: int = MAX_BYTES, ownersh
 
         owner_rule = parsed_ownership.owner_rule(method, raw_path) if parsed_ownership else None
         obj_id, template, target_kind, endpoint_kind = _extract_object_template_and_kind(raw_path, raw_query)
-        if obj_id is None and owner_rule and owner_rule.path_template:
+        if owner_rule and owner_rule.path_template:
             configured_object = _configured_path_object(raw_path, owner_rule.path_template)
             if configured_object is not None:
-                obj_id, template, target_kind, endpoint_kind = configured_object
+                if obj_id is None:
+                    obj_id, template, target_kind, endpoint_kind = configured_object
+                else:
+                    # Keep the selected object and mask reviewed parameters independently.
+                    template = "/".join(
+                        "{id}" if reviewed == "{id}" else segment
+                        for segment, reviewed in zip(template.split("/"), configured_object[1].split("/"))
+                    )
         safe_template = _sanitize_text(template, actor_aliases, MAX_PATH_LEN)
         safe_obj = pseudonyms.alias(obj_id) if obj_id is not None else None
 
@@ -707,7 +714,8 @@ def summarize_session(events: list[dict], *, max_bytes: int = MAX_BYTES, ownersh
         # #281: a reviewed self endpoint names the requester when no logged login issued the token
         self_rule = parsed_ownership.self_rule(method, raw_path) if parsed_ownership and not configured_login else None
         if self_rule:
-            configured_rule, configured_login = self_rule, self_identity(event, self_rule)
+            configured_rule, configured_login = self_rule, self_identity(
+                event, self_rule, evidence_config=evidence_config)
             issues = None
             if configured_login is None:
                 configured_login_failed_seqs.add(seq)

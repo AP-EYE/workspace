@@ -15,6 +15,7 @@ from mcp.client.stdio import stdio_client
 
 from ap_eye.collector.masking import STAGE2_PREFIX_PREVIEWS_ENV
 from ap_eye.model.backends.ollama import OllamaBackend
+from ap_eye.model.connector import ModelResponseError, ModelUnavailable
 from ap_eye.model.stage2 import prepare_input, validate_stage2_config, session_budget
 from ap_eye.screening.ownership import ANY_CONFIG, Ownership
 
@@ -25,6 +26,19 @@ class MCPContextError(ValueError):
     def __init__(self, code):
         super().__init__(code)
         self.code = code
+
+
+def _nested_model_failure(error):
+    """Find model transport failures wrapped by the stdio client's task group."""
+    if isinstance(error, (ModelUnavailable, ModelResponseError)):
+        return error
+    # ExceptionGroup is built in only on Python 3.11+. Reading its stable
+    # exceptions attribute also keeps the documented Python 3.10 path safe.
+    for nested in getattr(error, 'exceptions', ()):
+        failure = _nested_model_failure(nested)
+        if failure is not None:
+            return failure
+    return None
 
 
 async def _read(request_id, backend, trace, budget, *, timeout_seconds=90, ownership=_FROM_ENV,
@@ -104,7 +118,14 @@ def enrich(prepared, request_id, config, trace, *, backend=None, ownership=_FROM
     except MCPContextError as error:
         trace.update(status=error.code)
         raise
-    except Exception:
+    except (ModelUnavailable, ModelResponseError) as error:
+        trace.update(status=error.code)
+        raise MCPContextError(error.code) from None
+    except Exception as error:
+        failure = _nested_model_failure(error)
+        if failure is not None:
+            trace.update(status=failure.code)
+            raise MCPContextError(failure.code) from None
         code = trace['status'] if trace.get('status', '').startswith('mcp_') else 'mcp_unavailable'
         trace.update(status=code)
         raise MCPContextError(code) from None

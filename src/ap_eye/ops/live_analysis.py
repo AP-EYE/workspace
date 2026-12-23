@@ -23,6 +23,7 @@ from ap_eye.json_utils import json_digest
 from ap_eye.measurements import parse_utc
 from ap_eye.model.routing import route_first_stage, sequential_first_stage
 from .stage2_jobs import enqueue
+from .analysis_progress import Trace
 
 from ap_eye.analyzers.behavior_rules import evaluate_events, observed_variables
 from ap_eye.analyzers.contract import EVENT_KEYS, build_event_input, validate_input
@@ -444,7 +445,7 @@ def route_window(rule_result, ml_requests, events: list[dict], *, api_id: str, a
                  seconds: int, conn, environment: str, source_name: str | None,
                  window_verified: bool = False, window: dict | None = None,
                  ml_mode: str | None = None, semif_owner_hit: bool = False,
-                 screen: dict | None = None) -> tuple[dict, dict]:
+                 screen: dict | None = None, trace=None) -> tuple[dict, dict]:
     """Rule -> ML for ONE window; the single selector shared by import and manual replay.
 
     ``ml_mode`` (default: ``ml_mode_selector()``) chooses ``window`` (``window`` = the rule observation, scored by
@@ -470,7 +471,13 @@ def route_window(rule_result, ml_requests, events: list[dict], *, api_id: str, a
             return {"status": "error", "unit": "request", "error": "projection unreadable"}
         return build_request_ml_result(requests, reason, conn=conn, environment=environment, source_name=source_name)
 
-    return sequential_first_stage(rule_result, run, window_verified=window_verified,
+    def observed_run():
+        if trace is None:
+            return run()
+        with trace.step('ml'):
+            return run()
+
+    return sequential_first_stage(rule_result, observed_run, window_verified=window_verified,
                                   semif_owner_hit=semif_owner_hit, screen=screen)
 
 
@@ -535,7 +542,7 @@ _FROM_ENV = object()
 def evaluate_import(conn, batch_id: str, batch: dict, username: str, default_rules: dict,
                     rules_revision: str | None,
                     *, origin: str = 'import_window', ownership=_FROM_ENV,
-                    pending_jev: dict | None = None) -> int:
+                    pending_jev: dict | None = None, progress=None, upload=None) -> int:
     """Evaluate the newest eligible window immediately and every completed window not yet saved as complete.
 
     `ownership` is the configuration the caller used for this batch (#288: the server's `Active` choice), so
@@ -593,9 +600,12 @@ def evaluate_import(conn, batch_id: str, batch: dict, username: str, default_rul
                      'api_id': api_id, 'actor': actor, 'start': start, 'seconds': seconds}
             key = _digest(scope)
             # The rule window also feeds the additive ml_result, whichever first stage is selected.
-            observed, decision, used = evaluate_events(scoped, api_id=api_id, actor=actor,
-                start=start, seconds=seconds, config=rules, min_valid_start=batch.get('min_valid_start'),
-                path_query_routes=path_routes)
+            trace = Trace(progress, key, owner=username, replay=batch_id if origin == 'log_replay' else None,
+                          upload=upload)
+            with trace.step('filter'):
+                observed, decision, used = evaluate_events(scoped, api_id=api_id, actor=actor,
+                    start=start, seconds=seconds, config=rules, min_valid_start=batch.get('min_valid_start'),
+                    path_query_routes=path_routes)
             # The rule branch is always the rule engine's own result; a selected SemIf first stage replaces
             # only the displayed ``result`` and never stands in for the rule branch. #258: a SemIf OWNER-rule
             # suspicion is carried into routing as its own ``semif_owner_hit`` signal (never as the rule branch),
@@ -646,17 +656,25 @@ def evaluate_import(conn, batch_id: str, batch: dict, username: str, default_rul
                 rule_result, batch.get('ml_requests'), scoped, api_id=api_id, actor=actor, start=start,
                 seconds=seconds, conn=conn, environment=batch['environment'], source_name=batch['source_name'],
                 window_verified=verified, window=observed, ml_mode=ml_mode, semif_owner_hit=semif_owner_hit,
-                screen=screen)
+                screen=screen, trace=trace)
+            if 'ml' in trace.steps and (not isinstance(payload['ml_result'], dict)
+                                        or payload['ml_result'].get('status') in ('error', 'unavailable')):
+                trace.steps['ml'] = 'error'
+            trace.steps.setdefault('ml', 'skipped')
             window_end = _utc(start) + timedelta(seconds=seconds)
             window_events = [event for event in full if _utc(start) <= _utc(event['timestamp']) < window_end]
             if pending_jev and payload['routing']['reason'] in ('jev_kept', 'jev_normal'):
                 for event in window_events:
                     call = pending_jev.pop(id(event), None)
                     if call is not None:
-                        call()
+                        with trace.step('jev'):
+                            call()
                 screen = window_screen(window_events, start, seconds)
                 payload['routing'] = route_first_stage(rule_result, payload['ml_result'], window_verified=verified,
                                                        semif_owner_hit=semif_owner_hit, screen=screen)
+            if 'jev' in trace.steps and any(event.get('jev') == 'error' for event in window_events):
+                trace.steps['jev'] = 'error'
+            trace.steps.setdefault('jev', 'skipped')
             if screen is not None:
                 payload['screen'] = screen
             payload['rule_result'] = rule_result
@@ -702,7 +720,11 @@ def evaluate_import(conn, batch_id: str, batch: dict, username: str, default_rul
                                        "OR ops_records.payload->'ownership' IS DISTINCT FROM EXCLUDED.payload->'ownership' "
                                        "RETURNING id",
                                        (key, username, Jsonb(payload))).fetchone()
+                job = None
                 if created is not None and window_complete:
-                    enqueue(conn, key, payload, username, ownership=ownership)
+                    job = enqueue(conn, key, payload, username, ownership=ownership)
+            if progress is not None:
+                trace.job_id = job['id'] if job else None
+                trace.finish(job['state'] if job else 'evaluated')
             saved += int(created is not None)
     return saved

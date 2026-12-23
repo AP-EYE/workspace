@@ -25,6 +25,7 @@ from ap_eye.model.stage2 import (ANALYZER_VERSION, AUTHORIZATION_EVIDENCE_VERSIO
                                  local_authorization_evidence, prepare_routed_input)
 from ap_eye.screening.ownership import Ownership, load_ownership_from_env
 from . import auth, ownership_settings
+from .analysis_progress import Trace
 
 LOG = logging.getLogger(__name__)
 KIND = 'stage2_job'
@@ -324,7 +325,7 @@ def _save_session_progress(conn, key: str, job: dict) -> None:
         conn.execute('UPDATE ops_records SET payload=%s WHERE id=%s', (Jsonb(job), key))
 
 
-def process_one(conn, environment: str, *, backend=None, ownership=_FROM_ENV) -> bool:
+def process_one(conn, environment: str, *, backend=None, ownership=_FROM_ENV, progress=None) -> bool:
     """Called by the lock-owning worker; backend injection is for integration tests."""
     with conn.transaction():
         row = conn.execute("SELECT id,username,payload FROM ops_records WHERE kind=%s "
@@ -345,8 +346,11 @@ def process_one(conn, environment: str, *, backend=None, ownership=_FROM_ENV) ->
         conn.execute('UPDATE ops_records SET payload=%s WHERE id=%s', (Jsonb(job), key))
     if job['state'] == 'superseded':
         return True
+    trace = Trace(progress, job['analysis_id'], job_id=key, owner=row['username'],
+                  replay=payload['batch_id'] if payload.get('origin') == 'log_replay' else None)
     if job.get('session_required') and not job['input'].get('session'):
         from .session_context import enrich
+        trace.start('session')
         try:
             if not job.get('session_request_id'):
                 raise ValueError('analysis has no gateway request ID')
@@ -392,25 +396,37 @@ def process_one(conn, environment: str, *, backend=None, ownership=_FROM_ENV) ->
             job['context_model_calls'] = job.get('mcp', {}).get('context_model_calls', 0)
             _save_session_progress(conn, key, job)
             return True
+        except Exception:
+            trace.finish('failed')
+            raise
+        finally:
+            if job['state'] != 'running':
+                trace.finish(job['state'])
     started = perf_counter()
-    outcome = analyze_stage2(job['input'], analysis_id=job['analysis_id'], backend=backend, config=job['config'])
-    with conn.transaction():
-        # Lock the source briefly so a revision cannot race final publication.
-        conn.execute("SELECT id FROM ops_records WHERE kind='analysis' AND id=%s FOR UPDATE",
-                     (job['analysis_id'],))
-        job.update(outcome)
-        job['worker_elapsed_seconds'] = perf_counter() - started
-        if not _source(conn, job):
-            job['state'] = 'superseded'
-        elif outcome['result']['status'] == 'ok':
-            job['state'] = 'completed'
-        elif outcome['result'].get('error_code') == 'decision_disagreement':
-            job.update(state='held', reason='decision_disagreement')
-        else:
-            job['state'] = 'failed'
-        conn.execute('UPDATE ops_records SET payload=%s,at=now() WHERE id=%s', (Jsonb(job), key))
-        auth.audit(conn, row['username'], 'analysis.stage2.complete', job['state'], job['analysis_id'],
-                   {'job_id': key, 'model_calls': job['model_calls'], 'error_code': job['result']['error_code']})
+    try:
+        outcome = analyze_stage2(job['input'], analysis_id=job['analysis_id'], backend=backend,
+                                 config=job['config'], on_stage=trace.start)
+        with conn.transaction():
+            # Lock the source briefly so a revision cannot race final publication.
+            conn.execute("SELECT id FROM ops_records WHERE kind='analysis' AND id=%s FOR UPDATE",
+                         (job['analysis_id'],))
+            job.update(outcome)
+            job['worker_elapsed_seconds'] = perf_counter() - started
+            if not _source(conn, job):
+                job['state'] = 'superseded'
+            elif outcome['result']['status'] == 'ok':
+                job['state'] = 'completed'
+            elif outcome['result'].get('error_code') == 'decision_disagreement':
+                job.update(state='held', reason='decision_disagreement')
+            else:
+                job['state'] = 'failed'
+            conn.execute('UPDATE ops_records SET payload=%s,at=now() WHERE id=%s', (Jsonb(job), key))
+            auth.audit(conn, row['username'], 'analysis.stage2.complete', job['state'], job['analysis_id'],
+                       {'job_id': key, 'model_calls': job['model_calls'], 'error_code': job['result']['error_code']})
+    except Exception:
+        trace.finish('failed')
+        raise
+    trace.finish(job['state'])
     return True
 
 
@@ -421,7 +437,8 @@ def recover(conn, environment: str) -> None:
                  (Jsonb({'state': 'interrupted', 'reason': 'worker_interrupted'}), KIND, environment))
 
 
-def run_worker(dsn, stopped, *, environment='observed', backend=None, interval=1.0, ownership=_FROM_ENV):
+def run_worker(dsn, stopped, *, environment='observed', backend=None, interval=1.0, ownership=_FROM_ENV,
+               progress=None):
     lock_key = 'stage2-worker:' + environment
     while not stopped.is_set():
         try:
@@ -432,7 +449,7 @@ def run_worker(dsn, stopped, *, environment='observed', backend=None, interval=1
                     continue
                 recover(conn, environment)
                 while not stopped.is_set():
-                    if not process_one(conn, environment, backend=backend, ownership=ownership):
+                    if not process_one(conn, environment, backend=backend, ownership=ownership, progress=progress):
                         stopped.wait(interval)
         except Exception:
             # Fixed log text, never DB/config/model response text. A broken DB

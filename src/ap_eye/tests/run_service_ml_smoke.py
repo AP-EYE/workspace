@@ -19,7 +19,9 @@ import json
 import math
 import os
 from pathlib import Path
+import socket
 import time
+from urllib.error import HTTPError, URLError
 from urllib.request import Request, build_opener, HTTPCookieProcessor
 from uuid import uuid4
 
@@ -29,6 +31,158 @@ OPS, GATEWAY = 'http://127.0.0.1:52180', 'http://gateway:8080'
 GATEWAY_LOG = '/var/log/ap_eye/access.log'
 REPORT = Path('/tmp/ap-eye-service-ml-check.json')
 CAVEAT = 'fixture model on synthetic data: plumbing check only, no detection-quality claim, not a BOLA verdict'
+REQUEST_TIMEOUT_SECONDS = 90  # fresh containers import and validate the skops bundle on the first upload
+DNS_RETRIES = 10
+CLEANUP_HTTP_RETRIES = 3
+RUN_LOCK = 'ap-eye-service-ml-smoke'
+JOURNAL_ID = 'service-ml-smoke:active'
+JOURNAL_KIND = 'service_ml_smoke_run'
+JOURNAL_VERSION = 1
+
+
+def _open_json(opener, request):
+    """Retry only Docker's temporary DNS response; keep HTTP and model failures visible."""
+    for attempt in range(DNS_RETRIES):
+        try:
+            with opener.open(request, timeout=REQUEST_TIMEOUT_SECONDS) as response:
+                return json.load(response), response.headers
+        except URLError as error:
+            temporary_dns = isinstance(error.reason, socket.gaierror) and error.reason.errno == socket.EAI_AGAIN
+            if not temporary_dns or attempt + 1 == DNS_RETRIES:
+                raise
+            time.sleep(1)
+
+
+def _cleanup_call(call, *args, **kwargs):
+    """Retry transient server failures only while restoring test-owned model state."""
+    for attempt in range(CLEANUP_HTTP_RETRIES):
+        try:
+            return call(*args, **kwargs)
+        except HTTPError as error:
+            if not 500 <= error.code < 600 or attempt + 1 == CLEANUP_HTTP_RETRIES:
+                raise
+            time.sleep(1)
+
+
+def _opaque_id(value) -> bool:
+    return isinstance(value, str) and len(value) == 32 and all(ch in '0123456789abcdef' for ch in value)
+
+
+def acquire_run_lock(conn) -> None:
+    """Refuse a concurrent smoke before either process can mutate the shared active-model pointer."""
+    row = conn.execute('SELECT pg_try_advisory_lock(hashtext(%s)) AS locked', (RUN_LOCK,)).fetchone()
+    if not row or row['locked'] is not True:
+        raise RuntimeError('Another integrated-service ML smoke is still running')
+
+
+def _validate_journal(value, source: str) -> dict:
+    valid = (isinstance(value, dict) and value.get('version') == JOURNAL_VERSION
+             and _opaque_id(value.get('run_id')) and _opaque_id(value.get('model_id'))
+             and (value.get('previous_model_id') is None or _opaque_id(value.get('previous_model_id')))
+             and (value.get('previous_revision') is None or _opaque_id(value.get('previous_revision')))
+             and (value.get('activation_revision') is None or _opaque_id(value.get('activation_revision')))
+             and value.get('fixture_name') == f"{FIXTURE_NAME} [{value.get('run_id')}]"
+             and value.get('source_name') == source and isinstance(value.get('started_at'), str))
+    if not valid:
+        raise RuntimeError('Integrated-service ML smoke recovery journal is invalid')
+    return value
+
+
+def read_journal(conn, source: str) -> dict | None:
+    row = conn.execute('SELECT payload FROM ops_records WHERE id=%s AND kind=%s',
+                       (JOURNAL_ID, JOURNAL_KIND)).fetchone()
+    return _validate_journal(row['payload'], source) if row else None
+
+
+def write_journal(conn, value: dict, source: str) -> None:
+    from psycopg.types.json import Jsonb
+    value = _validate_journal(value, source)
+    conn.execute('INSERT INTO ops_records(id,kind,username,payload) VALUES (%s,%s,%s,%s)',
+                 (JOURNAL_ID, JOURNAL_KIND, 'service-ml-smoke', Jsonb(value)))
+    # The model API commits on another connection. Persist the recovery owner
+    # before any later HTTP mutation can outlive this process.
+    conn.commit()
+
+
+def mark_journal_activated(conn, run_id: str, model_id: str, revision: str) -> None:
+    """Record the exact pointer revision created by this run before traffic starts."""
+    if not all(_opaque_id(value) for value in (run_id, model_id, revision)):
+        raise RuntimeError('Integrated-service ML smoke activation identity is invalid')
+    from psycopg.types.json import Jsonb
+    updated = conn.execute(
+        "UPDATE ops_records SET payload=payload || %s, at=now() "
+        "WHERE id=%s AND kind=%s AND payload->>'run_id'=%s AND payload->>'model_id'=%s "
+        "AND payload->>'activation_revision' IS NULL",
+        (Jsonb({'activation_revision': revision}), JOURNAL_ID, JOURNAL_KIND, run_id, model_id))
+    if updated.rowcount != 1:
+        raise RuntimeError('Integrated-service ML smoke recovery journal changed unexpectedly')
+    conn.commit()
+
+
+def clear_journal(conn, run_id: str) -> None:
+    deleted = conn.execute("DELETE FROM ops_records WHERE id=%s AND kind=%s AND payload->>'run_id'=%s",
+                           (JOURNAL_ID, JOURNAL_KIND, run_id))
+    if deleted.rowcount != 1:
+        raise RuntimeError('Integrated-service ML smoke recovery journal changed unexpectedly')
+    conn.commit()
+
+
+def journal_model_exists(conn, journal: dict) -> bool:
+    row = conn.execute("SELECT 1 FROM ops_records WHERE id=%s AND kind='ml_model' "
+                       "AND payload->>'environment'='test' AND payload->>'source_name'=%s "
+                       "AND payload->>'name'=%s",
+                       (journal['model_id'], journal['source_name'], journal['fixture_name'])).fetchone()
+    return row is not None
+
+
+def cleanup_fixture(call, model_id: str, previous: str | None,
+                    activation_revision: str | None) -> tuple[list[Exception], str | None]:
+    """Restore only the exact model pointer revision created by this run."""
+    errors = []
+    state = None
+    active_after = None
+    try:
+        state, _ = _cleanup_call(call, OPS, '/api/analyzers/ml-models?limit=1')
+        active_after = state['active_model_id']
+    except Exception as error:
+        errors.append(error)
+    owns_active_pointer = (state is not None and state['active_model_id'] == model_id
+                           and activation_revision is not None
+                           and state['active_revision'] == activation_revision)
+    if state is not None and state['active_model_id'] == model_id and not owns_active_pointer:
+        errors.append(RuntimeError('ML smoke fixture was selected by another actor; recovery journal retained'))
+        return errors, active_after
+    if owns_active_pointer:
+        try:
+            if previous is None:
+                _cleanup_call(call, OPS, '/api/analyzers/ml-models/default',
+                              {'active_revision': state['active_revision']})
+            else:
+                _cleanup_call(call, OPS, f'/api/analyzers/ml-models/{previous}/activate',
+                              {'active_revision': state['active_revision']})
+            active_after = previous
+        except Exception as error:
+            errors.append(error)
+    try:
+        _cleanup_call(call, OPS, f'/api/analyzers/ml-models/{model_id}', method='DELETE')
+    except Exception as error:
+        errors.append(error)
+    return errors, active_after
+
+
+def recover_interrupted_run(call, conn, source: str) -> None:
+    """Recover only the journal owner after this process has acquired RUN_LOCK."""
+    journal = read_journal(conn, source)
+    if journal is None:
+        return
+    if not journal_model_exists(conn, journal):
+        clear_journal(conn, journal['run_id'])
+        return
+    errors, _active = cleanup_fixture(call, journal['model_id'], journal['previous_model_id'],
+                                      journal['activation_revision'])
+    if errors:
+        raise RuntimeError('Interrupted ML smoke recovery failed') from errors[0]
+    clear_journal(conn, journal['run_id'])
 
 
 def fixture_projections(api_id: str = API_ID) -> list[dict]:
@@ -144,29 +298,50 @@ def main():
             merged['Authorization'] = 'Bearer ' + token
         req = Request(base + path, headers=merged, method=method,
                       data=json.dumps(body).encode() if body is not None else None)
-        with opener.open(req, timeout=30) as response:
-            return json.load(response), response.headers
+        return _open_json(opener, req)
 
-    call(OPS, '/api/login', {'username': 'admin', 'password': os.environ['AP_EYE_SERVICE_ADMIN_PASSWORD']})
-    state, _ = call(OPS, '/api/analyzers/ml-models?limit=1')
-    previous = state['active_model_id']
-    data = fixture_bundle_bytes()
-    sha = hashlib.sha256(data).hexdigest()
-    created, _ = call(OPS, '/api/analyzers/ml-models', {
-        'name': FIXTURE_NAME, 'detector_name': 'iforest', 'bundle_b64': base64.b64encode(data).decode('ascii')})
-    model_id = created['model']['id']
-    try:
+    with connect(dsn) as control:
+        acquire_run_lock(control)
+        call(OPS, '/api/login', {'username': 'admin', 'password': os.environ['AP_EYE_SERVICE_ADMIN_PASSWORD']})
+        recover_interrupted_run(call, control, source)
         state, _ = call(OPS, '/api/analyzers/ml-models?limit=1')
-        call(OPS, f'/api/analyzers/ml-models/{model_id}/activate', {'active_revision': state['active_revision']})
-        report = drive_and_check(call, dsn, connect, model_id=model_id, sha=sha, source=source)
-    finally:  # restore the previous selection even when the check failed; never leave the fixture active
-        state, _ = call(OPS, '/api/analyzers/ml-models?limit=1')
-        if previous is None:
-            call(OPS, '/api/analyzers/ml-models/default', {'active_revision': state['active_revision']})
-        else:
-            call(OPS, f'/api/analyzers/ml-models/{previous}/activate', {'active_revision': state['active_revision']})
-        call(OPS, f'/api/analyzers/ml-models/{model_id}', method='DELETE')
-    report['restored_active_model_id'] = previous
+        previous, previous_revision = state['active_model_id'], state['active_revision']
+        run_id = uuid4().hex
+        fixture_name = f'{FIXTURE_NAME} [{run_id}]'
+        data = fixture_bundle_bytes()
+        sha = hashlib.sha256(data).hexdigest()
+        created, _ = call(OPS, '/api/analyzers/ml-models', {
+            'name': fixture_name, 'detector_name': 'iforest', 'bundle_b64': base64.b64encode(data).decode('ascii')})
+        model_id = created['model']['id']
+        journal = {'version': JOURNAL_VERSION, 'run_id': run_id, 'model_id': model_id,
+                   'fixture_name': fixture_name, 'previous_model_id': previous,
+                   'previous_revision': previous_revision, 'activation_revision': None, 'source_name': source,
+                   'started_at': datetime.now(timezone.utc).isoformat()}
+        cleanup_errors = []
+        active_after = None
+        activation_revision = None
+        journal_written = False
+        try:
+            write_journal(control, journal, source)
+            journal_written = True
+            # Use the revision captured with the previous selection. If an operator
+            # changes the active model while the bundle uploads, the API's CAS must
+            # reject this smoke instead of overwriting that newer selection.
+            activated, _ = call(OPS, f'/api/analyzers/ml-models/{model_id}/activate',
+                                {'active_revision': previous_revision})
+            activation_revision = activated['active_revision']
+            mark_journal_activated(control, run_id, model_id, activation_revision)
+            report = drive_and_check(call, dsn, connect, model_id=model_id, sha=sha, source=source)
+        finally:  # never let cleanup replace the smoke's original failure
+            cleanup_errors, active_after = cleanup_fixture(call, model_id, previous, activation_revision)
+            if journal_written and not cleanup_errors:
+                try:
+                    clear_journal(control, run_id)
+                except Exception as error:
+                    cleanup_errors.append(error)
+        if cleanup_errors:
+            raise RuntimeError('ML smoke cleanup failed; no detection result was accepted') from cleanup_errors[0]
+    report['restored_active_model_id'] = active_after
     REPORT.write_text(json.dumps(report, ensure_ascii=False, indent=2))
     print(json.dumps(report, ensure_ascii=False), flush=True)
 
