@@ -1083,6 +1083,60 @@ class LoginSuggestTests(unittest.TestCase):
         self.assertEqual({c["user"] for c in found["user_candidates"]}, {"/user/id", "/user/account_no"})
         self.assertIsNone(inferred_logins([to_event(r) for r in records]))
 
+    def test_unix_times_go_after_the_user_id(self):
+        """#377: an update time, a creation time years before the login and a time in milliseconds are all read
+        as times, so the user ID is picked alone (the Memos shape is the next test)."""
+        now = int(BASE.timestamp())
+        records = self.several(lambda u: {"createdTs": now - 3 * 365 * 86400 - u, "updatedTs": now - u,
+                                          "loginMs": (now - u) * 1000})
+        (found,) = self.logins(records)
+        self.assertEqual(found["rule"]["user"], "/user/id")
+        self.assertFalse(found["user_ambiguous"])
+        self.assertEqual({c["user"]: c["id_shape"] for c in found["user_candidates"]},
+                         {"/user/id": 1.0, "/user/createdTs": 0.5, "/user/loginMs": 0.5})  # TOP 3, by name
+        self.assertEqual(inferred_logins([to_event(r) for r in records])["logins"],
+                         {"POST /api/auth/login": {"token": "/token", "user": "/user/id"}})
+
+    def test_memos_sign_in_picks_the_user_id_over_its_times(self):
+        """#377, the #308 Memos log's shape: a cookie sign-in answering /data/id, /data/createdTs, /data/updatedTs
+        (Unix seconds a few seconds before the log line), all three back in /api/user/me."""
+        records, t = [], 0
+        for user in USERS:
+            for n in range(2):  # each signs in twice; updatedTs moves, createdTs stays
+                t += 1
+                data = {"id": user, "createdTs": int(BASE.timestamp()) - 100 + user,
+                        "updatedTs": int((BASE + timedelta(seconds=t)).timestamp()) - 2, "role": "USER"}
+                cookie = f"hmac:session-{user}-{n}"
+                records.append({**line(t, "POST", "/api/auth/signin", body={"data": data}),
+                                "response": {"headers": {"content-type": "application/json",
+                                                         "set-cookie": {"memos_session": cookie}},
+                                             "body": {"bytes": 90, "logged": "full", "content": {"data": data}}}})
+                for _ in range(3):
+                    t += 1
+                    read = line(t, "GET", "/api/user/me", body={"data": data})
+                    read["request"]["headers"] = {"cookie": {"memos_session": cookie}}
+                    records.append(read)
+        (found,) = self.logins(records)
+        self.assertEqual(found["route"], "POST /api/auth/signin")
+        self.assertEqual(found["rule"], {"cookie": "memos_session", "user": "/data/id"})
+        self.assertFalse(found["user_ambiguous"])
+        self.assertEqual(found["user_candidates"][0], {"user": "/data/id", "share": 1.0, "id_shape": 1.0})
+
+    def test_numbers_outside_the_unix_time_range_stay_id_shaped(self):
+        """Small serial numbers, snowflake-like IDs, ten-digit numbers past the log time and zero-led digits."""
+        now = int(BASE.timestamp())
+        for other in (lambda u: 999_999_000 + u, lambda u: 1_234_567_890_123_456_789 + u,
+                      lambda u: now + 2 * 86400 + u, lambda u: f"0{now - u}"):
+            (found,) = self.logins(self.several(lambda u: {"account_no": other(u)}))
+            self.assertTrue(found["user_ambiguous"], other(5))
+            self.assertEqual({c["id_shape"] for c in found["user_candidates"]}, {1.0})
+
+    def test_a_user_id_in_the_unix_time_range_is_still_picked_alone(self):
+        """A ten-digit user ID that reads as a time is not lost when nothing else comes back as often."""
+        (found,) = self.logins(self.several(lambda u: {"id": 1_600_000_000 + u}))
+        self.assertEqual(found["rule"]["user"], "/user/id")
+        self.assertFalse(found["user_ambiguous"])
+
     def test_the_output_keeps_no_values(self):
         dumped = json.dumps(self.logins(vulnshop()) + self.logins(memos_cookie()))
         for raw in ("hmac:alice-token", "hmac:session-5", "user5@x.test"):
