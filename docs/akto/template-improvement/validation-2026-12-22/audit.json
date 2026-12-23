@@ -1,0 +1,273 @@
+{
+  "complete": true,
+  "source_count": 7929,
+  "imported": 7528,
+  "result_rows": 67752,
+  "template_classification": {
+    "('APEYE383_OWNER_RESP2_POLICY', 'confirmed_bola')": 3570,
+    "('APEYE383_OWNER_RESP_POLICY', 'confirmed_bola')": 1863,
+    "('APEYE383_OWNER_RESP2', 'confirmed_bola')": 3570,
+    "('APEYE383_OWNER_REQ', 'confirmed_bola')": 1853,
+    "('APEYE383_OWNER_RESP', 'confirmed_bola')": 1863,
+    "('APEYE383_MID_NO_PRIVATE_GATE', 'confirmed_bola')": 5370,
+    "('REPLACE_AUTH_TOKEN', 'confirmed_bola')": 3517,
+    "('APEYE383_OWNER_RESP2', 'false_alert')": 40,
+    "('APEYE383_OWNER_RESP', 'false_alert')": 40,
+    "('APEYE383_MID_NO_PRIVATE_GATE', 'false_alert')": 40,
+    "('REPLACE_AUTH_TOKEN', 'false_alert')": 40,
+    "('ADD_USER_ID', 'confirmed_bola')": 4
+  },
+  "audit_reasons": {
+    "signed_actor_vs_object_owner": 14678,
+    "server_authenticated_merchant_vs_payment_owner": 3414,
+    "public_object": 160,
+    "authenticated_profile_vs_note_query": 3518
+  },
+  "old_baseline_agreement": {
+    "('N', 'N')": 7257,
+    "('S', 'S')": 11766,
+    "('A', 'A')": 3561
+  },
+  "groups": {
+    "baseline": {
+      "alert": 3561,
+      "confirmed_bola_cases": 3521,
+      "skipped": 2119,
+      "tested_no_alert": 1848,
+      "false_alert_cases": 40,
+      "confirmed_paths": 5
+    },
+    "mid": {
+      "alert": 5410,
+      "confirmed_bola_cases": 5370,
+      "skipped": 2118,
+      "false_alert_cases": 40,
+      "confirmed_paths": 6
+    },
+    "owner": {
+      "alert": 7117,
+      "confirmed_bola_cases": 7077,
+      "tested_no_alert": 403,
+      "skipped": 8,
+      "false_alert_cases": 40,
+      "confirmed_paths": 7
+    },
+    "policy": {
+      "alert": 7117,
+      "confirmed_bola_cases": 7077,
+      "tested_no_alert": 403,
+      "skipped": 8,
+      "false_alert_cases": 40,
+      "confirmed_paths": 7
+    },
+    "improved_only": {
+      "alert": 5374,
+      "confirmed_bola_cases": 5374,
+      "skipped": 1751,
+      "tested_no_alert": 403,
+      "confirmed_paths": 6
+    }
+  },
+  "by_api": {
+    "baseline": {
+      "('vulnshop', 'GET /api/users/{id}')": {
+        "alert": 1758,
+        "confirmed_bola_cases": 1758
+      },
+      "('vuln-bank', 'GET /api/v1/payments/merchant_id/{id}')": {
+        "skipped": 1707
+      },
+      "('crapi', 'GET /identity/api/v2/vehicle/{id}/location')": {
+        "alert": 1703,
+        "confirmed_bola_cases": 1703
+      },
+      "('dvapi', 'GET /api/getNote')": {
+        "tested_no_alert": 1758,
+        "skipped": 1
+      },
+      "('vuln-bank', 'GET /api/v1/payments/{paymentId}')": {
+        "skipped": 403
+      },
+      "('vulnshop', 'GET /api/orders')": {
+        "tested_no_alert": 43,
+        "alert": 2,
+        "confirmed_bola_cases": 2
+      },
+      "('vulnshop', 'GET /api/products/{id}')": {
+        "skipped": 8
+      },
+      "('vulnshop', 'GET /api/cart')": {
+        "tested_no_alert": 47,
+        "alert": 2,
+        "confirmed_bola_cases": 2
+      },
+      "('dvapi', 'GET /api/user/{username}')": {
+        "alert": 40,
+        "false_alert_cases": 40
+      },
+      "('vulnshop', 'GET /api/orders/{id}')": {
+        "alert": 56,
+        "confirmed_bola_cases": 56
+      }
+    },
+    "mid": {
+      "('vulnshop', 'GET /api/users/{id}')": {
+        "alert": 1758,
+        "confirmed_bola_cases": 1758
+      },
+      "('vuln-bank', 'GET /api/v1/payments/merchant_id/{id}')": {
+        "skipped": 1707
+      },
+      "('crapi', 'GET /identity/api/v2/vehicle/{id}/location')": {
+        "alert": 1703,
+        "confirmed_bola_cases": 1703
+      },
+      "('dvapi', 'GET /api/getNote')": {
+        "alert": 1759,
+        "confirmed_bola_cases": 1759
+      },
+      "('vuln-bank', 'GET /api/v1/payments/{paymentId}')": {
+        "skipped": 403
+      },
+      "('vulnshop', 'GET /api/orders')": {
+        "alert": 45,
+        "confirmed_bola_cases": 45
+      },
+      "('vulnshop', 'GET /api/products/{id}')": {
+        "skipped": 8
+      },
+      "('vulnshop', 'GET /api/cart')": {
+        "alert": 49,
+        "confirmed_bola_cases": 49
+      },
+      "('dvapi', 'GET /api/user/{username}')": {
+        "alert": 40,
+        "false_alert_cases": 40
+      },
+      "('vulnshop', 'GET /api/orders/{id}')": {
+        "alert": 56,
+        "confirmed_bola_cases": 56
+      }
+    },
+    "owner": {
+      "('vulnshop', 'GET /api/users/{id}')": {
+        "alert": 1758,
+        "confirmed_bola_cases": 1758
+      },
+      "('vuln-bank', 'GET /api/v1/payments/merchant_id/{id}')": {
+        "alert": 1707,
+        "confirmed_bola_cases": 1707
+      },
+      "('crapi', 'GET /identity/api/v2/vehicle/{id}/location')": {
+        "alert": 1703,
+        "confirmed_bola_cases": 1703
+      },
+      "('dvapi', 'GET /api/getNote')": {
+        "alert": 1759,
+        "confirmed_bola_cases": 1759
+      },
+      "('vuln-bank', 'GET /api/v1/payments/{paymentId}')": {
+        "tested_no_alert": 403
+      },
+      "('vulnshop', 'GET /api/orders')": {
+        "alert": 45,
+        "confirmed_bola_cases": 45
+      },
+      "('vulnshop', 'GET /api/products/{id}')": {
+        "skipped": 8
+      },
+      "('vulnshop', 'GET /api/cart')": {
+        "alert": 49,
+        "confirmed_bola_cases": 49
+      },
+      "('dvapi', 'GET /api/user/{username}')": {
+        "alert": 40,
+        "false_alert_cases": 40
+      },
+      "('vulnshop', 'GET /api/orders/{id}')": {
+        "alert": 56,
+        "confirmed_bola_cases": 56
+      }
+    },
+    "policy": {
+      "('vulnshop', 'GET /api/users/{id}')": {
+        "alert": 1758,
+        "confirmed_bola_cases": 1758
+      },
+      "('vuln-bank', 'GET /api/v1/payments/merchant_id/{id}')": {
+        "alert": 1707,
+        "confirmed_bola_cases": 1707
+      },
+      "('crapi', 'GET /identity/api/v2/vehicle/{id}/location')": {
+        "alert": 1703,
+        "confirmed_bola_cases": 1703
+      },
+      "('dvapi', 'GET /api/getNote')": {
+        "alert": 1759,
+        "confirmed_bola_cases": 1759
+      },
+      "('vuln-bank', 'GET /api/v1/payments/{paymentId}')": {
+        "tested_no_alert": 403
+      },
+      "('vulnshop', 'GET /api/orders')": {
+        "alert": 45,
+        "confirmed_bola_cases": 45
+      },
+      "('vulnshop', 'GET /api/products/{id}')": {
+        "skipped": 8
+      },
+      "('vulnshop', 'GET /api/cart')": {
+        "alert": 49,
+        "confirmed_bola_cases": 49
+      },
+      "('dvapi', 'GET /api/user/{username}')": {
+        "alert": 40,
+        "false_alert_cases": 40
+      },
+      "('vulnshop', 'GET /api/orders/{id}')": {
+        "alert": 56,
+        "confirmed_bola_cases": 56
+      }
+    },
+    "improved_only": {
+      "('vulnshop', 'GET /api/users/{id}')": {
+        "alert": 1758,
+        "confirmed_bola_cases": 1758
+      },
+      "('vuln-bank', 'GET /api/v1/payments/merchant_id/{id}')": {
+        "alert": 1707,
+        "confirmed_bola_cases": 1707
+      },
+      "('crapi', 'GET /identity/api/v2/vehicle/{id}/location')": {
+        "skipped": 1703
+      },
+      "('dvapi', 'GET /api/getNote')": {
+        "alert": 1759,
+        "confirmed_bola_cases": 1759
+      },
+      "('vuln-bank', 'GET /api/v1/payments/{paymentId}')": {
+        "tested_no_alert": 403
+      },
+      "('vulnshop', 'GET /api/orders')": {
+        "alert": 45,
+        "confirmed_bola_cases": 45
+      },
+      "('vulnshop', 'GET /api/products/{id}')": {
+        "skipped": 8
+      },
+      "('vulnshop', 'GET /api/cart')": {
+        "alert": 49,
+        "confirmed_bola_cases": 49
+      },
+      "('dvapi', 'GET /api/user/{username}')": {
+        "skipped": 40
+      },
+      "('vulnshop', 'GET /api/orders/{id}')": {
+        "alert": 56,
+        "confirmed_bola_cases": 56
+      }
+    }
+  },
+  "known_exposure_paths": 7,
+  "known_exposure_source_count": 893
+}

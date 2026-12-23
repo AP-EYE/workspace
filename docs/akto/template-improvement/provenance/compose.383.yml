@@ -1,0 +1,37 @@
+# #383 small preliminary experiment: DVAPI (bde30d2) and VulnBank (41c5b05), same source revisions and DB images as #339.
+# APEYE_TARGETS: folder holding the dvapi and vuln-bank checkouts (default ../apeye-targets).
+# Host ports 3383 / 5383 so they do not clash with Akto (3000/3001) or other labs.
+name: apeye383
+services:
+  dvapi:
+    build: ${APEYE_TARGETS:-../apeye-targets}/dvapi
+    ports: ["3383:3000"]
+    depends_on: [mongodb]
+  mongodb:
+    image: mongo:4.4
+    networks:
+      default:
+        aliases: [mongodb]
+  vulnbank:
+    build: ${APEYE_TARGETS:-../apeye-targets}/vuln-bank
+    ports: ["5383:5000"]
+    command: ["python", "app.py"]  # start.sh has CRLF in this checkout
+    environment:
+      - DB_NAME=vulnerable_bank
+      - DB_USER=postgres
+      - DB_PASSWORD=postgres
+      - DB_HOST=vbdb
+      - DB_PORT=5432
+    depends_on:
+      vbdb:
+        condition: service_healthy
+  vbdb:
+    image: postgres:14
+    environment:
+      - POSTGRES_DB=vulnerable_bank
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d vulnerable_bank"]
+      interval: 5s
+      retries: 20

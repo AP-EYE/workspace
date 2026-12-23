@@ -1,0 +1,39 @@
+{
+  "commit": "a1f28ce7ea58c4153cf93655a112a6ef7fed15aa",
+  "summary_count": 89,
+  "stock_only": {
+    "total": 22584,
+    "collections": 1759,
+    "duplicate_collection_url_template": 0,
+    "rows_per_template": 7528,
+    "other_routes": 10977,
+    "REPLACE_AUTH_TOKEN": {
+      "note_private_context": 1759,
+      "list_response_filter": 1707,
+      "single_response_filter": 403
+    },
+    "ADD_USER_ID": {
+      "note_param_context": 1,
+      "note_no_error_tags": 1758,
+      "list_response_filter": 1707,
+      "single_response_filter": 403
+    },
+    "FUZZ_USER_ID": {
+      "note_no_test_request": 1,
+      "note_no_error_tags": 1758,
+      "list_response_filter": 726,
+      "single_response_filter": 175,
+      "list_or": 981,
+      "single_or": 228
+    }
+  },
+  "source_response_audit": {
+    "input_batches_hash_matched": 1759,
+    "source_entries": 7929,
+    "vulnbank_list_200": 1707,
+    "vulnbank_single_200": 403,
+    "all_2110_contain_failed_invalid_card_number": true,
+    "all_2110_contain_invalid_cvv": false,
+    "note": "These are source-input counts and filter stages. The contribution of a single word was not isolated."
+  }
+}

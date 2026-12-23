@@ -1,0 +1,11 @@
+{
+  "all_equal": true,
+  "count": 7929,
+  "counts": {
+    "('vulnshop', 200, 200, True)": 1916,
+    "('crapi', 200, 200, True)": 1703,
+    "('vuln-bank', 200, 200, True)": 2110,
+    "('dvapi', 200, 200, True)": 1799,
+    "('vuln-bank', 404, 404, True)": 401
+  }
+}
