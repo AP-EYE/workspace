@@ -1,0 +1,17 @@
+{
+  "alerts_reviewed": 28,
+  "false_alert_public_profile": 7,
+  "original_request_truth_of_alerts": {
+    "allowed_cross_user_public_profile": 4,
+    "allowed_owner_public_profile": 3,
+    "allowed_owner_read": 16,
+    "confirmed_exposure": 5
+  },
+  "owner_only_identity_not_in_archive": 21,
+  "paired_ap_eye_performance": null,
+  "precision_from_archive": null,
+  "private_identity_evidence": "artifacts/probe-role-evidence.json",
+  "recall": null,
+  "schema": "ap-eye.issue335.probe-alert-audit/3",
+  "scope": "body-free archive of REPLACE_AUTH_TOKEN alerts in seven nonrandom local Akto batches"
+}

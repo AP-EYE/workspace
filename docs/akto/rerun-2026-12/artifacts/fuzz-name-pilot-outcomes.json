@@ -1,0 +1,86 @@
+{
+  "schema": "ap-eye.issue335.fuzz-name-pilot-outcomes/1",
+  "baseline_run_id": "6b1cef279ef2cf76f42f64e5",
+  "variant_run_id": "6b1cef479ef2cf76f42f64f4",
+  "collection_id": 1797058339,
+  "har_sha256": "22ac951b354bbd0a5e6c6d495b7ed8d51131ba540e9929da9997fd26cf392a2c",
+  "stock_template_sha256": "bd85d981d6acbebf166f13fead3365085625a6a8eb5b8705985401c1649eb7a1",
+  "variant_loaded_sha256": "dcaf389eaec4d32a0534aaf31877510d54624d4920aad4fbe74c772a849755d4",
+  "arms": [
+    {
+      "arm": "before",
+      "rows": [
+        {
+          "route": "/api/orders",
+          "template": "FUZZ_USER_ID",
+          "tests": [
+            {
+              "vulnerable": false,
+              "error_count": 0,
+              "emitted": true,
+              "source_http_status": 200,
+              "test_http_status": 200,
+              "query_changed": true,
+              "auth_changed": false,
+              "percentage_match": 42.857142857142854
+            }
+          ]
+        },
+        {
+          "route": "/api/cart",
+          "template": "FUZZ_USER_ID",
+          "tests": [
+            {
+              "vulnerable": false,
+              "error_count": 0,
+              "emitted": true,
+              "source_http_status": 200,
+              "test_http_status": 200,
+              "query_changed": true,
+              "auth_changed": false,
+              "percentage_match": 50
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "arm": "after",
+      "rows": [
+        {
+          "route": "/api/cart",
+          "template": "ISSUE335_FUZZ_OWNER_NAMES",
+          "tests": [
+            {
+              "vulnerable": false,
+              "error_count": 0,
+              "emitted": true,
+              "source_http_status": 200,
+              "test_http_status": 200,
+              "query_changed": true,
+              "auth_changed": false,
+              "percentage_match": 50
+            }
+          ]
+        },
+        {
+          "route": "/api/orders",
+          "template": "ISSUE335_FUZZ_OWNER_NAMES",
+          "tests": [
+            {
+              "vulnerable": false,
+              "error_count": 0,
+              "emitted": true,
+              "source_http_status": 200,
+              "test_http_status": 200,
+              "query_changed": true,
+              "auth_changed": false,
+              "percentage_match": 42.857142857142854
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "interpretation": "Two API-level pilot outcomes only; no request-level #335 performance metric."
+}

@@ -1,0 +1,19 @@
+{
+  "schema": "ap-eye.issue335.stage2-diagnostic-freeze/1",
+  "scope": "forced suspect input; first-stage routing not evaluated",
+  "analyzer_version": "ap-eye.stage2-analyzer/16",
+  "source_requests": 70,
+  "private_input_sha256": "c22ef662a587e948acffe5d2069c782b6c63b51ee9be6a8f650db4d9a94199d4",
+  "session_events_by_app": {
+    "vulnshop": 124,
+    "crapi": 16,
+    "vuln-bank": 30,
+    "dvapi": 53
+  },
+  "session_fact_groups": {
+    "{\"access\": \"returned\"}": 52,
+    "{\"access\": \"returned\", \"identity\": \"anonymous\"}": 2,
+    "{\"access\": \"returned\", \"identity\": \"confirmed\"}": 12,
+    "{}": 4
+  }
+}

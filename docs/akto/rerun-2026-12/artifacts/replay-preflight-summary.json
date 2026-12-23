@@ -1,0 +1,68 @@
+{
+  "schema": "ap-eye.issue335.replay-preflight-summary/2",
+  "meaning": "Local source-case replay, not Akto/AP-EYE detection or performance",
+  "dataset_manifest_sha256": "647a254d5de0da262a34014aaa74e41ca4c25a30d7c28e6378cee60a8a4304e3",
+  "total_cases": 7929,
+  "total_status_equal": 7929,
+  "total_raw_sha256_available": 7745,
+  "total_raw_sha256_equal": 7705,
+  "total_nonsecret_json_equal": 7881,
+  "by_app": {
+    "crapi": {
+      "cases": 1703,
+      "states": {
+        "replayed": 1703
+      },
+      "status_equal": 1703,
+      "raw_sha256_available": 1703,
+      "raw_sha256_equal": 1703,
+      "nonsecret_json_equal": 1703,
+      "changed_nonsecret_json_paths": {},
+      "observed_at": "2026-12-12T17:23:18.415060+00:00",
+      "private_report_sha256": "c7878a254ca9a5a2206a1d826ec1bd74a87c644757b907f4e6296f74b7ba7dc2"
+    },
+    "dvapi": {
+      "cases": 1799,
+      "states": {
+        "replayed": 1799
+      },
+      "status_equal": 1799,
+      "raw_sha256_available": 1699,
+      "raw_sha256_equal": 1699,
+      "nonsecret_json_equal": 1799,
+      "changed_nonsecret_json_paths": {},
+      "observed_at": "2026-12-12T17:22:51.959933+00:00",
+      "private_report_sha256": "19e5bc680767d49d9ece7775a2b5c93620533fd9f081c18a66f1d80ad974ec75"
+    },
+    "vuln-bank": {
+      "cases": 2511,
+      "states": {
+        "replayed": 2511
+      },
+      "status_equal": 2511,
+      "raw_sha256_available": 2500,
+      "raw_sha256_equal": 2500,
+      "nonsecret_json_equal": 2511,
+      "changed_nonsecret_json_paths": {},
+      "observed_at": "2026-12-12T17:23:11.500385+00:00",
+      "private_report_sha256": "590404ca6ad5eb661e2efea81e65bf03e0801529bf30e156625bc12f3878621f"
+    },
+    "vulnshop": {
+      "cases": 1916,
+      "states": {
+        "replayed": 1916
+      },
+      "status_equal": 1916,
+      "raw_sha256_available": 1843,
+      "raw_sha256_equal": 1803,
+      "nonsecret_json_equal": 1868,
+      "changed_nonsecret_json_paths": {
+        "$.items:length": 40,
+        "$.product.stock:value": 8,
+        "$.total:value": 40
+      },
+      "observed_at": "2026-12-12T17:23:07.980116+00:00",
+      "private_report_sha256": "c85240771b21d78c4e824397eaf00057cf154ac85181211db1454acd14021067"
+    }
+  }
+}
