@@ -1,6 +1,7 @@
 """#117: unattended ingestion must not be driven by dashboard reads."""
 import json
 import tempfile
+from contextlib import contextmanager
 from pathlib import Path
 
 from ap_eye.inventory.store import connect, upsert_api
@@ -374,6 +375,42 @@ class AutomaticIngestTests(unittest.TestCase):
         with connect(DSN) as conn:
             payload = conn.execute("SELECT payload FROM ops_records WHERE kind='traffic' ORDER BY at DESC LIMIT 1").fetchone()['payload']
         self.assertEqual([event['record_sequential'] for event in payload['events']], [-1, 1, 1])
+
+    def test_cursor_rollback_does_not_publish_in_memory_state(self):
+        from ap_eye.ops import auto_ingest
+        from ap_eye.screening.jev import Projection
+
+        with (tempfile.TemporaryDirectory() as directory,
+              patch.dict(auto_ingest._SEQUENCES, clear=True),
+              patch.dict(auto_ingest._SCREENING, clear=True)):
+            path = Path(directory) / 'access.log'
+            path.write_bytes(line('2026-11-03T01:00:00Z', 1))
+            key = auto_ingest._cursor_id(path, 'test')
+            screening = {'prefilter': None, 'jev': None, 'projection': Projection()}
+            conn = connect(DSN)
+            transaction = conn.transaction
+
+            @contextmanager
+            def fail_before_commit():
+                with transaction():
+                    yield
+                    self.assertIsNotNone(conn.execute('SELECT id FROM ops_records WHERE id=%s', (key,)).fetchone())
+                    raise RuntimeError('abort before commit')
+
+            with (patch.object(auto_ingest, 'connect', return_value=conn),
+                  patch.object(auto_ingest, 'evaluate_import', return_value=0),
+                  patch.object(conn, 'transaction', fail_before_commit),
+                  self.assertRaisesRegex(RuntimeError, 'abort before commit')):
+                auto_ingest.ingest_once(DSN, path, 'trusted-gateway', test_source='auto-test', screening=screening)
+            self.assertNotIn(key, auto_ingest._SEQUENCES)
+            self.assertNotIn(key, auto_ingest._SCREENING)
+            with connect(DSN) as check:
+                rows = check.execute("SELECT id FROM ops_records WHERE kind IN ('ingest_cursor', 'traffic')")
+                self.assertIsNone(rows.fetchone())
+            result = auto_ingest.ingest_once(DSN, path, 'trusted-gateway', test_source='auto-test', screening=screening)
+            self.assertEqual(result['parsed'], 1)
+            self.assertIn(key, auto_ingest._SEQUENCES)
+            self.assertIn(key, auto_ingest._SCREENING)
 
     def test_gap_recovery_forgets_numbers_from_before_the_gap(self):
         """#246 리뷰: 손실 구간 앞의 번호가 새 generation의 순차 표시에 쓰이지 않는다."""
@@ -1016,6 +1053,20 @@ class AutomaticIngestTests(unittest.TestCase):
                 self.assertEqual(state['failed'], 1)
                 self.assertEqual(conn.execute("SELECT count(*) AS n FROM ops_records WHERE kind='traffic'").fetchone()['n'], 0)
                 self.assertEqual(conn.execute("SELECT count(*) AS n FROM ops_records WHERE kind='analysis'").fetchone()['n'], 0)
+
+    def test_failure_and_worker_shutdown_preserve_the_entire_gap_cursor(self):
+        from ap_eye.ops.auto_ingest import _cursor_id, _record_failure, ingest_once
+        with tempfile.TemporaryDirectory() as directory, connect(DSN) as conn:
+            path = Path(directory) / 'access.log'
+            path.write_bytes(b'{invalid-line}\n')
+            self.assertEqual(ingest_once(DSN, path, 'trusted-gateway', test_source='auto-test')['state'], 'gap')
+            key = _cursor_id(path, 'test')
+            query = "SELECT payload FROM ops_records WHERE kind='ingest_cursor' AND id=%s"
+            gap = conn.execute(query, (key,)).fetchone()['payload']
+            for reason in ('processing_failed', 'source_unavailable', 'stopped'):
+                with self.subTest(reason=reason):
+                    _record_failure(DSN, path, 'trusted-gateway', 'test', reason)
+                    self.assertEqual(conn.execute(query, (key,)).fetchone()['payload'], gap)
 
     def test_oversized_line_halts_as_recoverable_gap(self):
         from ap_eye.ops.auto_ingest import ingest_once

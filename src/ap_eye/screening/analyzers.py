@@ -99,7 +99,20 @@ class Rules(Stage):
                                    "normalized_rule_scores": ratios})
 
 
-class IsolationForest(Stage):
+class _FittedStage(Stage):
+    library_version: str
+    threshold: float
+
+    def _result(self, frame: dict, score: float, *, method: str, threshold_method: str, **details) -> dict:
+        return make_result(self.name, VERSION, frame["api_id"], "ok", score=score, threshold=self.threshold,
+                           anomalous=score > self.threshold,
+                           detail={"method": method, "library": self.library_version, **details,
+                                   "training_windows": len(self.reference.training),
+                                   "calibration_windows": len(self.reference.calibration),
+                                   "threshold_method": threshold_method})
+
+
+class IsolationForest(_FittedStage):
     """Fit on training only; choose the maximum held-out calibration score as threshold."""
     name = "window-isolation-forest"
 
@@ -112,24 +125,19 @@ class IsolationForest(Stage):
         except ImportError:
             return
         self.library_version = sklearn.__version__
-        rows = [[w["values"][name] for name in reference.features] for w in reference.training]
-        calibration = [[w["values"][name] for name in reference.features] for w in reference.calibration]
-        self.model = Estimator(n_estimators=100, random_state=172, contamination="auto", n_jobs=1).fit(rows)
+        training, calibration = reference.fit_rows()
+        self.model = Estimator(n_estimators=100, random_state=172, contamination="auto", n_jobs=1).fit(training)
         self.threshold = max(-float(value) for value in self.model.score_samples(calibration))
 
     def evaluate(self, frame: dict) -> dict:
         if self.model is None:
             raise AnalyzerUnavailable("scikit-learn is not installed")
         score = -float(self.model.score_samples([frame["observed_window"]])[0])
-        return make_result(self.name, VERSION, frame["api_id"], "ok", score=score, threshold=self.threshold,
-                           anomalous=score > self.threshold,
-                           detail={"method": "IsolationForest", "library": self.library_version,
-                                   "random_state": 172, "training_windows": len(self.reference.training),
-                                   "calibration_windows": len(self.reference.calibration),
-                                   "threshold_method": "max held-out normal calibration score; provisional"})
+        return self._result(frame, score, method="IsolationForest", random_state=172,
+                            threshold_method="max held-out normal calibration score; provisional")
 
 
-class StandardizedDistance(Stage):
+class StandardizedDistance(_FittedStage):
     """Minimal learned statistical baseline: fit means/scales, hold out threshold data."""
     name = "window-standardized-distance"
 
@@ -142,8 +150,7 @@ class StandardizedDistance(Stage):
         except ImportError:
             return
         self.library_version = sklearn.__version__
-        training = [[w["values"][name] for name in reference.features] for w in reference.training]
-        calibration = [[w["values"][name] for name in reference.features] for w in reference.calibration]
+        training, calibration = reference.fit_rows()
         self.scaler = StandardScaler().fit(training)
         self.threshold = max(max(abs(float(value)) for value in row) for row in self.scaler.transform(calibration))
 
@@ -152,13 +159,9 @@ class StandardizedDistance(Stage):
             raise AnalyzerUnavailable("scikit-learn is not installed")
         transformed = self.scaler.transform([frame["observed_window"]])[0]
         score = max(abs(float(value)) for value in transformed)
-        return make_result(self.name, VERSION, frame["api_id"], "ok", score=score, threshold=self.threshold,
-                           anomalous=score > self.threshold,
-                           detail={"method": "maximum absolute learned standardized distance", "library": self.library_version,
-                                   "mean": self.scaler.mean_.tolist(), "scale": self.scaler.scale_.tolist(),
-                                   "training_windows": len(self.reference.training),
-                                   "calibration_windows": len(self.reference.calibration),
-                                   "threshold_method": "max held-out normal calibration distance; provisional"})
+        return self._result(frame, score, method="maximum absolute learned standardized distance",
+                            mean=self.scaler.mean_.tolist(), scale=self.scaler.scale_.tolist(),
+                            threshold_method="max held-out normal calibration distance; provisional")
 
 
 class SemIf(Stage):

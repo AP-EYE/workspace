@@ -207,33 +207,33 @@ def verify_stored(conn, context: dict, key: str) -> dict:
     return payload
 
 
-def activate(conn, context: dict, username: str, key: str, expected_revision: str | None, audit) -> dict:
-    """Caller wraps nothing: this opens its own transaction. ``audit`` is called inside it."""
-    verify_stored(conn, context, key)  # decode + validate outside the lock; rows are immutable
+def _set_active(conn, context: dict, username: str, model_id: str | None,
+                expected_revision: str | None, audit) -> dict:
+    """Switch to a verified model or the default (None), committing the pointer and audit together."""
     with conn.transaction():
         _lock(conn)
-        _scoped_payload(conn, context, key)  # still present (a delete could have run meanwhile)
+        if model_id is not None:
+            _scoped_payload(conn, context, model_id)  # a delete may have run since verification
         current, revision = _pointer_state(read_pointer(conn, context))
         if revision != expected_revision:
             raise MlModelError(409, '활성 모델이 바뀌었습니다. 목록을 새로 불러온 뒤 다시 확인하세요')
-        if current == key:
-            return {'active_model_id': key, 'active_revision': revision, 'changed': False}
-        new_revision = _write_pointer(conn, context, username, key)
-        audit('ml_model.activate', key)
-    return {'active_model_id': key, 'active_revision': new_revision, 'changed': True}
+        if current == model_id:
+            return {'active_model_id': current, 'active_revision': revision, 'changed': False}
+        new_revision = _write_pointer(conn, context, username, model_id)
+        if model_id is None:
+            audit('ml_model.deactivate', current)
+        else:
+            audit('ml_model.activate', model_id)
+    return {'active_model_id': model_id, 'active_revision': new_revision, 'changed': True}
+
+
+def activate(conn, context: dict, username: str, key: str, expected_revision: str | None, audit) -> dict:
+    verify_stored(conn, context, key)  # decode + validate outside the lock; rows are immutable
+    return _set_active(conn, context, username, key, expected_revision, audit)
 
 
 def use_default(conn, context: dict, username: str, expected_revision: str | None, audit) -> dict:
-    with conn.transaction():
-        _lock(conn)
-        current, revision = _pointer_state(read_pointer(conn, context))
-        if revision != expected_revision:
-            raise MlModelError(409, '활성 모델이 바뀌었습니다. 목록을 새로 불러온 뒤 다시 확인하세요')
-        if current is None:
-            return {'active_model_id': None, 'active_revision': revision, 'changed': False}
-        new_revision = _write_pointer(conn, context, username, None)
-        audit('ml_model.deactivate', current)
-    return {'active_model_id': None, 'active_revision': new_revision, 'changed': True}
+    return _set_active(conn, context, username, None, expected_revision, audit)
 
 
 def delete(conn, context: dict, key: str, audit) -> None:

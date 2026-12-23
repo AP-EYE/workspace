@@ -8,12 +8,8 @@ const kstFormat = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul', yea
   hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
 const kst = (iso) => (iso ? kstFormat.format(new Date(iso)) : '');
 
-async function api(url, options) {
-  const response = await fetch(url, options);
-  if (response.status === 401) { location.href = '/login'; throw new Error('로그인이 필요합니다'); }
-  const body = await response.json();
-  if (!response.ok) throw new Error(body.error);
-  return body;
+function api(url, options) {
+  return opsRequest(url, "GET", undefined, options);
 }
 
 const opsMotionQuery = matchMedia('(prefers-reduced-motion: reduce)');
@@ -300,17 +296,17 @@ async function renderInventory(user) {
     button.disabled = true;
     status.textContent = '저장 중';
     try {
-      const response = await fetch('/api/inventory/annotate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ api_id: form.dataset.apiId, owner: fields.owner.value, criticality: fields.criticality.value, sensitive_data: fields.sensitive_data.value.split(',').map((value) => value.trim()).filter(Boolean) }) });
-      if (response.status === 401) { location.href = '/login'; return; }
-      const row = await response.json();
-      if (!response.ok) throw new Error(row.error);
+      const row = await opsPost('/api/inventory/annotate', {
+        api_id: form.dataset.apiId, owner: fields.owner.value, criticality: fields.criticality.value,
+        sensitive_data: fields.sensitive_data.value.split(',').map(value => value.trim()).filter(Boolean)
+      });
       data.apis = data.apis.map((item) => item.api_id === row.api_id ? { ...item, ...row } : item);
       fields.owner.value = row.owner || '';
       fields.criticality.value = row.criticality || '';
       fields.sensitive_data.value = (row.sensitive_data || []).join(', ');
       draw();
       status.textContent = '저장됨';
-    } catch (error) { status.textContent = `저장 실패: ${error.message}`; }
+    } catch (error) { if (error.status !== 401) status.textContent = `저장 실패: ${error.message}`; }
     finally { button.disabled = false; }
   });
   $('#page').insertAdjacentHTML('beforeend', '<details id="inputs" class="inventory-inputs"><summary>명세·로그 반영과 연결 상태</summary>' + opsInputs(user, operations) + '</details>');

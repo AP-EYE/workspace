@@ -30,6 +30,8 @@ from datetime import datetime, timezone
 from math import isfinite
 from typing import Any
 
+from ap_eye.json_utils import reject_constant, unique_object
+
 #: Result statuses. ``skipped`` = the first-pass window did not warrant a model call
 #: (자료 부족 또는 이상 아님) — kept distinct from a real anomaly and from model failures.
 STATUSES = ("ok", "unavailable", "error", "skipped")
@@ -579,17 +581,6 @@ def parse_stage2_analysis(text: str, *, evidence_catalog: Any, context_refs: Any
         raise Stage2ContractError("invalid_stage2_json") from None
     if size > STAGE2_MAX_RESPONSE_BYTES:
         raise Stage2ContractError("stage2_response_too_large")
-
-    def unique_object(pairs):
-        result = {}
-        for key, value in pairs:
-            if key in result:
-                raise ValueError("duplicate JSON key")
-            result[key] = value
-        return result
-
-    def reject_constant(_value):
-        raise ValueError("non-JSON constant")
 
     try:
         value = json.loads(text, object_pairs_hook=unique_object, parse_constant=reject_constant)

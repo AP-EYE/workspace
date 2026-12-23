@@ -4,10 +4,11 @@ This is an independent single-request signal, not a BOLA/vulnerability verdict.
 """
 from __future__ import annotations
 
-import math
 import re
 from datetime import datetime
 from urllib.parse import unquote
+
+from ap_eye.measurements import MAX_BODY_BYTES, MAX_DURATION_MS, bounded_number
 
 _BAD_PERCENT = re.compile(r'%(?![0-9a-fA-F]{2})')
 _METHODS = {'GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'}
@@ -34,12 +35,6 @@ def _path_traversal(path: object) -> bool | None:
         except UnicodeDecodeError:
             return None
     return None
-
-
-def _bounded_number(value: object, maximum: float) -> float | None:
-    if type(value) not in (int, float) or not math.isfinite(value) or not 0 <= value <= maximum:
-        return None
-    return value
 
 
 def _logged(part: object) -> str:
@@ -74,9 +69,9 @@ def filter_event(event: dict) -> dict:
             'status': event['status'],
             'features': {'path_traversal': _path_traversal(event.get('path')),
                          'has_query': bool(query) if isinstance(query, str) else None,
-                         'duration_ms': _bounded_number(event.get('duration_ms'), 86_400_000),
-                         'request_body_bytes': _bounded_number(request.get('bytes') if isinstance(request, dict) else None, 1_000_000_000),
-                         'response_body_bytes': _bounded_number(response.get('bytes') if isinstance(response, dict) else None, 1_000_000_000),
+                         'duration_ms': bounded_number(event.get('duration_ms'), MAX_DURATION_MS),
+                         'request_body_bytes': bounded_number(request.get('bytes') if isinstance(request, dict) else None, MAX_BODY_BYTES),
+                         'response_body_bytes': bounded_number(response.get('bytes') if isinstance(response, dict) else None, MAX_BODY_BYTES),
                          'request_body_logged': _logged(request), 'response_body_logged': _logged(response),
                          'request_content_type': _content_type(request),
                          'response_content_type': _content_type(response)}}
@@ -102,9 +97,9 @@ def _validate_filtered(data: dict) -> None:
     if any(features[key] is not None and type(features[key]) is not bool
            for key in ('path_traversal', 'has_query')):
         raise ValueError('invalid filtered boolean')
-    for key, maximum in (('duration_ms', 86_400_000), ('request_body_bytes', 1_000_000_000),
-                         ('response_body_bytes', 1_000_000_000)):
-        if features[key] is not None and _bounded_number(features[key], maximum) is None:
+    for key, maximum in (('duration_ms', MAX_DURATION_MS), ('request_body_bytes', MAX_BODY_BYTES),
+                         ('response_body_bytes', MAX_BODY_BYTES)):
+        if features[key] is not None and bounded_number(features[key], maximum) is None:
             raise ValueError('invalid filtered number')
     if any(type(features[key]) is not str or features[key] not in _LOGGED | {'unknown'}
            for key in ('request_body_logged', 'response_body_logged')):

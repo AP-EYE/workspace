@@ -1,10 +1,22 @@
 // Existing reviewed modules are called through authenticated APIs. Opening a page never scans a target.
-async function opsPost(url, body) {
-  const response = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-  if (response.status === 401) { location.href = '/login'; throw new Error('로그인이 필요합니다'); }
+async function opsRequest(url, method = 'GET', body, init) {
+  const options = {...init, method};
+  if (body !== undefined) {
+    options.headers = {'Content-Type': 'application/json'};
+    options.body = JSON.stringify(body);
+  }
+  const response = await fetch(url, options);
+  if (response.status === 401) {
+    location.href = '/login';
+    throw Object.assign(new Error('로그인이 필요합니다'), {status: response.status});
+  }
   const result = await response.json();
-  if (!response.ok) throw new Error(result.error);
+  if (!response.ok) throw Object.assign(new Error(result.error), {status: response.status});
   return result;
+}
+
+function opsPost(url, body) {
+  return opsRequest(url, 'POST', body);
 }
 
 const opsJson = (value) => `<pre class="ops-json">${safe(JSON.stringify(value, null, 2))}</pre>`;
@@ -1676,37 +1688,25 @@ function opsBindReplay(data, editRules, draft = null, activeRules = null) {
     });
     editor.addEventListener('click', (event) => {
       if (event.target.matches('[data-cancel-rule]')) editor.innerHTML = '';
-      if (event.target.matches('[data-add-condition]')) {
-        const list = event.target.closest('[data-rule-group]').querySelector(':scope > [data-group-children]');
-        if (editor.querySelectorAll('[data-condition]').length >= 16) { editor.querySelector('[role=status]').textContent = '조건은 최대 16개입니다'; return; }
-        const config = current();
-        list.insertAdjacentHTML('beforeend', opsRuleBlockEditor(config, {op: 'gt', value: 0, link: 'and'}, 'and', !list.children.length));
-        const added = list.lastElementChild;
-        added?.querySelector('[data-rule-metric]')?.focus();
-        if (event.detail > 0) opsMotionEntry(added);
-        invalidate(); editor.querySelector('[role=status]').textContent = '';
-      }
-      if (event.target.matches('[data-add-group]')) {
-        if (editor.querySelectorAll('[data-condition]').length >= 16) { editor.querySelector('[role=status]').textContent = '조건은 최대 16개입니다'; return; }
+      if (event.target.matches('[data-add-condition], [data-add-group]')) {
+        const message = editor.querySelector('[role=status]');
+        if (editor.querySelectorAll('[data-condition]').length >= 16) { message.textContent = '조건은 최대 16개입니다'; return; }
         const group = event.target.closest('[data-rule-group]');
-        let depth = 0;
-        for (let parent = group; parent; parent = parent.parentElement.closest('[data-rule-group]')) depth++;
-        if (depth >= 8) { editor.querySelector('[role=status]').textContent = '묶음은 8단계 이하로 구성해야 합니다'; return; }
-        const config = current();
+        let child = {op: 'gt', value: 0};
+        if (event.target.matches('[data-add-group]')) {
+          let depth = 0;
+          for (let parent = group; parent; parent = parent.parentElement.closest('[data-rule-group]')) depth++;
+          if (depth >= 8) { message.textContent = '묶음은 8단계 이하로 구성해야 합니다'; return; }
+          child = {join: 'and', children: [child]};
+        }
         const list = group.querySelector(':scope > [data-group-children]');
-        list.insertAdjacentHTML('beforeend', opsRuleBlockEditor(config,
-          {join: 'and', link: 'and', children: [{op: 'gt', value: 0}]}, 'and', !list.children.length));
+        list.insertAdjacentHTML('beforeend', opsRuleBlockEditor(current(), child, 'and', !list.children.length));
         const added = list.lastElementChild;
         added?.querySelector('[data-rule-metric]')?.focus();
         if (event.detail > 0) opsMotionEntry(added);
-        invalidate(); editor.querySelector('[role=status]').textContent = '';
+        invalidate(); message.textContent = '';
       }
-      if (event.target.matches('[data-remove-condition]')) {
-        const block = event.target.closest('[data-rule-block]');
-        const list = block.parentElement;
-        block.remove(); list.firstElementChild?.querySelector(':scope > .rule-link')?.remove(); invalidate();
-      }
-      if (event.target.matches('[data-remove-group]')) {
+      if (event.target.matches('[data-remove-condition], [data-remove-group]')) {
         const block = event.target.closest('[data-rule-block]');
         const list = block.parentElement;
         block.remove(); list.firstElementChild?.querySelector(':scope > .rule-link')?.remove(); invalidate();
@@ -1977,13 +1977,10 @@ async function renderRuleBackups(user) {
     event.target.disabled = true;
     try {
       const url = `/api/analyzers/backups/${encodeURIComponent(source.id)}`;
-      const response = await fetch(url, {method:'DELETE'});
-      if (response.status === 401) { location.assign('/login'); return; }
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error);
+      await opsRequest(url, 'DELETE');
       $('#ops-backups-list').innerHTML = opsBackupRows((await api('/api/analyzers/backups')).backups);
       status.textContent = '백업을 삭제했어요. 적용 중인 규칙은 유지됩니다.';
-    } catch (error) { status.textContent = error.message; }
+    } catch (error) { if (error.status !== 401) status.textContent = error.message; }
     finally { event.target.disabled = false; cancelDelete(); }
   });
 }
@@ -1991,14 +1988,6 @@ async function renderRuleBackups(user) {
 const OPS_ML_MODELS = '/api/analyzers/ml-models';
 const OPS_ML_MODEL_MAX_BYTES = 6_000_000;
 const OPS_ML_PAGE = 50;
-
-async function opsRequest(url, method) {
-  const response = await fetch(url, { method });
-  if (response.status === 401) { location.href = '/login'; throw new Error('로그인이 필요합니다'); }
-  const result = await response.json();
-  if (!response.ok) throw Object.assign(new Error(result.error), { status: response.status });
-  return result;
-}
 
 function opsMlModelScope(model) {
   return model.api_id === opsMlPlaceholderApi ? `공유 · 모든 API에 적용 (${model.api_id})` : `API 전용 · ${model.api_id}`;
@@ -2596,7 +2585,8 @@ function opsMountInvestigation(user, initialData) {
     $('#iv-import').closest('.iv-file-actions').insertAdjacentHTML('beforeend', replayControl);
   }
   // A link to a skipped row opens its own tab; the default worklist hides skipped rows.
-  let verdictFilter = opsInvestigationStatus(data.stage2?.[selected]).key === 'skipped' ? 'skipped' : 'all';
+  const liveVerdict = () => opsInvestigationStatus(data.stage2?.[selected]).key === 'skipped' ? 'skipped' : 'all';
+  let verdictFilter = liveVerdict();
   const workspace = $('#iv-workspace');
   const current = () => location.pathname === '/traffic' && workspace.isConnected && page.contains(workspace);
   const jobOf = row => data.stage2?.[row.id];
@@ -2866,7 +2856,21 @@ function opsMountInvestigation(user, initialData) {
   $('#iv-filter-form').addEventListener('submit', event => event.preventDefault());
   ['analysis-api','analysis-outcome','analysis-ml','analysis-order'].forEach(id => document.getElementById(id).addEventListener('change',draw));
   $('#analysis-search').addEventListener('input',draw);
-  $('#analysis-clear').addEventListener('click', () => { $('#analysis-search').value=''; ['analysis-api','analysis-outcome','analysis-ml'].forEach(id => {document.getElementById(id).value='all';}); verdictFilter='all'; draw(); });
+  function resetFilters(verdict = 'all') {
+    verdictFilter = verdict;
+    $('#analysis-search').value = '';
+    for (const id of ['analysis-api', 'analysis-outcome', 'analysis-ml']) document.getElementById(id).value = 'all';
+  }
+  function showResults(results, {snapshot = null, replay = null, selection = null} = {}) {
+    data = results;
+    archive = snapshot;
+    logReplay = replay;
+    selected = selection;
+    resetFilters(archive || logReplay ? 'all' : liveVerdict());
+    updateApis();
+    draw();
+  }
+  $('#analysis-clear').addEventListener('click', () => { resetFilters(); draw(); });
   const fileStatus = $('#iv-file-status');
   const replayInput = replayControl ? $('#iv-replay') : null;
   const setFileBusy = busy => {
@@ -2896,10 +2900,7 @@ function opsMountInvestigation(user, initialData) {
       const run = await opsPost('/api/traffic/log-replays', body);
       const fresh = await api(`/api/traffic/log-replays/${encodeURIComponent(run.id)}`);
       if (!current()) return;
-      archive = null; logReplay = run.id; data = fresh; selected = null;
-      verdictFilter = 'all'; $('#analysis-search').value = '';
-      ['analysis-api','analysis-outcome','analysis-ml'].forEach(id => {document.getElementById(id).value='all';});
-      updateApis(); draw();
+      showResults(fresh, {replay: run.id});
       $('#iv-file-name').textContent = `로그 재분석 / ${file.name}`;
       $('#iv-file-notice').hidden = false;
       const shown = fresh.evaluated > fresh.analyses.length ? ` 최신 ${fresh.analyses.length}개를 표시합니다.` : '';
@@ -2957,10 +2958,7 @@ function opsMountInvestigation(user, initialData) {
       // Render offscreen strings first. Malformed nested legacy records must not replace the view.
       for (const row of snapshot.analyses) opsInvestigationDetail(row, snapshot.stage2[row.id], {role:'viewer'}, true, snapshot.history[row.id]);
       if (!current()) return;
-      archive = snapshot; logReplay = null; data = snapshot; selected = snapshot.selected_id;
-      verdictFilter = 'all'; $('#analysis-search').value = '';
-      ['analysis-api','analysis-outcome','analysis-ml'].forEach(id => {document.getElementById(id).value='all';});
-      updateApis(); draw();
+      showResults(snapshot, {snapshot, selection: snapshot.selected_id});
       $('#iv-file-name').textContent = `저장된 결과 / ${file.name} / ${kst(snapshot.exported_at)} / 읽기 전용`;
       $('#iv-file-notice').hidden = false;
       $('#iv-refresh-status').hidden = true;
@@ -2974,10 +2972,8 @@ function opsMountInvestigation(user, initialData) {
     try {
       const fresh = await api('/api/operations');
       if (!current()) return;
-      archive = null; logReplay = null; data = fresh; selected = new URLSearchParams(location.search).get('analysis');
-      verdictFilter = opsInvestigationStatus(fresh.stage2?.[selected]).key === 'skipped' ? 'skipped' : 'all'; $('#analysis-search').value = '';
-      ['analysis-api','analysis-outcome','analysis-ml'].forEach(id => {document.getElementById(id).value='all';});
-      updateApis(); draw(); $('#iv-file-notice').hidden = true;
+      showResults(fresh, {selection: new URLSearchParams(location.search).get('analysis')});
+      $('#iv-file-notice').hidden = true;
       fileStatus.textContent = '현재 서버의 결과를 표시합니다';
     } catch (error) { if (current()) fileStatus.textContent = `현재 결과를 가져오지 못했습니다. ${error.message}`; }
     finally { if (current()) setFileBusy(false); }

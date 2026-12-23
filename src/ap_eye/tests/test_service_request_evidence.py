@@ -855,6 +855,14 @@ class SmokeHelperTests(unittest.TestCase):
             self.check(payload, rid)
         self.assertEqual(smoke.request_key(rid), self.check(payload, rid, allow_unscoped=True)['request_key'])
 
+    def test_upload_uses_raw_key_only_in_direct_import_harness(self):
+        payload, rid = self.payload(source_id='upload:' + 'a' * 64)
+        self.assertEqual(smoke.request_key(rid), self.check(payload, rid, allow_unscoped=True)['request_key'])
+        with self.assertRaises(AssertionError):
+            self.check(payload, rid)
+        with self.assertRaises(AssertionError):
+            self.check({**payload, 'source_id': 'local:63869abc'}, rid, allow_unscoped=True)
+
     def test_check_analysis_accepts_a_scored_clear_window_and_reports_the_evidence(self):
         payload, request_id = self.scoped()
         report = self.check(payload, request_id)

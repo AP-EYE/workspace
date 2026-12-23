@@ -4,17 +4,18 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
-import math
 import re
 from bisect import bisect_left, insort
 from collections import deque
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 from statistics import mean, median
 from urllib.parse import parse_qsl
 
 from ap_eye.analyzers.security_features import filter_event
 from ap_eye.analyzers.path_query_conflict import FIELD as CONFLICT_FIELD, event_flag, load_routes
 from ap_eye.inventory.traffic import normalize_path
+from ap_eye.json_utils import json_digest
+from ap_eye.measurements import MAX_BODY_BYTES, MAX_DURATION_MS, bounded_number, finite, parse_utc
 
 VERSION = "screening-features/7"  # /7: object ID from a reviewed owner query key (#318)
 # /6: real DROP membership, with unknowns preserved (#257)
@@ -76,14 +77,7 @@ NON_AUTOMATION_UA = {"browser", "app", "other"}
 def stamp(value: str) -> datetime:
     if not isinstance(value, str):
         raise ValueError("timestamp must be a string")
-    moment = datetime.fromisoformat(value.replace("Z", "+00:00"))
-    if moment.utcoffset() is None:
-        raise ValueError("timestamp needs timezone")
-    return moment.astimezone(timezone.utc)
-
-
-def finite(value) -> bool:
-    return type(value) in (int, float) and math.isfinite(value)
+    return parse_utc(value, missing_timezone="timestamp needs timezone")
 
 
 def present(value) -> bool:
@@ -92,8 +86,7 @@ def present(value) -> bool:
 
 
 def fingerprint(value) -> str:
-    return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(",", ":"),
-                                     allow_nan=False).encode()).hexdigest()
+    return json_digest(value, ensure_ascii=True)
 
 
 def response_object_count(event: dict) -> int | None:
@@ -320,8 +313,8 @@ def window(events: list[dict], *, api_id: str, actor: str, start: str, seconds: 
                                               "no_numeric_object_steps" if not known else "too_few_object_steps")
     for source, target in (("request_body_bytes", "request_bytes_mean"), ("duration_ms", "duration_ms_mean")):
         observed = [event.get(source) for _, event in rows]
-        maximum = 86_400_000 if source == "duration_ms" else 1_000_000_000
-        valid = bool(observed) and all(finite(v) and 0 <= v <= maximum for v in observed)
+        maximum = MAX_DURATION_MS if source == "duration_ms" else MAX_BODY_BYTES
+        valid = bool(observed) and all(bounded_number(v, maximum) is not None for v in observed)
         values[target] = mean(observed) if valid else None
         if not valid:
             reasons[target] = "not_collected_or_invalid" if count else "empty_window"
@@ -331,7 +324,7 @@ def window(events: list[dict], *, api_id: str, actor: str, start: str, seconds: 
     success = [event for _, event in rows if 200 <= event["status"] <= 299]
     sizes = [event.get("response_body_bytes") for event in success]
     objects = [event.get("response_object_count") for event in success]
-    size_ok = all(finite(v) and 0 <= v <= 1_000_000_000 for v in sizes)
+    size_ok = all(bounded_number(v, MAX_BODY_BYTES) is not None for v in sizes)
     object_ok = all(type(v) is int and v >= 0 for v in objects)
     for name, compute, ok in (("response_bytes_mean", lambda: mean(sizes) if sizes else 0, size_ok),
                               ("response_bytes_max", lambda: max(sizes) if sizes else 0, size_ok),
@@ -409,6 +402,16 @@ class Reference:
         self.excluded = {name: "missing_in_reference" for name in FEATURES if name not in self.features}
         self.id = fingerprint(windows)
 
+    def _vector(self, window: dict) -> list[float]:
+        return [window["values"][name] for name in self.features]
+
+    def _training_rows(self) -> list[list[float]]:
+        return [self._vector(window) for window in self.training]
+
+    def fit_rows(self) -> tuple[list[list[float]], list[list[float]]]:
+        """Return separate training and held-out calibration rows in frame order."""
+        return self._training_rows(), [self._vector(window) for window in self.calibration]
+
     def frame(self, observed: dict, *, case_id: str) -> dict:
         validate_window(observed)
         first, last = self.training[0], self.calibration[-1]
@@ -418,8 +421,8 @@ class Reference:
         if stamp(observed["start"]) < stamp(last["end"]):
             raise ValueError("evaluation must be later than calibration")
         return {"api_id": observed["api_id"], "features": list(self.features),
-                "baseline_windows": [[w["values"][name] for name in self.features] for w in self.training],
-                "observed_window": [observed["values"][name] for name in self.features],
+                "baseline_windows": self._training_rows(),
+                "observed_window": self._vector(observed),
                 "case_id": case_id, "reference_id": self.id, "feature_version": VERSION,
                 "reference_end": last["end"], "observed_start": observed["start"],
                 "observed_end": observed["end"], "window_seconds": observed["seconds"],
@@ -430,7 +433,7 @@ class Reference:
         if (frame.get("reference_id") != self.id or frame.get("features") != self.features
                 or frame.get("feature_version") != VERSION):
             raise ValueError("frame does not match fitted reference")
-        if frame.get("baseline_windows") != [[w["values"][name] for name in self.features] for w in self.training]:
+        if frame.get("baseline_windows") != self._training_rows():
             raise ValueError("baseline changed after fitting")
         if frame.get("api_id") != self.training[0]["api_id"] or stamp(frame["observed_start"]) < stamp(self.calibration[-1]["end"]):
             raise ValueError("frame scope or chronology mismatch")

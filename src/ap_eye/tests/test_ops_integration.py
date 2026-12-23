@@ -508,6 +508,44 @@ class OpsIntegrationTests(unittest.TestCase):
         self.assertEqual(admin.post(route, json=body).status_code, 409)
         self.assertEqual(len(admin.get('/api/operations').json()['rule_history']), 1)
 
+    def test_overview_analysis_and_backup_validation_agree_on_active_rules(self):
+        from ap_eye.ops import operations
+        admin = self.login('root')
+        defaults = legacy_rules()
+        changed = {**defaults, 'window_seconds': 600}
+        obsolete = {**defaults, 'baseline': {}}
+        for key, config, expected, revision in (
+            (None, None, defaults, None),
+            ('valid', changed, changed, 'valid'),
+            ('obsolete', obsolete, defaults, None),
+        ):
+            with self.subTest(saved=key):
+                with connect(DSN) as conn:
+                    if key:
+                        operations.put(conn, 'rules', {'username': 'root'}, {'config': config}, record_id=key)
+                    self.assertEqual(operations.rule_snapshot(conn), (expected, revision))
+                overview = admin.get('/api/operations').json()
+                self.assertEqual((overview['rules'], overview['rules_revision']), (expected, revision))
+                preview = admin.post('/api/analyzers/backups/validate', json={'config': defaults}).json()
+                self.assertEqual((preview['active_config'], preview['rules_revision']), (expected, revision))
+                if key == 'obsolete':
+                    # The default has no revision, but a saved row still exists for the write guard.
+                    response = admin.post('/api/analyzers/backups', json={'rules_revision': None})
+                    self.assertEqual(response.status_code, 409)
+
+    def test_rule_backup_reads_the_saved_revision_and_config_once(self):
+        from ap_eye.ops import operations
+        admin = self.login('root')
+        config = {**legacy_rules(), 'window_seconds': 600}
+        with connect(DSN) as conn:
+            operations.put(conn, 'rules', {'username': 'root'}, {'config': config}, record_id='current')
+        with patch.object(operations, 'latest', wraps=operations.latest) as latest:
+            response = admin.post('/api/analyzers/backups', json={'rules_revision': 'current'})
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(sum(call.args[1] == 'rules' for call in latest.call_args_list), 1)
+        backup = admin.get('/api/analyzers/backups/' + response.json()['id']).json()
+        self.assertEqual((backup['config'], backup['source_revision']), (config, 'current'))
+
     def test_overview_rule_config_and_revision_share_one_record_during_concurrent_save(self):
         from ap_eye.ops import operations
         admin = self.login('root')

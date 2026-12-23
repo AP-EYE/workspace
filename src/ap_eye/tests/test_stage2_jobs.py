@@ -123,6 +123,37 @@ class Stage2JobTests(unittest.TestCase):
                 jobs.process_one(conn, 'observed', backend=Backend())
                 self.assertEqual(read.call_count, 2)
 
+    def test_source_changed_during_session_lookup_supersedes_each_outcome(self):
+        from ap_eye.collector.exact_search import CollectionError
+        cases = (
+            ('success', None, None),
+            ('collection', CollectionError(), 'session_collection_failed'),
+            ('waiting', LookupError(), 'session_waiting'),
+            ('invalid', ValueError(), 'session_invalid'),
+        )
+        with connect(DSN) as conn, patch.dict('os.environ', AP_EYE_SESSION_ENRICHMENT='1', AP_EYE_ES_MCP='0'):
+            for key, error, reason in cases:
+                with self.subTest(outcome=key):
+                    payload = self.seed(conn, key)
+                    payload['anchor_request_id'] = 'a' * 32
+                    conn.execute('UPDATE ops_records SET payload=%s WHERE id=%s', (Jsonb(payload), key))
+                    jobs.enqueue(conn, key, payload, 'ana', config=CONFIG)
+
+                    def change_source(prepared, *args, key=key, error=error, **kwargs):
+                        with connect(DSN) as other:
+                            other.execute('UPDATE ops_records SET payload=payload || %s WHERE id=%s',
+                                          (Jsonb({'input_digest': 'changed'}), key))
+                        if error is not None:
+                            raise error
+                        return prepared
+
+                    backend = Backend()
+                    with patch('ap_eye.ops.session_context.enrich', side_effect=change_source):
+                        self.assertTrue(jobs.process_one(conn, 'observed', backend=backend))
+                    saved = jobs._rows(conn, key)[0]['payload']
+                    self.assertEqual((saved['state'], saved['reason']), ('superseded', reason))
+                    self.assertEqual(backend.calls, [])
+
     def test_es_lag_requeues_without_model_call_then_enriches_once(self):
         with connect(DSN) as conn, patch.dict('os.environ', AP_EYE_SESSION_ENRICHMENT='1'):
             payload = self.seed(conn)
@@ -137,10 +168,12 @@ class Stage2JobTests(unittest.TestCase):
                 self.assertEqual(progress.snapshot(viewer)[0]['steps'], {'session': 'running'})
                 raise LookupError
 
-            with patch('ap_eye.ops.session_context.enrich', side_effect=delayed):
+            with (patch('ap_eye.ops.session_context.enrich', side_effect=delayed),
+                  patch.object(jobs, 'time', return_value=100)):
                 self.assertTrue(jobs.process_one(conn, 'observed', backend=backend, progress=progress))
                 self.assertFalse(jobs.process_one(conn, 'observed', backend=backend))
             self.assertEqual(progress.snapshot(viewer)[0]['steps'], {'session': 'waiting'})
+            self.assertEqual(jobs._rows(conn, 'case-176')[0]['payload']['retry_after'], 105)
             self.assertEqual(backend.calls, [])
             self.assertEqual(jobs.current(conn, 'case-176', payload)['reason'], 'session_waiting')
             conn.execute("UPDATE ops_records SET payload=payload || %s WHERE id=%s", (Jsonb({'retry_after': 0}), initial['id']))

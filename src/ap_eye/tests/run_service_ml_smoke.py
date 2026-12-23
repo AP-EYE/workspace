@@ -214,7 +214,7 @@ def request_key(request_id: str, source_id: str | None = None) -> str:
     """The persisted per-request identity for a gateway request ID (the first occurrence of that ID).
 
     Live auto-ingest namespaces every projected key by the file source (``sha256(source_id\0 base)[:32]``, same
-    formula as ``ap_eye.ops.auto_ingest``); the direct/import path has no source and keeps the raw adapter key.
+    formula as ``ap_eye.ops.auto_ingest``); direct uploads keep the raw adapter key even with an upload source ID.
     """
     from ap_eye.analyzers.ml_request_adapter import _hash
     base = _hash('rid:' + request_id)
@@ -249,8 +249,8 @@ def check_analysis(payload: dict, *, request_id: str, model_id: str, bundle_sha2
                    allow_unscoped: bool = False) -> dict:
     """Assert the persisted analysis of the rule-cleared window was scored per request by the fixture model.
 
-    The expected request_key is scoped by the payload's own ``source_id`` (live auto-ingest). A payload without one
-    is only accepted with ``allow_unscoped=True`` (direct import harness), so a real run cannot silently skip scoping.
+    Live auto-ingest scopes the request_key by source_id. Only the direct import harness may explicitly
+    expect the raw adapter key for an upload or a legacy payload without a source ID.
     """
     assert payload.get('environment') == 'test' and payload.get('source_name') == source, 'analysis is not in the test scope'
     assert payload.get('anchor_request_id') == request_id, 'analysis anchor differs from the gateway request ID'
@@ -267,7 +267,10 @@ def check_analysis(payload: dict, *, request_id: str, model_id: str, bundle_sha2
     assert all(isinstance(ml.get(name), (int, float)) and math.isfinite(ml[name]) for name in ('score', 'threshold'))
     source_id = payload.get('source_id')
     assert source_id or allow_unscoped, 'analysis payload has no source_id; request_key cannot be source-scoped'
-    expected_key = request_key(request_id, source_id or None)
+    if allow_unscoped and (not source_id or source_id.startswith('upload:')):
+        expected_key = request_key(request_id)
+    else:
+        expected_key = request_key(request_id, source_id)
     rows = ml.get('requests') or []
     assert len(rows) == 1 and rows[0]['request_key'] == expected_key and rows[0]['status'] == 'ok'
     coverage = ml.get('coverage') or {}

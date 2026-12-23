@@ -4,7 +4,8 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 const safe = value => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 const ctx = vm.createContext({safe, kst: String});
-vm.runInContext(fs.readFileSync(new URL('../ops/web/operations.js', import.meta.url), 'utf8'), ctx);
+const operations = fs.readFileSync(new URL('../ops/web/operations.js', import.meta.url), 'utf8');
+vm.runInContext(operations, ctx);
 const status = job => ctx.opsInvestigationStatus(job);
 assert.equal(status(null).key, 'not_run');
 assert.equal(status({state:'pending'}).label, '분석 대기');
@@ -65,4 +66,65 @@ assert.match(html,/&lt;img/);
 assert.match(html,/&lt;script/);
 assert.match(html,/id="iv-rerun"/);
 assert.match(html,/data-result-state=/);
-console.log('traffic timeline UI: execution states, legacy verdicts, provenance, chronology, roles and escaping passed');
+
+// Load both scripts so the live toggle exercises pollLive -> api -> opsRequest -> fetch.
+async function testProgressTimeout() {
+  const elements = new Map(), timers = [], deadlines = [], requests = [];
+  function element(selector) {
+    if (!selector.startsWith('#')) return null;
+    if (!elements.has(selector)) elements.set(selector, {
+      value: selector === '#analysis-search' ? '' : 'all', isConnected: true, listeners: {},
+      addEventListener(name, fn) { this.listeners[name] = fn; },
+      setAttribute() {}, contains: () => true, querySelectorAll: () => [],
+    });
+    return elements.get(selector);
+  }
+  const json = data => ({ok: true, status: 200, json: async () => data});
+  const browser = vm.createContext({
+    location: {pathname: '/traffic', search: ''}, URLSearchParams, window: {},
+    document: {hidden: false, querySelector: element, getElementById: id => element('#' + id),
+      querySelectorAll: () => [], addEventListener() {}},
+    HTMLButtonElement: class {}, matchMedia: () => ({matches: true}), setInterval() {},
+    setTimeout(fn, ms) { return timers.push({fn, ms}); },
+    AbortSignal: {timeout(ms) {
+      const controller = new AbortController();
+      deadlines.push({ms, controller});
+      return controller.signal;
+    }},
+    async fetch(url, {method, signal}) {
+      if (url === '/api/me') return json({role: 'viewer'});
+      if (url === '/api/operations') return json({analyses: [], stage2: {}});
+      requests.push({url, method, signal});
+      if (requests.length > 1) return json([]);
+      return new Promise((_, reject) => {
+        signal.addEventListener('abort', () => reject(signal.reason), {once: true});
+      });
+    },
+  });
+  vm.runInContext(operations, browser);
+  await vm.runInContext(fs.readFileSync(new URL('../ops/web/app.js', import.meta.url), 'utf8'), browser);
+  timers.length = 0; // The ordinary results refresh also runs every 2000 ms.
+  element('#iv-live-toggle').listeners.click();
+  await new Promise(setImmediate);
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].url, '/api/traffic/progress');
+  assert.equal(requests[0].method, 'GET');
+  assert.deepEqual(deadlines.map(deadline => deadline.ms), [5000]);
+  const {controller} = deadlines[0];
+  assert.equal(requests[0].signal, controller.signal, 'fetch must receive the live timeout signal');
+  assert.equal(timers.length, 0);
+
+  controller.abort(new DOMException('Timed out', 'TimeoutError'));
+  await new Promise(setImmediate);
+  assert.deepEqual(timers.map(timer => timer.ms), [2000]);
+  await timers.shift().fn();
+  assert.equal(requests.length, 2);
+  assert.equal(requests[1].url, '/api/traffic/progress');
+  assert.deepEqual(deadlines.map(deadline => deadline.ms), [5000, 5000]);
+  assert.equal(requests[1].signal, deadlines[1].controller.signal);
+  assert.notEqual(requests[1].signal, controller.signal);
+  assert.deepEqual(timers.map(timer => timer.ms), [350]);
+}
+await testProgressTimeout();
+
+console.log('traffic timeline UI: live timeout and retry, execution states, legacy verdicts, provenance, chronology, roles and escaping passed');

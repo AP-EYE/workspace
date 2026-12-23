@@ -54,6 +54,13 @@ const out = cases.map(function (c) {
                            remote_addr: '203.0.113.9', remote_port: '5555', connection: '1',
                            connection_requests: '1', request_id: c.nginx_request_id,
                            request_body: c.request_body, body_bytes_sent: String(c.body_bytes_sent)}};
+    if (c.stored_id !== undefined) r.variables.ap_eye_rid = c.stored_id;
+    if (c.metadata_only) {
+        for (const name of ['request_body', 'ap_eye_res_body', 'ap_eye_rid']) {
+            Object.defineProperty(r.variables, name, {get() { throw new Error('metadata read ' + name); }});
+        }
+        Object.freeze(r.variables);
+    }
     (c.chunks || []).forEach(function (b64) { gateway.capture(r, Buffer.from(b64, 'base64'), {}); });
     return gateway.line(r);
 });
@@ -647,6 +654,19 @@ class GatewayMetadataFeatureTests(unittest.TestCase):
     def meta(self, **kwargs):
         return parsed(module=METADATA, **kwargs)
 
+    def test_only_evidence_uses_pinned_id_and_buffered_body(self):
+        stored = 'b' * 32
+        incoming = '3F2B8C1E-5A7D-4E0F-9B6A-1C2D3E4F5A6B'
+        chunked = case(method='POST', headers=[('X-Request-ID', incoming), ('Transfer-Encoding', 'chunked')],
+                       request_body='가나', nginx_request_id='C' * 32)
+        fallback = case(headers=[('X-Request-ID', 'invalid')], nginx_request_id='D' * 32)
+        evidence = run_module(EVIDENCE, [dict(chunked, stored_id=stored), dict(fallback, stored_id='invalid')])
+        metadata = run_module(METADATA, [dict(chunked, metadata_only=True), dict(fallback, metadata_only=True)])
+        self.assertEqual([stored, 'd' * 32], [json.loads(line)['request_id'] for line in evidence])
+        self.assertEqual([incoming.lower(), 'd' * 32], [json.loads(line)['request_id'] for line in metadata])
+        self.assertEqual(6, json.loads(evidence[0])['request']['body']['bytes'])
+        self.assertNotIn('body', json.loads(metadata[0])['request'])
+
     def test_get_without_query_or_body_measures_request_side_only_and_is_held(self):
         _, event = self.meta(headers=[('Authorization', 'Bearer ' + SECRET_TOKEN)])
         found = features(event)
@@ -686,9 +706,10 @@ class GatewayMetadataFeatureTests(unittest.TestCase):
         record = json.loads(line)
         # metadata.js: hmac of the WHOLE header value (scheme included), 24 hex. evidence.js strips the scheme (16 hex);
         # the two loggers must never be mixed within one fixture (request_ml_targets.common.gateway_fingerprint selects).
-        self.assertRegex(record['request']['headers']['authorization'], r'^hmac:[0-9a-f]{24}$')
+        expected = hmac.new(LOG_KEY.encode(), ('Bearer ' + SECRET_TOKEN).encode(), hashlib.sha256).hexdigest()
+        self.assertEqual('hmac:' + expected[:24], record['request']['headers']['authorization'])
         evidence_line = run_module(EVIDENCE, [case(headers=[('Authorization', 'Bearer ' + SECRET_TOKEN)])])[0]
-        self.assertRegex(json.loads(evidence_line)['request']['headers']['authorization'], r'^hmac:[0-9a-f]{16}$')
+        self.assertEqual(jprint(SECRET_TOKEN), json.loads(evidence_line)['request']['headers']['authorization'])
 
     def test_historical_metadata_without_the_new_fields_stays_held(self):
         old = {'time': '2026-11-26T01:02:03+00:00', 'method': 'GET', 'path': '/api/v1/memos', 'status': 200,

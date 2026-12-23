@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 from copy import deepcopy
+from functools import lru_cache
 from math import isfinite
 from operator import add, mul, sub, truediv
 from statistics import median
 
+from ap_eye.measurements import finite, parse_utc
 from .path_query_conflict import FIELD as PATH_QUERY_FIELD, load_routes as load_path_query_routes
 from .rule_config import FIXED_EVENT_METRICS, METRICS, load_rules, validate_rules
 
@@ -58,7 +60,7 @@ def _metric_value(name: str, values: dict, config: dict, *, ids_complete: bool =
         if name not in config["derived_metrics"]:
             raise UndefinedDerivedMetric("missing window variable")
         values[name] = expression(config["derived_metrics"][name])
-    if type(values[name]) not in (int, float) or not isfinite(values[name]):
+    if not finite(values[name]):
         raise UndefinedDerivedMetric("missing or non-finite window variable")
     return values[name]
 
@@ -103,10 +105,7 @@ def _evaluate_when(node: dict, values: dict, config: dict,
 
 
 def _time(value: str) -> datetime:
-    result = datetime.fromisoformat(value.replace("Z", "+00:00"))
-    if result.utcoffset() is None:
-        raise ValueError("timestamps must include a timezone")
-    return result.astimezone(timezone.utc)
+    return parse_utc(value, missing_timezone="timestamps must include a timezone")
 
 
 _COMPARE = {"eq": lambda a, b: a == b, "ne": lambda a, b: a != b,
@@ -150,7 +149,7 @@ def aggregate_window(events: list[dict], api_id: str, actor: str, start: str,
                      duration_seconds: int = 300, *, config: dict | None = None,
                      min_valid_start: str | None = None, last_requests: int | None = None,
                      lookback_start: str | None = None,
-                     path_query_routes: dict | None = None) -> dict:
+                     path_query_routes: dict | None = None, _event_time=_time) -> dict:
     """Summarize *one* API/actor/time window from replayed events; do not store raw IDs.
 
     ``path_query_routes`` is the validated {api_id: param} opt-in table in force for this evaluation
@@ -162,13 +161,14 @@ def aggregate_window(events: list[dict], api_id: str, actor: str, start: str,
         raise ValueError("api_id, actor and a positive duration are required")
     begin = _time(start)
     end = begin + timedelta(seconds=duration_seconds)
+    lower = begin if lookback_start is None else _time(lookback_start)
     matching = []
     rules_config = validate_rules(config) if config is not None else None
     for item in events:
         if item["api_id"] != api_id or item["actor"] != actor:
             continue
-        stamp = _time(item["timestamp"])
-        if (begin if lookback_start is None else _time(lookback_start)) <= stamp < end:
+        stamp = _event_time(item["timestamp"])
+        if lower <= stamp < end:
             status = item["status"]
             if isinstance(status, bool) or not isinstance(status, int) or not 100 <= status <= 599:
                 raise ValueError("status must be an HTTP status code")
@@ -198,7 +198,7 @@ def aggregate_window(events: list[dict], api_id: str, actor: str, start: str,
         window.update({name: _event_variable(matching, spec)
                        for name, spec in FIXED_EVENT_METRICS.items()})
         def custom_value(name: str, spec: dict) -> float | None:
-            if min_valid_start is not None and (begin if lookback_start is None else _time(lookback_start)) < _time(min_valid_start):
+            if min_valid_start is not None and lower < _time(min_valid_start):
                 return None
             if (_needs_complete_record_ids(rules_config, {name}) and
                     any(item.get("record_id") is None for _, item in matching)):
@@ -298,44 +298,53 @@ def evaluate_events(events: list[dict], *, api_id: str, actor: str, start: str,
     if path_query_routes is None and any(spec.get("field") == PATH_QUERY_FIELD
                                          for spec in config["event_variables"].values()):
         path_query_routes = load_path_query_routes()  # one snapshot for every scope below
+    # Overlapping last_requests scopes revisit the same timestamps. Keep at most one
+    # maximum-size scope of parsed times and drop the cache after this evaluation.
+    event_time = lru_cache(maxsize=5000)(_time)
     observed = aggregate_window(events, api_id, actor, start, seconds, config=config,
-                                min_valid_start=min_valid_start, path_query_routes=path_query_routes)
-    end = _time(start) + timedelta(seconds=seconds)
+                                min_valid_start=min_valid_start, path_query_routes=path_query_routes,
+                                _event_time=event_time)
+    bucket_start = _time(start)
+    end = bucket_start + timedelta(seconds=seconds)
     scoped = {}
     used = [item for item in events if item['api_id'] == api_id and item['actor'] == actor
-            and _time(start) <= _time(item['timestamp']) < end]
+            and bucket_start <= event_time(item['timestamp']) < end]
     for name, rule in config['rules'].items():
         if not rule['enabled']:
             continue
         if 'scope' not in rule:
             # Unscoped rules read the observed bucket. A bucket that begins before the stored retention boundary
             # may be missing its oldest events, so no fixed metric (count, ratio, gap) can be trusted: hold it.
-            if min_valid_start and _time(start) < _time(min_valid_start):
+            if min_valid_start and bucket_start < _time(min_valid_start):
                 scoped[name] = [(observed, True)]
             continue
         scope = rule['scope']
         if scope['type'] == 'time_window':
             begin = end - timedelta(seconds=scope['seconds'])
             window = aggregate_window(events, api_id, actor, begin.isoformat(), scope['seconds'], config=config,
-                                      path_query_routes=path_query_routes)
+                                      path_query_routes=path_query_routes, _event_time=event_time)
             scoped[name] = [(window, bool(min_valid_start and begin < _time(min_valid_start)))]
             used.extend(item for item in events if item['api_id'] == api_id and item['actor'] == actor
-                        and begin <= _time(item['timestamp']) < end)
+                        and begin <= event_time(item['timestamp']) < end)
         else:
             eligible = [item for item in events if item['api_id'] == api_id and item['actor'] == actor
-                        and _time(item['timestamp']) < end
-                        and (not min_valid_start or _time(item['timestamp']) >= _time(min_valid_start))]
-            ordered = sorted(eligible, key=lambda item: (_time(item['timestamp']), str(item.get('record_id')),
+                        and event_time(item['timestamp']) < end
+                        and (not min_valid_start or event_time(item['timestamp']) >= _time(min_valid_start))]
+            ordered = sorted(eligible, key=lambda item: (event_time(item['timestamp']), str(item.get('record_id')),
                                                        item['status']))
             scoped[name] = []
             for index, item in enumerate(ordered):
-                stamp = _time(item['timestamp'])
-                if not _time(start) <= stamp < end:
+                stamp = event_time(item['timestamp'])
+                if not bucket_start <= stamp < end:
+                    continue
+                # Incomplete prefixes all mean "missing history". Keep the longest one:
+                # it covers the same events and preserves uncertainty before a full window.
+                if index + 1 < len(ordered) and index + 2 < scope['count']:
                     continue
                 selected = ordered[max(0, index + 1 - scope['count']):index + 1]
                 window = aggregate_window(selected, api_id, actor, start, seconds, config=config,
                                           last_requests=scope['count'], lookback_start='0001-01-01T00:00:00+00:00',
-                                          path_query_routes=path_query_routes)
+                                          path_query_routes=path_query_routes, _event_time=event_time)
                 window['selected_start'] = selected[0]['timestamp']
                 window['selected_end'] = selected[-1]['timestamp']
                 scoped[name].append((window, len(selected) < scope['count']))

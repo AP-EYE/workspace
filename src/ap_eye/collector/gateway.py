@@ -7,6 +7,7 @@ import json
 import re
 from typing import Iterable
 
+from ap_eye.measurements import MAX_QUERY_PARAMS, MAX_RESPONSE_OBJECTS, bounded_count
 from .masking import masked_headers, sanitize_previews
 
 SOURCE = "gateway"
@@ -133,10 +134,6 @@ def _client(client) -> dict:
             "user_agent": printed(client.get("ua")), "user_agent_kind": kind(client.get("ua_kind"), UA_KINDS)}
 
 
-def _count(value, maximum: int) -> int | None:
-    return value if type(value) is int and 0 <= value <= maximum else None
-
-
 def _print(value) -> str | None:
     return value if isinstance(value, str) and value.startswith("hmac:") and 6 < len(value) <= 80 else None
 
@@ -185,12 +182,12 @@ def _evidence(value) -> dict | None:
     mark = value.get("config")
     if mark is not None and not (isinstance(mark, str) and CONFIG_MARK.fullmatch(mark)):
         return None
-    safe_request = {"query_params": _count(request.get("query_params"), 100_000)}
+    safe_request = {"query_params": bounded_count(request.get("query_params"), MAX_QUERY_PARAMS)}
     if "query_present" in request:
         safe_request["query_present"] = query_present
     evidence = {"schema": EVIDENCE_SCHEMA,
                 "request": safe_request,
-                "response": {"objects": _count(response.get("objects"), 1_000_000)},
+                "response": {"objects": bounded_count(response.get("objects"), MAX_RESPONSE_OBJECTS)},
                 "owners": {"status": owners["status"], "ids": sorted(set(ids))},
                 "login": {"token": login["token"], "user": login["user"]} if login else None}
     if "self" in value:
