@@ -1,3 +1,8 @@
+try {
+  const scheme = localStorage.getItem('ap-eye-color-scheme');
+  if (['light','dark'].includes(scheme)) document.querySelector('meta[name="color-scheme"]').content = scheme;
+} catch { /* Use the system theme when storage is disabled. */ }
+
 document.querySelector('#login-form').addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.target;

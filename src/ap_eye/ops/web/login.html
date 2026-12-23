@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
   <title>AP-EYE 운영 | 로그인</title>
   <link rel="stylesheet" href="/app.css">
   <script src="/environment.js" defer></script>
@@ -10,8 +11,47 @@
 </head>
 <body class="login-body">
   <div class="login-layout">
+  <div class="login-panel">
+    <div class="login-visual" aria-hidden="true">
+      <svg viewBox="0 0 520 400" fill="none">
+        <defs>
+          <linearGradient id="beam" x1="0" y1="0" x2="1" y2="1">
+            <stop stop-color="#8ceaff"/><stop offset=".5" stop-color="#548bff"/><stop offset="1" stop-color="#a59cff"/>
+          </linearGradient>
+          <radialGradient id="lens" cx=".32" cy=".22" r=".82">
+            <stop stop-color="#b3f5ff"/><stop offset=".32" stop-color="#4bafff"/><stop offset=".7" stop-color="#345df6"/><stop offset="1" stop-color="#112969"/>
+          </radialGradient>
+        </defs>
+        <g transform="translate(260 200)" stroke="url(#beam)">
+          <circle r="178" stroke-dasharray="1 7"/><circle r="140" opacity=".35"/>
+          <ellipse rx="205" ry="86" transform="rotate(-32)" opacity="0.55"/>
+          <ellipse rx="197" ry="84" transform="rotate(-28)" opacity="0.57"/>
+          <ellipse rx="189" ry="82" transform="rotate(-24)" opacity="0.60"/>
+          <ellipse rx="181" ry="80" transform="rotate(-20)" opacity="0.62"/>
+          <ellipse rx="173" ry="78" transform="rotate(-16)" opacity="0.64"/>
+          <ellipse rx="165" ry="76" transform="rotate(-12)" opacity="0.67"/>
+          <ellipse rx="157" ry="74" transform="rotate(-8)" opacity="0.69"/>
+          <ellipse rx="149" ry="72" transform="rotate(-4)" opacity="0.71"/>
+          <ellipse rx="141" ry="70" transform="rotate(0)" opacity="0.73"/>
+          <ellipse rx="133" ry="68" transform="rotate(4)" opacity="0.76"/>
+          <ellipse rx="125" ry="66" transform="rotate(8)" opacity="0.78"/>
+          <ellipse rx="117" ry="64" transform="rotate(12)" opacity="0.80"/>
+          <ellipse rx="109" ry="62" transform="rotate(16)" opacity="0.83"/>
+          <ellipse rx="101" ry="60" transform="rotate(20)" opacity="0.85"/>
+          <ellipse rx="93" ry="58" transform="rotate(24)" opacity="0.87"/>
+          <ellipse rx="85" ry="56" transform="rotate(28)" opacity="0.90"/>
+          <ellipse rx="77" ry="54" transform="rotate(32)" opacity="0.92"/>
+          <circle r="53" fill="url(#lens)"/>
+          <circle r="29" fill="#081c49"/><circle cx="14" cy="-15" r="8" fill="white" stroke="none"/>
+          <g class="satellites" fill="#99edff">
+            <circle cx="140" r="5"/><circle cx="-140" r="3"/><circle cy="-178" r="4"/>
+          </g>
+        </g>
+      </svg>
+    </div>
   <main class="login-card">
     <div class="login-brand"><img src="/logo.png" alt="" width="48" height="24"><strong>AP-EYE</strong></div>
+    <h1>운영 콘솔 로그인</h1>
     <form id="login-form">
       <label>아이디<input name="username" autocomplete="username" required></label>
       <label>비밀번호<input name="password" type="password" autocomplete="current-password" required></label>
@@ -21,6 +61,7 @@
     <p id="login-progress" class="sr-only" role="status"></p>
     <p class="login-note">계정이 필요하면 관리자에게 문의해 주세요.</p>
   </main>
+  </div>
   </div>
 </body>
 </html>

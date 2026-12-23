@@ -112,19 +112,148 @@ function card(title, body, { period = '', wide = false, href = '', info = '' } =
   return `<section class="card${wide ? ' wide' : ''}"><header><h2>${safe(title)}</h2>${cardHelp(title, info)}${detail}</header>${body}</section>`;
 }
 
-// 첫 화면: 인사 한 줄 요약, 할 일 목록, 탐지 흐름, 요청 추이. 설명은 ? 툴팁으로 둔다
-async function renderHome(user) {
-  const [summary, operations] = await Promise.all([api('/api/summary'), api('/api/operations')]);
-  const automatic = operations.analyses.filter((row) => row.payload.origin === 'auto_window');
-  const alerts = automatic.filter((row) => row.payload.result?.alert === true).length;
+// One node per API in the visible analysis set. Links point to its newest window.
+function trafficSnapshot(operations) {
+  const rows = opsInvestigationVisibleRows(operations).filter(row => !opsInvestigationReplay(row))
+    .sort((a,b) => Date.parse(b.at) - Date.parse(a.at));
+  const groups = new Map();
+  const feed = rows.map(row => {
+    const status = opsInvestigationStatus(operations.stage2?.[row.id]);
+    const api = row.payload.api_id || row.payload.result?.api_id || 'API 미확인';
+    const href = '/traffic?analysis=' + encodeURIComponent(row.id);
+    if (!groups.has(api)) groups.set(api, {api, href, count:0, bola:0, held:0});
+    const group = groups.get(api);
+    group.count++;
+    if (status.key === 'BOLA') group.bola++;
+    if (status.key === '보류') group.held++;
+    return {api, href, status, at:row.at};
+  });
+  return {feed, groups:[...groups.values()].sort((a,b) => b.count - a.count)};
+}
+
+function apiOrbit(groups) {
+  if (!groups.length) return '<div class="empty"><strong>아직 분석한 API가 없습니다</strong><p>로그를 수집하면 API별 분석 구간이 표시됩니다.</p><a href="/inventory#inputs">로그 연결</a></div>';
+  const slots = [[161,102],[551,102],[360,275],[115,222],[605,222]];
+  const links = [], nodes = [], labels = [];
+  groups.slice(0,slots.length).forEach(({api, count, held, bola, href}, i) => {
+    const [x,y] = slots[i];
+    const tone = bola ? 'danger' : held ? 'hold' : 'neutral';
+    const summary = count + '구간' + (bola ? ' · BOLA ' + bola : held ? ' · 보류 ' + held : '');
+    const route = `M360 183 Q${(360+x)/2} ${(183+y)/2-48} ${x} ${y}`;
+    links.push(`<g class="signal-${tone}"><path d="${route}" opacity=".45"/><path class="packet" style="animation-delay:-${i*.65}s" d="${route}" pathLength="100"/></g>`);
+    nodes.push(`<g class="signal-${tone}" transform="translate(${x} ${y})">
+      <path d="M-57 14l28-19h58l28 19-28 19h-58z" fill="currentColor" fill-opacity=".07" stroke-opacity=".32"/>
+      <ellipse class="echo" cx="0" cy="14" rx="32" ry="10"/>
+      <path d="M-39 15 0 0 35 20M0 0v14" opacity=".55"/>
+      <circle cx="-39" cy="15" r="2"/><circle cx="35" cy="20" r="2"/>
+      <use href="#api-crystal"/></g>`);
+    const name = api.split('/').filter(part => part && !part.startsWith('{')).at(-1) || api;
+    const pos = `--node-x:${x/7.2}%;--node-y:${y/7.2}cqw`;
+    labels.push(`<a class="orbit-label signal-${tone} ${i < 2 ? 'above' : 'below'}" style="${pos}"
+      href="${safe(href)}" aria-label="${safe(api)} · ${summary}">
+      <span class="orbit-key"><b>${safe(name)}</b> ${count}</span>
+      <span class="orbit-detail"><code>${safe(api).replaceAll('/', '<wbr>/')}</code><span>${summary}</span></span>
+    </a>`);
+  });
+  return `<div class="orbit">
+    <svg viewBox="0 0 720 350" aria-hidden="true" fill="none" stroke="currentColor">
+      <defs>
+        <path id="api-crystal" d="M0-14 10 0 0 13-10 0Z M0-14V13 M-10 0 0-4 10 0 0 5Z" fill="currentColor" fill-opacity=".24"/>
+        <linearGradient id="sweep"><stop stop-color="currentColor" stop-opacity="0"/><stop offset="1" stop-color="currentColor" stop-opacity=".26"/></linearGradient>
+      </defs>
+      <g transform="translate(360 192) scale(1 .46)">
+        <g opacity=".24" stroke-dasharray="2 6"><circle r="312"/><circle r="235"/><circle r="155"/></g>
+        <circle r="302" stroke-width="7" stroke-dasharray="1 12" opacity=".36"/>
+        <path class="radar" stroke="none" fill="url(#sweep)" d="M0 0 -142 -266 A302 302 0 0 1 0 -302Z"/>
+      </g>
+      ${links.join('')}${nodes.join('')}
+      <g transform="translate(360 183)"><ellipse cy="11" rx="42" ry="15" fill="currentColor" fill-opacity=".09"/><use href="#api-crystal" transform="scale(1.65)"/></g>
+      <text x="360" y="146" text-anchor="middle" stroke="none" fill="currentColor">AP-EYE</text>
+    </svg>${labels.join('')}</div>`;
+}
+
+function verdictStats(totals) {
+  const counts = ['정상','보류','BOLA'].map(key => totals[key] || 0);
+  const complete = counts.reduce((a,b) => a+b,0);
+  const all = complete + (totals.failed || 0) + (totals.waiting || 0);
+  return {counts, all, pct: all ? Math.floor(100 * complete / all) : null};
+}
+
+function verdictMeter({counts, pct}) {
+  const ticks = Array.from({length:51}, (_,i) =>
+    `<path transform="rotate(${i*3.6-90} 110 110)" d="M110 11v${i%5 ? 12 : 18}" stroke="${i < Math.round(51*pct/100) ? 'currentColor' : 'var(--line)'}"/>`).join('');
+  return `<div class="meter-body"><svg viewBox="0 0 220 128" role="img" aria-label="판정 완료율 ${pct === null ? '집계 없음' : pct+'%'}">
+    <g stroke-width="3.4">${ticks}</g>
+    <text x="110" y="107" text-anchor="middle">${pct === null ? '―' : pct+'%'}</text></svg>
+    <dl>${counts.map((n,i)=>`<div><dt>${['정상','보류','BOLA'][i]}</dt><dd>${n.toLocaleString('ko-KR')}</dd></div>`).join('')}</dl></div>`;
+}
+
+function overviewPanels(summary, data) {
+  const {groups,feed} = trafficSnapshot(data);
+  const stats = verdictStats(data.stage2_totals || {});
+  const latest = feed.slice(0,5).map(({api,href,status,at}) =>
+    `<li><a href="${safe(href)}"><time title="${safe(kst(at))}">${safe(kst(at).slice(11))}</time><code>${safe(api)}</code>${opsInvestigationBadge(status)}</a></li>`).join('');
+  const rank = groups.slice(0,5).map(({api,href,count}) =>
+    `<li><a href="${safe(href)}"><code>${safe(api)}</code><meter min="0" max="${groups[0].count}" value="${count}" aria-label="최다 구간 대비"></meter><b>${count}</b></a></li>`).join('');
+  const empty = '<p class="hint">표시할 분석 구간이 없습니다.</p>';
+  return {
+    ...detectionPanels(summary,data,stats),
+    network: apiOrbit(groups),
+    meter: verdictMeter(stats),
+    feed: latest ? `<ol class="event-feed">${latest}</ol>` : empty,
+    rank: rank ? `<ol class="endpoint-rank">${rank}</ol>` : empty,
+  };
+}
+
+function bindOverview(previous) {
+  const root = $('#overview');
+  async function refresh() {
+    if (!root.isConnected) return;
+    try {
+      if (document.hidden) return;
+      const next = overviewPanels(...await Promise.all([api('/api/summary'), api('/api/operations')]));
+      if (!root.isConnected) return;
+      root.closest('.home-grid').querySelectorAll('[data-visual]').forEach(panel => {
+        const i = panel.dataset.visual;
+        if (next[i] === previous[i] || panel.contains(document.activeElement)) return;
+        panel.innerHTML = next[i];
+        previous[i] = next[i];
+      });
+    } catch (error) {
+      console.warn('대시보드 갱신 실패', error);
+    } finally {
+      if (root.isConnected) setTimeout(refresh, 15000);
+    }
+  }
+  setTimeout(refresh, 15000);
+}
+
+function overview({network, meter, feed, rank, flow}) {
+  return `<div id="overview"><div class="overview-grid">
+      ${card('국가별 트래픽', attackMapPanel(), { wide: true, info: MAP_CREDIT })}
+      <section class="card network"><h2>API별 분석 흐름</h2><div data-visual="network">${network}</div></section>
+      <section class="card meter-panel"><h2>2차 판정 완료율</h2><div data-visual="meter">${meter}</div></section>
+      ${card('탐지 흐름', `<div data-visual="flow">${flow}</div>`, {info:[
+        '막대마다 해당 항목의 건수를 표시합니다.',
+        '현재 분석 기준과 일치하는 트래픽 판정만 집계합니다. 같은 요청은 최신 유효 판정 한 건으로 셉니다.',
+      ]})}
+      <section class="card"><header><h2>최근 분석</h2><a href="/traffic">전체 보기 ›</a></header><div data-visual="feed">${feed}</div></section>
+      <section class="card"><h2>API별 분석 구간 수</h2><div data-visual="rank">${rank}</div></section>
+    </div></div>`;
+}
+
+function detectionPanels(summary, operations, stats) {
+  const unified = operations.findings || {};
+  const automatic = unified.automatic ?? operations.analyses.filter(row => row.payload.origin === 'auto_window').length;
+  const alerts = unified.alerts ?? operations.analyses.filter(row => row.payload.origin === 'auto_window' && row.payload.result?.alert === true).length;
   const findings = operations.scans.flatMap((row) => row.payload.result?.findings || []);
   const count = (label) => findings.filter((row) => row.verdict === label).length;
-  const unified = operations.findings || {total_bola: 0, items: []};
-  const bolaHref = unified.items?.[0]?.href || '/traffic';
+  const bolaHref = unified.items?.find(item => item.source === 'traffic')?.href || '/traffic';
   const lastSeen = kst(operations.input.traffic?.payload.last_seen);
   const verdicts = operations.stage2_totals || {};
   const todos = [
-    unified.total_bola && [bolaHref, `BOLA 판정 확인${unified.evaluation_bola ? ` (평가 ${unified.evaluation_bola}건 포함)` : ''}`, unified.total_bola, '건', 'red'],
+    verdicts.BOLA && [bolaHref, 'BOLA 판정 확인', verdicts.BOLA, '건', 'red'],
+    unified.scan_bola && ['/scan', '능동 검사 BOLA 판정 확인', unified.scan_bola, '건', 'red'],
     alerts && ['/traffic', '이상 징후 확인', alerts, '건', 'amber'],
     !lastSeen && ['/inventory#inputs', '트래픽 로그 연결', '', '', 'amber'],
     summary.traffic_only && ['/inventory', '명세에 없는 API 검토', summary.traffic_only, '개', 'blue'],
@@ -136,25 +265,26 @@ async function renderHome(user) {
     : '<div class="empty"><strong>모두 처리됨</strong></div>';
   const stages = [
     ['/inventory', 'API', summary.apis],
-    ['/traffic', '자동 평가', automatic.length],
+    ['/traffic', '자동 평가', automatic],
     ['/traffic', '이상 징후', alerts],
-    ['/traffic', '2차 분석', operations.stage2_totals
-      ? verdicts.BOLA + verdicts['보류'] + verdicts['정상'] + verdicts.failed + verdicts.waiting
-      : Object.keys(operations.stage2 || {}).length],
-    [bolaHref, 'BOLA 판정', unified.total_bola, 'bola'],
+    ['/traffic', '2차 분석', stats.all],
+    [bolaHref, 'BOLA 판정', verdicts.BOLA ?? 0, 'bola'],
   ];
   const top = Math.max(...stages.map((row) => row[2]), 1);
   const flow = `<ol class="flow">${stages.map(([href, label, n, status = 'neutral']) => `<li data-status="${safe(status)}"><a href="${safe(href)}"><span>${safe(label)}</span><span class="flow-track"><span style="width:${n ? Math.max(n / top * 100, 2) : 0}%"></span></span><strong>${safe(n)}</strong></a></li>`).join('')}</ol>`;
+  return {flow,queue};
+}
+
+async function renderHome(user) {
+  const panels = overviewPanels(...await Promise.all([api('/api/summary'),api('/api/operations')]));
   const audit = user.role === 'admin' ? card('최근 감사 이력', auditTable((await api('/api/audit')).slice(0, 5)), { period: '전체 보기', href: '/audit', wide: true }) : '';
-  $('#page').innerHTML = `<div class="grid home-grid">${card('국가별 트래픽', attackMapPanel(), { wide: true, info: MAP_CREDIT })}
-    ${card('할 일', queue)}${card('탐지 흐름', flow, { info: [
-      '막대마다 해당 항목의 건수를 표시합니다.',
-      'BOLA 판정에는 현재 탐지와 평가 이력이 포함됩니다. 같은 요청은 최신 유효 판정 한 건으로 셉니다.',
-    ] })}
+  $('#page').innerHTML = `<div class="grid home-grid">${overview(panels)}
+    ${card('할 일', `<div data-visual="queue">${panels.queue}</div>`, {wide:true})}
     ${card('요청 추이', trafficChartPanel(), { wide: true, info: [
       '최근 로그를 최대 5,000줄(2MB 한도)까지 15초마다 다시 읽습니다.',
       '빈 구간은 수집 자료가 없는 시간대입니다. 요청 0건은 관측된 값으로 따로 표시합니다.',
     ] })}${audit}</div>`;
+  bindOverview(panels);
   bindTrafficChart();
   bindAttackMap().catch(() => { $('#attack-map').innerHTML = '<p class="empty">지도를 불러오지 못했습니다</p>'; });
 }
@@ -331,7 +461,11 @@ async function main() {
   $('#user-name').textContent = user.username;
   $('#user-role').textContent = roleLabel[user.role] || user.role;
   document.querySelectorAll('[data-role="admin"]').forEach((link) => { link.hidden = user.role !== 'admin'; });
-  document.querySelectorAll('[data-nav]').forEach((link) => link.classList.toggle('active', link.dataset.nav === path || (['/analyzers/backups', '/analyzers/ml-models', '/analyzers/ownership'].includes(path) && link.dataset.nav === '/analyzers')));
+  document.querySelectorAll('[data-nav]').forEach(link => {
+    const current = link.dataset.nav === path;
+    link.classList.toggle('active', current || (path.startsWith('/analyzers/') && link.dataset.nav === '/analyzers'));
+    if (current) link.setAttribute('aria-current', 'page');
+  });
   const tick = () => { $('#now').textContent = kst(new Date().toISOString()); };
   tick();
   setInterval(tick, 1000);  // 시계는 1초마다 갱신
@@ -384,6 +518,26 @@ function bindThemeToggle() {
   button.hidden = false;
 }
 
+function bindNavigation() {
+  const menu = $('#menu-toggle');
+  const narrow = matchMedia('(max-width: 900px)');
+  const toggle = open => menu.setAttribute('aria-expanded', String(open));
+  const reset = () => {
+    menu.hidden = !narrow.matches;
+    toggle(!narrow.matches);
+  };
+  reset();
+  narrow.addEventListener('change', reset);
+  menu.addEventListener('click', () => toggle(menu.getAttribute('aria-expanded') !== 'true'));
+  $('.topbar').addEventListener('keydown', event => {
+    if (event.key === 'Escape' && narrow.matches) {
+      toggle(false);
+      menu.focus();
+    }
+  });
+}
+
+bindNavigation();
 bindThemeToggle();
 bindCardHelpFallback();
 

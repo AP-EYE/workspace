@@ -84,12 +84,24 @@ requestRow.payload.screen = {prefilter_passed:1, jev_kept:1, anchor_jev:{choice:
 const done = {state:'completed', model_calls:0, result:{status:'ok', model:'log-facts', analysis:{decision:'BOLA',
   evidence:[{ref:'ev:session:access', reason:'응답 근거 기록'}]}}};
 const decided = context.opsInvestigationDetail(requestRow, done, {role:'viewer'});
-const stepIds = ['filter', 'ml', 'jev', 'rules', 'llm'];
-assert.deepEqual([...decided.matchAll(/id="iv-stage-(filter|ml|jev|rules|llm)"/g)].map(match => match[1]), stepIds);
-assert.deepEqual([...decided.matchAll(/href="#iv-stage-(filter|ml|jev|rules|llm)"/g)].map(match => match[1]), stepIds);
+const stepIds = ['prefilter', 'filter', 'ml', 'jev', 'rules', 'llm', 'verdict'];
+assert.deepEqual([...decided.matchAll(/id="iv-stage-(prefilter|filter|ml|jev|rules|llm|verdict)"/g)].map(match => match[1]), stepIds);
+assert.deepEqual([...decided.matchAll(/href="#iv-stage-(prefilter|filter|ml|jev|rules|llm|verdict)"/g)].map(match => match[1]), stepIds);
+assert.match(decided, /요청 사전 필터[\s\S]*1차 규칙\/SemIf[\s\S]*ML 선별[\s\S]*Jev 선별[\s\S]*2차 로그 규칙[\s\S]*2차 LLM[\s\S]*최종 판정/);
+const stageState = (data, stageJob, id) => context.opsInvestigationStages(data, stageJob).steps.find(step => step.id === id).state;
+const ruleHitData = {screen:{prefilter_passed:0, jev_kept:0}, routing:route('suspect','rule_hit','hit','not_run'),
+  ml_result:notRun('rule_hit'), first_stage_selector:'rules'};
+assert.equal(stageState(ruleHitData, done, 'prefilter'), '0건 통과');
+assert.equal(stageState(ruleHitData, done, 'filter'), '의심 신호');
+assert.equal(stageState(ruleHitData, done, 'ml'), '건너뜀');
+assert.equal(stageState(ruleHitData, done, 'jev'), '생략');
+assert.equal(stageState(ruleHitData, done, 'rules'), '판정 완료');
+assert.equal(stageState(ruleHitData, done, 'llm'), '생략');
+assert.equal(stageState(ruleHitData, done, 'verdict'), 'BOLA');
 assert.match(decided, /기준 요청을 정책 위반 의심으로 선별했습니다/);
 assert.match(decided, /Jev에 사용한 조회 정책<\/dt><dd>owner_only/);
 assert.match(decided, /id="iv-stage-rules"[\s\S]*응답 근거 기록[\s\S]*id="iv-stage-llm"[\s\S]*모델 호출 0회/);
+assert.match(decided, /id="iv-stage-verdict"[\s\S]*최종 판정은 BOLA입니다/);
 assert.doesNotMatch(decided, /경로 상태 확인 필요/);
 const genericReason = '로그에서 규칙으로 확인한 사실이다(log_facts). 모델을 부르지 않았다.';
 const storedBasis = Object.fromEntries(Object.entries({identity:'confirmed', object:'confirmed', authorization:'denied', access:'returned'})
@@ -115,6 +127,9 @@ assert.doesNotMatch(missing, /상태 코드|바이트|객체는 V|log_facts/);
 assert.match(context.opsInvestigationCitations(factAnalysis, {...factsJob, result:{model:'local-test-model'}}, anchor, false), /log_facts/);
 const llmDone = {...done, model_calls:1, result:{...done.result, model:'local-test-model'}};
 assert.match(context.opsInvestigationDetail(requestRow, llmDone, {role:'viewer'}), /id="iv-stage-llm"[\s\S]*모델 호출 1회[\s\S]*응답 근거 기록/);
+assert.equal(stageState(requestRow.payload, llmDone, 'rules'), 'LLM으로 이관');
+assert.equal(stageState(requestRow.payload, llmDone, 'llm'), '1회 호출');
+assert.equal(stageState(requestRow.payload, llmDone, 'verdict'), 'BOLA');
 assert.match(section(html({...requestKept, screen:{...requestKept.screen, jev_kept:0}})), /data-routing-state="unknown"/);
 for (const [reason, state, prefilterPassed] of [['jev_normal', 'normal', 1], ['prefilter_drop', 'dropped', 0]]) {
   const skipped = {...route('no_signal', reason, 'clear', 'not_run'),

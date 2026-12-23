@@ -15,6 +15,26 @@ def decision(job):
     return ((job['result'].get('analysis') or {}).get('decision'))
 
 
+def stage2_status(job):
+    if not job:
+        return None
+    if job.get('state') in ('pending', 'running'):
+        return 'waiting'
+    if job.get('state') in ('failed', 'interrupted') or (job.get('result') or {}).get('status') in ('error', 'unavailable'):
+        return 'failed'
+    label = decision(job)
+    return label if label in ('BOLA', '보류', '정상') else None
+
+
+def stage2_totals(jobs):
+    totals = {'BOLA': 0, '보류': 0, '정상': 0, 'failed': 0, 'waiting': 0}
+    for job in jobs:
+        status = stage2_status(job)
+        if status:
+            totals[status] += 1
+    return totals
+
+
 def _time(value):
     try:
         return datetime.fromisoformat(str(value).replace('Z', '+00:00')).timestamp()
@@ -43,6 +63,7 @@ def select_traffic(analyses, jobs):
 
 def summarize(analyses, jobs, scans=()):
     selected, evaluations, duplicates = select_traffic(analyses, jobs)
+    automatic = [row['payload'] for row, _ in selected if row['payload'].get('origin') == 'auto_window']
     normal = sum(decision(job) == '정상' for _, job in selected)
     evaluation_normal = sum(decision(job) == '정상' and is_evaluation(row['payload']) for row, job in selected)
     items = []
@@ -54,6 +75,7 @@ def summarize(analyses, jobs, scans=()):
                      if isinstance(c, str) and len(c) == 2 and type(n) is int and n > 0]
         items.append({'source': 'traffic', 'analysis_id': row['id'], 'request_id': p.get('anchor_request_id'),
                       'countries': countries, 'evaluation': is_evaluation(p), 'href': '/traffic?analysis=' + row['id']})
+    unknown_traffic = sum(not i['countries'] for i in items)
     seen_scans = set()
     for row in scans:
         p = row['payload']
@@ -77,9 +99,10 @@ def summarize(analyses, jobs, scans=()):
     unknown = sum(not i['countries'] for i in items)
     return {'total_bola': len(items), 'traffic_bola': sum(i['source'] == 'traffic' for i in items),
             'scan_bola': sum(i['source'] == 'scan' for i in items), 'unknown_country_bola': unknown,
-            'known_country_bola': len(items) - unknown, 'excluded_evaluation': 0,
+            'known_country_bola': len(items) - unknown, 'unknown_traffic_bola': unknown_traffic, 'excluded_evaluation': 0,
             'evaluation_records': evaluations, 'evaluation_bola': sum(i['evaluation'] for i in items),
             'current_bola': sum(not i['evaluation'] for i in items),
             'total_normal': normal, 'evaluation_normal': evaluation_normal,
+            'automatic': len(automatic), 'alerts': sum((p.get('result') or {}).get('alert') is True for p in automatic),
             'duplicates_removed': duplicates, 'scope': 'latest_visible_analyses_and_scans',
             'selected_analysis_ids': [row['id'] for row, _ in selected], 'items': items}
