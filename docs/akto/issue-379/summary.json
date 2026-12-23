@@ -1,0 +1,181 @@
+{
+  "schema": "ap-eye.issue379.akto-archive/1",
+  "status": "ARCHIVED_UNSCORED",
+  "issue": "https://github.com/AP-EYE/workspace/issues/379",
+  "evaluation_scope": "Akto only",
+  "source_finished": "2026-12-19T12:41:33.839761+00:00",
+  "archived_at": "2026-12-20T04:57:10+09:00",
+  "akto_version": "1.78.5_local",
+  "protocol_sha256": "880cc9df509c8a1522f9b2b6d49e55164ce0f5f8858c44299909c4fa462ddecd",
+  "source_manifest_sha256": "ef2180a4e425aa9fe3282df77bc364938d6333049311d4e722805909eb8a1189",
+  "stage4_review_sha256": "e01515f338ec6389848b743feebb1eb11154aace0cb8ada2fd2d16fc14ea0417",
+  "separation_by_request_id_recorded_at_stage2": {
+    "held_out_unique": 17168,
+    "other_unique": 74621,
+    "within_other_split_repeats": 0,
+    "intersection_by_split": {
+      "train": 0,
+      "calibration": 0,
+      "development": 0
+    },
+    "intersection": 0,
+    "combined_unique": 91789
+  },
+  "input_get_200": 11613,
+  "apps": {
+    "crapi": {
+      "requests": 4945,
+      "imported": 3506,
+      "with_message": 3506,
+      "warning": 1978,
+      "tested_no_warning": 1528,
+      "skipped": 0,
+      "comparison_unavailable": 10,
+      "not_tested": 1429,
+      "not_imported": 0,
+      "test_error": 0,
+      "pending": 0,
+      "unresolved_source_path": 2879
+    },
+    "dvapi": {
+      "requests": 4548,
+      "imported": 3139,
+      "with_message": 2986,
+      "warning": 21,
+      "tested_no_warning": 2965,
+      "skipped": 153,
+      "comparison_unavailable": 0,
+      "not_tested": 1409,
+      "not_imported": 0,
+      "test_error": 0,
+      "pending": 0,
+      "unresolved_source_path": 2486
+    },
+    "vuln-bank": {
+      "requests": 4144,
+      "imported": 2297,
+      "with_message": 33,
+      "warning": 17,
+      "tested_no_warning": 16,
+      "skipped": 2264,
+      "comparison_unavailable": 201,
+      "not_tested": 1646,
+      "not_imported": 0,
+      "test_error": 0,
+      "pending": 0,
+      "unresolved_source_path": 1904
+    },
+    "vulnshop": {
+      "requests": 3531,
+      "imported": 2429,
+      "with_message": 2429,
+      "warning": 1839,
+      "tested_no_warning": 590,
+      "skipped": 0,
+      "comparison_unavailable": 31,
+      "not_tested": 1071,
+      "not_imported": 0,
+      "test_error": 0,
+      "pending": 0,
+      "unresolved_source_path": 1010
+    }
+  },
+  "totals": {
+    "requests": 17168,
+    "imported": 11371,
+    "with_message": 8954,
+    "warning": 3855,
+    "tested_no_warning": 5099,
+    "skipped": 2417,
+    "comparison_unavailable": 242,
+    "not_tested": 5555,
+    "not_imported": 0,
+    "test_error": 0,
+    "pending": 0,
+    "unresolved_source_path": 8279
+  },
+  "exclusion_reasons": {
+    "method_not_GET": 5229,
+    "source_http_not_200": 326,
+    "source_response_changed_or_unavailable": 242
+  },
+  "template_records": {
+    "child_rows": 35623,
+    "child_rows_with_message": 16169,
+    "records_with_message": 14659,
+    "records_without_message": 19454,
+    "template_records": 34113
+  },
+  "by_number_of_templates_with_message": {
+    "skipped": {
+      "0": 2417
+    },
+    "tested_no_warning": {
+      "1": 3244,
+      "2": 1855
+    },
+    "warning": {
+      "1": 5,
+      "2": 3850
+    }
+  },
+  "vulnbank": {
+    "classification": "applicability_limit_for_recorded_input_and_three_templates",
+    "source_skips": {
+      "any_context": 55,
+      "first": 61,
+      "groups": 74,
+      "groups_with_another_app_active": 74,
+      "later": 2203,
+      "mapped": 2095,
+      "no_context_marker": 2209,
+      "requests": 2264,
+      "source_and_replay_http_200_equal_masked": 2264,
+      "unmapped": 169
+    },
+    "diagnostics": {
+      "message_present": 0,
+      "raw_child_rows": 6792,
+      "reported_context_reason": 55,
+      "reported_selection_reason": 6737,
+      "requires_config_flag": 0,
+      "response_present": 0,
+      "selection_and_context": 55,
+      "selection_skip": 6792,
+      "test_http_status_present": 0
+    },
+    "template_records": {
+      "results": 6891,
+      "results_with_message": 50,
+      "results_without_message": 6841
+    },
+    "skip_is_negative": false,
+    "universal_product_limit_established": false,
+    "environment_equivalence_established": false
+  },
+  "controls": {
+    "aggregate_review_matches_stage4": true,
+    "originals_preserved": true,
+    "raw_input_har_included": false,
+    "ground_truth_included": false,
+    "truth_scored": false,
+    "apeye_evaluated": false,
+    "use_for_development": false,
+    "development_data_included": false,
+    "app_comparison_performed": false,
+    "warnings_adjudicated": false,
+    "status_error_or_pending_counts": "No separate rows in the stage 4 ledger",
+    "next_stage": "Score only after both sets of decisions and evidence have been saved."
+  },
+  "readback": {
+    "file_count": 2249,
+    "sha256_matched": 2249,
+    "missing": 0,
+    "duplicate_names": 0,
+    "digest_mismatches": 0,
+    "batches": 1978,
+    "groups": 80,
+    "locks": 7,
+    "amendments": 6
+  }
+}

@@ -1,0 +1,138 @@
+{
+  "all_template_records": {
+    "child_rows": 35623,
+    "child_rows_with_message": 16169,
+    "records_with_message": 14659,
+    "records_without_message": 19454,
+    "template_records": 34113
+  },
+  "apps": {
+    "crapi": {
+      "comparison_unavailable": 10,
+      "imported": 3506,
+      "not_tested": 1429,
+      "requests": 4945,
+      "tested_no_warning": 1528,
+      "warning": 1978,
+      "with_message": 3506
+    },
+    "dvapi": {
+      "imported": 3139,
+      "not_tested": 1409,
+      "requests": 4548,
+      "skipped": 153,
+      "tested_no_warning": 2965,
+      "warning": 21,
+      "with_message": 2986
+    },
+    "vuln-bank": {
+      "comparison_unavailable": 201,
+      "imported": 2297,
+      "method_not_GET": 1534,
+      "not_tested": 1646,
+      "requests": 4144,
+      "skipped": 2264,
+      "source_http_not_200": 112,
+      "source_response_changed_or_unavailable": 201,
+      "tested_no_warning": 16,
+      "warning": 17,
+      "with_message": 33
+    },
+    "vulnshop": {
+      "comparison_unavailable": 31,
+      "imported": 2429,
+      "not_tested": 1071,
+      "requests": 3531,
+      "tested_no_warning": 590,
+      "warning": 1839,
+      "with_message": 2429
+    }
+  },
+  "checks": {
+    "batches": 1978,
+    "groups": 80,
+    "imported": 11371,
+    "integrity_and_membership": "PASS",
+    "recorded_locks_compared": [
+      5,
+      6,
+      7
+    ],
+    "requests": 17168
+  },
+  "requests_by_status_and_number_of_templates_with_message": {
+    "skipped": {
+      "0": 2417
+    },
+    "tested_no_warning": {
+      "1": 3244,
+      "2": 1855
+    },
+    "warning": {
+      "1": 5,
+      "2": 3850
+    }
+  },
+  "schema": "issue379.archived-coverage/1",
+  "scope": "Stage 4, archived metadata only",
+  "source_digests": {
+    "04-path-resolution-summary.json": "5d9ab789d40fe4ce7663061974633468231592b65766f114378ced193931ebb0",
+    "04-result-links-summary.json": "5ed7a865124005a84fa1642ac848e0dffaa5e7c5f57da43b2a759b906e775e4b",
+    "04-run-lock-v7.json": "8566eb7ee8f9610c722d0eae19b17d11da95922573f832be459613e313189548",
+    "04-stage4-summary-v7.json": "5687b0fb41fbdc24989ea3462abe7fb17b8410f8d0f42487156166f177967b93",
+    "check_recorded_coverage.py": "5081f94c5ee7e728e3be6cadeb4b90f109824dac09422d2c62924b1a3d6d79fa"
+  },
+  "vulnbank_input_cohorts_anonymous": [
+    {
+      "first_skipped": 25,
+      "later_skipped": 1824,
+      "mapped": true
+    },
+    {
+      "first_skipped": 25,
+      "later_skipped": 221,
+      "mapped": true
+    },
+    {
+      "first_skipped": 11,
+      "later_skipped": 158,
+      "mapped": false
+    },
+    {
+      "first_active": 17,
+      "mapped": true
+    },
+    {
+      "first_active": 16,
+      "mapped": true
+    }
+  ],
+  "vulnbank_skipped_diagnostics": {
+    "message_present": 0,
+    "raw_child_rows": 6792,
+    "reported_context_reason": 55,
+    "reported_selection_reason": 6737,
+    "requires_config_flag": 0,
+    "response_present": 0,
+    "selection_and_context": 55,
+    "selection_skip": 6792,
+    "test_http_status_present": 0
+  },
+  "vulnbank_skipped_requests": {
+    "any_context": 55,
+    "first": 61,
+    "groups": 74,
+    "groups_with_another_app_active": 74,
+    "later": 2203,
+    "mapped": 2095,
+    "no_context_marker": 2209,
+    "requests": 2264,
+    "source_and_replay_http_200_equal_masked": 2264,
+    "unmapped": 169
+  },
+  "vulnbank_template_records": {
+    "results": 6891,
+    "results_with_message": 50,
+    "results_without_message": 6841
+  }
+}
